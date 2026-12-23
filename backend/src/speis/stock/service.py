@@ -71,6 +71,7 @@ from speis.stock.commands import (
     TakeReceipt,
     Undo,
 )
+from speis.stock.events import capture_command_events
 from speis.stock.food_migration import delete_food
 from speis.stock.impact import (
     Price,
@@ -200,6 +201,8 @@ async def run_commands(
         await savepoint.commit()
         listed = _listed(command, record.shopping)
         results.append(CommandResult(command.id, "applied", None, record.saving, listed))
+    if (analytics := db.info.get("analytics")) is not None:
+        capture_command_events(analytics, user_id, household_id, commands, results, source=source)
     return results
 
 

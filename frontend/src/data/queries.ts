@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { shutdownAnalytics } from "../analytics/posthog";
 import { applyAppBadge } from "../pwa/badge";
 import { releasePreviousDevice, signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
@@ -942,6 +943,7 @@ export function useSignOut() {
     await signOff(data).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await data.signOut();
+    shutdownAnalytics();
     await close();
     return true;
   };
@@ -962,6 +964,7 @@ export function useDeleteAccount(leave: () => Promise<void>) {
       void queryClient.invalidateQueries({ queryKey: keys.me });
       throw error;
     }
+    shutdownAnalytics();
     await releasePreviousDevice(null).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await Promise.all([close(), leave()]);

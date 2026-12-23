@@ -4,13 +4,14 @@ from litestar import Controller, Request, delete, get, put
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, ValidationException
-from litestar.params import JSONBody
+from litestar.params import JSONBody, SkipValidation
 from msgspec import Meta, Struct
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.config import Settings
 from speis.db.models import PushSubscription, User
 from speis.notifications.push import safe_push_host
@@ -58,6 +59,7 @@ class PushSubscriptionController(Controller):
         data: JSONBody[NewSubscription],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> None:
         """Signing up again updates the keys. An endpoint another person signed up moves to the
         caller, since the last person signed in on a browser owns it."""
@@ -86,6 +88,8 @@ class PushSubscriptionController(Controller):
             .values(endpoint=data.endpoint, **fields)
             .on_conflict_do_update(index_elements=[PushSubscription.endpoint], set_=fields)
         )
+        if already_own is None:
+            analytics.capture(str(request.user.id), "push_enabled")
 
     @delete("")
     async def sign_off(

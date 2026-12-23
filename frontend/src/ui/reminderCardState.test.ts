@@ -1,39 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { stockItem } from "../test/fixtures";
 import type { StockItem } from "./model";
 import { offersCheck, type ReminderCardInputs, reminderCard } from "./reminderCardState";
 
 const TODAY = "2026-12-14";
 
 function lot(id: string, expiresOn: string | null): StockItem {
-  return {
-    id,
-    key: { food_id: id, location_id: "fridge", expires_on: expiresOn, variant: null },
-    foodId: id,
-    names: { de: id, en: id },
-    short: { de: "BR", en: "BR" },
-    icon: null,
-    variant: null,
-    needsVariant: false,
-    category: "bread",
-    tile: "cream",
-    location: { id: "fridge", name: "Kühlschrank", kind: "fridge" },
-    level: "full",
-    units: 1,
-    expiresOn,
-    dateKind: "best_before",
-    openedOn: null,
-    needsReview: false,
-    estimated: true,
-    homemade: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
-    addedOn: TODAY,
-    addedBy: null,
-    confirmedOn: TODAY,
-    confirmedAt: `${TODAY}T12:00:00Z`,
-    source: null,
-  };
+  return stockItem(id, id, { expiresOn, estimated: true });
 }
 
 const bread = lot("bread", "2026-12-18");

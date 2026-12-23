@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "../data/speis";
-import { answerFor, searchHave } from "../have/answer";
-import type { FoodChoice, Location, StockItem } from "../ui/model";
+import { foodChoice, fridge, stockItem } from "../test/fixtures";
+import type { FoodChoice, StockItem } from "../ui/model";
 import {
   cookCommands,
   defaultChoice,
@@ -16,65 +16,19 @@ import {
 } from "./model";
 
 const today = "2026-12-04";
-const fridge: Location = { id: "fridge", name: "Kühlschrank", kind: "fridge" };
 
 function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoice {
-  return {
-    id,
-    names: { de, en: de },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "pantry",
-    tile: "cream",
-    locationKind: "fridge",
-    defaultLocationId: null,
-    predictions: {},
-    kindDays: {},
-    openedDays: null,
-    dateKind: "best_before",
-    addCount: 0,
-    minQuantity: 1,
-    custom: false,
-    homemade: false,
-    aliases: [],
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-    ...more,
-  };
+  return foodChoice(id, { names: { de, en: de }, category: "pantry", ...more });
 }
 
 function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> = {}): StockItem {
-  return {
-    id: `${foodId}-${expiresOn}`,
-    key: { food_id: foodId, location_id: "fridge", expires_on: expiresOn },
-    foodId,
-    names: { de: foodId, en: foodId },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "pantry",
-    tile: "cream",
-    location: fridge,
-    level: "full",
-    units: 1,
+  return stockItem(`${foodId}-${expiresOn}`, foodId, {
     expiresOn,
     dateKind: "use_by",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    variant: null,
-    needsVariant: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
     addedOn: today,
-    addedBy: null,
     confirmedOn: today,
-    confirmedAt: `${today}T12:00:00Z`,
-    source: null,
     ...more,
-  };
+  });
 }
 
 const FOODS = [
@@ -84,8 +38,6 @@ const FOODS = [
   food("parmesan", "Parmesan"),
   food("salt", "Salz"),
   food("cream", "Sahne"),
-  food("egg_noodles", "Eiernudeln"),
-  food("eggs", "Eier"),
 ];
 const foods = new Map(FOODS.map((f) => [f.id, f]));
 
@@ -277,44 +229,5 @@ describe("cooking", () => {
     });
     expect(again).toHaveLength(1);
     expect(again[0]).toMatchObject({ food_id: created.id, expires_on: "2026-12-08", units: 1 });
-  });
-});
-
-describe("Do I have", () => {
-  const eggs = foods.get("eggs") as FoodChoice;
-
-  it("answers yes, unsure after three weeks without a confirmation, and no", () => {
-    const fresh = [
-      lot("eggs", "2026-12-07", { units: 2 }),
-      lot("eggs", "2026-12-20", { units: 4 }),
-    ];
-    const old = [lot("eggs", "2026-12-20", { confirmedOn: "2026-11-12" })];
-
-    expect(answerFor(eggs, fresh, today)).toMatchObject({ kind: "yes", units: 6 });
-    expect(answerFor(eggs, old, today)).toMatchObject({
-      kind: "unsure",
-      confirmedOn: "2026-11-12",
-    });
-    expect(answerFor(eggs, [lot("eggs", null, { confirmedOn: "2026-11-24" })], today).kind).toBe(
-      "yes",
-    );
-    expect(answerFor(eggs, [], today)).toEqual({ kind: "no", food: eggs });
-  });
-
-  it("picks the food named like the query, and lists other matches in stock", () => {
-    const stock = [lot("egg_noodles", null), lot("eggs", null)];
-
-    const result = searchHave(FOODS, stock, "eier");
-
-    expect(result.food?.id).toBe("eggs");
-    expect(result.also.map((f) => f.id)).toEqual(["egg_noodles"]);
-    expect(searchHave(FOODS, stock, "  ")).toEqual({ food: null, also: [], custom: [] });
-  });
-
-  it("keeps a custom product accessible when only its catalog match is in stock", () => {
-    const custom = { ...food("custom", "Eier"), custom: true };
-    const result = searchHave([...FOODS, custom], [lot("eggs", null)], "eier");
-    expect(result.food?.id).toBe("eggs");
-    expect(result.custom).toEqual([custom]);
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { variantFrom } from "../data/apply";
 import { createFoodCommand } from "../data/commands";
 import { toPendingFood, toReceipt } from "../data/map";
+import { foodChoice } from "../test/fixtures";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
@@ -21,28 +22,10 @@ const locations: Location[] = [
 ];
 
 function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): FoodChoice {
-  return {
-    id,
-    names: { de: id, en: id },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "dairy",
-    tile: "blue",
+  return foodChoice(id, {
     locationKind,
-    defaultLocationId: null,
     predictions: { fridge: { fixed: null, learned: null, built_in: 7 } },
-    kindDays: {},
-    openedDays: null,
-    dateKind: "best_before",
-    addCount: 0,
-    minQuantity: 0,
-    custom: false,
-    homemade: false,
-    aliases: [],
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-  };
+  });
 }
 
 const milk = food("milk");

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { captureAnalyticsEvent } from "../analytics/posthog";
 import { ApiError } from "../data/api";
 import { meQuery, useData } from "../data/queries";
 import { AccountHint } from "../ui/AccountHint";
@@ -43,6 +44,9 @@ function Invite() {
     onSuccess: async (householdId, existingId) => {
       await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 });
       const newcomer = await settleNewcomer(householdId);
+      if (fromSetup) {
+        captureAnalyticsEvent("onboarding_step_completed", { step: "household" });
+      }
       if (newcomer && !fromSetup) {
         await navigate({ to: "/welcome", search: { step: "intro" } });
       } else {

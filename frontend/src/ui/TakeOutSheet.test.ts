@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stockItem } from "../test/fixtures";
 import type { FoodChoice, StockItem } from "./model";
 import {
   canEditLotPackSize,
@@ -14,37 +15,17 @@ import {
 import { asksHowMany } from "./TakeOutSheet";
 
 function item(overrides: Partial<StockItem> = {}): StockItem {
-  return {
-    id: "water:pantry:2027-06-01:",
-    key: { food_id: "water", location_id: "pantry", expires_on: "2027-06-01", variant: null },
-    foodId: "water",
+  return stockItem("water-lot", "water", {
     names: { de: "Wasser", en: "Water" },
-    short: { de: "WA", en: "WA" },
-    icon: null,
-    variant: null,
-    needsVariant: false,
     category: "drinks",
-    tile: "grey",
     location: { id: "pantry", name: "Vorrat", kind: "pantry" },
-    level: "full",
     units: 12,
     expiresOn: "2027-06-01",
-    dateKind: "best_before",
-    openedOn: null,
-    needsReview: false,
     estimated: true,
-    homemade: false,
     counted: true,
     packSize: 6,
-    predictions: {},
-    openedDays: null,
-    addedOn: "2026-12-01",
-    addedBy: null,
-    confirmedOn: "2026-12-01",
-    confirmedAt: "2026-12-01T12:00:00Z",
-    source: null,
     ...overrides,
-  };
+  });
 }
 
 describe("packRemovalOptions", () => {

@@ -2,14 +2,14 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import partial
-from typing import Annotated
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import anyio
 import anyio.to_process
 import msgspec
-from litestar import Controller, delete, get, post, put
-from litestar.datastructures import UploadFile
+from litestar import Controller, Request, delete, get, post, put
+from litestar.datastructures import State, UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
@@ -18,9 +18,10 @@ from msgspec import Meta, Struct
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics, capture_receipt_imported
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import Membership, ReceiptAlias, WaitingReceipt
+from speis.db.models import Membership, ReceiptAlias, User, WaitingReceipt
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -47,7 +48,6 @@ from speis.receipts.stores import (
     read_text,
 )
 from speis.receipts.waiting import (
-    Via,
     WaitingReceiptSummary,
     keep_waiting,
     log_step,
@@ -354,13 +354,17 @@ async def _read_upload(
     parts: list[bytes],
     read: Callable[[], Awaitable[tuple[StoreReceipt, UUID | None]]],
     *,
-    via: Via,
+    via: Literal["pdf", "photo"],
     save: bool,
+    user_id: UUID,
+    analytics: Analytics,
+    parked: bool = False,
 ) -> Receipt:
     """Reads an upload and, with `save`, keeps a receipt with lines waiting in the same request,
     so it survives a client that is gone before the answer arrives. A retry of an upload still
     waiting opens that receipt without reading it again, and a receipt found waiting answers as
-    it waits, so the answer is always the receipt that `waiting_id` adds."""
+    it waits, so the answer is always the receipt that `waiting_id` adds. Only a receipt that
+    was not waiting yet counts as imported."""
     upload = upload_digest(parts)
     if save and (waiting_id := await waiting_upload(db, household_id, upload)) is not None:
         repeated = await open_waiting_receipt(db, household_id, waiting_id)
@@ -370,14 +374,24 @@ async def _read_upload(
     receipt, capture_id = await read()
     matched = await match_receipt(db, household_id, receipt, receipt.store)
     matched.capture_id = capture_id
-    if not save or not receipt.lines:
-        return matched
-    kept = await keep_waiting(
-        db, household_id, receipt, via=via, capture_id=capture_id, upload=upload
+    if save and receipt.lines:
+        kept = await keep_waiting(
+            db, household_id, receipt, via=via, capture_id=capture_id, upload=upload
+        )
+        if not kept.new and (
+            waiting := await open_waiting_receipt(db, household_id, kept.receipt.id)
+        ):
+            return waiting
+        matched.waiting_id = kept.receipt.id
+    capture_receipt_imported(
+        analytics,
+        user_id,
+        household_id,
+        kind=via,
+        store=receipt.store,
+        item_count=len(receipt.lines),
+        parked=parked,
     )
-    if not kept.new and (waiting := await open_waiting_receipt(db, household_id, kept.receipt.id)):
-        return waiting
-    matched.waiting_id = kept.receipt.id
     return matched
 
 
@@ -389,8 +403,10 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
         save: FromQuery[bool] = False,
     ) -> Receipt:
         """The receipt's items, each with the food it most likely is. With `save`, a receipt
@@ -402,15 +418,26 @@ class ReceiptsController(Controller):
         read = partial(
             read_pdf_receipt, content, household_id, collector, kind="pdf", deadline=deadline
         )
-        return await _read_upload(db_session, household_id, [content], read, via="pdf", save=save)
+        return await _read_upload(
+            db_session,
+            household_id,
+            [content],
+            read,
+            via="pdf",
+            save=save,
+            user_id=request.user.id,
+            analytics=analytics,
+        )
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
     async def photo(
         self,
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
         save: FromQuery[bool] = False,
     ) -> Receipt:
         """Read up to eight photos or screenshots of one receipt (16 MB total), and with `save`
@@ -421,7 +448,16 @@ class ReceiptsController(Controller):
         deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
         read = partial(_read_photo_receipt, images, household_id, collector, deadline=deadline)
-        return await _read_upload(db_session, household_id, images, read, via="photo", save=save)
+        return await _read_upload(
+            db_session,
+            household_id,
+            images,
+            read,
+            via="photo",
+            save=save,
+            user_id=request.user.id,
+            analytics=analytics,
+        )
 
     @put("/captures/{capture_id:uuid}/review", status_code=204)
     async def review(
@@ -494,13 +530,25 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> WaitingReceiptSummary:
         deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
         read = partial(_read_photo_receipt, images, household_id, collector, deadline=deadline)
-        kept = await _read_upload(db_session, household_id, images, read, via="photo", save=True)
+        kept = await _read_upload(
+            db_session,
+            household_id,
+            images,
+            read,
+            via="photo",
+            save=True,
+            user_id=request.user.id,
+            analytics=analytics,
+            parked=True,
+        )
         if kept.waiting_id is None:
             raise ClientException("empty_receipt", status_code=422)
         row = (
