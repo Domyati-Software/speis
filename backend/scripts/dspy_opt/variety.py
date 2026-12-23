@@ -23,7 +23,7 @@ _VARIETY = (
     "Where one of these varieties fits, use its spelling: "
 )
 _LITTLE_WORDS = frozenset(
-    re.findall(r"\w+", "alla am an auf aus der die das im in mit nach ohne und von vom zum zur")
+    {"alla", "am", "auf", "aus", "im", "in", "mit", "ohne", "und", "vom", "von", "zum"}
 )
 _ABBREVIATED = re.compile(r"\b(?!(?:Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
 _SHOUTED = re.compile(r"\b[A-ZÄÖÜ]{5,}\b")
