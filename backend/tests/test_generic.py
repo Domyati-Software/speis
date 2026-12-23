@@ -460,6 +460,41 @@ def test_invoice_table_with_unbracketed_tax_total_joined_count_and_packaging_fee
             parse_generic(text.replace("24,41 €", "24,42 €"))
 
 
+def test_a_joined_count_beside_a_position_number_or_of_zero() -> None:
+    joined = "1 Milch 7.0%2 4,98 €\n2 Butter 7.0%3 5,97 €\nGesamt 10,95 €\n"
+    # The number that starts the row is its position, or is just printed there: the count is joined.
+    numbered = f"Pos. Bezeichnung MwSt. Menge Gesamt\n{joined}"
+    assert [(line.name, line.units) for line in parse_generic(numbered).lines] == [
+        ("Milch", 2),
+        ("Butter", 3),
+    ]
+    # A count of zero for goods that cost something is misread: no row is dropped for it.
+    unread = (
+        "Bezeichnung MwSt. Menge Gesamt\nMilch {} 4,98 €\nButter 7.0%3 5,97 €\nGesamt 10,95 €\n"
+    )
+    assert len(parse_generic(unread.format("7.0%0")).lines) == 2
+    with pytest.raises(NotAReceipt):
+        parse_generic(unread.format("7.0% 0"))
+
+
+def test_a_packaging_fee_with_its_tax_rate_is_no_purchase() -> None:
+    text = (
+        "Bezeichnung Menge Stückpreis Gesamt\nMilch 2 2,49 € 4,98 €\nButter 1 1,99 € 1,99 €\n"
+        "Kühlverpackung 7% 1,00 €\nGesamt 7,97 €\n"
+    )
+    assert [line.name for line in parse_generic(text).lines] == ["Milch", "Butter"]
+
+
+def test_a_dated_offer_is_no_receipt() -> None:
+    rows = (
+        "Bezeichnung Menge Einzelpreis Gesamt\nMilch 2 1,00 € 2,00 €\nButter 1 1,99 € 1,99 €\n"
+        "Gesamt inkl. MwSt. 3,99 €\n"
+    )
+    assert len(parse_generic(rows).lines) == 2
+    with pytest.raises(NotAReceipt):
+        parse_generic(f"Angebot vom 20.12.2026\n{rows}")
+
+
 def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -> None:
     # No count column, and a rate column of its own: "70%100" is the name's, not a rate and count.
     rate = (

@@ -27,6 +27,7 @@ _NOT_A_PURCHASE_LINE = re.compile(
     rf"(?:[ \t]+(?:nr\.?|#|vom|[a-zäöü]+[ \t]+\d{{4}}|[\d./-]+))+)\W*$"
 )
 _PRICED_LINE = re.compile(r"\d+[.,]\d\d(?!\d)")
+_DATE = re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})\b")
 
 
 class Section(NamedTuple):
@@ -36,10 +37,11 @@ class Section(NamedTuple):
 
 def _has_non_purchase_title(lines: list[str]) -> bool:
     for line in lines:
+        # The date of a title is no price: "Angebot vom 20.12.2026".
+        if _NOT_A_PURCHASE_LINE.fullmatch(line) and not _PRICED_LINE.search(_DATE.sub("", line)):
+            return True
         if _PRICED_LINE.search(line):
             return False
-        if _NOT_A_PURCHASE_LINE.fullmatch(line):
-            return True
     return False
 
 

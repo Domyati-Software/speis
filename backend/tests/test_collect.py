@@ -36,7 +36,7 @@ from speis.receipts.gemini import API
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.model_read import ModelAnswer
 from speis.receipts.photo import Photo
-from speis.receipts.redact import redacted_text
+from speis.receipts.redact import _identifiers, redacted_text
 from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_text
 from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
 from tests.stock_helpers import Home, receipt_pdf, text_pdf
@@ -578,8 +578,16 @@ def test_a_table_header_naming_its_total_column_is_not_the_total() -> None:
     assert redacted_text(swiss) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 CHF"
     spaced = split.replace("\n1,19 €", "\n\n1,19 €")
     assert redacted_text(spaced) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n\n1,19 €"
-    coded = split.replace("1,19 €\n", "1,19 € A\n")
-    assert redacted_text(coded) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 € A"
+    for amount in ("1,19 € A", "1,19 €A", "1,19 € 1"):
+        coded = split.replace("1,19 €\n", f"{amount}\n") + "\nGesamt Ersparnis 0,10"
+        assert redacted_text(coded) == f"Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n{amount}"
+    # A total that counts its articles is one whatever follows it.
+    unread = split.replace("1,19 €\n", "l,l9 €\n") + "\nGesamt Ersparnis 0,10"
+    assert redacted_text(unread) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)"
+    # A payment line holds the amount too, and is not the total's.
+    for gap in ("\n", "\n\n"):
+        paid = f"Milch 1,19\nSumme{gap}Debitkarte 4111222233334444 1,19 EUR"
+        assert redacted_text(paid) == "Milch 1,19\nSumme"
 
 
 def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
@@ -591,9 +599,17 @@ def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
     # OCR can split the number into groups, or leave a blank line below its label.
     assert redacted_text(f"Kundennummer:\n4711\n0815\n{rows}") == rows
     assert redacted_text(f"Kundennummer:\n123\n456\n789\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n12\n345\n678\n{rows}") == rows
     assert redacted_text(f"Kundennummer:\n\n4711\n{rows}") == f"\n{rows}"
     # A row below a label is kept when it is no bare identifier.
     assert redacted_text(f"Kunde:\nMilch 1,19\n{rows}") == f"Milch 1,19\n{rows}"
+
+
+def test_every_fragment_of_an_identifier_is_flagged_but_not_the_count_of_the_next_row() -> None:
+    iban = ["IBAN", "DE89", "3704", "0044", "0532", "0130", "00"]
+    assert _identifiers([iban, ["2", "Milch", "1,19"]]) == [[True] * 7, [False] * 3]
+    assert _identifiers([["Kundennummer:"], ["12", "345", "678"]]) == [[True], [True] * 3]
+    assert _identifiers([["Kundennummer:"], ["4711", "Filiale"]]) == [[True], [True, False]]
 
 
 @pytest.mark.ocr

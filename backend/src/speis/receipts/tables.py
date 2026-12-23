@@ -77,7 +77,7 @@ _CHARGE = re.compile(
     r"|bearbeitungsgebühr|(?:klein|minder)mengenzuschlag|trinkgeld|tip)\b"
     # A packaging word starts a goods name too ("Verpackung beschädigt - ..."): only the whole name.
     r"|^(?:zzgl\.?\s+)?(?:(?:kühl|isolier)?verpackung(?:spauschale|skosten)?"
-    r"|kühl(?:pauschale|versand)|packaging(?:\s+fee)?)\W*$"
+    r"|kühl(?:pauschale|versand)|packaging(?:\s+fee)?)\W*(?:\d{1,2}(?:[.,]\d)?\s?%\W*)?$"
 )
 _LEAD = re.compile(r"^(\d{1,3})\s+(?=\S)")
 _MAX_MERGED_BLOCKS = 10
@@ -145,8 +145,7 @@ def header_roles(line: str) -> frozenset[str]:
 
 def _split_cells(line: str, *, joined_count: bool = False) -> _Cells:
     """`joined_count` reads a rate and a count joined into one word, for a table with a count
-    and a rate column, as long as no other rate, count or tax code was read to the right of it
-    and no count leads the row."""
+    and a rate column, as long as no other rate, count or tax code was read to the right of it."""
     parsed: list[_Cell] = []
     seen_kinds: set[CellKind] = set()
     rest = line
@@ -154,7 +153,7 @@ def _split_cells(line: str, *, joined_count: bool = False) -> _Cells:
         found = _CELL.search(rest)
         if found is None:
             joined = _RATE_COUNT.search(rest) if joined_count else None
-            if joined is None or seen_kinds & {"pct", "int", "tax"} or _LEAD.match(rest):
+            if joined is None or seen_kinds & {"pct", "int", "tax"}:
                 break
             rate, count = joined["pct"], joined["int"]
             parsed[:0] = [
@@ -204,6 +203,9 @@ def _row_amounts(cells: _Cells, lead: int | None) -> tuple[int, int, int | None]
         elif cell.kind == "pct" and cell.number is not None:
             rate = cell.number
     total = moneys[-1]
+    # None of something costs nothing: the count was misread, and dropping the row would hide it.
+    if count == 0 and total > 0:
+        return None
     if len(moneys) == 1:
         return (count if count is not None else lead or 1), total, None
     if count is None and all(amount == 0 for amount in moneys):
@@ -290,6 +292,8 @@ def _table_items(rows: list[_Row], *, gross: bool) -> list[ReceiptLine]:
 
 def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Block:
     roles = header_roles(lines[start])
+    firsts = {role: m.start() for role, p in _ROLES.items() if (m := p.search(lines[start]))}
+    count_leads = min(firsts, key=lambda role: firsts[role], default=None) == "qty"
     entries: list[tuple[_Cells, tuple[str, ...]]] = []
     totals: list[_Summary] = []
     taxes: list[_Summary] = []
@@ -315,7 +319,9 @@ def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Blo
                 nets.append(_Summary(len(entries), amount_cents(net_m["amount"]), idx))
             pending.clear()
             continue
-        cells = _split_cells(line, joined_count={"qty", "vat"} <= roles)
+        # A number that starts a row is its count only below a header that starts with the count.
+        counted = count_leads and _LEAD.match(line)
+        cells = _split_cells(line, joined_count={"qty", "vat"} <= roles and not counted)
         if any(cell.kind == "money" for cell in cells.items):
             entries.append((cells, tuple(pending)))
             pending.clear()

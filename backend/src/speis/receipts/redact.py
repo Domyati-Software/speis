@@ -25,6 +25,7 @@ import math
 import re
 from collections.abc import Callable, Sequence
 from io import BytesIO
+from itertools import takewhile
 from statistics import median
 from typing import Any, NamedTuple
 
@@ -56,14 +57,15 @@ _SENSITIVE_BOX = re.compile(
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
     r")"
 )
-# A line that holds only an identifier, such as the number below a `Kundennummer:` label:
-# "4711", "123 456 789", "DE-123.456".
-# A bare identifier, or one group of the digits OCR split it into ("4711", "0815").
-_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?){3,}[\W_]*$")
-# An amount alone, with its tax code if the till prints one: "1,19 € A".
+# A bare identifier such as the number below a `Kundennummer:` label ("4711", "123 456 789",
+# "DE-123.456"), or a fragment of one that OCR split ("DE89", "3704", "00").
+_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?)+[\W_]*$")
+# An amount alone, with its tax code if the till prints one: "1,19 € A", "1,19 €A", "1,19 € 1".
 _AMOUNT_ONLY = re.compile(
-    rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM})?(?:\s+[a-d])?\W*$"
+    rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM})?(?:\s*[a-d]|\s+\d)?\W*$"
 )
+# How many articles a total sums: "Summe (3 Artikel inkl. MwSt.)". No column header counts them.
+_ARTICLE_COUNT = re.compile(r"(?i)\b\d+\s*(?:artikel|positionen|posten|stück|stk|items?)\b")
 _PAPER_INSET_PX = 4
 _NON_PAPER_RUN = 4
 
@@ -543,8 +545,12 @@ def redact_receipt_bytes(
     # Reading order finds a bare identifier beside its label. A box no line holds is checked
     # alone.
     by_word = {id(b.word): b for b in boxes}
-    in_order = [by_word[id(word)] for row in photo.lines(b.word for b in boxes) for word in row]
-    flagged = dict(zip(map(id, in_order), _identifiers([b.text for b in in_order]), strict=True))
+    rows = [[by_word[id(word)] for word in row] for row in photo.lines(b.word for b in boxes)]
+    flagged = {
+        id(b): sensitive
+        for row, flags in zip(rows, _identifiers([[b.text for b in r] for r in rows]), strict=True)
+        for b, sensitive in zip(row, flags, strict=True)
+    }
     for b in boxes:
         if cut_y_at_x0 is not None and b.word.y > cut_y_at_x0 + slope * b.word.x:
             continue
@@ -625,7 +631,11 @@ def _heads_table(lines: Sequence[str], i: int) -> bool:
     label whose amount OCR put on the next line alone reads like one: "Summe (1 Artikel inkl.
     MwSt.)"."""
     below = next((line.strip() for line in lines[i + 1 :] if line.strip()), "")
-    return bool(header_roles(lines[i])) and not _AMOUNT_ONLY.match(below)
+    return (
+        bool(header_roles(lines[i]))
+        and not _ARTICLE_COUNT.search(lines[i])
+        and not _AMOUNT_ONLY.match(below)
+    )
 
 
 def _total_rows(
@@ -643,14 +653,10 @@ def _total_rows(
     if total is None:
         return None
     end = total + 1
-    # OCR can put the total's amount on a later line, after blank ones.
+    # OCR can put the total's amount on a later line, after blank ones. A line that holds more
+    # than the amount can be a payment: "Debitkarte 4111222233334444 1,19 EUR".
     below = next((j for j in range(end, len(lines)) if lines[j].strip()), None)
-    if (
-        below is not None
-        and not _AMOUNT.search(lines[total])
-        and _AMOUNT.search(lines[below])
-        and not _KEEP_AFTER_TOTAL.match(lines[below].strip())
-    ):
+    if below is not None and not _AMOUNT.search(lines[total]) and _AMOUNT_ONLY.match(lines[below]):
         end = below + 1
     if end < len(lines):
         after = lines[end].strip()
@@ -669,23 +675,37 @@ def redacted_text(text: str) -> str | None:
         return None
     kept = lines[: cut[1] + 1]
     return "\n".join(
-        line for line, sensitive in zip(kept, _identifiers(kept), strict=True) if not sensitive
+        line
+        for line, (sensitive,) in zip(kept, _identifiers([[line] for line in kept]), strict=True)
+        if not sensitive
     )
 
 
-def _identifiers(texts: Sequence[str]) -> list[bool]:
-    """Which texts, in reading order, hold a personal or payment identifier: one that names it,
-    or a bare identifier right after a label that names one without it ("Kundennummer:", "4711")."""
-    found: list[bool] = []
-    # Whether the last text that was not blank named an identifier or was one: the digits that
-    # follow it are the identifier or the rest of it.
+def _identifiers(rows: Sequence[Sequence[str]]) -> list[list[bool]]:
+    """Which texts of each row hold a personal or payment identifier: one that names it, or the
+    bare identifier after it, on its row or the next, in as many fragments as OCR split it into
+    ("Kundennummer:", "4711", "0815")."""
+    found: list[list[bool]] = []
     after_identifier = False
-    for text in texts:
-        if not text.strip():
-            found.append(False)
-            continue
-        named = bool(_SENSITIVE_BOX.search(text))
-        bare = after_identifier and bool(_ID_ONLY.match(text)) and not _AMOUNT_ONLY.match(text)
-        found.append(named or bare)
-        after_identifier = named or bare
+    for row in rows:
+        texts = [text for text in row if text.strip()]
+        run = list(takewhile(_is_bare_identifier, texts))
+        # A short number that leads a longer row is that row's count, not the end of the
+        # identifier above: "2", "Milch", "1,19".
+        if len(run) < len(texts) and len(re.findall(r"\d", "".join(run))) < 4:
+            after_identifier = after_identifier and not run
+        flags: list[bool] = []
+        for text in row:
+            if not text.strip():
+                flags.append(False)
+                continue
+            after_identifier = bool(_SENSITIVE_BOX.search(text)) or (
+                after_identifier and _is_bare_identifier(text)
+            )
+            flags.append(after_identifier)
+        found.append(flags)
     return found
+
+
+def _is_bare_identifier(text: str) -> bool:
+    return bool(_ID_ONLY.match(text)) and not _AMOUNT_ONLY.match(text)

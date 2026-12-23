@@ -420,9 +420,15 @@ def _pork_gyros(tokens: tuple[str, ...]) -> bool:
     return (
         tokens[-1:] == _GYROS
         and tokens[-2:-1] not in {(word,) for word in _FOR_GYROS}
-        and not any(fish in word for word in tokens for fish in _REAL_FISH)
+        and not _names_fish(tokens)
         and not _SOY_SEASONED.union(_SEASONINGS).intersection(tokens)
     )
+
+
+def _seasoning_for(tokens: tuple[str, ...]) -> bool:
+    """A seasoning names the meat it is for: "ZQX MARINADE FUER HAEHNCHENGYROS"."""
+    use = next((i for i, word in enumerate(tokens) if word in _FOR_GYROS), 0)
+    return bool(_SOY_SEASONED.union(_SEASONINGS).intersection(tokens[:use]))
 
 
 def _meat_of(tokens: tuple[str, ...]) -> UUID | None:
@@ -1691,8 +1697,8 @@ _PLANT_WORDS = frozenset(
 # "ZQX VEGETARISCHES SCHNITZEL", "ZQX FILET HUHN-ART VEGAN", "ZQX VEGANE NUGGETS",
 # "ZQX PLANTED KEBAB", "ZQX VEGANE FRIKADELLEN".
 # Soy that seasons is no plant protein: "ZQX LACHS MIT SOJA SAUCE", "ZQX LACHSFILET SOJA INGWER
-# MARINADE". A sauce after a join is what plant protein comes in: "ZQX SOJA GESCHNETZELTES IN
-# SAUCE".
+# MARINADE". A sauce after a join or a shape is what plant protein comes in: "ZQX SOJA
+# GESCHNETZELTES IN SAUCE", "ZQX SOJA-SCHNITZEL BBQ-MARINADE".
 _SOY_SEASONED = frozenset(words("sauce sosse saucen marinade glasur dressing"))
 _VEGETARIAN_WORDS = frozenset(
     words("vegetarisch vegetarische vegetarischer vegetarisches vegetarischen")
@@ -1708,9 +1714,9 @@ def _plant_words(tokens: tuple[str, ...]) -> frozenset[str]:
 
 
 def _seasons(after: tuple[str, ...]) -> bool:
-    """Whether a seasoning follows before a join: soy in it is the seasoning's."""
+    """Whether a seasoning follows before a join or a shape: soy in it is the seasoning's."""
     for word in after:
-        if word in _JOINS:
+        if word in _JOINS or word in _PLANT_SHAPES or word in _CUTS:
             return False
         if word in _SOY_SEASONED:
             return True
@@ -1789,13 +1795,29 @@ _IMITATED_FISH = frozenset(
     + words("hering kabeljau")
 )
 # A fish anywhere in a word names a real one: "ZQX REGENBOGENFORELLE", "ZQX SEELACHSFILET".
-_REAL_FISH = tuple(
+_FISH_STEMS = tuple(
     words("""
-        fisch lachs hering kabeljau garnele forelle makrele dorsch zander karpfen scholle sardine
-        sardelle krabbe scampi matjes pangasius barsch hecht muschel thunfisch surimi pollock
-        calamar kalmar oktopus octopus tilapia dorade
+        fisch fish lachs hering kabeljau garnele forelle makrele dorsch zander karpfen scholle
+        sardine sardelle krabbe scampi matjes pangasius barsch hecht muschel
     """)
 )
+
+
+@cache
+def _fish_names() -> frozenset[tuple[str, ...]]:
+    kinds = _food_categories()
+    return frozenset(
+        name
+        for name, food in _names().items()
+        if food is not None and (kinds[food] == "fish" or _PLANT_VERSIONS.get(food) == _PLANT_FISH)
+    )
+
+
+def _names_fish(tokens: tuple[str, ...]) -> bool:
+    """Whether a title names a fish or seafood, by a stem or by a name the catalog knows."""
+    return any(stem in word for word in tokens for stem in _FISH_STEMS) or any(
+        _contains_subseq(tokens, name) for name in _fish_names()
+    )
 
 
 def _imitated(tokens: tuple[str, ...]) -> Literal["fish", "meat"] | None:
@@ -1807,11 +1829,10 @@ def _imitated(tokens: tuple[str, ...]) -> Literal["fish", "meat"] | None:
             styled[i] = word[: -len("art")]
         elif word in _IMITATED_ANIMALS and tokens[i + 1 : i + 2] in _STYLE_WORDS:
             styled[i] = styled[i + 1] = word
-    if not styled or any(
-        _ANIMAL_PREFIX.match(word) or any(fish in word for fish in _REAL_FISH)
-        for i, word in enumerate(tokens)
-        if i not in styled
-    ):
+    if not styled:
+        return None
+    others = tuple(word for i, word in enumerate(tokens) if i not in styled)
+    if any(_ANIMAL_PREFIX.match(word) for word in others) or _names_fish(others):
         return None
     return "fish" if _IMITATED_FISH.intersection(styled.values()) else "meat"
 
@@ -1908,6 +1929,8 @@ def _food_from_tokens(
     if imitated and not _plant_words(tokens):
         tokens = ("vegan", *tokens)
     food = _food_named(tokens, allow_flavors=allow_flavors, category=category)
+    if _seasoning_for(tokens) and (food is None or food in _animal_foods()):
+        return None
     # An imitated fish is plant fish in whatever shape, unless the title names a dish or spread
     # it is in: "ZQX FILET (LACHS-ART)", but "ZQX SANDWICH LACHS-ART".
     if (
@@ -3266,7 +3289,10 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
             match = ProductMatch(None, match.excluded | _ids("chicken_nuggets"))
     match = _specific(_for_babies(name, match), name)
     if match.preferred is None:
-        return msgspec.structs.replace(match, excluded=match.excluded | _UNSEARCHED)
+        excluded = match.excluded | _UNSEARCHED
+        if _seasoning_for(clean_words(name)):
+            excluded |= _animal_foods()
+        return msgspec.structs.replace(match, excluded=excluded)
     return match
 
 
