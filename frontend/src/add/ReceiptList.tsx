@@ -376,9 +376,15 @@ export function ReceiptList({
                       disabled={!!overview || !!step}
                       aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
                       onClick={() => onChange({ type: "not_food", index })}
-                      className={`pressable -ml-2 min-h-11 shrink-0 rounded-full px-2 text-[13px] font-bold ${nonFood && highlight ? "ml-0 border-[1.5px] border-amber-line bg-amber-fill px-3 font-extrabold text-amber-fill-ink" : "text-ink-2"}`}
+                      className="pressable flex min-h-11 shrink-0 items-center"
                     >
-                      {t("add.receipt.notFood")}
+                      {/* Smaller than its touch target, so it stays quieter than "Wählen". */}
+                      <span
+                        className={`inline-flex h-8 items-center gap-1 rounded-full border-[1.5px] px-2.5 text-[13px] ${nonFood && highlight ? "border-amber-line bg-amber-fill font-extrabold text-amber-fill-ink" : "border-line bg-card font-bold text-ink-2"}`}
+                      >
+                        <Icon name="ban" size={13} className="shrink-0" />
+                        {t("add.receipt.notFood")}
+                      </span>
                     </button>
                   </div>
                 </li>
