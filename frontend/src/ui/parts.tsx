@@ -1,4 +1,4 @@
-import { createElement, type ReactNode, useId } from "react";
+import { createElement, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { FoodIconName } from "./foodIcons.gen";
 import { resolveIllustration } from "./foodModifiers";
@@ -554,24 +554,17 @@ export function SwitchRow({
   locked?: boolean;
   onChange: (checked: boolean) => void;
 }) {
-  const id = useId();
   return (
     <label className="flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus">
       <span className="min-w-0 flex-1">
-        <span id={id} className="block text-base font-extrabold">
-          {title}
-        </span>
-        <span id={`${id}-description`} className="block text-[13px] font-semibold text-ink-2">
-          {line}
-        </span>
+        <span className="block text-base font-extrabold">{title}</span>
+        <span className="block text-[13px] font-semibold text-ink-2">{line}</span>
       </span>
       <input
         type="checkbox"
         role="switch"
         disabled={busy}
         aria-disabled={locked || busy}
-        aria-labelledby={id}
-        aria-describedby={`${id}-description`}
         aria-busy={busy}
         aria-checked={checked}
         checked={checked}
