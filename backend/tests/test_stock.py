@@ -7,7 +7,7 @@ import pytest
 
 from speis.domain import normalize_variant
 from speis.foods.catalog import built_in_food_id
-from tests.conftest import MakeUser, main_household
+from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
     MILK,
@@ -15,15 +15,11 @@ from tests.stock_helpers import (
     Home,
     command,
     join,
+    main_household,
     summary,
 )
 
 EGGS = str(built_in_food_id("eggs"))
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 def by_variant(lots: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -208,7 +204,7 @@ SCENARIOS: dict[str, Scenario] = {
 async def observe(home: Home) -> list[Any]:
     """Everything a command can change, as the API shows it."""
     paths = ("stock", "foods", "barcodes", "receipts/links", "recipes")
-    return [(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths]
+    return [await home.get_json(path) for path in paths]
 
 
 @pytest.mark.parametrize("kind", SCENARIOS)

@@ -288,11 +288,6 @@ def png(width: int, height: int) -> bytes:
     return out.getvalue()
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
     response = await anna.read_receipt(
         receipt_pdf(

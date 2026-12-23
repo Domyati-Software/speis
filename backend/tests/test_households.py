@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
 from speis.households.invites import InviteWindow, hash_code, invite_window
-from tests.conftest import MakeUser, main_household
-from tests.stock_helpers import Home, command
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home, command, main_household
 
 
 async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> None:

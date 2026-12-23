@@ -13,7 +13,6 @@ from speis.receipts.generic import parse_document, parse_generic
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
 from speis.receipts.relevance import grocery_relevance
 from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, parse_receipt
-from tests.conftest import MakeUser
 from tests.receipt_image import photo
 from tests.stock_helpers import Home, lidl_pdf
 
@@ -168,11 +167,6 @@ def test_an_unsigned_coupon_reconciles_the_subtotal_and_total() -> None:
 def test_a_tax_table_cannot_supply_the_receipt_total(total: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_generic(f"Milch €1,19\nButter €2,29\n{total}B 7%: €1,22\nA 19%: €5,39\nTotal €6,61")
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 async def test_an_uploaded_receipt_of_any_store_is_read(anna: Home) -> None:

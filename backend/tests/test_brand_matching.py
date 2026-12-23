@@ -15,7 +15,8 @@ from speis.foods.product_names import (
     receipt_match,
 )
 from speis.foods.product_text import clean_name
-from tests.conftest import MakeUser, main_household
+from tests.conftest import MakeUser
+from tests.stock_helpers import main_household
 
 # A wine of no one colour or a juice of no one fruit has no food: it suggests its shelf.
 _SHELVES = {"alcohol shelf": "alcohol", "drinks shelf": "drinks"}

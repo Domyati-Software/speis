@@ -11,13 +11,7 @@ from litestar.exceptions import ClientException
 
 from speis.receipts import pdf, routes
 from speis.receipts.collect import OCR, Collector
-from tests.conftest import MakeUser
 from tests.stock_helpers import Home, pdf_bytes, receipt_pdf, text_pdf
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 def damaged(seed: int) -> bytes:

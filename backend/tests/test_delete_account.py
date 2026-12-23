@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from speis.app import create_app
 from speis.auth.sessions import SESSION_COOKIE, SESSION_REFRESH_AFTER
 from speis.config import Settings
-from tests.conftest import PUBLIC_URL, FakeGoogle, FakePush, MakeUser, main_household, sign_in
-from tests.stock_helpers import MILK, Home, command
+from tests.conftest import PUBLIC_URL, FakeGoogle, FakePush, MakeUser, sign_in
+from tests.stock_helpers import MILK, Home, command, main_household
 
 
 async def test_unauthenticated_delete_me_returns_401(client: AsyncTestClient) -> None:

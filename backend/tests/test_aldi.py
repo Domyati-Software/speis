@@ -9,7 +9,6 @@ from speis.receipts.aldi import article_line, parse_aldi, readable_name
 from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.photo import Word, lines, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
-from tests.conftest import MakeUser
 from tests.stock_helpers import Home
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
@@ -288,11 +287,6 @@ def test_a_model_line_is_keyed_and_named_as_the_parser_keys_it(
 def test_an_aldi_line_named_only_by_its_number_has_no_readable_name(key: str) -> None:
     assert readable_name(key, None) is None
     assert readable_name(key, key.removeprefix("ALDI ")) is None
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 @pytest.mark.ocr

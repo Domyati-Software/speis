@@ -19,11 +19,6 @@ from tests.stock_helpers import CINNAMON, CREAM, MILK, PUDDING, Home, command
 CODE = "4006381333931"
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 def open_food_facts(respx_mock: respx.Router, code: str = CODE) -> respx.Route:
     return respx_mock.get("https://world.openfoodfacts.org" + PRODUCT_PATH.format(code=code))
 

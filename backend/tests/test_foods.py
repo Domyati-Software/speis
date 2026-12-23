@@ -13,8 +13,8 @@ from speis.db.models import Location
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.locations import infer_category_default_locations
 from speis.foods.sync import sync_foods
-from tests.conftest import MakeUser, main_household
-from tests.stock_helpers import Home, command
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home, command, main_household
 
 MILK = str(built_in_food_id("milk"))
 

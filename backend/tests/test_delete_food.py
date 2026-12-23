@@ -6,11 +6,6 @@ from tests.conftest import MakeUser
 from tests.stock_helpers import CREAM, MILK, Home, command
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def custom(home: Home, name: str = " Milch ") -> str:
     create = command("create_food", name=name, category="dairy", location_kind="fridge")
     await home.send(create)

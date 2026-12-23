@@ -38,6 +38,7 @@ from speis.config import Settings
 from speis.db.models import PushSubscription
 from speis.notifications.push import Push, PushResult
 from tests.database import local_database
+from tests.stock_helpers import Home
 
 PUBLIC_URL = "https://speis.test"
 EMAIL_INGEST_SECRET = "test-inbound-secret-with-32-bytes"
@@ -349,5 +350,6 @@ async def make_user(
         yield make
 
 
-async def main_household(client: AsyncTestClient) -> str:
-    return (await client.get("/api/me")).json()["main_household_id"]
+@pytest.fixture
+async def anna(make_user: MakeUser) -> Home:
+    return await Home.of(await make_user("Anna"))
