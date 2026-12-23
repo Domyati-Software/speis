@@ -2,14 +2,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
-import { keys, type ReceiptUpload, useParkReceipt, useReadReceipt } from "../data/queries";
+import { keys, type ReceiptUpload, useReadReceipt } from "../data/queries";
 import { MAX_PDF_BYTES } from "../pwa/sharedReceipt";
 import type { Receipt } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { PhotoDecodeError, shrinkPhotos } from "./photo";
 import { PHOTO_STORES, RECEIPT_STORES, storeList } from "./ReceiptStores";
-import { parkableReceipt, type ReceiptReview } from "./receipt";
 
 const RECEIPT_ERRORS = [
   "unsupported_receipt",
@@ -40,28 +39,19 @@ function sourceFileName(source: ReceiptSource): string | undefined {
   return undefined;
 }
 
-/** Only the most recent read request may open review or clear its busy indicator. */
-export function useReceiptImport(
-  householdId: string,
-  onRead: (receipt: Receipt, waitingId?: string) => void,
-) {
+/** Only the most recent read request may open review or clear its busy indicator. The server
+ * keeps every read receipt with lines waiting, so the review opens on that waiting receipt. */
+export function useReceiptImport(householdId: string, onRead: (receipt: Receipt) => void) {
   const { t } = useTranslation();
   const language = useLanguage();
   const toast = useToast();
   const queryClient = useQueryClient();
   const readReceipt = useReadReceipt(householdId);
-  const parkReceipt = useParkReceipt(householdId);
   const latestImport = useRef(0);
-  const parkingRef = useRef(false);
   const [importing, setImporting] = useState<Reading | null>(null);
   const [parkingPhotos, setParkingPhotos] = useState(0);
-  const [parking, setParking] = useState(false);
 
   const showReceiptError = (error: unknown, kind: ReceiptUpload["kind"]) => {
-    if (error instanceof ApiError && error.detail === "empty_receipt") {
-      toast({ message: t("add.receipt.empty"), tone: "error" });
-      return;
-    }
     toast({
       tone: "error",
       message: t(`add.receipt.errors.${receiptError(error, kind)}`, {
@@ -93,7 +83,7 @@ export function useReceiptImport(
       );
       if (ticket !== latestImport.current) return;
       if (read.items.length === 0) toast({ message: t("add.receipt.empty"), tone: "error" });
-      else onRead(read, source.kind === "waiting" ? source.id : undefined);
+      else onRead(read);
     } catch (error) {
       if (ticket !== latestImport.current) return;
       if (kind === "waiting" && error instanceof ApiError && error.status === 404) {
@@ -107,32 +97,17 @@ export function useReceiptImport(
     }
   };
 
+  /** Reads photos without opening the review: the read saves them to the waiting receipts. */
   const parkPhoto = async (files: Blob[]) => {
     setParkingPhotos((count) => count + 1);
     try {
-      await parkReceipt({ kind: "photo", files });
-      toast({ message: t("add.waiting.saved") });
+      const read = await readReceipt({ kind: "photo", files });
+      if (read.waitingId) toast({ message: t("add.waiting.saved") });
+      else toast({ message: t("add.receipt.empty"), tone: "error" });
     } catch (error) {
       showReceiptError(error, "photo");
     } finally {
       setParkingPhotos((count) => count - 1);
-    }
-  };
-
-  const parkReview = async (review: ReceiptReview): Promise<boolean> => {
-    if (parkingRef.current) return false;
-    parkingRef.current = true;
-    setParking(true);
-    try {
-      await parkReceipt({ kind: "reviewed", receipt: parkableReceipt(review) });
-      toast({ message: t("add.waiting.saved") });
-      return true;
-    } catch (error) {
-      showReceiptError(error, "pdf");
-      return false;
-    } finally {
-      parkingRef.current = false;
-      setParking(false);
     }
   };
 
@@ -147,5 +122,5 @@ export function useReceiptImport(
         : null;
 
   const fileName = importing?.fileName ?? null;
-  return { busy, status, fileName, parking, importReceipt, parkPhoto, parkReview };
+  return { busy, status, fileName, importReceipt, parkPhoto };
 }

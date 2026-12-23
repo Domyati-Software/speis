@@ -41,10 +41,12 @@ export async function loadShare(id: string, store = db) {
 
 // Sweep abandoned handoffs too, including shares whose tab closed during sign-in.
 export async function saveShare(files: File[], store = db) {
-  for (const key of await store.keys()) {
-    if (typeof key === "string" && key.startsWith(PREFIX))
-      await loadShare(key.slice(PREFIX.length), store);
-  }
+  await Promise.all(
+    (await store.keys()).map(async (key) => {
+      if (typeof key === "string" && key.startsWith(PREFIX))
+        await loadShare(key.slice(PREFIX.length), store);
+    }),
+  );
   const id = crypto.randomUUID();
   // Allow time for account setup. A failed read gets a shorter retry window.
   await store.set(PREFIX + id, { files, expires: Date.now() + 60 * 60 * 1000 });
@@ -57,4 +59,9 @@ export function retainShare(id: string, files: File[], store = db) {
 
 export function clearShare(id: string, store = db) {
   return store.del(PREFIX + id);
+}
+
+/** A successful read with a waiting ID is the server's acknowledgement of storage. */
+export function sharedReviewDestination(receipt: { waitingId: string | null }, later: boolean) {
+  return later && receipt.waitingId ? "waiting" : "review";
 }

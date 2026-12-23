@@ -1,4 +1,4 @@
-import { useLocation, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe, useMoveReceipt } from "../data/queries";
@@ -7,22 +7,16 @@ import { HomeIconBadge } from "../ui/HomeIcon";
 import type { HouseholdRef } from "../ui/model";
 import { SheetToast, useDismissToast, useToast } from "../ui/toast";
 import { Sheet } from "./FoodSearch";
-import { parkableReceipt, type ReceiptReview } from "./receipt";
-
-declare module "@tanstack/react-router" {
-  interface HistoryState {
-    movedReceipt?: { id: string; from: string; to: string };
-  }
-}
+import { moveLines, type ReceiptReview } from "./receipt";
 
 export type PreviousReview = {
   householdId: string;
   id: string;
   review: ReceiptReview;
-  restore: boolean;
+  destination: string | null;
 };
 
-type Move = { id: string; review?: ReceiptReview } | { id: undefined; review: ReceiptReview };
+type Move = { id: string; review?: ReceiptReview };
 
 export function useReceiptMoves(
   householdId: string,
@@ -41,12 +35,11 @@ export function useReceiptMoves(
   const router = useRouter();
   const toast = useToast();
   const dismiss = useDismissToast();
-  const incoming = useLocation({ select: (l) => l.state.movedReceipt });
-  const arrival = useRef(incoming);
   const undoKey = useRef<string | null>(null);
   const clearUndo = () => {
     if (undoKey.current) dismiss(undoKey.current);
     undoKey.current = null;
+    previousReview.current = null;
   };
   useEffect(
     () => () => {
@@ -55,12 +48,11 @@ export function useReceiptMoves(
     [dismiss],
   );
 
-  const openReview = (to: string, id: string, from?: string) =>
+  const openReview = (to: string, id: string) =>
     router.navigate({
       to: "/h/$householdId/add",
       params: { householdId: to },
       search: { receipt: id },
-      state: from ? { movedReceipt: { id, from, to } } : {},
       replace: true,
       ignoreBlocker: true,
     });
@@ -72,54 +64,52 @@ export function useReceiptMoves(
       undo: () => {
         setBusy(true);
         void change(async () => {
-          await move(to.id, from, { id });
+          await move(to.id, from, id);
           const original = previousReview.current;
           if (original && original.id === id && original.householdId === from)
-            original.restore = true;
+            original.destination = null;
           if (reviewing) await openReview(from, id);
           toast({ message: t("add.waiting.movedBack") });
         }).finally(() => setBusy(false));
       },
     });
   };
-  const onRead = (id?: string) => {
+  const onRead = (id: string | null) => {
     const original = previousReview.current;
-    if (original?.restore && original.householdId === householdId && original.id === id) {
+    if (
+      original?.destination === null &&
+      original.householdId === householdId &&
+      original.id === id
+    ) {
       previousReview.current = null;
       return original.review;
     }
-    const previous = arrival.current;
-    arrival.current = undefined;
-    if (home && previous && previous.to === householdId && previous.id === id)
-      offerUndo(previous.from, home, id, true);
+    if (home && original?.destination === householdId && original.id === id)
+      offerUndo(original.householdId, home, id, true);
   };
   const choose = async (to: HouseholdRef) => {
     if (!picker || busy) return;
     setBusy(true);
     try {
       await change(async () => {
-        const source =
-          picker.id !== undefined
-            ? { id: picker.id, lines: picker.review && parkableReceipt(picker.review).lines }
-            : parkableReceipt(picker.review);
-        const saved = await move(householdId, to.id, source);
+        await move(householdId, to.id, picker.id, picker.review && moveLines(picker.review));
         if (picker.review) {
           // Pending food creations belong only to the source. Never send their commands across.
           previousReview.current = {
             householdId,
-            id: saved.id,
+            id: picker.id,
             review: picker.review,
-            restore: false,
+            destination: to.id,
           };
           onLeaveReview();
           // Keep unsaved basket items in their own household.
           if (!staged) {
-            await openReview(to.id, saved.id, householdId);
+            await openReview(to.id, picker.id);
             return;
           }
         }
         setPicker(null);
-        offerUndo(householdId, to, saved.id, false);
+        offerUndo(householdId, to, picker.id, false);
       });
     } finally {
       setBusy(false);
@@ -160,7 +150,6 @@ export function useReceiptMoves(
   );
   return {
     sheet,
-    busy,
     clearUndo,
     onRead,
     home: destinations.length ? home : undefined,

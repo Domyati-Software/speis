@@ -1,13 +1,27 @@
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe, useReadReceipt } from "../data/queries";
-import { loadShare, retainShare, sharedBatch } from "../pwa/sharedReceipt";
+import {
+  clearShare,
+  loadShare,
+  retainShare,
+  saveShare,
+  sharedBatch,
+  sharedReviewDestination,
+} from "../pwa/sharedReceipt";
+import type { Receipt } from "../ui/model";
+import { useToast } from "../ui/toast";
 import { shrinkPhotos } from "./photo";
-import { type ReceiptReview, receiptReview } from "./receipt";
 import { truncateFilename } from "./receiptFiles";
-import { finishSharedReview } from "./sharedReview";
-import type { UnpackContext } from "./unpack";
+
 import { receiptError } from "./useReceiptImport";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    confirmedShare?: { shareId: string; householdId: string };
+  }
+}
 
 type Problem = "invalid" | "unavailable" | "offline" | "unreadable";
 const button =
@@ -16,25 +30,13 @@ const button =
 export function SharedReceiptIntake({
   id,
   householdId,
-  confirmed,
-  choose,
-  context,
   show,
-  park,
-  saving,
   close,
-  replace,
 }: {
   id: string;
   householdId: string;
-  confirmed: boolean;
-  choose: (householdId: string) => void;
-  context: UnpackContext;
-  show: (review: ReceiptReview) => void;
-  park: (review: ReceiptReview) => Promise<boolean>;
-  saving: boolean;
+  show: (review: Receipt) => void;
   close: () => void;
-  replace: (files: File[]) => void;
 }) {
   const { t } = useTranslation();
   const homes = useMe().data?.households;
@@ -43,16 +45,39 @@ export function SharedReceiptIntake({
   const picker = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [name, setName] = useState("");
-  const later = useRef(false);
+  const toast = useToast();
+  const navigate = useNavigate({ from: "/h/$householdId/add" });
+  const confirmation = useLocation({ select: (l) => l.state.confirmedShare });
+  // Router state may change before the new household loader finishes.
+  const confirmed = confirmation?.shareId === id && confirmation.householdId === householdId;
+  const choose = (home: string) =>
+    navigate({
+      params: { householdId: home },
+      search: { shared: true, shareId: id },
+      state: { confirmedShare: { shareId: id, householdId: home } },
+      replace: true,
+    });
+  const replace = async (files: File[]) => {
+    try {
+      const shareId = await saveShare(files);
+      await navigate({ search: { shared: true, shareId }, replace: true });
+      await clearShare(id).catch(() => undefined);
+    } catch {
+      setProblem("unavailable");
+    }
+  };
   const [queued, setQueued] = useState(false);
   const home = homes?.find((h) => h.id === householdId);
   const ready = !!home && (homes?.length === 1 || confirmed);
   useEffect(() => {
     heading.current?.focus();
   }, []);
-  const finish = useEffectEvent((result: Awaited<ReturnType<typeof read>>) =>
-    finishSharedReview(receiptReview(result, context), later.current, park, show, close),
-  );
+  const finish = useEffectEvent((result: Receipt) => {
+    if (sharedReviewDestination(result, queued) === "waiting") {
+      toast({ message: t("add.waiting.saved") });
+      close();
+    } else show(result);
+  });
   useEffect(() => {
     if (problem) return;
     let active = true;
@@ -75,7 +100,7 @@ export function SharedReceiptIntake({
         const result = await read(upload);
         if (!active) return;
         if (result.items.length) {
-          await finish(result);
+          finish(result);
           return;
         }
         setProblem("unreadable");
@@ -166,7 +191,7 @@ export function SharedReceiptIntake({
         ) : (
           ready && (
             <p role="status" className="font-bold">
-              {saving ? t("add.receipt.shared.saving") : t("add.receipt.reading")}
+              {queued ? t("add.receipt.shared.saving") : t("add.receipt.reading")}
             </p>
           )
         )}
@@ -175,20 +200,19 @@ export function SharedReceiptIntake({
             <button
               type="button"
               className={button}
-              disabled={queued || saving}
+              disabled={queued}
               onClick={() => {
-                later.current = true;
                 setQueued(true);
               }}
             >
               {queued ? t("add.receipt.shared.queued") : t("add.receipt.later")}
             </button>
           )}
-          {!saving && (
+          {!queued || problem ? (
             <button type="button" className="pressable min-h-12 w-full font-bold" onClick={close}>
               {t("add.receipt.close")}
             </button>
-          )}
+          ) : null}
         </div>
       </div>
     </main>

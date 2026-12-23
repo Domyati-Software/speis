@@ -160,7 +160,7 @@ function MilestoneDialog({
         <button
           type="button"
           onClick={onClose}
-          className="pressable mt-1 flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand px-5 text-base font-extrabold text-white shadow-[0_6px_16px_rgba(31,77,54,.25)]"
+          className="pressable action-primary action-compact mt-1 w-full"
         >
           {t("milestone.cta")}
         </button>

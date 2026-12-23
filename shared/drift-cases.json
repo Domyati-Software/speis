@@ -310,6 +310,38 @@
       }
     },
     {
+      "name": "rebought boost stays off once the old lot was confirmed on the day of the rebuy",
+      "foods": [{ "id": "mozzarella" }],
+      "stock": [
+        {
+          "id": "mozzarella-old",
+          "food_id": "mozzarella",
+          "location_kind": "fridge",
+          "opened_on": "2026-12-10",
+          "opened_days": 5,
+          "added_on": "2026-12-10",
+          "confirmed_on": "2026-12-16",
+          "predicted_days": 14
+        },
+        {
+          "id": "mozzarella-new",
+          "food_id": "mozzarella",
+          "location_kind": "fridge",
+          "added_on": "2026-12-16",
+          "confirmed_on": "2026-12-16",
+          "predicted_days": 14
+        }
+      ],
+      "expected": {
+        "horizon": 5.0,
+        "seen_days": 2,
+        "drift": 0.4,
+        "unsure": false,
+        "eligible": false,
+        "reason": { "kind": "stale", "horizon": 5, "seen_days": 2 }
+      }
+    },
+    {
       "name": "rebought boost does not fire on sealed full lot",
       "foods": [{ "id": "milk" }],
       "stock": [

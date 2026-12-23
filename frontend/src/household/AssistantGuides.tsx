@@ -113,7 +113,7 @@ function CopyLink({ n, endpointUrl }: { n: number; endpointUrl: string }) {
         <button
           type="button"
           onClick={() => void copy(endpointUrl, t("household.mcp.urlCopied"))}
-          className="pressable inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-extrabold text-white"
+          className="pressable action-primary action-inline"
         >
           <Icon name="copy" size={14} />
           {t("household.mcp.copyUrl")}
@@ -135,10 +135,7 @@ export function AssistantGuides({ endpointUrl }: { endpointUrl: string }) {
         </p>
       </div>
       {guideOrder.map((provider) => (
-        <details
-          key={provider}
-          className="group overflow-hidden rounded-2xl border border-line bg-card"
-        >
+        <details key={provider} className="group overflow-hidden surface-group">
           <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 text-sm font-extrabold text-brand-ink">
             {provider !== "other" ? (
               <>

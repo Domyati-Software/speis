@@ -56,7 +56,14 @@ class Lot(Struct, frozen=True, kw_only=True):
         return LotKey(self.food_id, self.location_id, self.expires_on, self.variant)
 
 
-class Add(NormalizesVariant, Struct, tag="add", kw_only=True):
+class FromReceipt(Struct, kw_only=True):
+    """A command that may come from adding a waiting receipt. `receipt` is then that receipt's
+    `take_receipt`, and the command applies only if that take did."""
+
+    receipt: UUID | None = None
+
+
+class Add(NormalizesVariant, FromReceipt, tag="add", kw_only=True):
     """`estimated` says the phone predicted `expires_on` instead of someone typing it.
     `pack_size` is set for a food counted by the piece: `units` counts pieces, and this many
     come in one pack. `barcode` or `receipt_text` names the code or receipt line it came from."""

@@ -1,6 +1,7 @@
 import { createFileRoute, Navigate, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { captureAnalyticsEvent } from "../analytics/posthog";
 import { rememberDeviceWelcomed, WELCOME_STEPS, type WelcomeStep } from "../data/device";
 import { meQuery, useHousehold, useMe } from "../data/queries";
 import type { Language } from "../i18n";
@@ -66,6 +67,7 @@ function WelcomeSteps({ me }: { me: Me }) {
   const [settling, setSettling] = useState(false);
   const settleTimer = useRef<number | null>(null);
   const prevStep = useRef(step);
+  const lastViewedStep = useRef<WelcomeStep | null>(null);
 
   const lockBriefly = useCallback(() => {
     if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
@@ -83,6 +85,12 @@ function WelcomeSteps({ me }: { me: Me }) {
     }
   }, [step, lockBriefly]);
 
+  useEffect(() => {
+    if (!step || lastViewedStep.current === step) return;
+    lastViewedStep.current = step;
+    captureAnalyticsEvent("onboarding_step_viewed", { step }, me.id);
+  }, [step, me.id]);
+
   useEffect(
     () => () => {
       if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
@@ -92,7 +100,7 @@ function WelcomeSteps({ me }: { me: Me }) {
 
   const destination = search.shared
     ? { to: "/open/$target" as const, params: { target: "add" }, search: shareSearch(search) }
-    : { to: "/" as const };
+    : { to: "/h/$householdId" as const, params: { householdId: me.mainHouseholdId } };
   if (!path) return <Navigate {...destination} replace />;
   const { next, prev, progress } = path;
 
@@ -107,12 +115,13 @@ function WelcomeSteps({ me }: { me: Me }) {
 
   const finish = () => {
     lockBriefly();
-    void navigate(destination);
+    void navigate({ ...destination, replace: true });
   };
   const advance = () => {
     // Past the Home Screen or reminder step, this browser has its device steps behind it, even
     // when setup then leaves through an invite.
     if (step === "home" || step === "notify") rememberDeviceWelcomed();
+    captureAnalyticsEvent("onboarding_step_completed", { step }, me.id);
     if (next) go(next);
     else finish();
   };
@@ -144,6 +153,7 @@ function WelcomeSteps({ me }: { me: Me }) {
           progress={progress}
           onBack={onBack}
           onDone={() => {
+            captureAnalyticsEvent("onboarding_step_completed", { step: "household" }, me.id);
             if (household.members.length !== 1) finish();
           }}
         />

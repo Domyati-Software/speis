@@ -10,7 +10,6 @@ import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
-import { MoveSheet, opensSheet, useCanMove } from "../../../../ui/MoveSheet";
 import {
   daysBetween,
   formatDate,
@@ -19,23 +18,12 @@ import {
   type IsoDate,
   type Language,
   type StockItem,
-  URGENCY_GROUPS,
   type UrgencyGroup,
 } from "../../../../ui/model";
-import {
-  Pill,
-  SectionTitle,
-  SkeletonList,
-  Tile,
-  useBadge,
-  useLanguage,
-  useLotName,
-  useToday,
-} from "../../../../ui/parts";
+import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
 import { ReminderCard } from "../../../../ui/ReminderCard";
 import { offersCheck } from "../../../../ui/reminderCardState";
-import { type StockAction, SwipeCard, showsTimes } from "../../../../ui/StockCard";
-import { useTakeOut } from "../../../../ui/TakeOutSheet";
+import { useStockList } from "../../../../ui/StockList";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: EatSoon,
@@ -82,16 +70,16 @@ function MonthlyRecap({
   };
 
   return (
-    <div className="relative flex flex-col gap-1.5 rounded-[20px] bg-[#1f4d36] p-4 text-white">
+    <div className="relative flex flex-col gap-1.5 surface-report p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-[#9fd3b4]">
+        <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-chart-eaten">
           {t("flows.impact.recapKicker", { month: prevMonthName })}
         </span>
         <button
           type="button"
           aria-label={t("flows.impact.recapDismiss")}
           onClick={dismiss}
-          className="pressable -m-2 flex size-11 items-center justify-center rounded-full text-[#cfe3d5]"
+          className="pressable -m-2 flex size-11 items-center justify-center rounded-full text-on-forest"
         >
           <Icon name="close" size={16} />
         </button>
@@ -151,16 +139,18 @@ function EatSoon() {
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
           ) : urgent ? (
             <>
-              <h1 className="app-display text-[28px] text-brand-ink sm:text-[40px]">
+              <h1 className="page-title">
                 {groups.today.length > 0
                   ? t("home.headline", { count: groups.today.length })
                   : t("home.headlineSoon", { count: groups.next3.length })}
               </h1>
-              <p className="font-semibold text-ink-2">
-                {t("home.restCanWait")}
+              <p
+                className={`font-semibold text-ink-2 ${household?.rescuedThisWeek ? "" : "hidden sm:block"}`}
+              >
+                <span className="hidden sm:inline">{t("home.restCanWait")} </span>
                 {household &&
                   household.rescuedThisWeek > 0 &&
-                  ` ${t("home.rescued", { count: household.rescuedThisWeek })}`}
+                  t("home.rescued", { count: household.rescuedThisWeek })}
               </p>
             </>
           ) : null}
@@ -176,13 +166,15 @@ function EatSoon() {
         )}
       </header>
 
-      <MonthlyRecap
-        householdId={householdId}
-        household={household}
-        today={today}
-        language={language}
-      />
-
+      {stock.isPending ? (
+        <SkeletonList count={5} />
+      ) : empty ? (
+        <FirstRun householdId={householdId} />
+      ) : urgent ? (
+        <Groups householdId={householdId} groups={groups} />
+      ) : (
+        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
+      )}
       <WaitingReceipts
         householdId={householdId}
         onReview={(receipt) =>
@@ -196,18 +188,13 @@ function EatSoon() {
 
       {stock.data && <Reminders householdId={householdId} stock={stock.data} />}
 
-      {stock.isPending ? (
-        <SkeletonList count={5} />
-      ) : empty ? (
-        <FirstRun householdId={householdId} />
-      ) : urgent ? (
-        <>
-          <CookTonight householdId={householdId} />
-          <Groups householdId={householdId} groups={groups} />
-        </>
-      ) : (
-        <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
-      )}
+      <MonthlyRecap
+        householdId={householdId}
+        household={household}
+        today={today}
+        language={language}
+      />
+
       {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
       {household?.needsInvite && (
         <Link
@@ -233,22 +220,8 @@ function Groups({
   groups: Record<UrgencyGroup, StockItem[]>;
 }) {
   const { t } = useTranslation();
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [moving, setMoving] = useState<StockItem | null>(null);
-  const canMove = useCanMove(householdId);
-  const takeOut = useTakeOut(householdId);
-  const act = (item: StockItem, action: StockAction) => {
-    setOpenId(null);
-    takeOut.act(item, action);
-  };
-  const move = (item: StockItem) => {
-    setOpenId(null);
-    setMoving(item);
-  };
-
-  const firstId = URGENCY_GROUPS.map((group) => groups[group][0]?.id).find(Boolean) ?? null;
-
-  const sections = URGENCY_GROUPS.map((group) => {
+  const stockList = useStockList(householdId);
+  const section = (group: UrgencyGroup) => {
     const items = groups[group];
     if (items.length === 0) return null;
     const hidden = items.length - SHOWN[group];
@@ -273,39 +246,25 @@ function Groups({
         >
           {t(`home.groups.${group}`)}
         </SectionTitle>
-        <div className="food-grid">
-          {items.slice(0, SHOWN[group]).map((item) => (
-            <SwipeCard
-              key={item.id}
-              item={item}
-              householdId={householdId}
-              open={openId === item.id}
-              onOpenChange={(open) => setOpenId(open ? item.id : null)}
-              onAction={(action) => act(item, action)}
-              onMove={opensSheet(canMove, item) ? () => move(item) : null}
-              peek={item.id === firstId}
-            />
-          ))}
-        </div>
+        {stockList(items.slice(0, SHOWN[group]))}
       </section>
     );
-  });
+  };
   return (
     <>
-      {sections}
-      {moving && (
-        <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
-      )}
-      {takeOut.sheet}
+      {section("today")}
+      {section("next3")}
+      <CookTonight householdId={householdId} />
+      {section("week")}
+      {section("later")}
     </>
   );
 }
 
 function NothingUrgent({ householdId, later }: { householdId: string; later: StockItem[] }) {
   const { t } = useTranslation();
-  const lotName = useLotName();
-  const badge = useBadge();
   const today = useToday();
+  const stockList = useStockList(householdId);
   const soonest = later[0]?.expiresOn;
   const days = soonest ? daysBetween(today, soonest) : null;
   return (
@@ -314,7 +273,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
         <span className="flex size-16 items-center justify-center rounded-full bg-card text-brand-ink">
           <Icon name="leaf" size={34} strokeWidth={1.6} />
         </span>
-        <h1 className="app-display text-3xl text-brand-ink sm:text-4xl">{t("home.empty.title")}</h1>
+        <h1 className="page-title">{t("home.empty.title")}</h1>
         <p className="m-0 max-w-[300px] text-base text-ink-2">
           {days === null ? t("home.empty.noDates") : t("home.empty.goodFor", { count: days })}
         </p>
@@ -322,28 +281,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
       {later.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <SectionTitle>{t("home.empty.comingUp")}</SectionTitle>
-          <div className="overflow-hidden rounded-2xl bg-card">
-            {later.slice(0, 3).map((item) => (
-              <Link
-                key={item.id}
-                to="/h/$householdId/food/$foodId"
-                params={{ householdId, foodId: item.foodId }}
-                className="flex min-h-[52px] items-center gap-3 border-divider border-t px-3.5 text-[15px] font-bold text-ink no-underline first:border-t-0"
-              >
-                <Tile
-                  short={item.short}
-                  icon={item.icon}
-                  variant={item.variant}
-                  tile={item.tile}
-                  size="sm"
-                  homemade={item.homemade}
-                  count={showsTimes(item) ? item.units : undefined}
-                />
-                <span className="flex-1">{lotName(item, item.variant)}</span>
-                <Pill badge={badge(item)} />
-              </Link>
-            ))}
-          </div>
+          {stockList(later.slice(0, 3))}
         </section>
       )}
       <Link

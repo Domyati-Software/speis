@@ -22,10 +22,13 @@ test("a shared PDF survives login and setup and can be parked while reading", as
   const reading = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/receipts", async (route) => {
-    await reading;
-    await route.continue();
-  });
+  await page.route(
+    (url) => url.pathname.endsWith("/receipts"),
+    async (route) => {
+      await reading;
+      await route.continue();
+    },
+  );
   await page.goto(`/open/add?shared=1&shareId=${shareId}`);
   await page.getByLabel("Dein Name").fill(`Share ${crypto.randomUUID().slice(0, 8)}`);
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
@@ -35,6 +38,8 @@ test("a shared PDF survives login and setup and can be parked while reading", as
   await expect(page.getByRole("heading", { name: "Geteilter Bon" })).toBeFocused();
   await expect(page.getByText("receipt.pdf")).toBeVisible();
   await page.getByRole("button", { name: "Später prüfen" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Wird gespeichert …" })).toBeVisible();
+  await expect(page.getByText("Kassenbon für später gespeichert")).toHaveCount(0);
   release();
   await expect(page.getByText("Kassenbon für später gespeichert")).toBeVisible();
   await expect(
@@ -59,11 +64,14 @@ test("upload waits for household selection and retries the same PDF after a netw
   });
   const shareId = await savePdf(page);
   const uploads: string[] = [];
-  await page.route("**/receipts", async (route) => {
-    uploads.push(new URL(route.request().url()).pathname);
-    if (uploads.length === 1) await route.abort();
-    else await route.continue();
-  });
+  await page.route(
+    (url) => url.pathname.endsWith("/receipts"),
+    async (route) => {
+      uploads.push(new URL(route.request().url()).pathname);
+      if (uploads.length === 1) await route.abort();
+      else await route.continue();
+    },
+  );
   await page.goto(`/open/add?shared=1&shareId=${shareId}`);
   await expect(page.getByText("Für welchen Haushalt?")).toBeVisible();
   expect(uploads).toEqual([]);

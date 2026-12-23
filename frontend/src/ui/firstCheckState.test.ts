@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lotId } from "../data/apply";
 import type { ApiCheckOptions, ApiFirstCheck } from "../data/speis";
+import { stockItem } from "../test/fixtures";
 import { answersFor, type CheckViewInputs, checkView, lotOf, slotLabel } from "./firstCheckState";
 import type { StockItem } from "./model";
 
@@ -148,36 +149,7 @@ describe("the check's slot", () => {
 });
 
 function item(more: Partial<StockItem> = {}): StockItem {
-  return {
-    id: lotId(skyr),
-    key: skyr,
-    foodId: "skyr",
-    names: { de: "Skyr", en: "Skyr" },
-    short: { de: "SK", en: "SK" },
-    icon: null,
-    variant: null,
-    needsVariant: false,
-    category: "dairy",
-    tile: "blue",
-    location: { id: "fridge", name: "Kühlschrank", kind: "fridge" },
-    level: "full",
-    units: 1,
-    expiresOn: skyr.expires_on,
-    dateKind: "best_before",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
-    addedOn: "2026-12-18",
-    addedBy: null,
-    confirmedOn: "2026-12-18",
-    confirmedAt: "2026-12-18T12:00:00Z",
-    source: null,
-    ...more,
-  };
+  return stockItem(lotId(skyr), skyr.food_id, { expiresOn: skyr.expires_on, ...more });
 }
 
 describe("the landing", () => {

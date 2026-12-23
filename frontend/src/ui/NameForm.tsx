@@ -44,7 +44,7 @@ export function NameForm({
       onSubmit={(event) => void submit(event)}
       className="flex min-w-0 flex-1 flex-col gap-2.5 py-3"
     >
-      <label className="flex h-[50px] items-center rounded-[14px] border border-line bg-canvas px-3.5 focus-within:border-brand">
+      <label className="field bg-canvas">
         <span className="sr-only">{label}</span>
         <input
           value={name}
@@ -55,16 +55,19 @@ export function NameForm({
           // biome-ignore lint/a11y/noAutofocus: the field opens because the person asked to type
           autoFocus
           enterKeyHint="done"
-          className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
         />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className="m-0 mx-1 text-[13px] font-semibold text-danger-ink">
+          {error}
+        </p>
+      )}
       {children}
       <div className="flex gap-2">
         <button
           type="submit"
           disabled={!name.trim() || Boolean(error) || busy}
-          className="pressable inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand px-4 font-extrabold text-white disabled:opacity-50"
+          className="pressable action-primary action-inline flex-1"
         >
           <Icon name="check" size={18} />
           {submitLabel}

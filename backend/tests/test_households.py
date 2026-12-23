@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
 from speis.households.invites import InviteWindow, hash_code, invite_window
-from tests.conftest import FakeGoogle, MakeUser, main_household, sign_in
-from tests.stock_helpers import Home, command
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home, command, main_household
 
 
 async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> None:
@@ -104,19 +104,6 @@ async def test_custom_name_wins_across_kind_changes(make_user: MakeUser) -> None
     changed = (await anna.patch(url, json={"kind": "pantry"})).json()["locations"][0]
     assert changed["name"] == "Cellar"
     assert changed["default_names"] is None
-
-
-async def test_signing_in_again_keeps_the_same_household(
-    client: AsyncTestClient, fake_google: FakeGoogle
-) -> None:
-    await sign_in(client, fake_google)
-    first = (await client.get("/api/me")).json()
-
-    await sign_in(client, fake_google)
-    second = (await client.get("/api/me")).json()
-
-    assert second["main_household_id"] == first["main_household_id"]
-    assert len(second["households"]) == 1
 
 
 @pytest.mark.parametrize(

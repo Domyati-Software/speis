@@ -18,7 +18,7 @@ export function JoinWithCode() {
     <form onSubmit={submit} className="flex flex-col gap-1.5">
       <SectionTitle>{t("invite.enterCode")}</SectionTitle>
       <div className="flex gap-2">
-        <label className="flex h-[50px] min-w-0 flex-1 items-center rounded-[14px] border border-line bg-card px-3.5 focus-within:border-brand">
+        <label className="field flex-1">
           <span className="sr-only">{t("invite.enterCode")}</span>
           <input
             value={code}
@@ -26,12 +26,12 @@ export function JoinWithCode() {
             placeholder={t("invite.codePlaceholder")}
             autoCapitalize="characters"
             autoComplete="off"
-            className="min-w-0 flex-1 bg-transparent text-base font-semibold uppercase tracking-[0.06em] text-ink outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-ink-2"
+            className="uppercase tracking-[0.06em] placeholder:normal-case placeholder:tracking-normal"
           />
         </label>
         <button
           type="submit"
-          className="pressable min-h-[50px] shrink-0 rounded-[14px] bg-brand-soft px-4 font-extrabold text-brand-ink"
+          className="pressable action-secondary action-compact min-h-(--field-size) shrink-0"
         >
           {t("invite.go")}
         </button>

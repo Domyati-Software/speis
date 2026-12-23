@@ -6,7 +6,7 @@ import {
   type FoodCreation,
 } from "../data/commands";
 import { piecesIn } from "../data/map";
-import type { ApiParkReceipt, ApiReviewedLine, Command } from "../data/speis";
+import type { ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
@@ -20,7 +20,7 @@ import type {
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
-import { commit } from "./commit";
+import { commit, stamp } from "./commit";
 import {
   type Draft,
   type DraftEdit,
@@ -54,6 +54,7 @@ function sameChoice(a: Choice | undefined, b: Choice): boolean {
 
 /** One line of the receipt in the review list. Only a row with a food can be checked. */
 export type ReceiptRow = {
+  edits?: ReviewEdits;
   /** The alias key, null for a line that is never linked: picking its food links nothing. */
   text: string | null;
   /** What the receipt printed. */
@@ -78,8 +79,6 @@ export function acceptsLine(line: ReceiptRow["line"]): boolean {
 }
 
 export type ReceiptReview = {
-  /** Indexed by printed row, including duplicate lines with independent quantities and checks. */
-  edits?: (ReviewEdits | undefined)[];
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
@@ -91,6 +90,8 @@ export type ReceiptReview = {
   pendingCreates?: readonly FoodCreation[];
   /** The photo's capture when receipt collection kept it. */
   captureId: string | null;
+  /** The waiting receipt it is saved as, which adding takes off the list. */
+  waitingId: string | null;
 };
 
 export type ReceiptEvent =
@@ -110,13 +111,22 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
+/**
+ * The printed line to show under a line's food: none when the variety is the whole line. A
+ * variety cut short to fit still shows the line, as the part cut off, such as "(GYROS-ART)",
+ * can be what tells a wrong guess.
+ */
+export function printedHint(variant: string | null, printed: string): string | null {
+  return variant === normalizeVariant(printed) ? null : printed;
+}
+
 /** A line without a key names a counter category, such as "BELEG WURST/SCHINKEN", not a product. */
 function printedProduct(row: { text: string | null; name: string }): string | null {
   return row.text === null ? null : row.name;
 }
 
 export function receiptReview(
-  { items, missing, store, captureId }: Receipt,
+  { items, missing, store, captureId, waitingId }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
@@ -155,33 +165,26 @@ export function receiptReview(
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  // Build linked from the destination before applying edits so commit can detect new aliases.
-  const edits = items.map((item) => item.edits);
+  // Destination aliases remain the baseline for commit, even after restoring explicit edits.
   return {
     rows: rows.map((row, i) => restoreRow(row, items[i], context)),
-    edits,
     linked,
     missing,
     store,
     pendingCreates: [],
     captureId,
+    waitingId,
   };
 }
 
-/** The receipt's lines in the shape `POST /receipts/waiting` accepts for later review. */
-export function parkableReceipt(review: ReceiptReview): ApiParkReceipt {
-  return {
-    store: review.store,
-    lines: review.rows.map(({ text, name, units, unitPriceCents }, index) => ({
-      ...(review.edits?.[index] && { edits: review.edits[index] }),
-      text,
-      name,
-      units,
-      unit_price_cents: unitPriceCents ?? null,
-    })),
-    missing: review.missing,
-    capture_id: review.captureId,
-  };
+export function moveLines(review: ReceiptReview) {
+  return review.rows.map(({ text, name, units, unitPriceCents, edits }) => ({
+    text,
+    name,
+    units,
+    unit_price_cents: unitPriceCents ?? null,
+    edits,
+  }));
 }
 
 /** How the member left each line when they added the receipt, for its capture. */
@@ -211,7 +214,7 @@ export function reviewedLines({ rows }: ReceiptReview): ApiReviewedLine[] {
   });
 }
 
-function pickedLine(row: ReceiptRow, draft: Draft): ReceiptRow["line"] {
+function pickedLine(row: ReceiptRow, draft: Draft): Extract<ReceiptRow["line"], { kind: "food" }> {
   return {
     kind: "food",
     checked: true,
@@ -261,6 +264,7 @@ function restoreRow(
 ): ReceiptRow {
   const edits = item?.edits;
   if (!edits) return row;
+  row = { ...row, edits };
   if (edits.choice === "not_food" || edits.choice === "needs_food")
     return { ...row, line: { kind: edits.choice } };
   let line = row.line;
@@ -296,81 +300,38 @@ export function receipt(
   event: ReceiptEvent,
   context: UnpackContext,
 ): ReceiptReview {
-  const next = changeReceipt(review, event, context);
-  if (next === review) return review;
-  const edits = review.edits?.slice() ?? [];
-  const rows = next.rows.map((row, i) => {
-    const before = review.rows[i];
-    if (row === before || event.type === "set_units") return row;
-    const line = row.line;
-    if (line.kind !== "food") {
-      edits[i] = { choice: line.kind };
-      return row;
-    }
-    const old = edits[i];
-    const draft = line.draft;
-    switch (event.type) {
-      case "pick":
-      case "confirm_scan": {
-        const resolving = before?.line.kind === "needs_food" && before.line.unavailable && old;
-        const edit: ReviewEdits = {
-          ...(resolving ? old : {}),
-          choice: "food",
-          food_id: draft.food.id,
-          barcode: draft.barcode,
-          variant:
-            resolving && event.type === "pick" && event.variant === undefined
-              ? (old.variant ?? draft.variant)
-              : draft.variant,
-          ...(event.type === "pick" &&
-            event.location && {
-              location_kind: draft.location.kind,
-              location_name: draft.location.name,
-            }),
-          ...(draft.expiryTouched && { date_kind: draft.dateKind, expires_on: draft.expiresOn }),
-          ...(event.type === "confirm_scan" && { pack_size: draft.packSize }),
-        };
-        edits[i] = edit;
-        return resolving ? { ...row, line: applyEdits(line, edit, context) } : row;
-      }
-      case "toggle":
-        edits[i] = { ...old, checked: line.checked };
-        break;
-      case "set_variant":
-        edits[i] = { ...old, variant: draft.variant };
-        break;
-      case "set_location":
-        edits[i] = {
-          ...old,
-          location_kind: draft.location.kind,
-          location_name: draft.location.name,
-        };
-        break;
-      case "set_pack_size":
-        edits[i] = { ...old, pack_size: draft.packSize };
-        break;
-      case "set_expiry":
-        edits[i] = { ...old, expires_on: draft.expiresOn, date_kind: draft.dateKind };
-        break;
-    }
-    return row;
-  });
-  return { ...next, rows, edits };
-}
-
-function changeReceipt(
-  review: ReceiptReview,
-  event: ReceiptEvent,
-  context: UnpackContext,
-): ReceiptReview {
   const { rows } = review;
   const target = rows[event.index];
   if (!target) return review;
-  const sameText = (change: (row: ReceiptRow) => ReceiptRow["line"]) =>
+  const pick = (
+    row: ReceiptRow,
+    draft: Draft,
+    selection: Extract<ReceiptEvent, { type: "pick" | "confirm_scan" }>,
+  ): ReceiptRow => {
+    const old = row.line.kind === "needs_food" && row.line.unavailable ? row.edits : undefined;
+    const edits: ReviewEdits = {
+      ...old,
+      choice: "food",
+      food_id: draft.food.id,
+      barcode: draft.barcode,
+      variant:
+        selection.type === "pick" && selection.variant === undefined
+          ? (old?.variant ?? draft.variant)
+          : draft.variant,
+      ...(selection.type === "pick" &&
+        selection.location && {
+          location_kind: draft.location.kind,
+          location_name: draft.location.name,
+        }),
+      ...(draft.expiryTouched && { date_kind: draft.dateKind, expires_on: draft.expiresOn }),
+      ...(selection.type === "confirm_scan" && { pack_size: draft.packSize }),
+    };
+    const line = pickedLine(row, draft);
+    return { ...row, edits, line: old ? applyEdits(line, edits, context) : line };
+  };
+  const sameText = (change: (row: ReceiptRow) => ReceiptRow) =>
     rows.map((row) =>
-      row === target || (target.text !== null && row.text === target.text)
-        ? { ...row, line: change(row) }
-        : row,
+      row === target || (target.text !== null && row.text === target.text) ? change(row) : row,
     );
   const onTarget = (change: (row: ReceiptRow) => ReceiptRow) =>
     rows.map((row, i) => (i === event.index ? change(row) : row));
@@ -381,7 +342,11 @@ function changeReceipt(
       return withRows(
         onTarget((row) =>
           row.line.kind === "food"
-            ? { ...row, line: { ...row.line, checked: !row.line.checked } }
+            ? {
+                ...row,
+                edits: { ...row.edits, checked: !row.line.checked },
+                line: { ...row.line, checked: !row.line.checked },
+              }
             : row,
         ),
       );
@@ -390,7 +355,7 @@ function changeReceipt(
       const scanned = scannedDraft(event.result, context);
       return withRows(
         sameText((row) =>
-          pickedLine(row, row === target ? scanned : { ...scanned, barcode: null }),
+          pick(row, row === target ? scanned : { ...scanned, barcode: null }, event),
         ),
       );
     }
@@ -421,45 +386,76 @@ function changeReceipt(
           if (event.expiry) {
             draft = editDraft(draft, { type: "set_expiry", ...event.expiry }, context);
           }
-          return pickedLine(row, draft);
+          return pick(row, draft, event);
         }),
       };
     }
     case "not_food":
-      return withRows(sameText(() => ({ kind: "not_food" })));
-    case "is_food":
-      return withRows(sameText(() => ({ kind: "needs_food" })));
-    case "set_variant":
       return withRows(
-        sameText((row) =>
-          row.line.kind === "food"
-            ? { ...row.line, suggested: false, draft: editDraft(row.line.draft, event, context) }
-            : row.line,
-        ),
+        sameText((row) => ({ ...row, edits: { choice: "not_food" }, line: { kind: "not_food" } })),
       );
+    case "is_food":
+      return withRows(
+        sameText((row) => ({
+          ...row,
+          edits: { choice: "needs_food" },
+          line: { kind: "needs_food" },
+        })),
+      );
+    case "set_variant":
     case "set_location":
     case "set_expiry":
     case "set_units":
-    case "set_pack_size":
+    case "set_pack_size": {
+      const update = event.type === "set_variant" ? sameText : onTarget;
       return withRows(
-        onTarget((row) => {
+        update((row) => {
           if (row.line.kind !== "food") return row;
           const draft = editDraft(row.line.draft, event, context);
-          return { ...row, units: draft.units, line: { ...row.line, draft } };
+          const line = {
+            ...row.line,
+            draft,
+            suggested: event.type !== "set_variant" && row.line.suggested,
+          };
+          const edits = { ...row.edits };
+          switch (event.type) {
+            case "set_variant":
+              edits.variant = draft.variant;
+              break;
+            case "set_location":
+              edits.location_kind = draft.location.kind;
+              edits.location_name = draft.location.name;
+              break;
+            case "set_expiry":
+              edits.expires_on = draft.expiresOn;
+              edits.date_kind = draft.dateKind;
+              break;
+            case "set_pack_size":
+              edits.pack_size = draft.packSize;
+              break;
+            case "set_units":
+              return { ...row, line, units: draft.units };
+          }
+          return { ...row, line, edits };
         }),
       );
+    }
   }
 }
 
 /**
  * Adds for every checked row, and one link for every text whose choice differs from what
  * the server remembers. A text's choice is the food of a checked row or not food; an unchecked
- * suggestion is no choice, so it links nothing.
+ * suggestion is no choice, so it links nothing. A waiting receipt goes first with a
+ * `take_receipt` that every other command names, so the server applies them only if this take
+ * got the receipt: never twice, from a retry, another tab or another member.
  */
 export function commitReceipt(
-  { rows, linked, store, pendingCreates = [] }: ReceiptReview,
+  { rows, linked, store, pendingCreates = [], waitingId }: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
+  const take: Command | null =
+    waitingId === null ? null : { type: "take_receipt", ...stamp(context), receipt_id: waitingId };
   const entries: SessionEntry[] = [];
   const adds: Command[] = [];
   const usedFoodIds = new Set<string>();
@@ -468,7 +464,7 @@ export function commitReceipt(
     if (!acceptsLine(line)) continue;
     if (line.kind === "food") {
       usedFoodIds.add(line.draft.food.id);
-      const added = commit(line.draft, context);
+      const added = commit(take ? { ...line.draft, take: take.id } : line.draft, context);
       entries.push(added.entry);
       adds.push(...added.send);
     }
@@ -489,8 +485,7 @@ export function commitReceipt(
     .map(
       ([text, choice]): Command => ({
         type: "link_receipt_text",
-        id: context.newId(),
-        occurred_at: context.now(),
+        ...stamp(context, take?.id),
         text,
         food_id: choice.foodId,
         variant: choice.variant,
@@ -499,6 +494,8 @@ export function commitReceipt(
         name: choice.name,
       }),
     );
-  const creates = pendingCreates.filter((c) => usedFoodIds.has(c.create.id));
-  return { entries, send: [...creationCommands(...creates), ...adds, ...links] };
+  const creates = creationCommands(
+    ...pendingCreates.filter((c) => usedFoodIds.has(c.create.id)),
+  ).map((command) => (take ? { ...command, receipt: take.id } : command));
+  return { entries, send: [...(take ? [take] : []), ...creates, ...adds, ...links] };
 }

@@ -9,7 +9,7 @@ import { createOutbox, type OutboxEntry } from "./outbox";
 import type { ApiMe, ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
 export type { OutboxEntry } from "./outbox";
-export type SyncData = Pick<SpeisData, "stock" | "foods" | "send" | "me">;
+export type SyncData = Pick<SpeisData, "stock" | "foods" | "recipes" | "send" | "me">;
 
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
@@ -192,8 +192,8 @@ export function createSync(
 
   /**
    * Fetches the stock and, in the same step, drops the commands in `batch` from the outbox.
-   * When one of them changed a food, the foods come along too, so a new name or minimum never
-   * shows the server's old value in between.
+   * Refresh changed foods and recipes before dropping their optimistic versions. Otherwise
+   * opening a just-saved recipe can initialize its editor with an empty draft.
    */
   async function refresh(
     householdId: string,
@@ -211,22 +211,39 @@ export function createSync(
       }
       return FOOD_COMMANDS.has(command.type);
     });
-    const [stock, foods] = await Promise.all([
+    const changesRecipes = batch.some(
+      ({ command }) => command.type === "save_recipe" || command.type === "delete_recipe",
+    );
+    const [stock, foods, recipes] = await Promise.all([
       data.stock(householdId),
       changesFoods ? data.foods(householdId) : undefined,
+      changesRecipes ? data.recipes(householdId) : undefined,
     ]);
     if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
     if (revision !== revisions.get(householdId)) return readStock(householdId);
     queryClient.setQueryData(keys.stock(householdId), stock);
     if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
+    if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes);
     if (contained.size === 0) return stock;
+    // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
+    // the waiting list before its take leaves the outbox, which hides it until now.
+    const taken = new Set(
+      batch.flatMap(({ command }) => (command.type === "take_receipt" ? [command.receipt_id] : [])),
+    );
+    // An undo may put a taken receipt back.
+    if (taken.size > 0 || batch.some(({ command }) => command.type === "undo")) {
+      const waiting = keys.waitingReceipts(householdId);
+      queryClient.setQueryData<{ id: string }[]>(waiting, (list) =>
+        list?.filter((receipt) => !taken.has(receipt.id)),
+      );
+      void queryClient.invalidateQueries({ queryKey: waiting });
+    }
     outbox.finish(batch, "remove");
     change(entries.filter((entry) => !contained.has(entry)));
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
     if (batch.every((e) => e.command.type.startsWith("shopping_"))) return stock;
     const removed = batch.some((e) => e.command.type === "delete_food");
-    const recipes = removed || batch.some((e) => e.command.type.endsWith("_recipe"));
     const links = batch.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
@@ -237,7 +254,7 @@ export function createSync(
       ["history", householdId],
       ["impact", householdId],
       ["waste", householdId],
-      ...(recipes ? [keys.recipes(householdId)] : []),
+      ...(removed && !recipes ? [keys.recipes(householdId)] : []),
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }

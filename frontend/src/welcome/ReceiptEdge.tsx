@@ -4,7 +4,7 @@ export function ReceiptEdge({ flip = false }: { flip?: boolean }) {
       aria-hidden="true"
       viewBox="0 0 240 8"
       preserveAspectRatio="none"
-      className={`block h-2 w-full text-[#f8f4ea] ${flip ? "rotate-180" : ""}`}
+      className={`block h-2 w-full text-receipt ${flip ? "rotate-180" : ""}`}
     >
       <path
         fill="currentColor"

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { FoodChoice, Location, RememberedLink, StockItem } from "../ui/model";
+import { foodChoice, fridge, stockItem } from "../test/fixtures";
+import type { Location, RememberedLink, StockItem } from "../ui/model";
 import { canOpen, commandFor } from "../ui/StockCard";
 import {
   createCategoryCommand,
@@ -11,7 +12,6 @@ import {
   takeOutCommand,
 } from "./commands";
 
-const fridge: Location = { id: "fridge", name: "Kühlschrank", kind: "fridge" };
 const freezer: Location = { id: "freezer", name: "Gefrierschrank", kind: "freezer" };
 const pantry: Location = { id: "pantry", name: "Vorratsschrank", kind: "pantry" };
 const today = "2026-12-05";
@@ -67,35 +67,14 @@ describe("shoppingTarget", () => {
 });
 
 function lot(location: Location, units: number): StockItem {
-  return {
-    id: "lot",
-    key: { food_id: "butter", location_id: location.id, expires_on: "2026-12-20", variant: null },
-    foodId: "butter",
-    names: { de: "Butter", en: "Butter" },
-    short: { de: "Bu", en: "Bu" },
-    icon: null,
-    variant: null,
-    needsVariant: false,
-    category: "dairy",
-    tile: "cream",
+  return stockItem("lot", "butter", {
     location,
-    level: "full",
     units,
     expiresOn: "2026-12-20",
-    dateKind: "best_before",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    counted: false,
     predictions: { freezer: { fixed: null, learned: null, built_in: 180 } },
-    openedDays: null,
     addedOn: today,
-    addedBy: null,
     confirmedOn: today,
-    confirmedAt: `${today}T12:00:00Z`,
-    source: null,
-  };
+  });
 }
 
 describe("moveCommand", () => {
@@ -161,34 +140,12 @@ describe("lot counts", () => {
 });
 
 describe("relinkCommand", () => {
-  const milkFood: FoodChoice = {
-    id: "milk",
-    short: { de: "Mi", en: "Mi" },
-    icon: "milk",
-    tile: "blue",
-    names: { de: "Milch", en: "Milk" },
-    aliases: [],
-    category: "dairy",
-    locationKind: "fridge",
-    defaultLocationId: null,
-    dateKind: "best_before",
-    kindDays: { fridge: 7 },
-    predictions: {},
-    packSize: null,
-    minQuantity: 1,
-    variants: ["1,5 %", "3,5 %"],
-    needsVariant: false,
-    homemade: false,
-    openedDays: 4,
-    custom: false,
-    addCount: 0,
-  };
   const receiptLink: RememberedLink = {
     source: "receipt_line",
     key: "BIO LEICHTMILCH",
     name: "BIO LEICHTMILCH",
     store: "rewe",
-    food: milkFood,
+    food: foodChoice("milk", { variants: ["1,5 %", "3,5 %"] }),
     variant: "1,5 %",
     packSize: null,
     linkedBy: null,

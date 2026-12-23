@@ -34,19 +34,19 @@ export function ReceiptImportOverlay({
           <div className="relative w-[124px] overflow-hidden">
             <div className="drop-shadow-[0_6px_10px_rgba(27,56,39,.14)]">
               <ReceiptEdge />
-              <div className="bg-[#f8f4ea] px-3 py-2.5">
-                <div className="mx-auto mb-2.5 h-1.5 w-12 rounded-full bg-[#26342a]/35" />
-                <div className="flex flex-col gap-2 border-y border-dashed border-[#c7c0b0] py-2.5">
+              <div className="bg-receipt px-3 py-2.5">
+                <div className="mx-auto mb-2.5 h-1.5 w-12 rounded-full bg-receipt-ink/35" />
+                <div className="flex flex-col gap-2 border-y border-dashed border-receipt-line py-2.5">
                   {LINES.map((line) => (
                     <div key={line.id} className="flex items-center justify-between gap-2">
-                      <span className={`h-1.5 rounded-full bg-[#26342a]/45 ${line.label}`} />
-                      <span className={`h-1.5 rounded-full bg-[#26342a]/30 ${line.price}`} />
+                      <span className={`h-1.5 rounded-full bg-receipt-ink/45 ${line.label}`} />
+                      <span className={`h-1.5 rounded-full bg-receipt-ink/30 ${line.price}`} />
                     </div>
                   ))}
                 </div>
                 <div className="mt-2.5 flex items-center justify-between">
-                  <span className="h-2 w-9 rounded-full bg-[#26342a]/55" />
-                  <span className="h-2 w-7 rounded-full bg-[#26342a]/55" />
+                  <span className="h-2 w-9 rounded-full bg-receipt-ink/55" />
+                  <span className="h-2 w-7 rounded-full bg-receipt-ink/55" />
                 </div>
               </div>
               <ReceiptEdge flip />

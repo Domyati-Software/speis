@@ -18,12 +18,18 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
   const landing = path === "/";
   const menuLabel = t("landing.nav.menu");
   const prefix = landing ? "" : home;
-  const links = [
-    [`${prefix}#problem`, t("landing.nav.features")],
+  const links: [string, string][] = [
     [`${prefix}#ereceipts`, t("landing.nav.receipts")],
+    [`${prefix}#problem`, t(landing ? "tabs.inventory" : "landing.nav.features")],
     [`${prefix}#shopping`, t("landing.nav.shopping")],
     [`${prefix}#assistant`, t("landing.nav.assistant")],
-  ] as const;
+  ];
+  if (landing) links.push(["#recipes", t("recipes.tab")]);
+  const productLinks = links.map(([href, label]) => (
+    <a key={href} href={href}>
+      {label}
+    </a>
+  ));
 
   return (
     <div
@@ -43,12 +49,11 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
             <img src="/logo.svg" width="36" height="36" alt="" />
             Speis
           </a>
-          <nav className="site-nav hidden md:flex" aria-label={menuLabel}>
-            {links.map(([href, label]) => (
-              <a key={href} href={href}>
-                {label}
-              </a>
-            ))}
+          <nav
+            className={landing ? "site-nav hidden lg:flex" : "site-nav hidden md:flex"}
+            aria-label={menuLabel}
+          >
+            {productLinks}
           </nav>
           <div className="site-tools">
             <button
@@ -78,7 +83,7 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
               <>
                 <button
                   type="button"
-                  className="site-menu-trigger pressable grid place-items-center md:hidden"
+                  className="site-menu-trigger pressable grid place-items-center lg:hidden"
                   popoverTarget="site-menu"
                   disabled={!ready}
                   aria-label={menuLabel}
@@ -89,7 +94,7 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
                 </button>
                 <nav
                   id="site-menu"
-                  className="site-menu md:hidden"
+                  className="site-menu lg:hidden"
                   popover="auto"
                   aria-label={menuLabel}
                 >
@@ -112,10 +117,26 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
       {children}
       <footer className="site-foot">
         <div className="site-width flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <a href={home} className="flex items-center gap-3">
-            <img src="/logo.svg" alt="" width="28" height="28" />
-            {t("landing.footer.tagline")}
-          </a>
+          {landing ? (
+            <>
+              <div>
+                <a className="site-mark" href="#top">
+                  <img src="/logo.svg" width="36" height="36" alt="" />
+                  Speis
+                </a>
+                <p>{t("landing.footer.about")}</p>
+              </div>
+              <nav className="foot-product" aria-label={t("landing.footer.product")}>
+                {productLinks}
+                <a href="#faq">{t("landing.faq.title")}</a>
+              </nav>
+            </>
+          ) : (
+            <a href={home} className="flex items-center gap-3">
+              <img src="/logo.svg" alt="" width="28" height="28" />
+              {t("landing.footer.tagline")}
+            </a>
+          )}
           <nav
             className="flex flex-wrap gap-x-6 font-extrabold"
             aria-label={t("landing.footer.legal")}
@@ -136,6 +157,11 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
             </a>
             <a href="/login">{t("landing.nav.signIn")}</a>
           </nav>
+          {landing && (
+            <a className="foot-top" href="#top" aria-label={t("landing.footer.top")}>
+              <Icon name="down" className="rotate-180" />
+            </a>
+          )}
         </div>
       </footer>
     </div>

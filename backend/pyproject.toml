@@ -14,6 +14,7 @@ dependencies = [
     "msgspec>=0.23.0",
     "onnxruntime>=1.32.0",
     "pillow>=13.0.0",
+    "posthog>=8.18.1",
     "pypdf>=7.2.0",
     "pywebpush>=2.5.0",
     "pyyaml>=6.0.4",
@@ -62,4 +63,5 @@ filterwarnings = ["ignore:The declarative_mixin decorator:DeprecationWarning"]
 markers = [
     "ocr: runs the real OCR on receipt images, seconds each (`-m ocr` runs only these)",
     "extended: a receipt of the private extended set in SPEIS_EXTENDED_CORPUS (`-m extended`)",
+    "worker_process: reads in a real worker process, about 2 s to start, where a thread will not do",
 ]

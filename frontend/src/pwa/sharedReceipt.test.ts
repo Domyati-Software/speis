@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { finishSharedReview } from "../add/sharedReview";
 import { Route as Add } from "../routes/h/$householdId/add";
 import { Route as Open } from "../routes/open.$target";
 import { Route as Welcome } from "../routes/welcome";
@@ -11,6 +10,7 @@ import {
   type SharedReceiptStore,
   saveShare,
   sharedBatch,
+  sharedReviewDestination,
 } from "./sharedReceipt";
 
 function memoryStore(): SharedReceiptStore {
@@ -92,25 +92,8 @@ it("enforces PDF and combined screenshot byte limits", () => {
   expect(sharedBatch([large, large, image(1)])).toBeNull();
 });
 
-it("leaves for WaitingReceipts only after server confirmation and keeps a failed save editable", async () => {
-  const show = vi.fn(),
-    saved = vi.fn();
-  let confirm!: (ok: boolean) => void;
-  const response = new Promise<boolean>((resolve) => {
-    confirm = resolve;
-  });
-  const park = vi.fn(() => response);
-  const pending = finishSharedReview("review", true, park, show, saved);
-  expect(park).toHaveBeenCalledWith("review");
-  expect(saved).not.toHaveBeenCalled();
-  confirm(true);
-  await pending;
-  expect(saved).toHaveBeenCalledOnce();
-  expect(show).not.toHaveBeenCalled();
-  await finishSharedReview("retry", true, async () => false, show, saved);
-  expect(show).toHaveBeenCalledWith("retry");
-  expect(saved).toHaveBeenCalledOnce();
-  await finishSharedReview("now", false, park, show, saved);
-  expect(park).toHaveBeenCalledOnce();
-  expect(show).toHaveBeenCalledWith("now");
+it("only bypasses review after the server confirms the waiting receipt", () => {
+  expect(sharedReviewDestination({ waitingId: null }, true)).toBe("review");
+  expect(sharedReviewDestination({ waitingId: "saved" }, false)).toBe("review");
+  expect(sharedReviewDestination({ waitingId: "saved" }, true)).toBe("waiting");
 });

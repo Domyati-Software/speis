@@ -31,19 +31,12 @@ import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
-import { ReceiptList } from "../../../add/ReceiptList";
+import { ReceiptReviewScreen } from "../../../add/ReceiptReviewScreen";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
-import {
-  commitReceipt,
-  type ReceiptEvent,
-  type ReceiptReview,
-  receipt,
-  receiptReview,
-  reviewedLines,
-} from "../../../add/receipt";
+import type { ReceiptReview } from "../../../add/receipt";
 import { classifyReceiptFiles } from "../../../add/receiptFiles";
 import { SharedReceiptIntake } from "../../../add/SharedReceiptIntake";
-import { ListChips, SessionList, UnpackList } from "../../../add/UnpackLists";
+import { SessionList, ShoppingChoices, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
   initialUnpack,
@@ -66,14 +59,12 @@ import {
   useFoods,
   useHousehold,
   useResolveBarcode,
-  useReviewCapture,
   useShopping,
-  useThrowAwayReceipt,
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
 import type { Command } from "../../../data/speis";
-import { clearShare, type ShareSearch, saveShare, shareSearch } from "../../../pwa/sharedReceipt";
+import { clearShare, type ShareSearch, shareSearch } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
 import {
   type Category,
@@ -81,6 +72,7 @@ import {
   type FoodChoice,
   type IsoDate,
   predictionAt,
+  type Receipt,
   type ShoppingItem,
   UNEXPLAINED,
 } from "../../../ui/model";
@@ -94,7 +86,6 @@ type AddMode = "photo" | "barcode" | "search";
 declare module "@tanstack/react-router" {
   interface HistoryState {
     addMode?: AddMode;
-    confirmedShare?: { shareId: string; householdId: string };
   }
 }
 
@@ -154,7 +145,8 @@ type Overlay =
       variant?: string | null;
       shoppingItem?: ShoppingItem;
     }
-  | { kind: "review"; review: ReceiptReview; waitingId?: string; confirmingDiscard?: boolean }
+  /** `key` starts the review afresh for each receipt opened. */
+  | { kind: "review"; read: Receipt; key: string; original?: ReceiptReview }
   | { kind: "scan"; initialFile?: File }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
@@ -174,7 +166,6 @@ function Unpack({
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const { receipt: receiptToOpen, basket, shared, shareId = "" } = Route.useSearch();
-  const confirmedShare = useLocation({ select: (location) => location.state.confirmedShare });
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -190,8 +181,6 @@ function Unpack({
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
   const waiting = useWaitingReceipts(householdId).data ?? [];
-  const throwAwayReceipt = useThrowAwayReceipt(householdId);
-  const reviewCapture = useReviewCapture(householdId);
 
   const [state, setState] = useState(initialUnpack);
   const stateRef = useRef(initialUnpack);
@@ -209,7 +198,6 @@ function Unpack({
     if (mode === "search") searchInput.current?.focus();
   }, [mode]);
   const stagedBasket = useRef(false);
-  const leavingReceipt = useRef(false);
   const [flash, setFlash] = useState(0);
   const [bump, setBump] = useState(0);
   const listedFoodIds = useMemo(
@@ -218,7 +206,6 @@ function Unpack({
   );
   const video = useRef<HTMLVideoElement>(null);
   const reviewing = overlay?.kind === "review";
-  const hasReceiptRows = reviewing && overlay.review.rows.length > 0;
   const search = overlay?.kind === "search" ? overlay : null;
   const dating = overlay?.kind === "date";
   /** A receipt list or the receipt scanner in place of the camera: it pauses and nothing reads. */
@@ -241,7 +228,8 @@ function Unpack({
     hasStaged(),
   );
   const blocker = useBlocker({
-    disabled: !hasReceiptRows && !hasStaged(),
+    // A receipt review asks its own question about leaving.
+    disabled: reviewing || !hasStaged(),
     withResolver: true,
     shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname,
   });
@@ -438,37 +426,15 @@ function Unpack({
     });
   };
 
-  const toastAdded = (message: string, since: number) => {
-    const added = stateRef.current.session.slice(since);
-    if (added.length === 0) return;
-    toast({
-      message,
-      undo: () => {
-        for (const entry of [...added].reverse()) undoEntry(entry);
-      },
-    });
-  };
-
   const {
     busy: importing,
     status: importStatus,
     fileName: importingFile,
-    parking,
     importReceipt,
     parkPhoto,
-    parkReview,
-  } = useReceiptImport(householdId, (read, waitingId) => {
-    if (context) {
-      const original = moves.onRead(waitingId);
-      const review = receiptReview(read, context);
-      setOverlay({
-        kind: "review",
-        waitingId,
-        review: original
-          ? { ...original, linked: review.linked, captureId: review.captureId }
-          : review,
-      });
-    }
+  } = useReceiptImport(householdId, (read) => {
+    if (context)
+      setOverlay({ kind: "review", read, key: newId(), original: moves.onRead(read.waitingId) });
   });
 
   const handleReceiptFiles = (files: File[]) => {
@@ -513,40 +479,23 @@ function Unpack({
     setOverlay(null);
   };
 
-  const changeReceipt = (event: ReceiptEvent) => {
-    if (!context) return;
-    setOverlay((current) =>
-      current?.kind === "review"
-        ? { ...current, review: receipt(current.review, event, context) }
-        : current,
-    );
-  };
-
-  const addReceipt = () => {
-    if (overlay?.kind !== "review" || !context || leavingReceipt.current) return;
-    const since = stateRef.current.session.length;
-    const { entries, send: commands } = commitReceipt(overlay.review, context);
+  const addReceipt = (entries: SessionEntry[], commands: Command[]) => {
     send(...commands);
     moves.clearUndo();
     forgetShare();
-    if (hasStaged() && shared) void navigate({ search: {}, replace: true });
-    if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
-    const { captureId } = overlay.review;
-    if (captureId) reviewCapture(captureId, reviewedLines(overlay.review));
+    if (shared && hasStaged()) void navigate({ search: {}, replace: true });
     step({ type: "added", entries });
     setOverlay(null);
-    if (!hasStaged()) {
-      leavingReceipt.current = true;
-      saveAndLeave();
-    }
-    toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
-  };
-
-  const parkAndClose = async () => {
-    if (overlay?.kind !== "review" || overlay.waitingId) return false;
-    const ok = await parkReview(overlay.review);
-    if (ok) discardReview();
-    return ok;
+    if (!hasStaged()) saveAndLeave();
+    if (entries.length === 0) return;
+    toast({
+      message: t("add.receipt.added", { count: addedCount(entries) }),
+      undo: () => {
+        for (const entry of [...entries].reverse()) undoEntry(entry);
+        // The take goes last: undoing it puts a waiting receipt back.
+        for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);
+      },
+    });
   };
 
   const addNewProduct = (product: NewProductAdd) => {
@@ -627,108 +576,37 @@ function Unpack({
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id && !item.checked);
 
-  const canParkReview = hasReceiptRows && !overlay.waitingId;
-  const onPark = canParkReview
-    ? () =>
-        void parkAndClose().then((ok) => {
-          if (ok && blocker.status === "blocked") blocker.proceed();
-        })
-    : undefined;
-  const prompt =
-    blocker.status === "blocked"
-      ? {
-          receipt: hasReceiptRows,
-          onKeep: blocker.reset,
-          onDiscard: () => {
-            forgetShare();
-            blocker.proceed();
-          },
-        }
-      : reviewing && overlay.confirmingDiscard
-        ? {
-            receipt: true,
-            onKeep: () => setOverlay({ ...overlay, confirmingDiscard: false }),
-            onDiscard: discardReview,
-          }
-        : null;
-  const leaveSheet = prompt && <LeaveSheet {...prompt} onPark={onPark} parking={parking} />;
-
   if (shared && !reviewing && context) {
     return (
       <SharedReceiptIntake
         key={shareId + householdId}
         id={shareId}
         householdId={householdId}
-        context={context}
-        // Location state can change before the new household loader finishes.
-        confirmed={
-          confirmedShare?.shareId === shareId && confirmedShare.householdId === householdId
-        }
-        choose={(id) =>
-          void navigate({
-            params: { householdId: id },
-            search: { shared: true, shareId },
-            state: { confirmedShare: { shareId, householdId: id } },
-            replace: true,
-          })
-        }
-        show={(review) => setOverlay({ kind: "review", review })}
-        park={parkReview}
-        saving={parking}
+        show={(read) => setOverlay({ kind: "review", read, key: newId() })}
         close={closeShare}
-        replace={(files) =>
-          void saveShare(files)
-            .then((id) => {
-              forgetShare();
-              void navigate({ search: { shared: true, shareId: id }, replace: true });
-            })
-            .catch(() => toast({ tone: "error", message: t("add.receipt.shared.unavailable") }))
-        }
       />
     );
   }
 
-  if (reviewing && household) {
-    const { review } = overlay;
+  if (reviewing && context) {
     return (
       <>
-        <ReceiptList
-          rows={review.rows}
-          pendingCreates={review.pendingCreates}
-          missing={review.missing}
+        <ReceiptReviewScreen
+          moves={moves}
+          original={overlay.original}
+          key={overlay.key}
+          read={overlay.read}
+          context={context}
           householdId={householdId}
-          locations={household.locations}
           resolveBarcode={(code) => {
             // Don't scan the same package again when the receipt closes.
             setScanning(false);
             return resolve(code);
           }}
-          onMove={
-            moves.home && hasReceiptRows
-              ? {
-                  name: moves.home.name,
-                  open: () => moves.open({ id: overlay.waitingId, review }),
-                }
-              : undefined
-          }
-          onChange={changeReceipt}
+          hasStaged={hasStaged}
           onAdd={addReceipt}
-          onPark={canParkReview ? () => void parkAndClose() : undefined}
-          parking={parking || moves.busy}
-          onClose={() => {
-            if (prompt) {
-              prompt.onKeep();
-              return false;
-            }
-            if (hasReceiptRows) {
-              setOverlay({ ...overlay, confirmingDiscard: true });
-              return false;
-            }
-            discardReview();
-            return true;
-          }}
+          onClose={discardReview}
         />
-        {leaveSheet}
         {moves.sheet}
       </>
     );
@@ -739,11 +617,13 @@ function Unpack({
       className={`unpack-page overflow-hidden lg:inset-x-4 lg:max-w-5xl ${
         scanning
           ? "bg-cam text-white"
-          : "bg-cam text-white lg:border lg:border-line lg:bg-canvas lg:text-ink"
+          : "bg-panel text-brand-ink lg:border lg:border-line lg:bg-canvas lg:text-ink"
       }`}
     >
-      {leaveSheet}
       {moves.sheet}
+      {blocker.status === "blocked" && (
+        <LeaveSheet onKeep={blocker.reset} onDiscard={blocker.proceed} />
+      )}
       <SyncStatus inline />
       {waiting.length > 0 && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
@@ -774,7 +654,7 @@ function Unpack({
         }
         statusText={
           scanning && (
-            <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
+            <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-cam-copy">
               {camera.struggling ? (
                 <button
                   type="button"
@@ -886,12 +766,10 @@ function Unpack({
               <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:p-6">
                 {live.length === 0 && (
                   <>
-                    <p className="m-0 text-[15px] font-semibold text-ink-2 lg:hidden [@media(max-height:36rem)]:hidden">
+                    <p className="m-0 text-sm font-semibold text-ink-2 lg:hidden [@media(max-height:36rem)]:hidden">
                       {t("add.emptyHint")}
                     </p>
-                    <h2 className="m-0 hidden text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3 lg:block">
-                      {t("add.receipt.manualTitle")}
-                    </h2>
+                    <h2 className="form-title hidden lg:block">{t("add.receipt.manualTitle")}</h2>
                   </>
                 )}
                 <InlineFoodSearch
@@ -913,14 +791,15 @@ function Unpack({
                     />
                   )}
                   {stillOnList.length > 0 && (
-                    <ListChips
+                    <ShoppingChoices
                       title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
                       items={stillOnList}
+                      householdId={householdId}
                       onPick={fromList}
                     />
                   )}
                   <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                    <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                    <h2 className="mx-1 mt-0 mb-2 text-base font-extrabold text-ink">
                       {t("add.frequent")}
                     </h2>
                     {foods ? (
@@ -953,7 +832,7 @@ function Unpack({
             className={`grid transition-[grid-template-rows] duration-200 ease-out lg:hidden ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
             inert={searching}
           >
-            <div className="min-h-0 overflow-hidden">
+            <div className="min-h-0 overflow-clip">
               <ReceiptDock
                 receiptInput={receiptInput}
                 householdId={householdId}

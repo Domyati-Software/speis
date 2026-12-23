@@ -52,7 +52,7 @@ lookup behavior nor startup policy changed in this review.
 ```sh
 mise run test:frontend src/scanner/findReceipt.test.ts src/scanner/quad.test.ts src/add/photo.test.ts
 mise run test:focus tests/test_corpus.py tests/test_photo_geometry.py tests/test_receipt_matching.py
-mise run test:focus tests/test_barcodes.py tests/test_catalog.py tests/test_brand_matching.py
+mise run test:focus tests/test_barcodes.py tests/test_catalog.py tests/test_{brand,drink,store_label,austrian_food,austrian_brand}_matching.py
 mise run e2e receipt-photos.spec.ts
 ```
 

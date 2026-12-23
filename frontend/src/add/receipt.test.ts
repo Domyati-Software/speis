@@ -1,67 +1,31 @@
 import { describe, expect, it } from "vitest";
+import { variantFrom } from "../data/apply";
 import { createFoodCommand } from "../data/commands";
 import { toPendingFood, toReceipt } from "../data/map";
+import {
+  bagLine,
+  context,
+  cream,
+  creamLine,
+  food,
+  locations,
+  milk,
+  milkLine,
+  review,
+  water,
+  waterLine,
+} from "../test/receipt";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
-  parkableReceipt,
-  type ReceiptEvent,
+  printedHint,
   type ReceiptReview,
   receipt,
   receiptReview,
   reviewedLines,
 } from "./receipt";
-
-const locations: Location[] = [
-  { id: "fridge", name: "Kühlschrank", kind: "fridge" },
-  { id: "pantry", name: "Vorrat", kind: "pantry" },
-];
-
-function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): FoodChoice {
-  return {
-    id,
-    names: { de: id, en: id },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "dairy",
-    tile: "blue",
-    locationKind,
-    defaultLocationId: null,
-    predictions: { fridge: { fixed: null, learned: null, built_in: 7 } },
-    kindDays: {},
-    openedDays: null,
-    dateKind: "best_before",
-    addCount: 0,
-    minQuantity: 0,
-    custom: false,
-    homemade: false,
-    aliases: [],
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-  };
-}
-
-const milk = food("milk");
-const cream = food("cream");
-const water = food("water", "pantry");
-
-function context() {
-  let counter = 0;
-  return {
-    locations,
-    today: "2026-12-04",
-    newId: () => `cmd-${++counter}`,
-    now: () => "2026-12-04T18:00:00+01:00",
-  };
-}
-
-function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
-  const ctx = context();
-  const start = receiptReview({ items, missing: null, store: "rewe", captureId: null }, ctx);
-  return events.reduce((state, event) => receipt(state, event, ctx), start);
-}
+import { type UnpackState, unpack } from "./unpack";
 
 /** The commands Add sends, as short strings. */
 function added(state: ReceiptReview): string[] {
@@ -73,35 +37,6 @@ function added(state: ReceiptReview): string[] {
         : c.type,
   );
 }
-
-const milkLine: ReceiptItem = {
-  text: "H-MILCH",
-  name: "H-MILCH",
-  units: 2,
-  offered: { kind: "known", foodId: milk.id, variant: "H-MILCH", units: 2 },
-  match: { kind: "known", food: milk, variant: "H-MILCH" },
-};
-const creamLine: ReceiptItem = {
-  text: "SAHNE",
-  name: "SAHNE",
-  units: 1,
-  offered: { kind: "suggested", foodId: cream.id, variant: null, units: 1 },
-  match: { kind: "suggested", food: cream, variant: null },
-};
-const waterLine: ReceiptItem = {
-  text: "NATURELLE",
-  name: "NATURELLE",
-  units: 2,
-  offered: { kind: "unknown", foodId: null, variant: null, units: 2 },
-  match: { kind: "unknown" },
-};
-const bagLine: ReceiptItem = {
-  text: "TRAGETASCHE",
-  name: "TRAGETASCHE",
-  units: 1,
-  offered: { kind: "not_food", foodId: null, variant: null, units: 1 },
-  match: { kind: "not_food" },
-};
 
 describe("receipt review list", () => {
   it("reuses a saved or queued food only for the same name and category", () => {
@@ -159,6 +94,7 @@ describe("receipt review list", () => {
         missing: { type: "items_missing", count: 2 },
         store: "aldi",
         captureId: null,
+        waitingId: null,
       },
       context(),
     );
@@ -254,6 +190,7 @@ describe("receipt review list", () => {
     const state = review([bagLine], [{ type: "is_food", index: 0 }]);
 
     expect(state.rows[0]).toEqual({
+      edits: { choice: "needs_food" },
       text: "TRAGETASCHE",
       name: "TRAGETASCHE",
       units: 1,
@@ -623,7 +560,13 @@ describe("receipt review list", () => {
 
   it("keeps the capture of a collected photo for its review", () => {
     const ctx = context();
-    const read = { items: [milkLine], missing: null, store: "rewe", captureId: "capture-1" };
+    const read = {
+      items: [milkLine],
+      missing: null,
+      store: "rewe",
+      captureId: "capture-1",
+      waitingId: null,
+    };
 
     expect(receiptReview(read, ctx).captureId).toBe("capture-1");
   });
@@ -757,6 +700,7 @@ describe("receipt review list", () => {
         missing: null,
         store: "rewe",
         captureId: null,
+        waitingId: null,
       },
       ctx,
     );
@@ -776,7 +720,7 @@ describe("receipt review list", () => {
     });
 
     const withoutFreezer = receiptReview(
-      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null },
+      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null, waitingId: null },
       context(),
     );
     expect(withoutFreezer.rows[0]?.line).toMatchObject({
@@ -875,159 +819,118 @@ describe("confirming a package for an unresolved receipt line", () => {
   });
 });
 
-describe("parkableReceipt", () => {
-  it("serializes rows with edited units, optional prices, missing info, and capture id", () => {
-    const ctx = context();
-    const start = receiptReview(
-      {
-        items: [
-          { ...milkLine, unitPriceCents: 189 },
-          { ...creamLine, unitPriceCents: null },
-          waterLine,
-        ],
-        missing: { type: "items_missing", count: 2 },
-        store: "aldi",
-        captureId: "cap-123",
-      },
-      ctx,
-    );
-    const edited = receipt(start, { type: "set_units", index: 0, units: 4 }, ctx);
+describe("printedHint", () => {
+  it("keeps a line whose end the variety cut off", () => {
+    const printed = "HAEHNCHENBRUSTFILET GESCHNETZELT (GYROS-ART)";
 
-    expect(parkableReceipt(edited)).toEqual({
-      store: "aldi",
-      lines: [
-        { text: "H-MILCH", name: "H-MILCH", units: 4, unit_price_cents: 189 },
-        { text: "SAHNE", name: "SAHNE", units: 1, unit_price_cents: null },
-        { text: "NATURELLE", name: "NATURELLE", units: 2, unit_price_cents: null },
-      ],
-      missing: { type: "items_missing", count: 2 },
-      capture_id: "cap-123",
-    });
-  });
-
-  it("preserves null missing and null capture id", () => {
-    expect(parkableReceipt(review([bagLine]))).toEqual({
-      store: "rewe",
-      lines: [{ text: "TRAGETASCHE", name: "TRAGETASCHE", units: 1, unit_price_cents: null }],
-      missing: null,
-      capture_id: null,
-    });
+    expect(printedHint(variantFrom(printed), printed)).toBe(printed);
+    expect(printedHint(printed, printed)).toBeNull();
+    expect(printedHint(null, printed)).toBe(printed);
   });
 });
 
-describe("moving an edited review", () => {
-  const cabin = {
-    ...context(),
-    locations: [
-      { id: "cold", name: "Fridge", kind: "fridge" as const },
-      { id: "dry", name: "Pantry", kind: "pantry" as const },
-      { id: "other", name: "Vorrat", kind: "pantry" as const },
-    ],
-  };
-  const reopen = (source: ReceiptReview, foods: FoodChoice[]) => {
-    const saved = parkableReceipt(source);
-    const read = toReceipt(
+describe("commitReceipt for a waiting receipt", () => {
+  it("sends one take first and names it in every other command", () => {
+    const ctx = context();
+    const waiting = receiptReview(
       {
-        store: saved.store,
-        missing: saved.missing ?? null,
-        items: saved.lines.map(({ edits, ...line }) => ({
-          ...line,
-          edits: edits ?? undefined,
-          match: { type: "known", food_id: cream.id, variant: null },
-        })),
+        items: [milkLine, creamLine],
+        missing: null,
+        store: "rewe",
+        captureId: null,
+        waitingId: "waiting-1",
       },
-      new Map(foods.map((f) => [f.id, f])),
+      ctx,
     );
-    return receiptReview(read, cabin);
-  };
 
-  it("uses the destination catalog and locations, keeps deliberate changes and rematches untouched rows", () => {
-    const pack = { ...milk, packSize: 4 };
-    const source = review(
-      [{ ...waterLine, unitPriceCents: 125 }, milkLine, bagLine, creamLine],
-      [
-        { type: "pick", index: 0, food: pack },
-        { type: "set_variant", index: 0, variant: "Bio" },
-        { type: "set_pack_size", index: 0, packSize: 6 },
-        { type: "set_location", index: 0, location: locations[1] as Location },
-        { type: "set_expiry", index: 0, expiresOn: "2027-01-03", dateKind: "use_by" },
-        { type: "set_units", index: 0, units: 3 },
-        { type: "is_food", index: 2 },
-        { type: "not_food", index: 3 },
-      ],
-    );
-    const local = { ...pack, packSize: 8 };
-    const moved = reopen(source, [local, cream]);
-    expect(moved.rows[0]?.line).toMatchObject({
-      kind: "food",
-      draft: {
-        food: local,
-        units: 3,
-        packSize: 6,
-        variant: "Bio",
-        unitPriceCents: 125,
-        location: { id: "other" },
-        expiresOn: "2027-01-03",
-        dateKind: "use_by",
-        expiryTouched: true,
-      },
-    });
-    expect(moved.rows[1]?.line).toMatchObject({
-      kind: "food",
-      draft: { food: cream, location: { id: "cold" } },
-    });
-    expect(moved.rows[2]?.line.kind).toBe("needs_food");
-    expect(moved.rows[3]?.line.kind).toBe("not_food");
-    expect(commitReceipt(moved, cabin).send).toContainEqual(
-      expect.objectContaining({
-        type: "add",
-        location_id: "other",
-        food_id: milk.id,
-        units: 18,
-        unit_price_cents: 125,
-      }),
-    );
-    expect(moved.linked.get("NATURELLE")?.foodId).toBe(cream.id);
+    const [take, ...rest] = commitReceipt(waiting, ctx).send;
+
+    expect(take).toMatchObject({ type: "take_receipt", receipt_id: "waiting-1" });
+    expect(rest.map((command) => command.type)).toContain("add");
+    for (const command of rest) expect(command).toMatchObject({ receipt: take?.id });
   });
 
-  it("keeps checkboxes independent for duplicate lines and maps locations by kind", () => {
-    const source = review(
-      [milkLine, milkLine],
-      [
-        { type: "toggle", index: 0 },
-        {
-          type: "set_location",
-          index: 1,
-          location: { id: "old", name: "Kitchen", kind: "pantry" },
-        },
-        { type: "set_expiry", index: 1, expiresOn: null, dateKind: "best_before" },
-      ],
+  it("keeps naming the take when an added line is edited, re-added or given another food", () => {
+    const ctx = context();
+    const waiting = receiptReview(
+      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
+      ctx,
     );
-    const moved = reopen(source, [cream]);
-    expect(moved.rows[0]?.line).toMatchObject({ checked: false });
-    expect(moved.rows[1]?.line).toMatchObject({
-      checked: true,
-      draft: { location: { id: "dry" }, expiryTouched: true, expiresOn: null },
-    });
-    expect(commitReceipt(moved, cabin).entries).toHaveLength(1);
+    const {
+      entries: [entry],
+      send: [take],
+    } = commitReceipt(waiting, ctx);
+    if (!entry || !take) throw new Error("nothing added");
+    const state: UnpackState = { sheet: { kind: "empty" }, session: [entry] };
+    const named = (send: object[]) => {
+      expect(send.length).toBeGreaterThan(0);
+      for (const command of send) expect(command).toMatchObject({ receipt: take.id });
+    };
+
+    named(unpack(state, { type: "re_add", entry }, ctx).send);
+    const editing = unpack(state, { type: "edit_entry", entryId: entry.id }, ctx).state;
+    named(unpack(editing, { type: "commit" }, ctx).send);
+    const other = unpack(editing, { type: "pick", food: cream }, ctx).state;
+    named(unpack(other, { type: "commit" }, ctx).send);
   });
 
-  it("never substitutes a guess for an unavailable choice and keeps corrections when resolving it", () => {
-    const source = review(
-      [waterLine],
-      [
-        { type: "pick", index: 0, food: { ...milk, custom: true } },
-        { type: "set_expiry", index: 0, expiresOn: "2027-01-02", dateKind: "use_by" },
-        { type: "toggle", index: 0 },
-      ],
-    );
-    const moved = reopen(source, [cream]);
-    expect(moved.rows[0]?.line.kind).toBe("needs_food");
-    expect(commitReceipt(moved, cabin).send).toEqual([]);
-    const fixed = receipt(moved, { type: "pick", index: 0, food: cream }, cabin);
-    expect(fixed.rows[0]?.line).toMatchObject({
-      checked: false,
-      draft: { food: cream, expiresOn: "2027-01-02" },
+  it("never moves one receipt's units under the take of another", () => {
+    const ctx = context();
+    const bought = ["waiting-1", "waiting-2"].map((waitingId) => {
+      const { entries, send } = commitReceipt(
+        receiptReview(
+          { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId },
+          ctx,
+        ),
+        ctx,
+      );
+      const [entry] = entries;
+      const [take] = send;
+      if (!entry || !take) throw new Error("nothing added");
+      return { entry, take: take.id };
     });
+    const [first, second] = bought;
+    if (!first || !second) throw new Error("nothing added");
+
+    // Saving the second receipt's row again must not fold it into the first receipt's row.
+    let state: UnpackState = { sheet: { kind: "empty" }, session: [first.entry, second.entry] };
+    state = unpack(state, { type: "edit_entry", entryId: second.entry.id }, ctx).state;
+    state = unpack(state, { type: "undo", entryId: second.entry.id }, ctx).state;
+    state = unpack(state, { type: "commit" }, ctx).state;
+
+    const live = state.session.filter((entry) => !entry.undone);
+    expect(live.map(({ take, units }) => ({ take, units }))).toEqual([
+      { take: first.take, units: first.entry.units },
+      { take: second.take, units: second.entry.units },
+    ]);
+  });
+
+  it("names the take when the package of an added line is scanned again", () => {
+    const ctx = context();
+    const waiting = receiptReview(
+      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
+      ctx,
+    );
+    const {
+      entries: [entry],
+      send: [take],
+    } = commitReceipt(waiting, ctx);
+    if (!entry || !take) throw new Error("nothing added");
+    const barcode = "4000000000006";
+    const state: UnpackState = {
+      sheet: { kind: "empty" },
+      session: [{ ...entry, barcode }],
+    };
+
+    const { send } = unpack(state, { type: "read", barcode }, ctx);
+
+    expect(send).toEqual([expect.objectContaining({ type: "add", receipt: take.id })]);
+  });
+
+  it("sends no take for a receipt that waits nowhere", () => {
+    const { send } = commitReceipt(review([milkLine]), context());
+
+    expect(send.map((command) => command.type)).not.toContain("take_receipt");
+    for (const command of send) expect(command).not.toHaveProperty("receipt");
   });
 });

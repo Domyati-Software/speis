@@ -1,12 +1,15 @@
 import { devices, expect, type Page, test } from "@playwright/test";
 import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
 
+// The API schedules checks and pauses in the new household’s zone, even on UTC runners.
+const householdDay = (offset: number) => day(offset, "Europe/Berlin");
+
 const WEEKDAYS = {
   de: ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."],
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
 };
 const weekday = (offset: number, language: "de" | "en") =>
-  WEEKDAYS[language][new Date(`${day(offset)}T00:00:00Z`).getUTCDay()] ?? "";
+  WEEKDAYS[language][new Date(`${householdDay(offset)}T00:00:00Z`).getUTCDay()] ?? "";
 
 const api = async (page: Page, path: string) => (await page.request.get(path)).json();
 const check = (page: Page, householdId: string) =>
@@ -81,7 +84,7 @@ test("a new household books one check before its next shop and cancels it on Hom
     .poll(async () => {
       return (await check(page, householdId)).booking;
     })
-    .toEqual({ lot: bread, day: day(5), time: "08:00" });
+    .toEqual({ lot: bread, day: householdDay(5), time: "08:00" });
   await expect(card.getByRole("checkbox", { name: /nach Brot fragen/ })).toBeChecked();
   await page.screenshot({ path: test.info().outputPath("booked-de.png") });
 
@@ -97,17 +100,6 @@ test("a new household books one check before its next shop and cancels it on Hom
   // Unticked on this visit, it stays to tick again.
   await expect(booked).not.toBeChecked();
   expect(skyr.food_id).not.toBe(bread.food_id);
-});
-
-test("the check speaks English to an English account", async ({ page }) => {
-  await newHousehold(page, true);
-  const card = page.getByRole("region", { name: "Reminders" });
-  await expect(
-    card.getByRole("checkbox", {
-      name: `Check Skyr once before shopping? ${weekday(3, "en")} at 8 AM.`,
-    }),
-  ).not.toBeChecked();
-  await page.screenshot({ path: test.info().outputPath("offer-en.png") });
 });
 
 test("the household's reminder settings show the booking and pause every reminder", async ({
@@ -126,9 +118,9 @@ test("the household's reminder settings show the booking and pause every reminde
     day: "numeric",
     month: "short",
     timeZone: "UTC",
-  }).format(new Date(`${day(13)}T00:00:00Z`));
+  }).format(new Date(`${householdDay(13)}T00:00:00Z`));
   await expect(page.getByText(`Pausiert bis ${until}`)).toBeVisible();
-  expect((await api(page, "/api/me")).reminders_paused_until).toBe(day(13));
+  expect((await api(page, "/api/me")).reminders_paused_until).toBe(householdDay(13));
   await page.screenshot({ path: test.info().outputPath("paused-de.png") });
 
   await page.getByRole("button", { name: "Check absagen" }).click();
@@ -208,8 +200,15 @@ test("gone puts the food on the list only when it goes there, and undo takes bot
   await expect(page.getByText("Skyr ist weg.", { exact: true })).toBeVisible();
 });
 
-test("the landing speaks English", async ({ page }) => {
+test("the check and its landing speak English to an English account", async ({ page }) => {
   const { householdId, skyr } = await newHousehold(page, true);
+  await expect(
+    page.getByRole("region", { name: "Reminders" }).getByRole("checkbox", {
+      name: `Check Skyr once before shopping? ${weekday(3, "en")} at 8 AM.`,
+    }),
+  ).not.toBeChecked();
+  await page.screenshot({ path: test.info().outputPath("offer-en.png") });
+
   await land(page, householdId, skyr);
   await expect(page.getByRole("heading", { name: "Any Skyr left?" })).toBeVisible();
   for (const name of ["Still here", "Less", "Gone", "Skip"]) {
@@ -259,7 +258,9 @@ test("a nearly empty last pack offers still here and gone, not less", async ({ p
   await expect(page.getByRole("button", { name: "Weniger" })).toBeHidden();
 });
 
-test("Safari on an iPhone offers no check where reminders cannot come on", async ({ browser }) => {
+test("Safari on an iPhone shows the way to the Home Screen and offers no check", async ({
+  browser,
+}) => {
   const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "de-DE" });
   const page = await phone.newPage();
   await signUp(page);
@@ -272,10 +273,14 @@ test("Safari on an iPhone offers no check where reminders cannot come on", async
   await stock(page, householdId);
   await page.reload();
 
-  await expect(offer(page)).toContainText("nur vom Home-Bildschirm");
+  const card = offer(page);
+  await expect(card).toContainText("Auf dem iPhone kommen Erinnerungen nur vom Home-Bildschirm");
+  await expect(card.getByText("Tippe auf Teilen")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Erinnerungen einschalten" })).toBeHidden();
   // The server offers it, but a tick here could never be booked.
   expect((await check(page, householdId)).status).toBe("offered");
-  await expect(offer(page).getByRole("checkbox")).toHaveCount(0);
+  await expect(card.getByRole("checkbox")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("iphone-de.png") });
   await phone.close();
 });
 

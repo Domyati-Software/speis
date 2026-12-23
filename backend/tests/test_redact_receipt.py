@@ -89,6 +89,32 @@ def test_redact_blanks_paper_interior_only_and_strips_exif(tmp_path: Path) -> No
 
 
 @pytest.mark.ocr
+def test_redact_blanks_a_bare_identifier_below_its_label() -> None:
+    raw = _receipt_on_background(
+        [
+            "ZQX MARKT",
+            "Kundennummer:",
+            "4711 0815",
+            "EUR",
+            "Milch 1,19 A",
+            "Butter 2,29 A",
+            "SUMME EUR 3,48",
+        ]
+    )
+    result = redact_receipt_bytes(raw)
+    out = BytesIO()
+    result.image.save(out, format="JPEG", quality=95)
+
+    ocr_text = photo.photo_text([out.getvalue()])
+    assert "4711" not in ocr_text
+    assert "0815" not in ocr_text
+    assert [(line.name, line.units) for line in parse_generic(ocr_text).lines] == [
+        ("MILCH", 1),
+        ("BUTTER", 1),
+    ]
+
+
+@pytest.mark.ocr
 def test_redact_stops_at_the_paper_bottom_above_a_pale_patch(tmp_path: Path) -> None:
     raw = _receipt_on_background(["Milch 1,19 A", "Butter 2,29 A", "SUMME: 3,48", "PAN 4111"])
     image = Image.open(BytesIO(raw))

@@ -522,6 +522,7 @@
     {"name": "kept at 3, two sealed and one nearly empty ask for one more", "stock": [{"units": 2}, {"expires_on": "2026-12-06", "level": "low", "opened_on": "2026-12-03"}], "min_quantity": 3, "pack_size": null, "packs": 1},
     {"name": "a lot of three with its opened unit nearly empty counts two", "stock": [{"units": 3, "level": "low", "opened_on": "2026-12-03"}], "min_quantity": 3, "pack_size": null, "packs": 1},
     {"name": "nothing at home is short the whole minimum", "stock": [], "min_quantity": 4, "pack_size": null, "packs": 4},
+    {"name": "more at home than the minimum is short nothing", "stock": [{"units": 5}], "min_quantity": 2, "pack_size": null, "packs": 0},
     {"name": "a minimum of 0 never lists, not even nearly empty", "stock": [{"level": "low", "opened_on": "2026-12-03"}], "min_quantity": 0, "pack_size": null, "packs": 0},
     {"name": "pieces count toward the minimum and buy whole packs", "stock": [{"units": 6}], "min_quantity": 10, "pack_size": 10, "packs": 1},
     {"name": "another food's lots do not count", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f02", "units": 5}], "min_quantity": 1, "pack_size": null, "packs": 1}
