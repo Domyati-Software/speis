@@ -640,11 +640,16 @@ export function useThrowAwayReceipt(householdId: string) {
     async (receiptId: string) => {
       const key = keys.waitingReceipts(householdId);
       await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<WaitingReceipt[]>(key);
       queryClient.setQueryData<WaitingReceipt[]>(key, (list) =>
         list?.filter((r) => r.id !== receiptId),
       );
       try {
         await data.throwAwayReceipt(householdId, receiptId);
+      } catch (error) {
+        // Offline, a refetch fails too: show the receipt again until it is really gone.
+        queryClient.setQueryData(key, before);
+        throw error;
       } finally {
         void queryClient.invalidateQueries({ queryKey: key });
       }

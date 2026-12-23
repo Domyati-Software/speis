@@ -408,13 +408,15 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     });
   };
 
-  const toastAdded = (message: string, since: number) => {
+  /** `after` is undone last, such as the take that got a waiting receipt, which puts it back. */
+  const toastAdded = (message: string, since: number, after: string[] = []) => {
     const added = stateRef.current.session.slice(since);
     if (added.length === 0) return;
     toast({
       message,
       undo: () => {
         for (const entry of [...added].reverse()) undoEntry(entry);
+        for (const id of after) undoCommand(id);
       },
     });
   };
@@ -494,7 +496,8 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       leavingReceipt.current = true;
       saveAndLeave();
     }
-    toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since);
+    const takes = commands.flatMap((c) => (c.type === "take_receipt" ? [c.id] : []));
+    toastAdded(t("add.receipt.added", { count: addedCount(entries) }), since, takes);
   };
 
   /** The receipt already waits on the server: closing loses only the changes made here. */
@@ -504,13 +507,21 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (overlay.review.waitingId) toast({ message: t("add.waiting.saved") });
   };
 
+  /** Review later right away, unless it would drop changes made here: then ask first. */
+  const reviewLater = () => {
+    if (overlay?.kind !== "review") return;
+    if (overlay.edited) setOverlay({ ...overlay, confirmingClose: true });
+    else closeReview();
+  };
+
   const throwAwayReview = () => {
     if (overlay?.kind !== "review") return;
     setOverlay(null);
     const { waitingId } = overlay.review;
     if (!waitingId) return;
-    toast({ message: t("add.waiting.thrownAway") });
-    void change(() => throwAwayReceipt(waitingId));
+    void change(() => throwAwayReceipt(waitingId)).then(
+      (thrown) => thrown && toast({ message: t("add.waiting.thrownAway") }),
+    );
   };
 
   const addNewProduct = (product: NewProductAdd) => {
@@ -598,13 +609,16 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         waiting={waitingReview}
         edited={overlay.edited ?? false}
         onKeep={blocker.reset}
+        // A staged basket would be lost by leaving: stay, and the next try asks about it.
         onLater={() => {
           closeReview();
-          blocker.proceed();
+          if (hasStaged()) blocker.reset();
+          else blocker.proceed();
         }}
         onThrowAway={() => {
           throwAwayReview();
-          blocker.proceed();
+          if (hasStaged()) blocker.reset();
+          else blocker.proceed();
         }}
       />
     ) : blocker.status === "blocked" ? (
@@ -636,7 +650,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
           onChange={changeReceipt}
           onAdd={addReceipt}
-          onLater={waitingReview ? closeReview : undefined}
+          onLater={waitingReview ? reviewLater : undefined}
           onClose={() => {
             if (blocker.status === "blocked") {
               blocker.reset();

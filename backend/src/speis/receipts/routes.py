@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from functools import partial
 from typing import Annotated
 from uuid import UUID
@@ -359,7 +359,8 @@ async def _read_upload(
 ) -> Receipt:
     """Reads an upload and, with `save`, keeps a receipt with lines waiting in the same request,
     so it survives a client that is gone before the answer arrives. A retry of an upload still
-    waiting opens that receipt without reading it again."""
+    waiting opens that receipt without reading it again, and a receipt found waiting answers as
+    it waits, so the answer is always the receipt that `waiting_id` adds."""
     upload = upload_digest(parts)
     if save and (waiting_id := await waiting_upload(db, household_id, upload)) is not None:
         repeated = await open_waiting_receipt(db, household_id, waiting_id)
@@ -369,11 +370,14 @@ async def _read_upload(
     receipt, capture_id = await read()
     matched = await match_receipt(db, household_id, receipt, receipt.store)
     matched.capture_id = capture_id
-    if save and receipt.lines:
-        kept = await keep_waiting(
-            db, household_id, receipt, via=via, capture_id=capture_id, upload=upload
-        )
-        matched.waiting_id = kept.id
+    if not save or not receipt.lines:
+        return matched
+    kept = await keep_waiting(
+        db, household_id, receipt, via=via, capture_id=capture_id, upload=upload
+    )
+    if not kept.new and (waiting := await open_waiting_receipt(db, household_id, kept.receipt.id)):
+        return waiting
+    matched.waiting_id = kept.receipt.id
     return matched
 
 
@@ -475,9 +479,10 @@ class ReceiptsController(Controller):
             raise ClientException("empty_receipt", status_code=422)
         if len(data.lines) > MAX_SEARCH_KEYS:
             raise ClientException("receipt_too_large", status_code=413)
-        return await keep_waiting(
+        kept = await keep_waiting(
             db_session, household_id, data, via="park", capture_id=data.capture_id
         )
+        return kept.receipt
 
     @post(
         "/waiting/photo",
@@ -502,7 +507,12 @@ class ReceiptsController(Controller):
             await db_session.execute(
                 _waiting_query(household_id).where(WaitingReceipt.id == kept.waiting_id)
             )
-        ).one()
+        ).one_or_none()
+        # Another member may have added it since: the summary then says what was read.
+        if row is None:
+            return WaitingReceiptSummary(
+                kept.waiting_id, kept.store, datetime.now(UTC), len(kept.items)
+            )
         return WaitingReceiptSummary(*row)
 
     @get("/waiting/{receipt_id:uuid}")

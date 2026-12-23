@@ -26,7 +26,7 @@ from speis.foods.predict import remember_add_days, remember_shelf_lives, resolve
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
 from speis.receipts.lines import receipt_text
-from speis.receipts.waiting import log_step, take_waiting
+from speis.receipts.waiting import log_step, take_waiting, untake_waiting
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
@@ -276,11 +276,12 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await delete_recipe(db, ctx.household_id, command)
             return Record()
         case TakeReceipt():
-            if not await take_waiting(db, ctx.household_id, command.receipt_id):
+            taken = await take_waiting(db, ctx.household_id, command.receipt_id)
+            if taken is None:
                 log_step("gone", ctx.household_id, command.receipt_id)
                 raise Rejected("receipt_gone")
             log_step("added", ctx.household_id, command.receipt_id)
-            return Record()
+            return Record(waiting=taken)
         case Undo():
             return await _undo(db, ctx, command)
         case _:
@@ -886,6 +887,9 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         else []
     )
     links = [await replace_link(db, ctx, key, state) for key, state in stored.links]
+    if stored.waiting is not None:
+        await untake_waiting(db, ctx.household_id, stored.waiting)
+        log_step("undone", ctx.household_id, stored.waiting.id)
     if stored.children:
         await db.execute(
             update(EventRow)

@@ -426,6 +426,7 @@ class Rejected(Exception):
 UNDOABLE: frozenset[str] = frozenset(
     {
         "add",
+        "take_receipt",
         "use_up",
         "discard",
         "gone",

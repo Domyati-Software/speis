@@ -19,7 +19,7 @@ import type {
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
-import { commit } from "./commit";
+import { commit, stamp } from "./commit";
 import {
   type Draft,
   type DraftEdit,
@@ -311,6 +311,8 @@ export function commitReceipt(
   { rows, linked, store, pendingCreates = [], waitingId }: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
+  const take: Command | null =
+    waitingId === null ? null : { type: "take_receipt", ...stamp(context), receipt_id: waitingId };
   const entries: SessionEntry[] = [];
   const adds: Command[] = [];
   const usedFoodIds = new Set<string>();
@@ -319,7 +321,7 @@ export function commitReceipt(
     if (!acceptsLine(line)) continue;
     if (line.kind === "food") {
       usedFoodIds.add(line.draft.food.id);
-      const added = commit(line.draft, context);
+      const added = commit(take ? { ...line.draft, take: take.id } : line.draft, context);
       entries.push(added.entry);
       adds.push(...added.send);
     }
@@ -352,12 +354,6 @@ export function commitReceipt(
     );
   const creates = pendingCreates.filter((c) => usedFoodIds.has(c.create.id));
   const send = [...creationCommands(...creates), ...adds, ...links];
-  if (waitingId === null) return { entries, send };
-  const take: Command = {
-    type: "take_receipt",
-    id: context.newId(),
-    occurred_at: context.now(),
-    receipt_id: waitingId,
-  };
+  if (take === null) return { entries, send };
   return { entries, send: [take, ...send.map((command) => ({ ...command, receipt: take.id }))] };
 }

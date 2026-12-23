@@ -47,6 +47,9 @@ export type Draft = {
   shoppingItem: ShoppingItem | null;
   /** Exact per-unit price in cents from an eBon PDF, if available. */
   unitPriceCents?: number | null;
+  /** The `take_receipt` of the waiting receipt this line came from. Every command it sends,
+   * again after an edit or an undo, names it, so it adds only if that take got the receipt. */
+  take?: string;
 };
 
 export type Sheet =
@@ -80,6 +83,8 @@ export type SessionEntry = {
   staged?: boolean;
   /** The shopping list rows this entry came from, if any. */
   shoppingItems?: ShoppingItem[];
+  /** As on its draft. */
+  take?: string;
   undone: boolean;
 };
 
@@ -245,6 +250,7 @@ export function draftFor(
       | "location"
       | "scannedPackSize"
       | "unitPriceCents"
+      | "take"
     >
   > = {},
 ): Draft {
@@ -360,6 +366,7 @@ function draftFromEntry(entry: SessionEntry): Draft {
     packSize: entry.packSize,
     scannedPackSize: entry.packSize,
     shoppingItem: entry.shoppingItems?.[0] ?? null,
+    ...(entry.take ? { take: entry.take } : {}),
   };
 }
 
@@ -496,6 +503,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
               scannedPackSize: sheet.draft.scannedPackSize,
               units: sheet.draft.units,
               shoppingItem: sheet.draft.shoppingItem,
+              ...(sheet.draft.take ? { take: sheet.draft.take } : {}),
             }
           : sheet.kind === "unknown"
             ? {

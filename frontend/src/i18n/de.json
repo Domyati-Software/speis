@@ -770,7 +770,7 @@
       "close": "Kassenbon schließen",
       "discard": "Kassenbon schließen?",
       "discardBody": "Deine Änderungen gehen verloren und die Artikel kommen nicht in den Vorrat.",
-      "closeBody": "Er bleibt unter „Kassenbons zum Ansehen“ gespeichert, bis ihn jemand hinzufügt oder wegwirft.",
+      "closeBody": "Er wartet 14 Tage unter „Kassenbons zum Ansehen“, bis ihn jemand hinzufügt oder wegwirft.",
       "closeEdited": "Was du hier geändert hast, wird nicht gespeichert.",
       "throwAway": "Kassenbon wegwerfen",
       "keep": "Weiter prüfen",
@@ -782,6 +782,7 @@
       "notFood": "Kein Lebensmittel",
       "isFood": "Ist ein Lebensmittel",
       "pickFood": "Lebensmittel wählen",
+      "pickFoodLabel": "{{name}}, Lebensmittel wählen",
       "scanPackage": "Barcode der Packung scannen",
       "noScanMatch": "Kein Lebensmittel gefunden. Scanne erneut oder wähle es selbst.",
       "rememberScan": "Wenn du den Bon hinzufügst, merkt sich Speis die Bonzeile und den Barcode für euren Haushalt.",
@@ -929,7 +930,7 @@
     "rejected": "Die Änderung konnte nicht gespeichert werden.",
     "waiting_one": "{{count}} noch nicht gesendet",
     "waiting_other": "{{count}} noch nicht gesendet",
-    "receiptGone": "Diesen Kassenbon hat schon jemand hinzugefügt oder weggeworfen. Seine Artikel kommen nicht doppelt in den Vorrat."
+    "receiptGone": "Dieser Kassenbon wartet nicht mehr: Jemand hat ihn hinzugefügt oder weggeworfen, oder er war älter als 14 Tage. Seine Artikel wurden nicht hinzugefügt."
   },
   "invite": {
     "title": "Einladung in den Haushalt",

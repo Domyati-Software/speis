@@ -135,8 +135,10 @@ export function commit(
   }
   const removed = removals(context, lot, shoppingItems);
   send.push(...removed);
+  const { take } = draft;
   return {
     entry: {
+      ...(take ? { take } : {}),
       id: adds[0].id,
       commands: [...adds, ...removed].map((c) => c.id),
       ...(draft.unitPriceCents != null ? { unitPriceCents: draft.unitPriceCents } : {}),
@@ -155,6 +157,6 @@ export function commit(
       fromList: context.listedFoodIds?.has(draft.food.id) ?? false,
       undone: false,
     },
-    send,
+    send: take ? send.map((command) => ({ ...command, receipt: take })) : send,
   };
 }

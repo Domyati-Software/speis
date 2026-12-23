@@ -98,16 +98,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () =>
       sync.onResult((result) => {
         if (result.status === "rejected") {
-          show({
-            tone: "error",
-            message: t(
-              result.reason === "stock_changed"
-                ? "sync.changed"
-                : result.reason === "receipt_gone"
-                  ? "sync.receiptGone"
-                  : "sync.rejected",
-            ),
-          });
+          const message = t(
+            result.reason === "stock_changed"
+              ? "sync.changed"
+              : result.reason === "receipt_gone"
+                ? "sync.receiptGone"
+                : "sync.rejected",
+          );
+          // Every line of a receipt someone else took is rejected at once: say it once.
+          const shown = waiting.current;
+          if (shown?.tone === "error" && shown.message === message) return;
+          show({ tone: "error", message });
           return;
         }
         const current = waiting.current;

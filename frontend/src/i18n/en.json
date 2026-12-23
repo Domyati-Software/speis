@@ -770,7 +770,7 @@
       "close": "Close receipt",
       "discard": "Close this receipt?",
       "discardBody": "You’ll lose your changes and none of these items will be added to your inventory.",
-      "closeBody": "It stays saved under “Receipts waiting for review” until someone adds it or throws it away.",
+      "closeBody": "It waits under “Receipts waiting for review” for 14 days, until someone adds it or throws it away.",
       "closeEdited": "Changes you made here are not saved.",
       "throwAway": "Throw receipt away",
       "keep": "Keep reviewing",
@@ -782,6 +782,7 @@
       "notFood": "Not food",
       "isFood": "This is food",
       "pickFood": "Pick a food",
+      "pickFoodLabel": "{{name}}, pick a food",
       "scanPackage": "Scan the package barcode",
       "noScanMatch": "No food found. Scan again or pick a food yourself.",
       "rememberScan": "When you add the receipt, Speis will remember this line and barcode for your household.",
@@ -929,7 +930,7 @@
     "rejected": "The change could not be saved.",
     "waiting_one": "{{count}} not sent yet",
     "waiting_other": "{{count}} not sent yet",
-    "receiptGone": "Someone already added or threw away this receipt, so its items were not added twice."
+    "receiptGone": "This receipt no longer waits: someone added or threw it away, or it was older than 14 days. Its items were not added."
   },
   "invite": {
     "title": "Invitation to a household",

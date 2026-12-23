@@ -317,7 +317,7 @@ test("closing a receipt says it stays saved, and only throwing it away removes i
   const warning = page.getByRole("dialog", { name: "Kassenbon schließen?" });
   await list.getByRole("button", { name: "Kassenbon schließen" }).click();
   await expect(warning).toContainText(
-    "Er bleibt unter „Kassenbons zum Ansehen“ gespeichert, bis ihn jemand hinzufügt oder wegwirft.",
+    "Er wartet 14 Tage unter „Kassenbons zum Ansehen“, bis ihn jemand hinzufügt oder wegwirft.",
   );
   // The unchecked line is a change the waiting receipt does not keep, and the sheet says so.
   await expect(warning).toContainText("Was du hier geändert hast, wird nicht gespeichert.");
@@ -790,8 +790,20 @@ test("Später prüfen closes the review, and the same file again opens the same 
   await expect(list).toBeHidden();
   await expect(waiting.getByText("1 Kassenbon wartet")).toBeVisible();
 
+  // With a change made here, Später prüfen first says the change is not kept.
   await waiting.getByRole("button", { name: "Ansehen" }).click();
+  await list.getByRole("checkbox", { name: /^Sahne/ }).uncheck();
+  await list.getByRole("button", { name: "Später prüfen" }).click();
+  await expect(leave).toContainText("Was du hier geändert hast, wird nicht gespeichert.");
+  await leave.getByRole("button", { name: "Weiter prüfen" }).click();
+  await list.getByRole("checkbox", { name: /^Sahne/ }).check();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
   await expect(list).toBeHidden();
   await expect(page.getByText("2 Teile dazu")).toBeVisible();
+
+  // Undoing the add puts the receipt back to wait.
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(
+    page.getByRole("region", { name: "Kassenbons zum Ansehen" }).getByText("1 Kassenbon wartet"),
+  ).toBeVisible();
 });

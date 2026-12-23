@@ -383,3 +383,32 @@ async def test_a_receipt_add_naming_no_take_is_rejected(anna: Home) -> None:
     [result] = await anna.send(anna.add(receipt=str(uuid4())))
 
     assert (result["status"], result["reason"]) == ("rejected", "receipt_gone")
+
+
+async def test_undoing_an_added_receipt_puts_it_back_to_add_again(
+    anna: Home, logged: Logged
+) -> None:
+    records = logged("speis.receipts.waiting")
+    receipt_id = (await read_and_save(anna))["waiting_id"]
+    before = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{receipt_id}")
+    taken = take(receipt_id)
+    added = anna.add(receipt=taken["id"])
+    await anna.send(taken, added)
+
+    undone = await anna.send(
+        command("undo", event_id=added["id"]), command("undo", event_id=taken["id"])
+    )
+
+    assert [r["status"] for r in undone] == ["applied", "applied"]
+    assert await anna.lots() == []
+    assert await waiting_ids(anna) == [receipt_id]
+    again = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{receipt_id}")
+    assert again.json() == before.json()
+    retaken = take(receipt_id)
+    assert [r["status"] for r in await anna.send(retaken, anna.add(receipt=retaken["id"]))] == [
+        "applied",
+        "applied",
+    ]
+    assert await waiting_ids(anna) == []
+    steps = [r.waiting_receipt for r in records]  # type: ignore[attr-defined]
+    assert steps == ["saved", "opened", "added", "undone", "opened", "added"]

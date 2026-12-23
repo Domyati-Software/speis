@@ -430,14 +430,16 @@ async def test_a_thrown_away_receipt_is_gone_for_everyone(
     assert (await anna.client.get(url)).status_code == 404
 
 
-async def test_the_same_receipt_mailed_twice_waits_once(
-    anna: Home, client: AsyncTestClient
+async def test_the_same_receipt_mailed_twice_waits_and_pushes_once(
+    anna: Home, client: AsyncTestClient, pushes: FakePush
 ) -> None:
+    await signed_up(anna)
     address = await receipt_address(anna)
     for _ in range(2):
         await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
 
     assert len(await waiting(anna)) == 1
+    assert len(pushes.sent) == 1
 
 
 async def test_a_receipt_nobody_reviewed_in_14_days_goes_away(

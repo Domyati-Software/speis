@@ -226,7 +226,8 @@ export function createSync(
     const taken = new Set(
       batch.flatMap(({ command }) => (command.type === "take_receipt" ? [command.receipt_id] : [])),
     );
-    if (taken.size > 0) {
+    // An undo may put a taken receipt back.
+    if (taken.size > 0 || batch.some(({ command }) => command.type === "undo")) {
       const waiting = keys.waitingReceipts(householdId);
       queryClient.setQueryData<{ id: string }[]>(waiting, (list) =>
         list?.filter((receipt) => !taken.has(receipt.id)),

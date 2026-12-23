@@ -13,6 +13,7 @@ import {
   receiptReview,
   reviewedLines,
 } from "./receipt";
+import { type UnpackState, unpack } from "./unpack";
 
 const locations: Location[] = [
   { id: "fridge", name: "Kühlschrank", kind: "fridge" },
@@ -916,6 +917,30 @@ describe("commitReceipt for a waiting receipt", () => {
     expect(take).toMatchObject({ type: "take_receipt", receipt_id: "waiting-1" });
     expect(rest.map((command) => command.type)).toContain("add");
     for (const command of rest) expect(command).toMatchObject({ receipt: take?.id });
+  });
+
+  it("keeps naming the take when an added line is edited, re-added or given another food", () => {
+    const ctx = context();
+    const waiting = receiptReview(
+      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
+      ctx,
+    );
+    const {
+      entries: [entry],
+      send: [take],
+    } = commitReceipt(waiting, ctx);
+    if (!entry || !take) throw new Error("nothing added");
+    const state: UnpackState = { sheet: { kind: "empty" }, session: [entry] };
+    const named = (send: object[]) => {
+      expect(send.length).toBeGreaterThan(0);
+      for (const command of send) expect(command).toMatchObject({ receipt: take.id });
+    };
+
+    named(unpack(state, { type: "re_add", entry }, ctx).send);
+    const editing = unpack(state, { type: "edit_entry", entryId: entry.id }, ctx).state;
+    named(unpack(editing, { type: "commit" }, ctx).send);
+    const other = unpack(editing, { type: "pick", food: cream }, ctx).state;
+    named(unpack(other, { type: "commit" }, ctx).send);
   });
 
   it("sends no take for a receipt that waits nowhere", () => {

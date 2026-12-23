@@ -492,10 +492,10 @@ async def inbound_shortcut_receipt(
     )
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
         return _shortcut_error("daily_limit_reached", german=german)
-    saved = await keep_waiting(
+    saved, new = await keep_waiting(
         db_session, household_id, receipt, via="shortcut", upload=upload_digest([raw])
     )
-    notice = await _receipt_notice(db_session, household_id, receipt, 1, push)
+    notice = await _receipt_notice(db_session, household_id, receipt, 1, push) if new else None
     logger.info(
         "Kept shortcut receipt: %s (%d lines)",
         saved.store,
@@ -613,17 +613,25 @@ async def _take_mail(
             household_id=household_id,
             parts=sorted({part.get_content_type() for part in message.walk()}),
         )
+    arrived: list[StoreReceipt] = []
     for receipt, capture_id, upload in parsed:
-        await keep_waiting(
+        kept = await keep_waiting(
             db_session, household_id, receipt, via="mail", capture_id=capture_id, upload=upload
         )
+        if kept.new:
+            arrived.append(receipt)
     if not parsed:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",
             household_id=household_id,
             refused=refused,
         )
-    notice = await _receipt_notice(db_session, household_id, parsed[0][0], len(parsed), push)
+    # A mail delivered again, or the same PDF twice, announces only what is new.
+    notice = (
+        await _receipt_notice(db_session, household_id, arrived[0], len(arrived), push)
+        if arrived
+        else None
+    )
     kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _, _ in parsed)
     refused_part = f"; not kept: {', '.join(refused)}" if refused else ""
     return _Outcome(

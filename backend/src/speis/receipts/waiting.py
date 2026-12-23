@@ -10,17 +10,19 @@ import hashlib
 import logging
 from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Literal, Protocol
+from typing import Literal, NamedTuple, Protocol
 from uuid import UUID
 
 import msgspec
 from msgspec import Struct
 from sqlalchemy import and_, delete, false, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import WaitingReceipt
 from speis.households.service import lock_household
 from speis.receipts.lines import AmountMissing, ItemsMissing
+from speis.stock.state import WaitingBefore
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +31,7 @@ logger = logging.getLogger(__name__)
 REPEAT_WINDOW = timedelta(hours=1)
 
 Via = Literal["pdf", "photo", "mail", "shortcut", "park"]
-Step = Literal["saved", "repeated", "opened", "added", "thrown_away", "gone"]
+Step = Literal["saved", "repeated", "opened", "added", "undone", "thrown_away", "gone"]
 
 
 class WaitingReceiptSummary(Struct):
@@ -37,6 +39,12 @@ class WaitingReceiptSummary(Struct):
     store: str
     received_at: datetime
     lines: int
+
+
+class Kept(NamedTuple):
+    receipt: WaitingReceiptSummary
+    # False when the receipt already waited, so nobody hears of it twice.
+    new: bool
 
 
 class WaitingReceiptSource(Protocol):
@@ -111,7 +119,7 @@ async def keep_waiting(
     via: Via,
     capture_id: UUID | None = None,
     upload: bytes | None = None,
-) -> WaitingReceiptSummary:
+) -> Kept:
     """Saves the receipt to wait, or finds it already waiting from the same upload, or with the
     same lines read within REPEAT_WINDOW. Arrivals of one household take turns, so two at once
     cannot both miss each other."""
@@ -139,14 +147,30 @@ async def keep_waiting(
         row = repeat
     step: Step = "saved" if repeat is None else "repeated"
     log_step(step, household_id, row.id, via=via, lines=len(row.lines))
-    return WaitingReceiptSummary(row.id, row.store, row.received_at, len(row.lines))
-
-
-async def take_waiting(db: AsyncSession, household_id: UUID, receipt_id: UUID) -> bool:
-    """Takes the receipt off the list. False when it is no longer there."""
-    taken = await db.scalar(
-        delete(WaitingReceipt)
-        .where(WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id)
-        .returning(WaitingReceipt.id)
+    return Kept(
+        WaitingReceiptSummary(row.id, row.store, row.received_at, len(row.lines)), repeat is None
     )
-    return taken is not None
+
+
+async def take_waiting(
+    db: AsyncSession, household_id: UUID, receipt_id: UUID
+) -> WaitingBefore | None:
+    """Takes the receipt off the list, and answers it as it was. None when it is no longer there."""
+    fields = [getattr(WaitingReceipt, field) for field in WaitingBefore.__struct_fields__]
+    taken = (
+        await db.execute(
+            delete(WaitingReceipt)
+            .where(WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id)
+            .returning(*fields)
+        )
+    ).one_or_none()
+    return None if taken is None else WaitingBefore(**taken._asdict())
+
+
+async def untake_waiting(db: AsyncSession, household_id: UUID, before: WaitingBefore) -> None:
+    """Puts a taken receipt back on the list, as it was."""
+    await db.execute(
+        insert(WaitingReceipt)
+        .values(household_id=household_id, **msgspec.structs.asdict(before))
+        .on_conflict_do_nothing()
+    )

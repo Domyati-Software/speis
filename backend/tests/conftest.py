@@ -33,6 +33,7 @@ from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import PushSubscription
 from speis.notifications.push import Push, PushResult
+from speis.receipts import routes
 from tests.database import local_database
 
 PUBLIC_URL = "https://speis.test"
@@ -159,6 +160,14 @@ def isolated_alchemy_keys(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def forget_open_food_facts() -> None:
     off._cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def patient_pdf_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Each test's event loop starts a fresh worker process for its first PDF, and on a busy
+    # machine that start alone can pass the 10 seconds a warm server gives a PDF. No test
+    # depends on that limit, so a test PDF never answers `receipt_too_large` for being slow.
+    monkeypatch.setattr(routes, "READ_SECONDS", 120)
 
 
 class FakePush:
