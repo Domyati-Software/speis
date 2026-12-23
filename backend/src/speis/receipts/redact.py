@@ -25,12 +25,15 @@ import math
 import re
 from collections.abc import Callable, Sequence
 from io import BytesIO
+from itertools import takewhile
 from statistics import median
 from typing import Any, NamedTuple
 
 from PIL import Image, ImageDraw, ImageOps
 
 from speis.receipts import photo
+from speis.receipts.amounts import AMOUNT_ANY, CURR_SYM
+from speis.receipts.tables import header_roles
 
 _TOTAL = re.compile(
     r"(?i)(?:s\s*u\s*m\s*m\s*e|endsumme|gesamt\w*|total|zu\s+zahlen)\b",
@@ -44,15 +47,37 @@ _KEEP_AFTER_TOTAL = re.compile(
     r"|zu\s+bezahlen\b)"
     r")"
 )
-_LONG_DIGITS = re.compile(r"\d{4,}")
 _LETTER_OR_DIGIT = re.compile(r"[^\W_]")
 _SENSITIVE_BOX = re.compile(
     r"(?i)(?:"
     r"\b(?:iban|bic|pan|tse|vu-?nr|terminal|genehmigungs|signatur|serienn?ummer"
-    r"|payback|kunden-?nr|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
+    r"|payback|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
+    r"|\b(?:kunden|mitglieds?|bonus|treue|vorteils)[\s-]?(?:nr|nummer"
+    # A card is one alone or with its number, however grouped: "Kundenkarte:", "Kundenkarte 123
+    # 456", not "Kundenkartenrabatt -0,20" or "Kundenkarte -0,20".
+    r"|(?:karte|konto)n?[\s-]{0,3}(?:nr|nummer)?\W*(?:$|(?:\d[\s/-]?|\d\.(?=\d{3})){4}))"
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
+    # A card number, whatever the line around it says. A barcode has 14 digits at most.
+    r"|(?<!\d)(?:\d{15,19}|\d{4}(?:[ -]\d{4}){3})(?!\d)"
     r")"
 )
+# A bare identifier such as the number below a `Kundennummer:` label ("4711", "123 456 789",
+# "DE-123.456"), or a fragment of one that OCR split ("DE89", "3704", "00").
+_ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?)+[\W_]*$")
+# One that mixes letters in, joined to its digits or in an IBAN: "ABC-123456", "GB82 WEST 1234".
+# A product does not: "MEHL 1050".
+_LETTERED_ID = re.compile(
+    r"^[\W_]*(?=(?:\D*\d){4})(?:[A-Z]{1,4}[/.-]?\d[A-Z\d\s/.-]*|[A-Z]{2}\d{2}[A-Z\d\s]+)$"
+)
+# The start of an IBAN and the bank's letters after it, when OCR split them: "GB82", "WEST".
+_IBAN_START = re.compile(r"^[A-Z]{2}\d{2}$")
+_BANK_LETTERS = re.compile(r"^[A-Z]{4}$")
+# An amount alone, with its tax code if the till prints one: "1,19 € A", "1,19 €A", "1,19 €7".
+_AMOUNT_ONLY = re.compile(
+    rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM}\d?)?(?:\s*[a-d]|\s+\d)?\W*$"
+)
+# How many articles a total sums: "Summe (3 Artikel inkl. MwSt.)". No column header counts them.
+_ARTICLE_COUNT = re.compile(r"(?i)\b\d+\s*(?:artikel|positionen|posten|stück|stk|items?)\b")
 _PAPER_INSET_PX = 4
 _NON_PAPER_RUN = 4
 
@@ -529,10 +554,20 @@ def redact_receipt_bytes(
                 blanked_boxes.append(b.text)
 
     extra_res = [re.compile(p, re.IGNORECASE) for p in blank_patterns]
+    # Reading order finds a bare identifier beside its label. A box no line holds is checked
+    # alone.
+    by_word = {id(b.word): b for b in boxes}
+    rows = [[by_word[id(word)] for word in row] for row in photo.lines(b.word for b in boxes)]
+    flagged = {
+        id(b): sensitive
+        for row, flags in zip(rows, _identifiers([[b.text for b in r] for r in rows]), strict=True)
+        for b, sensitive in zip(row, flags, strict=True)
+    }
     for b in boxes:
         if cut_y_at_x0 is not None and b.word.y > cut_y_at_x0 + slope * b.word.x:
             continue
-        if _SENSITIVE_BOX.search(b.text) or any(r.search(b.text) for r in extra_res):
+        sensitive = flagged.get(id(b), bool(_SENSITIVE_BOX.search(b.text)))
+        if sensitive or any(r.search(b.text) for r in extra_res):
             fill = _local_paper_color(image, b.corners, paper)
             draw.polygon(_expand_polygon(b.corners, 5.0), fill=fill)
             blanked_boxes.append(b.text)
@@ -603,30 +638,52 @@ def redacted_photo(content: bytes) -> Redacted:
     return Redacted(encoded(result), result.cut_y_at_x0 is not None, left)
 
 
+def _heads_table(lines: Sequence[str], i: int) -> bool:
+    """A table's column header can name its `Gesamt` column above the rows it heads. A total
+    label whose amount OCR put on the next line alone reads like one: "Summe (1 Artikel inkl.
+    MwSt.)"."""
+    below = next((line.strip() for line in lines[i + 1 :] if line.strip()), "")
+    return (
+        bool(header_roles(lines[i]))
+        and not _ARTICLE_COUNT.search(lines[i])
+        and not _AMOUNT_ONLY.match(below)
+    )
+
+
 def _total_rows(
     lines: Sequence[str], near: Callable[[int], bool] = lambda _: True
 ) -> tuple[int, int] | None:
     """The total and the last row to keep, including a split amount and one safe line."""
     total = next(
-        (i for i, line in enumerate(lines) if _TOTAL.search(line) and not _SUBTOTAL.search(line)),
+        (
+            i
+            for i, line in enumerate(lines)
+            if _TOTAL.search(line) and not _SUBTOTAL.search(line) and not _heads_table(lines, i)
+        ),
         None,
     )
     if total is None:
         return None
     end = total + 1
-    # OCR can put the total's amount on the line after it.
-    if (
-        end < len(lines)
-        and not _AMOUNT.search(lines[total])
-        and _AMOUNT.search(lines[end])
-        and not _KEEP_AFTER_TOTAL.match(lines[end].strip())
-    ):
-        end += 1
+    # OCR can put the total's amount on a later line, after blank ones. A line that holds more
+    # than the amount can be a payment: "Debitkarte 4111222233334444 1,19 EUR".
+    below = next((j for j in range(end, len(lines)) if lines[j].strip()), None)
+    if below is not None and not _AMOUNT.search(lines[total]) and _AMOUNT_ONLY.match(lines[below]):
+        end = below + 1
     if end < len(lines):
         after = lines[end].strip()
-        if _KEEP_AFTER_TOTAL.match(after) and not _LONG_DIGITS.search(after) and near(end - 1):
+        if _KEEP_AFTER_TOTAL.match(after) and _is_safe(after) and near(end - 1):
             end += 1
     return total, end - 1
+
+
+def _is_safe(line: str) -> bool:
+    """Whether a line holds no payment number: no long or masked one, and too few digits besides
+    its amounts for one OCR split ("Visa 41 11 22")."""
+    return (
+        not re.search(r"\d{4}|[*•·]{2}|x{4}", line, re.I)
+        and len(re.findall(r"\d", re.sub(AMOUNT_ANY, "", line))) < 4
+    )
 
 
 def redacted_text(text: str) -> str | None:
@@ -637,5 +694,42 @@ def redacted_text(text: str) -> str | None:
     cut = _total_rows(lines)
     if cut is None:
         return None
-    end = cut[1] + 1
-    return "\n".join(line for line in lines[:end] if not _SENSITIVE_BOX.search(line))
+    kept = lines[: cut[1] + 1]
+    return "\n".join(
+        line
+        for line, (sensitive,) in zip(kept, _identifiers([[line] for line in kept]), strict=True)
+        if not sensitive
+    )
+
+
+def _identifiers(rows: Sequence[Sequence[str]]) -> list[list[bool]]:
+    """Which texts of each row hold a personal or payment identifier: one that names it, or the
+    bare identifier after it, on its row or the next, in as many fragments as OCR split it into
+    ("Kundennummer:", "4711", "0815")."""
+    found: list[list[bool]] = []
+    after_identifier = False
+    for row in rows:
+        texts = [text for text in row if text.strip()]
+        run = list(takewhile(_is_bare_identifier, texts))
+        before = ""
+        # A short number that leads a longer row is that row's count, not the end of the
+        # identifier above: "2", "Milch", "1,19".
+        if len(run) < len(texts) and len(re.findall(r"\d", "".join(run))) < 4:
+            after_identifier = after_identifier and not run
+        flags: list[bool] = []
+        for text in row:
+            if not text.strip():
+                flags.append(False)
+                continue
+            bank = _IBAN_START.match(before) and _BANK_LETTERS.match(text.strip())
+            after_identifier = bool(_SENSITIVE_BOX.search(text)) or (
+                after_identifier and (_is_bare_identifier(text) or bool(bank))
+            )
+            flags.append(after_identifier)
+            before = text.strip()
+        found.append(flags)
+    return found
+
+
+def _is_bare_identifier(text: str) -> bool:
+    return bool(_ID_ONLY.match(text) or _LETTERED_ID.match(text)) and not _AMOUNT_ONLY.match(text)

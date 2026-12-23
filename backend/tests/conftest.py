@@ -161,6 +161,14 @@ def isolated_alchemy_keys(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def unhurried_pdf_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A PDF is read in a worker process. On a busy machine its start alone can take the seconds
+    # a user waits, and a model's answer then replaces the parser's. A test of that limit sets
+    # its own.
+    monkeypatch.setattr("speis.receipts.routes.READ_SECONDS", 60)
+
+
+@pytest.fixture(autouse=True)
 def forget_open_food_facts() -> None:
     off._cache.clear()
 

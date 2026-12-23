@@ -4,6 +4,7 @@ receipt Speis has."""
 
 import json
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 import msgspec
@@ -425,6 +426,157 @@ def test_a_net_price_table_with_code_vat_and_invoice_number_reconciles() -> None
         parse_generic(text.replace("SUMME EUR 8,76", "SUMME EUR 8,75"))
     with pytest.raises(NotAReceipt):
         parse_generic(text.replace("3,38 B= 7,00% 0,24 3,62", "3,37 B= 7,00% 0,24 3,61"))
+
+
+def test_invoice_table_with_unbracketed_tax_total_joined_count_and_packaging_fee() -> None:
+    # The visual layout prints the count first. Plain text extraction can move it behind the
+    # tax rate with no space between ("7.0%6"), and neither may leave a cell in the name.
+    layout = (
+        "Menge  Bezeichnung  Größe  MwSt.  Preis/Stk.  Gesamt\n"
+        "6  Hofgut - Linsensuppe  400g  7.0%  2,49 €  14,94 €\n"
+        "3  Wiesenmühle - Dinkelnudeln  500g  7.0%  1,99 €  5,97 €\n"
+        "Zwischensumme:  20,91 €\n"
+        "Kühlverpackung:  3,50 €\n"
+        "enthaltene MwSt. 7.0% (Nettobetrag 22,81 €):  1,60 €\n"
+        "Gesamtsumme inkl. MwSt.:  24,41 €\n"
+    )
+    joined = (
+        "Menge Bezeichnung Größe MwSt. Preis/Stk. Gesamt\n"
+        "Hofgut - Linsensuppe 400g 7.0%6 2,49 € 14,94 €\n"
+        "Wiesenmühle - Dinkelnudeln 500g 7.0%3 1,99 € 5,97 €\n"
+        "Zwischensumme: 20,91 €\n"
+        "Kühlverpackung: 3,50 €\n"
+        "enthaltene MwSt. 7.0% (Nettobetrag 22,81 €): 1,60 €\n"
+        "Gesamtsumme inkl. MwSt.: 24,41 €\n"
+    )
+    for text in (layout, joined):
+        doc = parse_document(text, proven_only=True)
+        assert doc.tier == "exact"
+        # The packaging fee counts toward the total but is no purchase.
+        assert [(line.name, line.units, line.unit_price_cents) for line in doc.receipt.lines] == [
+            ("Hofgut - Linsensuppe 400g", 6, 249),
+            ("Wiesenmühle - Dinkelnudeln 500g", 3, 199),
+        ]
+        with pytest.raises(NotAReceipt):
+            parse_generic(text.replace("24,41 €", "24,42 €"))
+
+
+def test_a_joined_count_beside_a_position_number_or_of_zero() -> None:
+    joined = "1 Milch 7.0%2 4,98 €\n2 Butter 7.0%3 5,97 €\nGesamt 10,95 €\n"
+    # The number that starts the row is its position, or is just printed there: the count is joined.
+    numbered = f"Pos. Bezeichnung MwSt. Menge Gesamt\n{joined}"
+    assert [(line.name, line.units) for line in parse_generic(numbered).lines] == [
+        ("Milch", 2),
+        ("Butter", 3),
+    ]
+    # A count of zero for goods that cost something is misread: no row is dropped for it.
+    unread = (
+        "Bezeichnung MwSt. Menge Gesamt\nMilch {} 4,98 €\nButter 7.0%3 5,97 €\nGesamt 10,95 €\n"
+    )
+    # Nor does another reader take the joined counts for a part of the names.
+    for zero in ("7.0%0", "7.0% 0"):
+        with pytest.raises(NotAReceipt):
+            parse_generic(unread.format(zero))
+    # A name can start with a number while other rows show that the count is joined.
+    named = (
+        "Menge Bezeichnung MwSt. Preis/Stk. Gesamt\n7 Up 7.0%6 0,99 € 5,94 €\n"
+        "Butter 7.0%1 1,99 € 1,99 €\nGesamt 7,93 €\n"
+    )
+    assert [(line.name, line.units) for line in parse_generic(named).lines] == [
+        ("7 Up", 6),
+        ("Butter", 1),
+    ]
+
+
+def test_a_packaging_fee_with_its_tax_rate_is_no_purchase() -> None:
+    text = (
+        "Bezeichnung Menge Stückpreis Gesamt\nMilch 2 2,49 € 4,98 €\nButter 1 1,99 € 1,99 €\n"
+        "Kühlverpackung 7% 1,00 €\nGesamt 7,97 €\n"
+    )
+    assert [line.name for line in parse_generic(text).lines] == ["Milch", "Butter"]
+
+
+def test_a_dated_offer_is_no_receipt() -> None:
+    rows = (
+        "Bezeichnung Menge Einzelpreis Gesamt\nMilch 2 1,00 € 2,00 €\nButter 1 1,99 € 1,99 €\n"
+        "Gesamt inkl. MwSt. 3,99 €\n"
+    )
+    assert len(parse_generic(rows).lines) == 2
+    with pytest.raises(NotAReceipt):
+        parse_generic(f"Angebot vom 20.12.2026\n{rows}")
+    for title in (
+        "Datum: 20.12.2026\nAngebot",
+        "Angebot Nr. A-1234",
+        "Angebot Nr.A-1234",
+        "*** LIEFERSCHEIN 123***",
+        "Quotation #Q-101",
+        "Lieferschein Nr. LS-103",
+    ):
+        with pytest.raises(NotAReceipt):
+            parse_generic(f"{title}\n{rows}")
+    # A till prints "Angebot" above the item it is for, also one whose price is on the next line.
+    # No other document type is a till's.
+    for item in ("Milch 1,19 A", "Milch\n1,19 A"):
+        till = f"ZQX MARKT\n20.12.2026\nAngebot\n{item}\nButter 1,99 A\nSUMME EUR 3,18\n"
+        assert len(parse_generic(till).lines) == 2
+        for document in ("Lieferschein", "Kostenvoranschlag"):
+            with pytest.raises(NotAReceipt):
+                parse_generic(till.replace("Angebot", document))
+
+
+def test_a_discount_named_at_the_top_of_a_till_is_no_offer_document() -> None:
+    till = "20.12.2026 12:45\nAngebot -20%\nMilch 1,19 A\nButter 1,99 A\nSUMME EUR 3,18\n"
+    assert len(parse_generic(till).lines) == 2
+
+
+def test_a_title_with_many_references_is_read_at_once() -> None:
+    title = "Gutschrift " + " ".join(f"#{n}" for n in range(24000123, 24000323)) + " (Kopie)"
+    start = perf_counter()
+    assert len(parse_generic(f"{title}\nMilch 1,19 A\nButter 1,99 A\nSUMME EUR 3,18\n").lines) == 2
+    assert perf_counter() - start < 5
+
+
+def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -> None:
+    # No count column, and a rate column of its own: "70%100" is the name's, not a rate and count.
+    rate = (
+        "Bezeichnung MwSt. Gesamt\nSchokolade 70%100 7% 2,49 €\nButter 7% 1,99 €\nGesamt 4,48 €\n"
+    )
+    assert [(line.name, line.units) for line in parse_generic(rate).lines] == [
+        ("Schokolade 70%100", 1),
+        ("Butter", 1),
+    ]
+    # A count column without a rate column: the leading count counts, "70%100" stays the name's.
+    counted = (
+        "Menge Bezeichnung Gesamt\n2 Schokolade 70%100 4,98 €\n1 Butter 1,99 €\nGesamt 6,97 €\n"
+    )
+    assert [(line.name, line.units) for line in parse_generic(counted).lines] == [
+        ("Schokolade 70%100", 2),
+        ("Butter", 1),
+    ]
+    # A count and a rate column, but the row leads with its count or prints a tax code for its
+    # rate: "70%100" is the name's.
+    for row in (
+        "2 Schokolade 70%100 A 4,98 €\n1 Butter B 1,99 €",
+        "2 Schokolade 70%100 4,98 €\n1 Butter 1,99 €",
+    ):
+        coded = f"Menge Bezeichnung MwSt. Gesamt\n{row}\nGesamt 6,97 €\n"
+        assert [(line.name, line.units) for line in parse_generic(coded).lines] == [
+            ("Schokolade 70%100", 2),
+            ("Butter", 1),
+        ]
+        swapped = coded.replace("Menge Bezeichnung", "Bezeichnung Menge")
+        assert [line.units for line in parse_generic(swapped).lines] == [2, 1]
+    packaging = (
+        "Bezeichnung Menge Stückpreis Gesamt\n"
+        "Verpackung beschädigt - Haferflocken 1 2,49 € 2,49 €\n"
+        "Butter 1 1,99 € 1,99 €\n"
+        "zzgl. Kühlverpackung 1,00 €\n"
+        "Gesamt 5,48 €\n"
+    )
+    assert [line.name for line in parse_generic(packaging).lines] == [
+        "Verpackung beschädigt - Haferflocken",
+        "Butter",
+    ]
 
 
 def test_amazon_style_invoice_table_with_free_shipping_and_trailing_vat() -> None:

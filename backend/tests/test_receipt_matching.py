@@ -552,6 +552,8 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX HÄHNCHENNUGGETS VEGAN": "veggie_schnitzel",
         "ZQX TOFU NUGGETS": "veggie_schnitzel",
         "ZQX VEGANES CORDON BLEU": "veggie_schnitzel",
+        "ZQX VEGANES KRÄUTER MEDAILLON": "veggie_schnitzel",
+        "ZQX VEGANE MEDAILLONS": "veggie_schnitzel",
         "ZQX VEGANE FILET STUECKCHEN": "veggie_pieces",
         "ZQX PLANTED KEBAB": "veggie_pieces",
         "ZQX VEGANE FRIKADELLEN": "veggie_burger",
@@ -567,9 +569,122 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX NUGGETS": None,
         "ZQX FISCH NUGGETS": None,
         "ZQX SCHWEINE CORDON BLEU": None,
+        "ZQX PUTEN MEDAILLON": "turkey_breast",
         "ZQX HUEHNER GESCHNETZELTES": "chicken_breast",
     }
     assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        # Brackets, hyphen and word order as a till, a PDF or a model prints them.
+        "ZQX Filet (Hähnchen-Art) 180g": "veggie_schnitzel",
+        "ZQX Filet Hähnchen-Art": "veggie_schnitzel",
+        "Hähnchen-Art Filet": "veggie_schnitzel",
+        "ZQX FILET HAEHNCHENART": "veggie_schnitzel",
+        "Filet nach Hähnchen Art": "veggie_schnitzel",
+        "ZQX Streifen (Hähnchen-Art)": "veggie_pieces",
+        "Geschnetzeltes nach Huhn Art": "veggie_pieces",
+        "ZQX Medaillon (Rind-Art)": "veggie_schnitzel",
+        "ZQX Hack Rind-Art": "veggie_mince",
+        "ZQX Burger Rind-Art": "veggie_burger",
+        "ZQX Aufschnitt Schinken-Art": "veggie_slices",
+        "ZQX Chicken Style Nuggets": "veggie_schnitzel",
+        "ZQX Filet (Lachs-Art)": "plant_fish",
+        "ZQX Filet nach Lachsart": "plant_fish",
+        "ZQX Filet Fisch-Art": "plant_fish",
+        "ZQX Thunfisch-Art": "plant_fish",
+        # A place, a cook or a real animal beside the style keeps meat and fish what they are.
+        "ZQX Schnitzel nach Wiener Art": "pork",
+        "ZQX Hähnchenbrust nach Thai Art": "chicken_breast",
+        "ZQX Putenbrust Schinken-Art": "turkey_breast",
+        "ZQX Lachs nach Hausfrauen Art": "salmon",
+        "ZQX Hering nach Hausfrauenart": "herring",
+        "ZQX Rostbratwurst nach Thüringer Art": "bratwurst",
+        "ZQX Hähnchengyros nach griechischer Art": "chicken_breast",
+        "ZQX Gyros nach griechischer Art": "pork",
+        "ZQX Hähnchenfilet Streifen": "chicken_breast",
+        "ZQX Lachsschinken": "ham",
+        "ZQX Fischstäbchen": "fish_fingers",
+        "ZQX Geflügelaufschnitt Schinken-Art": "chicken_slices",
+        "ZQX Forelle nach Lachs Art": "trout",
+        "ZQX Hähnchen Gyros": "chicken_breast",
+        "ZQX Geflügel Gyros": "fresh_meat",
+        "ZQX Gyros Gewürz": "seasoning_mix",
+        "ZQX Wrap Gyros": None,
+        # "Geflügel" beside a bird or a cut does not hide it.
+        "ZQX Feinstes Geflügel Brustgeschnetzeltes": "chicken_breast",
+        "ZQX Feinstes Geflügel Putenfilet": "turkey_breast",
+        "ZQX Fisch Gyros": None,
+        "ZQX Fish Gyros": None,
+        "ZQX Marinade für Gyros": None,
+        "ZQX Marinade für Hähnchengyros": None,
+        "ZQX Marinade für Hähnchenfilet": None,
+        # A real fish beside a fish style stays fish, and a dish or spread in a fish style stays
+        # that dish or spread.
+        "ZQX Surimi Sticks Krabben-Art": "surimi",
+        "ZQX Crab Sticks Shrimp Style": "surimi",
+        "ZQX Alaska Pollock Lachs-Art": "pollock",
+        "ZQX Sandwich Lachs-Art": "sandwich",
+        "ZQX Veganer Brotaufstrich Thunfisch-Art": "veggie_spread",
+        # Soy that seasons and a vegetarian rennet make nothing plant-based.
+        "ZQX Lachs mit Soja Sauce": "salmon",
+        "ZQX Lachsfilet Soja Ingwer Marinade": "salmon",
+        "ZQX Soja Geschnetzeltes in Sauce": "veggie_pieces",
+        "ZQX Soja-Schnitzel BBQ-Marinade": "veggie_schnitzel",
+        "ZQX Soja-Steak BBQ-Marinade": "veggie_schnitzel",
+        "ZQX Soja-Hack BBQ-Marinade": "veggie_mince",
+        "ZQX Soja-Hähnchenstreifen BBQ-Marinade": "veggie_pieces",
+        # What comes with real fish may be vegan, and a marinade it lies in is not for it.
+        "ZQX Fischstäbchen mit veganer Remoulade": "fish_fingers",
+        "ZQX Thunfisch mit Soja Dip": "tuna_can",
+        "ZQX Räucherlachs mit Dill (vegan)": "plant_fish",
+        "ZQX Fleischsalat mit veganer Mayonnaise 200 g": "meat_salad",
+        "ZQX Thunfisch mit Soja-Sesam-Kruste": "tuna_can",
+        "ZQX Fischstäbchen mit veganer Panade": "fish_fingers",
+        "ZQX Nuggets mit Soja": "veggie_schnitzel",
+        "ZQX Schnitzel mit Soja - ohne Fleisch": "veggie_schnitzel",
+        "ZQX Schnitzel mit Soja und Dip - ohne Fleisch": "veggie_schnitzel",
+        "ZQX Bratwurst mit Tofu statt Fleisch": "veggie_sausage",
+        "ZQX Lachsfilet in Marinade für den Grill": "salmon",
+        "ZQX Schinkenspeck nach Bacon-Art": "bacon",
+        "ZQX Gemüse-Gyros": "frozen_vegetables",
+        "ZQX Gouda vegetarisches Lab": "gouda",
+        "ZQX Joghurt vegetarisch": "yogurt",
+    }
+    assert await first_suggestions(db, names, "other") == names
+
+
+async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "Vemondo Kräuter Medaillon 160g": "veggie_schnitzel",
+        "Vemondo Filet Hähnchen-Art": "veggie_schnitzel",
+        "My Vay Hähnchenstreifen": "veggie_pieces",
+        "LikeMeat Streifen": "veggie_pieces",
+        "Vivera Shawarma": "veggie_pieces",
+        "Billie Green Schinken": "veggie_slices",
+        "Garden Gourmet Filetstreifen 160g": "veggie_pieces",
+        "Veganz Lachs-Art": "plant_fish",
+        "Iglo Green Cuisine Fischstäbchen": "plant_fish",
+        "Vemondo Joghurt": "plant_yogurt",
+        "Vemondo Putenbrust": "veggie_pieces",
+        "Vemondo Rindersteak": "veggie_pieces",
+        "Vemondo Backfisch": "plant_fish",
+        "Vemondo Veganer Fleischsalat": "veggie_spread",
+        # A title the brand's own rules do not read is still read like any other.
+        "Billie Green Vegane Baguette Salami": "veggie_sausage",
+        "Vemondo Fischstäbche": None,
+        "Vivera Lach": None,
+        # A plant-based maker's sauce is a sauce, not its cheese.
+        "bedda Sauce ZQX 150g": "sauce",
+        "bedda Bearnaise": "sauce",
+        "bedda Mayonnaise": "mayonnaise",
+        "bedda Scheiben Classic": "plant_cheese",
+        # The same cuts from no plant-based maker stay meat.
+        "ZQX Hähnchenstreifen": "chicken_breast",
+        "ZQX Schweinemedaillons": "pork",
+    }
+    assert await first_suggestions(db, names, "other") == names
 
 
 async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_product(
