@@ -1684,7 +1684,23 @@
       "lightMode": "Switch to light mode",
       "darkMode": "Switch to dark mode"
     },
+    "trust": {
+      "title": "Your data at Speis",
+      "photos": "Receipt photos",
+      "photosBody": "Speis reads uploaded photos on its server. AI services may also process them. When receipt collection is enabled, Speis saves photos for training.",
+      "iphone": "iPhone",
+      "iphoneBody": "Choose “On-Device” in Apple Shortcuts to have Apple Intelligence read the photo locally.",
+      "cookies": "Cookies",
+      "cookiesBody": "One essential session cookie keeps you signed in. No advertising or third-party tracking cookies.",
+      "account": "Account",
+      "accountBody": "Delete your account in Settings with a final confirmation.",
+      "link": "Privacy"
+    },
     "hero": {
+      "sampleTitle": "Sample eBon",
+      "sampleRead": "Try sample receipt",
+      "sampleReset": "Show receipt",
+      "sampleResult": "Sample · {{count}} items in stock",
       "title": "A pantry app that",
       "accent": "learns from you.",
       "subtitle": "Speis Intelligence learns the shorthand on your receipts and how long groceries keep in your kitchen.",
@@ -1695,7 +1711,6 @@
       "autoAdded": "Added automatically"
     },
     "demo": {
-      "market": "Fresh Market",
       "total": "Total",
       "step": "Demo {{step}} / 3",
       "confirm": "Confirm a product on your receipt",

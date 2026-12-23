@@ -1,7 +1,7 @@
 import { devices, expect, type Page, test } from "@playwright/test";
 import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
 
-// Reminder bookings follow the household clock even when the CI runner uses UTC.
+// The API schedules checks and pauses in the new household’s zone, even on UTC runners.
 const householdDay = (offset: number) => day(offset, "Europe/Berlin");
 
 const WEEKDAYS = {

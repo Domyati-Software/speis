@@ -74,7 +74,7 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
   );
 }
 
-/** The local date `offset` days from today, as YYYY-MM-DD. */
+/** The date `offset` days from today in the given zone (local by default), as YYYY-MM-DD. */
 export function day(offset: number, timeZone?: string): string {
   return Temporal.Now.plainDateISO(timeZone).add({ days: offset }).toString();
 }
