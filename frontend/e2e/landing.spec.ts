@@ -2,8 +2,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /** Opens the homepage once React runs it: a receipt method opened on the server-rendered page
  * before then can fall shut again. The theme button turns on at that point. */
-async function openHomepage(page: Page, language: "de" | "en") {
-  await page.goto(language === "de" ? "/" : "/en");
+async function openHomepage(page: Page, path: string) {
+  await page.goto(path);
   const theme = /^(Switch to (dark|light) mode|(Dunklen|Hellen) Modus aktivieren)$/;
   await expect(page.getByRole("button", { name: theme })).toBeEnabled();
 }
@@ -64,7 +64,7 @@ test("desktop homepage supports keyboard navigation in English", async ({ page }
 test("Speis Intelligence remembers each receipt match and uses the corrected date", async ({
   page,
 }) => {
-  await openHomepage(page, "en");
+  await openHomepage(page, "/en");
   const scan = page.getByRole("complementary", { name: "Sample receipt scan" });
   await expect(scan.getByRole("heading", { name: "Speis Intelligence" })).toBeInViewport();
   const milk = scan.getByRole("button", { name: /WHL MILK 3.8%.*Whole milk/ });
@@ -111,7 +111,7 @@ test("Speis Intelligence remembers each receipt match and uses the corrected dat
 });
 
 test("follow Saturday’s groceries from the receipt to Tuesday’s dinner", async ({ page }) => {
-  await openHomepage(page, "en");
+  await openHomepage(page, "/en");
   await page.getByRole("link", { name: "How it works" }).click();
   const journey = page.getByRole("region", { name: /From one receipt/ });
   await expect(journey.getByRole("heading", { level: 2 })).toBeInViewport();
@@ -148,6 +148,41 @@ test("follow Saturday’s groceries from the receipt to Tuesday’s dinner", asy
   }
 });
 
+for (const { path, title, milk, stock, skip, savings, undo } of [
+  {
+    path: "/#shopping",
+    title: "Maya ist im Supermarkt.",
+    milk: "Hafermilch",
+    stock: "Noch 1 zu Hause",
+    skip: "Weglassen",
+    savings: "~1,79 € gespart",
+    undo: "Rückgängig",
+  },
+  {
+    path: "/en/#shopping",
+    title: "Maya stops at the store.",
+    milk: "Oat milk",
+    stock: "1 still at home",
+    skip: "Skip",
+    savings: "~€1.79 saved",
+    undo: "Undo",
+  },
+]) {
+  test(`skipping a spare carton shows reversible savings at ${path}`, async ({ page }) => {
+    await openHomepage(page, path);
+    const shopping = page.locator("#shopping");
+    await expect(shopping.getByRole("heading", { name: title })).toBeInViewport();
+    await expect(shopping.getByText(milk)).toBeVisible();
+    await expect(shopping.getByText(stock)).toBeVisible();
+    await expect(shopping.getByText(savings)).toHaveCount(0);
+    await shopping.getByRole("button", { name: skip }).click();
+    await expect(shopping.getByText(savings)).toBeVisible();
+    await shopping.getByRole("button", { name: undo }).click();
+    await expect(shopping.getByText(milk)).toBeVisible();
+    await expect(shopping.getByText(savings)).toHaveCount(0);
+  });
+}
+
 test("a link to email forwarding opens the right receipt instructions", async ({ page }) => {
   await page.goto("/en#receipt-mail");
   await expect(page.getByText("Forward by email")).toBeInViewport();
@@ -155,7 +190,7 @@ test("a link to email forwarding opens the right receipt instructions", async ({
 });
 
 test("using up the last carton updates the fridge, shared list and assistant", async ({ page }) => {
-  await openHomepage(page, "en");
+  await openHomepage(page, "/en");
   const kitchen = page.locator("#problem");
   const fridge = page.getByRole("list", { name: "Fridge" });
   const milk = page.getByRole("checkbox", { name: "Whole milk" });
@@ -177,7 +212,7 @@ test("using up the last carton updates the fridge, shared list and assistant", a
 });
 
 test("browse the example kitchen and shop for a missing ingredient", async ({ page }) => {
-  await openHomepage(page, "en");
+  await openHomepage(page, "/en");
   const freezer = page.getByRole("button", { name: "Freezer" });
   await freezer.press("Enter");
   await expect(freezer).toHaveAttribute("aria-pressed", "true");
@@ -202,7 +237,7 @@ test("browse the example kitchen and shop for a missing ingredient", async ({ pa
 test("undoing the assistant’s addition clears its reply even after adding from the recipe", async ({
   page,
 }) => {
-  await openHomepage(page, "en");
+  await openHomepage(page, "/en");
   const chat = page.locator("#assistant");
   const recipe = page.locator("#recipes");
   const cheese = page.getByRole("checkbox", { name: "Parmesan" });
@@ -220,7 +255,7 @@ test("undoing the assistant’s addition clears its reply even after adding from
 });
 
 test("try a sample assistant question and explore the FAQ in German", async ({ page }) => {
-  await openHomepage(page, "de");
+  await openHomepage(page, "/");
   await page.getByRole("button", { name: "Haben wir noch Milch?" }).click();
   await expect(page.getByText(/Ja, im Kühlschrank steht Vollmilch/)).toBeVisible();
   const addCheese = page.getByRole("button", { name: "Setzt du Parmesan auf die Liste?" });
@@ -301,7 +336,7 @@ for (const language of ["de", "en"] as const) {
   test(`the ${language} homepage lists each store under the receipts Speis reads from it`, async ({
     page,
   }) => {
-    await openHomepage(page, language);
+    await openHomepage(page, language === "de" ? "/" : "/en");
     if (language === "de") {
       const read = page.getByRole("list", { name: "Liest Kassenbons von" });
       await expectLoaded(read.getByRole("img", { name: "BILLA" }));
