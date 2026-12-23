@@ -3,14 +3,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import Annotated, Protocol
+from typing import Annotated, Any, Protocol
 from uuid import UUID
 
 import anyio
 import anyio.to_process
 import msgspec
-from litestar import Controller, delete, get, post, put
-from litestar.datastructures import UploadFile
+from litestar import Controller, Request, delete, get, post, put
+from litestar.datastructures import State, UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
 from litestar.exceptions import (
@@ -25,9 +25,10 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics, capture_receipt_imported
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import Membership, ReceiptAlias, WaitingReceipt
+from speis.db.models import Membership, ReceiptAlias, User, WaitingReceipt
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -371,8 +372,10 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[ReceiptUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> Receipt:
         """The receipt's items, each with the food it most likely is. Stores nothing unless
         receipt collection is on. A body over 2 MB answers 413 before it is read, and so does
@@ -385,6 +388,14 @@ class ReceiptsController(Controller):
         )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
+        capture_receipt_imported(
+            analytics,
+            request.user.id,
+            household_id,
+            kind="pdf",
+            store=receipt.store,
+            item_count=len(receipt.lines),
+        )
         return matched
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
@@ -392,8 +403,10 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> Receipt:
         """Read up to eight photos or screenshots of one receipt (16 MB total).
         Excess size or pixel count returns 413. Without collection, OCR errors pass through.
@@ -406,6 +419,14 @@ class ReceiptsController(Controller):
         )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
+        capture_receipt_imported(
+            analytics,
+            request.user.id,
+            household_id,
+            kind="photo",
+            store=receipt.store,
+            item_count=len(receipt.lines),
+        )
         return matched
 
     @put("/captures/{capture_id:uuid}/review", status_code=204)
@@ -479,8 +500,10 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> WaitingReceiptSummary:
         """Read a photo receipt and park it for later review."""
         deadline = anyio.current_time() + collect.READ_SECONDS
@@ -490,7 +513,17 @@ class ReceiptsController(Controller):
         )
         if not receipt.lines:
             raise ClientException("empty_receipt", status_code=422)
-        return await save_waiting(db_session, household_id, receipt, capture_id)
+        saved = await save_waiting(db_session, household_id, receipt, capture_id)
+        capture_receipt_imported(
+            analytics,
+            request.user.id,
+            household_id,
+            kind="photo",
+            store=receipt.store,
+            item_count=len(receipt.lines),
+            parked=True,
+        )
+        return saved
 
     @get("/waiting/{receipt_id:uuid}")
     async def open_waiting(

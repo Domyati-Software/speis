@@ -34,20 +34,11 @@ def test_rejects_a_missing_variable(missing: str) -> None:
         load_settings(env)
 
 
-def test_dev_login_is_allowed_on_localhost() -> None:
-    env = {**VALID_ENV, "PUBLIC_URL": "http://localhost:5173", "DEV_LOGIN": "true"}
-
-    assert load_settings(env).dev_login
-
-
-def test_dev_login_is_allowed_on_https_quick_tunnel() -> None:
-    env = {
-        **VALID_ENV,
-        "PUBLIC_URL": "https://quick-brown-fox.trycloudflare.com",
-        "DEV_LOGIN": "true",
-    }
-
-    assert load_settings(env).dev_login
+@pytest.mark.parametrize(
+    "public_url", ["http://localhost:5173", "https://quick-brown-fox.trycloudflare.com"]
+)
+def test_dev_login_is_allowed_on_localhost_and_an_https_quick_tunnel(public_url: str) -> None:
+    assert load_settings({**VALID_ENV, "PUBLIC_URL": public_url, "DEV_LOGIN": "true"}).dev_login
 
 
 @pytest.mark.parametrize(

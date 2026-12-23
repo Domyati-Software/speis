@@ -11,15 +11,9 @@ from speis.receipts.lines import MAX_SEARCH_KEYS
 from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_text
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
-from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home) -> None:

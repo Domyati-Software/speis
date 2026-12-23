@@ -211,6 +211,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analytics/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AnalyticsConfig */
+        get: operations["ApiAnalyticsConfigAnalyticsConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/locations": {
         parameters: {
             query?: never;
@@ -881,6 +898,21 @@ export interface components {
             cents: number;
             /** @constant */
             type: "amount_missing";
+        };
+        /** AnalyticsDisabled */
+        AnalyticsDisabled: {
+            /**
+             * @default false
+             * @constant
+             */
+            enabled?: false;
+        };
+        /** AnalyticsEnabled */
+        AnalyticsEnabled: {
+            /** @constant */
+            enabled: true;
+            api_key: string;
+            api_host: string;
         };
         /** AvoidDuplicate */
         AvoidDuplicate: {
@@ -2577,6 +2609,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PushKey"];
+                };
+            };
+        };
+    };
+    ApiAnalyticsConfigAnalyticsConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsEnabled"] | components["schemas"]["AnalyticsDisabled"];
                 };
             };
         };

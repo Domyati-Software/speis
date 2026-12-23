@@ -9,6 +9,9 @@ Run `mise` commands from the repository root. On a fresh machine, install mise
 and Docker, then run `mise install` for the pinned tools. Tasks install their
 own dependencies.
 
+Before you add, change or delete a backend test, read
+[write-backend-tests](../write-backend-tests/SKILL.md).
+
 ## Iterate
 
 When you know the failing test, run it directly. Otherwise use Git selection.

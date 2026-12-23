@@ -474,6 +474,12 @@
     "theme": "Theme",
     "light": "Light",
     "dark": "Dark",
+    "analytics": {
+      "title": "Browser analytics",
+      "summary": "Browser usage analytics on this device (EU servers)",
+      "on": "Browser analytics on",
+      "off": "Browser analytics off"
+    },
     "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
     "signOut": "Sign out",
     "invite": "Invite someone",
@@ -1733,8 +1739,10 @@
       "receiptsHeading": "5. Receipt OCR, PDF Import & Email Forwarding",
       "receiptsBody": "When you upload a receipt photo, import an eBon PDF, or forward digital receipts to your household's Speis address, the file or email content is processed to extract grocery items. Forwarded emails are accepted only from your sign-in address and mailboxes you explicitly authorize (Art. 6(1)(b) GDPR).",
       "cookiesHeading": "6. Cookies, Offline Cache & Push Notifications",
-      "cookiesBody": "Speis uses only a strictly necessary session cookie to keep you signed in (§ 25(2) TDDDG) and does not use advertising or third-party tracking cookies. Your browser's local storage (IndexedDB) caches household data for offline use. Optional daily expiry reminders via Web Push are sent only with your explicit consent (Art. 6(1)(a) GDPR) and can be disabled anytime in Settings.",
-      "rightsHeading": "7. Your Rights",
+      "cookiesBody": "Public pages do not use any tracking or advertising cookies. Speis uses a strictly necessary session cookie to keep you signed in (§ 25(2) TDDDG). Your browser's local storage (IndexedDB) caches household data for offline use. Optional signed-in browser analytics (PostHog) runs in memory without tracking cookies and stores only a local opt-out flag when disabled. Optional daily expiry reminders via Web Push are sent only with your explicit consent (Art. 6(1)(a) GDPR) and can be disabled anytime in Settings.",
+      "analyticsHeading": "7. Signed-in Usage Analytics (PostHog)",
+      "analyticsBody": "To detect issues and improve Speis, we use PostHog Cloud EU (Frankfurt/EU data center, optionally via a first-party proxy domain) for signed-in users. We collect explicit product events, static route names, and scrubbed server error types with stack locations linked to your internal user ID and account email address (Art. 6(1)(f) GDPR). Autocapture, session replays, IP addresses, pantry contents, receipt lines, raw barcodes, and exception messages are not sent. Public pages are not tracked. You can disable browser analytics at any time in Settings; server-side product events continue without browser tracking. Deleting your account removes your email from the analytics profile; request full profile deletion at datenschutz@speis.app.",
+      "rightsHeading": "8. Your Rights",
       "rightsBody": "Under the GDPR, you have the right to access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20), and objection (Art. 21), as well as the right to lodge a complaint with a data protection supervisory authority (Art. 77 GDPR)."
     }
   },

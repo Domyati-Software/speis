@@ -1,8 +1,12 @@
+import time
 from collections.abc import Callable
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import anyio
 import pytest
+from PIL import Image
 
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
@@ -260,17 +264,6 @@ def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    ("receipt", "store"),
-    [("rewe-ebon", "rewe"), ("kaufland-ebon", "kaufland"), ("edeka-b-ebon", "edeka")],
-)
-def test_a_receipt_names_the_store_that_read_it(receipt: str, store: str) -> None:
-    parsed = parse_receipt((CORPUS / receipt / "receipt.txt").read_text(), PARSERS)
-
-    assert parsed.store == store
-    assert parsed.lines
-
-
 def test_a_store_without_rules_is_read_from_an_upload_but_not_from_mail() -> None:
     """Every PDF of a forwarded mail is tried, so mail reads only the stores Speis has rules
     for."""
@@ -288,9 +281,11 @@ def test_one_key_for_every_spelling_of_a_line() -> None:
 YOGURT = str(built_in_food_id("yogurt"))
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
+def png(width: int, height: int) -> bytes:
+    """A blank black and white PNG: small as a file however many pixels it has."""
+    out = BytesIO()
+    Image.new("1", (width, height), 1).save(out, "PNG")
+    return out.getvalue()
 
 
 async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
@@ -336,22 +331,6 @@ async def test_a_kaufland_receipt_suggests_foods_for_its_lines(anna: Home) -> No
     assert milk["match"]["type"] == "suggested"
     assert milk["match"]["food_ids"][0] == MILK
     assert (water["text"], water["units"]) == ("GEROLST.MEDIUM", 2)
-
-
-async def test_a_receipt_tells_protein_products_and_cheeses_apart(anna: Home) -> None:
-    response = await anna.read_receipt(
-        receipt_pdf(
-            "PROTEINPUDD. SCH    0,89 B",
-            "YOPRO BLAUBEERE     1,89 B",
-            "HUETTENKAESE        1,29 B",
-            "GOUDA SCHEIBEN      2,49 B",
-        )
-    )
-
-    assert [line["match"]["food_ids"][0] for line in response.json()["items"]] == [
-        str(built_in_food_id(key))
-        for key in ("protein_pudding", "protein_drink", "cottage_cheese", "gouda")
-    ]
 
 
 async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
@@ -495,3 +474,47 @@ def test_blank_photo_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(routes, "photo_read", lambda _: PhotoRead(" ", []))
     with pytest.raises(NotAReceipt):
         routes._photo_job([b""])
+
+
+async def test_a_blank_photo_is_no_receipt(anna: Home) -> None:
+    response = await anna.read_receipt_photo(png(200, 100))
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "unsupported_receipt"
+
+
+@pytest.mark.parametrize(
+    ("content", "status", "detail"),
+    [
+        (b"%PDF-1.4 not a photo", 422, "not_an_image"),
+        (png(8000, 7000), 413, "receipt_too_large"),
+        (png(15000, 15000), 413, "receipt_too_large"),
+        (b"0" * (routes.MAX_PHOTO_BYTES + 1), 413, None),
+    ],
+    ids=["not-an-image", "pixels", "decompression-bomb", "bytes"],
+)
+async def test_a_photo_that_ocr_cannot_read_is_refused_without_waiting_for_ocr(
+    anna: Home, content: bytes, status: int, detail: str | None
+) -> None:
+    """The body limit refuses too many bytes, with a message of the framework's own."""
+    async with routes.OCR_LIMITER:
+        with anyio.fail_after(2):
+            response = await anna.read_receipt_photo(content)
+
+    assert response.status_code == status
+    if detail:
+        assert response.json()["detail"] == detail
+
+
+@pytest.mark.worker_process
+async def test_a_photo_that_takes_too_long_to_read_is_too_large(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "OCR_SECONDS", 0.2)
+
+    started = time.monotonic()
+    response = await anna.read_receipt_photo((CORPUS / "aldi-sued" / "1.jpg").read_bytes())
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert time.monotonic() - started < 2

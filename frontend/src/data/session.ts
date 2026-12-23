@@ -10,7 +10,8 @@ import { createSync, keys, restoreCachedMe } from "./sync";
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const ACCOUNT = "speis.account";
-const privateKeys = new Set([
+const nonPersistedKeys = new Set([
+  "analyticsConfig",
   "invite",
   "forwardingRequests",
   "receiptMailboxes",
@@ -91,12 +92,12 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
       throttleTime: 100,
     }),
     maxAge: WEEK_MS,
-    buster: "5",
+    buster: "6",
     dehydrateOptions: {
       shouldDehydrateQuery: (query) =>
         query.state.status === "success" &&
         query.state.data != null &&
-        !privateKeys.has(String(query.queryKey[0])),
+        !nonPersistedKeys.has(String(query.queryKey[0])),
     },
   });
   await Promise.all([restored.catch(() => undefined), sync.load()]);

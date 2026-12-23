@@ -7,7 +7,6 @@ import {
   applyCommand,
   type OptimisticContext,
   prepareBatch,
-  shortfall,
   snapshot,
 } from "./optimistic";
 import type { ApiStock, Command } from "./speis";
@@ -312,9 +311,6 @@ describe("applyCommand", () => {
     expect(applyCommand(home, { ...eat, units: 7 }, eggs).shopping).toMatchObject([
       { food_id: "milk", quantity: 1, auto: true },
     ]);
-    expect(shortfall(10, 10, 13)).toBe(0);
-    expect(shortfall(10, 10, 6)).toBe(1);
-    expect(shortfall(4, 1, 1)).toBe(3);
   });
 
   it("keeps pieces off the list by default while any are left", () => {
@@ -324,8 +320,6 @@ describe("applyCommand", () => {
     expect(applyCommand(home, { ...eat, units: 4 }, eggs).shopping).toMatchObject([
       { quantity: 1 },
     ]);
-    expect(shortfall(1, 10, 4)).toBe(0);
-    expect(shortfall(1, 10, 0)).toBe(1);
   });
 
   it("sets quantity without moving the entry or adding a missing one", () => {

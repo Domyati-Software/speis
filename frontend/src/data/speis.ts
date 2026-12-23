@@ -3,6 +3,7 @@ import type { HomeIcon, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
+export type ApiAnalyticsConfig = Schemas["AnalyticsEnabled"] | Schemas["AnalyticsDisabled"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
 export type ApiHousehold = Schemas["HouseholdDetail"];
 export type ApiStats = Schemas["Stats"];
@@ -41,6 +42,7 @@ export type ApiLotKey = Schemas["LotKey"];
  */
 export interface SpeisData {
   me(): Promise<ApiMe | null>;
+  analyticsConfig(): Promise<ApiAnalyticsConfig | null>;
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
   waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
