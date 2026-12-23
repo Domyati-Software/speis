@@ -1,8 +1,12 @@
+import time
 from collections.abc import Callable
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import AsyncMock
 
+import anyio
 import pytest
+from PIL import Image
 
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
@@ -277,6 +281,13 @@ def test_one_key_for_every_spelling_of_a_line() -> None:
 YOGURT = str(built_in_food_id("yogurt"))
 
 
+def png(width: int, height: int) -> bytes:
+    """A blank black and white PNG: small as a file however many pixels it has."""
+    out = BytesIO()
+    Image.new("1", (width, height), 1).save(out, "PNG")
+    return out.getvalue()
+
+
 @pytest.fixture
 async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))
@@ -468,3 +479,47 @@ def test_blank_photo_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(routes, "photo_read", lambda _: PhotoRead(" ", []))
     with pytest.raises(NotAReceipt):
         routes._photo_job([b""])
+
+
+async def test_a_blank_photo_is_no_receipt(anna: Home) -> None:
+    response = await anna.read_receipt_photo(png(200, 100))
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "unsupported_receipt"
+
+
+@pytest.mark.parametrize(
+    ("content", "status", "detail"),
+    [
+        (b"%PDF-1.4 not a photo", 422, "not_an_image"),
+        (png(8000, 7000), 413, "receipt_too_large"),
+        (png(15000, 15000), 413, "receipt_too_large"),
+        (b"0" * (routes.MAX_PHOTO_BYTES + 1), 413, None),
+    ],
+    ids=["not-an-image", "pixels", "decompression-bomb", "bytes"],
+)
+async def test_a_photo_that_ocr_cannot_read_is_refused_without_waiting_for_ocr(
+    anna: Home, content: bytes, status: int, detail: str | None
+) -> None:
+    """The body limit refuses too many bytes, with a message of the framework's own."""
+    async with routes.OCR_LIMITER:
+        with anyio.fail_after(2):
+            response = await anna.read_receipt_photo(content)
+
+    assert response.status_code == status
+    if detail:
+        assert response.json()["detail"] == detail
+
+
+@pytest.mark.worker_process
+async def test_a_photo_that_takes_too_long_to_read_is_too_large(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "OCR_SECONDS", 0.2)
+
+    started = time.monotonic()
+    response = await anna.read_receipt_photo((CORPUS / "aldi-sued" / "1.jpg").read_bytes())
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert time.monotonic() - started < 2
