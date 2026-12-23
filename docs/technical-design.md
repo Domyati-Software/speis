@@ -359,6 +359,18 @@ receipt_aliases (
   primary key (household_id, text)
 )
 
+identified_lines (                       -- a language model's answer, for every household
+  till text not null,                    -- till_of(store), such as 'rewe' for Nahkauf too
+  name text not null,                    -- the printed name, normalized for case and spaces
+  food_id uuid references foods on delete cascade,  -- a catalog food
+  category text,                         -- or a food the catalog lacks: its category
+  food_name text,                        -- and name; neither: the catalog does not cover it
+  model text not null,
+  identified_at timestamptz not null default now(),
+  primary key (till, name),
+  check ((category is null) = (food_name is null) and (food_id is null or category is null))
+)
+
 -- Stock
 locations (
   id uuid pk,
@@ -786,6 +798,30 @@ The worker runs extraction and store parsing together. The time limit is 10 seco
 2. The backend skips search for recognized non-food items. For other items it uses the brand and printed product name to rank matches. When a brand is recognized but the product is ambiguous, the search excludes built-in foods commonly used as flavours. For example, “Smirnoff Apfel” can match a household drink without suggesting raw apples.
 3. It searches `food_terms` once per exact candidate name within the receipt, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
 4. A shortcut line can carry an optional translation. Only an empty catalog search without a category suggestion allows that second attempt. An explicit non-food decision ends matching immediately. The matcher caches every result, including misses, for the current household, store and receipt. The limit of 200 distinct alias keys allows up to 400 distinct candidate searches. A line with no match returns `Unknown`.
+
+### Lines our matching is unsure of
+
+With `IDENTIFY_MODELS` set, `match_receipt()` asks a language model about the lines it is unsure of. `receipts/identify.py` holds the prompt, the JSON schema and the parser. `receipts/identifying.py` asks, stores and logs.
+
+A line is sure when the household linked it, a rule names its food or says it is not food, it is a counter row without a key, or the first search hit is the household's own custom food. A bare category, a search hit on a catalog food and a line without a match are unsure. An optional translation counts only where matching uses it, when the printed name finds nothing.
+
+1. One query looks up the unsure lines in `identified_lines`, by till and normalized name. The same name at another store's till can be another product, so it is a separate row.
+2. The first model gets all lines without a stored answer in one call. The next model gets what is still unanswered, or everything when the first failed. An unusable answer, such as an unknown food key, counts as unanswered. Names over 200 characters are not asked about.
+3. The answers are saved with `ON CONFLICT DO NOTHING` and read back. Two uploads that race on a new line can both ask, and both then show the answer saved first.
+
+A catalog food becomes `Suggested` with our own hits behind it. A food the catalog lacks becomes `Unknown` with a suggested category and name, or `Suggested` once the catalog has a food of that name. A line the catalog does not cover becomes `Unknown`. A line without an answer keeps our own match and is asked about again the next time the receipt is opened. Links and rules are checked first on every read, so a later matcher fix wins over a stored answer.
+
+Each model gets at most 8 seconds and all asking for one receipt at most 12. An upload also stops asking 98 seconds after it began, since Cloudflare ends a request after 100. The transaction is committed before a model is asked, so the waiting receipt is safe and no lock or connection is held during the call. A receipt from mail or the shortcut is asked about when someone first opens it. A failure is logged by model and exception type. Each receipt logs its counts of lines, sure, remembered, asked and answered, with the models, tokens and seconds, and never a name.
+
+Measured on 391 lines from 38 receipts that the matcher had not learned yet:
+
+| Matching | Lines right | Cost per 1,000 receipts |
+| --- | --- | --- |
+| Our own matching | 74 % | none |
+| With Gemini for the unsure lines | 89 % | $6.10 |
+| With Haiku for the unsure lines | 82 % | $0.81 |
+
+Our own matching was sure of 63 % of the lines and right on 92 % of those. It was right on 42 % of the unsure lines.
 
 ### Varieties from text
 
@@ -1256,8 +1292,9 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `https://<account id>.r2.cloudflarestorage.com`, `speis-belege`, and an R2 API token with write access to that bucket | [Receipt collection](#receipt-collection). Collection is on when all four are set |
 | `RECEIPT_MODELS` | `gemini,haiku` or `haiku,ocr,gemini` (the default is empty) | The models that read each collected photo besides our OCR, in the order their reads answer the member. `ocr` places our OCR, last unless named. A model without its key is left out. Requires the R2 settings |
 | `REDACT_RECEIPTS` | `true` (the default is `false`) | Blank each collected photo and its OCR text below the total before any model reads it or it is stored. Requires the R2 settings |
-| `GEMINI_API_KEY` | | For `gemini` in `RECEIPT_MODELS`. Without it, Gemini reads nothing |
-| `ANTHROPIC_API_KEY` | | For `haiku` in `RECEIPT_MODELS`. Without it, Haiku reads nothing |
+| `IDENTIFY_MODELS` | `gemini,haiku` (the default is empty, which is off) | The models asked about [receipt lines our matching is unsure of](#lines-our-matching-is-unsure-of), in order. A model without its key is left out. Does not need the R2 settings |
+| `GEMINI_API_KEY` | | For `gemini` in `RECEIPT_MODELS` and `IDENTIFY_MODELS`. Without it, Gemini is not asked |
+| `ANTHROPIC_API_KEY` | | For `haiku` in `RECEIPT_MODELS` and `IDENTIFY_MODELS`. Without it, Haiku is not asked |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 
 ## Build and deployment
