@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sharedDriftCases from "../../../shared/drift-cases.json";
+import { foodChoice, fridge, stockItem } from "../test/fixtures";
 import {
   assessStock,
   countQueue,
@@ -9,77 +10,13 @@ import {
   snoozeLot,
   unsnoozeLot,
 } from "./drift";
-import type { FoodChoice, Location, LocationKind, StockItem } from "./model";
+import type { FoodChoice, Location, LocationKind } from "./model";
 
 const today = "2026-12-18";
 
-const fridge: Location = { id: "loc-fridge", name: "Kühlschrank", kind: "fridge" };
 const pantry: Location = { id: "loc-pantry", name: "Vorrat", kind: "pantry" };
 const freezer: Location = { id: "loc-freezer", name: "Gefrierfach", kind: "freezer" };
 const locations: readonly Location[] = [fridge, pantry, freezer];
-
-function makeFood(id: string, overrides: Partial<FoodChoice> = {}): FoodChoice {
-  return {
-    id,
-    names: { de: id, en: id },
-    aliases: [],
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "dairy",
-    tile: "cream",
-    locationKind: "fridge",
-    defaultLocationId: fridge.id,
-    predictions: {},
-    kindDays: {},
-    openedDays: null,
-    dateKind: "best_before",
-    addCount: 0,
-    minQuantity: 0,
-    custom: false,
-    homemade: false,
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-    ...overrides,
-  };
-}
-
-function makeLot(id: string, foodId: string, overrides: Partial<StockItem> = {}): StockItem {
-  const location = overrides.location ?? fridge;
-  const expiresOn = overrides.expiresOn === undefined ? "2026-12-28" : overrides.expiresOn;
-  const variant = overrides.variant ?? null;
-  const confirmedOn = overrides.confirmedOn ?? "2026-12-10";
-  return {
-    id,
-    key: { food_id: foodId, location_id: location.id, expires_on: expiresOn, variant },
-    foodId,
-    names: { de: foodId, en: foodId },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    variant,
-    needsVariant: false,
-    category: "dairy",
-    tile: "cream",
-    location,
-    level: "full",
-    units: 1,
-    expiresOn,
-    dateKind: "best_before",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
-    addedOn: "2026-12-10",
-    addedBy: null,
-    confirmedOn,
-    confirmedAt: `${confirmedOn}T12:00:00Z`,
-    source: null,
-    ...overrides,
-  };
-}
 
 function foodMap(...foods: FoodChoice[]): Map<string, FoodChoice> {
   return new Map(foods.map((food) => [food.id, food]));
@@ -89,7 +26,7 @@ describe("assessStock", () => {
   it("assesses stock in O(N) element reads", () => {
     const n = 100;
     const lots = Array.from({ length: n }, (_, i) =>
-      makeLot(`lot-${i}`, `food-${i}`, {
+      stockItem(`lot-${i}`, `food-${i}`, {
         addedOn: "2026-12-01",
         confirmedOn: "2026-12-01",
         openedOn: "2026-12-02",
@@ -97,7 +34,7 @@ describe("assessStock", () => {
         expiresOn: null,
       }),
     );
-    const foods = foodMap(...lots.map((lot) => makeFood(lot.foodId, { minQuantity: 1 })));
+    const foods = foodMap(...lots.map((lot) => foodChoice(lot.foodId, { minQuantity: 1 })));
     let reads = 0;
     const proxy = new Proxy(lots, {
       get(target, key) {
@@ -142,7 +79,7 @@ describe("shared/drift-cases.json parity", () => {
             min_quantity?: number;
             kind_days?: Partial<Record<LocationKind, number | null>>;
           };
-          return makeFood(f.id, {
+          return foodChoice(f.id, {
             cadenceDays: f.cadence_days ?? null,
             packSize: f.pack_size ?? null,
             variantPackSizes: f.variant_pack_sizes,
@@ -171,7 +108,7 @@ describe("shared/drift-cases.json parity", () => {
           predicted_days?: number | null;
         };
         const location = byKind[l.location_kind ?? "fridge"];
-        return makeLot(l.id, l.food_id, {
+        return stockItem(l.id, l.food_id, {
           location,
           level: l.level ?? "full",
           units: l.units ?? 1,
@@ -218,21 +155,21 @@ describe("shared/drift-cases.json parity", () => {
 
 describe("smartQueue & countQueue", () => {
   it("never pads with low-drift filler lots and excludes today, past-date, freezer, and skipped", () => {
-    const fresh = makeLot("fresh", "milk", { confirmedOn: "2026-12-17" });
-    const seenToday = makeLot("today", "milk", { confirmedOn: today, needsReview: true });
-    const expired = makeLot("expired", "milk", {
+    const fresh = stockItem("fresh", "milk", { confirmedOn: "2026-12-17" });
+    const seenToday = stockItem("today", "milk", { confirmedOn: today, needsReview: true });
+    const expired = stockItem("expired", "milk", {
       confirmedOn: "2026-12-01",
       expiresOn: "2026-12-15",
     });
-    const frozenUnsure = makeLot("frozen", "peas", {
+    const frozenUnsure = stockItem("frozen", "peas", {
       location: freezer,
       confirmedOn: "2025-01-01",
     });
-    const eligible = makeLot("eligible", "yogurt", {
+    const eligible = stockItem("eligible", "yogurt", {
       confirmedOn: "2026-12-01",
       predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 14 } },
     });
-    const skipped = makeLot("skipped", "cheese", {
+    const skipped = stockItem("skipped", "cheese", {
       confirmedOn: "2026-12-01",
       predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 14 } },
     });
@@ -253,13 +190,13 @@ describe("smartQueue & countQueue", () => {
   });
 
   it("caps smart queue at 10, picks the highest-drift 10, and groups by location order", () => {
-    const pantryUnsure = makeLot("pantry-1", "oats", {
+    const pantryUnsure = stockItem("pantry-1", "oats", {
       location: pantry,
       confirmedOn: "2026-08-01",
       predictions: { [pantry.id]: { fixed: null, learned: null, built_in: 30 } },
     });
     const fridgeLots = Array.from({ length: 12 }, (_, index) =>
-      makeLot(`fridge-${index}`, `food-${index}`, {
+      stockItem(`fridge-${index}`, `food-${index}`, {
         location: fridge,
         confirmedOn: `2026-11-${String(10 + index).padStart(2, "0")}`,
         predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 10 } },

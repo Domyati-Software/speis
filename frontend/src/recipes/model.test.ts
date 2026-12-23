@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Command } from "../data/speis";
 import { answerFor, searchHave } from "../have/answer";
-import type { FoodChoice, Location, StockItem } from "../ui/model";
+import { foodChoice, fridge, stockItem } from "../test/fixtures";
+import type { FoodChoice, StockItem } from "../ui/model";
 import {
   cookCommands,
   defaultChoice,
@@ -16,65 +17,19 @@ import {
 } from "./model";
 
 const today = "2026-12-04";
-const fridge: Location = { id: "fridge", name: "Kühlschrank", kind: "fridge" };
 
 function food(id: string, de: string, more: Partial<FoodChoice> = {}): FoodChoice {
-  return {
-    id,
-    names: { de, en: de },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "pantry",
-    tile: "cream",
-    locationKind: "fridge",
-    defaultLocationId: null,
-    predictions: {},
-    kindDays: {},
-    openedDays: null,
-    dateKind: "best_before",
-    addCount: 0,
-    minQuantity: 1,
-    custom: false,
-    homemade: false,
-    aliases: [],
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-    ...more,
-  };
+  return foodChoice(id, { names: { de, en: de }, category: "pantry", ...more });
 }
 
 function lot(foodId: string, expiresOn: string | null, more: Partial<StockItem> = {}): StockItem {
-  return {
-    id: `${foodId}-${expiresOn}`,
-    key: { food_id: foodId, location_id: "fridge", expires_on: expiresOn },
-    foodId,
-    names: { de: foodId, en: foodId },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "pantry",
-    tile: "cream",
-    location: fridge,
-    level: "full",
-    units: 1,
+  return stockItem(`${foodId}-${expiresOn}`, foodId, {
     expiresOn,
     dateKind: "use_by",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    variant: null,
-    needsVariant: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
     addedOn: today,
-    addedBy: null,
     confirmedOn: today,
-    confirmedAt: `${today}T12:00:00Z`,
-    source: null,
     ...more,
-  };
+  });
 }
 
 const FOODS = [
