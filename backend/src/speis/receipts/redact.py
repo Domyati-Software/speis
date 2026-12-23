@@ -53,8 +53,9 @@ _SENSITIVE_BOX = re.compile(
     r"\b(?:iban|bic|pan|tse|vu-?nr|terminal|genehmigungs|signatur|serienn?ummer"
     r"|payback|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
     r"|\b(?:kunden|mitglieds?|bonus|treue|vorteils)[\s-]?(?:nr|nummer"
-    # A card is one only with its number: "Kundenkarte 1234 5678", not "Kundenkartenrabatt -0,20".
-    r"|(?:karte|konto)n?[\s-]*(?:nr|nummer)?\W*\d{4})"
+    # A card is one alone or with its number, however grouped: "Kundenkarte:", "Kundenkarte 123
+    # 456", not "Kundenkartenrabatt -0,20" or "Kundenkarte -0,20".
+    r"|(?:karte|konto)n?[\s-]{0,3}(?:nr|nummer)?\W*(?:$|(?:\d[\s/-]?|\d\.(?=\d{3})){4}))"
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
     # A card number, whatever the line around it says. A barcode has 14 digits at most.
     r"|(?<!\d)(?:\d{15,19}|\d{4}(?:[ -]\d{4}){3})(?!\d)"

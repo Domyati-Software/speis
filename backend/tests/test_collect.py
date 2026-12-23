@@ -613,6 +613,10 @@ def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
         "Kunden Nummer: 12345678",
         "Kundenkarte 12345678901234",
         "Kundenkarten-Nr. 1234 5678",
+        "Kundenkarte 123 456 789",
+        "Kundenkarte 12.345.678",
+        "Kundenkarte:\n12345678",
+        "Kundenkarte\n1234\n5678",
         "IBAN:\nGB82 WEST 1234 5698 7654 32",
         "Kartenzahlung 4111222233334444",
         "Kartenzahlung 4111 2222 3333 4444",
@@ -624,6 +628,8 @@ def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
         "GTIN 14001234567898 Milch 14,28 €\n",
         "Kundenkartenrabatt -0,20 A\n",
         "Kundenkarte Rabatt -0,20 A\n",
+        "Kundenkarte -0,20 A\n",
+        "Kundenkarte 10.00\n",
         "Kunde:\nMEHL 500g\n",
         "Kunde:\nMEHL 1050\n1,99 €\n",
     ):
@@ -646,6 +652,8 @@ def test_a_payment_line_below_the_total_is_kept_only_without_a_card_number() -> 
 def test_every_fragment_of_an_identifier_is_flagged_but_not_the_count_of_the_next_row() -> None:
     iban = ["IBAN", "DE89", "3704", "0044", "0532", "0130", "00"]
     assert _identifiers([iban, ["2", "Milch", "1,19"]]) == [[True] * 7, [False] * 3]
+    assert _identifiers([["Kundenkarte", "1234", "5678"]]) == [[True] * 3]
+    assert _identifiers([["Kundenkartenrabatt", "-0,20", "A"]]) == [[False] * 3]
     assert _identifiers([["IBAN", "GB82", "WEST", "1234", "56"]]) == [[True] * 5]
     assert _identifiers([["Kundennummer:"], ["12", "345", "678"]]) == [[True], [True] * 3]
     assert _identifiers([["Kundennummer:"], ["4711", "Filiale"]]) == [[True], [True, False]]
