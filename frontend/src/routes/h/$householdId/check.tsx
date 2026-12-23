@@ -36,7 +36,7 @@ import {
 } from "../../../ui/drift";
 import type { FoodChoice, Household, IsoDate, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
-import { SheetToast, useDismissToast, useToast } from "../../../ui/toast";
+import { SheetToast, useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean; scope?: "all" };
 
@@ -166,6 +166,7 @@ function CheckRunner({
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
   const dismissToast = useDismissToast();
+  const restock = useRestockActions(householdId);
   const lotName = useLotName();
 
   const initialRef = useRef<RunRecord | null>(null);
@@ -331,6 +332,7 @@ function CheckRunner({
     const label = lotName(item, item.variant);
     toast({
       commandId: command.id,
+      restock: restock([command]),
       message: answerToastMessage(t, label, item, effect),
       undo: () => {
         void reverseAnswer(sessionKey, runId, command.id);

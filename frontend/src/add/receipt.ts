@@ -20,6 +20,7 @@ import type {
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
 import { commit, stamp } from "./commit";
+import { type RecentMatch, recentAllocator } from "./recentAdds";
 import {
   type Draft,
   type DraftEdit,
@@ -63,7 +64,13 @@ export type ReceiptRow = {
   /** Kept for the review of a collected photo, which says what the member changed. */
   offered: ReceiptItem["offered"];
   line:
-    | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
+    | {
+        kind: "food";
+        draft: Draft;
+        checked: boolean;
+        suggested: boolean;
+        recent?: RecentMatch;
+      }
     | ({ kind: "needs_food" } & UnknownHint)
     | { kind: "not_food" };
 };
@@ -124,10 +131,12 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store, captureId, waitingId }: Receipt,
+  { items, missing, store, captureId, waitingId, recentAdds }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
+  // Allocate just once at review creation. Refetches never reset the member's choices.
+  const allocate = recentAllocator(recentAdds);
   const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
     const price = unitPriceCents == null ? {} : { unitPriceCents };
     const row = { text, name, units, offered, ...price };
@@ -158,9 +167,21 @@ export function receiptReview(
       location: locationForPrinted(match.food, name, context.locations),
       ...price,
     });
+    const { quantity, checked, recent } = allocate(
+      draft.food.id,
+      normalizeVariant(draft.variant),
+      units,
+    );
     return {
       ...row,
-      line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
+      units: quantity,
+      line: {
+        kind: "food",
+        draft: { ...draft, units: quantity },
+        checked,
+        suggested: match.kind === "suggested",
+        recent,
+      },
     };
   });
   return { rows, linked, missing, store, pendingCreates: [], captureId, waitingId };
@@ -282,7 +303,12 @@ export function receipt(
       return withRows(
         sameText((row) =>
           row.line.kind === "food"
-            ? { ...row.line, suggested: false, draft: editDraft(row.line.draft, event, context) }
+            ? {
+                ...row.line,
+                recent: undefined,
+                suggested: false,
+                draft: editDraft(row.line.draft, event, context),
+              }
             : row.line,
         ),
       );

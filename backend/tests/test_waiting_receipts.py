@@ -263,6 +263,7 @@ async def test_a_photo_without_lines_is_not_saved(
         "missing": None,
         "store": "rewe",
         "capture_id": None,
+        "recent_adds": None,
         "waiting_id": None,
     }
     assert await waiting_ids(anna) == []

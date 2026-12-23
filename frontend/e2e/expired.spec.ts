@@ -38,7 +38,7 @@ test("food past its date asks what happened, one item at a time", async ({ page 
   await expect(undo).toBeVisible();
   await expect
     .poll(async () => {
-      const toast = await undo.locator("..").boundingBox();
+      const toast = await page.getByRole("status").filter({ has: undo }).boundingBox();
       const dialog = await sheet.boundingBox();
       return !!toast && !!dialog && toast.y + toast.height <= dialog.y;
     })

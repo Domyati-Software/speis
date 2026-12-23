@@ -72,6 +72,8 @@ export interface SpeisData {
   revokeMcpToken(householdId: string, tokenId: string): Promise<void>;
   previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
   approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
+  mailFailures(householdId: string): Promise<Schemas["MailFailure"][]>;
+  dismissFailure(householdId: string, id: string): Promise<void>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;

@@ -159,6 +159,9 @@ export function ReceiptList({
   const lookup = step?.kind === "pick" ? step : undefined;
   const targetIsFood = target && rows[target.index]?.line.kind === "food";
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
+  const already = foods.filter(({ line }) => line.recent?.full);
+  const remaining = foods.filter(({ line }) => !line.recent?.full);
+  const done = already.length > 0 && !remaining.length && !needsFood.length && !count;
   const edited = foods.find(({ index }) => index === editing);
   const picked = picker && rows[picker.index];
   const covered = picker !== null || creating !== null || edited !== undefined || confirming;
@@ -223,6 +226,19 @@ export function ReceiptList({
       ...(row.line.suggestedVariant ? { variant: row.line.suggestedVariant } : {}),
     });
   };
+
+  const renderFood = ({ row, line, index }: FoodPlaced) => (
+    <FoodRow
+      key={index}
+      name={row.name}
+      line={line}
+      highlight={target?.index === index}
+      inactive={!!overview || (!!target && target.index !== index)}
+      onToggle={() => onChange({ type: "toggle", index })}
+      onOpen={() => setEditing(index)}
+      onPickOther={line.suggested || (!finish && !guide) ? () => openPicker(index) : undefined}
+    />
+  );
 
   return (
     <section aria-label={t("add.receipt.title")} className="unpack-page z-50 bg-canvas text-ink">
@@ -389,22 +405,15 @@ export function ReceiptList({
           </Group>
         )}
 
-        {foods.length > 0 && (
+        {remaining.length > 0 && (
           <Group title={t("add.receipt.food")} tip={targetIsFood ? target : undefined}>
-            {foods.map(({ row, line, index }) => (
-              <FoodRow
-                key={index}
-                name={row.name}
-                line={line}
-                highlight={target?.index === index}
-                inactive={!!overview || (!!target && target.index !== index)}
-                onToggle={() => onChange({ type: "toggle", index })}
-                onOpen={() => setEditing(index)}
-                onPickOther={
-                  line.suggested || (!finish && !guide) ? () => openPicker(index) : undefined
-                }
-              />
-            ))}
+            {remaining.map(renderFood)}
+          </Group>
+        )}
+
+        {already.length > 0 && (
+          <Group collapsible title={t("add.receipt.already", { count: already.length })}>
+            {already.map(renderFood)}
           </Group>
         )}
 
@@ -442,10 +451,14 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={count === 0}
+              disabled={!done && count === 0}
             >
               <span className="tabular-nums">
-                {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+                {done
+                  ? t("common.done")
+                  : count === 0
+                    ? t("add.receipt.nothingChecked")
+                    : ending.label}
               </span>
             </PrimaryButton>
           )}
@@ -738,7 +751,12 @@ function FoodRow({
   const hint = printedHint(variant, printed);
   const full = hint ? `${label} · ${hint}` : label;
   const text = suggested ? "break-words" : "truncate";
-  const dimmed = checked ? "" : "opacity-55";
+  const description = useId();
+  const recent = line.recent;
+  const minutes = recent
+    ? Math.max(1, Math.floor((Date.now() - Date.parse(recent.at)) / 60000))
+    : 0;
+  const dimmed = checked || recent ? "" : "opacity-55";
   return (
     <li
       inert={inactive}
@@ -747,6 +765,7 @@ function FoodRow({
       <div className="contents" inert={highlight}>
         <Checkbox
           checked={checked}
+          describedBy={recent ? description : undefined}
           onChange={onToggle}
           label={full}
           className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
@@ -770,6 +789,22 @@ function FoodRow({
               <span className={`min-w-0 font-bold leading-snug ${text}`}>{label}</span>
               {variantMissing(draft.food, variant) && <VariantMissing />}
             </span>
+            {recent && (
+              <span
+                id={description}
+                className="block break-words text-[13px] font-semibold text-ink-2"
+              >
+                {recent.full
+                  ? t("add.receipt.recent", {
+                      name: recent.by,
+                      when:
+                        minutes >= 60
+                          ? t("add.receipt.hours", { count: Math.floor(minutes / 60) })
+                          : t("add.receipt.minutes", { count: minutes }),
+                    })
+                  : t("add.receipt.partial", { count: recent.units })}
+              </span>
+            )}
             {hint && (
               <span className="block break-words text-xs font-semibold text-ink-2">{hint}</span>
             )}

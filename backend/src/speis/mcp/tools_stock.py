@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import FoodHabit, pack_size
+from speis.db.models import FoodHabit, pack_size, stock_minimum
 from speis.domain import Category, Level, LocationName
 from speis.foods.routes import SEARCH_LIMIT
 from speis.households.service import lock_household
@@ -105,8 +105,7 @@ class ConsumeItemInput(LotSelectorInput, forbid_unknown_fields=True, kw_only=Tru
             Meta(
                 description=(
                     "Optional remaining fill level ('half', 'low', or 'full') for a partially-used "
-                    "container instead of removing it. Setting 'low' triggers auto-restock if "
-                    "below minimum."
+                    "container instead of removing it. Level changes never trigger restocking."
                 )
             ),
         ]
@@ -308,7 +307,7 @@ async def _search_stock(
                 "pack_size": resolved_pack,
                 "status": status,
                 "total_units": sum(lot.units for lot in food_lots),
-                "min_quantity": habit.min_quantity if habit is not None else 1,
+                "min_quantity": stock_minimum(food, habit),
                 "last_confirmed_on": confirmed_on,
                 "on_shopping_list": food.id in shopping_food_ids,
                 "lots": [
@@ -554,7 +553,7 @@ async def _set_min_quantity(
         return tool_result(err or {"error": "food_not_found"}, is_error=True)
 
     habit_before = await db.get(FoodHabit, (household_id, target_food.id))
-    previous_min = habit_before.min_quantity if habit_before is not None else 1
+    previous_min = stock_minimum(target_food, habit_before)
     shopping_before = await load_shopping(db, household_id)
 
     now = datetime.now().astimezone()
@@ -636,8 +635,8 @@ CONSUME_ITEM_SPEC = ToolSpec(
     name="consume_item",
     description=(
         "Mark one or more units of a stocked item as eaten/used, or lower an opened container's "
-        "remaining fill level (`level`: 'half' or 'low'), via Speis's event log (updates rescued "
-        "stats and auto-restocks the shopping list if below minimum). For pack-counted items with "
+        "remaining fill level (`level`: 'half' or 'low'), via Speis's event log. Only using up "
+        "units can trigger automatic restocking. For pack-counted items with "
         "an unspecified count (`counted_by='pack'`, e.g. onions, potatoes, cartons), ask the user "
         "about the remaining fill status before booking them out. If the item is not in Speis, "
         "ask the user if they want to add it and how full it is ('full', 'half', or 'low')."
@@ -656,8 +655,8 @@ REDUCE_INVENTORY_SPEC = ToolSpec(
         "cartons), ask the user about the remaining fill status before booking them out. If any "
         "items are returned in `missing_from_inventory` (`not_in_stock` / `lot_not_found`), reply "
         "and ask the user if they want to add them to Speis and how full they are ('full', "
-        "'half', or 'low'). Automatically restocks the shopping list for any item that drops "
-        "below its minimum quantity and returns `shopping_list_added`."
+        "'half', or 'low'). Only using up units can trigger restocking. Returns "
+        "a list of new requests in `shopping_list_added`."
     ),
     input_type=ReduceInventoryInput,
     handler=_reduce_inventory,

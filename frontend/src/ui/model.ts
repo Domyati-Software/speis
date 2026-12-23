@@ -389,6 +389,7 @@ export type Missing =
 /** `store` is the parser that read it: rewe, aldi, ... `captureId` is the photo's capture when
  * receipt collection kept it, which takes the review once the receipt is added. */
 export type Receipt = {
+  recentAdds?: components["schemas"]["RecentAdd"][];
   items: ReceiptItem[];
   missing: Missing | null;
   store: string;
