@@ -64,7 +64,7 @@ const highlightedRow = "relative z-20 rounded-2xl bg-card ring-2 ring-inset ring
 /** One of the answers to a line without a food. They share one size, so each reads as a button,
  * and only the likeliest is green: the suggestion, or "Wählen" without one. */
 const answer =
-  "pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] px-3 text-sm font-extrabold";
+  "pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] text-sm font-extrabold";
 const likeliest = "border-brand/35 bg-brand-soft text-brand-ink";
 
 /** The rows by section, each with its place in the receipt. */
@@ -347,7 +347,7 @@ export function ReceiptList({
                     <button
                       type="button"
                       onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
-                      className={`${answer} mt-1 mb-1 py-1.5 leading-snug ${likeliest}`}
+                      className={`${answer} mt-1 mb-1 px-3 py-1.5 leading-snug ${likeliest}`}
                     >
                       <Icon name="plus" size={15} className="shrink-0" />
                       <span className="min-w-0 break-words">
@@ -367,7 +367,7 @@ export function ReceiptList({
                       })}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
-                      className={`${answer} flex-1 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
+                      className={`${answer} flex-1 px-2 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
                     >
                       <Icon name="search" size={14} className="shrink-0" />
                       {t("add.receipt.choose")}
@@ -377,7 +377,7 @@ export function ReceiptList({
                       disabled={!!overview || !!step}
                       aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
                       onClick={() => onChange({ type: "not_food", index })}
-                      className={`${answer} flex-1 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
+                      className={`${answer} flex-1 px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
                     >
                       <Icon name="ban" size={14} className="shrink-0" />
                       {t("add.receipt.notFood")}
