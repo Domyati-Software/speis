@@ -1,4 +1,5 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
@@ -12,7 +13,12 @@ from litestar import Controller, delete, get, post, put
 from litestar.datastructures import UploadFile
 from litestar.di import NamedDependency
 from litestar.enums import RequestEncodingType
-from litestar.exceptions import ClientException, NotFoundException
+from litestar.exceptions import (
+    ClientException,
+    HTTPException,
+    NotFoundException,
+    ServiceUnavailableException,
+)
 from litestar.params import Body, FromPath, JSONBody, SkipValidation
 from msgspec import Meta, Struct
 from sqlalchemy import delete as sql_delete
@@ -48,11 +54,13 @@ from speis.receipts.stores import (
     StoreReceipt,
     read_text,
 )
+from speis.receipts.worker import WorkerUnavailable, WorkTime, run_timed
 from speis.receipts.zugferd import parse_zugferd_attachments
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
 from speis.stock.commands import ReceiptText, StoreKey
 
 MAX_BYTES = 2 * 1024 * 1024
+# Counts from when a worker process begins the read. A normal receipt takes milliseconds.
 READ_SECONDS = 10
 # The phone sends each image shrunk to 2000 px as JPEG, well under 1 MB: a photo, or the
 # screenshots of a receipt that a store app shows only on screen, 3 to 5 of them.
@@ -61,6 +69,8 @@ MAX_IMAGES = 8
 # OCR of an upright image takes about 2 s on one core, and one taken sideways or upside down
 # is read up to three times.
 OCR_SECONDS = 90
+# Not the receipt's fault, so the phone says to try again.
+READER_UNAVAILABLE = "receipt_reader_unavailable"
 
 
 @dataclass
@@ -156,8 +166,10 @@ def _capture_job(images: list[bytes]) -> OcrRead:
     return ocr_read(scanned.text, rows=scanned.rows)
 
 
-def _refusal(code: str | None, *, default: str) -> ClientException:
+def _refusal(code: str | None, *, default: str) -> HTTPException:
     detail = code or default
+    if detail == READER_UNAVAILABLE:
+        return ServiceUnavailableException(detail)
     return ClientException(detail, status_code=413 if detail == "receipt_too_large" else 422)
 
 
@@ -204,15 +216,11 @@ def waiting_receipt(
     )
 
 
-async def in_worker[T](
-    job: Callable[[], T],
-    seconds: float,
-    limiter: anyio.CapacityLimiter | None = None,
-) -> T:
-    """Bound the whole job, including capacity wait, extraction and parsing."""
+@contextmanager
+def _job_errors() -> Iterator[None]:
+    """Turns what a worker job raises into the route's answer."""
     try:
-        with anyio.fail_after(seconds):
-            return await anyio.to_process.run_sync(job, cancellable=True, limiter=limiter)
+        yield
     except ScannedReceipt as error:
         raise ClientException("scanned_receipt", status_code=422) from error
     except NotGrocery as error:
@@ -225,11 +233,24 @@ async def in_worker[T](
         raise ClientException("not_an_image", status_code=422) from error
     except (TooLarge, ReceiptTooLarge, TimeoutError) as error:
         raise ClientException("receipt_too_large", status_code=413) from error
+    except WorkerUnavailable as error:
+        raise ServiceUnavailableException(READER_UNAVAILABLE) from error
 
 
-async def read_pdf_content(content: bytes) -> PdfContent:
-    """The receipt's text and embedded XML attachments, read within READ_SECONDS."""
-    return await in_worker(partial(pdf_content, content), READ_SECONDS)
+async def in_worker[T](
+    job: Callable[[], T],
+    seconds: float,
+    limiter: anyio.CapacityLimiter | None = None,
+) -> T:
+    """Bound the whole job, including capacity wait and the worker's start."""
+    with _job_errors(), anyio.fail_after(seconds):
+        return await anyio.to_process.run_sync(job, cancellable=True, limiter=limiter)
+
+
+async def read_pdf_content(content: bytes, time: WorkTime) -> PdfContent:
+    """The receipt's text and embedded XML attachments."""
+    with _job_errors():
+        return await run_timed(partial(pdf_content, content), time)
 
 
 def _checked_zugferd(extracted: PdfContent, *, channel: Channel) -> StoreReceipt | None:
@@ -251,14 +272,12 @@ async def _read_local_pdf(
     plain_text: str,
     *,
     kind: Channel,
-    read_deadline: float,
+    time: WorkTime,
 ) -> OcrRead:
-    remaining = read_deadline - anyio.current_time()
-    if remaining <= 0:
-        return OcrRead(plain_text, None, "receipt_too_large")
     try:
-        return await in_worker(partial(_parse_pdf_job, content, plain_text, kind), remaining)
-    except ClientException as error:
+        with _job_errors():
+            return await run_timed(partial(_parse_pdf_job, content, plain_text, kind), time)
+    except HTTPException as error:
         return OcrRead(plain_text, None, error.detail)
 
 
@@ -273,15 +292,13 @@ async def read_pdf_receipt(
     """Read a PDF receipt locally, or concurrently with configured models when collection is on.
     Embedded ZUGFeRD XML with line items is structured, so it returns directly without visual or
     model parsing, while `other` sellers still pass the grocery relevance gate."""
-    read_deadline = anyio.current_time() + READ_SECONDS
-    extracted = await read_pdf_content(content)
+    time = WorkTime(READ_SECONDS)
+    extracted = await read_pdf_content(content, time)
     if (zugferd := _checked_zugferd(extracted, channel=kind)) is not None:
         return zugferd, None
 
     async def read_local() -> OcrRead:
-        return await _read_local_pdf(
-            content, extracted.text, kind=kind, read_deadline=read_deadline
-        )
+        return await _read_local_pdf(content, extracted.text, kind=kind, time=time)
 
     if collector is None:
         ours = await read_local()

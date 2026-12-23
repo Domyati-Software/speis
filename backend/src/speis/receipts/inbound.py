@@ -15,7 +15,12 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, Response, delete, get, post
 from litestar.background_tasks import BackgroundTask
 from litestar.di import NamedDependency
-from litestar.exceptions import ClientException, NotAuthorizedException, NotFoundException
+from litestar.exceptions import (
+    ClientException,
+    NotAuthorizedException,
+    NotFoundException,
+    ServiceUnavailableException,
+)
 from litestar.params import FromPath, HeaderParameter, JSONBody, SkipValidation
 from msgspec import Meta, Struct
 from sqlalchemy import ColumnElement, Select, func, select
@@ -49,7 +54,13 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import MAX_BYTES, read_pdf_receipt, save_waiting, waiting_receipt
+from speis.receipts.routes import (
+    MAX_BYTES,
+    READER_UNAVAILABLE,
+    read_pdf_receipt,
+    save_waiting,
+    waiting_receipt,
+)
 from speis.receipts.shortcut import (
     MAX_SHORTCUT_BYTES,
     SECRET_PATTERN,
@@ -343,7 +354,8 @@ async def inbound_receipts(
     in the household that owns the recipient address, when a member sent it or a member's
     mailbox forwarded it. A mail service's request to confirm a member's forwarding waits for
     the household too. Any other mail answers 204 too and stores nothing, so the answer tells
-    nothing about addresses or members. Speis never replies to a mail.
+    nothing about addresses or members. Speis never replies to a mail. When no worker process
+    could read a member's PDF, the answer is 503 and the mail worker fails the mail.
 
     Waiting receipts push every member of the household, and a confirmation pushes the member
     whose mailbox asks. The push goes out after the session commits and the 204 is sent, so a
@@ -523,7 +535,7 @@ async def _read_mail_pdf(
         return await read_pdf_receipt(
             content, household_id, collector, kind="email", deadline=deadline
         )
-    except ClientException as error:
+    except (ClientException, ServiceUnavailableException) as error:
         return str(error.detail)
 
 
@@ -601,6 +613,9 @@ async def _take_mail(
                 refused.append(result)
                 continue
             parsed.append(result)
+        if READER_UNAVAILABLE in refused:
+            # A 204 would drop a receipt that nobody has read. Keep nothing and fail the mail.
+            raise ServiceUnavailableException(READER_UNAVAILABLE)
     # Parsing can take seconds. Never hold a household write lock during that work.
     if not await _mail_arrived(db_session, household_id, local_part, senders):
         return _dropped("receipt authorization expired")

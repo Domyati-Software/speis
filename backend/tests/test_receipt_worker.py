@@ -1,21 +1,35 @@
 """PDF receipts read in a real worker process whose start is slow, or fails."""
 
 import sys
+import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 import anyio
 import pytest
+from litestar.exceptions import ServiceUnavailableException
+from litestar.testing import AsyncTestClient
 
-from speis.receipts import routes
-from tests.conftest import MakeUser
-from tests.stock_helpers import Home, receipt_pdf, text_pdf
+from speis.receipts import routes, worker
+from speis.receipts.collect import Collector
+from speis.receipts.model_read import ModelAnswer
+from speis.receipts.stores import StoreReceipt
+from tests.conftest import FakePush, MakeUser
+from tests.stock_helpers import Home, receipt_pdf, signed_up, text_pdf
+from tests.test_collect import MODEL_READ, FakeBucket
+from tests.test_receipt_mail import deliver, receipt_address, receipt_mail, waiting
 
 MILK = receipt_pdf("MILCH  1,19 B")
 ENDLESS = text_pdf(*["A"] * 400_000, compress=True)
 # The start alone takes longer than a read may.
 START_DELAY = 1.5
 READ_SECONDS = 1
+DIES = "exit 1"
+# AnyIO's worker says READY, and then this one never takes a job.
+HANGS = "echo READY; exec sleep 60"
 
 
 @pytest.fixture
@@ -84,3 +98,71 @@ async def test_the_read_after_one_that_took_too_long_waits_for_a_new_worker(
     assert endless.json()["detail"] == "receipt_too_large"
 
     assert_milk(await anna.read_receipt(MILK))
+
+
+@pytest.mark.parametrize("script", [DIES, HANGS])
+async def test_a_worker_that_never_starts_does_not_blame_the_receipt(
+    anna: Home, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str
+) -> None:
+    monkeypatch.setattr(worker, "START_SECONDS", 0.5)
+    with monkeypatch.context() as broken:
+        start_workers_with(script, tmp_path, broken)
+        with anyio.fail_after(5):
+            response = await anna.read_receipt(MILK)
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "receipt_reader_unavailable"
+
+
+async def test_a_mail_that_no_worker_could_read_is_refused_so_cloudflare_retries(
+    anna: Home,
+    client: AsyncTestClient,
+    pushes: FakePush,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    address = await receipt_address(anna)
+    phone = await signed_up(anna)
+    mail = receipt_mail(("eBon.pdf", MILK))
+    with monkeypatch.context() as broken:
+        start_workers_with(DIES, tmp_path, broken)
+        refused = await deliver(client, mail, address)
+
+    assert refused.status_code == 503
+    assert await waiting(anna) == []
+    assert pushes.sent == []
+    assert (await deliver(client, mail, address)).status_code == 204
+    assert len(await waiting(anna)) == 1
+    assert [endpoint for endpoint, _ in pushes.sent] == [phone]
+
+
+@pytest.mark.parametrize("model_read", [MODEL_READ, None])
+async def test_a_model_still_answers_when_no_worker_can_parse(
+    monkeypatch: pytest.MonkeyPatch, model_read: StoreReceipt | None
+) -> None:
+    async def only_extracts[T](job: Callable[[], T], _: worker.WorkTime) -> T:
+        if isinstance(job, partial) and job.func is routes._parse_pdf_job:
+            raise worker.WorkerUnavailable
+        return job()
+
+    async def model(_: bytes) -> ModelAnswer:
+        return ModelAnswer(model_read, {})
+
+    monkeypatch.setattr(routes, "run_timed", only_extracts)
+    collector = Collector(FakeBucket(), pdf_readers={"model": model})
+    read = partial(routes.read_pdf_receipt, MILK, uuid4(), collector, kind="pdf")
+
+    if model_read is not None:
+        assert (await read())[0] == model_read
+        return
+    with pytest.raises(ServiceUnavailableException) as error:
+        await read()
+    assert error.value.detail == "receipt_reader_unavailable"
+
+
+async def test_the_jobs_of_one_read_share_its_time() -> None:
+    read_time = worker.WorkTime(1)
+
+    await worker.run_timed(partial(time.sleep, 0.5), read_time)
+    with pytest.raises(TimeoutError):
+        await worker.run_timed(partial(time.sleep, 0.8), read_time)
