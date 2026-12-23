@@ -52,7 +52,7 @@ _SENSITIVE_BOX = re.compile(
     r"(?i)(?:"
     r"\b(?:iban|bic|pan|tse|vu-?nr|terminal|genehmigungs|signatur|serienn?ummer"
     r"|payback|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
-    r"|\bkunden[\s-]?(?:nr|nummer)"
+    r"|\b(?:kunden|mitglieds?|bonus|treue|vorteils)[\s-]?(?:nr|nummer|karte|konto)"
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
     # A card number, whatever the line around it says. A barcode has 14 digits at most.
     r"|(?<!\d)(?:\d{15,19}|\d{4}(?:[ -]\d{4}){3})(?!\d)"
@@ -64,7 +64,7 @@ _ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?)+[\W_]*$")
 # One that mixes letters in, joined to its digits or in an IBAN: "ABC-123456", "GB82 WEST 1234".
 # A product does not: "MEHL 1050".
 _LETTERED_ID = re.compile(
-    r"^[\W_]*(?=(?:\D*\d){4})(?:[A-Z]{1,4}[/.-]?\d[A-Z\d/.-]*|[A-Z]{2}\d{2}[A-Z\d\s]+)$"
+    r"^[\W_]*(?=(?:\D*\d){4})(?:[A-Z]{1,4}[/.-]?\d[A-Z\d\s/.-]*|[A-Z]{2}\d{2}[A-Z\d\s]+)$"
 )
 # The start of an IBAN and the bank's letters after it, when OCR split them: "GB82", "WEST".
 _IBAN_START = re.compile(r"^[A-Z]{2}\d{2}$")
@@ -675,9 +675,12 @@ def _total_rows(
 
 
 def _is_safe(line: str) -> bool:
-    """Whether a line holds too few digits besides its amounts for a payment number, also one OCR
-    split: "Visa 41 11 22"."""
-    return len(re.findall(r"\d", re.sub(AMOUNT_ANY, "", line))) < 4
+    """Whether a line holds no payment number: no long or masked one, and too few digits besides
+    its amounts for one OCR split ("Visa 41 11 22")."""
+    return (
+        not re.search(r"\d{4}|[*•·]{2}|x{4}", line, re.I)
+        and len(re.findall(r"\d", re.sub(AMOUNT_ANY, "", line))) < 4
+    )
 
 
 def redacted_text(text: str) -> str | None:

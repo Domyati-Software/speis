@@ -609,7 +609,9 @@ def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
     table = "Bezeichnung Menge Gesamt\nButter 1 1,99 €\n{}Gesamt 1,99 €"
     for identifier in (
         "Kundennummer:\nABC-123456",
+        "Kundennummer:\nABC-123 456",
         "Kunden Nummer: 12345678",
+        "Kundenkarte 12345678901234",
         "IBAN:\nGB82 WEST 1234 5698 7654 32",
         "Kartenzahlung 4111222233334444",
         "Kartenzahlung 4111 2222 3333 4444",
@@ -627,7 +629,12 @@ def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
 
 def test_a_payment_line_below_the_total_is_kept_only_without_a_card_number() -> None:
     total = "Milch 1,19\nSumme\n1,19 €"
-    for payment in ("Visa 41 11 22 22 33 33 44 44", "Visa ****12 34", "Visa 4111 1,19 EUR"):
+    for payment in (
+        "Visa 41 11 22 22 33 33 44 44",
+        "Visa ****12 34",
+        "Visa 4111 1,19 EUR",
+        "Visa •••• 12341,19 EUR",
+    ):
         assert redacted_text(f"{total}\n{payment}") == total
     for payment in ("Visa 1,19 EUR", "Bar 20,00", "Geg. BAR 1.020,00 EUR"):
         assert redacted_text(f"{total}\n{payment}") == f"{total}\n{payment}"

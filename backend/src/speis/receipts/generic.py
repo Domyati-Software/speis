@@ -26,6 +26,10 @@ _PRICED_LINE = re.compile(r"\d+[.,]\d\d(?!\d)")
 _DATE = re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})\b")
 
 
+# A word of a title without what decorates it: "Nr.A-1234" is two, "123***" one.
+_TITLE_WORD = re.compile(r"(?i)#|nr(?=\W|$)|\w(?:[\w./-]*\w)?")
+
+
 class Section(NamedTuple):
     document: ParsedDocument
     text: str
@@ -34,8 +38,7 @@ class Section(NamedTuple):
 def _title_references(rest: str) -> int | None:
     """How many references follow a document type in its title ("Nr. A-1234", "vom 20.12.2026",
     "März 2026"), or None when something else does."""
-    tokens = [token.strip(".:,;()-/") for token in rest.replace("#", " # ").split()]
-    tokens = [token.lower() for token in tokens if re.search(r"[\w#]", token)]
+    tokens = [token.lower() for token in _TITLE_WORD.findall(rest)]
     count = 0
     numbered = False
     for i, token in enumerate(tokens):

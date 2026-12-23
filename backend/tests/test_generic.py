@@ -507,6 +507,8 @@ def test_a_dated_offer_is_no_receipt() -> None:
     for title in (
         "Datum: 20.12.2026\nAngebot",
         "Angebot Nr. A-1234",
+        "Angebot Nr.A-1234",
+        "*** LIEFERSCHEIN 123***",
         "Quotation #Q-101",
         "Lieferschein Nr. LS-103",
     ):

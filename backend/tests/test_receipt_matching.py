@@ -611,6 +611,10 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         "ZQX Hähnchen Gyros": "chicken_breast",
         "ZQX Geflügel Gyros": "fresh_meat",
         "ZQX Gyros Gewürz": "seasoning_mix",
+        "ZQX Wrap Gyros": None,
+        # "Geflügel" beside a bird or a cut does not hide it.
+        "ZQX Feinstes Geflügel Brustgeschnetzeltes": "chicken_breast",
+        "ZQX Feinstes Geflügel Putenfilet": "turkey_breast",
         "ZQX Fisch Gyros": None,
         "ZQX Fish Gyros": None,
         "ZQX Marinade für Gyros": None,
@@ -634,8 +638,11 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         # What comes with real fish may be vegan, and a marinade it lies in is not for it.
         "ZQX Fischstäbchen mit veganer Remoulade": "fish_fingers",
         "ZQX Thunfisch mit Soja Dip": "tuna_can",
+        "ZQX Thunfisch mit Soja-Sesam-Kruste": "tuna_can",
+        "ZQX Fischstäbchen mit veganer Panade": "fish_fingers",
         "ZQX Nuggets mit Soja": "veggie_schnitzel",
         "ZQX Schnitzel mit Soja - ohne Fleisch": "veggie_schnitzel",
+        "ZQX Schnitzel mit Soja und Dip - ohne Fleisch": "veggie_schnitzel",
         "ZQX Bratwurst mit Tofu statt Fleisch": "veggie_sausage",
         "ZQX Lachsfilet in Marinade für den Grill": "salmon",
         "ZQX Schinkenspeck nach Bacon-Art": "bacon",
@@ -662,6 +669,8 @@ async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSessi
         "Vemondo Rindersteak": "veggie_pieces",
         "Vemondo Backfisch": "plant_fish",
         "Vemondo Veganer Fleischsalat": "veggie_spread",
+        # A title the brand's own rules do not read is still read like any other.
+        "Billie Green Vegane Baguette Salami": "veggie_sausage",
         "Vemondo Fischstäbche": None,
         "Vivera Lach": None,
         # A plant-based maker's sauce is a sauce, not its cheese.

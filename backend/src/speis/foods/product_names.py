@@ -381,7 +381,7 @@ _ANIMAL_STEMS: dict[str, str | None] = {
         ("pork", "duroc"),
         ("lamb", "lamm hammel lamb"),
         ("game", "wildschwein wild hirsch reh gams venison"),
-        (None, "ente gaense gans kaninchen duck gefluegel"),
+        (None, "ente gaense gans kaninchen duck"),
     )
     for stem in stems.split()
 }
@@ -413,7 +413,7 @@ _MEAT_HEADS = tuple(
 # gyros is no pork, and neither is what is for gyros: "ZQX MARINADE FUER GYROS".
 _GYROS = ("gyros",)
 _FOR_GYROS = frozenset(words("fuer for"))
-_GYROS_BASES = tuple(words("gemuese veggie pilz soja"))
+_GYROS_BASES = tuple(words("gemuese veggie pilz soja gefluegel wrap"))
 _PORK = built_in_food_id("pork")
 
 
@@ -1731,23 +1731,12 @@ def _plant_words(tokens: tuple[str, ...]) -> frozenset[str]:
     )
 
 
-_DIPS = frozenset(words("dip dips"))
-
-
 def _accompanies(tokens: tuple[str, ...], i: int) -> bool:
-    """Whether the plant word describes a sauce that comes with real meat or fish: "ZQX
-    FISCHSTAEBCHEN MIT VEGANER REMOULADE", but not "ZQX NUGGETS MIT SOJA"."""
-    kinds = _food_categories()
-    sauces = (_names().get((word,)) for word in tokens[i + 1 :] if word not in _DIPS)
-    return (
-        tokens[i - 1 : i] in {(word,) for word in _FLAVOR_JOINS}
-        and (
-            bool(_DIPS.intersection(tokens[i + 1 :]))
-            or any(food is not None and kinds[food] == "sauces" for food in sauces)
-        )
-        and _names_animal(_without_imitated(tokens[: i - 1]))
-        and not _PLANT_WORDS.intersection(tokens[: i - 1])
-    )
+    """Whether the plant word comes after what a title says comes with real fish: "ZQX
+    FISCHSTAEBCHEN MIT VEGANER REMOULADE"."""
+    join = next((k for k, word in enumerate(tokens[:i]) if word in _FLAVOR_JOINS), 0)
+    before = _without_imitated(tokens[:join])
+    return _names_fish(before) and not _PLANT_WORDS.intersection(before)
 
 
 def _seasons(after: tuple[str, ...]) -> bool:
@@ -1858,8 +1847,8 @@ def _names_fish(tokens: tuple[str, ...]) -> bool:
     )
 
 
-# Cured meat named besides a style is real too: "ZQX SCHINKENSPECK NACH BACON-ART".
-_CURED_STEMS = ("schinken", "speck", "salami")
+# Poultry or cured meat named besides a style is real too: "ZQX SCHINKENSPECK NACH BACON-ART".
+_MEAT_STEMS = ("schinken", "speck", "salami", "gefluegel")
 
 
 def _styled(tokens: tuple[str, ...]) -> dict[int, str]:
@@ -1886,8 +1875,7 @@ def _imitated(tokens: tuple[str, ...]) -> Literal["fish", "meat"] | None:
         return None
     others = _without_imitated(tokens)
     if _names_fish(others) or any(
-        _ANIMAL_PREFIX.match(word) or any(cured in word for cured in _CURED_STEMS)
-        for word in others
+        _ANIMAL_PREFIX.match(word) or any(meat in word for meat in _MEAT_STEMS) for word in others
     ):
         return None
     return "fish" if _IMITATED_FISH.intersection(styled.values()) else "meat"
@@ -3117,22 +3105,8 @@ def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
         brand, rest_tokens, rest_name = curated
         if brand.plant_based:
             rest_tokens = ("vegan", *rest_tokens)
-        matched = _match_curated_brand(brand, rest_tokens, rest_name)
-        if not brand.plant_based:
-            if matched:
-                return matched
-        else:
-            # A plant-based maker's title is no meat or fish, and when it names no food, search
-            # finds none either.
-            match, kind = matched or (ProductMatch(None), "curated")
-            animal = _animal_foods()
-            if match.preferred is not None and match.preferred in animal:
-                match = msgspec.structs.replace(
-                    match, preferred=_PLANT_VERSIONS.get(match.preferred)
-                )
-            if match.preferred is None:
-                match = msgspec.structs.replace(match, excluded=match.excluded | animal)
-            return match, kind
+        if matched := _match_curated_brand(brand, rest_tokens, rest_name):
+            return matched
     if retail := _brand_prefix_raw(name, _retail_brands()):
         brand, rest_tokens, rest_name = retail
         # A brand named for what it makes keeps that word: "HIGH PROTEIN GRIESS PUDDING" is a
@@ -3322,6 +3296,12 @@ def barcode_prediction(
     return BarcodePrediction(_specific(match, full_name), kind)
 
 
+def _is_plant_based_brand(name: str) -> bool:
+    """A plant-based maker sells no meat or fish, whatever its title or a search on it names."""
+    curated = _brand_prefix_raw(name, _curated_brands())
+    return curated is not None and curated[0].plant_based
+
+
 def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
     match = _receipt_hints(name, store)
@@ -3344,9 +3324,12 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
         elif "nuggets" in tokens or "nugget" in tokens:
             match = ProductMatch(None, match.excluded | _ids("chicken_nuggets"))
     match = _specific(_for_babies(name, match), name)
+    plant_based = _is_plant_based_brand(name)
+    if plant_based and match.preferred is not None and match.preferred in _animal_foods():
+        match = msgspec.structs.replace(match, preferred=_PLANT_VERSIONS.get(match.preferred))
     if match.preferred is None:
         excluded = match.excluded | _UNSEARCHED
-        if _seasoning_for(clean_words(name)):
+        if plant_based or _seasoning_for(clean_words(name)):
             excluded |= _animal_foods()
         return msgspec.structs.replace(match, excluded=excluded)
     return match
