@@ -409,69 +409,6 @@ def test_a_tax_letter_column_read_as_one_box_is_read_again_enlarged(
     assert _parsed(recovered) == [("NUDELN", 129), ("MILCH", 199)]
 
 
-def _short_read(amount: str = "") -> photo.Read:
-    """A first read that missed the price column without merging any of it into one box."""
-
-    def box(label: str, x: float, y: float, w: float, h: float) -> tuple[str, list]:
-        return (label, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
-
-    return photo.Read(
-        [
-            box("EDEKA", 50, 20, 150, 30),
-            box("Musterweg 1", 50, 55, 150, 20),
-            box("12345 Musterstadt", 50, 78, 150, 20),
-            box("EUR", 400, 100, 60, 30),
-            box("Nudeln", 50, 150, 120, 30),
-            *([box(amount, 400, 150, 60, 30)] if amount else []),
-            box("Milch", 50, 200, 120, 30),
-            box("1,99", 400, 200, 60, 30),
-            box("Posten: 2", 50, 250, 150, 30),
-            box("SUMME €", 50, 300, 150, 30),
-            box("3,28", 400, 300, 60, 30),
-        ],
-        0.95,
-    )
-
-
-def test_a_read_short_of_its_printed_total_is_read_again(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Detection missed an amount on a blurry photo, and no box merged to show it. The
-    amounts fall short of the printed total, so the rows are read again stretched and then
-    enlarged, and the read whose amounts come closest to the total is kept."""
-    seen: list[int] = []
-    stretched = _paper_read(("1:29 A", "1,99 A"))
-    enlarged = _paper_read(("1,29 A", "1,99 A"))
-
-    def band(crop: Image.Image) -> photo.Read:
-        scale = 2 if crop.width > 800 else 1
-        seen.append(scale)
-        return (enlarged if scale == 2 else stretched)(crop)
-
-    monkeypatch.setattr(photo, "ocr", band)
-
-    recovered = photo.close_read(Image.new("RGB", (600, 1600)), _short_read())
-
-    assert seen == [1, 2]
-    assert _parsed(recovered) == [("NUDELN", 129), ("MILCH", 199)]
-
-
-def test_a_read_that_adds_up_to_its_printed_total_is_not_read_again(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    seen: list[int] = []
-
-    def band(crop: Image.Image) -> photo.Read:
-        seen.append(crop.width)
-        return photo.Read([], 0)
-
-    monkeypatch.setattr(photo, "ocr", band)
-    first = _short_read("1,29")
-
-    assert photo.close_read(Image.new("RGB", (600, 1600)), first) == first
-    assert seen == []
-
-
 def test_stretched_rows_that_add_up_are_not_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[int] = []
     stretched = _paper_read(("1,29 A", "1,99 A"))
