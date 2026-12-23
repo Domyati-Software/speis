@@ -1,4 +1,4 @@
-export const SHORTCUT_TARGETS = ["add", "shopping", "check"] as const;
+const SHORTCUT_TARGETS = ["add", "shopping", "check"] as const;
 export type ShortcutTarget = (typeof SHORTCUT_TARGETS)[number];
 
 export function isShortcutTarget(value: string): value is ShortcutTarget {
