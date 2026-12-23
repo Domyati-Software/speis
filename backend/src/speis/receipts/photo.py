@@ -4,7 +4,7 @@ worker imports the OCR engine: it holds about 500 MB while it reads."""
 import ctypes
 import os
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from heapq import nsmallest
 from io import BytesIO
 from itertools import pairwise
@@ -16,8 +16,9 @@ import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
+from speis.receipts.columns import reseated, text
 from speis.receipts.generic import parse_document
-from speis.receipts.lines import NotAReceipt, NotGrocery, cents, named
+from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
 from speis.receipts.stores import read_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
@@ -236,10 +237,12 @@ def close_read(image: Image.Image, read: Read) -> Read:
     xs, ys = zip(*corners, strict=True)
     words = [box_word(text, box) for text, box in read.boxes]
     height = median(word.height for word in words)
-    # A column of prices can read as a single vertical run of digits. Stretch the
-    # rows apart without widening the letters.
+    # A column of prices or of their tax letters can read as a single vertical run of digits
+    # (`2510`) or letters (`AAAA`). Stretch the rows apart without widening the letters.
     stacked = any(
-        word.height >= 2 * height and word.height > word.width and re.search(r"\d\d", word.text)
+        word.height >= 2 * height
+        and word.height > word.width
+        and (re.search(r"\d\d", word.text) or _TAX_LETTERS.fullmatch(word.text))
         for word in words
     )
     # Few boxes on a narrow strip: the header is torn or painted off, and so may be rows.
@@ -268,6 +271,59 @@ def close_read(image: Image.Image, read: Read) -> Read:
         scale_x, scale_y = 1, 1
     else:
         return read
+    stretched = Read(
+        _bands(image, xs, ys, height, (scale_x, scale_y), compact=compact, sparse=sparse),
+        read.score,
+    )
+    first = stretched if len(stretched.boxes) > len(read.boxes) else read
+    if not stacked or compact:
+        return first
+    # Stretched rows of a small, blurry photo can still lose the price column's commas
+    # (`3189 A`). Enlarged both ways the amounts read whole. A reread is kept only when its
+    # amounts come closer to the total this read printed, so a reread that loses prices,
+    # overshoots or misreads the total itself does not win.
+    sums = _sums(first)
+    if sums is None and first is stretched:
+        # A reread that finds more boxes but loses every amount is no closer.
+        first, sums = read, _sums(read)
+    if sums is None or not sums.short:
+        return first
+    rereads = [lambda: stretched] if first is read else []
+    rereads.append(
+        lambda: Read(
+            _bands(image, xs, ys, height, (2, 2), compact=compact, sparse=sparse), read.score
+        )
+    )
+    return _closest(sums.observed + sums.short, first, sums.short, rereads)
+
+
+def _closest(total: int, first: Read, gap: int, rereads: Iterable[Callable[[], Read]]) -> Read:
+    """The read whose amounts come closest to `total`: `first`, `gap` cents off, unless a reread
+    comes strictly closer. Each reread runs only while no read so far adds up exactly."""
+    best = first
+    for reread in rereads:
+        if not gap:
+            break
+        candidate = reread()
+        found = _gap(candidate, total)
+        if found is not None and found < gap:
+            best, gap = candidate, found
+    return best
+
+
+def _bands(
+    image: Image.Image,
+    xs: tuple[float, ...],
+    ys: tuple[float, ...],
+    height: float,
+    scale: tuple[int, int],
+    *,
+    compact: bool,
+    sparse: bool,
+) -> list[tuple[str, Any]]:
+    """The boxes OCR finds on the print enlarged by `scale`, read in overlapping bands that
+    fit detection, in the coordinates of `image`."""
+    scale_x, scale_y = scale
     # A compact receipt needs a whole line of margin: with half a line, the nahkauf-street photo
     # loses its rows once its header is painted out. Every other reread keeps half a line, as a
     # whole one misreads the small print of BILLA and Rossmann receipts.
@@ -292,7 +348,40 @@ def close_read(image: Image.Image, read: Read) -> Read:
             box = [(float(x) / scale_x + left, float(y) / scale_y + band_top) for x, y in box]
             if start <= box_word(label, box).y < end:
                 boxes.append((label, box))
-    return Read(boxes, read.score) if len(boxes) > len(read.boxes) else read
+    return boxes
+
+
+class _Sums(NamedTuple):
+    """What the priced lines of a read add up to, and how far its printed total is above it."""
+
+    observed: int
+    short: int
+
+
+def _sums(read: Read) -> _Sums | None:
+    """None when no parser reads `read` as groceries, it reads no amount or it misses items."""
+    words = [box_word(text, box) for text, box in read.boxes]
+    try:
+        parsed = read_receipt("\n".join(map(text, lines(words))), "photo", proven_only=True)
+    except (NotGrocery, NotAReceipt):
+        return None
+    priced = [line for line in parsed.lines if line.unit_price_cents is not None]
+    if not priced:
+        return None
+    match parsed.missing:
+        case None:
+            short = 0
+        case AmountMissing(cents=missing):
+            short = missing
+        case _:
+            return None
+    return _Sums(sum(line.units * (line.unit_price_cents or 0) for line in priced), short)
+
+
+def _gap(read: Read, total: int) -> int | None:
+    """How many cents the amounts of `read` are off `total`, either way."""
+    sums = _sums(read)
+    return None if sums is None else abs(total - sums.observed)
 
 
 def get_engine() -> Any:
@@ -469,43 +558,7 @@ def _weighted_median(values: Iterable[tuple[float, float]]) -> float:
     return ordered[-1][0]
 
 
-_DECIMAL_HEAD = re.compile(r"-?\d+[,.]")
-_DECIMAL_TAIL = re.compile(r"\d{2}(?:\s*[A-Z€])?")
-_COLUMN_MARKER = re.compile(r"[AB8]{2,5}\*?|EUR")
-
-
-def text(line: list[Word]) -> str:
-    """Keep box boundaries except where touching boxes form one decimal amount or close name
-    boxes belong to the same product column."""
-    parts = []
-    for i, word in enumerate(line):
-        if i and (prev := line[i - 1]).width > 0 and word.width > 0:
-            # Project the centers along the upright row. Widths are the x
-            # components of the box edges, so compare in the same units.
-            slope = (prev.slope + word.slope) / 2
-            dx, dy = word.x - prev.x, word.y - prev.y
-            advance = (dx + slope * dy) / (1 + slope * slope)
-            gap = advance - (prev.width + word.width) / 2
-            height = min(prev.height, word.height)
-            if abs(dy - slope * dx) <= height / 2:
-                if (
-                    abs(gap) <= height / 4
-                    and _DECIMAL_HEAD.fullmatch(prev.text)
-                    and _DECIMAL_TAIL.fullmatch(word.text)
-                ):
-                    parts[-1] += word.text
-                    continue
-                if (
-                    -height <= gap <= height * 0.5
-                    and named(prev.text)
-                    and named(word.text)
-                    and not _COLUMN_MARKER.fullmatch(prev.text)
-                    and not _COLUMN_MARKER.fullmatch(word.text)
-                ):
-                    parts[-1] += " " + word.text
-                    continue
-        parts.append(word.text)
-    return "  ".join(parts)
+_TAX_LETTERS = re.compile(r"\*?[A-Z8]{2,}")
 
 
 _TOTAL_AMOUNT = re.compile(r"(?:EUR\s*|€\s*)?\d+[.,]\d{2}(?:\s*EUR|\s*€)?")
@@ -614,59 +667,6 @@ def page_lines(
     rows = reseated([line for line in lines(words) if not any(map(cut, line))])
     page = [PhotoLine(text(row), row) for row in rows]
     return recover_total(image, page) if image is not None else page
-
-
-_AMOUNT_WORD = re.compile(r"-?\d+,\d\d\s*\*?[A-Z]{0,2}")
-_COUNT_WORD = re.compile(r"\d{1,2}")
-_COUNTED = re.compile(
-    r"(?P<price>\d+,\d\d)\s*€?\s*[xX×]\s+(?P<count>\d+)\s+(?P<amount>\d+,\d\d)\b"  # noqa: RUF001
-)
-
-
-def reseated(rows: list[list[Word]]) -> list[list[Word]]:
-    """The rows with the price column put back where a crease lifted it a whole row. A slipped
-    block starts at a line of only an amount and ends at the first line whose price column has
-    none: every price column of the block, with its counts, goes one line down. Arithmetic
-    must prove it: a count line in the block reads `price x count` and the count times the
-    price only after the move."""
-    split = [_split(row) for row in rows]
-    for top, (name, column) in enumerate(split):
-        if name or not _has_amount(column):
-            continue
-        bottom = next((i for i in range(top + 1, len(rows)) if not _has_amount(split[i][1])), None)
-        if bottom is None or not all(split[i][0] for i in range(top + 1, bottom + 1)):
-            continue
-        moved = [
-            *rows[:top],
-            *(split[i][0] + split[i - 1][1] for i in range(top + 1, bottom)),
-            split[bottom][0] + split[bottom][1] + split[bottom - 1][1],
-            *rows[bottom + 1 :],
-        ]
-        if any(_adds_up(moved[i]) for i in range(top, bottom)) and not any(
-            _adds_up(rows[i]) for i in range(top, bottom + 1)
-        ):
-            return reseated(moved)
-    return rows
-
-
-def _split(row: list[Word]) -> tuple[list[Word], list[Word]]:
-    """The row's name and its price column: the trailing amounts and counts."""
-    n = len(row)
-    while n and (_AMOUNT_WORD.fullmatch(row[n - 1].text) or _COUNT_WORD.fullmatch(row[n - 1].text)):
-        n -= 1
-    return row[:n], row[n:]
-
-
-def _has_amount(column: list[Word]) -> bool:
-    return any(_AMOUNT_WORD.fullmatch(word.text) for word in column)
-
-
-def _adds_up(row: list[Word]) -> bool:
-    """Whether a count line's amount is its count times its price."""
-    found = _COUNTED.search(text(row))
-    return found is not None and int(found["count"]) * cents(found["price"]) == cents(
-        found["amount"]
-    )
 
 
 def stitch(pages: list[list[PhotoLine]]) -> list[PhotoLine]:

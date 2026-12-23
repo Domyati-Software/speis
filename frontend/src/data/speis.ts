@@ -19,7 +19,6 @@ export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
-export type ApiParkReceipt = Schemas["ParkReceipt"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
@@ -86,8 +85,6 @@ export interface SpeisData {
   previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
   approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
-  parkReceipt(householdId: string, receipt: ApiParkReceipt): Promise<ApiWaitingReceipt>;
-  parkReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */

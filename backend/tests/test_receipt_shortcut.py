@@ -14,7 +14,7 @@ from speis.app import create_app
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from speis.notifications.push import Push
-from speis.receipts import routes
+from speis.receipts import routes, waiting
 from speis.receipts.inbound import MAX_DAILY_SHORTCUT_RECEIPTS, accepted_message, is_german
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
@@ -392,7 +392,7 @@ def test_waiting_lines_round_trip_without_changing_nullable_prices(
     row = {"text": "MILCH", "name": "Milch", "units": 1, "unit_price_cents": None, **extra}
     parsed = msgspec.convert({"lines": [row]}, ParsedReceipt)
     assert parsed.lines[0].search_name == extra.get("search_name", msgspec.UNSET)
-    saved = routes.waiting_receipt(
+    saved = waiting.waiting_receipt(
         uuid4(),
         parse_shortcut_receipt(msgspec.json.encode({"lines": [{"text": "Milch", **extra}]})),
     )

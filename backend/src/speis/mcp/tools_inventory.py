@@ -391,7 +391,6 @@ async def _add_to_inventory(
             raise ToolInputError(f"items[{idx}] must provide 'food_id' or 'query'")
         cleaned_queries.append(query)
 
-    # Acquire the exclusive household lock once so no lock upgrade or advisory deadlock can occur.
     ctx = await load_household_context(db, household_id)
     location_list = list(ctx.locations.values())
     if not location_list:

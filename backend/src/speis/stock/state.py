@@ -91,6 +91,19 @@ class HabitBefore(Struct, kw_only=True, omit_defaults=True):
         )
 
 
+class WaitingBefore(Struct, kw_only=True):
+    """A waiting receipt as it was before `take_receipt` took it, so undo can bring it back."""
+
+    id: UUID
+    store: str
+    lines: list[dict[str, Any]]
+    missing: dict[str, Any] | None
+    capture_id: UUID | None
+    received_at: datetime
+    upload_digest: bytes | None
+    content_digest: bytes | None
+
+
 class StoredState(Struct, kw_only=True):
     """What an event stores besides the command: the state before it, for undo and history."""
 
@@ -100,6 +113,7 @@ class StoredState(Struct, kw_only=True):
     lots: list[tuple[LotKey, Lot | None]] = msgspec.field(default_factory=list)
     shopping: list[tuple[ShoppingKey, ShoppingEntry | None]] = msgspec.field(default_factory=list)
     links: list[tuple[LinkKey, LinkState | None]] = msgspec.field(default_factory=list)
+    waiting: WaitingBefore | None = None
 
 
 def stored_state(payload: Mapping[str, Any]) -> StoredState:

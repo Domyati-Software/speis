@@ -247,7 +247,8 @@ export function DraftForm({
   householdId: string;
   draft: Draft;
   locations: readonly Location[];
-  /** What the item was read as, when not a product name: a receipt line. */
+  /** What the item was read as, when not a product name: a receipt line, shown whole, with
+   * "Lebensmittel ändern" in place of "Nicht das?". */
   hint?: string;
   onList?: boolean;
   bump?: number;
@@ -283,16 +284,29 @@ export function DraftForm({
             <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
               {foodName}
             </span>
-            <span className="block truncate text-[13px] font-semibold text-ink-2">
+            <span
+              className={`block text-[13px] font-semibold text-ink-2 ${hint ? "break-words" : "truncate"}`}
+            >
               {meta.join(" · ")}
             </span>
-            <button
-              type="button"
-              onClick={onNotThis}
-              className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
-            >
-              {t("add.notThis")}
-            </button>
+            {hint ? (
+              <button
+                type="button"
+                onClick={onNotThis}
+                className="pressable mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-brand/35 bg-card px-3.5 text-sm font-extrabold text-brand-ink"
+              >
+                <Icon name="pencil" size={14} className="shrink-0" />
+                {t("add.receipt.changeFood")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onNotThis}
+                className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
+              >
+                {t("add.notThis")}
+              </button>
+            )}
           </span>
           <fieldset
             aria-label={t("add.units")}
