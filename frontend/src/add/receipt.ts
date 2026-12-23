@@ -342,8 +342,7 @@ export function commitReceipt(
     .map(
       ([text, choice]): Command => ({
         type: "link_receipt_text",
-        id: context.newId(),
-        occurred_at: context.now(),
+        ...stamp(context, take?.id),
         text,
         food_id: choice.foodId,
         variant: choice.variant,
@@ -352,8 +351,8 @@ export function commitReceipt(
         name: choice.name,
       }),
     );
-  const creates = pendingCreates.filter((c) => usedFoodIds.has(c.create.id));
-  const send = [...creationCommands(...creates), ...adds, ...links];
-  if (take === null) return { entries, send };
-  return { entries, send: [take, ...send.map((command) => ({ ...command, receipt: take.id }))] };
+  const creates = creationCommands(
+    ...pendingCreates.filter((c) => usedFoodIds.has(c.create.id)),
+  ).map((command) => (take ? { ...command, receipt: take.id } : command));
+  return { entries, send: [...(take ? [take] : []), ...creates, ...adds, ...links] };
 }

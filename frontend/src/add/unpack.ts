@@ -47,8 +47,9 @@ export type Draft = {
   shoppingItem: ShoppingItem | null;
   /** Exact per-unit price in cents from an eBon PDF, if available. */
   unitPriceCents?: number | null;
-  /** The `take_receipt` of the waiting receipt this line came from. Every command it sends,
-   * again after an edit or an undo, names it, so it adds only if that take got the receipt. */
+  /** The `take_receipt` of the waiting receipt this line came from. Its adds, links and list
+   * changes name it, again after an edit or an undo, so they apply only if that take got the
+   * receipt. */
   take?: string;
 };
 
@@ -389,6 +390,7 @@ function sameEntry(a: SessionEntry, b: SessionEntry): boolean {
     a.barcode === b.barcode &&
     a.receiptText === b.receiptText &&
     a.unitPriceCents === b.unitPriceCents &&
+    a.take === b.take &&
     a.remembered === b.remembered
   );
 }

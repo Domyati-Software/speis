@@ -926,6 +926,59 @@ describe("commitReceipt for a waiting receipt", () => {
     named(unpack(other, { type: "commit" }, ctx).send);
   });
 
+  it("never moves one receipt's units under the take of another", () => {
+    const ctx = context();
+    const bought = ["waiting-1", "waiting-2"].map((waitingId) => {
+      const { entries, send } = commitReceipt(
+        receiptReview(
+          { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId },
+          ctx,
+        ),
+        ctx,
+      );
+      const [entry] = entries;
+      const [take] = send;
+      if (!entry || !take) throw new Error("nothing added");
+      return { entry, take: take.id };
+    });
+    const [first, second] = bought;
+    if (!first || !second) throw new Error("nothing added");
+
+    // Saving the second receipt's row again must not fold it into the first receipt's row.
+    let state: UnpackState = { sheet: { kind: "empty" }, session: [first.entry, second.entry] };
+    state = unpack(state, { type: "edit_entry", entryId: second.entry.id }, ctx).state;
+    state = unpack(state, { type: "undo", entryId: second.entry.id }, ctx).state;
+    state = unpack(state, { type: "commit" }, ctx).state;
+
+    const live = state.session.filter((entry) => !entry.undone);
+    expect(live.map(({ take, units }) => ({ take, units }))).toEqual([
+      { take: first.take, units: first.entry.units },
+      { take: second.take, units: second.entry.units },
+    ]);
+  });
+
+  it("names the take when the package of an added line is scanned again", () => {
+    const ctx = context();
+    const waiting = receiptReview(
+      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
+      ctx,
+    );
+    const {
+      entries: [entry],
+      send: [take],
+    } = commitReceipt(waiting, ctx);
+    if (!entry || !take) throw new Error("nothing added");
+    const barcode = "4000000000006";
+    const state: UnpackState = {
+      sheet: { kind: "empty" },
+      session: [{ ...entry, barcode }],
+    };
+
+    const { send } = unpack(state, { type: "read", barcode }, ctx);
+
+    expect(send).toEqual([expect.objectContaining({ type: "add", receipt: take.id })]);
+  });
+
   it("sends no take for a receipt that waits nowhere", () => {
     const { send } = commitReceipt(review([milkLine]), context());
 
