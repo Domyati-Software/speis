@@ -1,0 +1,203 @@
+"""Ask a language model about the receipt lines our own matching is unsure of, once.
+
+Every usable answer is kept in `identified_lines` for all households, so a line is asked about
+only until a model has answered it. `receipts/identify.py` holds the question and its answers.
+"""
+
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from contextlib import AsyncExitStack, asynccontextmanager
+from functools import partial
+from uuid import UUID
+
+import anthropic
+import anyio
+import httpx
+from msgspec import Struct, field
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from speis.config import Settings
+from speis.db.models import IdentifiedLine
+from speis.foods.catalog import (
+    built_in_food_id,
+    catalog_match,
+    load_catalog,
+    normalized_food_name,
+)
+from speis.foods.till import till_of
+from speis.receipts import gemini, haiku
+from speis.receipts.identify import (
+    SCHEMA,
+    CatalogFoodAnswer,
+    Identified,
+    NewFoodAnswer,
+    NotCovered,
+    lines_text,
+    parse_answer,
+    system_text,
+)
+from speis.receipts.model_read import TextAnswer
+
+logger = logging.getLogger(__name__)
+
+# A model answers in about 2 s and took 8 s at worst. The rest of ASK_SECONDS is the next one's.
+MODEL_SECONDS = 8
+# The member waits for all asking about one receipt.
+ASK_SECONDS = 12
+# No till prints a product name this long, and the name is a database key.
+MAX_ASKED_NAME = 200
+
+# Answers `(system, text)`.
+type Asker = Callable[[str, str], Awaitable[TextAnswer]]
+# A catalog food by ID, or what the line is without one.
+type Answer = UUID | NewFoodAnswer | NotCovered
+
+
+class Asked(Struct):
+    """What the models said about one receipt's lines, by printed name, and what it cost."""
+
+    answers: dict[str, tuple[str, Identified]] = field(default_factory=dict)
+    models: list[str] = field(default_factory=list)
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class Identifier:
+    """`models` by model ID, in the order they are asked."""
+
+    def __init__(self, models: Mapping[str, Asker]) -> None:
+        self._models = models
+        self._catalog = load_catalog()
+        self._system = system_text(self._catalog)
+
+    async def ask(self, store: str, names: list[str], deadline: float) -> Asked:
+        """Each model gets the lines that those before it left unanswered."""
+        asked = Asked()
+        deadline = min(deadline, anyio.current_time() + ASK_SECONDS)
+        for model, ask in self._models.items():
+            left = [name for name in names if name not in asked.answers]
+            seconds = min(MODEL_SECONDS, deadline - anyio.current_time())
+            if not left or seconds <= 0:
+                break
+            asked.models.append(model)
+            try:
+                with anyio.fail_after(seconds):
+                    answer = await ask(self._system, lines_text(store, left))
+                asked.input_tokens += answer.input_tokens
+                asked.output_tokens += answer.output_tokens
+                found = parse_answer(answer.text, left, self._catalog)
+            except Exception as error:
+                # Provider exception messages can contain the submitted data or credentials.
+                logger.warning("%s could not identify lines (%s)", model, type(error).__name__)
+                continue
+            asked.answers |= {name: (model, identified) for name, identified in found.items()}
+        return asked
+
+
+def _answer(food_id: UUID | None, category: str | None, food_name: str | None) -> Answer:
+    if food_id is not None:
+        return food_id
+    if category is None or food_name is None:
+        return NotCovered()
+    # The catalog may have gained the food since the line was asked about.
+    return catalog_match(food_name) or NewFoodAnswer(category, food_name)
+
+
+async def _stored(db: AsyncSession, till: str, keys: Iterable[str]) -> dict[str, Answer]:
+    rows = await db.execute(
+        select(
+            IdentifiedLine.name,
+            IdentifiedLine.food_id,
+            IdentifiedLine.category,
+            IdentifiedLine.food_name,
+        ).where(IdentifiedLine.till == till, IdentifiedLine.name.in_(keys))
+    )
+    return {
+        name: _answer(food_id, category, food_name) for name, food_id, category, food_name in rows
+    }
+
+
+def _row(till: str, key: str, model: str, identified: Identified) -> dict[str, object]:
+    row = {"till": till, "name": key, "model": model}
+    match identified:
+        case CatalogFoodAnswer(food):
+            return {**row, "food_id": built_in_food_id(food), "category": None, "food_name": None}
+        case NewFoodAnswer(category, name):
+            return {**row, "food_id": None, "category": category, "food_name": name}
+        case NotCovered():
+            return {**row, "food_id": None, "category": None, "food_name": None}
+
+
+async def identify_lines(
+    db: AsyncSession,
+    identifier: Identifier,
+    store: str,
+    unsure: list[str],
+    *,
+    lines: int,
+    deadline: float,
+) -> dict[str, Answer]:
+    """What the `unsure` printed names of a receipt with `lines` lines are, by name, as stored or
+    asked now. A name without an answer is left out. Commits before it asks, so no transaction or
+    lock is held meanwhile and what the caller wrote is safe. That expires the loaded rows."""
+    till = till_of(store)
+    keys = {name: normalized_food_name(name) for name in unsure if len(name) <= MAX_ASKED_NAME}
+    stored = await _stored(db, till, keys.values()) if keys else {}
+    remembered = len(stored)
+    # One printed name for each key still open.
+    missing = {key: name for name, key in keys.items() if key not in stored}
+    asked = Asked()
+    started = anyio.current_time()
+    if missing:
+        await db.commit()
+        asked = await identifier.ask(store, list(missing.values()), deadline)
+    seconds = anyio.current_time() - started
+    if asked.answers:
+        # In one order everywhere: two receipts that save the same names cannot deadlock.
+        rows = [
+            _row(till, key, *asked.answers[name])
+            for key, name in sorted(missing.items())
+            if name in asked.answers
+        ]
+        await db.execute(insert(IdentifiedLine).values(rows).on_conflict_do_nothing())
+        stored |= await _stored(db, till, missing)
+    logger.info(
+        "Identified receipt lines",
+        extra={
+            "lines": lines,
+            "sure": lines - len(unsure),
+            "remembered": remembered,
+            "asked": len(missing),
+            "answered": len(asked.answers),
+            "model": ",".join(asked.models),
+            "input_tokens": asked.input_tokens,
+            "output_tokens": asked.output_tokens,
+            "seconds": round(seconds, 2),
+        },
+    )
+    return {name: stored[key] for name, key in keys.items() if key in stored}
+
+
+@asynccontextmanager
+async def identifier_for(
+    settings: Settings, override: Identifier | None = None
+) -> AsyncIterator[Identifier | None]:
+    """Own the models' clients for one app lifespan. None when no model can be asked."""
+    if override is not None:
+        yield override
+        return
+    async with AsyncExitStack() as stack:
+        models: dict[str, Asker] = {}
+        for name in settings.identify_models:
+            key = settings.gemini_api_key if name == "gemini" else settings.anthropic_api_key
+            if key is None:
+                logger.warning("IDENTIFY_MODELS names %s, but its API key is not set", name)
+            elif name == "gemini":
+                http = await stack.enter_async_context(httpx.AsyncClient(timeout=MODEL_SECONDS))
+                models[gemini.MODEL] = partial(gemini.answer_text, http, key, SCHEMA)
+            else:
+                claude = await stack.enter_async_context(anthropic.AsyncAnthropic(api_key=key))
+                models[haiku.MODEL] = partial(haiku.answer_text, claude, SCHEMA)
+        yield Identifier(models) if models else None

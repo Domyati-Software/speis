@@ -1,0 +1,302 @@
+"""The receipt lines our own matching is unsure of are asked of a model once, for everyone."""
+
+import json
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from typing import Any
+from uuid import UUID, uuid4
+
+import anyio
+import pytest
+from msgspec import structs
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
+from speis.barcodes.resolution import Suggested, Unknown
+from speis.barcodes.rules import SUGGESTIONS
+from speis.config import Settings
+from speis.db.models import IdentifiedLine, WaitingReceipt
+from speis.foods.catalog import built_in_food_id
+from speis.households.service import lock_household
+from speis.receipts import gemini, haiku, identifying
+from speis.receipts.identifying import Identifier, identifier_for
+from speis.receipts.lines import ParsedReceipt, ReceiptLine
+from speis.receipts.model_read import TextAnswer
+from speis.receipts.routes import Receipt, match_receipt
+from tests.conftest import Logged, MakeUser
+from tests.stock_helpers import MILK, Home, command, receipt_pdf
+
+NOBODY = UUID(int=0)
+# Our search finds carrots for the first and nothing for the second.
+FUZZY = "KAROTTENZAUBER"
+NOTHING = "ZQX JVYQ"
+
+
+class FakeModel:
+    """Answers the lines it knows and leaves out the others."""
+
+    def __init__(self, answers: Mapping[str, str]) -> None:
+        self.answers = answers
+        self.asked: list[list[str]] = []
+
+    async def __call__(self, system: str, text: str) -> TextAnswer:
+        rows = [line.split("|", 1) for line in text.splitlines()[1:]]
+        self.asked.append([name for _, name in rows])
+        lines = [f"{n}|{self.answers[name]}" for n, name in rows if name in self.answers]
+        return TextAnswer(json.dumps({"l": lines}), input_tokens=100, output_tokens=20)
+
+
+async def raises(system: str, text: str) -> TextAnswer:
+    raise RuntimeError(text)
+
+
+async def hangs(system: str, text: str) -> TextAnswer:
+    await anyio.sleep_forever()
+    raise AssertionError
+
+
+async def babbles(system: str, text: str) -> TextAnswer:
+    return TextAnswer("I am not sure.", input_tokens=100, output_tokens=20)
+
+
+@pytest.fixture
+async def db(sessions: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
+    async with sessions() as session:
+        yield session
+
+
+async def match(
+    db: AsyncSession,
+    names: list[str],
+    *models: Callable[[str, str], Awaitable[TextAnswer]],
+    store: str = "rewe",
+) -> Receipt:
+    identifier = Identifier({f"model-{n}": model for n, model in enumerate(models)})
+    receipt = ParsedReceipt([ReceiptLine(name, name, 1) for name in names])
+    return await match_receipt(db, NOBODY, receipt, store, identifier if models else None)
+
+
+async def test_a_model_is_asked_only_what_our_matching_is_unsure_of(make_user: MakeUser) -> None:
+    model = FakeModel({})
+    home = await Home.of(await make_user("Anna", identifier=Identifier({"model": model})))
+    await home.send(
+        command("create_food", name="Zauberwurz", category="vegetables", location_kind="pantry"),
+        command("link_receipt_text", text="ZQX LINKED", food_id=MILK),
+    )
+    rule, not_food, bare_category = "H-MILCH", "KUECHENROLLE", "DANONE YOPRO SKYR"
+    names = [rule, not_food, "ZAUBERWURZ", "ZQX LINKED", bare_category, FUZZY, NOTHING]
+    lines = [{"text": name, "name": name, "units": 1} for name in names]
+    lines.append({"text": None, "name": "BELEG WURST/SCHINKEN", "units": 1})
+    parked = await home.client.post(
+        f"/api/households/{home.id}/receipts/waiting", json={"store": "rewe", "lines": lines}
+    )
+
+    await home.get_json(f"receipts/waiting/{parked.json()['id']}")
+
+    assert model.asked == [[bare_category, FUZZY, NOTHING]]
+
+
+async def test_a_food_the_model_names_comes_before_our_own_hits(db: AsyncSession) -> None:
+    [own] = (await match(db, [FUZZY])).items
+    assert isinstance(own.match, Suggested)
+    first, *_ = own.match.food_ids
+    honey = built_in_food_id("honey")
+    assert honey not in own.match.food_ids
+
+    [item] = (await match(db, [FUZZY], FakeModel({FUZZY: "honey"}))).items
+
+    assert isinstance(item.match, Suggested)
+    assert item.match.food_ids[:2] == [honey, first]
+    assert len(set(item.match.food_ids)) == len(item.match.food_ids) <= SUGGESTIONS
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (
+            "new|vegetables|Zauberwurz",
+            Unknown(None, suggested_category="vegetables", suggested_name="Zauberwurz"),
+        ),
+        ("none", Unknown(None)),
+    ],
+    ids=["new food", "not covered"],
+)
+async def test_an_answer_without_a_catalog_food_replaces_our_hits(
+    db: AsyncSession, answer: str, expected: Unknown
+) -> None:
+    [item] = (await match(db, [FUZZY], FakeModel({FUZZY: answer}))).items
+
+    assert item.match == expected
+
+
+async def test_an_answered_line_is_never_asked_again_by_any_household(make_user: MakeUser) -> None:
+    model = FakeModel({NOTHING: "honey"})
+    identifier = Identifier({"model": model})
+    anna = await Home.of(await make_user("Anna", identifier=identifier))
+    ben = await Home.of(await make_user("Ben", identifier=identifier))
+    pdf = receipt_pdf(f"{NOTHING}  1,19 B")
+
+    reads = [(await home.read_receipt(pdf)).json()["items"] for home in (anna, anna, ben)]
+
+    honey = {"type": "suggested", "food_ids": [str(built_in_food_id("honey"))], "product": None}
+    assert [item["match"] for [item] in reads] == [honey] * 3
+    assert model.asked == [[NOTHING]]
+
+
+async def test_an_answer_counts_for_the_same_name_at_the_same_till(db: AsyncSession) -> None:
+    model = FakeModel({NOTHING: "honey"})
+    await match(db, [NOTHING], model, store="aldi")
+
+    await match(db, [NOTHING.lower().replace(" ", "  ")], model, store="hofer")
+    await match(db, [NOTHING], model, store="edeka")
+
+    assert model.asked == [[NOTHING], [NOTHING]]
+
+
+async def test_a_household_link_wins_over_a_stored_answer(make_user: MakeUser) -> None:
+    identifier = Identifier({"model": FakeModel({NOTHING: "honey"})})
+    home = await Home.of(await make_user("Anna", identifier=identifier))
+    pdf = receipt_pdf(f"{NOTHING}  1,19 B")
+    await home.read_receipt(pdf)
+
+    await home.send(command("link_receipt_text", text=NOTHING, food_id=MILK))
+
+    [item] = (await home.read_receipt(pdf)).json()["items"]
+    assert item["match"] == {"type": "known", "food_id": MILK, "variant": None}
+
+
+async def test_a_new_food_that_joined_the_catalog_since_is_suggested(db: AsyncSession) -> None:
+    db.add(
+        IdentifiedLine(
+            till="rewe",
+            name=NOTHING.casefold(),
+            category="dairy",
+            food_name="Milch",
+            model="model",
+        )
+    )
+    await db.flush()
+
+    [item] = (await match(db, [NOTHING], FakeModel({}))).items
+
+    assert item.match == Suggested([UUID(MILK)], None)
+
+
+@pytest.mark.parametrize(
+    ("first", "left"),
+    [(FakeModel({FUZZY: "honey"}), [NOTHING]), (raises, [FUZZY, NOTHING])],
+    ids=["left one out", "failed"],
+)
+async def test_the_next_model_gets_what_is_still_unanswered(
+    db: AsyncSession, first: Callable[[str, str], Awaitable[TextAnswer]], left: list[str]
+) -> None:
+    second = FakeModel({FUZZY: "honey", NOTHING: "honey"})
+
+    receipt = await match(db, [FUZZY, NOTHING], first, second)
+
+    assert second.asked == [left]
+    honey = built_in_food_id("honey")
+    for item in receipt.items:
+        assert isinstance(item.match, Suggested)
+        assert item.match.food_ids[0] == honey
+
+
+@pytest.mark.parametrize("model", [raises, hangs, babbles])
+async def test_a_line_no_model_answers_keeps_our_own_match(
+    db: AsyncSession,
+    model: Callable[[str, str], Awaitable[TextAnswer]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(identifying, "ASK_SECONDS", 0.05)
+
+    assert await match(db, [FUZZY, NOTHING], model) == await match(db, [FUZZY, NOTHING])
+    assert await db.scalar(select(func.count()).select_from(IdentifiedLine)) == 0
+
+
+async def test_no_model_is_asked_after_the_deadline(db: AsyncSession) -> None:
+    model = FakeModel({NOTHING: "honey"})
+    receipt = ParsedReceipt([ReceiptLine(NOTHING, NOTHING, 1)])
+
+    late = anyio.current_time() - 1
+    await match_receipt(db, NOBODY, receipt, "rewe", Identifier({"m": model}), deadline=late)
+
+    assert model.asked == []
+
+
+async def test_the_receipt_is_saved_and_unlocked_while_a_model_is_asked(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    saved: list[UUID] = []
+
+    async def looks(system: str, text: str) -> TextAnswer:
+        # The app runs in a loop of its own, so its connection is opened here.
+        engine = create_async_engine(settings.database_url)
+        async with AsyncSession(engine) as other:
+            saved.extend(await other.scalars(select(WaitingReceipt.id)))
+            await lock_household(other, UUID(home.id), resource="waiting-receipts")
+        await engine.dispose()
+        return TextAnswer('{"l": ["1|honey"]}', input_tokens=100, output_tokens=20)
+
+    home = await Home.of(await make_user("Anna", identifier=Identifier({"model": looks})))
+    response = await home.client.post(
+        f"/api/households/{home.id}/receipts",
+        params={"save": "true"},
+        files={"file": ("ebon.pdf", receipt_pdf(f"{NOTHING}  1,19 B"), "application/pdf")},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [str(receipt_id) for receipt_id in saved] == [body["waiting_id"]]
+    # The lock was free, or the model would have timed out without an answer.
+    assert body["items"][0]["match"]["food_ids"] == [str(built_in_food_id("honey"))]
+
+
+async def test_the_log_counts_lines_without_naming_them(db: AsyncSession, logged: Logged) -> None:
+    await match(db, [FUZZY], FakeModel({FUZZY: "honey"}))
+    records = logged(identifying.__name__)
+
+    await match(
+        db, ["H-MILCH", FUZZY, NOTHING, "ZQX NOCH EINS"], raises, FakeModel({NOTHING: "none"})
+    )
+
+    counts = vars(records[-1])
+    expected = {
+        "lines": 4,
+        "sure": 1,
+        "remembered": 1,
+        "asked": 2,
+        "answered": 1,
+        "model": "model-0,model-1",
+        "input_tokens": 100,
+        "output_tokens": 20,
+    }
+    assert {key: counts[key] for key in expected} == expected
+    assert [record.levelno for record in records] == [logging.WARNING, logging.INFO]
+    assert not any("ZQX" in str(value) for record in records for value in vars(record).values())
+
+
+@pytest.mark.parametrize(
+    ("keys", "models"),
+    [
+        ({}, None),
+        ({"anthropic_api_key": "a"}, [haiku.MODEL]),
+        ({"anthropic_api_key": "a", "gemini_api_key": "g"}, [gemini.MODEL, haiku.MODEL]),
+    ],
+)
+async def test_a_model_without_its_key_is_not_asked(
+    settings: Settings,
+    keys: dict[str, Any],
+    models: list[str] | None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def nothing(*_: object) -> TextAnswer:
+        return TextAnswer('{"l": []}', input_tokens=0, output_tokens=0)
+
+    monkeypatch.setattr(gemini, "answer_text", nothing)
+    monkeypatch.setattr(haiku, "answer_text", nothing)
+    configured = structs.replace(settings, identify_models=("gemini", "haiku"), **keys)
+
+    async with identifier_for(configured) as identifier:
+        asked = identifier and await identifier.ask("rewe", [str(uuid4())], float("inf"))
+
+    assert (asked and asked.models) == models

@@ -3,7 +3,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import Annotated, Any, Literal
+from math import inf
+from typing import Annotated, Any, Literal, NamedTuple
 from uuid import UUID
 
 import anyio
@@ -28,13 +29,15 @@ from speis.analytics import Analytics, capture_receipt_imported
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import Membership, ReceiptAlias, User, WaitingReceipt
-from speis.foods.catalog import built_in_food_id
+from speis.foods.catalog import built_in_food_id, catalog_food_ids
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.households.service import lock_member_household
 from speis.receipts import collect
 from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
+from speis.receipts.identify import NewFoodAnswer, NotCovered
+from speis.receipts.identifying import Answer, Identifier, identify_lines
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
     AmountMissing,
@@ -78,6 +81,9 @@ MAX_IMAGES = 8
 # OCR of an upright image takes about 2 s on one core, and one taken sideways or upside down
 # is read up to three times.
 OCR_SECONDS = 90
+# An upload is answered this long after it began, whatever a model still says about its lines.
+# Cloudflare ends the request after 100 s.
+ANSWER_SECONDS = 98
 # Not the receipt's fault, so the phone says to try again.
 READER_UNAVAILABLE = "receipt_reader_unavailable"
 
@@ -334,13 +340,23 @@ async def _read_photo_receipt(
     return await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER), None
 
 
-async def _open(db: AsyncSession, waiting: WaitingReceipt) -> Receipt:
+async def _open(
+    db: AsyncSession,
+    waiting: WaitingReceipt,
+    identifier: Identifier | None,
+    *,
+    deadline: float = inf,
+) -> Receipt:
     """The waiting receipt's items like a fresh read, matched now, so links made since it was
     saved count."""
     parsed = msgspec.convert({"lines": waiting.lines, "missing": waiting.missing}, ParsedReceipt)
-    receipt = await match_receipt(db, waiting.household_id, parsed, waiting.store)
-    receipt.capture_id = waiting.capture_id
-    receipt.waiting_id = waiting.id
+    # Matching may commit, which expires `waiting`.
+    capture_id, waiting_id = waiting.capture_id, waiting.id
+    receipt = await match_receipt(
+        db, waiting.household_id, parsed, waiting.store, identifier, deadline=deadline
+    )
+    receipt.capture_id = capture_id
+    receipt.waiting_id = waiting_id
     return receipt
 
 
@@ -377,18 +393,23 @@ async def _answer_upload(
     save: bool,
     user_id: UUID,
     analytics: Analytics,
+    identifier: Identifier | None,
+    deadline: float,
 ) -> Receipt:
-    """The upload's items, answered with `save` from the receipt that waits, new or not. A
-    receipt that waited already does not count as imported again."""
+    """The upload's items by `deadline`, answered with `save` from the receipt that waits, new or
+    not. A receipt that waited already does not count as imported again."""
     if save:
         kept = await _read_and_keep(db, household_id, parts, read, via=via)
         if isinstance(kept, Receipt):
             return kept
-        answer, new = await _open(db, kept.receipt), kept.new
+        answer, new = await _open(db, kept.receipt, identifier, deadline=deadline), kept.new
     else:
         receipt, capture_id = await read()
-        answer, new = await match_receipt(db, household_id, receipt, receipt.store), True
+        answer = await match_receipt(
+            db, household_id, receipt, receipt.store, identifier, deadline=deadline
+        )
         answer.capture_id = capture_id
+        new = True
     if new:
         capture_receipt_imported(
             analytics,
@@ -413,13 +434,15 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
         analytics: NamedDependency[SkipValidation[Analytics]],
+        identifier: NamedDependency[SkipValidation[Identifier | None]],
         save: FromQuery[bool] = False,
     ) -> Receipt:
         """The receipt's items, each with the food it most likely is. With `save`, a receipt
         with lines also waits for review as `waiting_id`, and the same file again finds it.
         A body over 2 MB answers 413 before it is read, and so does a PDF with more pages or
         distinct lines than a receipt, or one that takes too long to read."""
-        deadline = anyio.current_time() + collect.READ_SECONDS
+        began = anyio.current_time()
+        deadline = began + collect.READ_SECONDS
         content = await data.file.read()
         read = partial(
             read_pdf_receipt, content, household_id, collector, kind="pdf", deadline=deadline
@@ -433,6 +456,8 @@ class ReceiptsController(Controller):
             save=save,
             user_id=request.user.id,
             analytics=analytics,
+            identifier=identifier,
+            deadline=began + ANSWER_SECONDS,
         )
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
@@ -444,6 +469,7 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
         analytics: NamedDependency[SkipValidation[Analytics]],
+        identifier: NamedDependency[SkipValidation[Identifier | None]],
         save: FromQuery[bool] = False,
     ) -> Receipt:
         """Read up to eight photos or screenshots of one receipt (16 MB total), and with `save`
@@ -451,7 +477,8 @@ class ReceiptsController(Controller):
         collection, OCR errors pass through. With collection, wait for all readers and return
         the first usable read in configured order, or 422 unreadable_photo. Only a queued
         capture has a capture_id."""
-        deadline = anyio.current_time() + collect.READ_SECONDS
+        began = anyio.current_time()
+        deadline = began + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
         read = partial(_read_photo_receipt, images, household_id, collector, deadline=deadline)
         return await _answer_upload(
@@ -463,6 +490,8 @@ class ReceiptsController(Controller):
             save=save,
             user_id=request.user.id,
             analytics=analytics,
+            identifier=identifier,
+            deadline=began + ANSWER_SECONDS,
         )
 
     @put("/captures/{capture_id:uuid}/review", status_code=204)
@@ -575,6 +604,7 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         receipt_id: FromPath[UUID],
         db_session: NamedDependency[AsyncSession],
+        identifier: NamedDependency[SkipValidation[Identifier | None]],
     ) -> Receipt:
         """The waiting receipt's items like `POST /receipts`, matched now, so links made since
         it arrived count."""
@@ -586,7 +616,7 @@ class ReceiptsController(Controller):
         if waiting is None:
             raise NotFoundException()
         log_step("opened", household_id, receipt_id, lines=len(waiting.lines))
-        return await _open(db_session, waiting)
+        return await _open(db_session, waiting, identifier)
 
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(
@@ -608,39 +638,67 @@ def _counter_match(store: str, name: str) -> Suggested | Unknown:
     return Unknown(product=None)
 
 
+class _Guess(NamedTuple):
+    """Our own match of a name. A match we are not `sure` of is worth asking a model about."""
+
+    match: Suggested | Unknown
+    sure: bool
+
+
 async def _match_candidate(
     db: AsyncSession, household_id: UUID, name: str, store: str
-) -> Suggested | Unknown | None:
+) -> _Guess | None:
     """Only an empty catalog search permits trying a translation."""
     hints = receipt_match(name, store)
     if hints is None:
-        return Unknown(product=None)
+        return _Guess(Unknown(product=None), sure=True)
+    shelf = Unknown(
+        product=None,
+        suggested_category=hints.suggested_category,
+        suggested_name=hints.suggested_name or name,
+        suggested_variant=hints.suggested_variant,
+    )
     if hints.suggested_category is not None and hints.preferred is None and hints.suggested_name:
-        return Unknown(
-            product=None,
-            suggested_category=hints.suggested_category,
-            suggested_name=hints.suggested_name,
-            suggested_variant=hints.suggested_variant,
-        )
+        return _Guess(shelf, sure=False)
     ids = await search_foods(
         db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
     )
     if ids:
-        return Suggested(food_ids=ids, product=None)
+        # A rule named the food, or the household did: the search finds only its own foods besides
+        # the catalog's.
+        sure = hints.preferred is not None or ids[0] not in catalog_food_ids()
+        return _Guess(Suggested(food_ids=ids, product=None), sure)
     if hints.suggested_category is not None:
-        return Unknown(
-            product=None,
-            suggested_category=hints.suggested_category,
-            suggested_name=hints.suggested_name or name,
-            suggested_variant=hints.suggested_variant,
-        )
+        return _Guess(shelf, sure=False)
     return None
 
 
+def _identified_match(answer: Answer, own: Suggested | Unknown) -> Suggested | Unknown:
+    """A model's answer in place of the `own` match we were unsure of. Our hits stay as further
+    suggestions behind the food it named."""
+    match answer:
+        case NotCovered():
+            return Unknown(product=None)
+        case NewFoodAnswer(category, name):
+            return Unknown(product=None, suggested_category=category, suggested_name=name)
+        case food_id:
+            hits = own.food_ids if isinstance(own, Suggested) else []
+            foods = list(dict.fromkeys([food_id, *hits]))
+            return Suggested(food_ids=foods[:SUGGESTIONS], product=None)
+
+
 async def match_receipt(
-    db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
+    db: AsyncSession,
+    household_id: UUID,
+    parsed: ParsedReceipt,
+    store: str,
+    identifier: Identifier | None = None,
+    *,
+    deadline: float = inf,
 ) -> Receipt:
-    """The receipt's items, each with the food its alias links or a search on its name finds."""
+    """The receipt's items, each with the food its alias links or a search on its name finds. With
+    an `identifier`, the lines this is unsure of get a model's answer when there is one by
+    `deadline`. Asking commits `db` first, see `identify_lines`."""
     by_text = {line.text: line for line in parsed.lines if line.text is not None}
     rows = await db.execute(
         select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
@@ -652,7 +710,8 @@ async def match_receipt(
     matches: dict[str, Resolution | NotFood] = {}
     for text, (food_id, variant) in aliases.items():
         matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-    cache: dict[str, Suggested | Unknown | None] = {}
+    cache: dict[str, _Guess | None] = {}
+    unsure: dict[str, Suggested | Unknown] = {}
     for text, line in by_text.items():
         if text in aliases:
             continue
@@ -665,11 +724,25 @@ async def match_receipt(
         for candidate in candidates:
             if candidate not in cache:
                 cache[candidate] = await _match_candidate(db, household_id, candidate, store)
-            if (match := cache[candidate]) is not None:
-                matches[text] = match
+            if (guess := cache[candidate]) is not None:
                 break
         else:
-            matches[text] = Unknown(product=None)
+            guess = _Guess(Unknown(product=None), sure=False)
+        matches[text] = guess.match
+        if not guess.sure:
+            unsure[text] = guess.match
+    if identifier is not None:
+        answers = await identify_lines(
+            db,
+            identifier,
+            store,
+            [by_text[text].name for text in unsure],
+            lines=len(parsed.lines),
+            deadline=deadline,
+        )
+        for text, own in unsure.items():
+            if (answer := answers.get(by_text[text].name)) is not None:
+                matches[text] = _identified_match(answer, own)
     return Receipt(
         items=[
             ReceiptItem(

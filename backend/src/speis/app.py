@@ -48,6 +48,7 @@ from speis.notifications.push import PushSender, WebPush
 from speis.notifications.routes import PushSubscriptionController, push_key
 from speis.notifications.schedule import send_every_quarter_hour
 from speis.receipts.collect import Collector, collector_for
+from speis.receipts.identifying import Identifier, identifier_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
@@ -99,9 +100,11 @@ def create_app(
     push: PushSender | None = None,
     collector: Collector | None = None,
     analytics: Analytics | None = None,
+    identifier: Identifier | None = None,
 ) -> Litestar:
-    """`push` replaces the real push sender and `collector` the receipt collector that the
-    settings ask for, for tests. With push off nothing is sent."""
+    """`push` replaces the real push sender, and `collector` and `identifier` the receipt
+    collector and the models that the settings ask for, for tests. With push off nothing is
+    sent."""
     settings = settings or load_settings(os.environ)
     alchemy = SQLAlchemyAsyncConfig(
         connection_string=settings.database_url,
@@ -124,6 +127,15 @@ def create_app(
 
     def provide_collector(state: State) -> Collector | None:
         return state.collector
+
+    @asynccontextmanager
+    async def identifying(app: Litestar) -> AsyncIterator[None]:
+        async with identifier_for(settings, identifier) as active:
+            app.state.identifier = active
+            yield
+
+    def provide_identifier(state: State) -> Identifier | None:
+        return state.identifier
 
     @asynccontextmanager
     async def tracking(app: Litestar) -> AsyncIterator[None]:
@@ -199,6 +211,7 @@ def create_app(
             forget_old_oauth_hourly(alchemy),
             *reminders,
             collecting,
+            identifying,
             tracking,
         ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
@@ -207,6 +220,7 @@ def create_app(
             "db_session": Provide(committing_session(alchemy)),
             "push": Provide(lambda: sender, sync_to_thread=False),
             "collector": Provide(provide_collector, sync_to_thread=False),
+            "identifier": Provide(provide_identifier, sync_to_thread=False),
             "analytics": Provide(provide_analytics, sync_to_thread=False),
             "sessions": Provide(lambda: sessions, sync_to_thread=False),
         },
