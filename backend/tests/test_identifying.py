@@ -1,4 +1,4 @@
-"""The receipt lines our own matching is unsure of are asked of a model once, for everyone."""
+"""A model is asked once, for everyone, what a receipt line is and how its variety is written."""
 
 import asyncio
 import json
@@ -25,6 +25,7 @@ from speis.receipts.identifying import Identifier, identifier_for
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.model_read import TextAnswer
 from speis.receipts.routes import Receipt, match_receipt
+from speis.receipts.variety import variety_faults
 from tests.conftest import Logged, MakeUser
 from tests.stock_helpers import MILK, Home, command, receipt_pdf
 
@@ -78,7 +79,9 @@ async def match(
     return await match_receipt(db, NOBODY, receipt, store, identifier if models else None)
 
 
-async def test_a_model_is_asked_only_what_our_matching_is_unsure_of(make_user: MakeUser) -> None:
+async def test_a_model_is_asked_about_every_food_line_the_household_has_not_linked(
+    make_user: MakeUser,
+) -> None:
     model = FakeModel({})
     home = await Home.of(await make_user("Anna", identifier=Identifier({"model": model})))
     await home.send(
@@ -95,7 +98,7 @@ async def test_a_model_is_asked_only_what_our_matching_is_unsure_of(make_user: M
 
     await home.get_json(f"receipts/waiting/{parked.json()['id']}")
 
-    assert model.asked == [[bare_category, FUZZY, NOTHING]]
+    assert model.asked == [[rule, "ZAUBERWURZ", bare_category, FUZZY, NOTHING]]
 
 
 async def test_a_food_the_model_names_comes_before_our_own_hits(db: AsyncSession) -> None:
@@ -320,7 +323,7 @@ async def test_the_log_counts_lines_without_naming_them(db: AsyncSession, logged
         "lines": 4,
         "sure": 1,
         "remembered": 1,
-        "asked": 2,
+        "asked": 3,
         "answered": 1,
         "model": "model-0,model-1",
         "input_tokens": 100,
@@ -378,3 +381,65 @@ def test_only_a_plain_name_becomes_a_food_every_household_sees(name: str, kept: 
     found = parse_answer(text, [NOTHING], load_catalog())
 
     assert found == ({NOTHING: NewFoodAnswer("cake", name)} if kept else {})
+
+
+# A rule of ours names the grapes.
+GRAPES = "TRAUB.DUN.KERNL."
+
+
+@pytest.mark.parametrize(
+    ("answer", "variant"),
+    [
+        ("grapes|Dunkel kernlos", "Dunkel kernlos"),
+        ("grapes|", ""),
+        ("grapes", None),
+        ("grapes|Dunkel vom Bauer Muster", None),
+        ("grapes|TRAUB.DUN.KERNL.", None),
+        ("raisins|Dunkel kernlos", None),
+        ("new|fruit|Weinbeeren|Dunkel kernlos", None),
+        ("none", None),
+    ],
+)
+async def test_a_food_we_are_sure_of_gets_only_its_variety_from_a_model(
+    db: AsyncSession, answer: str, variant: str | None
+) -> None:
+    [own] = (await match(db, [GRAPES])).items
+    assert isinstance(own.match, Suggested)
+
+    reads = [(await match(db, [GRAPES], FakeModel({GRAPES: answer}))).items for _ in range(2)]
+
+    assert [item.match for [item] in reads] == [structs.replace(own.match, variant=variant)] * 2
+
+
+async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
+    line = "ZAUBERWURZ ROT"
+    model = FakeModel({line: "new|vegetables|Zauberwurz|Rot"})
+
+    [item] = (await match(db, [line], model)).items
+
+    assert item.match == Unknown(None, "vegetables", "Zauberwurz", "Rot")
+
+
+@pytest.mark.parametrize(
+    ("printed", "food", "variety", "fault"),
+    [
+        ("TRAUB.DUN.KERNL.", "grapes", "Dunkel kernlos", None),
+        ("TRAUB.DUN.KERNL.", "grapes", "Rot", None),
+        ("MA.GAT RINDFLEISCH", "soup", "Maggi Guten Appetit Rindfleisch", None),
+        ("SCHLAGSAH. LF 32%", "cream", "Laktosefrei 32 %", None),
+        ("MILCH", "milk", "", None),
+        ("DR.OETK.VANILLE", "pudding", "Dr. Oetker Vanille", None),
+        ("TRAUB.DUN.KERNL.", "grapes", "TRAUB.DUN.KERNL.", "till text"),
+        ("TRAUB.DUN.KERNL.", "grapes", "Dun. kernlos", "till text"),
+        ("SCHMAND LF 24%", "schmand", "Fettreduziert", "does not say"),
+        ("TRAUBEN 500G KERNLOS", "grapes", "Kernlos 500 g", "size"),
+        ("BUTTER", "butter", "Butter", "repeats"),
+        ("KAESE", "gouda", "K" + "a" * 60, "longer"),
+    ],
+)
+def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:
+    [found] = [row for row in load_catalog().foods if row.key == food]
+
+    faults = variety_faults(printed, "rewe", found.name.de, found.variants, variety)
+
+    assert (fault is None and not faults) or (fault is not None and fault in "; ".join(faults))

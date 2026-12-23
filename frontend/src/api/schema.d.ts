@@ -2006,6 +2006,7 @@ export interface components {
         Suggested: {
             food_ids: string[];
             product: components["schemas"]["Product"] | null;
+            variant?: string | null;
             /** @constant */
             type: "suggested";
         };

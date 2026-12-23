@@ -1,4 +1,4 @@
-"""Ask a language model about the receipt lines our own matching is unsure of, once.
+"""Ask a language model once what a receipt line is: its food, and its variety written out.
 
 Every usable answer is kept in `identified_lines` for all households, so a line is asked about
 only until a model has answered it. `receipts/identify.py` holds the question and its answers.
@@ -13,14 +13,16 @@ from uuid import UUID
 import anthropic
 import anyio
 import httpx
-from msgspec import Struct, field
+from msgspec import Struct, field, structs
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.config import Settings
 from speis.db.models import IdentifiedLine
+from speis.domain import Variant
 from speis.foods.catalog import (
+    Catalog,
     built_in_food_id,
     catalog_food_ids,
     catalog_match,
@@ -40,6 +42,7 @@ from speis.receipts.identify import (
     system_text,
 )
 from speis.receipts.model_read import TextAnswer
+from speis.receipts.variety import variety_faults
 
 logger = logging.getLogger(__name__)
 
@@ -54,8 +57,34 @@ MAX_ASKED_NAME = 200
 type Asker = Callable[[str, str], Awaitable[TextAnswer]]
 # Saves what one model answered.
 type Keeper = Callable[[Mapping[str, tuple[str, Identified]]], Awaitable[None]]
-# A catalog food by ID, or what the line is without one.
-type Answer = UUID | NewFoodAnswer | NotCovered
+
+
+class FoodAnswer(Struct, frozen=True):
+    """A catalog food by its ID, with the variant of `CatalogFoodAnswer`."""
+
+    food_id: UUID
+    variant: Variant | None = None
+
+
+type Answer = FoodAnswer | NewFoodAnswer | NotCovered
+
+
+def _with_checked_variant(
+    printed: str, store: str, identified: Identified, catalog: Catalog
+) -> Identified:
+    """Every household sees the variant too, so one that says more than the line is dropped."""
+    match identified:
+        case NotCovered():
+            return identified
+        case NewFoodAnswer(name=name):
+            usual = []
+        case CatalogFoodAnswer(key):
+            food = next(food for food in catalog.foods if food.key == key)
+            name, usual = food.name.de, food.variants
+    variant = identified.variant
+    if variant is not None and variety_faults(printed, store, name, usual, variant):
+        return structs.replace(identified, variant=None)
+    return identified
 
 
 class Asked(Struct):
@@ -97,19 +126,26 @@ class Identifier:
                 logger.warning("%s could not identify lines (%s)", model, type(error).__name__)
                 continue
             if found:
-                answers = {name: (model, identified) for name, identified in found.items()}
+                answers = {
+                    name: (model, _with_checked_variant(name, store, identified, self._catalog))
+                    for name, identified in found.items()
+                }
                 asked.answers |= answers
                 await keep(answers)
         return asked
 
 
-def _answer(food_id: UUID | None, category: str | None, food_name: str | None) -> Answer:
+def _answer(
+    food_id: UUID | None, category: str | None, food_name: str | None, variant: str | None
+) -> Answer:
     if food_id is not None:
-        return food_id
+        return FoodAnswer(food_id, variant)
     if category is None or food_name is None:
         return NotCovered()
     # The catalog may have gained the food since the line was asked about.
-    return catalog_match(food_name) or NewFoodAnswer(category, food_name)
+    if (food_id := catalog_match(food_name)) is not None:
+        return FoodAnswer(food_id, variant)
+    return NewFoodAnswer(category, food_name, variant)
 
 
 async def _stored(db: AsyncSession, till: str, keys: Iterable[str]) -> dict[str, Answer]:
@@ -120,11 +156,12 @@ async def _stored(db: AsyncSession, till: str, keys: Iterable[str]) -> dict[str,
             IdentifiedLine.food_id,
             IdentifiedLine.category,
             IdentifiedLine.food_name,
+            IdentifiedLine.variant,
         ).where(IdentifiedLine.till == till, IdentifiedLine.name.in_(keys))
     )
     return {
-        name: _answer(food_id, category, food_name)
-        for name, food_id, category, food_name in rows
+        name: _answer(food_id, category, food_name, variant)
+        for name, food_id, category, food_name, variant in rows
         if food_id is None or food_id in catalog_food_ids()
     }
 
@@ -133,7 +170,7 @@ async def _save(db: AsyncSession, rows: list[dict[str, object]]) -> None:
     """The first answer to a line stays, unless its food has left the catalog."""
     # In one order everywhere: two receipts that save the same names cannot deadlock.
     new = insert(IdentifiedLine).values(sorted(rows, key=lambda row: str(row["name"])))
-    changed = ("food_id", "category", "food_name", "model")
+    changed = ("food_id", "category", "food_name", "variant", "model")
     await db.execute(
         new.on_conflict_do_update(
             index_elements=[IdentifiedLine.till, IdentifiedLine.name],
@@ -146,31 +183,33 @@ async def _save(db: AsyncSession, rows: list[dict[str, object]]) -> None:
 
 
 def _row(till: str, key: str, model: str, identified: Identified) -> dict[str, object]:
-    row = {"till": till, "name": key, "model": model}
+    row: dict[str, object] = {"till": till, "name": key, "model": model}
+    row |= dict.fromkeys(("food_id", "category", "food_name", "variant"))
     match identified:
-        case CatalogFoodAnswer(food):
-            return {**row, "food_id": built_in_food_id(food), "category": None, "food_name": None}
-        case NewFoodAnswer(category, name):
-            return {**row, "food_id": None, "category": category, "food_name": name}
+        case CatalogFoodAnswer(food, variant):
+            return {**row, "food_id": built_in_food_id(food), "variant": variant}
+        case NewFoodAnswer(category, name, variant):
+            return {**row, "category": category, "food_name": name, "variant": variant}
         case NotCovered():
-            return {**row, "food_id": None, "category": None, "food_name": None}
+            return row
 
 
 async def identify_lines(
     db: AsyncSession,
     identifier: Identifier,
     store: str,
-    unsure: list[str],
+    names: list[str],
     *,
     lines: int,
+    sure: int,
     deadline: float,
 ) -> dict[str, Answer]:
-    """What the `unsure` printed names of a receipt with `lines` lines are, by name, as stored or
-    asked now. A name without an answer is left out. Commits before it asks and after each model's
-    answers, so no transaction or lock is held meanwhile and what the caller wrote is safe. That
-    expires the loaded rows."""
+    """What these printed names of a receipt are, by name, as stored or asked now. Our own matching
+    was `sure` of that many of the receipt's `lines`. A name without an answer is left out. Commits
+    before it asks and after each model's answers, so no transaction or lock is held meanwhile and
+    what the caller wrote is safe. That expires the loaded rows."""
     till = till_of(store)
-    keys = {name: normalized_food_name(name) for name in unsure if len(name) <= MAX_ASKED_NAME}
+    keys = {name: normalized_food_name(name) for name in names if len(name) <= MAX_ASKED_NAME}
     stored = await _stored(db, till, keys.values()) if keys else {}
     remembered = len(stored)
     # One printed name for each key still open.
@@ -192,7 +231,7 @@ async def identify_lines(
         "Identified receipt lines",
         extra={
             "lines": lines,
-            "sure": lines - len(unsure),
+            "sure": sure,
             "remembered": remembered,
             "asked": len(missing) if asked.models else 0,
             "answered": len(asked.answers),

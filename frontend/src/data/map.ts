@@ -655,7 +655,7 @@ function matchedFood(
   return {
     kind: resolution.type,
     food,
-    variant: resolution.type === "known" ? resolution.variant : null,
+    variant: resolution.variant ?? null,
   };
 }
 
@@ -708,7 +708,8 @@ export function toReceipt(
       const offered = {
         kind: match.type,
         foodId: offeredFoodId(match),
-        variant: match.type === "known" ? match.variant : null,
+        variant:
+          match.type === "known" || match.type === "suggested" ? match.variant || null : null,
         units,
       };
       const row = { text, name, units, offered, unitPriceCents: unit_price_cents ?? null };

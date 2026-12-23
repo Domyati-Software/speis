@@ -9,7 +9,7 @@ from typing import Any
 import msgspec
 from msgspec import Struct
 
-from speis.domain import Category
+from speis.domain import VARIANT_LENGTH, Category, Variant
 from speis.foods.catalog import Catalog, normalized_food_name
 
 # Kept apart from the catalog and the wire format, so `scripts/optimize_identify.py` can rewrite it.
@@ -20,10 +20,14 @@ INSTRUCTIONS = (
 )
 ANSWER_FORMAT = (
     "Answer one string per input line, in order, in `l`:\n"
-    "- `<n>|<food key>` when a catalog food fits the product.\n"
-    "- `<n>|new|<category key>|<short German food name>` when it belongs to a catalog category "
-    "but no catalog food fits.\n"
-    "- `<n>|none` when the catalog does not cover it, such as household goods or cosmetics."
+    "- `<n>|<food key>|<variety>` when a catalog food fits the product.\n"
+    "- `<n>|new|<category key>|<short German food name>|<variety>` when it belongs to a "
+    "catalog category but no catalog food fits.\n"
+    "- `<n>|none` when the catalog does not cover it, such as household goods or cosmetics.\n"
+    "`<variety>` is what the line says beyond the food's name, written out in German as on a shelf "
+    f"label: brand, kind, flavour, colour or cut. At most {VARIANT_LENGTH} characters, normal "
+    "capitals, no abbreviation, size, count or price. Leave out a word you cannot decode, and "
+    "never add what the line does not say. Leave it empty when nothing is left."
 )
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -39,7 +43,10 @@ _FOOD_NAME = re.compile(
 
 
 class CatalogFoodAnswer(Struct, frozen=True):
+    """`variant` is empty when the line says no more than the food, and None without an answer."""
+
     key: str
+    variant: Variant | None = None
 
 
 class NewFoodAnswer(Struct, frozen=True):
@@ -47,6 +54,7 @@ class NewFoodAnswer(Struct, frozen=True):
 
     category: Category
     name: str
+    variant: Variant | None = None
 
 
 class NotCovered(Struct, frozen=True):
@@ -67,8 +75,12 @@ def system_text(catalog: Catalog, instructions: str = INSTRUCTIONS) -> str:
     listed = "\n".join(
         f"[{c.key}] {c.name.de}: {', '.join(foods[c.key])}" for c in catalog.categories
     )
+    varieties = "; ".join(
+        f"{food.key}: {', '.join(food.variants)}" for food in catalog.foods if food.variants
+    )
     return (
         f"{instructions}\n{ANSWER_FORMAT}\n"
+        f"Where one of these varieties fits, use its spelling: {varieties}.\n"
         f"Catalog, as `[category key] category: food key=name, ...`:\n{listed}"
     )
 
@@ -78,11 +90,15 @@ def lines_text(store: str, names: Sequence[str]) -> str:
     return f"Store: {store}\n{listed}"
 
 
+def _variant(rest: list[str]) -> str | None:
+    return " ".join("|".join(rest).split()) if rest else None
+
+
 def _identified(parts: list[str], catalog: Catalog) -> Identified | None:
     match parts:
-        case ["none"]:
+        case ["none", *_]:
             return NotCovered()
-        case ["new", category, name] if _FOOD_NAME.fullmatch(name):
+        case ["new", category, name, *rest] if _FOOD_NAME.fullmatch(name):
             # The catalog may have the food after all, under the name the model gave.
             wanted = normalized_food_name(name)
             for food in catalog.foods:
@@ -90,11 +106,11 @@ def _identified(parts: list[str], catalog: Catalog) -> Identified | None:
                     normalized_food_name(food.name.de),
                     normalized_food_name(food.name.en),
                 ):
-                    return CatalogFoodAnswer(food.key)
+                    return CatalogFoodAnswer(food.key, _variant(rest))
             if any(c.key == category for c in catalog.categories):
-                return NewFoodAnswer(category, name)
-        case [key] if any(food.key == key for food in catalog.foods):
-            return CatalogFoodAnswer(key)
+                return NewFoodAnswer(category, name, _variant(rest))
+        case [key, *rest] if any(food.key == key for food in catalog.foods):
+            return CatalogFoodAnswer(key, _variant(rest))
     return None
 
 

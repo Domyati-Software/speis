@@ -71,7 +71,7 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     # Blank the paper below the total of each collected image, and cut OCR's text there, before
     # any model reads it or it is stored. A photo without a total found is then not collected.
     redact_receipts: bool = False
-    # The models asked what a receipt line is when our own matching is unsure, in order, such as
+    # The models asked what a receipt line and its variety are, in order, such as
     # `gemini,haiku`. Empty turns asking off. See `receipts/identifying.py`.
     identify_models: tuple[IdentifyModel, ...] = ()
     gemini_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None

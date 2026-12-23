@@ -107,6 +107,18 @@ describe("receipt review list", () => {
     expect(hintedFood(choices, "Bizz", "drinks")).toBeUndefined();
   });
 
+  it("takes the variety written out for a line before the printed one, even an empty one", () => {
+    const written = (variant: string | null) =>
+      review([{ ...creamLine, match: { kind: "suggested", food: cream, variant } }]);
+
+    expect(added(written("Laktosefrei"))).toEqual([
+      "add cream×1 fridge Laktosefrei",
+      "link SAHNE=cream Laktosefrei",
+    ]);
+    expect(written("").rows[0]?.line).toMatchObject({ suggested: true, draft: { variant: "" } });
+    expect(written(null).rows[0]?.line).toMatchObject({ draft: { variant: "SAHNE" } });
+  });
+
   it("checks every line with a food and leaves the others out", () => {
     const state = review([milkLine, creamLine, waterLine, bagLine]);
 

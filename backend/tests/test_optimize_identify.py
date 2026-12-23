@@ -19,7 +19,6 @@ from scripts.dspy_opt.identify_cases import (
     split_test,
 )
 from scripts.dspy_opt.identify_task import IdentifyTask, Spent, with_cost
-from scripts.dspy_opt.variety import variety_faults
 from scripts.optimize_identify import (
     Accuracy,
     accuracy,
@@ -255,31 +254,6 @@ def test_an_equally_right_answer_scores_higher_when_it_is_cheaper() -> None:
     assert with_cost(0.9, 5.0, 1.0, 0.0) == 0.9
 
 
-@pytest.mark.parametrize(
-    ("printed", "food", "variety", "fault"),
-    [
-        ("TRAUB.DUN.KERNL.", "grapes", "Dunkel kernlos", None),
-        ("TRAUB.DUN.KERNL.", "grapes", "Rot", None),
-        ("MA.GAT RINDFLEISCH", "soup", "Maggi Guten Appetit Rindfleisch", None),
-        ("SCHLAGSAH. LF 32%", "cream", "Laktosefrei 32 %", None),
-        ("MILCH", "milk", "", None),
-        ("DR.OETK.VANILLE", "pudding", "Dr. Oetker Vanille", None),
-        ("TRAUB.DUN.KERNL.", "grapes", "TRAUB.DUN.KERNL.", "till text"),
-        ("TRAUB.DUN.KERNL.", "grapes", "Dun. kernlos", "till text"),
-        ("SCHMAND LF 24%", "schmand", "Fettreduziert", "does not say"),
-        ("TRAUBEN 500G KERNLOS", "grapes", "Kernlos 500 g", "size"),
-        ("BUTTER", "butter", "Butter", "repeats"),
-        ("KAESE", "gouda", "K" + "a" * 60, "longer"),
-    ],
-)
-def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:
-    [found] = [row for row in load_catalog().foods if row.key == food]
-
-    faults = variety_faults(printed, "rewe", found, variety)
-
-    assert (fault is None and not faults) or (fault is not None and fault in "; ".join(faults))
-
-
 def test_a_variety_moves_the_score_of_a_right_food_only() -> None:
     receipt = case(
         "rewe-1",
@@ -297,7 +271,7 @@ def test_a_variety_moves_the_score_of_a_right_food_only() -> None:
         "5|none",
     ]
 
-    scores = IdentifyTask(view("yogurt"), variety=True).score(receipt, json.dumps({"l": rows}))
+    scores = IdentifyTask(view("yogurt")).score(receipt, json.dumps({"l": rows}))
 
     assert [row.score for row in scores] == pytest.approx([1, 0.9, 0.8, 0, 1])
     assert accuracy(scores, view("yogurt")).strict == 0.8

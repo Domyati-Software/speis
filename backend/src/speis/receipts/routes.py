@@ -37,7 +37,7 @@ from speis.households.service import lock_member_household
 from speis.receipts import collect
 from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.identify import NewFoodAnswer, NotCovered
-from speis.receipts.identifying import Answer, Identifier, identify_lines
+from speis.receipts.identifying import Answer, FoodAnswer, Identifier, identify_lines
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
     AmountMissing,
@@ -639,7 +639,7 @@ def _counter_match(store: str, name: str) -> Suggested | Unknown:
 
 
 class _Guess(NamedTuple):
-    """Our own match of a name. A match we are not `sure` of is worth asking a model about."""
+    """Our own match of a name. A food we are `sure` of only gets its variety from a model."""
 
     match: Suggested | Unknown
     sure: bool
@@ -673,18 +673,30 @@ async def _match_candidate(
     return None
 
 
-def _identified_match(answer: Answer, own: Suggested | Unknown) -> Suggested | Unknown:
-    """A model's answer in place of the `own` match we were unsure of. Our hits stay as further
-    suggestions behind the food it named."""
+def _identified_match(
+    answer: Answer, own: _Guess, ruled_out: frozenset[UUID]
+) -> Suggested | Unknown:
+    """A model's answer in place of a match of our `own` that we were unsure of. Our hits stay as
+    further suggestions behind the food it named. A variety counts only for the food it was given
+    with."""
+    hits = own.match.food_ids if isinstance(own.match, Suggested) else []
     match answer:
+        case FoodAnswer(food_id, variant):
+            if food_id in ruled_out or (own.sure and hits[:1] != [food_id]):
+                return own.match
+            foods = list(dict.fromkeys([food_id, *hits]))
+            return Suggested(food_ids=foods[:SUGGESTIONS], product=None, variant=variant)
+        case _ if own.sure:
+            return own.match
         case NotCovered():
             return Unknown(product=None)
-        case NewFoodAnswer(category, name):
-            return Unknown(product=None, suggested_category=category, suggested_name=name)
-        case food_id:
-            hits = own.food_ids if isinstance(own, Suggested) else []
-            foods = list(dict.fromkeys([food_id, *hits]))
-            return Suggested(food_ids=foods[:SUGGESTIONS], product=None)
+        case NewFoodAnswer(category, name, variant):
+            return Unknown(
+                product=None,
+                suggested_category=category,
+                suggested_name=name,
+                suggested_variant=variant or None,
+            )
 
 
 async def match_receipt(
@@ -697,8 +709,8 @@ async def match_receipt(
     deadline: float = inf,
 ) -> Receipt:
     """The receipt's items, each with the food its alias links or a search on its name finds. With
-    an `identifier`, the lines this is unsure of get a model's answer when there is one by
-    `deadline`. Asking commits `db` first, see `identify_lines`."""
+    an `identifier`, a model writes out the foods' varieties and decides the lines this is unsure
+    of, for the answers there are by `deadline`. Asking commits `db` first, see `identify_lines`."""
     by_text = {line.text: line for line in parsed.lines if line.text is not None}
     rows = await db.execute(
         select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
@@ -711,7 +723,7 @@ async def match_receipt(
     for text, (food_id, variant) in aliases.items():
         matches[text] = NotFood() if food_id is None else Known(food_id, variant)
     cache: dict[str, _Guess | None] = {}
-    unsure: dict[str, Suggested | Unknown] = {}
+    guesses: dict[str, _Guess] = {}
     for text, line in by_text.items():
         if text in aliases:
             continue
@@ -729,22 +741,25 @@ async def match_receipt(
         else:
             guess = _Guess(Unknown(product=None), sure=False)
         matches[text] = guess.match
-        if not guess.sure:
-            unsure[text] = guess.match
+        guesses[text] = guess
     if identifier is not None:
         answers = await identify_lines(
             db,
             identifier,
             store,
-            [by_text[text].name for text in unsure],
+            [
+                by_text[text].name
+                for text, guess in guesses.items()
+                if not guess.sure or isinstance(guess.match, Suggested)
+            ],
             lines=len(parsed.lines),
+            sure=len(parsed.lines) - sum(not guess.sure for guess in guesses.values()),
             deadline=deadline,
         )
-        for text, own in unsure.items():
+        for text, own in guesses.items():
             name = by_text[text].name
-            answer = answers.get(name)
-            if answer is not None and answer not in ruled_out(name, store):
-                matches[text] = _identified_match(answer, own)
+            if (answer := answers.get(name)) is not None:
+                matches[text] = _identified_match(answer, own, ruled_out(name, store))
     return Receipt(
         items=[
             ReceiptItem(

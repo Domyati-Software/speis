@@ -24,6 +24,7 @@ def upgrade() -> None:
         sa.Column("food_id", sa.Uuid(), nullable=True),
         sa.Column("category", sa.Text(), nullable=True),
         sa.Column("food_name", sa.Text(), nullable=True),
+        sa.Column("variant", sa.Text(), nullable=True),
         sa.Column("model", sa.Text(), nullable=False),
         sa.Column(
             "identified_at",

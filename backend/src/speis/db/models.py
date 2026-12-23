@@ -694,6 +694,8 @@ class IdentifiedLine(Base):
     # A food the catalog lacks, and the category it belongs to.
     category: Mapped[Category | None] = mapped_column(Text())
     food_name: Mapped[str | None]
+    # What the line says beyond the food: empty for nothing, null when the answer was not usable.
+    variant: Mapped[str | None]
     model: Mapped[str]
     identified_at: Mapped[datetime] = mapped_column(server_default=func.now())
 

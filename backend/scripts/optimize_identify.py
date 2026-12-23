@@ -14,13 +14,11 @@ writes `module_src.py` instead.
 It learns from the labelled lines of the public corpus only, because the result is published. The
 first run with `--save` writes `prompt.txt`, found without the `--test` receipts. The run with
 `--candidate` scores that text and today's on them, and says which to keep. `--source` adds a free
-source to that comparison, `--variety-candidate` a text that is also asked for each line's variety.
+source to that comparison.
 
 Cost counts beside accuracy. While searching, `--cost-weight` of each score is for the price of our
 own prompt and the model's output. In the comparison a better text may cost at most a quarter more,
 and an equally good one has to be a tenth cheaper.
-
-With `--variety` the search asks for the variety too, which production's format does not know yet.
 
 Models are local CLIs, `agy/<model>` or `claude/<model>:<effort>`. A CLI may add a system text of
 its own, so its token counts are not what production pays.
@@ -76,6 +74,7 @@ from scripts.dspy_opt.identify_task import (
 from scripts.dspy_opt.scoring import stratified_split
 from speis.foods.catalog import load_catalog
 from speis.receipts.identify import (
+    ANSWER_FORMAT,
     INSTRUCTIONS,
     SCHEMA,
     lines_text,
@@ -250,7 +249,7 @@ def _guidance(task: IdentifyTask, free: bool) -> str:
         "The instruction opens a system prompt. After it the program always adds the answer format "
         "below and the whole catalog, so neither repeat nor change the format and do not list "
         "catalog foods.\n"
-        f"<answer_format>\n{task.answer_format}\n</answer_format>\n"
+        f"<answer_format>\n{ANSWER_FORMAT}\n</answer_format>\n"
         f"The catalog's categories: {categories}.\n"
         "The instruction is published and used on receipts nobody has seen yet. Teach general "
         "rules that decode any line: how tills cut and join words, what brand, own-label, size, "
@@ -378,7 +377,7 @@ def optimize(
 @dataclass(frozen=True)
 class Accuracy:
     """Shares of all lines. `category` counts a wrong food in the right category as right, and
-    `variety` is the mean over the right foods that were asked for one."""
+    `variety` is the mean over the right catalog foods."""
 
     strict: float
     category: float
@@ -515,9 +514,6 @@ def compare(test: Sequence[IdentifyCase], view: CatalogView, options: argparse.N
         }
         if options.source:
             arms["source"] = source_arm(require_dspy(), ask, options.source.read_text(), task)
-        if options.variety_candidate:
-            text = options.variety_candidate.read_text().strip()
-            arms["variety"] = text_arm(ask, text, IdentifyTask(view, variety=True))
         runs: dict[str, list[Run]] = {name: [] for name in arms}
         for repeat in range(1, options.repeats + 1):
             for name, arm in arms.items():
@@ -572,14 +568,6 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--free-source", action="store_true", help="Let Flex change the program's structure too."
     )
     parser.add_argument(
-        "--variety-candidate",
-        type=Path,
-        help="With --candidate: also score this text, asked for varieties.",
-    )
-    parser.add_argument(
-        "--variety", action="store_true", help="Search with the variety in the answer format."
-    )
-    parser.add_argument(
         "--cost-weight", type=float, default=0.1, help="Share of a score that is for cost."
     )
     parser.add_argument("--save", type=Path, help="Directory for the prompt, calls and report.")
@@ -622,7 +610,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if options.candidate is not None:
         compare(test, view, options)
         return
-    best = optimize(require_dspy(), IdentifyTask(view, options.variety), train, val, options)
+    best = optimize(require_dspy(), IdentifyTask(view), train, val, options)
     (options.save / ("module_src.py" if options.free_source else "prompt.txt")).write_text(
         best + "\n"
     )

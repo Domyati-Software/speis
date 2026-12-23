@@ -762,7 +762,12 @@ describe("toReceipt", () => {
               text: "ALDI 665935",
               name: "SCHMAND LF 24%",
               units: 1,
-              match: { type: "suggested", food_ids: ["cream", "milk"], product: null },
+              match: {
+                type: "suggested",
+                food_ids: ["cream", "milk"],
+                product: null,
+                variant: "Laktosefrei",
+              },
             },
             {
               text: "NATURELLE",
@@ -791,7 +796,7 @@ describe("toReceipt", () => {
           text: "ALDI 665935",
           name: "SCHMAND LF 24%",
           units: 1,
-          match: { kind: "suggested", food: { id: "cream" } },
+          match: { kind: "suggested", food: { id: "cream" }, variant: "Laktosefrei" },
         },
         {
           text: "NATURELLE",
