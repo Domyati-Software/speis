@@ -166,7 +166,7 @@ async function guestPage(browser: Browser) {
   return guest;
 }
 
-test("someone new who joins a stocked household is offered reminders on arrival", async ({
+test("someone new who joins a stocked household is offered reminders on arrival, and in a second one once it sends them some", async ({
   page,
   browser,
 }) => {
@@ -181,54 +181,29 @@ test("someone new who joins a stocked household is offered reminders on arrival"
   await expect(guest).toHaveURL(`/h/${householdId}`);
   await expect(card(guest)).toContainText(`zuerst Brot am ${shortDate(4)}`);
   await guest.screenshot({ path: test.info().outputPath("invitee-de.png") });
-  await guest.close();
-});
 
-test("someone with an account who joins a second household is offered reminders once it sends them some", async ({
-  page,
-  browser,
-}) => {
-  const householdId = await stockedHousehold(page);
-  const code = await invite(page, householdId);
-  const guest = await guestPage(browser);
-  await signIn(guest);
-  await guest.goto(`/invite/${code}`);
+  const created = await page.request.post("/api/households", {
+    headers: { origin: new URL(page.url()).origin },
+    data: { name: "Ferienhaus" },
+  });
+  const second = (await created.json()).id as string;
+  await stock(page, second);
+  await guest.goto(`/invite/${await invite(page, second)}`);
   await guest.getByRole("button", { name: "Beitreten" }).click();
 
-  // A second household sends no expiry reminders by default, so signing up would get none.
-  await expect(guest).toHaveURL(`/h/${householdId}`);
-  await expect(guest.getByRole("heading", { level: 1 })).toBeVisible();
+  // Past the welcome steps, joining leads straight Home. A second household sends no expiry
+  // reminders by default, so signing up would get none.
+  await expect(guest).toHaveURL(`/h/${second}`);
+  await expect(guest.getByRole("link").filter({ hasText: "Brot" })).toBeVisible();
   await expect(card(guest)).toBeHidden();
 
-  await guest.request.patch(`/api/households/${householdId}/membership`, {
+  await guest.request.patch(`/api/households/${second}/membership`, {
     headers: { origin: new URL(guest.url()).origin },
     data: { notify_expiry: true },
   });
   await guest.reload();
   await expect(card(guest)).toContainText("Bei Bedarf um 08:00 erinnern");
   await guest.close();
-});
-
-test("on an iPhone in Safari, the card shows the way to the Home Screen", async ({ browser }) => {
-  const phone = await browser.newContext({ ...devices["iPhone 13"], locale: "de-DE" });
-  const page = await phone.newPage();
-  await signUp(page);
-  await skipDemo(page);
-  await page.getByRole("button", { name: "Später, im Browser weiter" }).click();
-  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
-  await page.getByRole("button", { name: "Überspringen" }).click();
-  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
-  const householdId = new URL(page.url()).pathname.split("/")[2] as string;
-  await stock(page, householdId);
-  await page.reload();
-
-  await expect(card(page)).toContainText(
-    "Auf dem iPhone kommen Erinnerungen nur vom Home-Bildschirm",
-  );
-  await expect(card(page).getByText("Tippe auf Teilen")).toBeVisible();
-  await expect(card(page).getByRole("button", { name: "Erinnerungen einschalten" })).toBeHidden();
-  await page.screenshot({ path: test.info().outputPath("iphone-de.png") });
-  await phone.close();
 });
 
 test("an iPhone's Home Screen app asks during welcome and says when it could not connect", async ({

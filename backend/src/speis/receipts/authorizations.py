@@ -1,5 +1,6 @@
 """Current forwarding authorizations shared by mail intake and membership changes."""
 
+from collections.abc import Collection
 from uuid import UUID
 
 from sqlalchemy import Select, delete, func, select
@@ -29,6 +30,11 @@ def authorized_senders(household_id: UUID) -> Select[str]:
 def sender_ids(household_id: UUID, address: str) -> Select[UUID]:
     senders = _senders(household_id)
     return select(senders.c.user_id).where(senders.c.address == address).distinct()
+
+
+def matching_sender_ids(household_id: UUID, addresses: Collection[str]) -> Select[UUID]:
+    senders = _senders(household_id)
+    return select(senders.c.user_id).where(senders.c.address.in_(addresses)).distinct()
 
 
 async def purge_confirmations(db: AsyncSession, household_id: UUID) -> None:

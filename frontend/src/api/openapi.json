@@ -841,6 +841,33 @@
                 "deprecated": false
             }
         },
+        "/api/analytics/config": {
+            "get": {
+                "summary": "AnalyticsConfig",
+                "operationId": "ApiAnalyticsConfigAnalyticsConfig",
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AnalyticsEnabled"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AnalyticsDisabled"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/locations": {
             "post": {
                 "summary": "AddLocation",
@@ -4877,6 +4904,39 @@
                     "type"
                 ],
                 "title": "AmountMissing"
+            },
+            "AnalyticsDisabled": {
+                "properties": {
+                    "enabled": {
+                        "type": "boolean",
+                        "const": false,
+                        "default": false
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "AnalyticsDisabled"
+            },
+            "AnalyticsEnabled": {
+                "properties": {
+                    "enabled": {
+                        "type": "boolean",
+                        "const": true
+                    },
+                    "api_key": {
+                        "type": "string"
+                    },
+                    "api_host": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "api_host",
+                    "api_key",
+                    "enabled"
+                ],
+                "title": "AnalyticsEnabled"
             },
             "AvoidDuplicate": {
                 "properties": {
