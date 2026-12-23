@@ -63,7 +63,7 @@ from speis.receipts.shortcut import (
     parse_shortcut_receipt,
 )
 from speis.receipts.stores import STORE_NAMES, ReceiptTooLarge, StoreReceipt
-from speis.receipts.waiting import keep_waiting, upload_digest
+from speis.receipts.waiting import keep_waiting, summary, upload_digest
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -500,9 +500,10 @@ async def inbound_shortcut_receipt(
     )
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
         return _shortcut_error("daily_limit_reached", german=german)
-    saved, new = await keep_waiting(
+    kept, new = await keep_waiting(
         db_session, household_id, receipt, via="shortcut", upload=upload_digest([raw])
     )
+    saved = summary(kept)
     # A receipt sent again already waits: it is neither imported nor announced twice.
     notice = None
     if new:

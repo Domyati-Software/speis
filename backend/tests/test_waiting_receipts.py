@@ -247,6 +247,16 @@ async def test_a_read_without_save_waits_nowhere_as_older_clients_expect(anna: H
     assert await waiting_ids(anna) == []
 
 
+async def test_a_saved_read_answers_like_an_unsaved_one(anna: Home) -> None:
+    unsaved = (await anna.read_receipt(MILK_AND_CREAM)).json()
+
+    fresh = await read_and_save(anna)
+    repeated = await read_and_save(anna)
+
+    assert fresh == repeated
+    assert fresh == {**unsaved, "waiting_id": fresh["waiting_id"]}
+
+
 async def test_a_photo_without_lines_is_not_saved(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -262,8 +272,13 @@ async def test_a_photo_without_lines_is_not_saved(
     )
 
     assert response.status_code == 200, response.text
-    assert response.json()["items"] == []
-    assert response.json()["waiting_id"] is None
+    assert response.json() == {
+        "items": [],
+        "missing": None,
+        "store": "rewe",
+        "capture_id": None,
+        "waiting_id": None,
+    }
     assert await waiting_ids(anna) == []
 
 

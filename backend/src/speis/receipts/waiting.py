@@ -42,7 +42,7 @@ class WaitingReceiptSummary(Struct):
 
 
 class Kept(NamedTuple):
-    receipt: WaitingReceiptSummary
+    receipt: WaitingReceipt
     # False when the receipt already waited, so nobody hears of it twice.
     new: bool
 
@@ -101,10 +101,16 @@ def waiting_receipt(
     )
 
 
-async def waiting_upload(db: AsyncSession, household_id: UUID, upload: bytes) -> UUID | None:
+def summary(receipt: WaitingReceipt) -> WaitingReceiptSummary:
+    return WaitingReceiptSummary(receipt.id, receipt.store, receipt.received_at, len(receipt.lines))
+
+
+async def waiting_upload(
+    db: AsyncSession, household_id: UUID, upload: bytes
+) -> WaitingReceipt | None:
     """The receipt still waiting from this very upload, so a retry need not read it again."""
     return await db.scalar(
-        select(WaitingReceipt.id)
+        select(WaitingReceipt)
         .where(WaitingReceipt.household_id == household_id, WaitingReceipt.upload_digest == upload)
         .order_by(WaitingReceipt.received_at.desc())
         .limit(1)
@@ -147,9 +153,7 @@ async def keep_waiting(
         row = repeat
     step: Step = "saved" if repeat is None else "repeated"
     log_step(step, household_id, row.id, via=via, lines=len(row.lines))
-    return Kept(
-        WaitingReceiptSummary(row.id, row.store, row.received_at, len(row.lines)), repeat is None
-    )
+    return Kept(row, new=repeat is None)
 
 
 async def take_waiting(

@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from functools import partial
 from typing import Annotated, Any, Literal
 from uuid import UUID
@@ -15,7 +15,7 @@ from litestar.enums import RequestEncodingType
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import Body, FromPath, FromQuery, JSONBody, SkipValidation
 from msgspec import Meta, Struct
-from sqlalchemy import Select, func, select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.analytics import Analytics, capture_receipt_imported
@@ -48,9 +48,11 @@ from speis.receipts.stores import (
     read_text,
 )
 from speis.receipts.waiting import (
+    Kept,
     WaitingReceiptSummary,
     keep_waiting,
     log_step,
+    summary,
     take_waiting,
     upload_digest,
     waiting_upload,
@@ -124,6 +126,10 @@ class ReceiptLink(Struct):
     linked_by: UUID | None
     linked_at: datetime
     picked: bool
+
+
+type ReadUpload = Callable[[], Awaitable[tuple[StoreReceipt, UUID | None]]]
+type UploadKind = Literal["pdf", "photo"]
 
 
 class ScannedReceipt(Exception):
@@ -311,88 +317,71 @@ async def _read_photo_receipt(
     return await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER), None
 
 
-async def open_waiting_receipt(
-    db: AsyncSession, household_id: UUID, receipt_id: UUID
-) -> Receipt | None:
+async def _open(db: AsyncSession, waiting: WaitingReceipt) -> Receipt:
     """The waiting receipt's items like a fresh read, matched now, so links made since it was
     saved count."""
-    row = (
-        await db.execute(
-            select(
-                WaitingReceipt.lines,
-                WaitingReceipt.missing,
-                WaitingReceipt.store,
-                WaitingReceipt.capture_id,
-            ).where(WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id)
-        )
-    ).first()
-    if row is None:
-        return None
-    receipt = msgspec.convert({"lines": row.lines, "missing": row.missing}, ParsedReceipt)
-    matched = await match_receipt(db, household_id, receipt, row.store)
-    matched.capture_id = row.capture_id
-    matched.waiting_id = receipt_id
-    return matched
+    parsed = msgspec.convert({"lines": waiting.lines, "missing": waiting.missing}, ParsedReceipt)
+    receipt = await match_receipt(db, waiting.household_id, parsed, waiting.store)
+    receipt.capture_id = waiting.capture_id
+    receipt.waiting_id = waiting.id
+    return receipt
 
 
-def _waiting_query(household_id: UUID) -> Select[UUID, str, datetime, int]:
-    return (
-        select(
-            WaitingReceipt.id,
-            WaitingReceipt.store,
-            WaitingReceipt.received_at,
-            func.jsonb_array_length(WaitingReceipt.lines),
-        )
-        .where(WaitingReceipt.household_id == household_id)
-        .order_by(WaitingReceipt.received_at.desc(), WaitingReceipt.id)
-    )
-
-
-async def _read_upload(
+async def _read_and_keep(
     db: AsyncSession,
     household_id: UUID,
     parts: list[bytes],
-    read: Callable[[], Awaitable[tuple[StoreReceipt, UUID | None]]],
+    read: ReadUpload,
     *,
-    via: Literal["pdf", "photo"],
+    via: UploadKind,
+) -> Kept | Receipt:
+    """Reads an upload and keeps the receipt waiting in the same request, so it survives a
+    client that is gone before the answer arrives. An upload that still waits is not read
+    again. A receipt without lines is not kept and comes back as the empty answer."""
+    upload = upload_digest(parts)
+    if (waiting := await waiting_upload(db, household_id, upload)) is not None:
+        log_step("repeated", household_id, waiting.id, via=via, lines=len(waiting.lines))
+        return Kept(waiting, new=False)
+    receipt, capture_id = await read()
+    if not receipt.lines:
+        return Receipt([], receipt.missing, receipt.store, capture_id)
+    return await keep_waiting(
+        db, household_id, receipt, via=via, capture_id=capture_id, upload=upload
+    )
+
+
+async def _answer_upload(
+    db: AsyncSession,
+    household_id: UUID,
+    parts: list[bytes],
+    read: ReadUpload,
+    *,
+    via: UploadKind,
     save: bool,
     user_id: UUID,
     analytics: Analytics,
-    parked: bool = False,
 ) -> Receipt:
-    """Reads an upload and, with `save`, keeps a receipt with lines waiting in the same request,
-    so it survives a client that is gone before the answer arrives. A retry of an upload still
-    waiting opens that receipt without reading it again, and a receipt found waiting answers as
-    it waits, so the answer is always the receipt that `waiting_id` adds. Only a receipt that
-    was not waiting yet counts as imported."""
-    upload = upload_digest(parts)
-    if save and (waiting_id := await waiting_upload(db, household_id, upload)) is not None:
-        repeated = await open_waiting_receipt(db, household_id, waiting_id)
-        if repeated is not None:
-            log_step("repeated", household_id, waiting_id, via=via, lines=len(repeated.items))
-            return repeated
-    receipt, capture_id = await read()
-    matched = await match_receipt(db, household_id, receipt, receipt.store)
-    matched.capture_id = capture_id
-    if save and receipt.lines:
-        kept = await keep_waiting(
-            db, household_id, receipt, via=via, capture_id=capture_id, upload=upload
+    """The upload's items, answered with `save` from the receipt that waits, new or not. A
+    receipt that waited already does not count as imported again."""
+    if save:
+        kept = await _read_and_keep(db, household_id, parts, read, via=via)
+        if isinstance(kept, Receipt):
+            return kept
+        answer, new = await _open(db, kept.receipt), kept.new
+    else:
+        receipt, capture_id = await read()
+        answer, new = await match_receipt(db, household_id, receipt, receipt.store), True
+        answer.capture_id = capture_id
+    if new:
+        capture_receipt_imported(
+            analytics,
+            user_id,
+            household_id,
+            kind=via,
+            store=answer.store,
+            item_count=len(answer.items),
         )
-        if not kept.new and (
-            waiting := await open_waiting_receipt(db, household_id, kept.receipt.id)
-        ):
-            return waiting
-        matched.waiting_id = kept.receipt.id
-    capture_receipt_imported(
-        analytics,
-        user_id,
-        household_id,
-        kind=via,
-        store=receipt.store,
-        item_count=len(receipt.lines),
-        parked=parked,
-    )
-    return matched
+    return answer
 
 
 class ReceiptsController(Controller):
@@ -418,7 +407,7 @@ class ReceiptsController(Controller):
         read = partial(
             read_pdf_receipt, content, household_id, collector, kind="pdf", deadline=deadline
         )
-        return await _read_upload(
+        return await _answer_upload(
             db_session,
             household_id,
             [content],
@@ -448,7 +437,7 @@ class ReceiptsController(Controller):
         deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
         read = partial(_read_photo_receipt, images, household_id, collector, deadline=deadline)
-        return await _read_upload(
+        return await _answer_upload(
             db_session,
             household_id,
             images,
@@ -499,7 +488,16 @@ class ReceiptsController(Controller):
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
     ) -> list[WaitingReceiptSummary]:
         """The receipts waiting to be added or thrown away, newest first."""
-        rows = await db_session.execute(_waiting_query(household_id))
+        rows = await db_session.execute(
+            select(
+                WaitingReceipt.id,
+                WaitingReceipt.store,
+                WaitingReceipt.received_at,
+                func.jsonb_array_length(WaitingReceipt.lines),
+            )
+            .where(WaitingReceipt.household_id == household_id)
+            .order_by(WaitingReceipt.received_at.desc(), WaitingReceipt.id)
+        )
         return [WaitingReceiptSummary(*row) for row in rows]
 
     # Clients cached before every read was saved still park a receipt they read, or photos
@@ -518,7 +516,7 @@ class ReceiptsController(Controller):
         kept = await keep_waiting(
             db_session, household_id, data, via="park", capture_id=data.capture_id
         )
-        return kept.receipt
+        return summary(kept.receipt)
 
     @post(
         "/waiting/photo",
@@ -538,30 +536,21 @@ class ReceiptsController(Controller):
         deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
         read = partial(_read_photo_receipt, images, household_id, collector, deadline=deadline)
-        kept = await _read_upload(
-            db_session,
-            household_id,
-            images,
-            read,
-            via="photo",
-            save=True,
-            user_id=request.user.id,
-            analytics=analytics,
-            parked=True,
-        )
-        if kept.waiting_id is None:
+        kept = await _read_and_keep(db_session, household_id, images, read, via="photo")
+        if isinstance(kept, Receipt):
             raise ClientException("empty_receipt", status_code=422)
-        row = (
-            await db_session.execute(
-                _waiting_query(household_id).where(WaitingReceipt.id == kept.waiting_id)
+        parked = summary(kept.receipt)
+        if kept.new:
+            capture_receipt_imported(
+                analytics,
+                request.user.id,
+                household_id,
+                kind="photo",
+                store=parked.store,
+                item_count=parked.lines,
+                parked=True,
             )
-        ).one_or_none()
-        # Another member may have added it since: the summary then says what was read.
-        if row is None:
-            return WaitingReceiptSummary(
-                kept.waiting_id, kept.store, datetime.now(UTC), len(kept.items)
-            )
-        return WaitingReceiptSummary(*row)
+        return parked
 
     @get("/waiting/{receipt_id:uuid}")
     async def open_waiting(
@@ -572,11 +561,15 @@ class ReceiptsController(Controller):
     ) -> Receipt:
         """The waiting receipt's items like `POST /receipts`, matched now, so links made since
         it arrived count."""
-        opened = await open_waiting_receipt(db_session, household_id, receipt_id)
-        if opened is None:
+        waiting = await db_session.scalar(
+            select(WaitingReceipt).where(
+                WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id
+            )
+        )
+        if waiting is None:
             raise NotFoundException()
-        log_step("opened", household_id, receipt_id, lines=len(opened.items))
-        return opened
+        log_step("opened", household_id, receipt_id, lines=len(waiting.lines))
+        return await _open(db_session, waiting)
 
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(
