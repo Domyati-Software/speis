@@ -3,7 +3,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { type AddCommand, newId, nowIso } from "../data/commands";
-import { toReceipt } from "../data/map";
 import { keys, useData, useFoodMap, useHousehold, useResolveBarcode } from "../data/queries";
 import type { ImportedEbon } from "../data/speis";
 import type { FoodChoice } from "../ui/model";
@@ -12,9 +11,8 @@ import { useToast } from "../ui/toast";
 import { useOnline } from "../ui/useOnline";
 import { BottomSheet, DangerButton } from "./AddPage";
 import { ReceiptList } from "./ReceiptList";
-import { STORES } from "./ReceiptStores";
-import { commitReceipt, receipt, receiptReview } from "./receipt";
-import type { UnpackContext } from "./unpack";
+import { commitReceipt, type ReceiptReview, receipt } from "./receipt";
+import { draftFor, type UnpackContext } from "./unpack";
 
 type Props = { householdId: string; batch: ImportedEbon; onClose: () => void };
 
@@ -71,35 +69,49 @@ function initialReview(
   adds: AddCommand[],
   foods: ReadonlyMap<string, FoodChoice>,
   context: UnpackContext,
-) {
-  const read = toReceipt(
-    {
-      store: STORES.find((store) => store.name === batch.store)?.key ?? batch.store.toLowerCase(),
-      missing: null,
-      items: adds.map((add, index) => ({
-        name: batch.items[index]?.name ?? add.receipt_text ?? "",
-        text: add.receipt_text ?? null,
-        units: (add.units ?? 1) / (add.pack_size ?? 1),
-        unit_price_cents: add.unit_price_cents ?? null,
-        match: { type: "known", food_id: add.food_id, variant: add.variant ?? null },
-      })),
-    },
-    foods,
-  );
-  const review = receiptReview(read, context);
-  for (const [index, row] of review.rows.entries()) {
-    const add = adds[index];
-    if (!add || row.line.kind !== "food") continue;
-    const draft = row.line.draft;
-    draft.location = context.locations.find((loc) => loc.id === add.location_id) ?? draft.location;
-    draft.expiresOn = add.expires_on;
-    draft.expiryTouched = !add.estimated && add.expires_on !== null;
-    draft.dateKind = add.date_kind;
-    draft.variant = add.variant ?? "";
-    draft.packSize = add.pack_size ?? null;
-    draft.scannedPackSize = draft.packSize;
+): ReceiptReview | null {
+  const events = new Map(adds.map((add) => [add.id, add]));
+  const rows: ReceiptReview["rows"] = [];
+  const linked = new Map<string, { foodId: string; variant: string | null }>();
+  for (const item of batch.items) {
+    const add = events.get(item.event_id);
+    const food = foods.get(item.food_id);
+    const location = context.locations.find((loc) => loc.id === item.location_id);
+    if (!add?.receipt_text || !food || !location) return null;
+    const text = add.receipt_text;
+    const variant = add.variant ?? null;
+    const units = item.units / (add.pack_size ?? 1);
+    const unitPriceCents = add.unit_price_cents ?? null;
+    const draft = draftFor(food, context, {
+      receiptText: text,
+      location,
+      units,
+      unitPriceCents,
+      variant: variant ?? "",
+      scannedPackSize: add.pack_size ?? null,
+    });
+    linked.set(text, { foodId: food.id, variant });
+    rows.push({
+      text,
+      name: item.name,
+      units,
+      unitPriceCents,
+      offered: { kind: "known", foodId: food.id, variant, units },
+      line: {
+        kind: "food",
+        checked: true,
+        suggested: false,
+        draft: {
+          ...draft,
+          expiresOn: add.expires_on,
+          dateKind: add.date_kind,
+          expiryTouched: !add.estimated && add.expires_on !== null,
+          packSize: add.pack_size ?? null,
+        },
+      },
+    });
   }
-  return review;
+  return { rows, linked, store: batch.store_key, missing: null, captureId: null, waitingId: null };
 }
 
 function Editor({
@@ -120,7 +132,8 @@ function Editor({
   const [review, setReview] = useState(initial);
   const [discard, setDiscard] = useState(false);
   const save = useMutation({
-    mutationFn: () => api.correctImport(householdId, batch.id, commitReceipt(review, context).send),
+    mutationFn: (updated: ReceiptReview) =>
+      api.correctImport(householdId, batch.id, commitReceipt(updated, context).send),
     retry: false,
     onSuccess: () => {
       onClose();
@@ -137,6 +150,15 @@ function Editor({
         ].map((queryKey) => client.invalidateQueries({ queryKey })),
       ),
   });
+  if (!review)
+    return (
+      <div className="unpack-page items-center justify-center gap-4 bg-canvas text-ink">
+        <p role="status">{t("ebon.changed")}</p>
+        <button type="button" className="min-h-11 font-bold" onClick={onClose}>
+          {t("common.back")}
+        </button>
+      </div>
+    );
   const conflict = !batch.can_undo || (save.error instanceof ApiError && save.error.status === 409);
   const disabled = save.isPending || !online || conflict || review === initial;
   const label = save.isPending ? t("ebon.saving") : t("ebon.save");
@@ -150,18 +172,15 @@ function Editor({
         locations={context.locations}
         missing={null}
         resolveBarcode={resolve}
-        onChange={(event) => setReview((current) => receipt(current, event, context))}
+        onChange={(event) => setReview(receipt(review, event, context))}
         finish={{
           label,
           anyway: label,
           icon: "check",
-          correction: true,
-          locked: save.isPending || conflict,
-          disabled,
-          message,
+          correction: { locked: save.isPending || conflict, disabled, message },
         }}
         onAdd={() => {
-          if (!disabled) save.mutate();
+          if (!disabled) save.mutate(review);
         }}
         onClose={() => {
           if (save.isPending) return false;

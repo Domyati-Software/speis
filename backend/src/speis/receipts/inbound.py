@@ -11,7 +11,6 @@ from typing import Annotated, Literal, assert_never
 from uuid import UUID
 
 import anyio
-import msgspec
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, Response, delete, get, post
 from litestar.background_tasks import BackgroundTask, BackgroundTasks
@@ -34,7 +33,6 @@ from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.db.models import (
     EbonImport,
-    EventRow,
     ForwardingConfirmation,
     Household,
     Membership,
@@ -51,7 +49,7 @@ from speis.receipts.authorizations import (
     purge_confirmations,
     sender_ids,
 )
-from speis.receipts.automatic import RECOVERY, auto_add
+from speis.receipts.automatic import RECOVERY, receive_ebon
 from speis.receipts.collect import Collector
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.mail import (
@@ -72,7 +70,7 @@ from speis.receipts.shortcut import (
     parse_shortcut_receipt,
 )
 from speis.receipts.stores import STORE_NAMES, ReceiptTooLarge, StoreReceipt
-from speis.receipts.waiting import REPEAT_WINDOW, keep_waiting, summary, upload_digest
+from speis.receipts.waiting import keep_waiting, summary, upload_digest
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -659,52 +657,30 @@ async def _take_mail(
     waiting: list[StoreReceipt] = []
     added: list[Notice] = []
     home = await db_session.get_one(Household, household_id)
+    recipients: list[UUID] | None = None
     for receipt, capture_id, upload in parsed:
-        # A manual review removed its waiting row and may just have taught us all aliases.
-        if home.auto_add_ebons and await db_session.scalar(
-            select(EventRow.id).where(
-                EventRow.household_id == household_id,
-                EventRow.kind == "take_receipt",
-                EventRow.payload["waiting"]["upload_digest"].astext == msgspec.to_builtins(upload),
-            )
-        ):
+        arrival = await receive_ebon(db_session, home, receipt, capture_id, upload, owner_ids[0])
+        if arrival is None:
             continue
-        if await db_session.scalar(
-            select(EbonImport.id).where(
-                EbonImport.household_id == household_id, EbonImport.upload_digest == upload
-            )
-        ):
-            continue
-        kept = await keep_waiting(
-            db_session, household_id, receipt, via="mail", capture_id=capture_id, upload=upload
-        )
-        if kept.new:
-            row = kept.receipt
-            if await db_session.scalar(
-                select(EbonImport.id).where(
-                    EbonImport.household_id == household_id,
-                    EbonImport.content_digest == row.content_digest,
-                    EbonImport.received_at > func.now() - REPEAT_WINDOW,
-                )
-            ):
-                await db_session.delete(row)
-                continue
-            arrived.append(receipt)
-            count = await auto_add(db_session, row, receipt, owner_ids[0])
-            if not count:
-                waiting.append(receipt)
-            elif push:
-                everyone = await db_session.scalars(
-                    select(Membership.user_id).where(Membership.household_id == household_id)
-                )
-                added.append(
-                    Notice(
-                        list(everyone),
-                        ReceiptArrived(1, STORE_NAMES[receipt.store], count, automatic=True),
-                        f"/h/{household_id}/",
-                        f"ebon:{row.id}",
+        receipt_id, count = arrival
+        arrived.append(receipt)
+        if not count:
+            waiting.append(receipt)
+        elif push:
+            if recipients is None:
+                recipients = list(
+                    await db_session.scalars(
+                        select(Membership.user_id).where(Membership.household_id == household_id)
                     )
                 )
+            added.append(
+                Notice(
+                    recipients,
+                    ReceiptArrived(1, STORE_NAMES[receipt.store], count, automatic=True),
+                    f"/h/{household_id}/",
+                    f"ebon:{receipt_id}",
+                )
+            )
     if not parsed:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",

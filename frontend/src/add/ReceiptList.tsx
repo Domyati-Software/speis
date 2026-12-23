@@ -50,10 +50,7 @@ type FoodPlaced = Placed & { line: FoodLine };
  * Without one, the review adds the checked lines to the stock.
  */
 export type ReceiptFinish = {
-  disabled?: boolean;
-  correction?: boolean;
-  locked?: boolean;
-  message?: string;
+  correction?: { disabled: boolean; locked: boolean; message: string };
   label: string;
   anyway: string;
   icon: IconName;
@@ -175,6 +172,9 @@ export function ReceiptList({
     anyway: t("add.receipt.addAnyway", { count }),
     icon: "plus",
   };
+
+  const correction = ending.correction;
+  const empty = count === 0 && !correction;
 
   const closePicker = () => {
     setRetry(false);
@@ -405,11 +405,13 @@ export function ReceiptList({
                 name={row.name}
                 line={line}
                 highlight={target?.index === index}
-                inactive={!!ending.locked || !!overview || (!!target && target.index !== index)}
+                inactive={
+                  !!correction?.locked || !!overview || (!!target && target.index !== index)
+                }
                 onToggle={() => onChange({ type: "toggle", index })}
                 onOpen={() => setEditing(index)}
                 onPickOther={
-                  line.suggested || ending.correction || (!finish && !guide)
+                  line.suggested || correction || (!finish && !guide)
                     ? () => openPicker(index)
                     : undefined
                 }
@@ -443,9 +445,9 @@ export function ReceiptList({
           inert={covered}
           className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]"
         >
-          {ending.message && (
+          {correction && (
             <p role="status" className="mb-2 text-sm font-bold text-ink-2">
-              {ending.message}
+              {correction.message}
             </p>
           )}
           {overview ? (
@@ -457,10 +459,10 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={ending.disabled || (count === 0 && !ending.correction)}
+              disabled={correction?.disabled || empty}
             >
               <span className="tabular-nums">
-                {count === 0 && !ending.correction ? t("add.receipt.nothingChecked") : ending.label}
+                {empty ? t("add.receipt.nothingChecked") : ending.label}
               </span>
             </PrimaryButton>
           )}

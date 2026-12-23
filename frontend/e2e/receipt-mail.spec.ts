@@ -254,6 +254,8 @@ test("an eBon from a member's other mailbox arrives once they add it", async ({ 
 test("opt in, inspect, correct and undo an automatic eBon from Receipt Mail after departure", async ({
   page,
 }) => {
+  // Includes a real 12-second visibility window and two full receipt editor visits.
+  test.setTimeout(90_000);
   const id = await signIn(page);
   await sendCommands(page, id, [
     { type: "link_receipt_text", text: "MILCH", food_id: await foodId(page, id, "Milch") },

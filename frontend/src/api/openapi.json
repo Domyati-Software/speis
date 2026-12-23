@@ -5638,109 +5638,16 @@
                                     "$ref": "#/components/schemas/Add"
                                 },
                                 {
-                                    "$ref": "#/components/schemas/UseUp"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/Discard"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/Gone"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetLevel"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/Open"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/Freeze"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/Move"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetExpiry"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/Confirm"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetVariant"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetFood"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/CreateCategory"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/CreateFood"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/RenameFood"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetFoodIcon"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/DeleteFood"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetPackSize"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetMinQuantity"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/CheckStock"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/AvoidDuplicate"
+                                    "$ref": "#/components/schemas/LinkReceiptText"
                                 },
                                 {
                                     "$ref": "#/components/schemas/LinkBarcode"
                                 },
                                 {
-                                    "$ref": "#/components/schemas/LinkReceiptText"
+                                    "$ref": "#/components/schemas/CreateFood"
                                 },
                                 {
-                                    "$ref": "#/components/schemas/ForgetLink"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ForgetShelfLife"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SetShelfLife"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ShoppingAdd"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ShoppingCheck"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ShoppingClaim"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ShoppingSetQuantity"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ShoppingSetVariant"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/ShoppingRemove"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/SaveRecipe"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/DeleteRecipe"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/TakeReceipt"
-                                },
-                                {
-                                    "$ref": "#/components/schemas/Undo"
+                                    "$ref": "#/components/schemas/CreateCategory"
                                 }
                             ]
                         },
@@ -7145,6 +7052,9 @@
                     "store": {
                         "type": "string"
                     },
+                    "store_key": {
+                        "type": "string"
+                    },
                     "received_at": {
                         "type": "string",
                         "format": "date-time"
@@ -7182,6 +7092,7 @@
                     "received_at",
                     "seen",
                     "store",
+                    "store_key",
                     "undone"
                 ],
                 "title": "ImportedEbon"

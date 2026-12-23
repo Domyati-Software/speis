@@ -10,10 +10,9 @@ from litestar import Controller, get, post
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.barcodes.resolution import Known
 from speis.db.models import (
     EbonImport,
     EventRow,
@@ -30,8 +29,8 @@ from speis.foods.locations import load_category_default_locations, resolve_defau
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.households.service import lock_member_household
 from speis.receipts.collect import ModelOnlyReceipt
-from speis.receipts.routes import NotFood, match_receipt
 from speis.receipts.stores import STORE_NAMES, StoreReceipt
+from speis.receipts.waiting import REPEAT_WINDOW, keep_waiting
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add
 from speis.stock.commands import (
     Command,
@@ -60,6 +59,7 @@ class ImportedItem(msgspec.Struct):
 class ImportedEbon(msgspec.Struct):
     id: UUID
     store: str
+    store_key: str
     received_at: datetime
     deadline: datetime
     items: list[ImportedItem]
@@ -69,10 +69,51 @@ class ImportedEbon(msgspec.Struct):
     can_undo: bool
 
 
-async def auto_add(
-    db: AsyncSession, row: WaitingReceipt, receipt: StoreReceipt, user_id: UUID
+async def receive_ebon(
+    db: AsyncSession,
+    home: Household,
+    receipt: StoreReceipt,
+    capture_id: UUID | None,
+    upload: bytes,
+    user_id: UUID,
+) -> tuple[UUID, int] | None:
+    """Return the new receipt ID and units added. A duplicate has no arrival."""
+    # A manual take removed its waiting row and may just have taught us all aliases.
+    if home.auto_add_ebons and await db.scalar(
+        select(EventRow.id).where(
+            EventRow.household_id == home.id,
+            EventRow.kind == "take_receipt",
+            EventRow.payload["waiting"]["upload_digest"].astext == msgspec.to_builtins(upload),
+        )
+    ):
+        return None
+    if await db.scalar(
+        select(EbonImport.id).where(
+            EbonImport.household_id == home.id, EbonImport.upload_digest == upload
+        )
+    ):
+        return None
+    row, new = await keep_waiting(
+        db, home.id, receipt, via="mail", capture_id=capture_id, upload=upload
+    )
+    if not new:
+        return None
+    if await db.scalar(
+        select(EbonImport.id).where(
+            EbonImport.household_id == home.id,
+            EbonImport.content_digest == row.content_digest,
+            EbonImport.received_at > func.now() - REPEAT_WINDOW,
+        )
+    ):
+        await db.delete(row)
+        return None
+    count = await _auto_add(db, home, row, receipt, user_id)
+    return row.id, count
+
+
+async def _auto_add(
+    db: AsyncSession, home: Household, row: WaitingReceipt, receipt: StoreReceipt, user_id: UUID
 ) -> int:
-    home = await db.get_one(Household, row.household_id)
     if (
         not home.auto_add_ebons
         or isinstance(receipt, ModelOnlyReceipt)
@@ -81,9 +122,20 @@ async def auto_add(
         or not row.upload_digest
     ):
         return 0
-    matched = await match_receipt(db, home.id, receipt, receipt.store)
-    lines = [line for line in matched.items if not isinstance(line.match, NotFood)]
-    if not lines or any(not isinstance(line.match, Known) for line in lines):
+    # The interactive matcher also returns known for suggestions left unchanged.
+    # Only explicit choices (including explicit non-food choices) authorize automation.
+    choices = await db.execute(
+        select(ReceiptAlias, Food, FoodHabit)
+        .outerjoin(Food, ReceiptAlias.food_id == Food.id)
+        .outerjoin(FoodHabit, (FoodHabit.food_id == Food.id) & (FoodHabit.household_id == home.id))
+        .where(
+            ReceiptAlias.household_id == home.id,
+            ReceiptAlias.picked.is_(True),
+            ReceiptAlias.text.in_([line.text for line in receipt.lines]),
+        )
+    )
+    confirmed = {alias.text: (alias.variant, food, habit) for alias, food, habit in choices}
+    if any(line.text is None or line.text not in confirmed for line in receipt.lines):
         return 0
     locations = list(
         await db.scalars(
@@ -95,13 +147,14 @@ async def auto_add(
     today = now.astimezone(ZoneInfo(home.timezone)).date()
     adds: list[Add] = []
     items: list[ImportedItem] = []
-    for line in lines:
-        match = line.match
-        assert isinstance(match, Known)
-        food = await db.get_one(Food, match.food_id)
-        if food.needs_variant and not match.variant:
+    by_id = {location.id: location for location in locations}
+    for line in receipt.lines:
+        assert line.text is not None
+        variant, food, habit = confirmed[line.text]
+        if food is None:
+            continue
+        if food.needs_variant and not variant:
             return 0
-        habit = await db.get(FoodHabit, (home.id, food.id))
         location_id = resolve_default_location(
             food.category,
             food.location_kind,
@@ -109,8 +162,8 @@ async def auto_add(
             habit_location_id=habit.default_location_id if habit else None,
             category_defaults=defaults,
         )
-        location = next((loc for loc in locations if loc.id == location_id), None)
-        pack = variant_pack_size(food, habit, match.variant)
+        location = by_id.get(location_id) if location_id else None
+        pack = variant_pack_size(food, habit, variant)
         units = line.units * (pack or 1)
         price = line.unit_price_cents
         if (
@@ -131,14 +184,14 @@ async def auto_add(
             date_kind=habit.date_kind if habit and habit.date_kind else food.date_kind,
             units=units,
             pack_size=pack,
-            variant=match.variant,
+            variant=variant,
             receipt_text=line.text,
             unit_price_cents=price,
         )
         adds.append(add)
-        items.append(
-            ImportedItem(add.id, food.id, location.id, line.name, units, expiry, match.variant)
-        )
+        items.append(ImportedItem(add.id, food.id, location.id, line.name, units, expiry, variant))
+    if not adds:
+        return 0
     # A rejected command must leave even the successfully applied lines waiting.
     savepoint = await db.begin_nested()
     results = await run_commands(db, home.id, user_id, adds)
@@ -149,7 +202,7 @@ async def auto_add(
         EbonImport(
             id=row.id,
             household_id=home.id,
-            store=STORE_NAMES[receipt.store],
+            store=receipt.store,
             received_at=now,
             items=msgspec.to_builtins(items),
             upload_digest=row.upload_digest,
@@ -169,7 +222,10 @@ def _recent(home: UUID):
 
 
 class Correction(msgspec.Struct):
-    commands: Annotated[list[Command], msgspec.Meta(max_length=MAX_COMMANDS)]
+    commands: Annotated[
+        list[Add | LinkReceiptText | LinkBarcode | CreateFood | CreateCategory],
+        msgspec.Meta(max_length=MAX_COMMANDS),
+    ]
 
 
 async def _originals(db: AsyncSession, row: EbonImport) -> list[Add]:
@@ -213,6 +269,7 @@ class ImportsController(Controller):
             imports.append(
                 ImportedEbon(
                     row.id,
+                    STORE_NAMES[row.store],
                     row.store,
                     row.received_at,
                     row.received_at + RECOVERY,
@@ -298,12 +355,7 @@ class ImportsController(Controller):
         revised: list[ImportedItem] = []
         commands: list[Command] = []
         for command in data.commands:
-            if (
-                not isinstance(
-                    command, Add | LinkReceiptText | LinkBarcode | CreateFood | CreateCategory
-                )
-                or command.receipt
-            ):
+            if command.receipt:
                 raise ClientException("invalid_entry")
             if isinstance(command, Add):
                 if command.receipt_text not in lines:

@@ -134,6 +134,17 @@ export function createApiData(
         }),
       ),
     correctImport: async (id, batch, commands) => {
+      if (
+        !commands.every(
+          (command) =>
+            command.type === "add" ||
+            command.type === "link_receipt_text" ||
+            command.type === "link_barcode" ||
+            command.type === "create_food" ||
+            command.type === "create_category",
+        )
+      )
+        throw new Error("Unexpected receipt correction command");
       await ok(
         api.POST("/api/households/{household_id}/ebon-imports/{import_id}/correct", {
           params: { path: { household_id: id, import_id: batch } },

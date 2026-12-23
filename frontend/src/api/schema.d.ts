@@ -1084,7 +1084,7 @@ export interface components {
         };
         /** Correction */
         Correction: {
-            commands: (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["SetFood"] | components["schemas"]["CreateCategory"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetFoodIcon"] | components["schemas"]["DeleteFood"] | components["schemas"]["SetPackSize"] | components["schemas"]["SetMinQuantity"] | components["schemas"]["CheckStock"] | components["schemas"]["AvoidDuplicate"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ForgetLink"] | components["schemas"]["ForgetShelfLife"] | components["schemas"]["SetShelfLife"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingClaim"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingSetVariant"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["TakeReceipt"] | components["schemas"]["Undo"])[];
+            commands: (components["schemas"]["Add"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["LinkBarcode"] | components["schemas"]["CreateFood"] | components["schemas"]["CreateCategory"])[];
         };
         /** CreateCategory */
         CreateCategory: {
@@ -1396,6 +1396,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             store: string;
+            store_key: string;
             /** Format: date-time */
             received_at: string;
             /** Format: date-time */
