@@ -26,12 +26,11 @@ function LearnedDate({ before, after }: { before: number; after: number }) {
 
 const price = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2 });
 
-function SampleReceipt({ scan, receipt }: { scan: Scan; receipt: Receipt }) {
+function SampleReceipt({ receipt }: { receipt: Receipt }) {
   const { t } = useTranslation();
   const ready = useHydrated();
   const [stocked, setStocked] = useState(false);
-  const lines = scan?.days ? receipt : receipt.filter(({ id }) => id !== "spinach");
-  const total = lines.reduce((sum, { id }) => sum + products[id].cents, 0);
+  const total = receipt.reduce((sum, { cents }) => sum + cents, 0);
   return (
     <aside className="pantry-slip" aria-labelledby="sample-title">
       <strong id="sample-title">
@@ -39,7 +38,7 @@ function SampleReceipt({ scan, receipt }: { scan: Scan; receipt: Receipt }) {
         {t(stocked ? "landing.kitchen.fridge" : "landing.hero.sampleTitle")}
       </strong>
       <ul id="sample-items" className={stocked ? "sample-stock" : "sample-lines"}>
-        {lines.map(({ id, line, name, icon, tile, tone, remaining }) => (
+        {receipt.map(({ id, line, name, icon, tile, tone, remaining, cents, highlighted }) => (
           <li key={id}>
             {stocked ? (
               <>
@@ -51,16 +50,8 @@ function SampleReceipt({ scan, receipt }: { scan: Scan; receipt: Receipt }) {
               </>
             ) : (
               <>
-                <code
-                  className={
-                    "dates" in products[id] && (!scan || scan.product === id)
-                      ? "receipt-highlight"
-                      : undefined
-                  }
-                >
-                  {line}
-                </code>
-                <span>{price.format(products[id].cents / 100)}</span>
+                <code className={highlighted ? "receipt-highlight" : undefined}>{line}</code>
+                <span>{price.format(cents / 100)}</span>
               </>
             )}
           </li>
@@ -71,7 +62,7 @@ function SampleReceipt({ scan, receipt }: { scan: Scan; receipt: Receipt }) {
         {price.format(total / 100)} €
       </div>
       <span role="status" aria-atomic="true" className={ready ? "sr-only" : "sample-result"}>
-        {(!ready || stocked) && t("landing.hero.sampleResult", { count: lines.length })}
+        {(!ready || stocked) && t("landing.hero.sampleResult", { count: receipt.length })}
       </span>
       {ready && (
         <button
@@ -191,7 +182,7 @@ export function IntelligenceDemo({
           </div>
         )}
       </aside>
-      <SampleReceipt scan={scan} receipt={receipt} />
+      <SampleReceipt receipt={receipt} />
     </div>
   );
 }

@@ -76,7 +76,7 @@ function Privacy() {
 
 export function Landing() {
   const [scan, setScan] = useState<Scan>(null);
-  const { receipt, milkTimeLeft, ingredients } = useDemoFoods(scan);
+  const { sample, receipt, milkTimeLeft, ingredients } = useDemoFoods(scan);
   const { list, pack, toggleMilk, toggleParmesan, question, ask } = useDemoList();
   const { t } = useTranslation();
   return (
@@ -95,7 +95,7 @@ export function Landing() {
               </a>
             </div>
           </div>
-          <IntelligenceDemo receipt={receipt} scan={scan} setScan={setScan} />
+          <IntelligenceDemo receipt={sample} scan={scan} setScan={setScan} />
         </section>
         <div className="store-line">
           <span>

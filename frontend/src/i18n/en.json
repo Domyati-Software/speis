@@ -1699,7 +1699,6 @@
       "autoAdded": "Added automatically"
     },
     "demo": {
-      "market": "Fresh Market",
       "total": "Total",
       "step": "Demo {{step}} / 3",
       "confirm": "Confirm a product on your receipt",

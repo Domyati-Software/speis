@@ -108,6 +108,13 @@ test("Speis Intelligence remembers each receipt match and uses the corrected dat
   await expect(fridge.getByRole("listitem").filter({ hasText: "Free-range eggs" })).toContainText(
     "15 days",
   );
+  const sample = page.getByRole("complementary", { name: "Sample eBon" });
+  await sample.getByRole("button", { name: "Try sample receipt" }).click();
+  const stock = page.getByRole("complementary", { name: "Fridge" });
+  await expect(stock.getByRole("status")).toHaveText("Sample · 4 items in stock");
+  await expect(stock.getByRole("listitem").filter({ hasText: "Free-range eggs" })).toContainText(
+    "15 days",
+  );
 });
 
 test("follow Saturday’s groceries from the receipt to Tuesday’s dinner", async ({ page }) => {
