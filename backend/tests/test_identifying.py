@@ -16,9 +16,10 @@ from speis.barcodes.resolution import Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.config import Settings
 from speis.db.models import IdentifiedLine, WaitingReceipt
-from speis.foods.catalog import built_in_food_id
+from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.households.service import lock_household
 from speis.receipts import gemini, haiku, identifying
+from speis.receipts.identify import NewFoodAnswer, parse_answer
 from speis.receipts.identifying import Identifier, identifier_for
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
 from speis.receipts.model_read import TextAnswer
@@ -300,3 +301,21 @@ async def test_a_model_without_its_key_is_not_asked(
         asked = identifier and await identifier.ask("rewe", [str(uuid4())], float("inf"))
 
     assert (asked and asked.models) == models
+
+
+@pytest.mark.parametrize(
+    ("name", "kept"),
+    [
+        ("Hähnchen-Pasta-Salat", True),
+        ("Mac & Cheese", True),
+        ("Gewinne auf www.example.test", False),
+        ("Du bist hier leider ganz falsch", False),
+        ("<b>Kuchen</b>", False),
+    ],
+)
+def test_only_a_plain_name_becomes_a_food_every_household_sees(name: str, kept: bool) -> None:
+    text = json.dumps({"l": [f"1|new|cake|{name}"]})
+
+    found = parse_answer(text, [NOTHING], load_catalog())
+
+    assert found == ({NOTHING: NewFoodAnswer("cake", name)} if kept else {})

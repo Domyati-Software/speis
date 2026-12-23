@@ -1,6 +1,7 @@
 """What a language model is asked about receipt lines our own matching is unsure of, and what its
 answer means. Pure: no network and no database."""
 
+import re
 from collections import defaultdict
 from collections.abc import Sequence
 from typing import Any
@@ -30,7 +31,9 @@ SCHEMA: dict[str, Any] = {
     "required": ["l"],
     "additionalProperties": False,
 }
-MAX_NAME = 60
+# Every household can see the name of a new food, and a receipt someone made up can talk the model
+# into any name. So only a few plain words pass: no address, sentence or markup.
+_FOOD_NAME = re.compile(r"(?=.{2,48}$)[^\W\d_][\w%&'’/-]*(?: [\w%&'’/-]+){0,4}")
 
 
 class CatalogFoodAnswer(Struct, frozen=True):
@@ -77,7 +80,7 @@ def _identified(parts: list[str], catalog: Catalog) -> Identified | None:
     match parts:
         case ["none"]:
             return NotCovered()
-        case ["new", category, name] if name and len(name) <= MAX_NAME:
+        case ["new", category, name] if _FOOD_NAME.fullmatch(name):
             # The catalog may have the food after all, under the name the model gave.
             wanted = normalized_food_name(name)
             for food in catalog.foods:
