@@ -16,6 +16,7 @@ from speis.receipts.lines import (
     after,
     bought,
     cents,
+    counted,
     named,
     receipt_text,
     stated_count,
@@ -58,15 +59,34 @@ _KASSENBON = re.compile(r"\W*KASSENBON\W*")
 _KASSE = re.compile(r"KASSE\s*\d.*")
 _PHOTO_AMOUNT = r"-?\d+[.,]\d\d"
 _PHOTO_COUNT = rf"(?P<price>{_PHOTO_AMOUNT})\s*€\s*[xX×]\s*(?P<count>\d*)"  # noqa: RUF001
-_PHOTO_TAIL = rf"(?P<amount>{_PHOTO_AMOUNT})\s*\*?[A-Z8]{{0,2}}"
+# OCR may read a stray digit before the tax code: `3,15  7A`.
+_PHOTO_TAIL = rf"(?P<amount>{_PHOTO_AMOUNT})\s*\*?(?:\d?[A-Z8]{{1,2}})?"
 _PRINT_PHOTO_TOTAL = re.compile(rf"(?i:summe)\s*(?:€\s*)?(?P<amount>{_PHOTO_AMOUNT})")
-_PRINT_PHOTO_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s*)??(?:{_PHOTO_COUNT}\s*)?{_PHOTO_TAIL}")
-_PRINT_PHOTO_WEIGHT = re.compile(
-    rf"\d+[.,]\d+\s*(?i:kg)\s*[xX×]\s*{_PHOTO_AMOUNT}\s*€?/(?i:kg)(?:\s+{_PHOTO_TAIL}$)?",  # noqa: RUF001
+# OCR can lose the `x` of a count (`6,15 €2  12,30 A`): a count it left bare counts only when
+# it times the price makes the amount, and otherwise neither it nor the price is trusted.
+_PHOTO_ITEM_COUNT = (
+    rf"(?P<price>{_PHOTO_AMOUNT})\s*€\s*(?:[xX×]\s*(?P<count>\d*)|(?P<bare>\d+)(?=\s))?"  # noqa: RUF001
 )
+_PRINT_PHOTO_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s*)??(?:{_PHOTO_ITEM_COUNT}\s*)?{_PHOTO_TAIL}")
+# A weighed item prints its weight and its price per kilo on a line under its name:
+# `0,110 kg x  3,80 €/kg`. On curled paper OCR can put the price per kilo on the name line above
+# instead, where it is no part of the name, and leave the weight alone: `0,110 kg x`.
+_PER_KILO = rf"{_PHOTO_AMOUNT}\s*€?/(?i:kg)"
+_PRINT_PHOTO_WEIGHT = re.compile(
+    rf"\d+[.,]\d+\s*(?i:kg)\s*[xX×](?![^\W\d_])(?:\s*{_PER_KILO})?(?:\s+{_PHOTO_TAIL}$)?",  # noqa: RUF001
+)
+_STRAY_PER_KILO = re.compile(rf"\s+{_PER_KILO}(?=\s|$)")
 _PRINT_PHOTO_COUNT = re.compile(rf"(?P<name>.*\S)\s+{_PHOTO_COUNT}")
 _PRINT_COUPON = re.compile(r"Coupon\s*:", re.IGNORECASE)
 _DETACHED_COUNT = re.compile(r"\s{2,}\d+$")
+# Every item prints an amount and a tax code. On a blurry photo OCR can lose the amount's comma
+# (`3189 A`, `5278` for `5,27 B`) or break it, in a box or across boxes (`3 18 A`, `3  18  A`,
+# `3,`), or read only a piece of it with the tax code (`18 B`, `3, A`), and what is left is no
+# name. A year is no amount: `RIESLING 2018`.
+_TORN_AMOUNT = re.compile(
+    r"\s+(?!(?:19|20)\d\d$)"
+    r"(?:\d{1,3}(?:\s+|:)?\d{2}\s*\*?[AB8]W?|\d{2}\s+\*?[AB8]W?|\d+[.,](?:\s*\*?[AB8]W?)?)$"
+)
 _SUBTOTAL = re.compile(rf"(?i:zwischensum+e)\b\s*(?P<amount>{_PHOTO_AMOUNT})?")
 _KASSENBON_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s+)?(?P<amount>{_PHOTO_AMOUNT})")
 # A brand alone on its line, whose product the till wraps onto the next: `SENSODYNE`.
@@ -242,10 +262,14 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
             continue
         if _PRINT_COUPON.match(line):
             continue
+        line = _STRAY_PER_KILO.sub("", line)
         if match := _PRINT_PHOTO_ITEM.fullmatch(line):
             amount = match["amount"]
             amounts.append(amount)
             name, price, count = match["name"], match["price"], match["count"]
+            if bare := match["bare"]:
+                proven = cents(price) > 0 and counted(price, bare, amount)
+                count, price = (bare, price) if proven else (None, None)
             if name and named(name):
                 entries.append((receipt_text(name), price, count, amount))
             elif not name and price and entries and entries[-1][1] is None:
@@ -257,10 +281,14 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
             if named(name):
                 entries.append((receipt_text(name), count_only["price"], count_only["count"], ""))
             continue
-        cleaned = _DETACHED_COUNT.sub("", line).strip()
+        cleaned = _TORN_AMOUNT.sub("", _DETACHED_COUNT.sub("", line).strip())
         if named(cleaned):
             entries.append((receipt_text(cleaned), None, None, ""))
-    if len(amounts) == len(entries):
+    # A count line whose count times its price makes its amount keeps that amount.
+    if len(amounts) == len(entries) and not any(
+        counted(price, count, own) and own != amount
+        for (_, price, count, own), amount in zip(entries, amounts, strict=True)
+    ):
         entries = [
             (name, price, count, amount)
             for (name, price, count, _), amount in zip(entries, amounts, strict=True)

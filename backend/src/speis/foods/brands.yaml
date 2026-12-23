@@ -229,6 +229,14 @@ Patros:
 Salakis:
   default: feta
 
+# Feinkost Dittmann sells its peppers in jars, grilled or stuffed, never fresh.
+Feinkost Dittmann:
+  aliases: [Dittmann, Dittm.]
+  allow_fallback: false
+  products:
+    mixed_antipasti: [Paprika, Peperoni, Antipasti, Piquillo]
+    olives: [Oliven]
+
 Gerolsteiner:
   aliases: [Gerolst.]
   default: water
