@@ -1,5 +1,6 @@
 import logging
 import os
+import pickle
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import AsyncExitStack
@@ -7,6 +8,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+import anyio
+import anyio.to_process
+import anyio.to_thread
 import pytest
 import pytest_asyncio
 import respx
@@ -159,6 +163,35 @@ def isolated_alchemy_keys(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def forget_open_food_facts() -> None:
     off._cache.clear()
+
+
+def _pickled[T](job: Callable[..., T], args: tuple[Any, ...]) -> T:
+    """Runs `job` with everything pickled both ways, as on its way to a worker process and back."""
+    job, args = pickle.loads(pickle.dumps((job, args)))
+    try:
+        return pickle.loads(pickle.dumps(job(*args)))
+    except Exception as error:
+        raise pickle.loads(pickle.dumps(error)) from error
+
+
+async def _in_thread[T](
+    job: Callable[..., T],
+    *args: Any,
+    cancellable: bool = False,
+    limiter: anyio.CapacityLimiter | None = None,
+) -> T:
+    return await anyio.to_thread.run_sync(
+        _pickled, job, args, abandon_on_cancel=cancellable, limiter=limiter
+    )
+
+
+@pytest.fixture(autouse=True)
+def reads_in_a_thread(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """AnyIO keeps its worker processes per event loop and each test has its own loop, so every
+    test that reads a receipt would start a process and import the parsers again. OCR tests and
+    `worker_process` tests keep the real one, as only a process can be killed at a deadline."""
+    if not any(request.node.get_closest_marker(name) for name in ("ocr", "worker_process")):
+        monkeypatch.setattr(anyio.to_process, "run_sync", _in_thread)
 
 
 class FakePush:
