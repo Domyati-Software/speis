@@ -11,7 +11,7 @@ import {
 } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { Icon, type IconName } from "../ui/Icon";
-import { isLiquid, type StockItem, UNEXPLAINED } from "../ui/model";
+import { isDrink, type StockItem, UNEXPLAINED } from "../ui/model";
 import {
   canEditLotPackSize,
   consumeIcon,
@@ -119,7 +119,7 @@ export function QuantitySheet({
             </button>
           )}
           <div className="min-w-0">
-            <h2 aria-live="polite" className="m-0 text-[21px] font-extrabold leading-tight">
+            <h2 aria-live="polite" className="sheet-title">
               {eaten !== null
                 ? t("detail.splitTitle", { count: removed })
                 : change < 0
@@ -221,7 +221,7 @@ export function QuantitySheet({
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
                   icon={consumeIcon(lot)}
-                  label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
+                  label={t(isDrink(lot) ? "actions.drunk" : "actions.eaten")}
                   onClick={() => save("eaten")}
                 />
                 <ActionButton

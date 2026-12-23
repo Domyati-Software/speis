@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { getAnalyticsSessionId } from "../analytics/posthog";
 import type { paths } from "../api/schema";
 import type { Language } from "../ui/model";
 import type { Command, SpeisData } from "./speis";
@@ -45,6 +46,10 @@ export function createApiData(
       onRequest({ request }) {
         if (!session.active()) throw new ApiError(401, null);
         request.headers.set("X-Speis-User", session.userId);
+        const analyticsSessionId = getAnalyticsSessionId(session.userId);
+        if (analyticsSessionId) {
+          request.headers.set("X-POSTHOG-SESSION-ID", analyticsSessionId);
+        }
       },
       onResponse({ response }) {
         if (!session.active()) throw new ApiError(401, null);
@@ -58,6 +63,12 @@ export function createApiData(
       const { data, response } = await api.GET("/api/me");
       if (response.status === 401) return null;
       if (!data) throw new ApiError(response.status, null);
+      return data;
+    },
+    async analyticsConfig() {
+      const { data, error, response } = await api.GET("/api/analytics/config");
+      if (response.status === 401) return null;
+      if (!response.ok || !data) throw new ApiError(response.status, detailOf(error));
       return data;
     },
     household: (id) => ok(api.GET("/api/households/{household_id}", household(id))),
@@ -95,7 +106,7 @@ export function createApiData(
     readReceipt: (id, pdf) =>
       ok(
         api.POST("/api/households/{household_id}/receipts", {
-          ...household(id),
+          params: { path: { household_id: id }, query: { save: true } },
           body: { file: "receipt.pdf" },
           bodySerializer: () => upload([pdf], "receipt.pdf"),
         }),
@@ -103,7 +114,7 @@ export function createApiData(
     readReceiptPhoto: (id, images) =>
       ok(
         api.POST("/api/households/{household_id}/receipts/photo", {
-          ...household(id),
+          params: { path: { household_id: id }, query: { save: true } },
           body: { file: ["receipt.jpg"] },
           bodySerializer: () => upload(images, "receipt.jpg"),
         }),
@@ -180,21 +191,6 @@ export function createApiData(
     },
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
-    parkReceipt: (id, receipt) =>
-      ok(
-        api.POST("/api/households/{household_id}/receipts/waiting", {
-          ...household(id),
-          body: receipt,
-        }),
-      ),
-    parkReceiptPhoto: (id, images) =>
-      ok(
-        api.POST("/api/households/{household_id}/receipts/waiting/photo", {
-          ...household(id),
-          body: { file: ["receipt.jpg"] },
-          bodySerializer: () => upload(images, "receipt.jpg"),
-        }),
-      ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {

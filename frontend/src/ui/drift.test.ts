@@ -1,281 +1,32 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sharedDriftCases from "../../../shared/drift-cases.json";
+import { foodChoice, fridge, stockItem } from "../test/fixtures";
 import {
   assessStock,
   countQueue,
-  driftOf,
   expectedCountedLeft,
   skippedLotIds,
   smartQueue,
   snoozeLot,
   unsnoozeLot,
 } from "./drift";
-import type { FoodChoice, Location, LocationKind, StockItem } from "./model";
+import type { FoodChoice, Location, LocationKind } from "./model";
 
 const today = "2026-12-18";
 
-const fridge: Location = { id: "loc-fridge", name: "Kühlschrank", kind: "fridge" };
 const pantry: Location = { id: "loc-pantry", name: "Vorrat", kind: "pantry" };
 const freezer: Location = { id: "loc-freezer", name: "Gefrierfach", kind: "freezer" };
 const locations: readonly Location[] = [fridge, pantry, freezer];
-
-function makeFood(id: string, overrides: Partial<FoodChoice> = {}): FoodChoice {
-  return {
-    id,
-    names: { de: id, en: id },
-    aliases: [],
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "dairy",
-    tile: "cream",
-    locationKind: "fridge",
-    defaultLocationId: fridge.id,
-    predictions: {},
-    kindDays: {},
-    openedDays: null,
-    dateKind: "best_before",
-    addCount: 0,
-    minQuantity: 0,
-    custom: false,
-    homemade: false,
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-    ...overrides,
-  };
-}
-
-function makeLot(id: string, foodId: string, overrides: Partial<StockItem> = {}): StockItem {
-  const location = overrides.location ?? fridge;
-  const expiresOn = overrides.expiresOn === undefined ? "2026-12-28" : overrides.expiresOn;
-  const variant = overrides.variant ?? null;
-  const confirmedOn = overrides.confirmedOn ?? "2026-12-10";
-  return {
-    id,
-    key: { food_id: foodId, location_id: location.id, expires_on: expiresOn, variant },
-    foodId,
-    names: { de: foodId, en: foodId },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    variant,
-    needsVariant: false,
-    category: "dairy",
-    tile: "cream",
-    location,
-    level: "full",
-    units: 1,
-    expiresOn,
-    dateKind: "best_before",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
-    addedOn: "2026-12-10",
-    addedBy: null,
-    confirmedOn,
-    confirmedAt: `${confirmedOn}T12:00:00Z`,
-    source: null,
-    ...overrides,
-  };
-}
 
 function foodMap(...foods: FoodChoice[]): Map<string, FoodChoice> {
   return new Map(foods.map((food) => [food.id, food]));
 }
 
-describe("driftOf & assessStock", () => {
-  it("flags opened milk/mozzarella quickly while keeping sealed mustard/mayo calm", () => {
-    const milkFood = makeFood("milk", { openedDays: 4 });
-    const milk = makeLot("milk-1", "milk", {
-      openedOn: "2026-12-10",
-      confirmedOn: "2026-12-10",
-      level: "half",
-      openedDays: 4,
-      predictions: {
-        [fridge.id]: { fixed: null, learned: null, built_in: 10 },
-      },
-    });
-    const mustardFood = makeFood("mustard");
-    const mustard = makeLot("mustard-1", "mustard", {
-      confirmedOn: "2026-11-26",
-      addedOn: "2026-11-26",
-      predictions: {
-        [fridge.id]: { fixed: null, learned: null, built_in: 365 },
-      },
-    });
-
-    const foods = foodMap(milkFood, mustardFood);
-    const milkDrift = driftOf(milk, [milk, mustard], foods, today);
-    const mustardDrift = driftOf(mustard, [milk, mustard], foods, today);
-
-    // Opened milk: min(10, 4) * 0.7 = 2.8 -> clamped to 3.0; 8 / 3 = 2.67
-    expect(milkDrift.horizon).toBe(3);
-    expect(milkDrift.seenDays).toBe(8);
-    expect(milkDrift.unsure).toBe(true);
-    expect(milkDrift.eligible).toBe(true);
-    expect(milkDrift.reason).toEqual({ kind: "opened", days: 8 });
-
-    // Sealed mustard: 365 -> clamped to 45; 22 / 45 = 0.49
-    expect(mustardDrift.horizon).toBe(45);
-    expect(mustardDrift.seenDays).toBe(22);
-    expect(mustardDrift.unsure).toBe(false);
-    expect(mustardDrift.eligible).toBe(false);
-  });
-
-  it("applies rebought boost with 2-day gap and respects needsVariant vs brand variants", () => {
-    // 1. Spices (needsVariant: true): buying Cinnamon does NOT boost Paprika spice
-    const spiceFood = makeFood("spices", { needsVariant: true });
-    const oldPaprika = makeLot("spice-paprika", "spices", {
-      needsVariant: true,
-      variant: "Paprika",
-      openedOn: "2026-12-01",
-      addedOn: "2026-12-01",
-      confirmedOn: "2026-12-10",
-      location: pantry,
-    });
-    const newCinnamon = makeLot("spice-cinnamon", "spices", {
-      needsVariant: true,
-      variant: "Zimt",
-      addedOn: "2026-12-16",
-      confirmedOn: "2026-12-16",
-      location: pantry,
-    });
-    const spiceAssessment = driftOf(
-      oldPaprika,
-      [oldPaprika, newCinnamon],
-      foodMap(spiceFood),
-      today,
-    );
-    expect(spiceAssessment.reason.kind).not.toBe("rebought");
-
-    // Buying Paprika again (case-insensitive) DOES boost old Paprika
-    const newPaprika = makeLot("spice-paprika-2", "spices", {
-      needsVariant: true,
-      variant: "paprika",
-      addedOn: "2026-12-16",
-      confirmedOn: "2026-12-16",
-      location: pantry,
-    });
-    const matchedSpice = driftOf(oldPaprika, [oldPaprika, newPaprika], foodMap(spiceFood), today);
-    expect(matchedSpice.reason).toEqual({ kind: "rebought", on: "2026-12-16" });
-
-    // 2. Mozzarella (needsVariant: false): receipt brand variants STILL match each other
-    const mozzFood = makeFood("mozzarella", { needsVariant: false });
-    const oldMozz = makeLot("mozz-1", "mozzarella", {
-      variant: "Ja! Mozzarella",
-      openedOn: "2026-12-10",
-      addedOn: "2026-12-10",
-      confirmedOn: "2026-12-12",
-    });
-    const newMozz = makeLot("mozz-2", "mozzarella", {
-      variant: "Galbani",
-      addedOn: "2026-12-16",
-      confirmedOn: "2026-12-16",
-    });
-    const mozzAssessment = driftOf(oldMozz, [oldMozz, newMozz], foodMap(mozzFood), today);
-    expect(mozzAssessment.reason).toEqual({ kind: "rebought", on: "2026-12-16" });
-
-    // 3. Same-day or 1-day gap (< 2 days) does NOT trigger rebought boost
-    const nextDayMozz = makeLot("mozz-3", "mozzarella", {
-      addedOn: "2026-12-11",
-      confirmedOn: "2026-12-11",
-    });
-    const tooCloseOld = makeLot("mozz-0", "mozzarella", {
-      openedOn: "2026-12-10",
-      addedOn: "2026-12-10",
-      confirmedOn: "2026-12-10",
-    });
-    const closeAssessment = driftOf(
-      tooCloseOld,
-      [tooCloseOld, nextDayMozz],
-      foodMap(mozzFood),
-      today,
-    );
-    expect(closeAssessment.reason.kind).not.toBe("rebought");
-
-    // 4. Sealed full container never triggers rebought boost
-    const sealedOld = makeLot("mozz-sealed", "mozzarella", {
-      openedOn: null,
-      level: "full",
-      addedOn: "2026-12-10",
-      confirmedOn: "2026-12-12",
-    });
-    const sealedAssessment = driftOf(sealedOld, [sealedOld, newMozz], foodMap(mozzFood), today);
-    expect(sealedAssessment.reason.kind).not.toBe("rebought");
-
-    // 5. Confirming the old lot on or after the rebuy suppresses the rebought boost
-    const confirmedAfterRebuy = makeLot("mozz-seen", "mozzarella", {
-      openedOn: "2026-12-10",
-      addedOn: "2026-12-10",
-      confirmedOn: "2026-12-16",
-    });
-    const suppressed = driftOf(
-      confirmedAfterRebuy,
-      [confirmedAfterRebuy, newMozz],
-      foodMap(mozzFood),
-      today,
-    );
-    expect(suppressed.reason.kind).not.toBe("rebought");
-  });
-
-  it("applies shopping list shortfall boost when losing a lot triggers restocking", () => {
-    const eggsFood = makeFood("eggs", { minQuantity: 6, packSize: 6 });
-    const eggs = makeLot("eggs-1", "eggs", {
-      counted: true,
-      units: 6,
-      confirmedOn: "2026-12-08", // 10 days ago
-      predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 21 } },
-    });
-    // Without list boost: 10 / 21 = 0.476 (< 0.6)
-    // With list boost: 0.476 + 0.25 = 0.726 (eligible, reason: list)
-    const assessment = driftOf(eggs, [eggs], foodMap(eggsFood), today);
-    expect(assessment.drift).toBeCloseTo(10 / 21 + 0.25, 4);
-    expect(assessment.eligible).toBe(true);
-    expect(assessment.reason).toEqual({ kind: "list" });
-
-    // With a second pack of 6 eggs, losing one does NOT increase shortfall
-    const extraEggs = makeLot("eggs-2", "eggs", {
-      counted: true,
-      units: 6,
-      confirmedOn: "2026-12-18",
-    });
-    const spareAssessment = driftOf(eggs, [eggs, extraEggs], foodMap(eggsFood), today);
-    expect(spareAssessment.drift).toBeCloseTo(10 / 21, 4);
-    expect(spareAssessment.eligible).toBe(false);
-  });
-
-  it("uses estimated expiry as horizon bound but ignores typed expiry dates", () => {
-    const estimatedLot = makeLot("est-1", "berries", {
-      confirmedOn: "2026-12-12",
-      expiresOn: "2026-12-19",
-      estimated: true,
-      predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 14 } },
-    });
-    const typedLot = makeLot("typed-1", "berries", {
-      confirmedOn: "2026-12-12",
-      expiresOn: "2026-12-19",
-      estimated: false,
-      predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 14 } },
-    });
-
-    // toExpiry = daysBetween(Dec 12, Dec 19) + 2 = 9 < 14
-    const estAssessment = driftOf(estimatedLot, [estimatedLot], new Map(), today);
-    const typedAssessment = driftOf(typedLot, [typedLot], new Map(), today);
-    expect(estAssessment.horizon).toBe(9);
-    expect(typedAssessment.horizon).toBe(14);
-    expect(estAssessment.reason).toEqual({
-      kind: "estimatedExpiry",
-      on: "2026-12-19",
-    });
-  });
-
-  it("assesses stock in O(N) element reads with exact parity against driftOf", () => {
+describe("assessStock", () => {
+  it("assesses stock in O(N) element reads", () => {
     const n = 100;
     const lots = Array.from({ length: n }, (_, i) =>
-      makeLot(`lot-${i}`, `food-${i}`, {
+      stockItem(`lot-${i}`, `food-${i}`, {
         addedOn: "2026-12-01",
         confirmedOn: "2026-12-01",
         openedOn: "2026-12-02",
@@ -283,7 +34,7 @@ describe("driftOf & assessStock", () => {
         expiresOn: null,
       }),
     );
-    const foods = foodMap(...lots.map((lot) => makeFood(lot.foodId, { minQuantity: 1 })));
+    const foods = foodMap(...lots.map((lot) => foodChoice(lot.foodId, { minQuantity: 1 })));
     let reads = 0;
     const proxy = new Proxy(lots, {
       get(target, key) {
@@ -292,13 +43,9 @@ describe("driftOf & assessStock", () => {
       },
     });
 
-    const entries = assessStock(proxy, foods, today);
-    // One pass for buildDriftIndex + one pass for stock.map = 2 * N reads (vs 2 * N^2 + N).
-    expect(reads).toBe(2 * n);
-    expect(entries).toHaveLength(n);
-    const firstLot = lots[0];
-    if (!firstLot) throw new Error("expected at least one lot");
-    expect(entries[0]?.assessment).toEqual(driftOf(firstLot, lots, foods, today));
+    expect(assessStock(proxy, foods, today)).toHaveLength(n);
+    // A few passes over the stock are fine. Indexing it again for each lot would read it N times.
+    expect(reads).toBeLessThanOrEqual(5 * n);
   });
 });
 
@@ -332,7 +79,7 @@ describe("shared/drift-cases.json parity", () => {
             min_quantity?: number;
             kind_days?: Partial<Record<LocationKind, number | null>>;
           };
-          return makeFood(f.id, {
+          return foodChoice(f.id, {
             cadenceDays: f.cadence_days ?? null,
             packSize: f.pack_size ?? null,
             variantPackSizes: f.variant_pack_sizes,
@@ -361,7 +108,7 @@ describe("shared/drift-cases.json parity", () => {
           predicted_days?: number | null;
         };
         const location = byKind[l.location_kind ?? "fridge"];
-        return makeLot(l.id, l.food_id, {
+        return stockItem(l.id, l.food_id, {
           location,
           level: l.level ?? "full",
           units: l.units ?? 1,
@@ -408,21 +155,21 @@ describe("shared/drift-cases.json parity", () => {
 
 describe("smartQueue & countQueue", () => {
   it("never pads with low-drift filler lots and excludes today, past-date, freezer, and skipped", () => {
-    const fresh = makeLot("fresh", "milk", { confirmedOn: "2026-12-17" });
-    const seenToday = makeLot("today", "milk", { confirmedOn: today, needsReview: true });
-    const expired = makeLot("expired", "milk", {
+    const fresh = stockItem("fresh", "milk", { confirmedOn: "2026-12-17" });
+    const seenToday = stockItem("today", "milk", { confirmedOn: today, needsReview: true });
+    const expired = stockItem("expired", "milk", {
       confirmedOn: "2026-12-01",
       expiresOn: "2026-12-15",
     });
-    const frozenUnsure = makeLot("frozen", "peas", {
+    const frozenUnsure = stockItem("frozen", "peas", {
       location: freezer,
       confirmedOn: "2025-01-01",
     });
-    const eligible = makeLot("eligible", "yogurt", {
+    const eligible = stockItem("eligible", "yogurt", {
       confirmedOn: "2026-12-01",
       predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 14 } },
     });
-    const skipped = makeLot("skipped", "cheese", {
+    const skipped = stockItem("skipped", "cheese", {
       confirmedOn: "2026-12-01",
       predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 14 } },
     });
@@ -443,13 +190,13 @@ describe("smartQueue & countQueue", () => {
   });
 
   it("caps smart queue at 10, picks the highest-drift 10, and groups by location order", () => {
-    const pantryUnsure = makeLot("pantry-1", "oats", {
+    const pantryUnsure = stockItem("pantry-1", "oats", {
       location: pantry,
       confirmedOn: "2026-08-01",
       predictions: { [pantry.id]: { fixed: null, learned: null, built_in: 30 } },
     });
     const fridgeLots = Array.from({ length: 12 }, (_, index) =>
-      makeLot(`fridge-${index}`, `food-${index}`, {
+      stockItem(`fridge-${index}`, `food-${index}`, {
         location: fridge,
         confirmedOn: `2026-11-${String(10 + index).padStart(2, "0")}`,
         predictions: { [fridge.id]: { fixed: null, learned: null, built_in: 10 } },

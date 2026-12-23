@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "d44b7a817c52"
-down_revision = "c7e3a9d1f428"
+down_revision = "d2f8b6a4c913"
 
 
 def upgrade() -> None:

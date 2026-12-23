@@ -86,7 +86,7 @@ function CheckOne() {
           type="button"
           aria-label={t("common.back")}
           onClick={home}
-          className="pressable flex size-11 items-center justify-center rounded-full bg-track text-ink-3"
+          className="pressable nav-button"
         >
           <Icon name="close" size={22} />
         </button>
@@ -97,7 +97,7 @@ function CheckOne() {
           to="/h/$householdId"
           params={{ householdId }}
           replace
-          className="pressable mt-auto flex min-h-14 items-center justify-center rounded-[18px] bg-brand text-[17px] font-extrabold text-white no-underline"
+          className="pressable action-primary mt-auto"
         >
           {t("flows.check.back")}
         </Link>
@@ -138,7 +138,7 @@ function Ask({
   const { t } = useTranslation();
   const looks = {
     still: { label: "check.still", icon: "check", className: "bg-brand text-white" },
-    less: { label: "check.less", icon: "down", className: "bg-[#fcebcc] text-[#6b4100]" },
+    less: { label: "check.less", icon: "down", className: "bg-amber-soft text-amber-ink" },
     gone: {
       label: "firstCheck.goneAnswer",
       icon: "close",
@@ -148,7 +148,7 @@ function Ask({
   const answers = answersFor(item).map((answer) => ({ answer, ...looks[answer] }));
   return (
     <>
-      <article className="flex flex-col items-center gap-3 rounded-[28px] bg-card p-6 text-center shadow-[0_8px_24px_rgba(30,38,33,.10)]">
+      <article className="flex flex-col items-center gap-3 rounded-[28px] border border-line bg-panel p-6 text-center">
         <Tile
           short={item.short}
           icon={item.icon}
@@ -158,7 +158,7 @@ function Ask({
           homemade={item.homemade}
           count={showsTimes(item) ? item.units : undefined}
         />
-        <h1 className="m-0 text-[26px] font-extrabold">{t("firstCheck.title", { name })}</h1>
+        <h1 className="detail-title">{t("firstCheck.title", { name })}</h1>
         <p className="m-0 text-[15px] font-semibold text-ink-2">{t("firstCheck.hint")}</p>
         <span className="inline-flex items-center gap-2 text-sm font-bold text-ink-3">
           {item.counted ? countLabel(t, item) : <LevelBars level={item.level} large />}

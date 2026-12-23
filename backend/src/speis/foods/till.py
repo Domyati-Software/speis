@@ -164,6 +164,15 @@ _STORE_EXPANSIONS = {
         r"\bbechergl\b": "Kuchenglasur",
         r"\bvani[l1]{2}[. ]+zucker\b": "Vanillezucker",
         r"\bkatz[ae]nmilch\b": "Katzenmilch",
+        # Herzstücke pet food, which the till cuts anywhere after the line's first letter:
+        # Feines Ragout is cat food and the Knusperkissen a cat snack. No Herzstücke food for
+        # people starts the same.
+        r"^herz[., ]+feines[. ]+r\w*\.?": "Katzenfutter Feines Ragout",
+        # Gut & Günstig's Salatkräuter are dried herbs in a jar, not a dressing mix.
+        r"^g&g[. ]+salatkr(?:ä|ae)u\w*\.?": "Salatkräuter Gewürzmischung",
+        r"^herz[., ]+(?:katzen[. ]+snack[. ]+)?knusperkissen\b": "Katzensnack Knusperkissen",
+        # Hitchcock's plain juice is lemon or lime, one food. Its ginger juice says so.
+        r"^hitch(?:cock)?[. ]+saft\b": "Hitchcock Zitronensaft",
         r"^gutf[. ]+(?=roast[. ]+(?:chicken|turkey)\b|h(?:ä|ae)hn[. ]+brust\b)": "Gutfried ",
         r"^kerryg[. ]+burg(?:er)?[. ]+ched\b": "Kerrygold Burger Cheddar",
         r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+pudd?\b": "Ehrmann High Protein Pudding",
@@ -188,6 +197,8 @@ _STORE_EXPANSIONS = {
         # also turn `FI` into `T` (`HA-BRUSTTLET`).
         r"\bha[. -]+brust[a-zäöü-]*\b": "Hähnchenbrustfilet",
         r"\bpasta[. ]+chick(?:en)?[. ]+sal(?:sa)?\b": "Fertiggericht",
+        # `SCHOK KIRSCH` is a chocolate, not the fruit; `SCHOK JOGHURT` is no chocolate.
+        r"^schok[. ]+(?=traub|kirsch|erdb|himb|orang|(?:hasel)?nu(?:ss|ß)|mandel)": "Schokolade ",
     },
 }
 
@@ -242,6 +253,8 @@ _TILL_WORDS = {
     "stufu": "Studentenfutter",
     "tafelschoko": "Tafelschokolade",
     "toert": "Törtchen",
+    # EDEKA shortens Tomatenkonzentrat: `ZQX BIO TOMTENK.`
+    "tomtenk": "Tomatenkonzentrat",
     "traub": "Trauben",
     "wildlach": "Wildlachs",
     "wurstsp": "Wurstspezialität",
@@ -317,7 +330,7 @@ def expand_till_name(name: str, store: str) -> str:
 _GENERIC_PREFIX = re.compile(r"^(?:JA!?|WS|F&G)[ .-]+", re.IGNORECASE)
 _STORE_PREFIXES = {
     "kaufland": re.compile(r"^(?:KLC|KBIO|KFAV|KGOLD|KPUR)[ .-]+", re.IGNORECASE),
-    "edeka": re.compile(r"^HERZ[. ]+", re.IGNORECASE),
+    "edeka": re.compile(r"^HERZ[., ]+", re.IGNORECASE),
 }
 
 

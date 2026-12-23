@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useHousehold, useHouseholdAdmin, useMe, useSignOut } from "../../../../data/queries";
 import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
-import { GROUPS, type Group, SECTIONS } from "../../../../household/sections";
+import { type Group, SECTIONS } from "../../../../household/sections";
 import { ThisMonth } from "../../../../household/ThisMonth";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
@@ -29,7 +29,7 @@ function HouseholdSettings() {
   };
 
   return (
-    <div className="tab-page @container mx-auto max-w-2xl">
+    <div className="tab-page @container mx-auto w-full max-w-4xl">
       <div className="flex items-center gap-2.5 @max-xs:flex-wrap @max-xs:justify-between @max-xs:gap-x-1 @max-xs:[&_h1]:order-last @max-xs:[&_h1]:w-full @max-xs:[&_form]:basis-full @max-xs:[&_form>div]:flex-col">
         <BackHome householdId={householdId} />
         {household ? (
@@ -40,12 +40,16 @@ function HouseholdSettings() {
       </div>
 
       {household ? (
-        <>
-          <ThisMonth household={household} />
-          {GROUPS.map((group) => (
-            <HubGroup key={group} group={group} household={household} />
-          ))}
-        </>
+        <div className="grid gap-4 md:grid-cols-2 md:items-start md:gap-6">
+          <div className="flex min-w-0 flex-col gap-4">
+            <ThisMonth household={household} />
+            <HubGroup group="household" household={household} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <HubGroup group="device" household={household} />
+            <HubGroup group="account" household={household} />
+          </div>
+        </div>
       ) : (
         <SkeletonList />
       )}
@@ -53,7 +57,7 @@ function HouseholdSettings() {
       <button
         type="button"
         onClick={() => void signOut()}
-        className="pressable flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-ink"
+        className="pressable flex min-h-12 items-center justify-center gap-2 surface-group md:self-end md:px-8 text-base font-extrabold text-ink"
       >
         <Icon name="logout" />
         {t("household.signOut")}
@@ -70,7 +74,7 @@ function HubGroup({ group, household }: { group: Group; household: Household }) 
       <SectionTitle>
         <span id={heading}>{t(`household.hub.${group}`)}</span>
       </SectionTitle>
-      <div className="divide-y divide-divider overflow-hidden rounded-2xl bg-card">
+      <div className="divide-y divide-divider overflow-hidden rounded-3xl border border-line bg-card">
         {SECTIONS.filter((entry) => entry.group === group).map((entry) => (
           <entry.Row key={entry.id} household={household} />
         ))}

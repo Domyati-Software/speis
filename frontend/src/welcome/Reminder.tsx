@@ -58,7 +58,7 @@ export function Reminder({
               type="button"
               disabled={busy}
               onClick={() => void allow()}
-              className="pressable flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-[18px] bg-brand px-5 text-lg font-extrabold text-white disabled:opacity-50"
+              className="pressable action-primary w-full"
             >
               <Icon name="bell" size={22} />
               {t("flows.welcome.notify.allow")}

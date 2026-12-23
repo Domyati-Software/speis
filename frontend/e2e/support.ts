@@ -137,10 +137,12 @@ export function textPdf(...lines: string[]): Buffer {
   return Buffer.from(pdf, "latin1");
 }
 
-/** Signs in a new person and opens the page that adds what they bought. */
-export async function openAdd(page: Page) {
-  await signIn(page);
+/** Signs in a new person and opens the page that adds what they bought; returns their household
+ * id. */
+export async function openAdd(page: Page): Promise<string> {
+  const householdId = await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  return householdId;
 }
 
 /** New households see setup progress at home. Inventory shows every unpacked item. */
@@ -166,21 +168,27 @@ export async function openGallery(page: Page, ...buffers: Buffer[]) {
     );
 }
 
-/** Signs in, picks a receipt photo from the gallery and waits for the corner check, saving a
- * screenshot to `shot` once its corners have settled. Returns the scanner. */
+/** Saves a screenshot of the settled page as `name` in the folder E2E_SHOTS, if that is set. */
+export async function settledShot(page: Page, name: string, options?: { fullPage: boolean }) {
+  if (!process.env.E2E_SHOTS) return;
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png`, ...options });
+}
+
+/** Signs in, picks a receipt photo from the gallery and waits for the corner check, which can be
+ * saved as the screenshot `shot`. Returns the scanner. */
 export async function openCornerCheck(page: Page, photo: Buffer, shot: string) {
   await openAdd(page);
   await openGallery(page, photo);
   const scanner = page.getByRole("dialog", { name: "Kassenbon fotografieren" });
   await expect(scanner.getByRole("heading", { name: "Ecken prüfen" })).toBeVisible();
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: shot });
+  await settledShot(page, shot);
   return scanner;
 }
 
 /** Presses "Bon lesen" with the corners as found, and returns the photo route's answer. */
 export async function readWithCorners(page: Page, scanner: Locator) {
-  const answer = page.waitForResponse("**/receipts/photo", { timeout: 60_000 });
+  const answer = page.waitForResponse("**/receipts/photo?*", { timeout: 60_000 });
   await scanner.getByRole("button", { name: "Bon lesen" }).click();
   return answer;
 }

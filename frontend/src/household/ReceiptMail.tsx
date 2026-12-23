@@ -149,7 +149,7 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
         </ul>
       )}
       <form onSubmit={(event) => void submit(event)} className="flex gap-2">
-        <label className="flex h-11 min-w-0 flex-1 items-center rounded-xl border border-line bg-canvas px-3 focus-within:border-brand">
+        <label className="field flex-1 bg-canvas field-compact">
           <span className="sr-only">{t("household.receiptMail.mailboxes.label")}</span>
           <input
             type="email"
@@ -159,7 +159,6 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
             autoComplete="email"
             enterKeyHint="done"
             maxLength={254}
-            className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-ink outline-none placeholder:text-ink-2"
           />
         </label>
         <button type="submit" disabled={!address.trim() || add.isPending} className={SMALL_BUTTON}>
@@ -252,7 +251,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="overflow-hidden rounded-3xl border border-line bg-card">
         <div className="flex flex-col gap-2.5 px-3.5 py-3">
           <span>
             <span className="block text-[13px] font-bold text-ink-2">

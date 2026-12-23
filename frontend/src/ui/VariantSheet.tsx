@@ -76,9 +76,7 @@ export function VariantForm({
         }}
       >
         <div>
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight [overflow-wrap:anywhere]">
-            {title}
-          </h2>
+          <h2 className="sheet-title">{title}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2 [overflow-wrap:anywhere]">
             {t("variant.now", { variant: variantLabel(food, current) })}
           </p>

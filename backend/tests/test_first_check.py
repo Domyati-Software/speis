@@ -198,12 +198,6 @@ async def stocked(home: Home, *lots: dict[str, Any]) -> Home:
     return home
 
 
-async def first_check(home: Home) -> dict[str, Any]:
-    response = await home.client.get(f"/api/households/{home.id}/first-check")
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
 async def book(home: Home, chosen: dict[str, Any], day: int = 3, clock: str = "08:00") -> Any:
     booking = {"lot": chosen, "day": iso(today() + timedelta(days=day)), "time": clock}
     return await home.client.put(f"/api/households/{home.id}/first-check", json=booking)
@@ -230,7 +224,7 @@ async def test_a_new_household_is_offered_its_soonest_fridge_lot_at_its_reminder
     frozen = lot(anna, str(built_in_food_id("broccoli")), location=anna.freezer, days=9)
     await stocked(anna, bread, skyr, frozen)
 
-    offer = await first_check(anna)
+    offer = await anna.get_json("first-check")
 
     assert offer == {
         "status": "offered",
@@ -250,25 +244,25 @@ async def test_households_from_before_the_check_shipped_are_never_offered_it(
 ) -> None:
     skyr = lot(anna)
     await stocked(anna, skyr)
-    assert (await first_check(anna))["status"] == "offered"
+    assert (await anna.get_json("first-check"))["status"] == "offered"
     # As the migration leaves every household that existed before it.
     await sql(settings, "update households set offers_first_check = false")
 
-    assert (await first_check(anna))["status"] == "none"
+    assert (await anna.get_json("first-check"))["status"] == "none"
     assert (await book(anna, skyr)).json()["detail"] == "first_check_unavailable"
 
     # A brand-new account that joins it as its main household gets no check there either.
     ben = await join(anna, await make_user("Ben"))
     await ben.client.put("/api/me", json={"main_household_id": anna.id})
     await signed_up(ben)
-    assert (await first_check(ben))["status"] == "none"
+    assert (await ben.get_json("first-check"))["status"] == "none"
     assert (await book(ben, skyr)).json()["detail"] == "first_check_unavailable"
 
 
 async def test_nothing_is_offered_without_a_dated_lot_outside_the_freezer(anna: Home) -> None:
     await stocked(anna, lot(anna, location=anna.freezer))
 
-    assert (await first_check(anna))["status"] == "none"
+    assert (await anna.get_json("first-check"))["status"] == "none"
 
 
 async def test_a_booking_must_name_an_offered_lot_day_and_time(
@@ -308,7 +302,7 @@ async def test_the_first_member_to_book_gets_the_check(anna: Home, make_user: Ma
     await booked(anna, skyr, day=4, clock="08:00")
 
     # While the offer is open, the booking keeps its choices to change to.
-    assert await first_check(anna) == {
+    assert await anna.get_json("first-check") == {
         "status": "booked",
         "options": {
             "lots": [skyr],
@@ -319,7 +313,7 @@ async def test_the_first_member_to_book_gets_the_check(anna: Home, make_user: Ma
         "booked_by": None,
         "stale": False,
     }
-    taken = await first_check(ben)
+    taken = await ben.get_json("first-check")
     assert (taken["status"], taken["booked_by"], taken["booking"]["lot"]) == ("taken", "Anna", skyr)
     assert taken["options"] is None
     refused = await book(ben, skyr)
@@ -327,9 +321,9 @@ async def test_the_first_member_to_book_gets_the_check(anna: Home, make_user: Ma
 
     cancelled = await anna.client.delete(f"/api/households/{anna.id}/first-check")
     assert cancelled.json()["status"] == "none"
-    assert (await first_check(ben))["status"] == "offered"
+    assert (await ben.get_json("first-check"))["status"] == "offered"
     await booked(ben, skyr)
-    assert (await first_check(anna))["status"] == "taken"
+    assert (await anna.get_json("first-check"))["status"] == "taken"
 
 
 async def test_a_member_changes_their_booking_and_books_again_after_cancelling(
@@ -340,11 +334,11 @@ async def test_a_member_changes_their_booking_and_books_again_after_cancelling(
     await booked(anna, skyr)
 
     await booked(anna, bread, day=6)
-    booking = (await first_check(anna))["booking"]
+    booking = (await anna.get_json("first-check"))["booking"]
     assert (booking["lot"], booking["day"]) == (bread, iso(today() + timedelta(days=6)))
 
     await anna.client.delete(f"/api/households/{anna.id}/first-check")
-    assert (await first_check(anna))["status"] == "none"
+    assert (await anna.get_json("first-check"))["status"] == "none"
     await booked(anna, skyr)
 
 
@@ -359,7 +353,7 @@ async def test_a_person_gets_the_check_once_per_household_ever(
 
     over = await book(anna, skyr, day=4)
     assert (over.status_code, over.json()["detail"]) == (409, "first_check_over")
-    assert (await first_check(anna))["status"] == "none"
+    assert (await anna.get_json("first-check"))["status"] == "none"
     with pytest.raises(IntegrityError):
         await sql(
             settings,
@@ -380,7 +374,7 @@ async def test_muting_expiry_reminders_or_fridge_checks_cancels_the_check(
     muted = await anna.client.patch(f"/api/households/{anna.id}/membership", json={switch: False})
 
     assert muted.status_code == 200
-    assert (await first_check(anna))["status"] == "none"
+    assert (await anna.get_json("first-check"))["status"] == "none"
     assert await sql(settings, "select state from nudges") == [("cancelled",)]
 
 
@@ -596,7 +590,7 @@ async def test_a_booking_needs_a_phone_that_gets_its_push(
     olga = await Home.of(await make_user("Olga"))
     skyr = lot(olga)
     await stocked(olga, skyr)
-    assert (await first_check(olga))["status"] == "offered"
+    assert (await olga.get_json("first-check"))["status"] == "offered"
 
     refused = await book(olga, skyr)
 
@@ -783,7 +777,7 @@ async def test_a_booking_whose_time_left_the_reminder_times_asks_for_a_new_one(
     await booked(anna, skyr)
 
     await anna.client.put("/api/me", json={"digest_times": ["12:00"]})
-    moved = await first_check(anna)
+    moved = await anna.get_json("first-check")
     assert (
         moved["status"],
         moved["booking"]["time"],
@@ -800,7 +794,7 @@ async def test_a_booking_whose_time_left_the_reminder_times_asks_for_a_new_one(
     assert other_day.json()["detail"] == "first_check_unavailable"
 
     await booked(anna, skyr, clock="12:00")
-    assert (await first_check(anna))["stale"] is False
+    assert (await anna.get_json("first-check"))["stale"] is False
 
 
 async def test_a_retried_command_hears_that_it_put_its_food_on_the_list(anna: Home) -> None:

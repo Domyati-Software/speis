@@ -229,9 +229,7 @@ export function LinkSheet({
           <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
             {[kind, whereFrom(link)].filter(Boolean).join(" · ")}
           </span>
-          <h2 className="m-0 mt-0.5 text-[21px] font-extrabold leading-tight [overflow-wrap:anywhere]">
-            {what}
-          </h2>
+          <h2 className="sheet-title mt-0.5">{what}</h2>
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
           <LinkTile link={link} />

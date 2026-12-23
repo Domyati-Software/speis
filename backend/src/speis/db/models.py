@@ -724,8 +724,9 @@ class FailedReceiptMail(Base):
 
 
 class WaitingReceipt(Base):
-    """A receipt that arrived by email or was parked from a scan or upload and waits for someone
-    to review it. Only the lines read from it, never the mail, PDF, or photo."""
+    """A receipt that arrived by email or the shortcut, or was read in the app, and waits until
+    someone adds it or throws it away. Only the lines read from it and two fingerprints, never
+    the mail, PDF, or photo."""
 
     __tablename__ = "waiting_receipts"
 
@@ -739,6 +740,9 @@ class WaitingReceipt(Base):
     missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     capture_id: Mapped[UUID | None] = mapped_column(default=None)
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # SHA-256 of the uploaded bytes and of the lines read, to find a repeated upload.
+    upload_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
+    content_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
 
 
 class ForwardingConfirmation(Base):

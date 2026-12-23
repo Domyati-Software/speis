@@ -35,15 +35,8 @@ from tests.stock_helpers import (
 from tests.test_collect import FakeBucket
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def receipt_address(home: Home) -> str:
-    response = await home.client.get(f"/api/households/{home.id}/receipt-address")
-    assert response.status_code == 200
-    return response.json()["address"]
+    return (await home.get_json("receipt-address"))["address"]
 
 
 async def test_a_household_gets_one_receipt_address_on_first_view(
@@ -125,9 +118,7 @@ async def deliver(
 
 
 async def waiting(home: Home) -> list[dict[str, Any]]:
-    response = await home.client.get(f"/api/households/{home.id}/receipts/waiting")
-    assert response.status_code == 200
-    return response.json()
+    return await home.get_json("receipts/waiting")
 
 
 async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestClient) -> None:
@@ -140,7 +131,7 @@ async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestCl
     assert (receipt["store"], receipt["lines"]) == ("rewe", 18)
 
 
-async def test_a_mail_the_database_could_not_keep_is_refused_so_cloudflare_retries(
+async def test_a_mail_the_database_could_not_keep_is_refused_so_the_sender_retries(
     anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch, pushes: FakePush
 ) -> None:
     address = await receipt_address(anna)
@@ -369,13 +360,22 @@ async def test_reviewing_a_waiting_receipt_reads_like_an_upload_now(
 ) -> None:
     await deliver(client, receipt_mail(("eBon.pdf", pdf)), await receipt_address(anna))
     [waiting_receipt] = await waiting(anna)
-    url = f"/api/households/{anna.id}/receipts/waiting/{waiting_receipt['id']}"
+    opened_id = waiting_receipt["id"]
+    url = f"/api/households/{anna.id}/receipts/waiting/{opened_id}"
     await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
 
     opened = await anna.client.get(url)
 
     assert opened.status_code == 200, opened.text
-    assert opened.json() == (await anna.read_receipt(pdf)).json()
+    assert opened.json() == {**(await anna.read_receipt(pdf)).json(), "waiting_id": opened_id}
+    # Uploading the mailed PDF in the app finds the receipt already waiting.
+    uploaded = await anna.client.post(
+        f"/api/households/{anna.id}/receipts",
+        params={"save": "true"},
+        files={"file": ("ebon.pdf", pdf, "application/pdf")},
+    )
+    assert uploaded.json() == opened.json()
+    assert len(await waiting(anna)) == 1
 
 
 async def test_only_verified_member_failures_are_visible(
@@ -412,7 +412,7 @@ async def test_recent_adds_across_members(
     [row] = await waiting(anna)
     url = f"/api/households/{anna.id}/receipts/waiting/{row['id']}"
     direct = (await anna.read_receipt(TWO_ITEMS)).json()
-    assert direct == (await anna.client.get(url)).json()
+    assert {**direct, "waiting_id": row["id"]} == (await anna.client.get(url)).json()
     [add] = direct["recent_adds"]
     assert (add["food_id"], add["units"], add["added_by"]) == (MILK, 2, "Ben")
     await ben.send(command("undo", event_id=recent["id"]))
@@ -450,8 +450,8 @@ async def test_a_thrown_away_receipt_is_gone_for_everyone(
     anna: Home, client: AsyncTestClient
 ) -> None:
     address = await receipt_address(anna)
-    for _ in range(2):
-        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    for pdf in (REWE_EBON, EDEKA_SHORT):
+        await deliver(client, receipt_mail(("eBon.pdf", pdf)), address)
     newest, oldest = await waiting(anna)
     url = f"/api/households/{anna.id}/receipts/waiting/{newest['id']}"
 
@@ -463,12 +463,24 @@ async def test_a_thrown_away_receipt_is_gone_for_everyone(
     assert (await anna.client.get(url)).status_code == 404
 
 
+async def test_the_same_receipt_mailed_twice_waits_and_pushes_once(
+    anna: Home, client: AsyncTestClient, pushes: FakePush
+) -> None:
+    await signed_up(anna)
+    address = await receipt_address(anna)
+    for _ in range(2):
+        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+
+    assert len(await waiting(anna)) == 1
+    assert len(pushes.sent) == 1
+
+
 async def test_a_receipt_nobody_reviewed_in_14_days_goes_away(
     anna: Home, client: AsyncTestClient, settings: Settings
 ) -> None:
     address = await receipt_address(anna)
-    for _ in range(2):
-        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    for pdf in (REWE_EBON, EDEKA_SHORT):
+        await deliver(client, receipt_mail(("eBon.pdf", pdf)), address)
     newest, oldest = await waiting(anna)
     engine = create_async_engine(settings.database_url)
     async with AsyncSession(engine) as db, db.begin():
@@ -598,9 +610,7 @@ def gmail_confirmation(
 
 
 async def forwarding_requests(home: Home) -> list[dict[str, Any]]:
-    response = await home.client.get(f"/api/households/{home.id}/forwarding-confirmations")
-    assert response.status_code == 200
-    return response.json()
+    return await home.get_json("forwarding-confirmations")
 
 
 async def test_gmails_forwarding_confirmation_waits_for_the_household(
@@ -709,9 +719,7 @@ WEB_DE = (
 
 
 async def mailboxes(home: Home) -> list[str]:
-    response = await home.client.get(f"/api/households/{home.id}/receipt-mailboxes")
-    assert response.status_code == 200
-    return response.json()
+    return await home.get_json("receipt-mailboxes")
 
 
 async def add_mailbox(home: Home, address: str) -> Response:

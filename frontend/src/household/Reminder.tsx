@@ -104,7 +104,7 @@ function CheckRow({ householdId }: { householdId: string }) {
   const stock = useStock(householdId).data;
   // Empty while there is no check to show.
   return stock ? (
-    <div className="rounded-2xl bg-card px-3.5 py-1.5 empty:hidden">
+    <div className="rounded-3xl border border-line bg-card px-3.5 py-1.5 empty:hidden">
       <FirstCheck householdId={householdId} stock={stock} place="settings" />
     </div>
   ) : null;
@@ -151,7 +151,7 @@ export function Reminder({ householdId }: { householdId: string }) {
           onChange={(on) => act(() => updateMembership({ notify_check: on }))}
         />
         {(household.notifyExpiry || household.notifyCheck) && (
-          <div className="overflow-hidden rounded-2xl bg-card">
+          <div className="overflow-hidden rounded-3xl border border-line bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
                 <Icon name="bell" />
@@ -178,7 +178,7 @@ export function Reminder({ householdId }: { householdId: string }) {
         />
       </fieldset>
       {push.state && (
-        <div className="overflow-hidden rounded-2xl bg-card">
+        <div className="overflow-hidden rounded-3xl border border-line bg-card">
           <PushRow
             state={push.state}
             busy={busy}
@@ -188,7 +188,7 @@ export function Reminder({ householdId }: { householdId: string }) {
         </div>
       )}
       <CheckRow householdId={householdId} />
-      <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="overflow-hidden rounded-3xl border border-line bg-card">
         {me.remindersPausedUntil ? (
           <div className="flex min-h-14 items-center gap-3 px-3.5">
             <span className="min-w-0 flex-1">

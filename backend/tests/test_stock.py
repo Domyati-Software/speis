@@ -1,31 +1,25 @@
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
 
 from speis.domain import normalize_variant
 from speis.foods.catalog import built_in_food_id
-from tests.conftest import MakeUser, main_household
+from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
     MILK,
-    NOW,
     PUDDING,
     Home,
     command,
     join,
-    receipt_pdf,
+    main_household,
     summary,
 )
 
 EGGS = str(built_in_food_id("eggs"))
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 def by_variant(lots: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -164,6 +158,17 @@ async def _link_receipt_text(home: Home) -> dict[str, Any]:
     return command("link_receipt_text", text="H-MILCH", food_id=MILK)
 
 
+async def _save_recipe(home: Home) -> dict[str, Any]:
+    return command(
+        "save_recipe",
+        recipe_id=str(uuid.uuid4()),
+        name="Pfannkuchen",
+        servings=2,
+        steps="Rühren, braten.",
+        ingredients=[{"food_id": MILK, "amount": "500 ml"}],
+    )
+
+
 async def _undo(home: Home) -> dict[str, Any]:
     await home.send(add := home.add())
     return command("undo", event_id=add["id"])
@@ -191,18 +196,15 @@ SCENARIOS: dict[str, Scenario] = {
     "shopping_check": _shopping_check,
     "shopping_set_quantity": _shopping_set_quantity,
     "shopping_remove": _shopping_remove,
+    "save_recipe": _save_recipe,
     "undo": _undo,
 }
 
 
 async def observe(home: Home) -> list[Any]:
     """Everything a command can change, as the API shows it."""
-    paths = ("stock", "foods", "barcodes")
-    receipt = await home.read_receipt(receipt_pdf("H-MILCH  0,99 B"))
-    return [
-        *[(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths],
-        receipt.json(),
-    ]
+    paths = ("stock", "foods", "barcodes", "receipts/links", "recipes")
+    return [await home.get_json(path) for path in paths]
 
 
 @pytest.mark.parametrize("kind", SCENARIOS)
@@ -271,14 +273,19 @@ async def test_another_households_food_and_location_are_rejected(
 async def test_a_command_id_another_household_used_is_new_here(
     anna: Home, make_user: MakeUser
 ) -> None:
+    """Only a food's id is global, as it is the id of the command that created it."""
     ben = await Home.of(await make_user("Ben"))
     bens = anna.add()
-    await ben.send({**bens, "location_id": ben.fridge})
+    food = command("create_food", name="Brot", category="bread", location_kind="pantry")
+    listed = command("shopping_add", food_id=MILK)
+    await ben.send({**bens, "location_id": ben.fridge}, food, listed)
 
-    [result] = await anna.send(bens)
+    results = await anna.send(bens, food, listed)
     [again] = await anna.send(bens)
 
-    assert (result["status"], again["status"]) == ("applied", "duplicate")
+    assert [r["status"] for r in results] == ["applied", "rejected", "applied"]
+    assert again["status"] == "duplicate"
+    assert len(await anna.shopping()) == 1
     assert [lot["units"] for lot in await anna.lots()] == [1]
     assert [lot["units"] for lot in await ben.lots()] == [1]
 
@@ -901,10 +908,6 @@ async def test_last_explicit_label_survives_estimates_and_undated_adds(anna: Hom
     )
     await anna.send(anna.add(date_kind="use_by", estimated=True, expires_on="2026-12-12"))
     assert await milk_kind(anna) == "best_before"
-
-
-def test_now_is_a_fixed_instant() -> None:
-    assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)
 
 
 async def test_undo_restores_the_minimum_and_its_automatic_shopping_entry(anna: Home) -> None:

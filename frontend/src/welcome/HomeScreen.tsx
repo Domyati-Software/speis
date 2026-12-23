@@ -18,7 +18,7 @@ function HomeStep({
   picture: ReactNode;
 }) {
   return (
-    <li className="flex items-center gap-3 rounded-[18px] bg-card px-3.5 py-3">
+    <li className="flex items-center gap-3 surface-group px-3.5 py-3">
       <span
         aria-hidden="true"
         className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-ink text-sm font-extrabold text-canvas"
@@ -94,7 +94,7 @@ export function HomeScreen({
           title={t("flows.welcome.home.installTitle")}
           body={t("flows.welcome.home.installBody")}
         />
-        <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
+        <ul className="m-0 flex list-none flex-col overflow-hidden surface-group p-0">
           {(["perkOpen", "perkOffline", "perkReminder"] as const).map((perk) => (
             <li
               key={perk}

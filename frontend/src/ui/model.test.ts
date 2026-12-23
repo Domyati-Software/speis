@@ -2,6 +2,7 @@ import i18next from "i18next";
 import { describe, expect, it } from "vitest";
 import de from "../i18n/de.json";
 import en from "../i18n/en.json";
+import { stockItem } from "../test/fixtures";
 import {
   abandoned,
   addDays,
@@ -45,35 +46,13 @@ const tEn = translator("en");
 const today = "2026-12-04";
 
 function item(expiresOn: string | null, dateKind: StockItem["dateKind"] = "use_by"): StockItem {
-  return {
-    id: `lot-${expiresOn}-${dateKind}`,
-    key: { food_id: "milk", location_id: "fridge", expires_on: expiresOn },
-    foodId: "milk",
+  return stockItem(`lot-${expiresOn}-${dateKind}`, "milk", {
     names: { de: "Milch", en: "Milk" },
-    short: { de: "Mi", en: "Mi" },
-    icon: null,
-    variant: null,
-    needsVariant: false,
-    category: "dairy",
-    tile: "blue",
-    location: { id: "fridge", name: "Kühlschrank", kind: "fridge" },
-    level: "full",
-    units: 1,
     expiresOn,
     dateKind,
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
     addedOn: today,
-    addedBy: null,
     confirmedOn: today,
-    confirmedAt: `${today}T12:00:00Z`,
-    source: null,
-  };
+  });
 }
 
 describe("resolve", () => {
@@ -305,17 +284,6 @@ describe("search and labels", () => {
     expect(searchFoods(foods, "pizzakase").map((f) => f.names.de)).toEqual(["Reibekäse"]);
   });
 
-  it("offers the food inside a longer typed name when nothing else matches", () => {
-    const foods = [
-      { names: { de: "Milch", en: "Milk" } },
-      { names: { de: "H-Milch", en: "UHT milk" } },
-      { names: { de: "Eier", en: "Eggs" } },
-    ];
-    expect(searchFoods(foods, "Milch vom Bauern").map((f) => f.names.de)).toEqual(["Milch"]);
-    expect(searchFoods(foods, "Bio-Eier 10er").map((f) => f.names.de)).toEqual(["Eier"]);
-    expect(searchFoods(foods, "milch").map((f) => f.names.de)).toEqual(["Milch", "H-Milch"]);
-  });
-
   it("prefers matches in the shown name and keeps household order for ties", () => {
     const foods = [
       { names: { de: "Speiseeis", en: "Ice cream" } },
@@ -341,7 +309,9 @@ describe("search and labels", () => {
     expect(names("ice", "en")).toEqual(["Ice cream", "Iceberg lettuce"]);
     expect(names("kase")).toEqual(["Käse"]);
     expect(names("  ")).toEqual([]);
+    // With no match for the whole text, it offers the food named inside it.
     expect(names("Milch vom Bauern")).toEqual(["Milch"]);
+    expect(names("Bio-Eier 10er")).toEqual(["Eier"]);
   });
 
   it("reads how many to buy from the typed text", () => {

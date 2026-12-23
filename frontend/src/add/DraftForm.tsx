@@ -56,7 +56,7 @@ function EstimateCard({
   const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
 
   return (
-    <div className="shrink-0 overflow-hidden rounded-2xl bg-card">
+    <div className="shrink-0 overflow-hidden surface-group">
       <div className="flex items-center gap-3 p-3.5">
         <span className="min-w-0 flex-1">
           <span className="block text-[22px] font-extrabold leading-tight">
@@ -145,9 +145,14 @@ function StorageQuestion({
 /** "Sorte fehlt": a food whose variety tells its lots apart has none yet. */
 export function VariantMissing() {
   const { t } = useTranslation();
+  return <MissingBadge>{t("variant.missing")}</MissingBadge>;
+}
+
+/** Marks something the person still has to fill in. */
+export function MissingBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
-      {t("variant.missing")}
+    <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-amber-fill px-2 py-0.5 text-xs font-extrabold text-amber-fill-ink">
+      {children}
     </span>
   );
 }
@@ -161,11 +166,13 @@ export function VariantField({
   value,
   chips,
   missing = false,
+  showOptional = false,
   onChange,
 }: {
   value: string;
   chips: readonly VariantChip[];
   missing?: boolean;
+  showOptional?: boolean;
   onChange: (variant: string) => void;
 }) {
   const { t } = useTranslation();
@@ -177,7 +184,15 @@ export function VariantField({
     <div className="flex flex-col gap-1.5">
       <span className="flex items-center justify-between gap-2">
         <SectionLabel htmlFor={id}>{t("variant.label")}</SectionLabel>
-        {missing && <VariantMissing />}
+        {missing ? (
+          <VariantMissing />
+        ) : (
+          showOptional && (
+            <span className="mx-1 shrink-0 text-xs font-semibold text-ink-2">
+              {t("flows.setDate.optional")}
+            </span>
+          )
+        )}
       </span>
       {chips.length > 0 && (
         <fieldset
@@ -210,7 +225,7 @@ export function VariantField({
           setTyping(true);
           onChange(event.target.value);
         }}
-        className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-brand"
+        className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-focus"
       />
     </div>
   );
@@ -232,7 +247,8 @@ export function DraftForm({
   householdId: string;
   draft: Draft;
   locations: readonly Location[];
-  /** What the item was read as, when not a product name: a receipt line. */
+  /** What the item was read as, when not a product name: a receipt line, shown whole, with
+   * "Lebensmittel ändern" in place of "Nicht das?". */
   hint?: string;
   onList?: boolean;
   bump?: number;
@@ -253,7 +269,7 @@ export function DraftForm({
   return (
     <>
       <div className="-mx-4 flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-4 pb-1">
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-2.5 rounded-3xl bg-panel p-3 max-[375px]:flex-wrap">
           <Tile
             short={draft.food.short}
             icon={draft.food.icon}
@@ -265,23 +281,34 @@ export function DraftForm({
             bump={bump}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
-              {foodName}
-            </span>
-            <span className="block truncate text-[13px] font-semibold text-ink-2">
+            <span className="form-title block hyphens-auto">{foodName}</span>
+            <span
+              className={`block text-[13px] font-semibold text-ink-2 ${hint ? "break-words" : "truncate"}`}
+            >
               {meta.join(" · ")}
             </span>
-            <button
-              type="button"
-              onClick={onNotThis}
-              className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
-            >
-              {t("add.notThis")}
-            </button>
+            {hint ? (
+              <button
+                type="button"
+                onClick={onNotThis}
+                className="pressable mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-brand/35 bg-card px-3.5 text-sm font-extrabold text-brand-ink"
+              >
+                <Icon name="pencil" size={14} className="shrink-0" />
+                {t("add.receipt.changeFood")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onNotThis}
+                className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
+              >
+                {t("add.notThis")}
+              </button>
+            )}
           </span>
           <fieldset
             aria-label={t("add.units")}
-            className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
+            className="m-0 flex shrink-0 items-center rounded-full border-0 bg-card p-0.5 max-[375px]:ml-auto"
           >
             <button
               type="button"
@@ -313,7 +340,7 @@ export function DraftForm({
           onChange={(variant) => onEdit({ type: "set_variant", variant })}
         />
         {draft.packSize !== null && (
-          <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-1.5">
+          <div className="flex shrink-0 items-center justify-between gap-3 surface-group px-3.5 py-1.5">
             <span className="text-base font-extrabold">{t("add.perPack")}</span>
             <Stepper
               value={draft.packSize}

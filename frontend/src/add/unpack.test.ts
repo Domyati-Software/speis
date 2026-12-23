@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { learnedShelfLife } from "../data/apply";
 import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
+import { foodChoice } from "../test/fixtures";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
@@ -28,30 +29,13 @@ function food(
   dateKind: FoodChoice["dateKind"],
   days: Record<string, number>,
 ): FoodChoice {
-  return {
-    id,
+  return foodChoice(id, {
     names: { de, en: de },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "dairy",
-    tile: "blue",
-    locationKind: "fridge",
-    defaultLocationId: null,
     predictions: Object.fromEntries(
       Object.entries(days).map(([id, d]) => [id, { fixed: null, learned: null, built_in: d }]),
     ),
-    kindDays: {},
-    openedDays: null,
     dateKind,
-    addCount: 0,
-    minQuantity: 1,
-    custom: false,
-    homemade: false,
-    aliases: [],
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-  };
+  });
 }
 
 function listed(

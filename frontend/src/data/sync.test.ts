@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import type { ApiMe, ApiStock, Command } from "./speis";
+import type { ApiMe, ApiRecipe, ApiStock, Command } from "./speis";
 import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
 
 let saved: OutboxEntry[];
@@ -55,6 +55,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
 const api: SyncData = {
   me: async () => user(),
   foods: async () => catalog,
+  recipes: async () => [],
   stock: async () => server,
   send: async () => [],
 };
@@ -283,6 +284,44 @@ function deferred<T>() {
 }
 
 describe("sync across requests", () => {
+  it("keeps a new recipe available while waiting for the server copy", async () => {
+    const client = new QueryClient();
+    const recipes = deferred<ApiRecipe[]>();
+    const started = deferred<void>();
+    const sync = createSync(
+      {
+        ...api,
+        recipes: () => {
+          started.resolve();
+          return recipes.promise;
+        },
+      },
+      client,
+      "anna",
+    );
+    const fields = { name: "Linsensuppe", servings: 2, steps: "", ingredients: [] };
+    const command: Command = {
+      ...fields,
+      type: "save_recipe",
+      id: "save-1",
+      recipe_id: "r",
+      occurred_at: add.occurred_at,
+    };
+    const savedRecipe = { ...fields, id: "r", updated_at: command.occurred_at };
+    const key = keys.recipes(HOUSEHOLD);
+    client.setQueryData(key, []);
+    let atRemoval: unknown;
+    sync.subscribe(() => {
+      if (!sync.entries().length) atRemoval = client.getQueryData(key);
+    });
+    sync.enqueue(HOUSEHOLD, [{ command }]);
+    await started.promise;
+    expect(sync.entries().map((entry) => entry.command.id)).toEqual(["save-1"]);
+    recipes.resolve([savedRecipe]);
+    await sync.settled();
+    expect(atRemoval).toEqual([savedRecipe]);
+  });
+
   it("flushes other households even if one cannot sync", async () => {
     const { sync, state, queryClient } = setUp();
     state.stockFails = true;

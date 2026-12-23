@@ -126,22 +126,12 @@ function expectCornersNear(found: readonly Point[], expected: Quad, tolerance: n
 }
 
 describe("findReceipt", () => {
-  it("finds white paper on a dark table by its edge", () => {
-    const found = findReceipt(photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE }));
-
-    expect(found?.by).toBe("paper");
-    expectCornersNear(quadOf(found), ANGLED, 12);
-  });
-
-  it("finds grey eco paper on a dark table", () => {
-    const found = findReceipt(photo({ sheet: ANGLED, paper: ECO, table: DARK_TABLE }));
-
-    expect(found?.by).toBe("paper");
-    expectCornersNear(quadOf(found), ANGLED, 12);
-  });
-
-  it("finds grey eco paper on a table lighter than the paper", () => {
-    const found = findReceipt(photo({ sheet: ANGLED, paper: ECO, table: WOOD }));
+  it.each([
+    ["white paper on a dark table", WHITE, DARK_TABLE],
+    ["grey eco paper on a dark table", ECO, DARK_TABLE],
+    ["grey eco paper on a table lighter than the paper", ECO, WOOD],
+  ])("finds %s by its edge", (_, paper, table) => {
+    const found = findReceipt(photo({ sheet: ANGLED, paper, table }));
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), ANGLED, 12);

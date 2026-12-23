@@ -22,6 +22,8 @@ type Toast = {
   message: string;
   /** An error is red with a warning sign, so a failure never looks like a success. */
   tone?: "success" | "error";
+  /** Why the server rejected the command this toast is about. */
+  rejected?: CommandResult["reason"];
   commandId?: string;
   onSaving?: (saving: NonNullable<CommandResult["saving"]>) => string;
   undo?: () => void;
@@ -32,10 +34,10 @@ type Toast = {
 };
 
 const TOAST_CARD =
-  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] dark:bg-[#edeae2] dark:text-[#1e2621]";
-const TOAST_ICON = "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]";
+  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-ink py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-canvas shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]";
+const TOAST_ICON = "shrink-0 text-chart-eaten dark:text-brand";
 const TOAST_ACTION =
-  "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]";
+  "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-chart-eaten dark:text-forest-card";
 
 const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);
 
@@ -112,9 +114,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () =>
       sync.onResult((result) => {
         if (result.status === "rejected") {
+          const { reason } = result;
+          // Every line of a receipt someone else took is rejected at once: say it once.
+          if (reason === "receipt_gone" && waiting.current?.rejected === reason) return;
           show({
             tone: "error",
-            message: t(result.reason === "stock_changed" ? "sync.changed" : "sync.rejected"),
+            rejected: reason,
+            message: t(
+              reason === "stock_changed"
+                ? "sync.changed"
+                : reason === "receipt_gone"
+                  ? "sync.receiptGone"
+                  : "sync.rejected",
+            ),
           });
           return;
         }
@@ -204,7 +216,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-hidden="true"
         style={{ animationPlayState: paused ? "paused" : "running" }}
         className={`absolute inset-x-0 bottom-0 h-[3px] origin-left animate-[toast-progress_5s_linear_forwards] ${
-          error ? "bg-white/60" : "bg-[#9fd3b4] dark:bg-[#2e6a4c]"
+          error ? "bg-white/60" : "bg-chart-eaten dark:bg-brand"
         }`}
       />
     </div>

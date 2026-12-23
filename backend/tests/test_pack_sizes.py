@@ -14,11 +14,6 @@ WATER = str(built_in_food_id("water"))
 CODE = "4006381333931"
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def food(home: Home, food_id: str) -> dict[str, Any]:
     body = (await home.client.get(f"/api/households/{home.id}/foods")).json()
     return next(f for f in body["foods"] if f["id"] == food_id)

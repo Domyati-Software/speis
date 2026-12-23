@@ -75,7 +75,7 @@ test("the intro remembers the chosen theme across reloads", async ({ page }) => 
   await page.emulateMedia({ colorScheme: "dark" });
   await signUp(page);
   await page.getByRole("button", { name: "Hellen Modus aktivieren" }).click();
-  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(245, 242, 234)");
+  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(248, 248, 243)");
   await page.reload();
   await page.getByRole("button", { name: "Dunklen Modus aktivieren" }).click();
   await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(21, 26, 23)");
@@ -278,7 +278,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await picker.getByRole("searchbox").fill("Orangensaft");
   await expect(picker.getByRole("alert")).toBeHidden();
   const pickerTarget = picker.getByRole("button", {
-    name: "Orangensaft Alkoholfreie Getränke",
+    name: "Orangensaft Alkoholfreie Getränke · Vorrat Passend",
     exact: true,
   });
   await expect(pickerTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Orangensaft“.");
@@ -289,23 +289,21 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
 
   await expect(cakeHint).toBeVisible();
   const pickOther = list.getByRole("button", {
-    name: /^Geraten, anderes Lebensmittel wählen: /,
+    name: /^Lebensmittel ändern: /,
   });
   await expect(pickOther).toBeInViewport();
   if (viewport) await page.setViewportSize(viewport);
 
   // The wrong guess: cheese for cheesecake, fixed from the row's chip, which opens neither the
   // row's sheet nor its checkbox. The search starts with the line.
-  await expect(pickOther).toHaveAccessibleName(
-    "Geraten, anderes Lebensmittel wählen: Käse · KÄSEKUCHEN",
-  );
+  await expect(pickOther).toHaveAccessibleName("Lebensmittel ändern: Käse · KÄSEKUCHEN");
   await pickOther.click();
   await expect(page.getByRole("dialog", { name: "KÄSEKUCHEN" })).toHaveCount(0);
   const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
   await expect(other.getByText("Auf dem Bon: KÄSEKUCHEN")).toBeVisible();
   await expect(other.getByRole("searchbox")).toHaveValue("KÄSEKUCHEN");
   const otherTarget = other.getByRole("button", {
-    name: "Kuchen Kuchen & süßes Gebäck",
+    name: "Kuchen Kuchen & süßes Gebäck · Vorrat Passend",
     exact: true,
   });
   await expect(otherTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Kuchen“.");
@@ -633,20 +631,4 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await guest.goto("/");
   await expect(guest).toHaveURL(`/h/${householdId}`);
   await phone.close();
-});
-
-test("the public shopping example shows how an extra carton saves a purchase", async ({ page }) => {
-  await page.goto("/#shopping");
-  await expect(
-    page.getByRole("heading", { name: "Eine Einkaufsliste, die euren Vorrat kennt." }),
-  ).toBeVisible();
-  await expect(page.getByText("Noch 1 Hafermilch im Vorrat")).toBeVisible();
-  await expect(page.getByText("Nicht gekauft · ~1,79 € gespart")).toBeVisible();
-
-  await page.goto("/en/#shopping");
-  await expect(
-    page.getByRole("heading", { name: "A shopping list that knows your home." }),
-  ).toBeVisible();
-  await expect(page.getByText("1 carton of oat milk in the pantry")).toBeVisible();
-  await expect(page.getByText("Skipped · You saved ~€1.79")).toBeVisible();
 });
