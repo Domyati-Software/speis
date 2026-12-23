@@ -958,6 +958,8 @@ async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSessio
         "DITTM.PAPRIKA ROT 320G": "mixed_antipasti",
         "DITTMANN OLIVEN GRUEN": "olives",
         "ZQX PAPRIKA ROT": "bell_pepper",
+        "HITCHCOCK SAFT 0,5L": "lemon_juice",
+        "HITCH.SAFT": "lemon_juice",
         "ZQX BITTERM.AROMA": "baking_aroma",
         "ZQX RUM-AROMA": "baking_aroma",
     }

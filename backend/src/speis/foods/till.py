@@ -171,6 +171,8 @@ _STORE_EXPANSIONS = {
         # Gut & Günstig's Salatkräuter are dried herbs in a jar, not a dressing mix.
         r"^g&g[. ]+salatkr(?:ä|ae)u\w*\.?": "Salatkräuter Gewürzmischung",
         r"^herz[. ]+(?:katzen[. ]+snack[. ]+)?knusperkissen\b": "Katzensnack Knusperkissen",
+        # Hitchcock's plain juice is lemon or lime, one food. Its ginger juice says so.
+        r"^hitch(?:cock)?[. ]+saft\b": "Hitchcock Zitronensaft",
         r"^gutf[. ]+(?=roast[. ]+(?:chicken|turkey)\b|h(?:ä|ae)hn[. ]+brust\b)": "Gutfried ",
         r"^kerryg[. ]+burg(?:er)?[. ]+ched\b": "Kerrygold Burger Cheddar",
         r"^ehrm[. ]+(?:h[. ]+)?prot[. ]+pudd?\b": "Ehrmann High Protein Pudding",
