@@ -250,7 +250,12 @@ test("Save includes a newly named ingredient in the same request as the recipe",
   const id = await signIn(page);
   await page.goto(`/h/${id}/recipe/new`);
   await page.getByLabel("Rezeptname").fill("Reisesuppe");
-  await page.getByLabel("Neue Zutat").fill("Xqz Reisemix");
+  const search = page.getByLabel("Neue Zutat");
+  await search.fill("Xqz Reisemix");
+  await search.press("ArrowUp");
+  await expect(page.getByRole("option", { selected: true })).toHaveAccessibleName(
+    /^Neu: .*Reisemix/,
+  );
   await page.getByRole("button", { name: "Rezept speichern" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await pickCategory(page, product, "Vorrat");
