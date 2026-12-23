@@ -211,7 +211,9 @@ async def test_every_read_tool_answers_for_all_and_names_the_households(
         assert [g["household"] for g in groups] == ["City flat", "Lake house"], name
 
 
-async def test_a_combined_read_stays_bounded(make_user: MakeUser, client: AsyncTestClient) -> None:
+async def test_a_long_list_in_a_combined_read_is_cut_and_says_so(
+    make_user: MakeUser, client: AsyncTestClient
+) -> None:
     mara = await make_user("Mara")
     city = await named_home(mara, "City flat")
     lake = await another_home(mara, "Lake house")
@@ -229,7 +231,16 @@ async def test_a_combined_read_stays_bounded(make_user: MakeUser, client: AsyncT
     full = await call_tool(client, token, "list_shopping_list", {"household": city.id})
     assert len(full["structuredContent"]["items"]) == 120
 
-    # Events page by themselves: the share lowers the limit, so no event is skipped.
+
+async def test_a_combined_event_page_continues_in_its_household(
+    make_user: MakeUser, client: AsyncTestClient
+) -> None:
+    mara = await make_user("Mara")
+    city = await named_home(mara, "City flat")
+    lake = await another_home(mara, "Lake house")
+    await city.send(*(command("shopping_add", text=f"Thing {i:03}") for i in range(120)))
+    token = (await connect(city, lake))["token"]
+
     events = (await call_tool(client, token, "list_events", {"limit": 200}))["structuredContent"]
     page = events["households"][0]
     assert len(page["events"]) == 100
@@ -491,15 +502,13 @@ async def test_losing_one_household_keeps_the_others_connected(
     assert await ping(client, both) == 200
 
 
-async def test_who_sees_and_removes_a_connection(
-    make_user: MakeUser, client: AsyncTestClient
-) -> None:
+async def test_settings_name_only_households_the_viewer_is_in(make_user: MakeUser) -> None:
     mara, ben = await make_user("Mara"), await make_user("Ben")
     city = await named_home(mara, "City flat")
     bens = await named_home(ben, "Ben's place")
     await join(bens, mara)
     marys_view = await Home.of(mara, bens.id)
-    created = await connect(city, marys_view)
+    await connect(city, marys_view)
 
     # Mara sees both households. Ben is not told that there is another one.
     [marys] = await listed(marys_view)
@@ -510,7 +519,17 @@ async def test_who_sees_and_removes_a_connection(
     assert "City flat" not in bens_answer.text
     assert city.id not in bens_answer.text
 
-    # Ben cannot touch the other household, only take his own off the connection.
+
+async def test_who_removes_a_connection_from_a_household_and_who_ends_it(
+    make_user: MakeUser, client: AsyncTestClient
+) -> None:
+    mara, ben = await make_user("Mara"), await make_user("Ben")
+    city = await named_home(mara, "City flat")
+    bens = await named_home(ben, "Ben's place")
+    marys_view = await join(bens, mara)
+    created = await connect(city, marys_view)
+
+    # Ben cannot touch the other household, only take the shared one off the connection.
     path = f"/api/households/{bens.id}/mcp-tokens/{created['id']}"
     assert (await ben.delete(f"{path}/households")).status_code == 403
     assert (
