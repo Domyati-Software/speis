@@ -694,6 +694,24 @@ test("a read receipt survives a reload and is added once from the waiting receip
   expect((await stock.json()).lots.map((lot: { units: number }) => lot.units)).toEqual([1, 1]);
 });
 
+test("a receipt someone else threw away meanwhile adds nothing and says why", async ({ page }) => {
+  const householdId = await openAdd(page);
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+  const thrownAway = await page.evaluate(async (waiting) => {
+    const [receipt] = await (await fetch(waiting)).json();
+    return (await fetch(`${waiting}/${receipt.id}`, { method: "DELETE" })).status;
+  }, `/api/households/${householdId}/receipts/waiting`);
+  expect(thrownAway).toBe(204);
+
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("Dieser Kassenbon wartet nicht mehr");
+  const stock = await page.request.get(`/api/households/${householdId}/stock`);
+  expect((await stock.json()).lots).toEqual([]);
+});
+
 test("Später prüfen closes the review, and the same file again opens the same receipt", async ({
   page,
 }) => {
