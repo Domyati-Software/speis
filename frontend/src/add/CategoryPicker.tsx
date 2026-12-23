@@ -204,9 +204,7 @@ export function CategoryPickerSheet({
   if (creating) {
     return (
       <Sheet label={t("flows.manual.addCategory")} onClose={onClose}>
-        <h2 className="m-0 mx-1 text-[21px] font-extrabold leading-tight">
-          {t("flows.manual.addCategory")}
-        </h2>
+        <h2 className="sheet-title mx-1">{t("flows.manual.addCategory")}</h2>
         <NameForm
           label={t("flows.manual.categoryName")}
           placeholder={t("flows.manual.categoryName")}

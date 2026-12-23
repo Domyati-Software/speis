@@ -64,7 +64,7 @@ export function Locations({ household }: { household: Household }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="overflow-hidden rounded-3xl border border-line bg-card">
         {locations.map((location, index) =>
           renaming === location.id ? (
             <div key={location.id} className="border-divider border-t px-3.5 first:border-t-0">
@@ -85,7 +85,19 @@ export function Locations({ household }: { household: Household }) {
               />
             </div>
           ) : (
-            <div key={location.id} className={ROW}>
+            <div key={location.id} className={`${ROW} py-2`}>
+              {!editing && (
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-chip text-brand-ink">
+                  <Icon
+                    name={
+                      ({ fridge: "box", freezer: "snow", pantry: "pack", other: "home" } as const)[
+                        location.kind
+                      ]
+                    }
+                    size={21}
+                  />
+                </span>
+              )}
               {editing ? (
                 <button
                   type="button"
@@ -120,7 +132,7 @@ export function Locations({ household }: { household: Household }) {
                   />
                 </span>
               ) : (
-                <span className="shrink-0 text-[13px] font-semibold text-ink-2">
+                <span className="shrink-0 rounded-full bg-chip px-2.5 py-1 text-[13px] font-bold text-ink-3 tabular-nums">
                   {stock
                     ? unitsIn(location) > 0
                       ? t("household.locations.count", { count: unitsIn(location) })

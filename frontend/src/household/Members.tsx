@@ -14,11 +14,11 @@ export function Members({ household }: { household: Household }) {
   const owner = household.role === "owner";
   return (
     <section className="flex flex-col gap-1.5">
-      <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="overflow-hidden rounded-3xl border border-line bg-card">
         {household.members.map((member) => (
           <div key={member.id} className="border-divider border-t first:border-t-0">
-            <div className={`${ROW} border-t-0`}>
-              <Avatar member={member} size={36} />
+            <div className={`${ROW} border-t-0 py-3`}>
+              <Avatar member={member} size={44} />
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-extrabold">
                   {member.name}

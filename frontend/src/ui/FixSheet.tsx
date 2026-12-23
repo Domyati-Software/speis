@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type FoodGuide, FoodSearchPanel, Sheet } from "../add/FoodSearch";
+import { FoodSearchPanel, type FoodSearchProps, Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, setFoodCommand } from "../data/commands";
@@ -73,11 +73,27 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
   return store ? t("fix.fromReceiptAt", { store }) : t("fix.fromReceipt", { name: label });
 }
 
-export function FixHeading({ title, hint }: { title: string; hint: string }) {
+export function FixHeading({
+  title,
+  hint,
+  source,
+}: {
+  title: string;
+  hint: string;
+  source?: FoodSearchProps["source"];
+}) {
   return (
     <div>
-      <h2 className="m-0 text-[21px] font-extrabold leading-tight break-words">{title}</h2>
-      <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">{hint}</p>
+      <h2 className="sheet-title">{title}</h2>
+      <p
+        className={
+          source === "receipt"
+            ? "mt-2 rounded-xl bg-amber-fill/25 px-3 py-2 text-sm font-bold text-amber-ink [overflow-wrap:anywhere]"
+            : "mt-1 mb-0 break-words text-sm font-semibold text-ink-2"
+        }
+      >
+        {hint}
+      </p>
     </div>
   );
 }
@@ -88,47 +104,18 @@ export function FixHeading({ title, hint }: { title: string; hint: string }) {
  * and stay in view while something is typed.
  */
 export function FixSearchSheet({
-  guide,
-  householdId,
-  title,
   hint,
-  initialQuery = "",
-  newName,
-  createLast = false,
-  onPick,
-  onCreate,
-  onClose,
   children,
-}: {
-  householdId: string;
-  title: string;
-  guide?: FoodGuide;
+  ...search
+}: FoodSearchProps & {
   /** The line under the title: what to do, or what the receipt printed. */
   hint: string;
-  initialQuery?: string;
-  /** What a new food is called before anything is typed. */
-  newName?: string;
-  /** Offers a new food after the matches, since a match is what the line most likely is. */
-  createLast?: boolean;
-  onPick: (food: FoodChoice) => void;
-  onCreate: (text: string) => void;
-  onClose: () => void;
   children?: ReactNode;
 }) {
   return (
-    <Sheet label={title} onClose={onClose} tall>
-      <FixHeading title={title} hint={hint} />
-      <FoodSearchPanel
-        guide={guide}
-        householdId={householdId}
-        initialQuery={initialQuery}
-        title={title}
-        newName={newName}
-        createLast={createLast}
-        onPick={onPick}
-        onCreate={onCreate}
-        onClose={onClose}
-      />
+    <Sheet label={search.title} onClose={search.onClose} tall>
+      <FixHeading title={search.title} hint={hint} source={search.source} />
+      <FoodSearchPanel {...search} />
       {children}
     </Sheet>
   );

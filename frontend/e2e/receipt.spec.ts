@@ -779,3 +779,21 @@ test("Später prüfen closes the review, and the same file again opens the same 
     page.getByRole("region", { name: "Kassenbons zum Ansehen" }).getByText("1 Kassenbon wartet"),
   ).toBeVisible();
 });
+
+test("receipt matches keep the printed line and can be changed before saving", async ({ page }) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", receiptPdf("TOM.MARK 200G       1,00 B"));
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await list.getByRole("button", { name: /^Lebensmittel ändern: / }).click();
+  const picker = page.getByRole("dialog");
+  await expect(picker.getByRole("searchbox")).toHaveValue("TOM.MARK");
+  await expect(picker.getByText(/TOM.MARK 200G/)).toBeVisible();
+  await expect(picker.getByText("Fein passierte Tomaten")).toBeVisible();
+  await expect(picker.getByRole("button", { name: /Tomatenmark.*Tube.*Passend/ })).toBeVisible();
+  await picker.getByRole("searchbox").press("Enter");
+  await expect(picker).toBeHidden();
+  await list.getByRole("button", { name: /^Lebensmittel ändern: Tomatenmark/ }).click();
+  await picker.getByRole("searchbox").fill("Passata");
+  await picker.getByRole("button", { name: /Passata.*Passend/ }).click();
+  await expect(list.getByRole("checkbox", { name: /^Passata/ })).toBeChecked();
+});

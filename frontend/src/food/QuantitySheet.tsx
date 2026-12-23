@@ -119,7 +119,7 @@ export function QuantitySheet({
             </button>
           )}
           <div className="min-w-0">
-            <h2 aria-live="polite" className="m-0 text-[21px] font-extrabold leading-tight">
+            <h2 aria-live="polite" className="sheet-title">
               {eaten !== null
                 ? t("detail.splitTitle", { count: removed })
                 : change < 0

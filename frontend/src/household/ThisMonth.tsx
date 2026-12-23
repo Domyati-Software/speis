@@ -20,7 +20,7 @@ export function ThisMonth({ household }: { household: Household }) {
       <Link
         to="/h/$householdId/waste"
         params={params}
-        className="pressable flex min-h-[56px] items-center gap-3 rounded-2xl bg-card px-4 @max-xs:gap-1.5 @max-xs:px-2 text-base font-extrabold text-ink no-underline"
+        className="pressable flex min-h-[56px] items-center gap-3 rounded-2xl border border-green-line/30 bg-panel px-4 @max-xs:gap-1.5 @max-xs:px-2 text-base font-extrabold text-ink no-underline"
       >
         <span className="flex size-10 shrink-0 items-center @max-[15rem]:hidden justify-center rounded-xl bg-brand-soft text-brand-ink">
           <Icon name="chart" />
@@ -37,13 +37,14 @@ export function ThisMonth({ household }: { household: Household }) {
     <Link
       to="/h/$householdId/waste"
       params={params}
-      className="pressable flex flex-col gap-2.5 rounded-[20px] bg-[#1f4d36] p-4 text-white no-underline"
+      className="pressable flex flex-col gap-2.5 surface-report p-5 no-underline"
     >
-      <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-[#cfe3d5]">
-        {t("household.thisMonth")}
+      <span className="flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-on-forest">
+        <Icon name="chart" size={18} /> {t("household.thisMonth")}
+        <Icon name="chevronRight" size={18} className="ml-auto" />
       </span>
       {saved && (
-        <span className="text-[22px] font-extrabold leading-[1.2] tabular-nums">
+        <span className="app-display text-[26px] tabular-nums">
           {t("flows.impact.settingsSummary", {
             money: formatMoney(saved.savedCents, saved.currency, language, true),
           })}
@@ -54,7 +55,7 @@ export function ThisMonth({ household }: { household: Household }) {
           <span
             className={
               saved
-                ? "text-sm font-bold text-[#e2ece3]"
+                ? "text-sm font-bold text-on-forest"
                 : "text-[22px] font-extrabold leading-[1.2]"
             }
           >
@@ -64,15 +65,15 @@ export function ThisMonth({ household }: { household: Household }) {
               discarded: stats.discarded,
             })}
           </span>
-          <div aria-hidden="true" className="flex h-2.5 gap-[3px]">
-            <span className="rounded-[5px] bg-[#9fd3b4]" style={{ flex: stats.eaten }} />
-            <span className="rounded-[5px] bg-[#a9c9e6]" style={{ flex: stats.frozen }} />
-            <span className="rounded-[5px] bg-[#e8a99f]" style={{ flex: stats.discarded }} />
+          <div aria-hidden="true" className="mt-1 flex h-2.5 gap-[3px]">
+            <span className="rounded-[5px] bg-chart-eaten" style={{ flex: stats.eaten }} />
+            <span className="rounded-[5px] bg-chart-frozen" style={{ flex: stats.frozen }} />
+            <span className="rounded-[5px] bg-chart-discarded" style={{ flex: stats.discarded }} />
           </div>
         </>
       )}
       {household.lastMonthDiscarded > stats.discarded && (
-        <span className="text-sm font-semibold text-[#e2ece3]">
+        <span className="text-sm font-semibold text-on-forest">
           {t("household.fewerThrown", { count: household.lastMonthDiscarded - stats.discarded })}
         </span>
       )}

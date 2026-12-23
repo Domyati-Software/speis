@@ -158,7 +158,7 @@ test("keyboard users can reveal stock actions and return to the same item", asyn
   await toggle.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Tab");
-  const eaten = page.getByRole("button", { name: "Gegessen" });
+  const eaten = page.getByRole("button", { name: "Gegessen", exact: true });
   await expect(eaten).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
@@ -186,6 +186,8 @@ test("a swipe cannot swallow keyboard activation of the food link", async ({ pag
   await swipeLeft(page, "Milch");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.press("Escape");
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Gegessen · Milch" })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("link", { name: /^Milch / })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -272,4 +274,27 @@ test("similar yogurt flavors stay readable alongside their quantities and dates"
       await expect(link.getByText("Morgen", { exact: true })).toBeInViewport({ ratio: 1 });
     }
   }
+});
+
+test("a single food due today can be eaten and restored without opening its actions", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id: await foodId(page, id, "Joghurt"),
+      location_id: await fridge(page, id),
+      expires_on: day(0),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+  await page.reload();
+  const quick = page.getByRole("button", { name: "Gegessen · Joghurt" });
+  await expect(quick).toBeInViewport();
+  await quick.click();
+  await expect(quick).toBeHidden();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(quick).toBeVisible();
 });

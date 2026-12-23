@@ -7,6 +7,7 @@ import { CookSheet } from "../../../recipes/CookSheet";
 import type { IngredientMatch, RecipeMatch } from "../../../recipes/model";
 import {
   BackToRecipes,
+  RecipeArt,
   RoundButton,
   useIngredientName,
   useRecipeMatches,
@@ -102,16 +103,17 @@ function Body({ match, householdId, isListed }: RecipeProps) {
 
   return (
     <>
-      <header>
-        <h1 className="app-display text-[28px] text-brand-ink sm:text-[36px]">{recipe.name}</h1>
-        <div className="mt-0.5 text-sm font-semibold text-ink-2">{subtitle}</div>
+      <header className="flex flex-col gap-2 surface-feature px-4 py-5 text-center sm:px-7">
+        <RecipeArt match={match} />
+        <h1 className="detail-title">{recipe.name}</h1>
+        <div className="text-sm font-bold">{subtitle}</div>
       </header>
       {recipe.ingredients.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <SectionTitle
             aside={
               match.counted > 0 && (
-                <span className="text-[13px] font-bold">
+                <span className="rounded-full bg-chip px-2.5 py-1 text-[13px] font-bold tabular-nums">
                   {t("recipes.detail.homeCount", { have: match.atHome, count: match.counted })}
                 </span>
               )
@@ -119,7 +121,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
           >
             {t("recipes.detail.ingredients")}
           </SectionTitle>
-          <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
+          <ul className="m-0 list-none overflow-hidden surface-group p-0">
             {match.ingredients
               .filter((m) => m.status !== "staple")
               .map((m) => (
@@ -131,7 +133,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
                 />
               ))}
             {staples.length > 0 && (
-              <li className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 first:border-t-0">
+              <li className="flex min-h-14 items-center gap-2.5 border-divider border-t px-3.5 py-1.5 first:border-t-0">
                 <span
                   role="img"
                   aria-label={t("recipes.detail.staple")}
@@ -139,7 +141,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
                 >
                   <Icon name="minus" size={14} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-base font-bold text-ink-2">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink-2">
                   {staples.map(ingredientName).join(", ")}
                 </span>
                 <span className="text-[13px] font-semibold text-ink-2">
@@ -151,8 +153,8 @@ function Body({ match, householdId, isListed }: RecipeProps) {
         </section>
       )}
       {recipe.steps && (
-        <section className="rounded-2xl bg-card px-3.5 py-3 text-sm leading-[1.45] text-ink-3">
-          <h2 className="m-0 mb-1 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+        <section className="border-t border-line px-1 pt-3 text-base leading-relaxed text-ink-3 [overflow-wrap:anywhere]">
+          <h2 className="m-0 mb-2 text-base font-extrabold text-ink">
             {t("recipes.detail.steps")}
           </h2>
           <p className="m-0 whitespace-pre-line">{recipe.steps}</p>
@@ -179,7 +181,7 @@ function IngredientRow({
   const home = match.status === "home";
 
   return (
-    <li className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 first:border-t-0">
+    <li className="flex min-h-14 items-center gap-2.5 border-divider border-t px-3.5 py-1.5 first:border-t-0">
       {home ? (
         <span
           role="img"
@@ -195,7 +197,7 @@ function IngredientRow({
           className="size-6 shrink-0 rounded-full border-2 border-dashed border-amber-line"
         />
       )}
-      <span className="min-w-0 flex-1 truncate text-base font-bold text-ink">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink">
         {name}
         {match.ingredient.amount && (
           <span className="text-sm font-semibold text-ink-2"> {match.ingredient.amount}</span>
@@ -221,7 +223,7 @@ function IngredientRow({
                 t("recipes.detail.addedOne", { name }),
               )
             }
-            className="pressable inline-flex min-h-9 items-center gap-1 rounded-[10px] border-[1.5px] border-brand bg-card px-3 text-[13px] font-extrabold text-brand-ink"
+            className="pressable inline-flex min-h-11 items-center gap-1 rounded-[10px] border-[1.5px] border-brand bg-card px-3 text-[13px] font-extrabold text-brand-ink"
           >
             <Icon name="plus" size={14} />
             {t("recipes.detail.list")}
@@ -238,11 +240,7 @@ function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCoo
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
-      <button
-        type="button"
-        onClick={onCook}
-        className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
-      >
+      <button type="button" onClick={onCook} className="pressable action-primary">
         <Icon name="pot" size={22} />
         {t("recipes.detail.cook")}
       </button>

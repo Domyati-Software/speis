@@ -560,3 +560,33 @@ test("ten varieties keep the header and purchase actions visible while scrolling
   await dialog.getByRole("button", { name: "Weniger anzeigen" }).click();
   await expect(more).toBeInViewport({ ratio: 1 });
 });
+
+test("basket progress stays above the tabs while shopping a long list", async ({ page }) => {
+  const id = await signIn(page);
+  await sendCommands(
+    page,
+    id,
+    Array.from({ length: 16 }, (_, i) => ({ type: "shopping_add", text: `Artikel ${i}` })),
+  );
+  await page.goto(`/h/${id}/shopping`);
+  const first = page.getByRole("checkbox", { name: "Artikel 0", exact: true });
+  await first.check();
+  const unpack = page.getByRole("link", { name: /1 von 16 im Korb.*Jetzt auspacken/ });
+  const step = page.getByRole("group", { name: /Wie viele Artikel/ }).first();
+  await step.getByRole("button", { name: "Eins mehr" }).click();
+  await expect(step.getByRole("status")).toHaveText("2");
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(unpack).toBeInViewport({ ratio: 1 });
+    await expect(unpack).toBeVisible();
+    if (width < 1024) {
+      const tabs = await page.getByRole("navigation").boundingBox();
+      const bar = await unpack.boundingBox();
+      if (!bar || !tabs) throw new Error("Missing shopping controls");
+      expect(bar.y + bar.height).toBeLessThanOrEqual(tabs.y);
+    }
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(unpack).toBeInViewport({ ratio: 1 });
+  }
+});

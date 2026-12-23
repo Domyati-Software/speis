@@ -53,7 +53,7 @@ export function McpSettings({ householdId }: { householdId: string }) {
     <section className="flex flex-col gap-3">
       <AssistantGuides endpointUrl={endpointUrl} />
 
-      <div className="overflow-hidden rounded-2xl border border-line bg-card">
+      <div className="overflow-hidden surface-group">
         <div className="flex flex-col gap-2 px-4 py-3.5">
           <p className="m-0 text-sm font-extrabold">{t("household.mcp.tokensTitle")}</p>
           {tokens.length === 0 ? (
@@ -131,7 +131,7 @@ export function McpSettings({ householdId }: { householdId: string }) {
                   placeholder={t("household.mcp.namePlaceholder")}
                   enterKeyHint="done"
                   maxLength={60}
-                  className="h-11 min-w-0 rounded-xl border border-line bg-canvas px-3 text-sm font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-brand"
+                  className="h-11 min-w-0 rounded-xl border border-line bg-canvas px-3 text-sm font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-focus"
                 />
               </label>
               <button type="submit" disabled={create.isPending} className={SMALL_BUTTON}>

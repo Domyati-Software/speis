@@ -21,11 +21,11 @@ export function Households({ current }: { current: Household }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="overflow-hidden rounded-3xl border border-line bg-card">
         {me.households.map((h) => {
           const here = h.id === current.id;
           return (
-            <div key={h.id} className={`${ROW} gap-3`}>
+            <div key={h.id} className={`${ROW} gap-3 py-2.5 ${here ? "bg-panel" : ""}`}>
               <EditableHomeIcon
                 householdId={h.id}
                 icon={h.icon}

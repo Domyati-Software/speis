@@ -1,0 +1,315 @@
+/* Application palette. The public site owns its separate --paper and --forest tokens. */
+:root {
+  color-scheme: light dark;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --canvas: #f8f8f3;
+  --card: #ffffff;
+  --panel: #e6f0df;
+  --ink: #192e24;
+  --ink-2: #526459;
+  --ink-3: #3e5548;
+  --chip: #edf0e9;
+  --chip-ink: var(--ink-3);
+  --line: #dce3da;
+  --divider: #e6ebe3;
+  --track: var(--divider);
+  --thumb: var(--card);
+  --bar-off: #c9d2c8;
+  --bar-on: var(--brand);
+  --brand: #2e6a4c;
+  --brand-hover: #205337;
+  --brand-ink: #185335;
+  --brand-soft: #e1efdf;
+  --basket: #eaf3e7;
+  --progress-track: #c6d9c2;
+  --focus: #26734d;
+  --danger: #a8473b;
+  --danger-ink: var(--danger);
+  --amber-soft: #fbf0d9;
+  --amber-line: #b7791f;
+  --amber-ink: #7a4a00;
+  --green-line: var(--brand);
+  --freeze-ink: #2f5f8a;
+  --offline: #e6dfcf;
+  --offline-ink: #4a3f22;
+
+  /* Dark feature cards retain their contrast in both themes. */
+  --forest-card: #1f4d36;
+  --on-forest: #e2ece3;
+  --chart-eaten: #9fd3b4;
+  --chart-frozen: #8db5d9;
+  --chart-discarded: #e0907f;
+
+  --target-size: 44px;
+  --field-size: 50px;
+  --action-size: 56px;
+  --radius-control: 12px;
+  --radius-row: 16px;
+  --radius-action: 18px;
+  --radius-feature: 24px;
+}
+
+:root[data-app-theme] {
+  color-scheme: light;
+}
+
+:root[data-app-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #151a17;
+  --card: #212823;
+  --panel: #233d2e;
+  --ink: #f2f4ee;
+  --ink-2: #b6c4ba;
+  --ink-3: #c9d5cb;
+  --chip: #2e3932;
+  --line: #39493e;
+  --divider: #344039;
+  --track: #2a322d;
+  --thumb: #3a433d;
+  --bar-off: #536757;
+  --bar-on: #7fbf98;
+  --brand-hover: #346f51;
+  --brand-ink: #a7dfb9;
+  --brand-soft: #294834;
+  --basket: #1e3327;
+  --progress-track: #45634e;
+  --focus: #9fd3b4;
+  --danger-ink: #f2b4a9;
+  --amber-soft: #2e2716;
+  --amber-line: #d9a048;
+  --amber-ink: #f0c27a;
+  --green-line: #7fbf98;
+  --freeze-ink: #a9c9e6;
+  --offline: #39342a;
+  --offline-ink: #e8dcb8;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-chip: var(--chip);
+  --color-chip-ink: var(--chip-ink);
+  --color-line: var(--line);
+  --color-divider: var(--divider);
+  --color-track: var(--track);
+  --color-thumb: var(--thumb);
+  --color-bar-off: var(--bar-off);
+  --color-bar-on: var(--bar-on);
+  --color-brand: var(--brand);
+  --color-focus: var(--focus);
+  --color-forest-card: var(--forest-card);
+  --color-on-forest: var(--on-forest);
+  --color-chart-eaten: var(--chart-eaten);
+  --color-chart-frozen: var(--chart-frozen);
+  --color-chart-discarded: var(--chart-discarded);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-basket: var(--basket);
+  --color-danger: var(--danger);
+  --color-danger-ink: var(--danger-ink);
+  --color-amber-fill: #f2c46d;
+  --color-amber-fill-ink: #4a2e00;
+  --color-amber-soft: var(--amber-soft);
+  --color-amber-line: var(--amber-line);
+  --color-amber-ink: var(--amber-ink);
+  --color-green-line: var(--green-line);
+  --color-act-eaten: var(--brand);
+  --color-act-thrown: #9a4b3f;
+  --color-act-opened: #6b6250;
+  --color-freeze-ink: var(--freeze-ink);
+  --color-offline: var(--offline);
+  --color-offline-ink: var(--offline-ink);
+  /* Camera controls sit on dark video in either theme. */
+  --color-cam-copy: #e8ece8;
+  --color-cam-hint: #dfe5df;
+  --color-cam-success: #7fe0a6;
+  --color-cam-warning: #f0c27a;
+  --color-cam: #1a201c;
+  --color-cam-2: #2a302b;
+  /* Keep the same thermal paper in the welcome demo and the receipt reader. */
+  --color-receipt: #f8f4ea;
+  --color-receipt-ink: #26342a;
+  --color-receipt-line: #c7c0b0;
+}
+
+:root[data-app-theme] :where(button:enabled, a[href]) {
+  cursor: pointer;
+}
+
+:root[data-app-theme] :focus-visible {
+  scroll-margin-block: 6rem;
+}
+
+@layer components {
+  .app-display,
+  .page-title,
+  .detail-title,
+  .feature-title,
+  .form-title {
+    font-family: var(--font-display);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+
+  .page-title {
+    @apply min-w-0 text-[28px] text-brand-ink sm:text-[38px];
+  }
+
+  .detail-title {
+    @apply min-w-0 text-[26px] text-brand-ink sm:text-[34px];
+  }
+
+  .feature-title {
+    @apply min-w-0 text-2xl text-brand-ink sm:text-3xl;
+  }
+
+  .form-title {
+    @apply min-w-0 text-[22px] text-brand-ink;
+  }
+
+  .sheet-title {
+    @apply m-0 min-w-0 text-[21px] font-extrabold leading-tight;
+    overflow-wrap: anywhere;
+  }
+
+  .section-title {
+    @apply m-0 min-w-0 text-base font-extrabold text-ink sm:text-lg;
+  }
+
+  .section-label {
+    @apply block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3;
+  }
+
+  .surface-group,
+  .food-row {
+    @apply border border-line bg-card;
+    border-radius: var(--radius-row);
+  }
+
+  .food-row {
+    @apply transition-colors pointer-hover:border-green-line;
+  }
+
+  .surface-feature {
+    @apply bg-brand-soft text-brand-ink;
+    border-radius: var(--radius-feature);
+  }
+
+  .surface-report {
+    @apply bg-forest-card text-white;
+    border-radius: var(--radius-feature);
+    --focus: #fff;
+  }
+
+  /* Actions work on native buttons, router links and file input labels. */
+  .action-primary,
+  .action-secondary,
+  .action-outline,
+  .action-danger,
+  .action-camera {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-1.5 text-center text-[17px] font-extrabold leading-snug no-underline;
+    min-height: var(--action-size);
+    border-radius: var(--radius-action);
+    overflow-wrap: anywhere;
+  }
+
+  .action-primary {
+    @apply bg-brand text-white;
+  }
+
+  .action-danger {
+    @apply bg-act-thrown text-white;
+  }
+
+  .action-camera {
+    @apply bg-white text-forest-card disabled:opacity-50;
+  }
+
+  .action-secondary {
+    @apply bg-brand-soft text-brand-ink;
+  }
+
+  .action-outline {
+    @apply border border-line bg-card text-brand-ink;
+  }
+
+  .action-compact {
+    @apply min-h-12 text-[15px];
+    border-radius: var(--radius-row);
+  }
+
+  .action-inline {
+    @apply gap-1.5 px-3.5 text-sm;
+    min-height: var(--target-size);
+    border-radius: var(--radius-control);
+  }
+
+  .nav-button {
+    @apply inline-flex shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink-3;
+    width: var(--target-size);
+    height: var(--target-size);
+  }
+
+  :is(.action-primary, .action-secondary, .action-outline, .action-danger, .nav-button):is(
+    :disabled,
+    :has(> input:disabled)
+  ) {
+    @apply cursor-default border-transparent bg-chip text-ink-2 shadow-none;
+  }
+
+  /* Use field-frame for a combobox with expanded content. */
+  .field,
+  .field-frame {
+    @apply min-w-0 border border-line bg-card text-ink-2;
+    border-radius: var(--radius-row);
+  }
+
+  .field {
+    @apply flex items-center gap-2.5 px-3.5;
+    min-height: var(--field-size);
+  }
+
+  .field input,
+  .field-input {
+    @apply min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2;
+  }
+
+  .field:focus-within,
+  .field-frame:focus-within {
+    @apply border-focus ring-1 ring-focus text-brand-ink;
+  }
+
+  .field-compact {
+    min-height: var(--target-size);
+    border-radius: var(--radius-control);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :root[data-app-theme]
+    .pressable:is(.bg-brand, .action-primary):not(:disabled, :has(> input:disabled)):hover {
+    background-color: var(--brand-hover);
+  }
+
+  .nav-button:not(:disabled):hover,
+  .action-outline:not(:disabled):hover,
+  .action-secondary:not(:disabled):hover {
+    box-shadow: inset 0 0 0 1px var(--green-line);
+  }
+
+  .speis-app .hover-row:enabled:hover {
+    background-color: color-mix(in srgb, var(--chip) 60%, transparent);
+  }
+}
+
+:root[data-app-theme]
+  .pressable:is(.bg-brand, .action-primary):not(:disabled, :has(> input:disabled)):active {
+  background-color: var(--brand-hover);
+}

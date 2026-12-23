@@ -48,7 +48,9 @@ export function ShelfLifeRow({
       >
         <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-extrabold">{label(shelfLife)}</span>
+          <span className="block text-base font-extrabold [overflow-wrap:anywhere]">
+            {label(shelfLife)}
+          </span>
           <span className="block text-[13px] font-semibold text-ink-2">
             <b className="font-extrabold text-ink-3">
               {shelfLifeLabel(prediction.days, prediction, t)}
@@ -105,9 +107,7 @@ export function ShelfLifeSheet({
           <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
             {t("remembers.kind.shelf_life")} · {location.name}
           </span>
-          <h2 className="m-0 mt-0.5 text-[21px] font-extrabold leading-tight break-words">
-            {name(food.names)}
-          </h2>
+          <h2 className="sheet-title mt-0.5">{name(food.names)}</h2>
         </div>
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
           <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
@@ -163,7 +163,7 @@ export function ShelfLifeSheet({
                   aria-describedby={!valid ? "shelf-life-range" : undefined}
                   onFocus={(event) => event.currentTarget.select()}
                   onChange={(event) => setInput(event.target.value)}
-                  className="h-11 w-18 rounded-xl border border-line bg-canvas text-center text-xl font-extrabold tabular-nums outline-none focus:border-brand focus:ring-1 focus:ring-brand aria-invalid:border-danger"
+                  className="h-11 w-18 rounded-xl border border-line bg-canvas text-center text-xl font-extrabold tabular-nums outline-none focus:border-focus focus:ring-1 focus:ring-focus aria-invalid:border-danger"
                 />
               </Stepper>
               <span className="text-base font-extrabold">

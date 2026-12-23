@@ -75,7 +75,7 @@ test("the intro remembers the chosen theme across reloads", async ({ page }) => 
   await page.emulateMedia({ colorScheme: "dark" });
   await signUp(page);
   await page.getByRole("button", { name: "Hellen Modus aktivieren" }).click();
-  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(245, 242, 234)");
+  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(248, 248, 243)");
   await page.reload();
   await page.getByRole("button", { name: "Dunklen Modus aktivieren" }).click();
   await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(21, 26, 23)");
@@ -278,7 +278,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await picker.getByRole("searchbox").fill("Orangensaft");
   await expect(picker.getByRole("alert")).toBeHidden();
   const pickerTarget = picker.getByRole("button", {
-    name: "Orangensaft Alkoholfreie Getränke",
+    name: "Orangensaft Alkoholfreie Getränke · Vorrat Passend",
     exact: true,
   });
   await expect(pickerTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Orangensaft“.");
@@ -303,7 +303,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(other.getByText("Auf dem Bon: KÄSEKUCHEN")).toBeVisible();
   await expect(other.getByRole("searchbox")).toHaveValue("KÄSEKUCHEN");
   const otherTarget = other.getByRole("button", {
-    name: "Kuchen Kuchen & süßes Gebäck",
+    name: "Kuchen Kuchen & süßes Gebäck · Vorrat Passend",
     exact: true,
   });
   await expect(otherTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Kuchen“.");

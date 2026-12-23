@@ -62,7 +62,7 @@ export function TakeOutSheet({
     <Sheet label={title} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         <div>
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight">{title}</h2>
+          <h2 className="sheet-title">{title}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
             {name} · {item.location.name} · {t("takeOut.left", { count: item.units })}
           </p>
@@ -79,7 +79,7 @@ export function TakeOutSheet({
         <button
           type="button"
           onClick={() => take(units)}
-          className={`pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] text-[17px] font-extrabold text-white ${action === "eaten" ? "bg-act-eaten" : "bg-act-thrown"}`}
+          className={`pressable ${action === "eaten" ? "action-primary" : "action-danger"}`}
         >
           <Icon name={action === "eaten" ? (liquid ? "drink" : "utensils") : "bin"} size={22} />
           {actionLabel}

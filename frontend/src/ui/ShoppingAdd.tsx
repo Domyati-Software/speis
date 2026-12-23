@@ -244,7 +244,7 @@ export function ShoppingAdd({
   return (
     <div ref={container} className="flex flex-col gap-1.5">
       <form onSubmit={(event) => void submit(event)} className="flex gap-2">
-        <label className="flex h-[50px] min-w-0 flex-1 items-center rounded-[14px] border border-line bg-card px-3.5 focus-within:border-green-line focus-within:ring-2 focus-within:ring-green-line">
+        <label className="field flex-1">
           <span className="sr-only">{t("shopping.addLabel")}</span>
           <input
             ref={input}
@@ -265,7 +265,6 @@ export function ShoppingAdd({
             autoComplete="off"
             placeholder={t("shopping.addPlaceholder")}
             enterKeyHint="done"
-            className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
           />
         </label>
         <button
@@ -273,7 +272,7 @@ export function ShoppingAdd({
           aria-label={t("shopping.addButton")}
           // Keeps the focus and the keyboard in the field between adds.
           onPointerDown={(event) => event.preventDefault()}
-          className="pressable flex size-[50px] shrink-0 items-center justify-center rounded-[14px] bg-brand text-white"
+          className="pressable flex size-(--field-size) shrink-0 items-center justify-center rounded-2xl bg-brand text-white"
         >
           <Icon name="plus" size={24} />
         </button>

@@ -31,7 +31,7 @@ export function DeleteAccount() {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <div className="overflow-hidden rounded-2xl bg-card px-4 py-3.5">
+        <div className="overflow-hidden rounded-3xl border border-line bg-card px-4 py-3.5">
           <p className="m-0 text-[13px] font-semibold text-ink-2">
             {t("household.deleteAccount.signedInAs")}
           </p>
@@ -39,7 +39,7 @@ export function DeleteAccount() {
         </div>
 
         <div className="flex flex-col gap-2.5">
-          <div className="flex flex-col gap-2 rounded-2xl bg-card px-4 py-3.5">
+          <div className="flex flex-col gap-2 rounded-3xl border border-line bg-card px-4 py-3.5">
             <p className="m-0 text-base font-extrabold">
               {t("household.deleteAccount.willDeleteTitle")}
             </p>
@@ -65,7 +65,7 @@ export function DeleteAccount() {
           </div>
 
           {plan.transferredHouseholds.length > 0 && (
-            <div className="flex flex-col gap-1.5 rounded-2xl bg-card px-4 py-3.5">
+            <div className="flex flex-col gap-1.5 rounded-3xl border border-line bg-card px-4 py-3.5">
               <p className="m-0 text-base font-extrabold">
                 {t("household.deleteAccount.transferredHouseholdsTitle", {
                   count: plan.transferredHouseholds.length,
@@ -85,7 +85,7 @@ export function DeleteAccount() {
           )}
 
           {plan.keptHouseholds.length > 0 && (
-            <div className="flex flex-col gap-1.5 rounded-2xl bg-card px-4 py-3.5">
+            <div className="flex flex-col gap-1.5 rounded-3xl border border-line bg-card px-4 py-3.5">
               <p className="m-0 text-base font-extrabold">
                 {t("household.deleteAccount.keptHouseholdsTitle", {
                   count: plan.keptHouseholds.length,
