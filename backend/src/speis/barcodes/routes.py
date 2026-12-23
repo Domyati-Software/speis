@@ -79,17 +79,10 @@ class BarcodesController(Controller):
         resolution = await _resolve_code(
             db_session, household_id, code, request.user.locale, settings
         )
-        outcome = (
-            "known"
-            if isinstance(resolution, Known)
-            else "suggested"
-            if isinstance(resolution, Suggested)
-            else "unknown"
-        )
         analytics.capture(
             str(request.user.id),
             "barcode_scanned",
-            {"household_id": str(household_id), "outcome": outcome},
+            {"household_id": str(household_id), "outcome": resolution.__struct_config__.tag},
         )
         return resolution
 

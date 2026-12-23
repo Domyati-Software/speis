@@ -19,7 +19,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.analytics import Analytics
+from speis.analytics import Analytics, capture_receipt_imported
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import Membership, ReceiptAlias, User, WaitingReceipt
@@ -371,14 +371,13 @@ class ReceiptsController(Controller):
         )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
-        analytics.capture(
-            str(request.user.id),
-            "receipt_imported",
-            {
-                "kind": "pdf",
-                "store": receipt.store or None,
-                "item_count": len(matched.items),
-            },
+        capture_receipt_imported(
+            analytics,
+            request.user.id,
+            household_id,
+            kind="pdf",
+            store=receipt.store,
+            item_count=len(receipt.lines),
         )
         return matched
 
@@ -403,14 +402,13 @@ class ReceiptsController(Controller):
         )
         matched = await match_receipt(db_session, household_id, receipt, receipt.store)
         matched.capture_id = capture_id
-        analytics.capture(
-            str(request.user.id),
-            "receipt_imported",
-            {
-                "kind": "photo",
-                "store": receipt.store or None,
-                "item_count": len(matched.items),
-            },
+        capture_receipt_imported(
+            analytics,
+            request.user.id,
+            household_id,
+            kind="photo",
+            store=receipt.store,
+            item_count=len(receipt.lines),
         )
         return matched
 
@@ -499,15 +497,14 @@ class ReceiptsController(Controller):
         if not receipt.lines:
             raise ClientException("empty_receipt", status_code=422)
         saved = await save_waiting(db_session, household_id, receipt, capture_id)
-        analytics.capture(
-            str(request.user.id),
-            "receipt_imported",
-            {
-                "kind": "photo",
-                "store": receipt.store or None,
-                "item_count": len(receipt.lines),
-                "parked": True,
-            },
+        capture_receipt_imported(
+            analytics,
+            request.user.id,
+            household_id,
+            kind="photo",
+            store=receipt.store,
+            item_count=len(receipt.lines),
+            parked=True,
         )
         return saved
 

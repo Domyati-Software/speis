@@ -129,6 +129,8 @@ def session_guard(alchemy: SQLAlchemyAsyncConfig) -> Guard:
             session.expires_at = now + SESSION_LIFETIME
             connection.state[_REFRESHED_TOKEN] = token
         connection.scope["user"] = user
+        # Snapshot the UUID before rollback can expire ORM attributes on error.
+        connection.state["actor_id"] = str(user.id)
 
     return require_session
 

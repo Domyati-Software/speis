@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { analyticsConfigQuery, toAnalyticsConfig } from "../analytics/posthog";
+import { analyticsConfigQuery, isAnalyticsEnabled, shutdownAnalytics } from "../analytics/posthog";
 import { useAnalyticsOptOut } from "../analytics/preference";
 import { useData } from "../data/queries";
 import { Icon } from "../ui/Icon";
@@ -11,7 +11,7 @@ export function AnalyticsRow() {
   const query = useQuery(analyticsConfigQuery(useData()));
   const [optedOut, setOptedOut] = useAnalyticsOptOut();
 
-  if (!toAnalyticsConfig(query.data).enabled) return null;
+  if (!isAnalyticsEnabled(query.data)) return null;
 
   const enabled = !optedOut;
 
@@ -31,7 +31,10 @@ export function AnalyticsRow() {
         role="switch"
         aria-checked={enabled}
         aria-label={t("household.analytics.title")}
-        onClick={() => setOptedOut(enabled)}
+        onClick={() => {
+          if (enabled) shutdownAnalytics();
+          setOptedOut(enabled);
+        }}
         className={`ph-no-capture relative h-8 w-[52px] shrink-0 cursor-pointer rounded-full transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-[#4f9a73] ${enabled ? "bg-brand" : "bg-bar-off"}`}
       >
         <span className="sr-only">

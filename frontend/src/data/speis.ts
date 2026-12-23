@@ -3,7 +3,7 @@ import type { HomeIcon, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
-export type ApiAnalyticsConfig = Schemas["AnalyticsConfig"];
+export type ApiAnalyticsConfig = Schemas["AnalyticsEnabled"] | Schemas["AnalyticsDisabled"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
 export type ApiHousehold = Schemas["HouseholdDetail"];
 export type ApiStats = Schemas["Stats"];

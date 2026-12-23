@@ -11,16 +11,15 @@ import msgspec
 from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import State
 from litestar.di import NamedDependency
-from litestar.params import FromPath, JSONBody, QueryParameter, SkipValidation
+from litestar.params import FromPath, JSONBody, QueryParameter
 from msgspec import Meta, Struct
 from sqlalchemy import Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.analytics import Analytics
 from speis.db.models import EventImpact, EventRow, Household, User
-from speis.stock.apply import Add, Discard, Freeze, Lot, UseUp
-from speis.stock.commands import AvoidDuplicate, CheckStock, Command, CommandKind, CommandResult
+from speis.stock.apply import Discard, Freeze, Lot, UseUp
+from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
 from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry, StoredState, stored_state
@@ -536,75 +535,6 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
     )
 
 
-def _capture_command_events(
-    analytics: Analytics,
-    user_id: UUID,
-    household_id: UUID,
-    commands: list[Command],
-    results: list[CommandResult],
-) -> None:
-    counts: dict[str, int] = defaultdict(int)
-    units: dict[str, int] = defaultdict(int)
-    all_units_known: dict[str, bool] = defaultdict(lambda: True)
-    receipt_count = 0
-    receipt_units = 0
-    barcode_count = 0
-    barcode_units = 0
-    for cmd, result in zip(commands, results, strict=False):
-        if result.status != "applied":
-            continue
-        if isinstance(cmd, Add):
-            name = "stock_added"
-            counts[name] += 1
-            units[name] += cmd.units
-            if cmd.receipt_text is not None:
-                receipt_count += 1
-                receipt_units += cmd.units
-            if cmd.barcode is not None:
-                barcode_count += 1
-                barcode_units += cmd.units
-        elif isinstance(cmd, UseUp):
-            name = "stock_consumed"
-            counts[name] += 1
-            units[name] += cmd.units
-        elif isinstance(cmd, Freeze):
-            name = "stock_frozen"
-            counts[name] += 1
-            if cmd.units is None:
-                all_units_known[name] = False
-            else:
-                units[name] += cmd.units
-        elif isinstance(cmd, Discard):
-            name = "stock_discarded"
-            counts[name] += 1
-            units[name] += cmd.units
-        elif isinstance(cmd, CheckStock):
-            counts["fridge_check_completed"] += 1
-        elif isinstance(cmd, AvoidDuplicate):
-            name = "duplicate_avoided"
-            counts[name] += 1
-            units[name] += cmd.units
-    distinct_id = str(user_id)
-    home_id = str(household_id)
-    for event_name, count in counts.items():
-        props: dict[str, Any] = {"household_id": home_id, "count": count}
-        if event_name != "fridge_check_completed" and all_units_known[event_name]:
-            props["units"] = units[event_name]
-        analytics.capture(distinct_id, event_name, props)
-    if receipt_count > 0:
-        analytics.capture(
-            distinct_id,
-            "receipt_unpacked",
-            {"household_id": home_id, "count": receipt_count, "units": receipt_units},
-        )
-    if barcode_count > 0:
-        analytics.capture(
-            distinct_id,
-            "barcode_added",
-            {"household_id": home_id, "count": barcode_count, "units": barcode_units},
-        )
-
-
 class StockController(Controller):
     path = ""
 
@@ -615,11 +545,8 @@ class StockController(Controller):
         data: JSONBody[Annotated[list[Command], Meta(max_length=MAX_COMMANDS)]],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
-        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> list[CommandResult]:
-        results = await run_commands(db_session, household_id, request.user.id, data)
-        _capture_command_events(analytics, request.user.id, household_id, data, results)
-        return results
+        return await run_commands(db_session, household_id, request.user.id, data)
 
     @get("/stock")
     async def stock(

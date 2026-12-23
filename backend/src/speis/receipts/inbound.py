@@ -23,7 +23,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.analytics import Analytics
+from speis.analytics import Analytics, capture_receipt_imported
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.db.models import (
@@ -37,7 +37,12 @@ from speis.households.service import checked_actor, lock_member_household
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import ForwardingRequested, ReceiptArrived
 from speis.receipts import collect
-from speis.receipts.authorizations import authorized_senders, purge_confirmations, sender_ids
+from speis.receipts.authorizations import (
+    authorized_senders,
+    matching_sender_ids,
+    purge_confirmations,
+    sender_ids,
+)
 from speis.receipts.collect import Collector
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.mail import (
@@ -495,14 +500,13 @@ async def inbound_shortcut_receipt(
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
         return _shortcut_error("daily_limit_reached", german=german)
     saved = await save_waiting(db_session, household_id, receipt)
-    analytics.capture(
-        str(user_id),
-        "receipt_imported",
-        {
-            "kind": "shortcut",
-            "store": saved.store or None,
-            "item_count": saved.lines,
-        },
+    capture_receipt_imported(
+        analytics,
+        user_id,
+        household_id,
+        kind="shortcut",
+        store=saved.store,
+        item_count=saved.lines,
     )
     notice = await _receipt_notice(db_session, household_id, receipt, 1, push)
     logger.info(
@@ -615,7 +619,8 @@ async def _take_mail(
                 continue
             parsed.append(result)
     # Parsing can take seconds. Never hold a household write lock during that work.
-    if not await _mail_arrived(db_session, household_id, local_part, senders):
+    owner_ids = await _mail_arrived(db_session, household_id, local_part, senders)
+    if not owner_ids:
         return _dropped("receipt authorization expired")
     if not pdfs:
         return _dropped(
@@ -631,20 +636,15 @@ async def _take_mail(
             household_id=household_id,
             refused=refused,
         )
-    sender_user_ids: list[UUID] = []
-    for address in sorted(senders & members):
-        sender_user_ids.extend(await db_session.scalars(sender_ids(household_id, address)))
-    distinct_user_id = min(sender_user_ids) if sender_user_ids else None
-    if distinct_user_id is not None:
+    if len(owner_ids) == 1:
         for receipt, _ in parsed:
-            analytics.capture(
-                str(distinct_user_id),
-                "receipt_imported",
-                {
-                    "kind": "email",
-                    "store": receipt.store or None,
-                    "item_count": len(receipt.lines),
-                },
+            capture_receipt_imported(
+                analytics,
+                owner_ids[0],
+                household_id,
+                kind="email",
+                store=receipt.store,
+                item_count=len(receipt.lines),
             )
     notice = await _receipt_notice(db_session, household_id, parsed[0][0], len(parsed), push)
     kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _ in parsed)
@@ -658,18 +658,19 @@ async def _take_mail(
 
 async def _mail_arrived(
     db: AsyncSession, household_id: UUID, local_part: str, senders: set[str]
-) -> bool:
+) -> list[UUID] | None:
     """Recheck the destination and senders under the same lock as rotation and removal."""
     household = await db.scalar(
         select(Household).where(Household.id == household_id).with_for_update()
     )
     if household is None or household.receipt_address != local_part:
-        return False
-    if senders.isdisjoint(await db.scalars(authorized_senders(household_id))):
-        return False
+        return None
+    owner_ids = list(await db.scalars(matching_sender_ids(household_id, senders)))
+    if not owner_ids:
+        return None
     if household.receipt_mail_at is None:
         household.receipt_mail_at = datetime.now().astimezone()
-    return True
+    return owner_ids
 
 
 async def forget_old_receipts(db: AsyncSession) -> None:

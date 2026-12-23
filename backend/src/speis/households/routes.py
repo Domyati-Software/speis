@@ -355,7 +355,7 @@ async def update_me(
     analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Me:
     user = request.user
-    was_onboarded = user.onboarded_at is not None
+    just_onboarded = False
     starter = None
     if data.main_household_id is not None:
         if (
@@ -408,6 +408,7 @@ async def update_me(
             )
         if user.onboarded_at is None:
             user.onboarded_at = datetime.now().astimezone()
+            just_onboarded = True
     if data.main_household_id is not None:
         user.main_household_id = data.main_household_id
     if data.locale is not None:
@@ -425,7 +426,7 @@ async def update_me(
             await _main_today(db_session, user) + PAUSE if data.pause_reminders else None
         )
     await db_session.flush()
-    if data.onboarded and not was_onboarded:
+    if just_onboarded:
         analytics.capture(
             str(user.id),
             "onboarding_completed",
@@ -442,7 +443,7 @@ async def delete_me(
 ) -> Response[None]:
     user_id = str(request.user.id)
     await delete_user(db_session, request.user.id)
-    analytics.capture(user_id, "account_deleted")
+    analytics.capture(user_id, "account_deleted", {"$unset": ["email"]})
     return Response(None, status_code=204, cookies=[clear_session_cookie(request)])
 
 

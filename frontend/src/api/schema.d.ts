@@ -899,11 +899,20 @@ export interface components {
             /** @constant */
             type: "amount_missing";
         };
-        /** AnalyticsConfig */
-        AnalyticsConfig: {
-            enabled: boolean;
-            api_key?: string | null;
-            api_host?: string | null;
+        /** AnalyticsDisabled */
+        AnalyticsDisabled: {
+            /**
+             * @default false
+             * @constant
+             */
+            enabled?: false;
+        };
+        /** AnalyticsEnabled */
+        AnalyticsEnabled: {
+            /** @constant */
+            enabled: true;
+            api_key: string;
+            api_host: string;
         };
         /** AvoidDuplicate */
         AvoidDuplicate: {
@@ -2619,7 +2628,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnalyticsConfig"];
+                    "application/json": components["schemas"]["AnalyticsEnabled"] | components["schemas"]["AnalyticsDisabled"];
                 };
             };
         };

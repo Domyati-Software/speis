@@ -16,6 +16,20 @@ class ConfigError(Exception):
 ReceiptReader = Literal["gemini", "haiku", "ocr"]
 
 
+def _validate_https_origin(value: str, name: str) -> None:
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(f"{name} must be a bare https:// origin without path, query, or fragment")
+
+
 class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     database_url: Annotated[str, msgspec.Meta(pattern=r"^postgresql\+asyncpg://")]
     public_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")]
@@ -89,6 +103,16 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
         key = self.vapid_private_key
         if key is not None and public_key_of(key) != self.vapid_public_key:
             raise ValueError("VAPID_PUBLIC_KEY does not belong to VAPID_PRIVATE_KEY")
+        _validate_https_origin(self.posthog_host, "POSTHOG_HOST")
+        if self.posthog_server_host is not None:
+            _validate_https_origin(self.posthog_server_host, "POSTHOG_SERVER_HOST")
+        if self.posthog_api_key is not None:
+            if self.posthog_api_key.startswith("phx_"):
+                raise ValueError(
+                    "POSTHOG_API_KEY must be a public project token (phc_), not a personal API key"
+                )
+            if not self.posthog_api_key.startswith("phc_"):
+                raise ValueError("POSTHOG_API_KEY must start with phc_")
 
     @property
     def push_on(self) -> bool:
@@ -138,8 +162,12 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         normalized = dict(env)
         for key in ("POSTHOG_API_KEY", "POSTHOG_HOST", "POSTHOG_SERVER_HOST"):
             value = normalized.get(key)
-            if value is not None and not value.strip():
-                normalized.pop(key, None)
+            if value is not None:
+                stripped = value.strip()
+                if stripped:
+                    normalized[key] = stripped
+                else:
+                    normalized.pop(key, None)
         names = normalized.get("RECEIPT_MODELS", "")
         readers = dict.fromkeys(names.split(",") if names else [])
         readers["ocr"] = None

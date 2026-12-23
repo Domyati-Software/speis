@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { getAnalyticsSessionId } from "../analytics/posthog";
 import type { paths } from "../api/schema";
 import type { Language } from "../ui/model";
 import type { Command, SpeisData } from "./speis";
@@ -45,6 +46,10 @@ export function createApiData(
       onRequest({ request }) {
         if (!session.active()) throw new ApiError(401, null);
         request.headers.set("X-Speis-User", session.userId);
+        const analyticsSessionId = getAnalyticsSessionId(session.userId);
+        if (analyticsSessionId) {
+          request.headers.set("X-POSTHOG-SESSION-ID", analyticsSessionId);
+        }
       },
       onResponse({ response }) {
         if (!session.active()) throw new ApiError(401, null);

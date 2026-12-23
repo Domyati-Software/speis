@@ -84,8 +84,8 @@ function WelcomeSteps({ me }: { me: Me }) {
   useEffect(() => {
     if (!step || lastViewedStep.current === step) return;
     lastViewedStep.current = step;
-    captureAnalyticsEvent("onboarding_step_viewed", { step });
-  }, [step]);
+    captureAnalyticsEvent("onboarding_step_viewed", { step }, me.id);
+  }, [step, me.id]);
 
   useEffect(
     () => () => {
@@ -108,13 +108,17 @@ function WelcomeSteps({ me }: { me: Me }) {
 
   const finish = () => {
     lockBriefly();
-    void navigate({ to: "/" });
+    void navigate({
+      to: "/h/$householdId",
+      params: { householdId: me.mainHouseholdId },
+      replace: true,
+    });
   };
   const advance = () => {
     // Past the Home Screen or reminder step, this browser has its device steps behind it, even
     // when setup then leaves through an invite.
     if (step === "home" || step === "notify") rememberDeviceWelcomed();
-    captureAnalyticsEvent("onboarding_step_completed", { step });
+    captureAnalyticsEvent("onboarding_step_completed", { step }, me.id);
     if (next) go(next);
     else finish();
   };
@@ -146,6 +150,7 @@ function WelcomeSteps({ me }: { me: Me }) {
           progress={progress}
           onBack={onBack}
           onDone={() => {
+            captureAnalyticsEvent("onboarding_step_completed", { step: "household" }, me.id);
             if (household.members.length !== 1) finish();
           }}
         />

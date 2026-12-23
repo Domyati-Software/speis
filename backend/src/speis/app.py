@@ -6,17 +6,15 @@ from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig, SQLAlche
 from litestar import Litestar, Router, get
 from litestar.datastructures import State
 from litestar.di import NamedDependency, Provide
-from litestar.middleware import DefineMiddleware
 from litestar.openapi import OpenAPIConfig
 from litestar.status_codes import HTTP_500_INTERNAL_SERVER_ERROR
 from litestar.types import BeforeMessageSendHookHandler, Message, Scope
 from msgspec import Struct
-from posthog.integrations.asgi import PosthogASGIMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.access_log import log_access
-from speis.analytics import Analytics, analytics_for
+from speis.analytics import Analytics, AnalyticsSession, analytics_for, request_analytics
 from speis.analytics.routes import analytics_config
 from speis.auth.origin import OriginCheck
 from speis.auth.routes import AuthController, dev_login
@@ -133,8 +131,8 @@ def create_app(
             app.state.analytics = active
             yield
 
-    def provide_analytics(state: State) -> Analytics:
-        return state.analytics
+    def provide_analytics(state: State, scope: Scope) -> Analytics:
+        return request_analytics(state, scope)
 
     public_handlers = [
         health,
@@ -186,8 +184,8 @@ def create_app(
     return Litestar(
         route_handlers=[well_known_router(), public_api, private_api, frontend_router()],
         middleware=[
-            DefineMiddleware(PosthogASGIMiddleware, capture_exceptions=False),
             OriginCheck(settings.public_url),
+            *([AnalyticsSession()] if settings.analytics_on else []),
         ],
         logging_config=logging_config(settings.log_format),
         exception_handlers={HTTP_500_INTERNAL_SERVER_ERROR: log_server_error},

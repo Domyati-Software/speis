@@ -84,12 +84,14 @@ def log_server_error(request: Request[Any, Any, Any], exc: Exception) -> Respons
         ),
     )
     analytics = getattr(request.app.state, "analytics", None)
-    if analytics is not None:
-        user = request.scope.get("user")
-        distinct_id = str(user.id) if getattr(user, "id", None) is not None else None
-        analytics.capture_exception(
-            exc,
-            distinct_id=distinct_id,
-            properties={"route": route_label(request.scope), "method": request.method},
-        )
+    distinct_id = request.scope.get("state", {}).get("actor_id")
+    if analytics is not None and isinstance(distinct_id, str) and distinct_id:
+        try:
+            analytics.capture_exception(
+                exc,
+                distinct_id=distinct_id,
+                properties={"route": route_label(request.scope), "method": request.method},
+            )
+        except Exception:
+            errors.warning("Failed to report server error to analytics", exc_info=True)
     return create_exception_response(request, InternalServerException())

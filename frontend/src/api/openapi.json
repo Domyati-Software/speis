@@ -852,7 +852,14 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/AnalyticsConfig"
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AnalyticsEnabled"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AnalyticsDisabled"
+                                        }
+                                    ]
                                 }
                             }
                         }
@@ -4898,37 +4905,38 @@
                 ],
                 "title": "AmountMissing"
             },
-            "AnalyticsConfig": {
+            "AnalyticsDisabled": {
                 "properties": {
                     "enabled": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "const": false,
+                        "default": false
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "AnalyticsDisabled"
+            },
+            "AnalyticsEnabled": {
+                "properties": {
+                    "enabled": {
+                        "type": "boolean",
+                        "const": true
                     },
                     "api_key": {
-                        "oneOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
+                        "type": "string"
                     },
                     "api_host": {
-                        "oneOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
+                        "type": "string"
                     }
                 },
                 "type": "object",
                 "required": [
+                    "api_host",
+                    "api_key",
                     "enabled"
                 ],
-                "title": "AnalyticsConfig"
+                "title": "AnalyticsEnabled"
             },
             "AvoidDuplicate": {
                 "properties": {

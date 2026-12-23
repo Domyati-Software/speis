@@ -13,7 +13,7 @@ from litestar.response import Redirect
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.analytics import Analytics
+from speis.analytics import Analytics, capture_sign_in
 from speis.auth import google
 from speis.auth.flow import FLOW_COOKIE, FLOW_TTL_SECONDS, is_local_path, new_flow, seal, unseal
 from speis.auth.sessions import (
@@ -90,16 +90,8 @@ class AuthController(Controller):
         locale = flow.locale or pick_locale(request.headers.get("accept-language"))
         user_id, created = await upsert_user(db_session, identity, locale)
         token = create_session(db_session, user_id, now)
-        if created:
-            analytics.capture(
-                str(user_id),
-                "user_signed_up",
-                {"provider": "google", "$set": {"email": identity.email}},
-            )
-        analytics.capture(
-            str(user_id),
-            "user_signed_in",
-            {"provider": "google", "is_new_user": created, "$set": {"email": identity.email}},
+        capture_sign_in(
+            analytics, user_id, provider="google", email=identity.email, created=created
         )
         return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
 
@@ -133,16 +125,12 @@ async def dev_login(
     locale = data.locale or pick_locale(request.headers.get("accept-language"))
     user_id, created = await upsert_user(db_session, identity, locale)
     token = create_session(db_session, user_id, datetime.now().astimezone())
-    person_props: dict[str, Any] = {"email": identity.email, "$internal_or_test_user": True}
-    if created:
-        analytics.capture(
-            str(user_id),
-            "user_signed_up",
-            {"provider": "dev", "$set": person_props},
-        )
-    analytics.capture(
-        str(user_id),
-        "user_signed_in",
-        {"provider": "dev", "is_new_user": created, "$set": person_props},
+    capture_sign_in(
+        analytics,
+        user_id,
+        provider="dev",
+        email=identity.email,
+        created=created,
+        is_test_user=True,
     )
     return Response(None, status_code=204, cookies=[session_cookie(token)])
