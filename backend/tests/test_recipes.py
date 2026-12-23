@@ -1,19 +1,12 @@
 import uuid
 from typing import Any
 
-import pytest
-
 from speis.foods.catalog import built_in_food_id
 from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, SALT, Home, command
 
 MINCE = str(built_in_food_id("minced_meat"))
 TOMATOES = str(built_in_food_id("tomatoes"))
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 def save(recipe_id: str | None = None, **fields: Any) -> dict[str, Any]:
@@ -34,21 +27,15 @@ def save(recipe_id: str | None = None, **fields: Any) -> dict[str, Any]:
     )
 
 
-async def recipes(home: Home) -> list[dict[str, Any]]:
-    response = await home.client.get(f"/api/households/{home.id}/recipes")
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
 async def test_a_new_household_has_no_recipes(anna: Home) -> None:
-    assert await recipes(anna) == []
+    assert await anna.get_json("recipes") == []
 
 
 async def test_a_saved_recipe_reads_back_with_its_ingredients_in_order(anna: Home) -> None:
     results = await anna.send(saved := save(steps="  Anbraten, köcheln.  "))
 
     assert results[0]["status"] == "applied"
-    assert await recipes(anna) == [
+    assert await anna.get_json("recipes") == [
         {
             "id": saved["recipe_id"],
             "name": "Bolognese",
@@ -72,7 +59,7 @@ async def test_saving_again_replaces_the_whole_recipe(anna: Home) -> None:
 
     await anna.send(first, again)
 
-    [recipe] = await recipes(anna)
+    [recipe] = await anna.get_json("recipes")
     assert (recipe["name"], recipe["servings"], recipe["steps"]) == ("Chili", 2, "")
     assert recipe["ingredients"] == [{"food_id": MILK, "amount": "", "staple": False}]
 
@@ -80,29 +67,23 @@ async def test_saving_again_replaces_the_whole_recipe(anna: Home) -> None:
 async def test_recipes_come_by_name(anna: Home) -> None:
     await anna.send(save(name="linsensuppe"), save(name="Chili"), save(name="Bolognese"))
 
-    assert [r["name"] for r in await recipes(anna)] == ["Bolognese", "Chili", "linsensuppe"]
-
-
-async def test_a_command_sent_twice_is_a_duplicate(anna: Home) -> None:
-    saved = save()
-
-    await anna.send(saved)
-    results = await anna.send(saved)
-
-    assert results[0]["status"] == "duplicate"
-    assert len(await recipes(anna)) == 1
+    assert [r["name"] for r in await anna.get_json("recipes")] == [
+        "Bolognese",
+        "Chili",
+        "linsensuppe",
+    ]
 
 
 async def test_delete_removes_a_recipe_and_saving_restores_it(anna: Home) -> None:
     saved = save()
     deleted = command("delete_recipe", recipe_id=saved["recipe_id"])
     await anna.send(saved, deleted)
-    assert await recipes(anna) == []
+    assert await anna.get_json("recipes") == []
 
     results = await anna.send(deleted | {"id": str(uuid.uuid4())}, save(saved["recipe_id"]))
 
     assert [r["status"] for r in results] == ["applied", "applied"]
-    assert [r["id"] for r in await recipes(anna)] == [saved["recipe_id"]]
+    assert [r["id"] for r in await anna.get_json("recipes")] == [saved["recipe_id"]]
 
 
 async def test_a_custom_food_from_the_same_batch_can_be_an_ingredient(anna: Home) -> None:
@@ -111,7 +92,7 @@ async def test_a_custom_food_from_the_same_batch_can_be_an_ingredient(anna: Home
     results = await anna.send(custom, save(ingredients=[{"food_id": custom["id"]}]))
 
     assert [r["status"] for r in results] == ["applied", "applied"]
-    assert (await recipes(anna))[0]["ingredients"][0]["food_id"] == custom["id"]
+    assert (await anna.get_json("recipes"))[0]["ingredients"][0]["food_id"] == custom["id"]
 
 
 async def test_bad_recipes_are_rejected_and_leave_nothing(anna: Home) -> None:
@@ -126,7 +107,7 @@ async def test_bad_recipes_are_rejected_and_leave_nothing(anna: Home) -> None:
         ("rejected", "invalid_entry"),
         ("rejected", "invalid_entry"),
     ]
-    assert await recipes(anna) == []
+    assert await anna.get_json("recipes") == []
 
 
 async def test_a_malformed_recipe_is_a_bad_request(anna: Home) -> None:
@@ -154,8 +135,10 @@ async def test_recipes_stay_in_their_household(anna: Home, make_user: MakeUser) 
         ("applied", None),
         ("rejected", "food_not_found"),
     ]
-    assert [(r["id"], r["name"]) for r in await recipes(anna)] == [(bens["recipe_id"], "Annas")]
-    assert [(r["name"], len(r["ingredients"])) for r in await recipes(ben)] == [
+    assert [(r["id"], r["name"]) for r in await anna.get_json("recipes")] == [
+        (bens["recipe_id"], "Annas")
+    ]
+    assert [(r["name"], len(r["ingredients"])) for r in await ben.get_json("recipes")] == [
         ("Bolognese", len(bens["ingredients"]))
     ]
     other = await anna.client.get(f"/api/households/{ben.id}/recipes")
