@@ -139,7 +139,7 @@ async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestCl
     assert (receipt["store"], receipt["lines"]) == ("rewe", 18)
 
 
-async def test_a_mail_the_database_could_not_keep_is_refused_so_cloudflare_retries(
+async def test_a_mail_the_database_could_not_keep_is_refused_so_the_sender_retries(
     anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch, pushes: FakePush
 ) -> None:
     address = await receipt_address(anna)
