@@ -6,7 +6,7 @@ import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../u
 import { type CloseOverlay, useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
-import { receiptMatches } from "./lineSearch";
+import { receiptClues, receiptMatches } from "./lineSearch";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -159,10 +159,10 @@ export function FoodGridSkeleton() {
   );
 }
 
-type SearchProps = {
+export type FoodSearchProps = {
   guide?: FoodGuide;
   householdId: string;
-  initialQuery: string;
+  initialQuery?: string;
   title: string;
   onPick: (food: FoodChoice) => void;
   /** Names a new food on its own screen. */
@@ -170,12 +170,12 @@ type SearchProps = {
   /** What a new food is called before anything is typed, such as the scanned product's name. */
   newName?: string;
   /** In receipt review, show identifying details and offer creation after the matches. */
-  receiptSearch?: boolean;
+  source?: "catalog" | "receipt";
   onClose: () => void;
 };
 
 /** Food search in a sheet of its own, over a screen that has no sheet to search in. */
-export function FoodSearch(props: SearchProps) {
+export function FoodSearch(props: FoodSearchProps) {
   return (
     <Sheet label={props.title} onClose={props.onClose} tall>
       <FoodSearchPanel {...props} />
@@ -187,18 +187,18 @@ export function FoodSearch(props: SearchProps) {
 export function FoodSearchPanel({
   guide,
   householdId,
-  initialQuery,
+  initialQuery = "",
   title,
   onPick,
   onCreate,
   newName,
-  receiptSearch = false,
+  source = "catalog",
   onClose,
-}: SearchProps) {
+}: FoodSearchProps) {
   const { t } = useTranslation();
-  const language = useLanguage();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState(initialQuery);
+  const results = useFoodResults(foods, query, source, guide?.foodId);
   const input = useRef<HTMLInputElement>(null);
 
   const prompt = !query.trim() ? guide?.prompt : undefined;
@@ -216,9 +216,7 @@ export function FoodSearchPanel({
             if (guide?.retry) guide.clearRetry();
             setQuery(text);
           }}
-          onEnter={() =>
-            pickFirst(foods ?? [], query, language, onPick, onCreate, guide, receiptSearch)
-          }
+          onEnter={() => results.pickFirst(onPick, onCreate)}
           onEscape={onClose}
         />
         <button
@@ -261,12 +259,10 @@ export function FoodSearchPanel({
         ) : (
           <FoodMatches
             householdId={householdId}
-            foods={foods}
-            query={query}
+            results={results}
             onPick={onPick}
             onCreate={onCreate}
             guide={guide}
-            receiptSearch={receiptSearch}
           />
         )}
       </div>
@@ -298,9 +294,9 @@ export function InlineFoodSearch({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const language = useLanguage();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState("");
+  const results = useFoodResults(foods, query);
   const [focused, setFocused] = useState(false);
   const searching = focused || query.trim() !== "";
   useEffect(() => onSearching(searching), [searching, onSearching]);
@@ -328,7 +324,7 @@ export function InlineFoodSearch({
           label={t("add.searchTitle.type")}
           query={query}
           onQuery={setQuery}
-          onEnter={() => pickFirst(foods ?? [], query, language, pick, create)}
+          onEnter={() => results.pickFirst(pick, create)}
           onEscape={cancel}
           onFocus={() => {
             setFocused(true);
@@ -351,13 +347,7 @@ export function InlineFoodSearch({
       {query.trim() === "" ? (
         children
       ) : foods ? (
-        <FoodMatches
-          householdId={householdId}
-          foods={foods}
-          query={query}
-          onPick={pick}
-          onCreate={create}
-        />
+        <FoodMatches householdId={householdId} results={results} onPick={pick} onCreate={create} />
       ) : (
         <FoodGridSkeleton />
       )}
@@ -401,7 +391,12 @@ export function SearchField({
         onFocus={onFocus}
         onBlur={onBlur}
         onKeyDown={(event) => {
-          if (event.key === "Enter") onEnter();
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter") {
+            // Closing the sheet restores focus to its opener. Enter must not activate it again.
+            event.preventDefault();
+            onEnter();
+          }
           if (event.key === "Escape") {
             event.preventDefault();
             onEscape();
@@ -416,82 +411,70 @@ export function SearchField({
   );
 }
 
-/** Enter picks the best match, or names a new food when nothing matches. */
-function pickFirst(
-  foods: readonly FoodChoice[],
+/** Enter and the visible rows share the ranking, including the guided choice. */
+function useFoodResults(
+  foods: readonly FoodChoice[] | undefined,
   query: string,
-  language: "de" | "en",
-  onPick: (food: FoodChoice) => void,
-  onCreate: (text: string) => void,
-  guide?: FoodGuide,
-  receiptSearch = false,
+  source: FoodSearchProps["source"] = "catalog",
+  guideId?: string,
 ) {
-  const matches = receiptSearch
-    ? receiptMatches(foods, query, language).matches
-    : searchFoods(foods, query, language);
-  const first =
-    (guide && matches.slice(0, 20).find((food) => guide.foodId === food.id)) ?? matches[0];
-  if (first) onPick(first);
-  else if (query.trim()) onCreate(query.trim());
+  const language = useLanguage();
+  const text = query.trim();
+  const receipt = source === "receipt";
+  return useMemo(() => {
+    const { matches, likely } =
+      !foods || !text
+        ? { matches: foods ?? [], likely: undefined }
+        : receipt
+          ? receiptMatches(foods, text, language)
+          : { matches: searchFoods(foods, text, language), likely: undefined };
+    const rows = matches.slice(0, 20);
+    const first = rows.find((food) => food.id === guideId) ?? rows[0];
+    const canCreate =
+      !!text &&
+      !likely &&
+      !matches.some((food) => namedExactly(food.names, text) || namedCompactly(food.names, text));
+    function pickFirst(onPick: FoodSearchProps["onPick"], onCreate: FoodSearchProps["onCreate"]) {
+      if (first) onPick(first);
+      else if (canCreate) onCreate(text);
+    }
+    return { text, receipt, rows, likely, canCreate, pickFirst };
+  }, [foods, text, language, receipt, guideId]);
 }
-
-// Only use a catalog key for these hints. A household can change a food's icon.
-const clues = {
-  tomato_paste: "add.receipt.clues.tomatoPaste",
-  passata: "add.receipt.clues.passata",
-  canned_tomatoes: "add.receipt.clues.cannedTomatoes",
-  tomatoes: "add.receipt.clues.tomatoes",
-  milk: "add.receipt.clues.milk",
-  uht_milk: "add.receipt.clues.uht",
-  cream: "add.receipt.clues.cream",
-  sour_cream: "add.receipt.clues.sourCream",
-} as const;
 
 /** The foods matching what was typed, and a new food when none is called exactly that. */
 function FoodMatches({
   guide,
   householdId,
-  foods,
-  query,
+  results,
   onPick,
   onCreate,
-  receiptSearch = false,
-}: {
-  householdId: string;
-  foods: readonly FoodChoice[];
-  query: string;
-  onPick: (food: FoodChoice) => void;
-  onCreate: (text: string) => void;
-  guide?: FoodGuide;
-  receiptSearch?: boolean;
+}: Pick<FoodSearchProps, "householdId" | "onPick" | "onCreate" | "guide"> & {
+  results: ReturnType<typeof useFoodResults>;
 }) {
   const { t } = useTranslation();
   const name = useName();
   const categoryName = useCategoryName(householdId);
-  const language = useLanguage();
-  const text = query.trim();
-  const { matches, likely } = useMemo(
-    () =>
-      receiptSearch
-        ? receiptMatches(foods, query, language)
-        : { matches: searchFoods(foods, query, language), likely: undefined },
-    [foods, query, language, receiptSearch],
-  );
-  const exact = matches.some(
-    (food) => namedExactly(food.names, text) || namedCompactly(food.names, text),
-  );
-  const create = !exact && !likely && (
+  const { rows, text, receipt, likely, canCreate } = results;
+  const subtitle = (food: FoodChoice) => {
+    if (!receipt) return categoryName(food.category);
+    const clue = food.key && receiptClues.get(food.key);
+    return clue
+      ? t(clue)
+      : `${categoryName(food.category)} · ${t(`household.locations.kind.${food.locationKind}`)}`;
+  };
+  const create = canCreate && (
     <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
   );
   return (
     <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
-      {!receiptSearch && create}
-      {receiptSearch && matches.length > 0 && (
+      {!receipt && create}
+      {receipt && rows.length > 0 && (
         <li className="bg-canvas px-1 pb-2 text-sm font-extrabold text-ink-2">
           {t("add.receipt.matches")}
         </li>
       )}
-      {matches.slice(0, 20).map((food, index) => (
+      {rows.map((food, index) => (
         <li key={food.id} className="border-divider border-t first:border-t-0">
           {guide && guide.foodId === food.id && <GuideTip label={guide.label} />}
           <button
@@ -504,20 +487,14 @@ function FoodMatches({
               short={food.short}
               icon={food.icon}
               tile={food.tile}
-              size={receiptSearch ? "lg" : "md"}
+              size={receipt ? "lg" : "md"}
               homemade={food.homemade}
             />
             <span className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">
               {name(food.names)}
-              <span className="block text-xs font-semibold text-ink-2">
-                {receiptSearch
-                  ? food.key && Object.hasOwn(clues, food.key)
-                    ? t(clues[food.key as keyof typeof clues])
-                    : `${categoryName(food.category)} · ${t(`household.locations.kind.${food.locationKind}`)}`
-                  : categoryName(food.category)}
-              </span>
+              <span className="block text-xs font-semibold text-ink-2">{subtitle(food)}</span>
             </span>
-            {receiptSearch &&
+            {receipt &&
               (index === 0 &&
               (food === likely ||
                 namedExactly(food.names, text) ||
@@ -531,7 +508,7 @@ function FoodMatches({
           </button>
         </li>
       ))}
-      {receiptSearch && create}
+      {receipt && create}
     </ul>
   );
 }

@@ -5,11 +5,10 @@ import {
   useCategories,
   useCategoryName,
   useFoodMap,
-  useFoods,
   useHousehold,
   useStock,
 } from "../../../../data/queries";
-import { groupByCategory, outOfStockFoods } from "../../../../have/browse";
+import { browseInventory, NO_FILTERS } from "../../../../have/inventory";
 import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
@@ -19,13 +18,11 @@ import { MoveSheet } from "../../../../ui/MoveSheet";
 import {
   agoLabel,
   byFood,
-  type Category,
   type FoodChoice,
   type FoodGroup,
   type LocationKind,
   relativeDay,
   type StockItem,
-  searchFoods,
 } from "../../../../ui/model";
 import {
   Avatar,
@@ -47,7 +44,7 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
   component: Inventory,
 });
 
-type LocationFilter = { kind: "all" } | { kind: "location"; id: string } | { kind: "outOfStock" };
+const EMPTY_FOODS = new Map<string, FoodChoice>();
 
 function Inventory() {
   const { t } = useTranslation();
@@ -59,21 +56,15 @@ function Inventory() {
   const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
-  const foods = useFoods(householdId).data ?? [];
-  const foodMap = useFoodMap(householdId);
+  const foodsById = useFoodMap(householdId) ?? EMPTY_FOODS;
   const today = useToday();
   const language = useLanguage();
   const filters = useRef<HTMLFieldSetElement>(null);
-  const [query, setQuery] = useState("");
-  const [location, setLocation] = useState<LocationFilter>({ kind: "all" });
-  const [category, setCategory] = useState<Category | null>(null);
+  const [selection, setSelection] = useState(NO_FILTERS);
+  const { query, category } = selection;
   const [moving, setMoving] = useState<StockItem | null>(null);
 
   const items = stock.data ?? [];
-  const outOfStock = outOfStockFoods(foods, items);
-  const activeLocation: LocationFilter =
-    location.kind === "outOfStock" && outOfStock.length === 0 ? { kind: "all" } : location;
-  const foodsById = useMemo(() => foodMap ?? new Map(), [foodMap]);
   const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
   const skipped = skippedLotIds(householdId, today);
   const unsureIds = new Set(
@@ -81,55 +72,32 @@ function Inventory() {
   );
   const actionableUnsureCount = countQueue(assessed, today, "unsure", skipped);
   const smartCount = countQueue(assessed, today, "smart", skipped);
-  // Keep the food aliases and the specific variety searchable together.
-  const filtered = query.trim()
-    ? searchFoods(
-        items.map((item) => ({
-          item,
-          names: item.names,
-          aliases: [...(foodsById.get(item.foodId)?.aliases ?? []), lotName(item, item.variant)],
-        })),
-        query,
-        language,
-      ).map(({ item }) => item)
-    : items;
-  const inLocation = filtered.filter(
-    (i) => activeLocation.kind !== "location" || i.location.id === activeLocation.id,
+  const {
+    activeLocation,
+    allCount,
+    outOfStock,
+    emptyMatches,
+    categoryOptions,
+    shelves,
+    sections,
+    resultCount,
+  } = browseInventory(
+    {
+      items,
+      foods: foodsById,
+      locations: household?.locations ?? [],
+      categories: catalogCategories,
+      fallbackCategory: t("inventory.categoryLabel"),
+      language,
+    },
+    selection,
   );
-  const inCategory = filtered.filter((i) => !category || i.category === category);
-  const filteredOut = query.trim() ? searchFoods(outOfStock, query, language) : outOfStock;
-  const outOfStockInCategory = filteredOut.filter((f) => !category || f.category === category);
-  const shown = inLocation.filter((i) => !category || i.category === category);
-  const fallbackCategory = t("inventory.categoryLabel");
-  const categorySource: readonly { category: Category }[] =
-    activeLocation.kind === "outOfStock" ? filteredOut : inLocation;
-  const categories = groupByCategory(
-    categorySource,
-    catalogCategories,
-    fallbackCategory,
-    category,
-  ).map(({ key, names, items: grouped }) => ({
+  const categories = categoryOptions.map(({ key, names, items }) => ({
     key,
-    count: grouped.length,
+    count: items.length,
     label: name(names),
   }));
-  const sections =
-    activeLocation.kind !== "location" || category
-      ? (household?.locations ?? []).map((l) => ({
-          key: l.id,
-          title: l.name,
-          items: shown.filter((i) => i.location.id === l.id),
-        }))
-      : groupByCategory(shown, catalogCategories, fallbackCategory).map(
-          ({ key, names, items: grouped }) => ({
-            key,
-            title: name(names),
-            items: grouped,
-          }),
-        );
   const activeCategory = categories.find((entry) => entry.key === category);
-  const resultCount =
-    activeLocation.kind === "outOfStock" ? outOfStockInCategory.length : shown.length;
 
   return (
     <div className="tab-page">
@@ -161,7 +129,7 @@ function Inventory() {
                 aria-label={t("recipes.have.label")}
                 placeholder={t("inventory.search")}
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => setSelection({ ...selection, query: event.target.value })}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                     void navigate({
@@ -195,7 +163,9 @@ function Inventory() {
                   aria-label={t("inventory.categoryLabel")}
                   title={activeCategory?.label ?? t("inventory.categoryLabel")}
                   value={category ?? ""}
-                  onChange={(event) => setCategory(event.target.value || null)}
+                  onChange={(event) =>
+                    setSelection({ ...selection, category: event.target.value || null })
+                  }
                   className="absolute inset-0 size-full cursor-pointer opacity-0"
                 >
                   <option value="">{t("inventory.categoryLabel")}</option>
@@ -216,27 +186,29 @@ function Inventory() {
             <StorageFilter
               kind="all"
               label={t("inventory.all")}
-              count={inCategory.length}
+              count={allCount}
               on={activeLocation.kind === "all"}
-              onClick={() => setLocation({ kind: "all" })}
+              onClick={() => setSelection({ ...selection, location: { kind: "all" } })}
             />
-            {household?.locations.map((loc) => (
+            {shelves.map((loc) => (
               <StorageFilter
-                key={loc.id}
+                key={loc.key}
                 kind={loc.kind}
-                label={loc.name}
-                count={inCategory.filter((i) => i.location.id === loc.id).length}
-                on={activeLocation.kind === "location" && activeLocation.id === loc.id}
-                onClick={() => setLocation({ kind: "location", id: loc.id })}
+                label={loc.title}
+                count={loc.items.length}
+                on={activeLocation.kind === "location" && activeLocation.id === loc.key}
+                onClick={() =>
+                  setSelection({ ...selection, location: { kind: "location", id: loc.key } })
+                }
               />
             ))}
             {items.length > 0 && outOfStock.length > 0 && (
               <StorageFilter
                 kind="outOfStock"
                 label={t("inventory.outOfStock")}
-                count={outOfStockInCategory.length}
+                count={emptyMatches.length}
                 on={activeLocation.kind === "outOfStock"}
-                onClick={() => setLocation({ kind: "outOfStock" })}
+                onClick={() => setSelection({ ...selection, location: { kind: "outOfStock" } })}
               />
             )}
           </fieldset>
@@ -249,9 +221,7 @@ function Inventory() {
                 type="button"
                 onClick={() => {
                   filters.current?.scrollTo({ left: 0 });
-                  setQuery("");
-                  setLocation({ kind: "all" });
-                  setCategory(null);
+                  setSelection(NO_FILTERS);
                 }}
                 className="pressable flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl font-extrabold text-brand-ink"
               >
@@ -285,31 +255,28 @@ function Inventory() {
               )}
             </div>
           ) : activeLocation.kind === "outOfStock" ? (
-            <OutOfStockGrid foods={outOfStockInCategory} householdId={householdId} />
+            <OutOfStockGrid foods={emptyMatches} householdId={householdId} />
           ) : (
             <div className="inventory-shelves">
-              {sections.map(
-                (section) =>
-                  section.items.length > 0 && (
-                    <section key={section.key} className="stock-section min-w-0">
-                      <ShelfTitle name={section.title} count={section.items.length} />
-                      <div className="inventory-list surface-group">
-                        {byFood(section.items)
-                          .map((group) => ({ group, label: groupName(group) }))
-                          .sort((a, b) => a.label.localeCompare(b.label, language))
-                          .map(({ group }) => (
-                            <FoodCard
-                              key={group.key}
-                              group={group}
-                              householdId={householdId}
-                              unsureIds={unsureIds}
-                              onMove={setMoving}
-                            />
-                          ))}
-                      </div>
-                    </section>
-                  ),
-              )}
+              {sections.map((section) => (
+                <section key={section.key} className="stock-section min-w-0">
+                  <ShelfTitle name={section.title} count={section.items.length} />
+                  <div className="inventory-list surface-group">
+                    {byFood(section.items)
+                      .map((group) => ({ group, label: groupName(group) }))
+                      .sort((a, b) => a.label.localeCompare(b.label, language))
+                      .map(({ group }) => (
+                        <FoodCard
+                          key={group.key}
+                          group={group}
+                          householdId={householdId}
+                          unsureIds={unsureIds}
+                          onMove={setMoving}
+                        />
+                      ))}
+                  </div>
+                </section>
+              ))}
             </div>
           )}
         </>

@@ -791,6 +791,7 @@ test("receipt matches keep the printed line and can be changed before saving", a
   await expect(picker.getByText("Fein passierte Tomaten")).toBeVisible();
   await expect(picker.getByRole("button", { name: /Tomatenmark.*Tube.*Passend/ })).toBeVisible();
   await picker.getByRole("searchbox").press("Enter");
+  await expect(picker).toBeHidden();
   await list.getByRole("button", { name: /^Lebensmittel ändern: Tomatenmark/ }).click();
   await picker.getByRole("searchbox").fill("Passata");
   await picker.getByRole("button", { name: /Passata.*Passend/ }).click();

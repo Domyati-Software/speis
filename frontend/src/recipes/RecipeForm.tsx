@@ -13,6 +13,8 @@ import { deleteRecipeCommand, type Recipe, type RecipeDraft, saveRecipeCommand }
 import { RoundButton } from "./parts";
 import { RecipePot } from "./RecipePot";
 
+type Intent = "add" | "save";
+
 const EMPTY: RecipeDraft = { name: "", servings: 2, steps: "", ingredients: [] };
 
 /** Name, portions, ingredients with amounts and staple switches, and free steps. */
@@ -34,7 +36,7 @@ export function RecipeForm({
   const [draft, setDraft] = useState<RecipeDraft>(recipe ?? EMPTY);
   const [pendingFoods, setPendingFoods] = useState<readonly NewProductAdd[]>([]);
   const catalog = useFoods(householdId).data;
-  const [creating, setCreating] = useState<"add" | "save" | null>(null);
+  const [creating, setCreating] = useState<Intent | null>(null);
   const foods = [...pendingFoods.map((p) => p.food), ...(catalog ?? [])];
   const picker = useIngredientSearch(foods, draft.ingredients);
   const { search, pending, query, used } = picker;
@@ -45,9 +47,8 @@ export function RecipeForm({
       ? router.history.back()
       : void navigate({ to: "/h/$householdId/recipes", params: { householdId } });
 
-  const finishSave = (finalDraft: RecipeDraft, extra?: NewProductAdd) => {
+  const finishSave = (finalDraft: RecipeDraft, entries: readonly NewProductAdd[]) => {
     const usedIds = new Set(finalDraft.ingredients.map((i) => i.foodId));
-    const entries = extra ? [...pendingFoods, extra] : pendingFoods;
     const creates = entries.filter((entry) => usedIds.has(entry.food.id));
     send(...creationCommands(...creates), saveRecipeCommand(recipeId, finalDraft));
     // Editing opens from the recipe. Replacing the editor would put that detail page in history twice.
@@ -59,31 +60,28 @@ export function RecipeForm({
     });
   };
 
-  const add = (food: FoodChoice, saveAfter = false, product?: NewProductAdd) => {
+  const add = (food: FoodChoice, intent: Intent, entries = pendingFoods) => {
     const ingredient = { foodId: food.id, amount: pending.amount.trim(), staple: pending.staple };
     const next = used.has(food.id)
       ? draft
       : { ...draft, ingredients: [...draft.ingredients, ingredient] };
-    if (product) setPendingFoods((entries) => [...entries, product]);
+    if (intent === "save") return finishSave(next, entries);
+    setPendingFoods(entries);
+    setDraft(next);
     setCreating(null);
     picker.reset();
-    setDraft(next);
-    if (saveAfter) finishSave(next, product);
   };
 
-  const commit = (saveAfter: boolean) => {
-    if (!query) {
-      if (saveAfter) finishSave(draft);
-      return;
-    }
+  const commit = (intent: Intent) => {
     const selected = picker.options[picker.active];
-    if (selected) add(selected, saveAfter);
-    else if (picker.canCreate) setCreating(saveAfter ? "save" : "add");
+    if (selected) add(selected, intent);
+    else if (picker.canCreate) setCreating(intent);
+    else if (intent === "save" && !query) finishSave(draft, pendingFoods);
   };
 
   const save = (event: FormEvent) => {
     event.preventDefault();
-    if (draft.name.trim()) commit(true);
+    if (draft.name.trim()) commit("save");
   };
 
   const remove = () => {
@@ -166,9 +164,9 @@ export function RecipeForm({
           foods={foods}
           picker={picker}
           onChange={(ingredients) => change({ ingredients })}
-          onPick={(food) => add(food)}
+          onPick={(food) => add(food, "add")}
           onCreate={() => setCreating("add")}
-          onCommit={() => commit(false)}
+          onCommit={() => commit("add")}
         />
 
         <div className="flex min-w-0 flex-col gap-3">
@@ -213,8 +211,8 @@ export function RecipeForm({
           submitLabel={t("flows.manual.createAndUse")}
           showDate={false}
           onBack={() => setCreating(null)}
-          onPickExisting={(food) => add(food, creating === "save")}
-          onAdd={(product) => add(product.food, creating === "save", product)}
+          onPickExisting={(food) => add(food, creating)}
+          onAdd={(product) => add(product.food, creating, [...pendingFoods, product])}
         />
       )}
     </>

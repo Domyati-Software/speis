@@ -5,7 +5,7 @@ import { useFoodMap, useRecipes, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { daysBetween, durationLabel, type StockItem } from "../ui/model";
 import { Pill, Tile, useBadge, useName, useToday } from "../ui/parts";
-import { type IngredientMatch, matchRecipe, type RecipeMatch } from "./model";
+import { firstBatches, type IngredientMatch, matchRecipe, type RecipeMatch } from "./model";
 
 /** Every recipe matched against the current stock, in name order. */
 export function useRecipeMatches(householdId: string): RecipeMatch[] | undefined {
@@ -13,13 +13,11 @@ export function useRecipeMatches(householdId: string): RecipeMatch[] | undefined
   const stock = useStock(householdId).data;
   const foods = useFoodMap(householdId);
   const today = useToday();
-  return useMemo(
-    () =>
-      recipes && stock && foods
-        ? recipes.map((r) => matchRecipe(r, stock, foods, today))
-        : undefined,
-    [recipes, stock, foods, today],
-  );
+  return useMemo(() => {
+    if (!recipes || !stock || !foods) return undefined;
+    const batches = firstBatches(stock);
+    return recipes.map((recipe) => matchRecipe(recipe, batches, foods, today));
+  }, [recipes, stock, foods, today]);
 }
 
 /** "today", "tomorrow", "2 days", "check it": how soon a batch needs eating, in running text. */

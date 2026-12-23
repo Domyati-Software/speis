@@ -1,3 +1,4 @@
+import type { ParseKeys } from "i18next";
 import { compactText, type Language, type Names, searchFoods } from "../ui/model";
 
 /** "150G", "1,5L", "3,5%", "2X", "10ER", "2x250G": an amount, not a word anyone searches for. */
@@ -13,6 +14,18 @@ export function lineWords(printed: string): string {
     .filter((word) => word && !AMOUNT.test(word) && !UNIT.test(word) && !NO_LETTER.test(word))
     .join(" ");
 }
+
+// Only use a catalog key for these hints. A household can change a food's icon.
+export const receiptClues: ReadonlyMap<string, ParseKeys> = new Map<string, ParseKeys>([
+  ["tomato_paste", "add.receipt.clues.tomatoPaste"],
+  ["passata", "add.receipt.clues.passata"],
+  ["canned_tomatoes", "add.receipt.clues.cannedTomatoes"],
+  ["tomatoes", "add.receipt.clues.tomatoes"],
+  ["milk", "add.receipt.clues.milk"],
+  ["uht_milk", "add.receipt.clues.uht"],
+  ["cream", "add.receipt.clues.cream"],
+  ["sour_cream", "add.receipt.clues.sourCream"],
+]);
 
 type SearchFood = { id: string; names: Names; aliases?: readonly string[]; category?: string };
 

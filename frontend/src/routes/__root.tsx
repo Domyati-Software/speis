@@ -19,6 +19,7 @@ import {
   signInLanguage,
 } from "../i18n";
 import styles from "../index.css?url";
+import { manifest } from "../pwa/manifest";
 import { ThemeContext, useAppTheme } from "../ui/theme";
 import { ToastProvider } from "../ui/toast";
 import { publicLanguage } from "../welcome/publicPaths";
@@ -98,7 +99,7 @@ function Document({ isPublic }: { isPublic: boolean }) {
         <HeadContent />
         {!isPublic && (
           <>
-            <meta name="theme-color" content={theme.dark ? "#151a17" : "#f8f8f3"} />
+            <meta name="theme-color" content={theme.dark ? "#151a17" : manifest.background_color} />
             <meta name="robots" content="noindex" />
           </>
         )}

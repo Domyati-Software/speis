@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { type FoodGuide, FoodSearchPanel, Sheet } from "../add/FoodSearch";
+import { FoodSearchPanel, type FoodSearchProps, Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, setFoodCommand } from "../data/commands";
@@ -76,18 +76,18 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
 export function FixHeading({
   title,
   hint,
-  receiptSearch,
+  source,
 }: {
   title: string;
   hint: string;
-  receiptSearch?: boolean;
+  source?: FoodSearchProps["source"];
 }) {
   return (
     <div>
       <h2 className="sheet-title">{title}</h2>
       <p
         className={
-          receiptSearch
+          source === "receipt"
             ? "mt-2 rounded-xl bg-amber-fill/25 px-3 py-2 text-sm font-bold text-amber-ink [overflow-wrap:anywhere]"
             : "mt-1 mb-0 break-words text-sm font-semibold text-ink-2"
         }
@@ -104,47 +104,18 @@ export function FixHeading({
  * and stay in view while something is typed.
  */
 export function FixSearchSheet({
-  guide,
-  householdId,
-  title,
   hint,
-  initialQuery = "",
-  newName,
-  receiptSearch = false,
-  onPick,
-  onCreate,
-  onClose,
   children,
-}: {
-  householdId: string;
-  title: string;
-  guide?: FoodGuide;
+  ...search
+}: FoodSearchProps & {
   /** The line under the title: what to do, or what the receipt printed. */
   hint: string;
-  initialQuery?: string;
-  /** What a new food is called before anything is typed. */
-  newName?: string;
-  /** Offers a new food after the matches, since a match is what the line most likely is. */
-  receiptSearch?: boolean;
-  onPick: (food: FoodChoice) => void;
-  onCreate: (text: string) => void;
-  onClose: () => void;
   children?: ReactNode;
 }) {
   return (
-    <Sheet label={title} onClose={onClose} tall>
-      <FixHeading title={title} hint={hint} receiptSearch={receiptSearch} />
-      <FoodSearchPanel
-        guide={guide}
-        householdId={householdId}
-        initialQuery={initialQuery}
-        title={title}
-        newName={newName}
-        receiptSearch={receiptSearch}
-        onPick={onPick}
-        onCreate={onCreate}
-        onClose={onClose}
-      />
+    <Sheet label={search.title} onClose={search.onClose} tall>
+      <FixHeading title={search.title} hint={hint} source={search.source} />
+      <FoodSearchPanel {...search} />
       {children}
     </Sheet>
   );

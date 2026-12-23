@@ -243,3 +243,28 @@ test("a narrow recipe editor supports quick picks, keyboard selection and inline
   await expect(page.getByText("H-Milch", { exact: true })).toBeVisible();
   await expect(page.getByText("Butter", { exact: true })).toHaveCount(0);
 });
+
+test("Save includes a newly named ingredient in the same request as the recipe", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/recipe/new`);
+  await page.getByLabel("Rezeptname").fill("Reisesuppe");
+  await page.getByLabel("Neue Zutat").fill("Xqz Reisemix");
+  await page.getByRole("button", { name: "Rezept speichern" }).click();
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  await pickCategory(page, product, "Vorrat");
+  const saved = page.waitForRequest(
+    (request) => request.url().endsWith("/commands") && request.method() === "POST",
+  );
+  await product.getByRole("button", { name: "Anlegen & wählen" }).click();
+  const commands = (await saved).postDataJSON();
+  expect(commands).toEqual([
+    expect.objectContaining({ type: "create_food", name: "Xqz Reisemix" }),
+    expect.objectContaining({
+      type: "save_recipe",
+      ingredients: [expect.objectContaining({ food_id: commands[0].id })],
+    }),
+  ]);
+  await expect(page.getByRole("heading", { name: "Reisesuppe" })).toBeVisible();
+});

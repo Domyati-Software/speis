@@ -585,7 +585,7 @@ export function ReceiptList({
                 ? (picked.line.suggestedName ?? undefined)
                 : undefined
             }
-            receiptSearch
+            source="receipt"
             onPick={(food) => pick({ food })}
             onCreate={(text) => {
               if (lookup) {
