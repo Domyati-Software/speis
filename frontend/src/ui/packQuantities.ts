@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { type FoodChoice, isLiquid, type StockItem } from "./model";
+import { type FoodChoice, isDrink, type StockItem, usesBottleUnits } from "./model";
 
 type PackStock = Pick<StockItem, "units" | "packSize" | "counted" | "homemade" | "missingBottles">;
 type PackFood = Pick<
@@ -30,7 +30,7 @@ export function hasKnownBulkPack(food: PackFood): boolean {
 export function defaultBulkPackSize(
   food: Pick<FoodChoice, "defaultPackSize" | "category">,
 ): number {
-  return food.defaultPackSize ?? (isLiquid(food) ? 6 : 1);
+  return food.defaultPackSize ?? (usesBottleUnits(food) ? 6 : 1);
 }
 
 /** Whether a lot's quantity sheet should expose the pieces-per-pack editor. */
@@ -82,7 +82,7 @@ export function batchQuantityLabel(
 ): string {
   if (lot.counted) {
     if (!lot.homemade && (lot.packSize ?? 1) > 1) {
-      return t(isLiquid(lot) ? "detail.bottlePack" : "detail.unitPack", {
+      return t(usesBottleUnits(lot) ? "detail.bottlePack" : "detail.unitPack", {
         count: lot.units,
         size: lot.packSize ?? 1,
       });
@@ -92,12 +92,12 @@ export function batchQuantityLabel(
   return tracksWholePacks(lot) ? wholePackLabel(lot) : `×${lot.units}`;
 }
 
-/** Icon for the primary consume action (eaten / drunk): pack icons only in whole-pack mode. */
+/** Show a pack icon only in whole-pack mode. */
 export function consumeIcon(
-  item: PackStock & Pick<StockItem, "category">,
+  item: PackStock & Pick<StockItem, "category" | "foodKey">,
 ): "drink" | "drinkPack" | "utensils" | "pack" {
   const wholePack = tracksWholePacks(item);
-  if (isLiquid(item)) return wholePack ? "drinkPack" : "drink";
+  if (isDrink(item)) return wholePack ? "drinkPack" : "drink";
   return wholePack ? "pack" : "utensils";
 }
 

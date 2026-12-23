@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn, skipDemo, swipeLeft } from "./support";
+import { signIn, skipDemo } from "./support";
 
 const FREQUENT = "Häufig";
 
@@ -25,9 +25,8 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("heading", { name: "Nächste 3 Tage" })).toBeVisible();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 
-  await swipeLeft(page, "Milch");
-  await page.getByRole("button", { name: "Gegessen" }).click();
-  await expect(page.getByText("Milch gegessen")).toBeVisible();
+  await page.getByRole("button", { name: "Trinken · Milch" }).click();
+  await expect(page.getByText("Milch getrunken")).toBeVisible();
 
   await page.getByRole("link", { name: "Einkaufen" }).click();
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
