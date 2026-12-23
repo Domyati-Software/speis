@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMcpTokens } from "../data/queries";
+import { useMcpConnections } from "../data/mcpConnections";
 import { AssistantProviders } from "./AssistantProviders";
 import { Icon } from "./Icon";
 
@@ -30,8 +30,8 @@ export function AssistantPromo({
     readDismissed(storageKey) ? storageKey : null,
   );
   const dismissed = dismissedForKey === storageKey || readDismissed(storageKey);
-  const { tokens, isLoading } = useMcpTokens(householdId, !dismissed);
-  if (dismissed || isLoading || tokens.length > 0) return null;
+  const { connections, isLoading } = useMcpConnections(householdId, !dismissed);
+  if (dismissed || isLoading || connections.length > 0) return null;
 
   const dismiss = () => {
     setDismissedForKey(storageKey);

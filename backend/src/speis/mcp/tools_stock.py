@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.db.models import FoodHabit, pack_size
 from speis.domain import Category, Level, LocationName
 from speis.foods.routes import SEARCH_LIMIT
-from speis.households.service import lock_household
 from speis.mcp.context import (
     MAX_BATCH_ADD,
     LotSelectorInput,
@@ -27,7 +26,7 @@ from speis.mcp.context import (
     resolve_target_lot,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
 from speis.notifications.digest import UNSURE_AFTER
 from speis.stock.apply import MAX_UNITS, Lot, SetLevel, UseUp
 from speis.stock.commands import Command, SetMinQuantity
@@ -65,7 +64,16 @@ class ListStockInput(Struct, forbid_unknown_fields=True, kw_only=True):
         | None
     ) = None
     location_id: (
-        Annotated[UUID, Meta(description="Optional storage location UUID filter.")] | None
+        Annotated[
+            UUID,
+            Meta(
+                description=(
+                    "Optional storage location UUID filter. Needs `household` if several are "
+                    "connected."
+                )
+            ),
+        ]
+        | None
     ) = None
     location_name: (
         Annotated[
@@ -159,7 +167,7 @@ class SetMinQuantityInput(Struct, forbid_unknown_fields=True, kw_only=True):
 
 async def _list_expiring_soon(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListExpiringSoonInput
-) -> dict[str, Any]:
+) -> ToolResult:
     ctx = await load_household_context(db, household_id)
     lots = await load_lots(db, household_id)
     cutoff = ctx.today + timedelta(days=data.days)
@@ -195,7 +203,7 @@ async def _list_expiring_soon(
 
 async def _list_stock(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListStockInput
-) -> dict[str, Any]:
+) -> ToolResult:
     ctx = await load_household_context(db, household_id)
     target_loc, loc_err = resolve_location(
         ctx.locations, location_id=data.location_id, location_name=data.location_name
@@ -250,7 +258,7 @@ async def _list_stock(
 
 async def _search_stock(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: SearchStockInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if not query:
         raise ToolInputError("'query' is required")
@@ -360,7 +368,7 @@ async def _shopping_diff_added(
 
 async def _consume_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: ConsumeItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -423,13 +431,12 @@ async def _consume_item(
 
 async def _reduce_inventory(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: ReduceInventoryInput
-) -> dict[str, Any]:
+) -> ToolResult:
     for idx, entry in enumerate(data.items):
         if entry.food_id is None and clean_opt_str(entry.query) is None:
             raise ToolInputError(f"items[{idx}] must provide 'food_id' or 'query'")
 
     ctx = await load_household_context(db, household_id)
-    await lock_household(db, household_id)
     lots = await load_lots(db, household_id)
     shopping_before = await load_shopping(db, household_id)
 
@@ -540,7 +547,7 @@ async def _reduce_inventory(
 
 async def _set_min_quantity(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: SetMinQuantityInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -601,7 +608,6 @@ LIST_EXPIRING_SOON_SPEC = ToolSpec(
     input_type=ListExpiringSoonInput,
     handler=_list_expiring_soon,
     read_only=True,
-    rows="items",
 )
 
 LIST_STOCK_SPEC = ToolSpec(
@@ -614,8 +620,7 @@ LIST_STOCK_SPEC = ToolSpec(
     input_type=ListStockInput,
     handler=_list_stock,
     read_only=True,
-    rows="items",
-    one_household=("location_id",),
+    needs_household=lambda data: data.location_id is not None,
 )
 
 SEARCH_STOCK_SPEC = ToolSpec(
@@ -627,7 +632,6 @@ SEARCH_STOCK_SPEC = ToolSpec(
     input_type=SearchStockInput,
     handler=_search_stock,
     read_only=True,
-    rows="matches",
 )
 
 CONSUME_ITEM_SPEC = ToolSpec(

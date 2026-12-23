@@ -680,33 +680,39 @@ The two composite keys mean that a connection can only reach households its own 
 ### Life of a connection
 
 1. **Choosing.** The consent screen `/oauth/authorize` lists the member's households with checkboxes. It preselects the household last open on this device, or the only one, and otherwise none. `POST /api/oauth/authorize` stores the choice in `mcp_oauth_codes.household_ids`. A key made by hand (`POST /api/households/{id}/mcp-tokens`) takes the same `household_ids`.
-2. **Issuing.** The token exchange connects the chosen households the member still belongs to, and fails with `invalid_grant` when none is left. Leaving the first chosen household before the exchange cancels the ten-minute code. The exchange locks the households in id order and refuses when one of them already has 20 active connections.
+2. **Issuing.** The token exchange connects the chosen households the member still belongs to, and fails with `invalid_grant` when none is left. Leaving the first chosen household before the exchange cancels the ten-minute code. A household takes at most 20 active connections.
 3. **Changing.** `PUT /api/households/{id}/mcp-tokens/{token_id}/households` replaces the selection. Only the member who connected may do this. The assistant keeps its token and needs no new sign-in.
-4. **Removing.** `DELETE /api/households/{id}/mcp-tokens/{token_id}` removes this household from the connection, and every member of the household may do it. `?everywhere=true` ends the whole connection, and only the member who connected may do that.
+4. **Removing.** `DELETE /api/households/{id}/mcp-tokens/{token_id}` removes this household from the connection, and every member of the household may do it. `DELETE /api/households/{id}/mcp-tokens/{token_id}/households` ends the whole connection, and only the member who connected may do that.
 5. **Dead.** A connection with no household left answers `401`. The hourly OAuth cleanup deletes it.
+
+Every one of these steps locks the households first, in id order, and then the code or connection row. Leaving a household takes its locks in the same order.
 
 `GET /api/households/{id}/mcp-tokens` lists every connection that reaches the household. For each one it names only the connected households that the caller is also in, so nobody learns of a member's other households.
 
 ### Which household a call is about
 
-`resolve_households()` in `mcp/households.py` decides this once, before any tool runs. Tools still receive exactly one household id and never see the others. Every tool takes an optional `household`: an id, or the exact name when only one connected household has it.
+`ToolSpec.call()` in `mcp/registry.py` decides this once, before any tool runs, with `resolve_households()`. Tools still receive exactly one household id and never see the others.
+
+The bearer token is checked before that, so access can end in between. `enter_household()` therefore checks the connection and the membership again when the tool starts. For a write it first locks the household and the connection until commit, so a removal comes either before the write, which is then refused, or after it.
+
+Every tool takes an optional `household`: an id, or the exact name when only one connected household has it.
 
 | `household` | One connected | Several connected, tool reads | Several connected, tool writes |
 | --- | --- | --- | --- |
 | left out | that household | every household, one group each | `household_required`, nothing changes |
 | id or unique name | that household | that household | that household |
-| name of two households | not possible | `household_ambiguous` | `household_ambiguous` |
+| matches two households | not possible | `household_ambiguous` | `household_ambiguous` |
 | anything else | `household_not_connected` | `household_not_connected` | `household_not_connected` |
 
-Each of these errors lists the connected households. `list_households` returns them with their member count. The server keeps no current household, because a forgotten one would put food into the wrong home. The dispatcher adds `household` and `household_id` to every answer, refusals included.
+Each of these errors lists the connected households. `list_households` returns them with their member count. The server keeps no current household, because a forgotten one would put food into the wrong home. The dispatcher adds `household` and `household_id` to every answer about a household, refusals included. Arguments that do not fit the schema are refused before any household is chosen.
 
-A combined read returns `{"households": [...]}` with one group per household. The groups share 200 rows evenly, at least one each. A longer list is cut, keeps its full `count`, and is marked with `truncated` and `shown`. The assistant gets the rest by naming the household. `list_events` pages by itself, so its `limit` is lowered to the share and each group has its own `next_before`. Arguments that belong to one household (`before`, and `location_id` in `list_stock`) need `household` as well.
+A combined read returns `{"households": [...]}` with one group per household. The groups share 200 rows evenly, at least one each. Every longer list is cut, keeps its full `count`, and is marked with `truncated` and `shown`. The assistant gets the rest by naming the household. `list_events` pages by itself, so its `limit` is lowered to the share and each group has its own `next_before`. Arguments that belong to one household (`before`, and `location_id` in `list_stock`) need `household` as well.
 
 Ids of lots, locations, custom foods, recipes, shopping entries and events are looked up inside the household of the call. An id from another household is not found, even when the same connection reaches both.
 
 ### Upgrading
 
-The previous version runs for a moment against the new schema, and it reads and writes only `mcp_tokens.household_id`. The migration therefore keeps that column, copies it into `mcp_token_households`, and adds an insert trigger that does the same for tokens the previous version still issues. The new version keeps a connected household in it, or null, so the previous version never sees more than was chosen. A code with `household_ids` null comes from the previous version and means its `household_id`.
+The previous version runs for a moment against the new schema, and it reads and writes only `mcp_tokens.household_id`. The migration therefore keeps that column, copies it into `mcp_token_households`, and adds an insert trigger that does the same for tokens the previous version still issues. The new version fills the column only while a connection reaches a single household. The previous version answers `401` for a connection to several, because it could not tell which one a write is for. A code with `household_ids` null comes from the previous version and means its `household_id`.
 
 ## Google sign-in
 

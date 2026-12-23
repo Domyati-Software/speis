@@ -20,7 +20,7 @@ from speis.mcp.context import (
     run_atomic_commands,
     serialize_shopping_entries,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
 from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import (
     Command,
@@ -217,7 +217,7 @@ def _match_shopping_entry(
 
 async def _list_shopping_list(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListShoppingListInput
-) -> dict[str, Any]:
+) -> ToolResult:
     shopping = await load_shopping(db, household_id)
     entries = [entry for entry in shopping if data.include_checked or entry.checked_at is None]
     items = await serialize_shopping_entries(db, household_id, entries)
@@ -231,7 +231,7 @@ async def _list_shopping_list(
 
 async def _add_to_shopping_list(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: AddToShoppingListInput
-) -> dict[str, Any]:
+) -> ToolResult:
     item = clean_opt_str(data.item)
     variant = data.variant
     if data.food_id is None and item is None:
@@ -282,7 +282,7 @@ async def _add_to_shopping_list(
 
 async def _remove_from_shopping_list(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: RemoveFromShoppingListInput
-) -> dict[str, Any]:
+) -> ToolResult:
     cleaned_items: list[tuple[RemoveShoppingItemInput, str | None]] = []
     for idx, entry in enumerate(data.items):
         item_text = clean_opt_str(entry.item)
@@ -410,7 +410,7 @@ async def _remove_from_shopping_list(
 
 async def _update_shopping_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateShoppingItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     item_text = clean_opt_str(data.item)
     if data.id is None and data.food_id is None and item_text is None:
         raise ToolInputError("Provide 'id', 'food_id', or 'item'")
@@ -529,7 +529,6 @@ LIST_SHOPPING_LIST_SPEC = ToolSpec(
     input_type=ListShoppingListInput,
     handler=_list_shopping_list,
     read_only=True,
-    rows="items",
 )
 
 ADD_TO_SHOPPING_LIST_SPEC = ToolSpec(

@@ -92,8 +92,10 @@ test("a member connects an assistant to several households and takes one off aga
   await expect(sheet).toContainText(
     "Claude ist auch mit „Ferienhaus“ und „Gartenlaube“ verbunden.",
   );
-  await sheet.getByRole("button", { name: "Nur „Zuhause“ entfernen" }).click();
-  await expect(page.getByText("„Claude“ hat keinen Zugriff mehr auf „Zuhause“")).toBeVisible();
+  await sheet.getByRole("button", { name: "Nur diesen Haushalt entfernen" }).click();
+  await expect(
+    page.getByText("Die Verbindung „Claude“ hat keinen Zugriff mehr auf „Zuhause“"),
+  ).toBeVisible();
   await expect(page.getByText("Noch kein Assistent verbunden.")).toBeVisible();
   expect(await reached(page, token)).toEqual(["Ferienhaus", "Gartenlaube"]);
 });

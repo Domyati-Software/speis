@@ -4493,6 +4493,77 @@
                     }
                 },
                 "deprecated": false
+            },
+            "delete": {
+                "summary": "DisconnectEverywhere",
+                "operationId": "ApiHouseholdsHouseholdIdMcpTokensTokenIdDisconnectEverywhere",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "token_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
             }
         },
         "/api/households/{household_id}/mcp-tokens": {
@@ -4645,8 +4716,8 @@
         },
         "/api/households/{household_id}/mcp-tokens/{token_id}": {
             "delete": {
-                "summary": "RevokeToken",
-                "operationId": "ApiHouseholdsHouseholdIdMcpTokensTokenIdRevokeToken",
+                "summary": "RemoveFromHousehold",
+                "operationId": "ApiHouseholdsHouseholdIdMcpTokensTokenIdRemoveFromHousehold",
                 "parameters": [
                     {
                         "name": "household_id",
@@ -4667,18 +4738,6 @@
                         },
                         "required": true,
                         "deprecated": false
-                    },
-                    {
-                        "name": "everywhere",
-                        "in": "query",
-                        "schema": {
-                            "type": "boolean",
-                            "default": false
-                        },
-                        "required": false,
-                        "deprecated": false,
-                        "allowEmptyValue": false,
-                        "allowReserved": false
                     }
                 ],
                 "responses": {

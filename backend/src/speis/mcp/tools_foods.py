@@ -18,7 +18,7 @@ from speis.mcp.context import (
     resolve_location,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
 from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import (
     Command,
@@ -151,7 +151,7 @@ class ForgetLinkInput(Struct, forbid_unknown_fields=True, kw_only=True):
 
 async def _list_categories(
     db: AsyncSession, household_id: UUID, _user_id: UUID, _data: ListCategoriesInput
-) -> dict[str, Any]:
+) -> ToolResult:
     custom_cats = list(
         await db.scalars(
             select(FoodCategory)
@@ -191,7 +191,7 @@ async def _list_categories(
 
 async def _update_food(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateFoodInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -321,7 +321,7 @@ async def _update_food(
 
 async def _delete_food(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: DeleteFoodInput
-) -> dict[str, Any]:
+) -> ToolResult:
     now = datetime.now().astimezone()
     cmd = DeleteFood(
         id=uuid4(),
@@ -345,7 +345,7 @@ async def _delete_food(
 
 async def _forget_link(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: ForgetLinkInput
-) -> dict[str, Any]:
+) -> ToolResult:
     key = clean_opt_str(data.key)
     if not key:
         raise ToolInputError("'key' is required")
@@ -371,7 +371,6 @@ LIST_CATEGORIES_SPEC = ToolSpec(
     input_type=ListCategoriesInput,
     handler=_list_categories,
     read_only=True,
-    rows="categories",
 )
 
 UPDATE_FOOD_SPEC = ToolSpec(

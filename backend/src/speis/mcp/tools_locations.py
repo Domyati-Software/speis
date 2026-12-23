@@ -14,7 +14,6 @@ from speis.households.service import (
     LocationOperationError,
     create_household_location,
     delete_household_location,
-    lock_member_household,
     reorder_household_locations,
     update_household_location,
 )
@@ -27,7 +26,7 @@ from speis.mcp.context import (
     resolve_location,
     resolve_target_lot,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
 from speis.stock.apply import MAX_UNITS, Lot, LotKey, Move
 from speis.stock.commands import Command
 from speis.stock.service import run_commands
@@ -179,7 +178,7 @@ def _location_summary(loc: Location) -> dict[str, Any]:
 
 async def _list_locations(
     db: AsyncSession, household_id: UUID, _user_id: UUID, _data: ListLocationsInput
-) -> dict[str, Any]:
+) -> ToolResult:
     ctx = await load_household_context(db, household_id)
     lots = await load_lots(db, household_id)
     lot_counts: dict[UUID, int] = {}
@@ -208,12 +207,11 @@ async def _list_locations(
 
 async def _create_location(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: CreateLocationInput
-) -> dict[str, Any]:
+) -> ToolResult:
     name = clean_opt_str(data.name)
     if not name:
         raise ToolInputError("'name' is required")
 
-    await lock_member_household(db, household_id, user_id)
     existing = await household_locations(db, household_id)
     folded = fold_text(name)
     match = next((loc for loc in existing if fold_text(loc.name) == folded), None)
@@ -238,7 +236,7 @@ async def _create_location(
 
 async def _update_location(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateLocationInput
-) -> dict[str, Any]:
+) -> ToolResult:
     if data.location_id is None and clean_opt_str(data.location_name) is None:
         raise ToolInputError("Provide either 'location_id' or 'location_name'")
     new_name = clean_opt_str(data.name)
@@ -247,7 +245,6 @@ async def _update_location(
     if new_name is None and data.kind is None:
         raise ToolInputError("Provide at least one of 'name' or 'kind' to update")
 
-    await lock_member_household(db, household_id, user_id)
     ctx = await load_household_context(db, household_id)
     location, err = resolve_location(
         ctx.locations, location_id=data.location_id, location_name=data.location_name
@@ -266,8 +263,7 @@ async def _update_location(
 
 async def _reorder_locations(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: ReorderLocationsInput
-) -> dict[str, Any]:
-    await lock_member_household(db, household_id, user_id)
+) -> ToolResult:
     try:
         ordered = await reorder_household_locations(db, household_id, data.location_ids)
     except LocationOperationError as op_err:
@@ -294,11 +290,10 @@ async def _reorder_locations(
 
 async def _delete_location(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: DeleteLocationInput
-) -> dict[str, Any]:
+) -> ToolResult:
     if data.location_id is None and clean_opt_str(data.location_name) is None:
         raise ToolInputError("Provide either 'location_id' or 'location_name'")
 
-    await lock_member_household(db, household_id, user_id)
     ctx = await load_household_context(db, household_id)
     location, err = resolve_location(
         ctx.locations, location_id=data.location_id, location_name=data.location_name
@@ -357,7 +352,7 @@ def _move_item_payload(
 
 async def _move_inventory(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: MoveInventoryInput
-) -> dict[str, Any]:
+) -> ToolResult:
     has_default_dest = (
         data.to_location_id is not None or clean_opt_str(data.to_location_name) is not None
     )
@@ -373,7 +368,6 @@ async def _move_inventory(
                 "(or set a top-level destination)"
             )
 
-    await lock_member_household(db, household_id, user_id)
     ctx = await load_household_context(db, household_id)
     default_target, default_err = resolve_location(
         ctx.locations, location_id=data.to_location_id, location_name=data.to_location_name
@@ -515,7 +509,6 @@ LIST_LOCATIONS_SPEC = ToolSpec(
     input_type=ListLocationsInput,
     handler=_list_locations,
     read_only=True,
-    rows="locations",
 )
 
 CREATE_LOCATION_SPEC = ToolSpec(

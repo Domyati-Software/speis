@@ -6,8 +6,8 @@ from typing import Any
 import msgspec
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.mcp.registry import ConnectionToolSpec, UnknownToolError, registry
-from speis.mcp.tokens import McpPrincipal
+from speis.mcp.households import McpPrincipal
+from speis.mcp.registry import ConnectionToolSpec, UnknownToolError, registry, tool_result
 from speis.mcp.tools_foods import (
     DELETE_FOOD_SPEC,
     FORGET_LINK_SPEC,
@@ -58,10 +58,12 @@ LIST_HOUSEHOLDS_SPEC = ConnectionToolSpec(
         "Pass an id or exact name as `household` to the other tools. If several are connected "
         "and it is unclear which one the user means, ask."
     ),
-    answer=lambda connected: {
-        "count": len(connected),
-        "households": msgspec.to_builtins(connected),
-    },
+    answer=lambda principal: tool_result(
+        {
+            "count": len(principal.households),
+            "households": msgspec.to_builtins(principal.households),
+        }
+    ),
 )
 
 for _spec in (
@@ -109,7 +111,7 @@ async def call_tool(
     name: str,
     arguments: Mapping[str, Any],
 ) -> dict[str, Any]:
-    return await registry.call(db, principal.households, principal.user_id, name, arguments)
+    return await registry.call(db, principal, name, arguments)
 
 
 __all__ = ["TOOLS", "UnknownToolError", "call_tool"]

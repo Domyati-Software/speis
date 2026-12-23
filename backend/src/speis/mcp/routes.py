@@ -10,8 +10,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
+from speis.mcp.households import McpPrincipal
 from speis.mcp.oauth import resource_metadata_url
-from speis.mcp.tokens import McpPrincipal, authenticate_mcp_token
+from speis.mcp.tokens import authenticate_mcp_token
 from speis.mcp.tools import TOOLS, UnknownToolError, call_tool
 
 SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"})

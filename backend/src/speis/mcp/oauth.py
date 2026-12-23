@@ -34,13 +34,14 @@ from speis.db.models import (
     McpOAuthCode,
     McpToken,
     McpTokenHousehold,
-    Membership,
     User,
 )
 from speis.mcp.tokens import (
     HouseholdIds,
     TooManyTokensError,
-    lock_for_connection,
+    check_free_slots,
+    lock_chosen_households,
+    lock_own_households,
     mcp_url,
     mint_mcp_token,
 )
@@ -515,41 +516,36 @@ class PublicOAuthController(Controller):
         client = await _authenticate_oauth_client(db_session, client_id, params, basic)
 
         now = datetime.now().astimezone()
+        usable = (
+            McpOAuthCode.code_hash == hash_token(code),
+            McpOAuthCode.client_id == client_id,
+            McpOAuthCode.used_at.is_(None),
+            McpOAuthCode.expires_at > now,
+        )
+        invalid_code = _OAuthError(
+            "invalid_grant", "Authorization code is invalid, expired, or used"
+        )
+        chosen = await db_session.scalar(select(McpOAuthCode).where(*usable))
+        if chosen is None:
+            raise invalid_code
+        # Leaving a household locks it before the code goes with it, so keep that order.
+        household_ids = await lock_own_households(
+            db_session, chosen.household_ids or [chosen.household_id], chosen.user_id
+        )
         code_row = await db_session.scalar(
-            update(McpOAuthCode)
-            .where(
-                McpOAuthCode.code_hash == hash_token(code),
-                McpOAuthCode.client_id == client_id,
-                McpOAuthCode.used_at.is_(None),
-                McpOAuthCode.expires_at > now,
-            )
-            .values(used_at=now)
-            .returning(McpOAuthCode)
+            update(McpOAuthCode).where(*usable).values(used_at=now).returning(McpOAuthCode)
         )
         if code_row is None:
-            raise _OAuthError("invalid_grant", "Authorization code is invalid, expired, or used")
+            raise invalid_code
         if code_row.redirect_uri != redirect_uri:
             raise _OAuthError("invalid_grant", "redirect_uri does not match")
         if not hmac.compare_digest(_pkce_s256(code_verifier), code_row.code_challenge):
             raise _OAuthError("invalid_grant", "PKCE code_verifier mismatch")
-
-        chosen = code_row.household_ids or [code_row.household_id]
-        own = await db_session.scalars(
-            select(Membership.household_id).where(
-                Membership.user_id == code_row.user_id, Membership.household_id.in_(chosen)
-            )
-        )
-        household_ids = list(own)
         if not household_ids:
             raise _OAuthError("invalid_grant", "User is no longer a member of these households")
-
         try:
             _, plaintext = await mint_mcp_token(
-                db_session,
-                household_ids,
-                code_row.user_id,
-                client.client_name[:60],
-                now,
+                db_session, household_ids, code_row.user_id, client.client_name[:60], now
             )
         except TooManyTokensError as exc:
             raise _OAuthError(
@@ -625,11 +621,8 @@ class PrivateOAuthController(Controller):
         chosen = data.household_ids or ([data.household_id] if data.household_id else [])
         if not chosen:
             raise ClientException("no_household")
-        household_ids = list(dict.fromkeys(chosen))
-        try:
-            await lock_for_connection(db_session, household_ids, request.user.id)
-        except TooManyTokensError as exc:
-            raise ClientException("too_many_mcp_tokens") from exc
+        household_ids = await lock_chosen_households(db_session, chosen, request.user.id)
+        await check_free_slots(db_session, household_ids)
 
         now = datetime.now().astimezone()
         code = secrets.token_urlsafe(32)

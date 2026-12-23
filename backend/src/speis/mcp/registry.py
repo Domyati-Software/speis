@@ -6,19 +6,19 @@ from typing import Any
 from uuid import UUID
 
 import msgspec
-from msgspec import Struct, structs
+from msgspec import Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.mcp.households import (
     ConnectedHousehold,
     HouseholdChoiceError,
+    McpPrincipal,
+    enter_household,
     resolve_households,
 )
 
 # List rows in one answer about several households, shared evenly between them.
 COMBINED_ROWS = 200
-
-type ToolHandler[T: Struct] = Callable[[AsyncSession, UUID, UUID, T], Awaitable[dict[str, Any]]]
 
 
 class UnknownToolError(Exception):
@@ -29,14 +29,30 @@ class ToolInputError(Exception):
     pass
 
 
-def tool_result(payload: dict[str, Any], *, is_error: bool = False) -> dict[str, Any]:
-    """What a tool answers. The registry adds the household and the text for the client."""
-    return {"structuredContent": payload, "isError": is_error}
+class ToolResult(Struct, frozen=True):
+    payload: dict[str, Any]
+    is_error: bool = False
+
+    def to_mcp(self) -> dict[str, Any]:
+        text = json.dumps(self.payload, ensure_ascii=False)
+        return {
+            "content": [{"type": "text", "text": text}],
+            "structuredContent": self.payload,
+            "isError": self.is_error,
+        }
 
 
-def _with_text(result: dict[str, Any]) -> dict[str, Any]:
-    text = json.dumps(result["structuredContent"], ensure_ascii=False)
-    return {"content": [{"type": "text", "text": text}], **result}
+type ToolHandler[T: Struct] = Callable[[AsyncSession, UUID, UUID, T], Awaitable[ToolResult]]
+
+
+def tool_result(payload: dict[str, Any], *, is_error: bool = False) -> ToolResult:
+    return ToolResult(payload, is_error)
+
+
+def _refusal(err: HouseholdChoiceError | ToolInputError | msgspec.ValidationError) -> ToolResult:
+    if isinstance(err, HouseholdChoiceError):
+        return ToolResult(err.payload, is_error=True)
+    return ToolResult({"error": "invalid_arguments", "message": str(err)}, is_error=True)
 
 
 def _reject_nul_bytes(value: Any, path: str = "") -> None:
@@ -97,25 +113,23 @@ def _mcp_schema(
 
 
 class ToolSpec[T: Struct](Struct, frozen=True):
-    """A tool about one household. Its handler gets the household the call resolved to."""
+    """A tool about one household. Its handler gets the household the call resolved to, and a
+    handler that writes gets it locked."""
 
     name: str
     description: str
     input_type: type[T]
     handler: ToolHandler[T]
     read_only: bool = False
-    rows: str | None = None
-    """The list in the answer that is cut when several households share one answer."""
-    one_household: tuple[str, ...] = ()
-    """Arguments of a read that belong to one household, such as a page cursor."""
+    needs_household: Callable[[T], bool] = lambda _data: False
+    """Whether a read's arguments belong to one household, such as a page cursor."""
+    limited: Callable[[T, int], T] = lambda data, _rows: data
+    """A paged read's arguments, asking for at most so many rows."""
 
     def to_mcp_schema(self) -> dict[str, Any]:
         schema = _inline_schema(self.input_type)
         if self.read_only:
             description = "Leave it out to get every connected household, grouped by household."
-            if self.one_household:
-                names = " or ".join(f"`{name}`" for name in self.one_household)
-                description += f" Required together with {names} if several are connected."
             hint = "Answers for every connected household unless `household` names one."
         else:
             description = "Required if several households are connected. Never guess it."
@@ -132,53 +146,80 @@ class ToolSpec[T: Struct](Struct, frozen=True):
             self.name, f"{self.description} {hint}", schema, read_only=self.read_only
         )
 
+    async def call(
+        self, db: AsyncSession, principal: McpPrincipal, arguments: Mapping[str, Any]
+    ) -> ToolResult:
+        own = dict(arguments)
+        named = msgspec.convert(own.pop("household", None), str | None, strict=True)
+        data = msgspec.convert(own, self.input_type, strict=True)
+        households = resolve_households(
+            principal.households, named, needs_one=not self.read_only or self.needs_household(data)
+        )
+        if len(households) == 1:
+            return await self._answer(db, principal, households[0], data)
+        share = max(1, COMBINED_ROWS // len(households))
+        data = self.limited(data, share)
+        return _combined([await self._answer(db, principal, h, data) for h in households], share)
 
-class ConnectionToolSpec(Struct, frozen=True):
-    """A read-only tool about the connection itself. It takes no arguments."""
+    async def _answer(
+        self, db: AsyncSession, principal: McpPrincipal, household: ConnectedHousehold, data: T
+    ) -> ToolResult:
+        """Runs the tool for one household. A refused call leaves nothing behind."""
+        savepoint = await db.begin_nested()
+        try:
+            await enter_household(db, principal, household, write=not self.read_only)
+            result = await self.handler(db, household.id, principal.user_id, data)
+        except (HouseholdChoiceError, ToolInputError) as err:
+            await savepoint.rollback()
+            result = _refusal(err)
+        except BaseException:
+            await savepoint.rollback()
+            raise
+        else:
+            await savepoint.commit()
+        labels = {"household": household.name, "household_id": str(household.id)}
+        return ToolResult({**labels, **result.payload}, result.is_error)
 
-    name: str
-    description: str
-    answer: Callable[[Sequence[ConnectedHousehold]], dict[str, Any]]
 
-    def to_mcp_schema(self) -> dict[str, Any]:
-        return _mcp_schema(self.name, self.description, _inline_schema(NoInput), read_only=True)
+def _combined(answers: Sequence[ToolResult], share: int) -> ToolResult:
+    """One group per household. A list longer than `share` is cut and says so."""
+    groups: list[dict[str, Any]] = []
+    for answer in answers:
+        cut = {
+            key: value[:share]
+            for key, value in answer.payload.items()
+            if isinstance(value, list) and len(value) > share
+        }
+        marks = {"shown": share, "truncated": True} if cut else {}
+        groups.append({**answer.payload, **cut, **marks})
+    payload: dict[str, Any] = {"households": groups}
+    if any("truncated" in group for group in groups):
+        payload["message"] = (
+            "Groups marked 'truncated' are cut to 'shown' rows. Call again with 'household' "
+            "for the full list of one household."
+        )
+    return ToolResult(payload, is_error=all(answer.is_error for answer in answers))
 
 
 class NoInput(Struct, forbid_unknown_fields=True, kw_only=True):
     pass
 
 
-async def _answer_for[T: Struct](
-    db: AsyncSession,
-    spec: ToolSpec[T],
-    household: ConnectedHousehold,
-    user_id: UUID,
-    arguments: dict[str, Any],
-    *,
-    max_rows: int | None = None,
-) -> dict[str, Any]:
-    """Runs the tool for one household. A refused call leaves nothing behind."""
-    savepoint = await db.begin_nested()
-    try:
-        parsed = msgspec.convert(arguments, spec.input_type, strict=True)
-        limit = getattr(parsed, "limit", None)
-        if max_rows is not None and limit is not None:
-            parsed = structs.replace(parsed, limit=min(limit, max_rows))
-        result = await spec.handler(db, household.id, user_id, parsed)
-    except (ToolInputError, msgspec.ValidationError) as err:
-        await savepoint.rollback()
-        result = tool_result({"error": "invalid_arguments", "message": str(err)}, is_error=True)
-    except BaseException:
-        await savepoint.rollback()
-        raise
-    else:
-        await savepoint.commit()
-    payload = result["structuredContent"]
-    rows = payload.get(spec.rows) if spec.rows is not None else None
-    if max_rows is not None and rows is not None and len(rows) > max_rows:
-        payload = {**payload, spec.rows: rows[:max_rows], "shown": max_rows, "truncated": True}
-    labels = {"household": household.name, "household_id": str(household.id)}
-    return {**result, "structuredContent": {**labels, **payload}}
+class ConnectionToolSpec(Struct, frozen=True):
+    """A read-only tool about the connection itself. It takes no arguments."""
+
+    name: str
+    description: str
+    answer: Callable[[McpPrincipal], ToolResult]
+
+    def to_mcp_schema(self) -> dict[str, Any]:
+        return _mcp_schema(self.name, self.description, _inline_schema(NoInput), read_only=True)
+
+    async def call(
+        self, _db: AsyncSession, principal: McpPrincipal, arguments: Mapping[str, Any]
+    ) -> ToolResult:
+        msgspec.convert(arguments, NoInput, strict=True)
+        return self.answer(principal)
 
 
 class ToolRegistry:
@@ -192,53 +233,17 @@ class ToolRegistry:
         return [spec.to_mcp_schema() for spec in self._specs.values()]
 
     async def call(
-        self,
-        db: AsyncSession,
-        connected: Sequence[ConnectedHousehold],
-        user_id: UUID,
-        name: str,
-        arguments: Mapping[str, Any],
+        self, db: AsyncSession, principal: McpPrincipal, name: str, arguments: Mapping[str, Any]
     ) -> dict[str, Any]:
         spec = self._specs.get(name)
         if spec is None:
             raise UnknownToolError(name)
         try:
             _reject_nul_bytes(arguments)
-            if isinstance(spec, ConnectionToolSpec):
-                msgspec.convert(arguments, NoInput, strict=True)
-                return _with_text(tool_result(spec.answer(connected)))
-            own = dict(arguments)
-            named = msgspec.convert(own.pop("household", None), str | None, strict=True)
-            households = resolve_households(
-                connected,
-                named,
-                needs_one=not spec.read_only
-                or any(own.get(argument) is not None for argument in spec.one_household),
-            )
-        except HouseholdChoiceError as err:
-            return _with_text(tool_result(err.payload, is_error=True))
-        except (ToolInputError, msgspec.ValidationError) as err:
-            return _with_text(
-                tool_result({"error": "invalid_arguments", "message": str(err)}, is_error=True)
-            )
-        if len(households) == 1:
-            return _with_text(await _answer_for(db, spec, households[0], user_id, own))
-        max_rows = max(1, COMBINED_ROWS // len(households))
-        answers = [
-            await _answer_for(db, spec, household, user_id, own, max_rows=max_rows)
-            for household in households
-        ]
-        combined: dict[str, Any] = {
-            "households": [answer["structuredContent"] for answer in answers]
-        }
-        if any(group.get("truncated") for group in combined["households"]):
-            combined["message"] = (
-                "Groups marked 'truncated' are cut to 'shown' rows. Call again with 'household' "
-                "for the full list of one household."
-            )
-        return _with_text(
-            tool_result(combined, is_error=all(answer["isError"] for answer in answers))
-        )
+            result = await spec.call(db, principal, arguments)
+        except (HouseholdChoiceError, ToolInputError, msgspec.ValidationError) as err:
+            result = _refusal(err)
+        return result.to_mcp()
 
 
 registry = ToolRegistry()

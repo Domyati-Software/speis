@@ -1,7 +1,7 @@
 """Household recipe MCP tools."""
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from msgspec import Meta, Struct
@@ -16,7 +16,7 @@ from speis.mcp.context import (
     resolve_food_ref,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
 from speis.recipes.commands import Amount, DeleteRecipe, Ingredient, SaveRecipe, Servings, Steps
 from speis.recipes.routes import load_recipes
 from speis.stock.storage import load_lots
@@ -79,7 +79,7 @@ class DeleteRecipeInput(Struct, forbid_unknown_fields=True, kw_only=True):
 
 async def _list_recipes(
     db: AsyncSession, household_id: UUID, _user_id: UUID, _data: ListRecipesInput
-) -> dict[str, Any]:
+) -> ToolResult:
     recipes = await load_recipes(db, household_id)
     lots = await load_lots(db, household_id)
     in_stock_ids = {lot.food_id for lot in lots if lot.units > 0}
@@ -119,13 +119,13 @@ async def _has_recipe(db: AsyncSession, household_id: UUID, recipe_id: UUID) -> 
     return await db.get(Recipe, {"household_id": household_id, "id": recipe_id}) is not None
 
 
-def _recipe_not_found(recipe_id: UUID) -> dict[str, Any]:
+def _recipe_not_found(recipe_id: UUID) -> ToolResult:
     return tool_result({"error": "recipe_not_found", "recipe_id": str(recipe_id)}, is_error=True)
 
 
 async def _save_recipe(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: SaveRecipeInput
-) -> dict[str, Any]:
+) -> ToolResult:
     name = clean_opt_str(data.name)
     if not name:
         raise ToolInputError("'name' is required")
@@ -189,7 +189,7 @@ async def _save_recipe(
 
 async def _delete_recipe(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: DeleteRecipeInput
-) -> dict[str, Any]:
+) -> ToolResult:
     name = clean_opt_str(data.name)
     if data.recipe_id is None and name is None:
         raise ToolInputError("Provide either 'recipe_id' or 'name'")
@@ -233,7 +233,6 @@ LIST_RECIPES_SPEC = ToolSpec(
     input_type=ListRecipesInput,
     handler=_list_recipes,
     read_only=True,
-    rows="recipes",
 )
 
 SAVE_RECIPE_SPEC = ToolSpec(

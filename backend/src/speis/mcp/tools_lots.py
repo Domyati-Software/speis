@@ -1,7 +1,7 @@
 """Lot lifecycle, undo, event history, and impact analytics MCP tools."""
 
 from datetime import date, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from msgspec import Meta, Struct, structs
@@ -22,7 +22,7 @@ from speis.mcp.context import (
     resolve_target_lot,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
 from speis.stock.apply import (
     MAX_UNITS,
     Confirm,
@@ -185,7 +185,16 @@ class ListEventsInput(Struct, forbid_unknown_fields=True, kw_only=True):
         | None
     ) = None
     before: (
-        Annotated[UUID, Meta(description="Optional event UUID cursor for pagination.")] | None
+        Annotated[
+            UUID,
+            Meta(
+                description=(
+                    "Optional event UUID cursor for pagination. Needs `household` if several "
+                    "are connected."
+                )
+            ),
+        ]
+        | None
     ) = None
     limit: Annotated[int, Meta(ge=1, le=200, description="Maximum number of events to return.")] = (
         25
@@ -208,7 +217,7 @@ class GetImpactReportInput(Struct, forbid_unknown_fields=True, kw_only=True):
 
 async def _discard_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: DiscardItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -269,7 +278,7 @@ async def _discard_item(
 
 async def _freeze_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: FreezeItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -355,7 +364,7 @@ async def _freeze_item(
 
 async def _update_lot(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateLotInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -493,7 +502,7 @@ async def _update_lot(
 
 async def _undo_event(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UndoEventInput
-) -> dict[str, Any]:
+) -> ToolResult:
     now = datetime.now().astimezone()
     cmd = Undo(id=uuid4(), occurred_at=now, event_id=data.event_id)
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
@@ -516,7 +525,7 @@ _INTELLIGENCE_EVENT_KINDS = frozenset(
 
 async def _list_events(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListEventsInput
-) -> dict[str, Any]:
+) -> ToolResult:
     if data.before is not None and not await db.scalar(
         select(exists().where(EventRow.id == data.before, EventRow.household_id == household_id))
     ):
@@ -561,7 +570,7 @@ async def _list_events(
 
 async def _get_impact_report(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: GetImpactReportInput
-) -> dict[str, Any]:
+) -> ToolResult:
     ctx = await load_household_context(db, household_id)
     stats = await load_stats(db, household_id)
     impact = await load_impact(db, household_id, period=data.range, month=data.month)
@@ -668,7 +677,8 @@ LIST_EVENTS_SPEC = ToolSpec(
     input_type=ListEventsInput,
     handler=_list_events,
     read_only=True,
-    one_household=("before",),
+    needs_household=lambda data: data.before is not None,
+    limited=lambda data, rows: structs.replace(data, limit=min(data.limit, rows)),
 )
 
 GET_IMPACT_REPORT_SPEC = ToolSpec(

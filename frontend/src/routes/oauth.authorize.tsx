@@ -209,12 +209,7 @@ function OAuthAuthorize() {
             </li>
           </ul>
 
-          <HouseholdChoice
-            legend={t("oauth.chooseHouseholds")}
-            households={me.households}
-            chosen={chosen}
-            onChange={setChanged}
-          />
+          <HouseholdChoice households={me.households} chosen={chosen} onChange={setChanged} />
 
           {approve.isError && (
             <p className="m-0 text-center text-sm font-semibold text-danger-ink">

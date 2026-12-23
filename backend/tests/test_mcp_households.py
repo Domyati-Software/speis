@@ -1,12 +1,14 @@
 """One MCP connection that reaches several households of its member."""
 
 import asyncio
+from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID, uuid4
 
 import pytest
+from httpx import Response
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -277,11 +279,26 @@ async def test_writes_need_a_household_and_change_nothing_without_one(
         "save_recipe": {"name": "Porridge", "ingredients": [{"food_id": OATS}]},
         "set_min_quantity": {"food_id": MILK, "min_quantity": 5},
     }
+    place = {"location_id": city.fridge}
+    refused = valid | {
+        "freeze_item": {"food_id": MILK},
+        "update_lot": {"food_id": MILK, "level": "half"},
+        "undo_event": {"event_id": str(uuid4())},
+        "update_location": {**place, "name": "Larder"},
+        "delete_location": place,
+        "reorder_locations": {"location_ids": [city.fridge]},
+        "move_inventory": {"items": [{"food_id": MILK}], "to_location_id": city.pantry},
+        "update_shopping_item": {"item": "Candles", "checked": True},
+        "update_food": {"food_id": MILK, "shelf_life_days": 3},
+        "delete_food": {"food_id": MILK},
+        "forget_link": {"source": "barcode", "key": "4000000000001"},
+        "delete_recipe": {"name": "Porridge"},
+    }
     writes = [t["name"] for t in TOOLS if not t["annotations"]["readOnlyHint"]]
-    assert set(valid) < set(writes)
+    assert set(refused) == set(writes)
     for name in writes:
         for household in ({}, {"household": None}, {"household": "Elsewhere"}):
-            result = await call_tool(client, token, name, {**valid.get(name, {}), **household})
+            result = await call_tool(client, token, name, {**refused[name], **household})
             assert result["isError"] is True, name
             payload = result["structuredContent"]
             assert payload["error"] == (
@@ -314,10 +331,14 @@ async def test_names_must_be_exact_and_unique(make_user: MakeUser, client: Async
     for wrong in ("home", "Hom", "", str(uuid4())):
         refused = await call_tool(client, token, "list_stock", {"household": wrong})
         assert refused["structuredContent"]["error"] == "household_not_connected", wrong
-    by_id = await call_tool(
-        client, token, "create_location", {"name": "Attic", "household": second.id.upper()}
-    )
-    assert by_id["structuredContent"]["household_id"] == second.id
+    by_id = {"name": "Attic", "household": second.id.upper()}
+    made = await call_tool(client, token, "create_location", by_id)
+    assert made["structuredContent"]["household_id"] == second.id
+    # A household called like the id of another one does not silently lose to it.
+    renamed = await mara.patch(f"/api/households/{first.id}", json={"name": second.id})
+    assert renamed.status_code == 200
+    unclear = await call_tool(client, token, "create_location", by_id | {"household": second.id})
+    assert unclear["structuredContent"]["error"] == "household_ambiguous"
     not_text = await call_tool(client, token, "list_stock", {"household": 7})
     assert not_text["structuredContent"]["error"] == "invalid_arguments"
 
@@ -491,7 +512,7 @@ async def test_who_sees_and_removes_a_connection(
 
     # Ben cannot touch the other household, only take his own off the connection.
     path = f"/api/households/{bens.id}/mcp-tokens/{created['id']}"
-    assert (await ben.delete(path, params={"everywhere": True})).status_code == 403
+    assert (await ben.delete(f"{path}/households")).status_code == 403
     assert (
         await ben.put(f"{path}/households", json={"household_ids": [bens.id]})
     ).status_code == 403
@@ -503,9 +524,7 @@ async def test_who_sees_and_removes_a_connection(
 
     # Mara ends all of it at once.
     second = await connect(city, marys_view, name="ChatGPT")
-    ended = await mara.delete(
-        f"/api/households/{city.id}/mcp-tokens/{second['id']}", params={"everywhere": True}
-    )
+    ended = await mara.delete(f"/api/households/{city.id}/mcp-tokens/{second['id']}/households")
     assert ended.status_code == 204
     assert await ping(client, second["token"]) == 401
     assert await listed(bens) == []
@@ -594,53 +613,155 @@ async def test_deleting_the_account_ends_its_connections(
         assert await db.scalar(text("select count(*) from mcp_token_households")) == 1
 
 
-@pytest.mark.parametrize("tool", ["create_location", "add_to_inventory"])
-async def test_a_write_waiting_behind_the_members_removal_is_refused(
-    make_user: MakeUser,
-    client: AsyncTestClient,
+async def overtaken(
     sessions: async_sessionmaker[AsyncSession],
-    tool: str,
-) -> None:
-    mara, ben = await make_user("Mara"), await make_user("Ben")
-    bens = await named_home(ben, "Ben's place")
-    await join(bens, mara)
-    token = (await connect(await Home.of(mara, bens.id), await Home.of(mara)))["token"]
-    mara_id = UUID((await mara.get("/api/me")).json()["id"])
-    arguments = {
-        "create_location": {"name": "Attic"},
-        "add_to_inventory": {"items": [{"food_id": MILK}]},
-    }[tool]
-
-    async with sessions() as leaving, sessions() as watching:
-        await leaving.execute(
-            text("select 1 from households where id = :id for update"), {"id": bens.id}
-        )
-        # The test client blocks its thread, so the call gets one of its own.
-        message = {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": tool, "arguments": {**arguments, "household": bens.id}},
-        }
-        call = asyncio.create_task(
-            asyncio.to_thread(lambda: asyncio.run(mcp_rpc(client, token, message)))
-        )
-        waiting = text(
-            "select count(*) from pg_stat_activity"
-            " where datname = current_database() and wait_event_type = 'Lock'"
-        )
+    request: Callable[[], Coroutine[Any, Any, Response]],
+    *statements: str,
+    **ids: Any,
+) -> Response:
+    """The answer to `request` when another transaction runs `statements` first. The request
+    starts after the first one, which takes a lock, and waits for it until the commit."""
+    first, *rest = statements
+    waiting = text(
+        "select count(*) from pg_stat_activity"
+        " where datname = current_database() and wait_event_type = 'Lock'"
+    )
+    async with sessions() as other, sessions() as watching:
+        await other.execute(text(first), ids)
+        # The test client blocks its thread, so the request gets one of its own.
+        answer = asyncio.create_task(asyncio.to_thread(lambda: asyncio.run(request())))
         async with asyncio.timeout(10):
             while not await watching.scalar(waiting):
                 await watching.rollback()
                 await asyncio.sleep(0.02)
-        # The waiting call holds nothing the removal needs, or this would be a deadlock.
-        await leaving.execute(
-            text("delete from memberships where household_id = :h and user_id = :u"),
-            {"h": bens.id, "u": mara_id},
-        )
-        await leaving.commit()
-        assert (await call).status_code == 404
+        # A request that holds what the rest needs would end in a deadlock here.
+        for statement in rest:
+            await other.execute(text(statement), ids)
+        await other.commit()
+        return await answer
 
+
+HOLD_HOUSEHOLD = "select 1 from households where id = :household for update"
+LEAVE = "delete from memberships where household_id = :household and user_id = :user"
+
+
+@pytest.mark.parametrize(
+    "removal",
+    [
+        (HOLD_HOUSEHOLD, LEAVE),
+        (
+            HOLD_HOUSEHOLD,
+            "delete from mcp_token_households"
+            " where token_id = :token and household_id = :household",
+        ),
+        ("update mcp_tokens set revoked_at = now() where id = :token",),
+    ],
+    ids=["left the household", "household removed", "disconnected everywhere"],
+)
+@pytest.mark.parametrize("tool", ["create_location", "add_to_inventory"])
+async def test_a_write_that_a_removal_overtakes_changes_nothing(
+    make_user: MakeUser,
+    client: AsyncTestClient,
+    sessions: async_sessionmaker[AsyncSession],
+    removal: tuple[str, ...],
+    tool: str,
+) -> None:
+    mara, ben = await make_user("Mara"), await make_user("Ben")
+    bens = await named_home(ben, "Ben's place")
+    created = await connect(await join(bens, mara), await named_home(mara, "City flat"))
+    # Its first call notes when the connection was last used, which would wait as well.
+    await reached(client, created["token"])
+    arguments = {
+        "create_location": {"name": "Attic"},
+        "add_to_inventory": {"items": [{"food_id": MILK}]},
+    }[tool]
+    message = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {"name": tool, "arguments": {**arguments, "household": bens.id}},
+    }
+
+    answer = await overtaken(
+        sessions,
+        lambda: mcp_rpc(client, created["token"], message),
+        *removal,
+        household=UUID(bens.id),
+        user=UUID(created["created_by"]),
+        token=UUID(created["id"]),
+    )
+    refused = answer.json()["result"]
+    assert refused["isError"] is True
+    assert refused["structuredContent"]["error"] == "household_not_connected"
+    offered = refused["structuredContent"]["connected_households"]
+    assert [h["name"] for h in offered] == ["City flat"]
     locations = (await ben.get(f"/api/households/{bens.id}")).json()["locations"]
     assert "Attic" not in [location["name"] for location in locations]
     assert await bens.lots() == []
+
+
+async def test_a_removed_member_no_longer_takes_connections_off(
+    make_user: MakeUser, client: AsyncTestClient, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    mara, ben = await make_user("Mara"), await make_user("Ben")
+    bens = await named_home(ben, "Ben's place")
+    await join(bens, mara)
+    created = await connect(bens)
+    answer = await overtaken(
+        sessions,
+        lambda: mara.delete(f"/api/households/{bens.id}/mcp-tokens/{created['id']}"),
+        HOLD_HOUSEHOLD,
+        LEAVE,
+        household=UUID(bens.id),
+        user=UUID((await mara.get("/api/me")).json()["id"]),
+    )
+    assert answer.status_code == 404
+    assert await reached(client, created["token"]) == ["Ben's place"]
+
+
+async def test_changing_households_does_not_revive_a_connection_that_just_ended(
+    make_user: MakeUser, client: AsyncTestClient, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    mara = await make_user("Mara")
+    city = await named_home(mara, "City flat")
+    lake = await another_home(mara, "Lake house")
+    created = await connect(city)
+    path = f"/api/households/{city.id}/mcp-tokens/{created['id']}/households"
+    answer = await overtaken(
+        sessions,
+        lambda: mara.put(path, json={"household_ids": [lake.id]}),
+        "select 1 from mcp_tokens where id = :token for update",
+        "delete from mcp_token_households where token_id = :token",
+        token=UUID(created["id"]),
+    )
+    assert answer.status_code == 404
+    assert await ping(client, created["token"]) == 401
+
+
+async def test_leaving_overtakes_the_exchange_of_a_code(
+    make_user: MakeUser, client: AsyncTestClient, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    mara, ben = await make_user("Mara"), await make_user("Ben")
+    city = await named_home(mara, "City flat")
+    bens = await named_home(ben, "Ben's place")
+    await join(bens, mara)
+    mara_id = UUID((await mara.get("/api/me")).json()["id"])
+    client_id = await registered(client)
+
+    async def leave_during_exchange(*household_ids: str) -> Response:
+        approved = await approve(mara, client_id, household_ids=list(household_ids))
+        return await overtaken(
+            sessions,
+            lambda: exchange(client, client_id, approved),
+            HOLD_HOUSEHOLD,
+            LEAVE,
+            household=UUID(bens.id),
+            user=mara_id,
+        )
+
+    kept = await leave_during_exchange(city.id, bens.id)
+    assert await reached(client, kept.json()["access_token"]) == ["City flat"]
+    await join(bens, mara)
+    # The code hangs on its first household and goes with it.
+    gone = await leave_during_exchange(bens.id, city.id)
+    assert (gone.status_code, gone.json()["error"]) == (400, "invalid_grant")

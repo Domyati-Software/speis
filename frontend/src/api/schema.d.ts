@@ -811,7 +811,8 @@ export interface paths {
         /** ChangeHouseholds */
         put: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdChangeHouseholds"];
         post?: never;
-        delete?: never;
+        /** DisconnectEverywhere */
+        delete: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdDisconnectEverywhere"];
         options?: never;
         head?: never;
         patch?: never;
@@ -845,8 +846,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** RevokeToken */
-        delete: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdRevokeToken"];
+        /** RemoveFromHousehold */
+        delete: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdRemoveFromHousehold"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4403,6 +4404,42 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdMcpTokensTokenIdDisconnectEverywhere: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdMcpTokensListTokens: {
         parameters: {
             query?: never;
@@ -4481,11 +4518,9 @@ export interface operations {
             };
         };
     };
-    ApiHouseholdsHouseholdIdMcpTokensTokenIdRevokeToken: {
+    ApiHouseholdsHouseholdIdMcpTokensTokenIdRemoveFromHousehold: {
         parameters: {
-            query?: {
-                everywhere?: boolean;
-            };
+            query?: never;
             header?: never;
             path: {
                 household_id: string;

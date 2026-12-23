@@ -24,7 +24,6 @@ from speis.domain import (
 from speis.foods.catalog import built_in_categories
 from speis.foods.locations import load_category_default_locations, resolve_default_location
 from speis.foods.predict import resolve, shelf_life_layers
-from speis.households.service import lock_household
 from speis.mcp.context import (
     DEFAULT_CATEGORY_KEY,
     MAX_BATCH_ADD,
@@ -36,7 +35,7 @@ from speis.mcp.context import (
     load_household_context,
     serialize_shopping_entries,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
 from speis.receipts.lines import receipt_text as normalize_receipt_text
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add, LotKey, SetLevel
 from speis.stock.commands import (
@@ -307,7 +306,7 @@ class _PlannedItem:
 
 async def _create_food(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: CreateFoodInput
-) -> dict[str, Any]:
+) -> ToolResult:
     name = clean_opt_str(data.name)
     if not name:
         raise ToolInputError("'name' is required")
@@ -383,7 +382,7 @@ async def _shopping_diff(
 
 async def _add_to_inventory(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: AddToInventoryInput
-) -> dict[str, Any]:
+) -> ToolResult:
     # Phase 1: validate all items upfront before taking locks or executing writes.
     cleaned_queries: list[str | None] = []
     for idx, item in enumerate(data.items):
@@ -393,7 +392,6 @@ async def _add_to_inventory(
         cleaned_queries.append(query)
 
     # Acquire the exclusive household lock once so no lock upgrade or advisory deadlock can occur.
-    await lock_household(db, household_id)
     ctx = await load_household_context(db, household_id)
     location_list = list(ctx.locations.values())
     if not location_list:

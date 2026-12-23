@@ -174,10 +174,17 @@ export function createApiData(
         }),
       );
     },
-    revokeMcpToken: async (id, tokenId, everywhere) => {
+    removeMcpToken: async (id, tokenId) => {
       await ok(
         api.DELETE("/api/households/{household_id}/mcp-tokens/{token_id}", {
-          params: { path: { household_id: id, token_id: tokenId }, query: { everywhere } },
+          params: { path: { household_id: id, token_id: tokenId } },
+        }),
+      );
+    },
+    disconnectMcpToken: async (id, tokenId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/mcp-tokens/{token_id}/households", {
+          params: { path: { household_id: id, token_id: tokenId } },
         }),
       );
     },

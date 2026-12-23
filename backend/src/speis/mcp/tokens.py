@@ -3,6 +3,7 @@
 import secrets
 from collections import defaultdict
 from collections.abc import Sequence
+from contextlib import suppress
 from datetime import datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
@@ -15,17 +16,18 @@ from litestar.exceptions import (
     NotFoundException,
     PermissionDeniedException,
 )
-from litestar.params import FromPath, FromQuery, JSONBody
+from litestar.params import FromPath, JSONBody
 from msgspec import Meta, Struct
 from sqlalchemy import delete as sql_delete
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.auth.sessions import hash_token
 from speis.config import Settings
 from speis.db.models import Household, McpToken, McpTokenHousehold, Membership, User
-from speis.households.service import lock_household
-from speis.mcp.households import ConnectedHousehold, connected_households
+from speis.households.service import lock_household, lock_member_household
+from speis.mcp.households import McpPrincipal, connected_households
 
 TOKEN_PREFIX = "speis_mcp_"
 TOKEN_DISPLAY_LEN = 16
@@ -34,14 +36,6 @@ LAST_USED_UPDATE_AFTER = timedelta(minutes=1)
 
 McpTokenName = Annotated[str, Meta(min_length=1, max_length=60)]
 HouseholdIds = Annotated[list[UUID], Meta(min_length=1, max_length=200)]
-
-
-class McpPrincipal(Struct, frozen=True):
-    """The member behind an MCP bearer token and the households it reaches, at least one."""
-
-    token_id: UUID
-    user_id: UUID
-    households: tuple[ConnectedHousehold, ...]
 
 
 class McpHousehold(Struct):
@@ -85,8 +79,9 @@ class McpTokenCreated(Struct):
     mcp_url: str
 
 
-class TooManyTokensError(Exception):
-    pass
+class TooManyTokensError(ClientException):
+    def __init__(self) -> None:
+        super().__init__("too_many_mcp_tokens")
 
 
 def mcp_url(settings: Settings) -> str:
@@ -108,76 +103,82 @@ def new_mcp_token() -> tuple[str, bytes, str]:
     return token, hash_token(token), token[:TOKEN_DISPLAY_LEN]
 
 
-async def lock_for_connection(
-    db: AsyncSession, household_ids: Sequence[UUID], user_id: UUID, *, token_id: UUID | None = None
-) -> None:
-    """Locks the households' connection slots and checks that `user_id` may connect them all.
-    `token_id` is the connection that changes, which takes no second slot."""
-    wanted = sorted(set(household_ids))
-    for household_id in wanted:
-        await lock_household(db, household_id, resource="mcp_tokens")
-    own = await db.scalars(
-        select(Membership.household_id).where(
-            Membership.user_id == user_id, Membership.household_id.in_(wanted)
+async def lock_own_households(
+    db: AsyncSession, household_ids: Sequence[UUID], user_id: UUID
+) -> list[UUID]:
+    """Locks the connection slots of the households, before any connection or code row, and
+    returns the ones `user_id` belongs to."""
+    wanted = dict.fromkeys(household_ids)
+    for household_id in sorted(wanted):
+        with suppress(NotFoundException):
+            await lock_household(db, household_id, resource="mcp_tokens")
+    own = set(
+        await db.scalars(
+            select(Membership.household_id).where(
+                Membership.user_id == user_id, Membership.household_id.in_(wanted)
+            )
         )
     )
-    if set(own) != set(wanted):
+    return [household_id for household_id in wanted if household_id in own]
+
+
+async def lock_chosen_households(
+    db: AsyncSession, household_ids: Sequence[UUID], user_id: UUID
+) -> list[UUID]:
+    """Like `lock_own_households`, but answers 404 unless every one is the member's."""
+    own = await lock_own_households(db, household_ids, user_id)
+    if len(own) != len(set(household_ids)):
         raise NotFoundException("household_not_found")
-    others = (
+    return own
+
+
+async def check_free_slots(
+    db: AsyncSession, household_ids: Sequence[UUID], *, besides: UUID | None = None
+) -> None:
+    """Every household needs a free slot for one more connection, not counting `besides`."""
+    full = (
         select(McpTokenHousehold.household_id)
         .join(McpToken, McpToken.id == McpTokenHousehold.token_id)
-        .where(McpTokenHousehold.household_id.in_(wanted), McpToken.revoked_at.is_(None))
+        .where(McpTokenHousehold.household_id.in_(household_ids), McpToken.revoked_at.is_(None))
         .group_by(McpTokenHousehold.household_id)
         .having(func.count() >= MAX_TOKENS_PER_HOUSEHOLD)
     )
-    if token_id is not None:
-        others = others.where(McpToken.id != token_id)
-    if (await db.scalars(others)).first() is not None:
+    if besides is not None:
+        full = full.where(McpToken.id != besides)
+    if (await db.scalars(full)).first() is not None:
         raise TooManyTokensError()
 
 
 async def _connect(db: AsyncSession, token: McpToken, household_ids: Sequence[UUID]) -> None:
-    """Makes `household_ids` the households the connection reaches."""
-    wanted = list(dict.fromkeys(household_ids))
-    linked = set(
-        await db.scalars(
-            select(McpTokenHousehold.household_id).where(McpTokenHousehold.token_id == token.id)
-        )
-    )
+    """Makes the locked `household_ids` the households the connection reaches."""
+    await check_free_slots(db, household_ids, besides=token.id)
     await db.execute(
         sql_delete(McpTokenHousehold).where(
             McpTokenHousehold.token_id == token.id,
-            McpTokenHousehold.household_id.not_in(wanted),
+            McpTokenHousehold.household_id.not_in(household_ids),
         )
     )
-    if new := [household_id for household_id in wanted if household_id not in linked]:
-        await db.execute(
-            insert(McpTokenHousehold),
+    await db.execute(
+        insert(McpTokenHousehold)
+        .values(
             [
                 {"token_id": token.id, "user_id": token.created_by, "household_id": household_id}
-                for household_id in new
-            ],
+                for household_id in household_ids
+            ]
         )
-    if token.household_id not in wanted:
-        token.household_id = wanted[0]
-    await db.flush()
+        .on_conflict_do_nothing()
+    )
+    token.household_id = household_ids[0] if len(household_ids) == 1 else None
 
 
 async def mint_mcp_token(
-    db: AsyncSession,
-    household_ids: Sequence[UUID],
-    user_id: UUID,
-    name: str,
-    now: datetime,
+    db: AsyncSession, household_ids: Sequence[UUID], user_id: UUID, name: str, now: datetime
 ) -> tuple[McpToken, str]:
-    """Connects the member's households under one new bearer token, within each one's cap."""
-    clean_name = _clean_name(name)
-    await lock_for_connection(db, household_ids, user_id)
+    """Connects the member's locked households under one new bearer token."""
     plaintext, digest, prefix = new_mcp_token()
     row = McpToken(
-        household_id=household_ids[0],
         created_by=user_id,
-        name=clean_name,
+        name=_clean_name(name),
         token_hash=digest,
         token_prefix=prefix,
         created_at=now,
@@ -188,20 +189,26 @@ async def mint_mcp_token(
     return row, plaintext
 
 
-async def _active_token(db: AsyncSession, household_id: UUID, token_id: UUID) -> McpToken:
-    """An active connection that reaches the household, locked until commit."""
+async def _lock_connection(db: AsyncSession, household_id: UUID, token_id: UUID) -> McpToken:
+    """The active connection, locked until commit, if it reaches the household."""
     row = await db.scalar(
         select(McpToken)
-        .join(McpTokenHousehold, McpTokenHousehold.token_id == McpToken.id)
-        .where(
-            McpToken.id == token_id,
-            McpTokenHousehold.household_id == household_id,
-            McpToken.revoked_at.is_(None),
-        )
-        .with_for_update(of=McpToken)
+        .where(McpToken.id == token_id, McpToken.revoked_at.is_(None))
+        .with_for_update()
     )
-    if row is None:
+    # A query of its own: one that waited for the lock would still see a link deleted meanwhile.
+    link = await db.get(McpTokenHousehold, {"token_id": token_id, "household_id": household_id})
+    if row is None or link is None:
         raise NotFoundException()
+    return row
+
+
+async def _lock_own_connection(
+    db: AsyncSession, household_id: UUID, token_id: UUID, user_id: UUID
+) -> McpToken:
+    row = await _lock_connection(db, household_id, token_id)
+    if row.created_by != user_id:
+        raise PermissionDeniedException("Only the member who connected can do this")
     return row
 
 
@@ -296,14 +303,12 @@ class McpTokensController(Controller):
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
     ) -> McpTokenCreated:
-        now = datetime.now().astimezone()
-        household_ids = data.household_ids or [household_id]
-        try:
-            row, plaintext = await mint_mcp_token(
-                db_session, household_ids, request.user.id, data.name, now
-            )
-        except TooManyTokensError as exc:
-            raise ClientException("too_many_mcp_tokens") from exc
+        chosen = await lock_chosen_households(
+            db_session, data.household_ids or [household_id], request.user.id
+        )
+        row, plaintext = await mint_mcp_token(
+            db_session, chosen, request.user.id, data.name, datetime.now().astimezone()
+        )
         return McpTokenCreated(
             id=row.id,
             name=row.name,
@@ -324,41 +329,39 @@ class McpTokensController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> None:
         """Replaces the households the connection reaches. Only its own member can."""
-        try:
-            await lock_for_connection(
-                db_session, data.household_ids, request.user.id, token_id=token_id
-            )
-        except TooManyTokensError as exc:
-            raise ClientException("too_many_mcp_tokens") from exc
-        row = await _active_token(db_session, household_id, token_id)
-        if row.created_by != request.user.id:
-            raise PermissionDeniedException("Only the member who connected can do this")
-        await _connect(db_session, row, data.household_ids)
+        chosen = await lock_chosen_households(db_session, data.household_ids, request.user.id)
+        row = await _lock_own_connection(db_session, household_id, token_id, request.user.id)
+        await _connect(db_session, row, chosen)
 
-    @delete("/{token_id:uuid}", status_code=204)
-    async def revoke_token(
+    @delete("/{token_id:uuid}/households", status_code=204)
+    async def disconnect_everywhere(
         self,
         household_id: FromPath[UUID],
         token_id: FromPath[UUID],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
-        everywhere: FromQuery[bool] = False,
     ) -> None:
-        """Removes this household from the connection, which any member can do. `everywhere`
-        ends the connection for all its households, which only its own member can do."""
-        # A member leaving locks the household before the connection, so keep that order.
-        await lock_household(db_session, household_id, resource="mcp_tokens")
-        row = await _active_token(db_session, household_id, token_id)
-        if everywhere:
-            if row.created_by != request.user.id:
-                raise PermissionDeniedException("Only the member who connected can do this")
-            row.revoked_at = datetime.now().astimezone()
-            return
+        """Ends the connection for all its households. Only its own member can."""
+        row = await _lock_own_connection(db_session, household_id, token_id, request.user.id)
+        row.revoked_at = datetime.now().astimezone()
+
+    @delete("/{token_id:uuid}", status_code=204)
+    async def remove_from_household(
+        self,
+        household_id: FromPath[UUID],
+        token_id: FromPath[UUID],
+        request: Request[User, Any, State],
+        db_session: NamedDependency[AsyncSession],
+    ) -> None:
+        """Takes this household off the connection. Any of its members can."""
+        await lock_member_household(
+            db_session, household_id, request.user.id, resource="mcp_tokens"
+        )
+        row = await _lock_connection(db_session, household_id, token_id)
         await db_session.execute(
             sql_delete(McpTokenHousehold).where(
                 McpTokenHousehold.token_id == row.id,
                 McpTokenHousehold.household_id == household_id,
             )
         )
-        if row.household_id == household_id:
-            row.household_id = None
+        row.household_id = None

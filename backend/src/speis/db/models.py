@@ -810,7 +810,7 @@ class McpToken(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    # Only for the app version that knew no other households: one that is connected, or null.
+    # For the app version that knew one household per token: the only connected one, or null.
     household_id: Mapped[UUID | None] = mapped_column(index=True)
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str]
