@@ -18,12 +18,12 @@ from sqlalchemy import Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.config import Settings
+from speis.auth.sessions import SESSION_COOKIE, hash_token
 from speis.db.models import EventImpact, EventRow, Household, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
-from speis.stock.live import stock_events
+from speis.stock.live import StockEvents
 from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry, StoredState, stored_state
 from speis.stock.storage import load_lots, load_shopping
@@ -572,11 +572,11 @@ class StockController(Controller):
         self,
         household_id: FromPath[UUID],
         request: Request[User, Any, State],
-        settings: NamedDependency[Settings],
+        stock_events: NamedDependency[StockEvents],
     ) -> Stream:
         """Fetch stock on ready and changed. Reconnecting always starts with ready."""
         return Stream(
-            stock_events(settings.database_url, household_id, request.user.id),
+            stock_events.stream(household_id, hash_token(request.cookies[SESSION_COOKIE])),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )

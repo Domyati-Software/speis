@@ -8,11 +8,12 @@ from uuid import UUID
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from speis.auth.sessions import SESSION_COOKIE, hash_token
 from speis.config import Settings
 from speis.notifications.push import Push
-from speis.stock.live import stock_events
+from speis.stock.live import StockEvents
 from tests.conftest import FakePush, MakeUser
 from tests.stock_helpers import MILK, Home, command, join, signed_up
 
@@ -391,12 +392,14 @@ async def test_undo_removal_only_restores_a_claim_during_its_trip(
 
 
 async def test_live_stock_is_household_scoped(
-    anna: Home, make_user: MakeUser, settings: Settings
+    anna: Home, make_user: MakeUser, settings: Settings, sessions: async_sessionmaker[AsyncSession]
 ) -> None:
     outsider = await Home.of(await make_user("Clara"))
     denied = await outsider.client.get(f"/api/households/{anna.id}/events/stream")
     assert denied.status_code in (403, 404)
-    events = stock_events(settings.database_url, UUID(str(anna.id)), UUID(await user_id(anna)))
+    live = StockEvents(settings.database_url, sessions)
+    token = hash_token(anna.client.cookies[SESSION_COOKIE])
+    events = live.stream(UUID(str(anna.id)), token)
     async with aclosing(events), asyncio.timeout(5):
         assert await anext(events) == "data: ready\n\n"
         await start(outsider)
@@ -409,3 +412,15 @@ async def test_live_stock_is_household_scoped(
         assert await anext(events) == "data: changed\n\n"
         await end(anna)
         assert await anext(events) == "data: changed\n\n"
+        second = live.stream(UUID(str(anna.id)), token)
+        async with aclosing(second):
+            connection = live.connection
+            assert await anext(second) == "data: ready\n\n"
+            assert live.connection is connection
+        assert connection is not None and not connection.is_closed()
+        assert (await anna.client.post("/api/auth/logout")).status_code == 204
+        async with sessions.begin() as db:
+            await db.execute(text("select pg_notify('speis_stock', :home)"), {"home": str(anna.id)})
+        with pytest.raises(StopAsyncIteration):
+            await anext(events)
+    assert connection.is_closed()
