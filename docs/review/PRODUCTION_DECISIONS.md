@@ -97,7 +97,8 @@ mixed lots as estimates unless purchase-level evidence survives.
 
 ### 6. Choose delivery guarantees and log retention · [#130](https://github.com/John98Zakaria/speis/issues/130)
 
-A duplicate inbound message can create another waiting receipt. A reminder
+A duplicate inbound message opens the waiting receipt it already made, since
+waiting receipts are matched by upload and content digest. A reminder
 claimed just before a worker crash can be missed. Decide whether duplicate
 suppression or retry matters more for each channel. Review retention and
 redaction of mail sender fields, authentication diagnostics and full push

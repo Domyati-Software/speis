@@ -21,6 +21,8 @@ type Toast = {
   message: string;
   /** An error is red with a warning sign, so a failure never looks like a success. */
   tone?: "success" | "error";
+  /** Why the server rejected the command this toast is about. */
+  rejected?: CommandResult["reason"];
   commandId?: string;
   onSaving?: (saving: NonNullable<CommandResult["saving"]>) => string;
   undo?: () => void;
@@ -98,9 +100,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () =>
       sync.onResult((result) => {
         if (result.status === "rejected") {
+          const { reason } = result;
+          // Every line of a receipt someone else took is rejected at once: say it once.
+          if (reason === "receipt_gone" && waiting.current?.rejected === reason) return;
           show({
             tone: "error",
-            message: t(result.reason === "stock_changed" ? "sync.changed" : "sync.rejected"),
+            rejected: reason,
+            message: t(
+              reason === "stock_changed"
+                ? "sync.changed"
+                : reason === "receipt_gone"
+                  ? "sync.receiptGone"
+                  : "sync.rejected",
+            ),
           });
           return;
         }

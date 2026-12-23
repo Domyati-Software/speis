@@ -359,13 +359,22 @@ async def test_reviewing_a_waiting_receipt_reads_like_an_upload_now(
 ) -> None:
     await deliver(client, receipt_mail(("eBon.pdf", pdf)), await receipt_address(anna))
     [waiting_receipt] = await waiting(anna)
-    url = f"/api/households/{anna.id}/receipts/waiting/{waiting_receipt['id']}"
+    opened_id = waiting_receipt["id"]
+    url = f"/api/households/{anna.id}/receipts/waiting/{opened_id}"
     await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
 
     opened = await anna.client.get(url)
 
     assert opened.status_code == 200, opened.text
-    assert opened.json() == (await anna.read_receipt(pdf)).json()
+    assert opened.json() == {**(await anna.read_receipt(pdf)).json(), "waiting_id": opened_id}
+    # Uploading the mailed PDF in the app finds the receipt already waiting.
+    uploaded = await anna.client.post(
+        f"/api/households/{anna.id}/receipts",
+        params={"save": "true"},
+        files={"file": ("ebon.pdf", pdf, "application/pdf")},
+    )
+    assert uploaded.json() == opened.json()
+    assert len(await waiting(anna)) == 1
 
 
 async def test_a_waiting_receipt_keeps_what_it_misses(anna: Home, client: AsyncTestClient) -> None:
@@ -399,8 +408,8 @@ async def test_a_thrown_away_receipt_is_gone_for_everyone(
     anna: Home, client: AsyncTestClient
 ) -> None:
     address = await receipt_address(anna)
-    for _ in range(2):
-        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    for pdf in (REWE_EBON, EDEKA_SHORT):
+        await deliver(client, receipt_mail(("eBon.pdf", pdf)), address)
     newest, oldest = await waiting(anna)
     url = f"/api/households/{anna.id}/receipts/waiting/{newest['id']}"
 
@@ -412,12 +421,24 @@ async def test_a_thrown_away_receipt_is_gone_for_everyone(
     assert (await anna.client.get(url)).status_code == 404
 
 
+async def test_the_same_receipt_mailed_twice_waits_and_pushes_once(
+    anna: Home, client: AsyncTestClient, pushes: FakePush
+) -> None:
+    await signed_up(anna)
+    address = await receipt_address(anna)
+    for _ in range(2):
+        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+
+    assert len(await waiting(anna)) == 1
+    assert len(pushes.sent) == 1
+
+
 async def test_a_receipt_nobody_reviewed_in_14_days_goes_away(
     anna: Home, client: AsyncTestClient, settings: Settings
 ) -> None:
     address = await receipt_address(anna)
-    for _ in range(2):
-        await deliver(client, receipt_mail(("eBon.pdf", REWE_EBON)), address)
+    for pdf in (REWE_EBON, EDEKA_SHORT):
+        await deliver(client, receipt_mail(("eBon.pdf", pdf)), address)
     newest, oldest = await waiting(anna)
     engine = create_async_engine(settings.database_url)
     async with AsyncSession(engine) as db, db.begin():

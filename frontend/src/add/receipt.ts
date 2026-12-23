@@ -6,7 +6,7 @@ import {
   type FoodCreation,
 } from "../data/commands";
 import { piecesIn } from "../data/map";
-import type { ApiParkReceipt, ApiReviewedLine, Command } from "../data/speis";
+import type { ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
@@ -19,7 +19,7 @@ import type {
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
-import { commit } from "./commit";
+import { commit, stamp } from "./commit";
 import {
   type Draft,
   type DraftEdit,
@@ -88,6 +88,8 @@ export type ReceiptReview = {
   pendingCreates?: readonly FoodCreation[];
   /** The photo's capture when receipt collection kept it. */
   captureId: string | null;
+  /** The waiting receipt it is saved as, which adding takes off the list. */
+  waitingId: string | null;
 };
 
 export type ReceiptEvent =
@@ -107,13 +109,22 @@ export type ReceiptEvent =
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
 
+/**
+ * The printed line to show under a line's food: none when the variety is the whole line. A
+ * variety cut short to fit still shows the line, as the part cut off, such as "(GYROS-ART)",
+ * can be what tells a wrong guess.
+ */
+export function printedHint(variant: string | null, printed: string): string | null {
+  return variant === normalizeVariant(printed) ? null : printed;
+}
+
 /** A line without a key names a counter category, such as "BELEG WURST/SCHINKEN", not a product. */
 function printedProduct(row: { text: string | null; name: string }): string | null {
   return row.text === null ? null : row.name;
 }
 
 export function receiptReview(
-  { items, missing, store, captureId }: Receipt,
+  { items, missing, store, captureId, waitingId }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
@@ -152,22 +163,7 @@ export function receiptReview(
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, missing, store, pendingCreates: [], captureId };
-}
-
-/** The receipt's lines in the shape `POST /receipts/waiting` accepts for later review. */
-export function parkableReceipt(review: ReceiptReview): ApiParkReceipt {
-  return {
-    store: review.store,
-    lines: review.rows.map(({ text, name, units, unitPriceCents }) => ({
-      text,
-      name,
-      units,
-      unit_price_cents: unitPriceCents ?? null,
-    })),
-    missing: review.missing,
-    capture_id: review.captureId,
-  };
+  return { rows, linked, missing, store, pendingCreates: [], captureId, waitingId };
 }
 
 /** How the member left each line when they added the receipt, for its capture. */
@@ -307,12 +303,16 @@ export function receipt(
 /**
  * Adds for every checked row, and one link for every text whose choice differs from what
  * the server remembers. A text's choice is the food of a checked row or not food; an unchecked
- * suggestion is no choice, so it links nothing.
+ * suggestion is no choice, so it links nothing. A waiting receipt goes first with a
+ * `take_receipt` that every other command names, so the server applies them only if this take
+ * got the receipt: never twice, from a retry, another tab or another member.
  */
 export function commitReceipt(
-  { rows, linked, store, pendingCreates = [] }: ReceiptReview,
+  { rows, linked, store, pendingCreates = [], waitingId }: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
+  const take: Command | null =
+    waitingId === null ? null : { type: "take_receipt", ...stamp(context), receipt_id: waitingId };
   const entries: SessionEntry[] = [];
   const adds: Command[] = [];
   const usedFoodIds = new Set<string>();
@@ -321,7 +321,7 @@ export function commitReceipt(
     if (!acceptsLine(line)) continue;
     if (line.kind === "food") {
       usedFoodIds.add(line.draft.food.id);
-      const added = commit(line.draft, context);
+      const added = commit(take ? { ...line.draft, take: take.id } : line.draft, context);
       entries.push(added.entry);
       adds.push(...added.send);
     }
@@ -342,8 +342,7 @@ export function commitReceipt(
     .map(
       ([text, choice]): Command => ({
         type: "link_receipt_text",
-        id: context.newId(),
-        occurred_at: context.now(),
+        ...stamp(context, take?.id),
         text,
         food_id: choice.foodId,
         variant: choice.variant,
@@ -352,6 +351,8 @@ export function commitReceipt(
         name: choice.name,
       }),
     );
-  const creates = pendingCreates.filter((c) => usedFoodIds.has(c.create.id));
-  return { entries, send: [...creationCommands(...creates), ...adds, ...links] };
+  const creates = creationCommands(
+    ...pendingCreates.filter((c) => usedFoodIds.has(c.create.id)),
+  ).map((command) => (take ? { ...command, receipt: take.id } : command));
+  return { entries, send: [...(take ? [take] : []), ...creates, ...adds, ...links] };
 }

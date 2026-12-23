@@ -60,13 +60,7 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import (
-    MAX_BYTES,
-    READER_UNAVAILABLE,
-    read_pdf_receipt,
-    save_waiting,
-    waiting_receipt,
-)
+from speis.receipts.routes import MAX_BYTES, READER_UNAVAILABLE, read_pdf_receipt
 from speis.receipts.shortcut import (
     MAX_SHORTCUT_BYTES,
     SECRET_PATTERN,
@@ -74,6 +68,7 @@ from speis.receipts.shortcut import (
     parse_shortcut_receipt,
 )
 from speis.receipts.stores import STORE_NAMES, ReceiptTooLarge, StoreReceipt
+from speis.receipts.waiting import keep_waiting, summary, upload_digest
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -511,16 +506,22 @@ async def inbound_shortcut_receipt(
     )
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
         return _shortcut_error("daily_limit_reached", german=german)
-    saved = await save_waiting(db_session, household_id, receipt)
-    capture_receipt_imported(
-        analytics,
-        user_id,
-        household_id,
-        kind="shortcut",
-        store=saved.store,
-        item_count=saved.lines,
+    kept, new = await keep_waiting(
+        db_session, household_id, receipt, via="shortcut", upload=upload_digest([raw])
     )
-    notice = await _receipt_notice(db_session, household_id, receipt, 1, push)
+    saved = summary(kept)
+    # A receipt sent again already waits: it is neither imported nor announced twice.
+    notice = None
+    if new:
+        capture_receipt_imported(
+            analytics,
+            user_id,
+            household_id,
+            kind="shortcut",
+            store=saved.store,
+            item_count=saved.lines,
+        )
+        notice = await _receipt_notice(db_session, household_id, receipt, 1, push)
     logger.info(
         "Kept shortcut receipt: %s (%d lines)",
         saved.store,
@@ -613,7 +614,7 @@ async def _take_mail(
             notice,
         )
     pdfs = receipt_pdfs(message)
-    parsed: list[tuple[StoreReceipt, UUID | None]] = []
+    parsed: list[tuple[StoreReceipt, UUID | None, bytes]] = []
     # Why each PDF was not kept, in order, such as `unsupported_receipt` for a store layout no
     # parser knows.
     refused: list[str] = []
@@ -624,12 +625,12 @@ async def _take_mail(
                 tasks.create_task(_read_mail_pdf(household_id, content, collector, deadline))
                 for content in pdfs
             ]
-        for task in reads:
+        for content, task in zip(pdfs, reads, strict=True):
             result = task.result()
             if isinstance(result, str):
                 refused.append(result)
                 continue
-            parsed.append(result)
+            parsed.append((*result, upload_digest([content])))
         if READER_UNAVAILABLE in refused:
             # A 204 would drop a receipt that nobody has read. Keep nothing and fail the mail.
             raise ServiceUnavailableException(READER_UNAVAILABLE)
@@ -643,16 +644,22 @@ async def _take_mail(
             household_id=household_id,
             parts=sorted({part.get_content_type() for part in message.walk()}),
         )
-    for receipt, capture_id in parsed:
-        db_session.add(waiting_receipt(household_id, receipt, capture_id))
+    arrived: list[StoreReceipt] = []
+    for receipt, capture_id, upload in parsed:
+        kept = await keep_waiting(
+            db_session, household_id, receipt, via="mail", capture_id=capture_id, upload=upload
+        )
+        if kept.new:
+            arrived.append(receipt)
     if not parsed:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",
             household_id=household_id,
             refused=refused,
         )
+    # A mail delivered again, or the same PDF twice, counts and announces only what is new.
     if len(owner_ids) == 1:
-        for receipt, _ in parsed:
+        for receipt in arrived:
             capture_receipt_imported(
                 analytics,
                 owner_ids[0],
@@ -661,8 +668,12 @@ async def _take_mail(
                 store=receipt.store,
                 item_count=len(receipt.lines),
             )
-    notice = await _receipt_notice(db_session, household_id, parsed[0][0], len(parsed), push)
-    kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _ in parsed)
+    notice = (
+        await _receipt_notice(db_session, household_id, arrived[0], len(arrived), push)
+        if arrived
+        else None
+    )
+    kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _, _ in parsed)
     refused_part = f"; not kept: {', '.join(refused)}" if refused else ""
     return _Outcome(
         f"Kept receipt mail: {kept}{refused_part}",

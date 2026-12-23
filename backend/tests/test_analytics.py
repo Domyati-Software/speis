@@ -751,6 +751,15 @@ async def test_server_side_events(
             },
         )
 
+        imported = len(recorder.events)
+        repeat = await anna.post(
+            f"/api/households/{cabin_id}/receipts/photo",
+            params={"save": "true"},
+            files=[("file", ("bon.jpg", _tiny_jpeg(), "image/jpeg"))],
+        )
+        assert repeat.json()["waiting_id"] == park_photo_resp.json()["id"]
+        assert recorder.events[imported:] == []
+
     async with AsyncTestClient(
         app=create_app(settings, analytics=recorder), base_url=PUBLIC_URL
     ) as ben:
@@ -907,6 +916,20 @@ async def test_funnel_barcode_push_and_inbound_receipt_events(
             "receipt_imported",
             {"household_id": home_id, "kind": "email", "store": "rewe", "item_count": 2},
         )
+
+        # The same mail delivered twice is one import.
+        imported = len(recorder.events)
+        again = await anna.post(
+            "/api/inbound/receipts",
+            content=_email_message(address),
+            headers={
+                "authorization": f"Bearer {EMAIL_INGEST_SECRET}",
+                "x-speis-to": address,
+                "x-speis-from": "bounce@mail.example.net",
+            },
+        )
+        assert again.status_code == 204
+        assert recorder.events[imported:] == []
 
         # Shared mailbox owned by two members keeps the receipt and skips personal attribution.
         assert (
