@@ -318,28 +318,29 @@ export function ReceiptList({
                   inert={!!target && !highlight}
                   className={`flex flex-col py-1 pr-1.5 pl-3.5 ${highlight ? highlightedRow : ""}`}
                 >
-                  {/* A bigger target for a finger; "Lebensmittel wählen" below is the same for
-                      the keyboard and screen readers, named after the line. */}
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    disabled={!!overview || !!nonFood}
-                    onClick={() => openPicker(index)}
-                    className="pressable flex min-h-14 min-w-0 items-center gap-3 pr-2 text-left"
-                  >
-                    <span
+                  <div className="flex min-h-14 items-center gap-1">
+                    {/* A bigger target for a finger; "Wählen" is the same for the keyboard and
+                        screen readers, named after the line. */}
+                    <button
+                      type="button"
+                      tabIndex={-1}
                       aria-hidden="true"
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
+                      disabled={!!overview || !!nonFood}
+                      onClick={() => openPicker(index)}
+                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left"
                     >
-                      <Icon name="search" size={18} />
-                    </span>
-                    <span className="min-w-0 flex-1 break-words font-bold leading-snug">
-                      {row.name}
-                      {row.units > 1 && ` ×${row.units}`}
-                    </span>
-                  </button>
-                  <div className="flex flex-wrap items-center gap-x-1 gap-y-1 pb-1 pl-[52px]">
+                      <span
+                        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
+                      >
+                        <Icon name="search" size={18} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-bold leading-snug">
+                          {row.name}
+                          {row.units > 1 && ` ×${row.units}`}
+                        </span>
+                      </span>
+                    </button>
                     <button
                       type="button"
                       disabled={!!overview || !!nonFood}
@@ -348,11 +349,13 @@ export function ReceiptList({
                       })}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
-                      className="pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand px-3 text-sm font-extrabold text-white"
+                      className="pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-[1.5px] border-brand/35 bg-brand-soft px-3 text-sm font-extrabold text-brand-ink"
                     >
                       <Icon name="search" size={14} className="shrink-0" />
-                      {t("add.receipt.pickFood")}
+                      {t("add.receipt.choose")}
                     </button>
+                  </div>
+                  <div className="-mt-2 flex flex-wrap items-center gap-1 pb-1 pl-[52px]">
                     {suggestedCategoryInfo && quickName && (
                       <button
                         type="button"
@@ -373,7 +376,7 @@ export function ReceiptList({
                       disabled={!!overview || !!step}
                       aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
                       onClick={() => onChange({ type: "not_food", index })}
-                      className={`pressable min-h-11 shrink-0 rounded-xl px-2 text-sm font-bold ${nonFood && highlight ? "border-[1.5px] border-amber-line bg-amber-fill font-extrabold text-amber-fill-ink" : "text-ink-2 underline decoration-line underline-offset-4"}`}
+                      className={`pressable -ml-2 min-h-11 shrink-0 rounded-full px-2 text-[13px] font-bold ${nonFood && highlight ? "ml-0 border-[1.5px] border-amber-line bg-amber-fill px-3 font-extrabold text-amber-fill-ink" : "text-ink-2"}`}
                     >
                       {t("add.receipt.notFood")}
                     </button>

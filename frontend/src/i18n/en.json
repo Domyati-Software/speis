@@ -783,6 +783,7 @@
       "isFood": "This is food",
       "pickFood": "Pick a food",
       "pickFoodLabel": "{{name}}, pick a food",
+      "choose": "Choose",
       "scanPackage": "Scan the package barcode",
       "noScanMatch": "No food found. Scan again or pick a food yourself.",
       "rememberScan": "When you add the receipt, Speis will remember this line and barcode for your household.",

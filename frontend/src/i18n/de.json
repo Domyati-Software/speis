@@ -783,6 +783,7 @@
       "isFood": "Ist ein Lebensmittel",
       "pickFood": "Lebensmittel wählen",
       "pickFoodLabel": "{{name}}, Lebensmittel wählen",
+      "choose": "Wählen",
       "scanPackage": "Barcode der Packung scannen",
       "noScanMatch": "Kein Lebensmittel gefunden. Scanne erneut oder wähle es selbst.",
       "rememberScan": "Wenn du den Bon hinzufügst, merkt sich Speis die Bonzeile und den Barcode für euren Haushalt.",
