@@ -485,8 +485,10 @@ class ReceiptsController(Controller):
         self,
         household_id: FromPath[UUID],
         data: Annotated[PhotoUpload, Body(media_type=RequestEncodingType.MULTI_PART)],
+        request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> WaitingReceiptSummary:
         """Read a photo receipt and park it for later review."""
         deadline = anyio.current_time() + collect.READ_SECONDS
@@ -496,7 +498,18 @@ class ReceiptsController(Controller):
         )
         if not receipt.lines:
             raise ClientException("empty_receipt", status_code=422)
-        return await save_waiting(db_session, household_id, receipt, capture_id)
+        saved = await save_waiting(db_session, household_id, receipt, capture_id)
+        analytics.capture(
+            str(request.user.id),
+            "receipt_imported",
+            {
+                "kind": "photo",
+                "store": receipt.store or None,
+                "item_count": len(receipt.lines),
+                "parked": True,
+            },
+        )
+        return saved
 
     @get("/waiting/{receipt_id:uuid}")
     async def open_waiting(

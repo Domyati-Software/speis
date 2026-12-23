@@ -88,12 +88,18 @@ class AuthController(Controller):
         except google.SignInError:
             return Redirect(SIGN_IN_FAILED, cookies=[cleared_flow])
         locale = flow.locale or pick_locale(request.headers.get("accept-language"))
-        user_id = await upsert_user(db_session, identity, locale)
+        user_id, created = await upsert_user(db_session, identity, locale)
         token = create_session(db_session, user_id, now)
+        if created:
+            analytics.capture(
+                str(user_id),
+                "user_signed_up",
+                {"provider": "google", "$set": {"email": identity.email}},
+            )
         analytics.capture(
             str(user_id),
             "user_signed_in",
-            {"provider": "google", "$set": {"email": identity.email}},
+            {"provider": "google", "is_new_user": created, "$set": {"email": identity.email}},
         )
         return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
 
@@ -125,11 +131,18 @@ async def dev_login(
         sub=f"dev:{slug}", email=f"{slug}@dev.localhost", name=data.name.strip()
     )
     locale = data.locale or pick_locale(request.headers.get("accept-language"))
-    user_id = await upsert_user(db_session, identity, locale)
+    user_id, created = await upsert_user(db_session, identity, locale)
     token = create_session(db_session, user_id, datetime.now().astimezone())
+    person_props: dict[str, Any] = {"email": identity.email, "$internal_or_test_user": True}
+    if created:
+        analytics.capture(
+            str(user_id),
+            "user_signed_up",
+            {"provider": "dev", "$set": person_props},
+        )
     analytics.capture(
         str(user_id),
         "user_signed_in",
-        {"provider": "dev", "$set": {"email": identity.email, "$internal_or_test_user": True}},
+        {"provider": "dev", "is_new_user": created, "$set": person_props},
     )
     return Response(None, status_code=204, cookies=[session_cookie(token)])

@@ -546,6 +546,10 @@ def _capture_command_events(
     counts: dict[str, int] = defaultdict(int)
     units: dict[str, int] = defaultdict(int)
     all_units_known: dict[str, bool] = defaultdict(lambda: True)
+    receipt_count = 0
+    receipt_units = 0
+    barcode_count = 0
+    barcode_units = 0
     for cmd, result in zip(commands, results, strict=False):
         if result.status != "applied":
             continue
@@ -553,6 +557,12 @@ def _capture_command_events(
             name = "stock_added"
             counts[name] += 1
             units[name] += cmd.units
+            if cmd.receipt_text is not None:
+                receipt_count += 1
+                receipt_units += cmd.units
+            if cmd.barcode is not None:
+                barcode_count += 1
+                barcode_units += cmd.units
         elif isinstance(cmd, UseUp):
             name = "stock_consumed"
             counts[name] += 1
@@ -581,6 +591,18 @@ def _capture_command_events(
         if event_name != "fridge_check_completed" and all_units_known[event_name]:
             props["units"] = units[event_name]
         analytics.capture(distinct_id, event_name, props)
+    if receipt_count > 0:
+        analytics.capture(
+            distinct_id,
+            "receipt_unpacked",
+            {"household_id": home_id, "count": receipt_count, "units": receipt_units},
+        )
+    if barcode_count > 0:
+        analytics.capture(
+            distinct_id,
+            "barcode_added",
+            {"household_id": home_id, "count": barcode_count, "units": barcode_units},
+        )
 
 
 class StockController(Controller):

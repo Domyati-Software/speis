@@ -1,6 +1,7 @@
 import base64
 from collections.abc import Mapping
 from dataclasses import dataclass
+from email.message import EmailMessage
 from io import BytesIO
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -17,10 +18,11 @@ from posthog.integrations.asgi import PosthogASGIMiddleware
 
 from speis.analytics.client import PostHogAnalytics
 from speis.app import create_app
+from speis.barcodes import routes as barcode_routes
 from speis.config import ConfigError, Settings, load_settings
 from speis.logs import log_server_error
 from speis.receipts import routes as receipt_routes
-from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
+from tests.conftest import EMAIL_INGEST_SECRET, PUBLIC_URL, FakeGoogle, sign_in
 from tests.stock_helpers import MILK, Home, command, receipt_pdf
 
 SAMPLE_RECEIPT = """
@@ -287,11 +289,36 @@ async def test_server_side_events(
         anna_me = (await anna.get("/api/me")).json()
         anna_id = anna_me["id"]
 
-        assert recorder.events[-1] == RecordedEvent(
-            anna_id,
-            "user_signed_in",
-            {"provider": "google", "$set": {"email": "anna@example.com"}},
+        assert recorder.events[-2:] == [
+            RecordedEvent(
+                anna_id,
+                "user_signed_up",
+                {"provider": "google", "$set": {"email": "anna@example.com"}},
+            ),
+            RecordedEvent(
+                anna_id,
+                "user_signed_in",
+                {"provider": "google", "is_new_user": True, "$set": {"email": "anna@example.com"}},
+            ),
+        ]
+
+        # Repeat sign-in emits only user_signed_in with is_new_user=False.
+        before_repeat_login = len(recorder.events)
+        repeat_resp = await sign_in(
+            anna, fake_google, sub="sub-anna", email="anna@example.com", name="Anna"
         )
+        assert repeat_resp.status_code == 302
+        assert recorder.events[before_repeat_login:] == [
+            RecordedEvent(
+                anna_id,
+                "user_signed_in",
+                {
+                    "provider": "google",
+                    "is_new_user": False,
+                    "$set": {"email": "anna@example.com"},
+                },
+            )
+        ]
 
         # First onboarding emits once; repeat update does not.
         first_onboard = await anna.put("/api/me", json={"onboarded": True})
@@ -336,6 +363,7 @@ async def test_server_side_events(
                 expires_on="2026-12-20",
                 date_kind="best_before",
                 units=3,
+                receipt_text="BIO VOLLMILCH",
             ),
             command(
                 "add",
@@ -344,6 +372,7 @@ async def test_server_side_events(
                 expires_on="2026-12-25",
                 date_kind="best_before",
                 units=2,
+                barcode="4000417025005",
             ),
             command("use_up", lot=lot_key, units=1),
             command(
@@ -366,11 +395,16 @@ async def test_server_side_events(
             "stock_discarded": {"household_id": cabin_id, "count": 1, "units": 1},
             "fridge_check_completed": {"household_id": cabin_id, "count": 1},
             "duplicate_avoided": {"household_id": cabin_id, "count": 1, "units": 2},
+            "receipt_unpacked": {"household_id": cabin_id, "count": 1, "units": 3},
+            "barcode_added": {"household_id": cabin_id, "count": 1, "units": 2},
         }
 
         invite = await anna.post(f"/api/households/{cabin_id}/invites")
         assert invite.status_code == 201
         code = invite.json()["code"]
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id, "invite_created", {"household_id": cabin_id}
+        )
 
         pdf_resp = await anna.post(
             f"/api/households/{cabin_id}/receipts",
@@ -392,6 +426,17 @@ async def test_server_side_events(
             anna_id,
             "receipt_imported",
             {"kind": "photo", "store": "rewe", "item_count": 2},
+        )
+
+        park_photo_resp = await anna.post(
+            f"/api/households/{cabin_id}/receipts/waiting/photo",
+            files=[("file", ("bon.jpg", _tiny_jpeg(), "image/jpeg"))],
+        )
+        assert park_photo_resp.status_code == 201
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id,
+            "receipt_imported",
+            {"kind": "photo", "store": "rewe", "item_count": 2, "parked": True},
         )
 
     async with AsyncTestClient(
@@ -423,18 +468,151 @@ async def test_server_side_events(
         dev_resp = await dev_client.post("/api/auth/dev-login", json={"name": "Dev User"})
         assert dev_resp.status_code == 204
         dev_id = (await dev_client.get("/api/me")).json()["id"]
-        assert recorder.events[-1] == RecordedEvent(
-            dev_id,
-            "user_signed_in",
-            {
-                "provider": "dev",
-                "$set": {"email": "dev-user@dev.localhost", "$internal_or_test_user": True},
-            },
-        )
+        assert recorder.events[-2:] == [
+            RecordedEvent(
+                dev_id,
+                "user_signed_up",
+                {
+                    "provider": "dev",
+                    "$set": {"email": "dev-user@dev.localhost", "$internal_or_test_user": True},
+                },
+            ),
+            RecordedEvent(
+                dev_id,
+                "user_signed_in",
+                {
+                    "provider": "dev",
+                    "is_new_user": True,
+                    "$set": {"email": "dev-user@dev.localhost", "$internal_or_test_user": True},
+                },
+            ),
+        ]
+        before_dev_repeat = len(recorder.events)
+        dev_repeat_resp = await dev_client.post("/api/auth/dev-login", json={"name": "Dev User"})
+        assert dev_repeat_resp.status_code == 204
+        assert recorder.events[before_dev_repeat:] == [
+            RecordedEvent(
+                dev_id,
+                "user_signed_in",
+                {
+                    "provider": "dev",
+                    "is_new_user": False,
+                    "$set": {"email": "dev-user@dev.localhost", "$internal_or_test_user": True},
+                },
+            )
+        ]
 
-    # Confirm no receipt or pantry contents leaked into any recorded event properties.
+    # Confirm no receipt, barcode, or pantry contents leaked into any recorded event properties.
     for event in recorder.events:
         props_text = str(event.properties)
         assert "BANANE" not in props_text
+        assert "BIO VOLLMILCH" not in props_text
+        assert "4000417025005" not in props_text
         assert "Weekend Cabin" not in props_text
         assert "milk" not in props_text.lower()
+
+
+async def test_funnel_barcode_push_and_inbound_receipt_events(
+    settings: Settings,
+    fake_google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorder = FakeAnalytics()
+    monkeypatch.setattr(barcode_routes, "fetch_product", AsyncMock(return_value=None))
+    code = "4000417025005"
+
+    app = create_app(settings, analytics=recorder)
+    async with AsyncTestClient(app=app, base_url=PUBLIC_URL) as anna:
+        anna.follow_redirects = False
+        anna.headers["origin"] = PUBLIC_URL
+        resp = await sign_in(
+            anna, fake_google, sub="sub-anna", email="anna@example.com", name="Anna"
+        )
+        assert resp.status_code == 302
+        anna_me = (await anna.get("/api/me")).json()
+        anna_id = anna_me["id"]
+        home_id = anna_me["main_household_id"]
+        home = await Home.of(anna, home_id)
+
+        # Barcode scan: unknown first, then known after linking.
+        unknown_resp = await anna.get(f"/api/households/{home_id}/barcodes/{code}/resolve")
+        assert unknown_resp.status_code == 200
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id,
+            "barcode_scanned",
+            {"household_id": home_id, "outcome": "unknown"},
+        )
+        [linked] = await home.send(command("link_barcode", barcode=code, food_id=MILK, picked=True))
+        assert linked["status"] == "applied"
+        known_resp = await anna.get(f"/api/households/{home_id}/barcodes/{code}/resolve")
+        assert known_resp.status_code == 200
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id,
+            "barcode_scanned",
+            {"household_id": home_id, "outcome": "known"},
+        )
+
+        # Push subscription: emit only on first registration for that endpoint.
+        sub_payload = {
+            "endpoint": "https://fcm.googleapis.com/fcm/send/phone-1",
+            "expirationTime": None,
+            "keys": {"p256dh": "key-1", "auth": "a1"},
+        }
+        assert (await anna.put("/api/me/push-subscriptions", json=sub_payload)).status_code == 204
+        assert recorder.events[-1] == RecordedEvent(anna_id, "push_enabled", None)
+        before_repeat_push = len(recorder.events)
+        assert (await anna.put("/api/me/push-subscriptions", json=sub_payload)).status_code == 204
+        assert len(recorder.events) == before_repeat_push
+
+        # Inbound shortcut receipt.
+        shortcut_url = (await anna.get(f"/api/households/{home_id}/receipt-shortcut")).json()["url"]
+        shortcut_path = shortcut_url.removeprefix(PUBLIC_URL)
+        shortcut_resp = await anna.post(
+            shortcut_path,
+            json={"store": "Lidl", "lines": [{"name": "Milch", "amount": "1,19"}]},
+        )
+        assert shortcut_resp.status_code == 201
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id,
+            "receipt_imported",
+            {"kind": "shortcut", "store": "lidl", "item_count": 1},
+        )
+
+        # Inbound email receipt.
+        address = (await anna.get(f"/api/households/{home_id}/receipt-address")).json()["address"]
+        message = EmailMessage()
+        message["Authentication-Results"] = (
+            "mx.cloudflare.net; dkim=pass header.d=example.com header.s=s1"
+            " (signature verified); dmarc=pass header.from=example.com; spf=none"
+        )
+        message["From"] = "Anna <anna@example.com>"
+        message["To"] = address
+        message["Subject"] = "Dein REWE eBon"
+        message.set_content("Danke")
+        message.add_attachment(
+            receipt_pdf(SAMPLE_RECEIPT),
+            maintype="application",
+            subtype="pdf",
+            filename="eBon.pdf",
+        )
+        mail_resp = await anna.post(
+            "/api/inbound/receipts",
+            content=message.as_bytes(),
+            headers={
+                "authorization": f"Bearer {EMAIL_INGEST_SECRET}",
+                "x-speis-to": address,
+                "x-speis-from": "bounce@mail.example.net",
+            },
+        )
+        assert mail_resp.status_code == 204
+        assert recorder.events[-1] == RecordedEvent(
+            anna_id,
+            "receipt_imported",
+            {"kind": "email", "store": "rewe", "item_count": 2},
+        )
+
+    for event in recorder.events:
+        props_text = str(event.properties)
+        assert code not in props_text
+        assert "Milch" not in props_text
+        assert "BANANE" not in props_text

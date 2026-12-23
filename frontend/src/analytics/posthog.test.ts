@@ -272,4 +272,63 @@ describe("createAnalyticsController", () => {
     expect(client.reset).toHaveBeenCalledTimes(1);
     expect(client.capture).not.toHaveBeenCalled();
   });
+
+  it("buffers events before sync resolves and flushes them in order after identify", async () => {
+    const { client, loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    controller.captureEvent("onboarding_step_viewed", { step: "intro" });
+    controller.captureEvent("onboarding_step_completed", { step: "intro" });
+    expect(client.capture).not.toHaveBeenCalled();
+
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+
+    expect(client.identify).toHaveBeenCalledTimes(1);
+    expect(client.capture).toHaveBeenCalledTimes(2);
+    expect(client.capture).toHaveBeenNthCalledWith(1, "onboarding_step_viewed", { step: "intro" });
+    expect(client.capture).toHaveBeenNthCalledWith(2, "onboarding_step_completed", {
+      step: "intro",
+    });
+
+    controller.captureEvent("onboarding_step_viewed", { step: "demo" });
+    expect(client.capture).toHaveBeenNthCalledWith(3, "onboarding_step_viewed", { step: "demo" });
+  });
+
+  it("clears queued events and ignores new events when disabled, signed out, or opted out", async () => {
+    const { client, loader } = makeFakePostHog();
+
+    const disabledController = createAnalyticsController(loader);
+    disabledController.captureEvent("onboarding_step_viewed", { step: "intro" });
+    await disabledController.sync({ config: DISABLED, userId: "user-1", optedOut: false });
+    disabledController.captureEvent("onboarding_step_viewed", { step: "demo" });
+    await disabledController.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    expect(client.capture).not.toHaveBeenCalled();
+
+    const signedOutController = createAnalyticsController(loader);
+    signedOutController.captureEvent("onboarding_step_viewed", { step: "intro" });
+    await signedOutController.sync({ config: ENABLED, userId: null, optedOut: false });
+    await signedOutController.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    expect(client.capture).not.toHaveBeenCalled();
+
+    const optedOutController = createAnalyticsController(loader);
+    optedOutController.captureEvent("onboarding_step_viewed", { step: "intro" });
+    await optedOutController.sync({ config: ENABLED, userId: "user-1", optedOut: true });
+    optedOutController.captureEvent("onboarding_step_viewed", { step: "demo" });
+    await optedOutController.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+    expect(client.capture).not.toHaveBeenCalled();
+  });
+
+  it("caps queued pending events at 25", async () => {
+    const { client, loader } = makeFakePostHog();
+    const controller = createAnalyticsController(loader);
+
+    for (let i = 0; i < 30; i += 1) {
+      controller.captureEvent("onboarding_step_viewed", { index: i });
+    }
+    await controller.sync({ config: ENABLED, userId: "user-1", optedOut: false });
+
+    expect(client.capture).toHaveBeenCalledTimes(25);
+    expect(client.capture).toHaveBeenNthCalledWith(1, "onboarding_step_viewed", { index: 0 });
+    expect(client.capture).toHaveBeenNthCalledWith(25, "onboarding_step_viewed", { index: 24 });
+  });
 });

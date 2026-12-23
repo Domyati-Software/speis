@@ -23,6 +23,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.db.models import (
@@ -338,6 +339,7 @@ async def inbound_receipts(
     push: NamedDependency[SkipValidation[PushSender | None]],
     sessions: NamedDependency[SkipValidation[Sessions]],
     collector: NamedDependency[SkipValidation[Collector | None]],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[None]:
     """A raw mail from the Cloudflare Email Worker. Each PDF receipt it carries waits for review
     in the household that owns the recipient address, when a member sent it or a member's
@@ -353,7 +355,7 @@ async def inbound_receipts(
     if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
         raise NotAuthorizedException()
     outcome = await _take_mail(
-        request, recipient, envelope_from, settings, db_session, collector, push
+        request, recipient, envelope_from, settings, db_session, collector, push, analytics
     )
     # The 204 is the same whatever happened, so this line is the only trace of a mail.
     logger.info("%s", outcome.summary, extra=outcome.fields)
@@ -448,6 +450,7 @@ async def inbound_shortcut_receipt(
     db_session: NamedDependency[AsyncSession],
     push: NamedDependency[SkipValidation[PushSender | None]],
     sessions: NamedDependency[SkipValidation[Sessions]],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[ShortcutReceiptResult] | Response[ShortcutError] | Response[bytes]:
     """Authenticate the member before reading the body, then recheck before saving."""
     if not SECRET_PATTERN.fullmatch(secret):
@@ -492,6 +495,15 @@ async def inbound_shortcut_receipt(
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
         return _shortcut_error("daily_limit_reached", german=german)
     saved = await save_waiting(db_session, household_id, receipt)
+    analytics.capture(
+        str(user_id),
+        "receipt_imported",
+        {
+            "kind": "shortcut",
+            "store": saved.store or None,
+            "item_count": saved.lines,
+        },
+    )
     notice = await _receipt_notice(db_session, household_id, receipt, 1, push)
     logger.info(
         "Kept shortcut receipt: %s (%d lines)",
@@ -535,6 +547,7 @@ async def _take_mail(
     db_session: AsyncSession,
     collector: Collector | None,
     push: PushSender | None,
+    analytics: Analytics,
 ) -> _Outcome:
     local_part = recipient_local_part(recipient, settings.email_ingest_mail_domain or "")
     if local_part is None:
@@ -618,6 +631,21 @@ async def _take_mail(
             household_id=household_id,
             refused=refused,
         )
+    sender_user_ids: list[UUID] = []
+    for address in sorted(senders & members):
+        sender_user_ids.extend(await db_session.scalars(sender_ids(household_id, address)))
+    distinct_user_id = min(sender_user_ids) if sender_user_ids else None
+    if distinct_user_id is not None:
+        for receipt, _ in parsed:
+            analytics.capture(
+                str(distinct_user_id),
+                "receipt_imported",
+                {
+                    "kind": "email",
+                    "store": receipt.store or None,
+                    "item_count": len(receipt.lines),
+                },
+            )
     notice = await _receipt_notice(db_session, household_id, parsed[0][0], len(parsed), push)
     kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _ in parsed)
     refused_part = f"; not kept: {', '.join(refused)}" if refused else ""

@@ -615,6 +615,7 @@ class HouseholdController(Controller):
         request: Request[User, Any, State],
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> InviteOut:
         await lock_member_household(db_session, household_id, request.user.id, owner_required=True)
         code = new_code()
@@ -627,6 +628,11 @@ class HouseholdController(Controller):
                 created_by=request.user.id,
                 expires_at=window.expires_at,
             )
+        )
+        analytics.capture(
+            str(request.user.id),
+            "invite_created",
+            {"household_id": str(household_id)},
         )
         return InviteOut(
             code=code,

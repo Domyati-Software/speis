@@ -60,22 +60,27 @@ def pick_locale(accept_language: str | None) -> Locale:
     return "de"
 
 
-async def upsert_user(db: AsyncSession, identity: GoogleIdentity, locale: Locale) -> UUID:
+async def upsert_user(
+    db: AsyncSession, identity: GoogleIdentity, locale: Locale
+) -> tuple[UUID, bool]:
     display_name = identity.name or identity.email
     user = await db.scalar(select(User).where(User.google_sub == identity.sub))
     if user is None:
-        return await create_user(
-            db,
-            google_sub=identity.sub,
-            email=identity.email,
-            display_name=display_name,
-            avatar_url=identity.picture,
-            locale=locale,
+        return (
+            await create_user(
+                db,
+                google_sub=identity.sub,
+                email=identity.email,
+                display_name=display_name,
+                avatar_url=identity.picture,
+                locale=locale,
+            ),
+            True,
         )
     user.email = identity.email
     user.display_name = display_name
     user.avatar_url = identity.picture
-    return user.id
+    return user.id, False
 
 
 def create_session(db: AsyncSession, user_id: UUID, now: datetime) -> str:

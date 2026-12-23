@@ -4,10 +4,11 @@ import type { PostHogConfig } from "posthog-js";
 import { useEffect, useMemo, useRef } from "react";
 import { meQuery, useData } from "../data/queries";
 import type { ApiAnalyticsConfig, SpeisData } from "../data/speis";
-import { useAnalyticsOptOut } from "./preference";
+import { isAnalyticsOptedOut, useAnalyticsOptOut } from "./preference";
 
 const POSTHOG_UI_HOST = "https://eu.posthog.com";
 const DEFAULT_API_HOST = "https://eu.i.posthog.com";
+const MAX_PENDING_EVENTS = 25;
 
 export type AnalyticsConfig =
   | { enabled: true; apiKey: string; apiHost: string }
@@ -42,6 +43,7 @@ export type SyncAnalyticsInput = {
 export interface AnalyticsController {
   sync(input: SyncAnalyticsInput): Promise<void>;
   capturePageview(url: string): void;
+  captureEvent(event: string, properties?: Record<string, unknown>): void;
 }
 
 export function createAnalyticsController(
@@ -52,13 +54,26 @@ export function createAnalyticsController(
   let initialized = false;
   let activeUserId: string | null = null;
   let optedOut = false;
+  let disabled = false;
+  let pendingEvents: Array<{ event: string; properties?: Record<string, unknown> }> = [];
   let generation = 0;
 
   return {
     async sync({ config, userId, email = null, optedOut: nextOptedOut, isTestUser = false }) {
       const gen = ++generation;
 
-      if (!config.enabled || !userId) {
+      if (!config.enabled) {
+        disabled = true;
+        pendingEvents = [];
+        if (client && initialized && activeUserId !== null) {
+          client.reset();
+          activeUserId = null;
+        }
+        return;
+      }
+
+      if (!userId) {
+        pendingEvents = [];
         if (client && initialized && activeUserId !== null) {
           client.reset();
           activeUserId = null;
@@ -68,6 +83,7 @@ export function createAnalyticsController(
 
       if (nextOptedOut) {
         optedOut = true;
+        pendingEvents = [];
         if (client && initialized) {
           client.opt_out_capturing();
           client.reset();
@@ -75,6 +91,8 @@ export function createAnalyticsController(
         }
         return;
       }
+
+      disabled = false;
 
       if (!client) {
         loading ??= loadPostHog();
@@ -127,16 +145,40 @@ export function createAnalyticsController(
         }
         activeUserId = userId;
       }
+
+      if (pendingEvents.length > 0) {
+        const queued = pendingEvents;
+        pendingEvents = [];
+        for (const item of queued) {
+          client.capture(item.event, item.properties);
+        }
+      }
     },
 
     capturePageview(url: string) {
       if (!client || !initialized || activeUserId === null || optedOut) return;
       client.capture("$pageview", { $current_url: url });
     },
+
+    captureEvent(event: string, properties?: Record<string, unknown>) {
+      if (optedOut || disabled) return;
+      if (client && initialized && activeUserId !== null) {
+        client.capture(event, properties);
+        return;
+      }
+      if (pendingEvents.length < MAX_PENDING_EVENTS) {
+        pendingEvents.push(properties ? { event, properties } : { event });
+      }
+    },
   };
 }
 
 const controller = createAnalyticsController();
+
+export function captureAnalyticsEvent(event: string, properties?: Record<string, unknown>): void {
+  if (isAnalyticsOptedOut()) return;
+  controller.captureEvent(event, properties);
+}
 
 export const analyticsConfigQuery = (data: SpeisData) =>
   queryOptions({
@@ -171,6 +213,13 @@ export function useSignedInAnalytics({ isPublic }: { isPublic: boolean }): void 
 
   useEffect(() => {
     if (!hydrated) return;
+    if (
+      trackableRoute &&
+      !optedOut &&
+      (me.isPending || (userId !== null && configQuery.isPending))
+    ) {
+      return;
+    }
     let cancelled = false;
     const shouldCapture = trackableRoute && config.enabled && userId !== null && !optedOut;
     if (!shouldCapture) {
@@ -198,5 +247,15 @@ export function useSignedInAnalytics({ isPublic }: { isPublic: boolean }): void 
     return () => {
       cancelled = true;
     };
-  }, [hydrated, trackableRoute, config, userId, email, optedOut, href]);
+  }, [
+    hydrated,
+    trackableRoute,
+    config,
+    userId,
+    email,
+    optedOut,
+    href,
+    me.isPending,
+    configQuery.isPending,
+  ]);
 }
