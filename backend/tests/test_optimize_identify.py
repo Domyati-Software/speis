@@ -320,6 +320,6 @@ def test_the_model_is_sent_productions_prompt_and_nothing_else() -> None:
             lines_text("rewe", ["H-MILCH", "ERDB.JOGH"]),
         )
     ]
-    assert make_metric(dspy, task, (1.0, 1.0), 0.0)(example, answer).score == 0.5
+    assert make_metric(dspy, task, Price(1.0, 1.0, 1.0), 0.0)(example, answer).score == 0.5
     assert (answer.spent.calls, answer.spent.output_tokens) == (1, 1)
     assert instructions_in(program.flex.module_src) == "Decode the lines."

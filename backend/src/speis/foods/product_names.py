@@ -2361,16 +2361,6 @@ def _food_named(
         for food in hits - {_CHOCOLATE}
     ):
         return acceptable(_CHOCOLATE)
-    # Fresh fruit beside a chocolate word, which tills clip, is its flavour: "ZQX SCHOK TRAUB VOLL".
-    if (
-        hits
-        and any(
-            word.startswith("schok") and (i == 0 or core[i - 1] != "ohne")
-            for i, word in enumerate(core)
-        )
-        and all(food_cats[food] == "fruit" for food in hits)
-    ):
-        return acceptable(_CHOCOLATE)
     # Nuts in a cream are a nut butter: "ZQX MANDEL TONKA CREME", "ZQX KOKOS-MANDEL CREME".
     # Coconut alone in a cream is cooking coconut cream.
     if (

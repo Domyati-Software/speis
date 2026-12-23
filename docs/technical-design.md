@@ -816,17 +816,61 @@ Links and rules are checked first on every read, so a later matcher fix wins ove
 
 Each model gets at most 8 seconds and all asking for one receipt at most 12. An upload also stops asking 98 seconds after it began, since Cloudflare ends a request after 100. The transaction is committed before a model is asked, so the waiting receipt is safe and no lock or connection is held during the call. A receipt from mail or the shortcut is asked about when someone first opens it. A failure is logged by model and exception type. Each receipt logs its counts of lines, sure, remembered, asked and answered, with the models, tokens and seconds, and never a name.
 
-Measured on 391 lines from 38 receipts that the matcher had not learned yet:
+#### Which model
 
-| Matching | Lines right | Cost per 1,000 receipts |
+Measured in December 2026 on 27 public receipts (274 lines) that no prompt search saw, with a tenth of the foods hidden so that new foods occur. Every line is asked about, three times per model through the local CLIs. "Varieties kept" is the share of the written varieties of right foods that pass the check.
+
+| Model, effort | Food right (range) | Category right | Varieties kept | Cost per 1,000 receipts |
+| --- | --- | --- | --- | --- |
+| Gemini Helium, low | 90.9 % (90.5 to 91.6) | 97.1 % | 91 % | $9.39 |
+| Claude Sonnet 5.6, medium | 86.0 % (84.7 to 86.9) | 94.4 % | 91 % | about $19.30 |
+| Claude Sonnet 5.6, low | 85.4 % (85.0 to 85.8) | 94.0 % | 92 % | about $19.10 |
+| Claude Haiku 5.5, medium | 84.7 % (83.9 to 85.8) | 92.7 % | 88 % | $1.45 |
+
+Helium is asked first because it is right most often. Haiku comes second because it is the cheapest and from another provider. Sonnet costs twice as much as Helium and is right less often, and its lead over Haiku is within the range of the repeats.
+
+The costs of Helium and Haiku are what one run of the same receipts used on the real APIs:
+
+| Model | Input tokens per receipt | Output tokens | Median time | Slowest | Food right |
+| --- | --- | --- | --- | --- | --- |
+| Gemini Helium, low | 5,508 | 150 | 1.9 s | 11.3 s | 90.1 % |
+| Claude Haiku 5.5, medium | 8,904 | 1,127 | 3.2 s | 15.3 s | 83.9 % |
+
+An answer slower than the 8-second limit counts as none. Sonnet's cost is an estimate from the counted input tokens and the output tokens its CLI reported. Prices are list prices per million input and output tokens: $1.50 and $7.50 for Helium, $2 and $10 for Sonnet, $0.10 and $0.50 for Haiku. The catalog makes up most of the prompt, so the cost grows with it and hardly depends on the number of lines. All costs are for receipts with at least one line that is not stored yet. A receipt whose lines are all known costs nothing.
+
+#### Our own matching first
+
+Measured on 391 lines from 38 receipts that the matcher had not learned when they were scanned, on the real APIs, with the smaller catalog of that time and no varieties:
+
+| Matching | Lines right | Receipts without a correction | Cost per 1,000 receipts |
+| --- | --- | --- | --- |
+| Our own matching | 73.7 % | 17 of 38 | none |
+| Helium for the unsure lines | 89.0 % | 22 of 38 | $6.10 |
+| Helium for every line | 88.0 % | 23 of 38 | $7.82 |
+| Haiku, medium, for the unsure lines | 81.6 % | 19 of 38 | $0.81 |
+| Haiku, medium, for every line | 77.5 % | 14 of 38 | $1.04 |
+
+Our own matching was sure of 63 % of the lines and right on 92 % of those. It was right on 42 % of the unsure lines. So a model decides only the unsure ones. Every line is asked about because a clean variety is useful on all of them.
+
+#### The prompt
+
+`scripts/optimize_identify.py` searches for better instructions with DSPy. On the 27 receipts, its best text was right on 91.6 % instead of 90.8 % with Helium and on 85.4 % instead of 84.1 % with Haiku. The repeats of one text differ by 1.8 and 4.4 points, so the first text stayed. Asking for varieties did not change how often the food was right either: 91.0 % with Helium and 84.9 % with Haiku.
+
+The catalog lists usual varieties for some foods, such as `Still, Medium, Sprudel` for water. The prompt asks for exactly that spelling without the brand, but with words that set the product apart. One run on the 71 public lines whose food has usual varieties, before and after that sentence:
+
+| Model | Exactly a usual variety | Food right |
 | --- | --- | --- |
-| Our own matching | 74 % | none |
-| With Gemini for the unsure lines | 89 % | $6.10 |
-| With Haiku for the unsure lines | 82 % | $0.81 |
+| Gemini Helium, low | 26, then 30 | 66, then 67 |
+| Claude Haiku 5.5, medium | 22, then 33 | 60, then 60 |
 
-Asking Gemini about every line cost $7.82 without varieties. Varieties add an estimated 9 %, so about $8.50 while no line is stored yet. In a test on 27 public receipts, 92 % of Gemini's varieties for right foods passed the check, and asking for them did not change how often the food was right. `scripts/optimize_identify.py` searches for better instructions with DSPy. Its best text gained less than the scores move between repeats, so the first one stayed.
+`GEROLST.MEDIUM` became "Medium" instead of "Gerolsteiner Medium", and `REWE Bio Weizenmehl Type 550` became "Bio 550" instead of "550". No line lost a "Bio", "Laktosefrei" or "vegan". A stricter sentence, to answer only the usual variety, reached 40 lines with Helium but turned `LAKFR H-MILCH 1.5%` into "1,5 %".
 
-Our own matching was sure of 63 % of the lines and right on 92 % of those. It was right on 42 % of the unsure lines.
+To compare models again, run this from `backend`, with the receipts to test after `--test`:
+
+```sh
+uv run python -m scripts.optimize_identify --test dm-ebon lidl-app --save out \
+  --bench agy/gemini-helium-low claude/haiku:medium claude/claude-sonnet-5-6:medium
+```
 
 ### Varieties from text
 

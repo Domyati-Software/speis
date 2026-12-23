@@ -8,8 +8,10 @@ from itertools import pairwise
 from speis.domain import VARIANT_LENGTH
 from speis.foods.product_text import fold, words
 
+# Words that claim nothing about the product, also in a brand's name: "Dr. Oetker", "Ritter Sport".
 _LITTLE_WORDS = frozenset(
-    {"alla", "am", "auf", "aus", "im", "in", "mit", "ohne", "und", "vom", "von", "zum"}
+    {"alla", "am", "auf", "aus", "im", "in", "mit", "und", "vom", "von", "zum"}
+    | {"dr", "edition", "sport"}
 )
 _ABBREVIATED = re.compile(r"\b(?!(?:Dr|Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
 _SHOUTED = re.compile(r"\b[A-ZÄÖÜ]{5,}\b")
@@ -27,7 +29,9 @@ def stands_for(printed: str, word: str) -> bool:
         return False
     rest = iter(word)
     cut = printed[0] == word[0] and all(letter in rest for letter in printed)
-    return cut or printed in word or (len(word) > 2 and word in printed)
+    # `SCHAFKAESEWUERFE` ends in a cut `Wuerfel`.
+    ends_in_it = any(printed.endswith(word[:length]) for length in range(4, len(word)))
+    return cut or printed in word or (len(word) > 2 and word in printed) or ends_in_it
 
 
 def _explains(token: str, first: str, second: str) -> bool:
