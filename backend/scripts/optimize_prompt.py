@@ -24,6 +24,7 @@ from scripts.dspy_opt.cli_lms import (
     DEFAULT_MODEL,
     DEFAULT_REFLECTION_MODEL,
     make_lm,
+    require_dspy,
 )
 from scripts.dspy_opt.scoring import (
     DEFAULT_TARGET_OUTPUT_TOKENS,
@@ -39,16 +40,6 @@ from scripts.dspy_opt.scoring import (
 )
 from speis.receipts.model_read import IMAGES, PROMPT, STORES, answered_or_none
 from speis.receipts.photo import Photo, for_models
-
-
-def _require_dspy() -> Any:
-    try:
-        import dspy  # pyright: ignore[reportMissingImports]
-    except ImportError as error:
-        raise SystemExit(
-            "dspy is not installed. Run with: uv run --group dspy python -m scripts.optimize_prompt"
-        ) from error
-    return dspy
 
 
 def _extract_output_tokens(usage_map: dict[str, dict[str, Any]]) -> int | None:
@@ -448,7 +439,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     print("  train:", ", ".join(c.name for c in train_cases))
     print("  val:  ", ", ".join(c.name for c in val_cases))
 
-    dspy = _require_dspy()
+    dspy = require_dspy()
     token_cache: dict[tuple[str, tuple[str, ...]], int] = {}
     baseline = (
         build_flex_reader(dspy, PROMPT, options.max_predictor_calls, token_cache)
