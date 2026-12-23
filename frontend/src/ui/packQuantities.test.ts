@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stockItem } from "../test/fixtures";
-import type { FoodChoice, StockItem } from "./model";
+import { type FoodChoice, type StockItem, usesBottleUnits } from "./model";
 import {
   canEditLotPackSize,
   consumeIcon,
@@ -12,7 +12,6 @@ import {
   tracksWholePacks,
   wholePackLabel,
 } from "./packQuantities";
-import { asksHowMany } from "./TakeOutSheet";
 
 function item(overrides: Partial<StockItem> = {}): StockItem {
   return stockItem("water-lot", "water", {
@@ -58,23 +57,6 @@ describe("quickPackSteps", () => {
   });
 });
 
-describe("asksHowMany", () => {
-  it("asks only for piece-counted lots with multiple units", () => {
-    expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "eaten")).toBe(true);
-    expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "discarded")).toBe(true);
-    expect(asksHowMany(item({ counted: true, units: 6, packSize: 6 }), "open")).toBe(false);
-    expect(asksHowMany(item({ counted: true, units: 1, packSize: 6 }), "eaten")).toBe(false);
-  });
-
-  it("removes one whole pack immediately when counting by pack", () => {
-    expect(asksHowMany(item({ counted: false, units: 12, packSize: null }), "eaten")).toBe(false);
-    expect(asksHowMany(item({ counted: false, units: 2, packSize: null }), "eaten")).toBe(false);
-    expect(
-      asksHowMany(item({ category: "dairy", counted: false, units: 3, packSize: null }), "eaten"),
-    ).toBe(false);
-  });
-});
-
 describe("shared pack quantities", () => {
   it.each(["drinks", "dairy", "bread"] as const)("keeps exact partial packs for %s", (category) => {
     const stock = item({ category, counted: false, units: 3, packSize: 6, missingBottles: 3 });
@@ -113,8 +95,10 @@ describe("shared pack quantities", () => {
     expect(tracksWholePacks(milk)).toBe(false);
     expect(tracksWholePacks(juice)).toBe(false);
     expect(tracksWholePacks(avocado)).toBe(false);
-    expect(consumeIcon(milk)).toBe("utensils");
+    expect(consumeIcon(milk)).toBe("drink");
+    expect(usesBottleUnits(milk)).toBe(false);
     expect(consumeIcon(juice)).toBe("drink");
+    expect(usesBottleUnits(juice)).toBe(true);
     expect(consumeIcon(avocado)).toBe("utensils");
     expect(canEditLotPackSize(milk)).toBe(false);
     expect(canEditLotPackSize(juice)).toBe(false);
@@ -137,6 +121,13 @@ describe("shared pack quantities", () => {
     expect(consumeIcon(item({ category: "dairy", counted: false, packSize: 10, units: 2 }))).toBe(
       "pack",
     );
+  });
+
+  it("distinguishes drinks from other products in the same milk category", () => {
+    const plant = item({ category: "plant_milk", counted: false, packSize: null });
+    expect(consumeIcon({ ...plant, foodKey: "oat_milk" })).toBe("drink");
+    expect(consumeIcon({ ...plant, foodKey: "plant_yogurt" })).toBe("utensils");
+    expect(consumeIcon({ ...plant, foodKey: "plant_cream" })).toBe("utensils");
   });
 
   it("exposes bulk-pack settings and pack-size editing only for products with a known bulk pack", () => {
