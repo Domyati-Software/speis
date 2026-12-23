@@ -306,7 +306,12 @@ export function ReceiptList({
         )}
         {needsFood.length > 0 && !guide && (
           <p className="m-0 text-sm font-semibold text-ink-2">
-            {t("add.receipt.open", { count: needsFood.length })}
+            {t(
+              needsFood.some(({ row }) => row.line.kind === "needs_food" && row.line.unavailable)
+                ? "add.receipt.reviewHere"
+                : "add.receipt.open",
+              { count: needsFood.length },
+            )}
           </p>
         )}
         {needsFood.length > 0 && (

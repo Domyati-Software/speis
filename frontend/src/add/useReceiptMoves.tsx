@@ -1,13 +1,13 @@
 import { useLocation, useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe, useMoveReceipt } from "../data/queries";
-import type { ApiParkReceipt } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import { HomeIconBadge } from "../ui/HomeIcon";
 import type { HouseholdRef } from "../ui/model";
 import { SheetToast, useDismissToast, useToast } from "../ui/toast";
 import { Sheet } from "./FoodSearch";
+import { parkableReceipt, type ReceiptReview } from "./receipt";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -15,9 +15,21 @@ declare module "@tanstack/react-router" {
   }
 }
 
-type Move = { source: string | ApiParkReceipt; reviewing: boolean };
+export type PreviousReview = {
+  householdId: string;
+  id: string;
+  review: ReceiptReview;
+  restore: boolean;
+};
 
-export function useReceiptMoves(householdId: string, onLeaveReview: () => void, staged: boolean) {
+type Move = { id: string; review?: ReceiptReview } | { id: undefined; review: ReceiptReview };
+
+export function useReceiptMoves(
+  householdId: string,
+  previousReview: RefObject<PreviousReview | null>,
+  onLeaveReview: () => void,
+  staged: boolean,
+) {
   const { t } = useTranslation();
   const homes = useMe().data?.households ?? [];
   const home = homes.find((h) => h.id === householdId);
@@ -60,7 +72,10 @@ export function useReceiptMoves(householdId: string, onLeaveReview: () => void, 
       undo: () => {
         setBusy(true);
         void change(async () => {
-          await move(to.id, from, id);
+          await move(to.id, from, { id });
+          const original = previousReview.current;
+          if (original && original.id === id && original.householdId === from)
+            original.restore = true;
           if (reviewing) await openReview(from, id);
           toast({ message: t("add.waiting.movedBack") });
         }).finally(() => setBusy(false));
@@ -68,6 +83,11 @@ export function useReceiptMoves(householdId: string, onLeaveReview: () => void, 
     });
   };
   const onRead = (id?: string) => {
+    const original = previousReview.current;
+    if (original?.restore && original.householdId === householdId && original.id === id) {
+      previousReview.current = null;
+      return original.review;
+    }
     const previous = arrival.current;
     arrival.current = undefined;
     if (home && previous && previous.to === householdId && previous.id === id)
@@ -78,8 +98,19 @@ export function useReceiptMoves(householdId: string, onLeaveReview: () => void, 
     setBusy(true);
     try {
       await change(async () => {
-        const saved = await move(householdId, to.id, picker.source);
-        if (picker.reviewing) {
+        const source =
+          picker.id !== undefined
+            ? { id: picker.id, lines: picker.review && parkableReceipt(picker.review).lines }
+            : parkableReceipt(picker.review);
+        const saved = await move(householdId, to.id, source);
+        if (picker.review) {
+          // Pending food creations belong only to the source. Never send their commands across.
+          previousReview.current = {
+            householdId,
+            id: saved.id,
+            review: picker.review,
+            restore: false,
+          };
           onLeaveReview();
           // Keep unsaved basket items in their own household.
           if (!staged) {
@@ -102,9 +133,7 @@ export function useReceiptMoves(householdId: string, onLeaveReview: () => void, 
   const sheet = picker && (
     <Sheet label={t("add.waiting.moveTitle")} onClose={close} above={<SheetToast />}>
       <h2 className="text-xl font-extrabold">{t("add.waiting.moveTitle")}</h2>
-      {picker.reviewing && (
-        <p className="text-sm font-bold text-ink-2">{t("add.waiting.moveHint")}</p>
-      )}
+      {picker.review && <p className="text-sm font-bold text-ink-2">{t("add.waiting.moveHint")}</p>}
       <div className="min-h-0 overflow-y-auto rounded-2xl bg-card">
         {destinations.map((h) => (
           <button
@@ -135,9 +164,9 @@ export function useReceiptMoves(householdId: string, onLeaveReview: () => void, 
     clearUndo,
     onRead,
     home: destinations.length ? home : undefined,
-    open: (source: Move["source"], reviewing: boolean) => {
+    open: (request: Move) => {
       clearUndo();
-      setPicker({ source, reviewing });
+      setPicker(request);
     },
   };
 }

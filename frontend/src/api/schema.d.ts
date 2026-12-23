@@ -1562,6 +1562,7 @@ export interface components {
         MoveReceipt: {
             /** Format: uuid */
             destination_id: string;
+            lines?: components["schemas"]["ParkReceiptLine"][] | null;
         };
         /** Names */
         Names: {
@@ -1653,6 +1654,7 @@ export interface components {
             name: string;
             units: number;
             unit_price_cents?: number | null;
+            edits?: components["schemas"]["ReviewEdits"] | null;
         };
         /** PhotoUpload */
         PhotoUpload: {
@@ -1692,6 +1694,7 @@ export interface components {
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
             unit_price_cents?: number | null;
+            edits?: components["schemas"]["ReviewEdits"];
         };
         /** ReceiptLink */
         ReceiptLink: {
@@ -1737,6 +1740,22 @@ export interface components {
             name: string;
             /** @constant */
             type: "rename_food";
+        };
+        /** ReviewEdits */
+        ReviewEdits: {
+            /** @enum {null|string} */
+            choice?: "food" | "not_food" | "needs_food" | null;
+            food_id?: string | null;
+            checked?: boolean | null;
+            variant?: string | null;
+            pack_size?: number | null;
+            /** @enum {null|string} */
+            location_kind?: "fridge" | "freezer" | "pantry" | "other" | null;
+            location_name?: string | null;
+            /** @enum {null|string} */
+            date_kind?: "use_by" | "best_before" | null;
+            expires_on?: string | null;
+            barcode?: string | null;
         };
         /** ReviewIn */
         ReviewIn: {

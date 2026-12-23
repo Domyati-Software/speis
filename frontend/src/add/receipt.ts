@@ -16,6 +16,7 @@ import type {
   Missing,
   Receipt,
   ReceiptItem,
+  ReviewEdits,
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
@@ -64,7 +65,7 @@ export type ReceiptRow = {
   offered: ReceiptItem["offered"];
   line:
     | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
-    | ({ kind: "needs_food" } & UnknownHint)
+    | ({ kind: "needs_food"; unavailable?: boolean } & UnknownHint)
     | { kind: "not_food" };
 };
 
@@ -77,6 +78,8 @@ export function acceptsLine(line: ReceiptRow["line"]): boolean {
 }
 
 export type ReceiptReview = {
+  /** Indexed by printed row, including duplicate lines with independent quantities and checks. */
+  edits?: (ReviewEdits | undefined)[];
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
@@ -152,14 +155,25 @@ export function receiptReview(
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  return { rows, linked, missing, store, pendingCreates: [], captureId };
+  // Build linked from the destination before applying edits so commit can detect new aliases.
+  const edits = items.map((item) => item.edits);
+  return {
+    rows: rows.map((row, i) => restoreRow(row, items[i], context)),
+    edits,
+    linked,
+    missing,
+    store,
+    pendingCreates: [],
+    captureId,
+  };
 }
 
 /** The receipt's lines in the shape `POST /receipts/waiting` accepts for later review. */
 export function parkableReceipt(review: ReceiptReview): ApiParkReceipt {
   return {
     store: review.store,
-    lines: review.rows.map(({ text, name, units, unitPriceCents }) => ({
+    lines: review.rows.map(({ text, name, units, unitPriceCents }, index) => ({
+      ...(review.edits?.[index] && { edits: review.edits[index] }),
       text,
       name,
       units,
@@ -211,7 +225,140 @@ function pickedLine(row: ReceiptRow, draft: Draft): ReceiptRow["line"] {
   };
 }
 
+function applyEdits(
+  line: Extract<ReceiptRow["line"], { kind: "food" }>,
+  edits: ReviewEdits,
+  context: UnpackContext,
+) {
+  let draft = line.draft;
+  if (edits.variant != null)
+    draft = editDraft(draft, { type: "set_variant", variant: edits.variant }, context);
+  if (edits.pack_size != null)
+    draft = editDraft(draft, { type: "set_pack_size", packSize: edits.pack_size }, context);
+  if (edits.location_kind) {
+    const sameKind = context.locations.filter((l) => l.kind === edits.location_kind);
+    const location = sameKind.find((l) => l.name === edits.location_name) ?? sameKind[0];
+    if (location) draft = editDraft(draft, { type: "set_location", location }, context);
+  }
+  if (edits.date_kind)
+    draft = editDraft(
+      draft,
+      { type: "set_expiry", dateKind: edits.date_kind, expiresOn: edits.expires_on ?? null },
+      context,
+    );
+  return {
+    ...line,
+    draft,
+    checked: edits.checked ?? line.checked,
+    suggested: line.suggested && edits.variant == null,
+  };
+}
+
+function restoreRow(
+  row: ReceiptRow,
+  item: ReceiptItem | undefined,
+  context: UnpackContext,
+): ReceiptRow {
+  const edits = item?.edits;
+  if (!edits) return row;
+  if (edits.choice === "not_food" || edits.choice === "needs_food")
+    return { ...row, line: { kind: edits.choice } };
+  let line = row.line;
+  if (edits.choice === "food") {
+    const food = item.editedFood;
+    if (!food)
+      return {
+        ...row,
+        line: { kind: "needs_food", unavailable: true, suggestedVariant: edits.variant },
+      };
+    line = pickedLine(
+      row,
+      draftFor(food, context, {
+        location: locationForPrinted(food, row.name, context.locations),
+        barcode: edits.barcode ?? null,
+        scannedPackSize: piecesIn(printedProduct(row)),
+      }),
+    );
+  }
+  if (line.kind !== "food") {
+    // Even when an automatic match disappears, retain its corrections for the replacement.
+    return {
+      ...row,
+      line: { kind: "needs_food", unavailable: true, suggestedVariant: edits.variant },
+    };
+  }
+  return { ...row, line: applyEdits(line, edits, context) };
+}
+
+/** Remember only deliberate changes, leaving household-specific suggestions and estimates live. */
 export function receipt(
+  review: ReceiptReview,
+  event: ReceiptEvent,
+  context: UnpackContext,
+): ReceiptReview {
+  const next = changeReceipt(review, event, context);
+  if (next === review) return review;
+  const edits = review.edits?.slice() ?? [];
+  const rows = next.rows.map((row, i) => {
+    const before = review.rows[i];
+    if (row === before || event.type === "set_units") return row;
+    const line = row.line;
+    if (line.kind !== "food") {
+      edits[i] = { choice: line.kind };
+      return row;
+    }
+    const old = edits[i];
+    const draft = line.draft;
+    switch (event.type) {
+      case "pick":
+      case "confirm_scan": {
+        const resolving = before?.line.kind === "needs_food" && before.line.unavailable && old;
+        const edit: ReviewEdits = {
+          ...(resolving ? old : {}),
+          choice: "food",
+          food_id: draft.food.id,
+          barcode: draft.barcode,
+          variant:
+            resolving && event.type === "pick" && event.variant === undefined
+              ? (old.variant ?? draft.variant)
+              : draft.variant,
+          ...(event.type === "pick" &&
+            event.location && {
+              location_kind: draft.location.kind,
+              location_name: draft.location.name,
+            }),
+          ...(draft.expiryTouched && { date_kind: draft.dateKind, expires_on: draft.expiresOn }),
+          ...(event.type === "confirm_scan" && { pack_size: draft.packSize }),
+        };
+        edits[i] = edit;
+        return resolving ? { ...row, line: applyEdits(line, edit, context) } : row;
+      }
+      case "toggle":
+        edits[i] = { ...old, checked: line.checked };
+        break;
+      case "set_variant":
+        edits[i] = { ...old, variant: draft.variant };
+        break;
+      case "set_location":
+        edits[i] = {
+          ...old,
+          location_kind: draft.location.kind,
+          location_name: draft.location.name,
+        };
+        break;
+      case "set_pack_size":
+        edits[i] = { ...old, pack_size: draft.packSize };
+        break;
+      case "set_expiry":
+        edits[i] = { ...old, expires_on: draft.expiresOn, date_kind: draft.dateKind };
+        break;
+    }
+    return row;
+  });
+  return { ...next, rows, edits };
+}
+
+function changeReceipt(
   review: ReceiptReview,
   event: ReceiptEvent,
   context: UnpackContext,

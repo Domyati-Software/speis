@@ -7783,6 +7783,19 @@
                     "destination_id": {
                         "type": "string",
                         "format": "uuid"
+                    },
+                    "lines": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/ParkReceiptLine"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -8151,6 +8164,16 @@
                         ],
                         "maximum": 100000,
                         "minimum": 1
+                    },
+                    "edits": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ReviewEdits"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -8353,6 +8376,13 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "edits": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ReviewEdits"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -8549,6 +8579,127 @@
                     "type"
                 ],
                 "title": "RenameFood"
+            },
+            "ReviewEdits": {
+                "properties": {
+                    "choice": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "food",
+                            "not_food",
+                            "needs_food",
+                            null
+                        ]
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "checked": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 99,
+                        "minimum": 1
+                    },
+                    "location_kind": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "fridge",
+                            "freezer",
+                            "pantry",
+                            "other",
+                            null
+                        ]
+                    },
+                    "location_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40,
+                        "minLength": 1
+                    },
+                    "date_kind": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "use_by",
+                            "best_before",
+                            null
+                        ]
+                    },
+                    "expires_on": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "barcode": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 32
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "ReviewEdits"
             },
             "ReviewIn": {
                 "properties": {

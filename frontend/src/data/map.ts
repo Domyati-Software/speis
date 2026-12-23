@@ -704,14 +704,21 @@ export function toReceipt(
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match, unit_price_cents }): ReceiptItem => {
+    items: items.map(({ text, name, units, match, unit_price_cents, edits }): ReceiptItem => {
       const offered = {
         kind: match.type,
         foodId: offeredFoodId(match),
         variant: match.type === "known" ? match.variant : null,
         units,
       };
-      const row = { text, name, units, offered, unitPriceCents: unit_price_cents ?? null };
+      const row = {
+        text,
+        name,
+        units,
+        offered,
+        unitPriceCents: unit_price_cents ?? null,
+        ...(edits && { edits, editedFood: edits.food_id ? foods.get(edits.food_id) : undefined }),
+      };
       const linked = links.findLast((link) => link.text === text);
       if (linked) {
         if (linked.food_id === null) return { ...row, match: { kind: "not_food" } };

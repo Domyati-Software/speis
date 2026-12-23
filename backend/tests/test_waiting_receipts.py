@@ -242,3 +242,47 @@ async def test_move_requires_both_memberships_and_rematches_without_copying(
     assert (await anna.client.get(target)).json() == []
     original = (await anna.client.get(f"{source}/{key}")).json()
     assert original["items"][0]["match"]["food_id"] == MILK
+
+
+async def test_review_edits_move_atomically_and_survive_reopening_and_undo(anna: Home) -> None:
+    destination = (await anna.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    source = f"/api/households/{anna.id}/receipts/waiting"
+    target = f"/api/households/{destination}/receipts/waiting"
+    line = {"name": "MILCH", "text": "MILCH", "units": 1}
+    parked = await anna.client.post(source, json={"store": "rewe", "lines": [line, line]})
+    key = parked.json()["id"]
+    url = f"{source}/{key}/move"
+    edits = {
+        "choice": "food",
+        "food_id": MILK,
+        "variant": "Bio",
+        "checked": False,
+        "location_kind": "fridge",
+        "location_name": "Kitchen",
+        "pack_size": 4,
+        "date_kind": "use_by",
+        "expires_on": "2027-01-03",
+    }
+    changed = {**line, "units": 3, "unit_price_cents": 129, "edits": edits}
+    for invalid in [[changed], [changed, {**line, "name": "Other"}]]:
+        rejected = await anna.client.post(
+            url, json={"destination_id": destination, "lines": invalid}
+        )
+        assert rejected.status_code == 409
+    assert (await anna.client.get(target)).json() == []
+    assert (await anna.client.get(f"{source}/{key}")).json()["items"][0]["units"] == 1
+    moved = await anna.client.post(
+        url, json={"destination_id": destination, "lines": [changed, line]}
+    )
+    assert moved.status_code == 200, moved.text
+    for home in [target, source]:
+        first, second = (await anna.client.get(f"{home}/{key}")).json()["items"]
+        assert first["units"] == 3
+        assert first["unit_price_cents"] == 129
+        assert first["edits"] == edits
+        assert "edits" not in second
+        if home == target:
+            undo = await anna.client.post(
+                f"{target}/{key}/move", json={"destination_id": str(anna.id)}
+            )
+            assert undo.status_code == 200

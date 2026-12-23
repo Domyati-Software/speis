@@ -78,6 +78,7 @@ export interface SpeisData {
     householdId: string,
     receiptId: string,
     destinationId: string,
+    lines?: ApiParkReceipt["lines"],
   ): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;

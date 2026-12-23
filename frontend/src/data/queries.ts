@@ -661,14 +661,18 @@ export function useParkReceipt(householdId: string) {
 export function useMoveReceipt() {
   const data = useData();
   const client = useQueryClient();
-  return async (from: string, to: string, source: string | ApiParkReceipt) => {
+  return async (
+    from: string,
+    to: string,
+    source: { id: string; lines?: ApiParkReceipt["lines"] } | ApiParkReceipt,
+  ) => {
     const key = keys.waitingReceipts(from);
     try {
       const summary =
-        typeof source === "string"
-          ? await data.moveWaitingReceipt(from, source, to)
+        "id" in source
+          ? await data.moveWaitingReceipt(from, source.id, to, source.lines)
           : await data.parkReceipt(to, { ...source, capture_id: null });
-      if (typeof source === "string") {
+      if ("id" in source) {
         await client.cancelQueries({ queryKey: key });
         client.setQueryData<WaitingReceipt[]>(key, (list) =>
           list?.filter((row) => row.id !== summary.id),
@@ -680,7 +684,7 @@ export function useMoveReceipt() {
       void client.invalidateQueries({ queryKey: keys.waitingReceipts(to) });
       throw error;
     } finally {
-      if (typeof source === "string") void client.invalidateQueries({ queryKey: key });
+      if ("id" in source) void client.invalidateQueries({ queryKey: key });
     }
   };
 }

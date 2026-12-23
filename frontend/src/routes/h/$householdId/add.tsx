@@ -7,6 +7,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import {
+  type RefObject,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -34,7 +35,6 @@ import { ReceiptList } from "../../../add/ReceiptList";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
 import {
   commitReceipt,
-  parkableReceipt,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -57,7 +57,7 @@ import {
 import { useCamera } from "../../../add/useCamera";
 import { useFileDrop } from "../../../add/useFileDrop";
 import { useReceiptImport } from "../../../add/useReceiptImport";
-import { useReceiptMoves } from "../../../add/useReceiptMoves";
+import { type PreviousReview, useReceiptMoves } from "../../../add/useReceiptMoves";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
@@ -115,6 +115,7 @@ export const Route = createFileRoute("/h/$householdId/add")({
 /** Only mount the add tools once the entry is safe for reload and overlay history. */
 function AddRoute() {
   const { householdId } = Route.useParams();
+  const previousReview = useRef<PreviousReview | null>(null);
   const shortcut = useLocation({ select: (location) => location.state.addMode });
   const [mode, setMode] = useState<AddMode | "default" | null>(shortcut ? null : "default");
 
@@ -131,7 +132,9 @@ function AddRoute() {
     }
   }, [mode, shortcut]);
 
-  return mode === null ? null : <Unpack key={householdId} mode={mode} />;
+  return mode === null ? null : (
+    <Unpack key={householdId} mode={mode} previousReview={previousReview} />
+  );
 }
 
 type Search = {
@@ -161,7 +164,13 @@ type Overlay =
   /** Creating a new food from "Nicht das?" on a remembered scan. */
   | { kind: "fixNew"; id: string; name: string };
 
-function Unpack({ mode }: { mode: AddMode | "default" }) {
+function Unpack({
+  mode,
+  previousReview,
+}: {
+  mode: AddMode | "default";
+  previousReview: RefObject<PreviousReview | null>;
+}) {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const { receipt: receiptToOpen, basket, shared, shareId = "" } = Route.useSearch();
@@ -221,6 +230,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   };
   const moves = useReceiptMoves(
     householdId,
+    previousReview,
     () => {
       forgetShare();
       if (hasStaged()) {
@@ -449,8 +459,15 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     parkReview,
   } = useReceiptImport(householdId, (read, waitingId) => {
     if (context) {
-      setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
-      moves.onRead(waitingId);
+      const original = moves.onRead(waitingId);
+      const review = receiptReview(read, context);
+      setOverlay({
+        kind: "review",
+        waitingId,
+        review: original
+          ? { ...original, linked: review.linked, captureId: review.captureId }
+          : review,
+      });
     }
   });
 
@@ -690,7 +707,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             moves.home && hasReceiptRows
               ? {
                   name: moves.home.name,
-                  open: () => moves.open(overlay.waitingId ?? parkableReceipt(review), true),
+                  open: () => moves.open({ id: overlay.waitingId, review }),
                 }
               : undefined
           }
@@ -732,7 +749,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
           <WaitingReceipts
             householdId={householdId}
-            onMove={moves.home ? (id) => moves.open(id, false) : undefined}
+            onMove={moves.home ? (id) => moves.open({ id }) : undefined}
             onReview={(receipt) => void openWaiting(receipt.id)}
           />
         </div>

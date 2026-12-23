@@ -1,8 +1,8 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from functools import partial
-from typing import Annotated, Protocol
+from typing import Annotated, Literal, Protocol
 from uuid import UUID
 
 import anyio
@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import Membership, ReceiptAlias, WaitingReceipt
+from speis.domain import DateKind, LocationKind, LocationName, Variant
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -79,6 +80,21 @@ class NotFood(Struct, tag="not_food"):
     """The household marked this line as not food."""
 
 
+class ReviewEdits(Struct, omit_defaults=True):
+    """Only explicit choices travel. The destination still matches the printed line itself."""
+
+    choice: Literal["food", "not_food", "needs_food"] | None = None
+    food_id: UUID | None = None
+    checked: bool | None = None
+    variant: Variant | None = None
+    pack_size: Annotated[int, Meta(ge=1, le=99)] | None = None
+    location_kind: LocationKind | None = None
+    location_name: LocationName | None = None
+    date_kind: DateKind | None = None
+    expires_on: date | None = None
+    barcode: Annotated[str, Meta(max_length=32)] | None = None
+
+
 class ReceiptItem(Struct):
     """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
     a category of counter goods, can have a suggestion but never a saved link."""
@@ -88,6 +104,7 @@ class ReceiptItem(Struct):
     units: int
     match: Resolution | NotFood
     unit_price_cents: int | None = None
+    edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
 
 
 class Receipt(Struct):
@@ -122,10 +139,6 @@ class WaitingReceiptSummary(Struct):
     store: str
     received_at: datetime
     lines: int
-
-
-class MoveReceipt(Struct):
-    destination_id: UUID
 
 
 class ScannedReceipt(Exception):
@@ -174,6 +187,12 @@ class ParkReceiptLine(Struct, frozen=True):
     name: PrintedName
     units: Units
     unit_price_cents: UnitPriceCents | None = None
+    edits: ReviewEdits | None = None
+
+
+class MoveReceipt(Struct):
+    destination_id: UUID
+    lines: list[ParkReceiptLine] | None = None
 
 
 class ParkReceipt(Struct):
@@ -504,6 +523,9 @@ class ReceiptsController(Controller):
             raise NotFoundException()
         receipt = msgspec.convert({"lines": row.lines, "missing": row.missing}, ParsedReceipt)
         matched = await match_receipt(db_session, household_id, receipt, row.store)
+        for item, line in zip(matched.items, row.lines, strict=True):
+            if line.get("edits") is not None:
+                item.edits = msgspec.convert(line["edits"], ReviewEdits)
         matched.capture_id = row.capture_id
         return matched
 
@@ -529,6 +551,17 @@ class ReceiptsController(Controller):
         )
         if row is None:
             raise NotFoundException()
+        if data.lines is not None:
+            # Preserve the original order and parser metadata (including fallback search names).
+            if len(data.lines) != len(row.lines) or any(
+                (line.text, line.name) != (saved["text"], saved["name"])
+                for line, saved in zip(data.lines, row.lines, strict=True)
+            ):
+                raise ClientException("receipt_changed", status_code=409)
+            row.lines = [
+                {**saved, **msgspec.to_builtins(line)}
+                for line, saved in zip(data.lines, row.lines, strict=True)
+            ]
         row.household_id = data.destination_id
         # A capture belongs to the original household and cannot receive another home's edits.
         row.capture_id = None
