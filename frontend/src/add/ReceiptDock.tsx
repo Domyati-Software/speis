@@ -3,6 +3,7 @@ import { type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { ReceiptStores, STORES } from "./ReceiptStores";
+import { receiptFileProps } from "./receiptFiles";
 
 const DOCK_PRIMARY =
   "pressable action-primary cursor-pointer py-2 leading-tight has-[:focus-visible]:outline-2";
@@ -240,18 +241,11 @@ function ReceiptFileInput({
       {label}
       <input
         ref={inputRef}
-        type="file"
-        accept="application/pdf,image/*"
-        multiple
+        {...receiptFileProps(onFiles)}
         aria-label={ariaLabel ?? t("add.receipt.import")}
         aria-describedby={hint}
         disabled={disabled}
         className="sr-only"
-        onChange={(event) => {
-          const files = [...(event.currentTarget.files ?? [])];
-          event.currentTarget.value = "";
-          if (files.length > 0) onFiles(files);
-        }}
       />
     </label>
   );

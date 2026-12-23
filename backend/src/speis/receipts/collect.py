@@ -416,6 +416,8 @@ class Collector:
         chosen = answer(self.order, reads, ours, channel=kind)
         winner, receipt = chosen or (None, None)
         error = None if receipt is not None else _refusal_error(ours, channel=kind)
+        if kind == "email" and receipt is None:
+            return Collected(None, None, error=error)
         if receipt and len(receipt.lines) > MAX_REVIEW_ROWS:
             return Collected(receipt, None)
         # A review echoes the selected lines. Never invite one for removed text.

@@ -79,8 +79,7 @@
       "freeze": "{{name}} frozen",
       "open": "{{name}} opened",
       "move": "{{name}}: now in {{place}}"
-    },
-    "onList": "{{done}}, now on the shopping list"
+    }
   },
   "move": {
     "title": "Where does {{name}} go?",
@@ -386,6 +385,9 @@
     "fixed": "{{name}}: set to {{duration}}"
   },
   "shopping": {
+    "stop": "Don’t restock",
+    "off": "Automatic restocking off for {{name}}",
+    "restocked": "{{name}} added to Shopping",
     "emptyTitle": "Your list is empty",
     "autoEntry": "{{name}} added automatically",
     "title": "Shopping",
@@ -781,6 +783,12 @@
     },
     "addedOnClose": "{{name}} added",
     "receipt": {
+      "already": "Already added · {{count}}",
+      "recent": "Added {{when}} ago by {{name}}",
+      "hours": "{{count}}h",
+      "minutes": "{{count}}m",
+      "partial": "{{count}} already added",
+      "skip": "Receipts skip unpacked items.",
       "matches": "Top matches",
       "likely": "Likely",
       "clues": {
@@ -910,6 +918,10 @@
     },
     "perPack": "Per pack",
     "waiting": {
+      "noPdf": "No PDF attached",
+      "unreadable": "Couldn’t read receipt",
+      "choose": "Choose PDF or photo",
+      "dismiss": "Dismiss",
       "label": "Receipts waiting for review",
       "count_one": "{{count}} receipt waiting",
       "count_other": "{{count}} receipts waiting",
@@ -2100,7 +2112,6 @@
     "still": "Thanks! {{name}} is still here.",
     "less": "Thanks! There is less {{name}} now.",
     "gone": "{{name}} is gone.",
-    "listed": "{{name}} is on the list",
     "missing": "{{name}} is no longer at home.",
     "expired": "This check is no longer here."
   }

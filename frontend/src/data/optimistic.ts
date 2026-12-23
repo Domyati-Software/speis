@@ -82,13 +82,6 @@ function isLotCommand(command: Command): command is LotCommand {
   return LOT_COMMANDS.has(command.type);
 }
 
-/** The lot commands after which a food below its minimum goes on the list: `_top_up`'s. */
-const TOPS_UP = ["use_up", "discard", "gone", "set_level"] as const;
-
-function topsUp(command: Command): command is Extract<Command, { type: (typeof TOPS_UP)[number] }> {
-  return (TOPS_UP as readonly string[]).includes(command.type);
-}
-
 /** applyCommand preserves unchanged rows. Compare by key so reordering alone needs no undo. */
 function changedRows<T>(
   before: readonly T[],
@@ -120,6 +113,12 @@ function projection(context: OptimisticContext) {
   const foods = new Map(context.foods);
   const current = { ...context, foods };
   function advance(stock: ApiStock, command: Command) {
+    if (command.type === "create_food" && !foods.has(command.id))
+      foods.set(command.id, {
+        ...NEW_FOOD,
+        category: command.category,
+        minQuantity: command.category === "leftovers" ? 0 : 1,
+      });
     const next = applyCommand(stock, command, current);
     const id =
       minimumChange(command, current.snapshots)?.foodId ??
@@ -372,7 +371,7 @@ function topUp(
 function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticContext): ApiStock {
   const { food_id, purchase, minimum, edits } = command;
   const byId = new Map(stock.lots.map((lot) => [lotId(lot), lot]));
-  let removed = false;
+  let eaten = false;
   for (const edit of edits) {
     const id = lotId(edit.lot);
     const lot = byId.get(id);
@@ -383,7 +382,7 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
       (edit.expected_units != null && lot.units !== edit.expected_units)
     )
       return stock;
-    removed ||= used > 0;
+    eaten ||= (edit.eaten ?? 0) > 0;
     const units = lot.units - used + (edit.increase ?? 0);
     if (!units) byId.delete(id);
     else
@@ -411,7 +410,7 @@ function applyCheck(stock: ApiStock, command: StockCheck, context: OptimisticCon
   const facts = context.foods.get(food_id);
   const generic = stock.shopping.find((entry) => entry.food_id === food_id && !entry.variant);
   const missing =
-    (removed || minimum) && !generic?.checked_at
+    facts?.category !== "leftovers" && (eaten || minimum) && !generic?.checked_at
       ? foodShortfall(
           lots,
           food_id,
@@ -533,6 +532,20 @@ export function applyCommand(
   }
   if (command.type === "set_pack_size") return applySetPackSize(stock, command, context);
   if (command.type === "set_min_quantity") {
+    if (command.remove_auto)
+      return {
+        ...stock,
+        shopping: stock.shopping.filter(
+          (entry) =>
+            !(
+              entry.auto &&
+              !entry.checked_at &&
+              entry.food_id === command.food_id &&
+              entry.variant == null
+            ),
+        ),
+      };
+    if (context.foods.get(command.food_id)?.category === "leftovers") return stock;
     const packSize = context.foods.get(command.food_id)?.packSize ?? null;
     const missing = foodShortfall(stock.lots, command.food_id, command.min_quantity, packSize);
     return { ...stock, shopping: topUp(stock.shopping, command.food_id, missing, command) };
@@ -556,10 +569,13 @@ export function applyCommand(
   if (units === 0) return stock;
   const entries = shopping(stock, command, context.actor);
 
-  if (topsUp(command)) {
+  if (command.type === "use_up") {
     const foodId = command.lot.food_id;
     const facts = context.foods.get(foodId);
-    const missing = foodShortfall(lots, foodId, facts?.minQuantity ?? 1, facts?.packSize ?? null);
+    const missing =
+      facts?.category === "leftovers"
+        ? 0
+        : foodShortfall(lots, foodId, facts?.minQuantity ?? 1, facts?.packSize ?? null);
     return { ...stock, lots, shopping: topUp(entries, foodId, missing, command) };
   }
   return { ...stock, lots, shopping: entries };

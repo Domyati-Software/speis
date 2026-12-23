@@ -5,7 +5,7 @@ from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision = "a37ed615b802"
-down_revision = "d2f8b6a4c913"
+down_revision = "d44b7a817c52"
 
 
 def upgrade() -> None:

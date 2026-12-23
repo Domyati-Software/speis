@@ -591,6 +591,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/failures/{failure_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** DismissFailure */
+        delete: operations["ApiHouseholdsHouseholdIdReceiptsFailuresFailureIdDismissFailure"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/receipts/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Failures */
+        get: operations["ApiHouseholdsHouseholdIdReceiptsFailuresFailures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipts/links": {
         parameters: {
             query?: never;
@@ -1582,6 +1616,14 @@ export interface components {
             expires_on: string | null;
             variant?: string | null;
         };
+        /** MailFailure */
+        MailFailure: {
+            /** Format: uuid */
+            id: string;
+            reason: string;
+            /** Format: date-time */
+            received_at: string;
+        };
         /** McpTokenCreated */
         McpTokenCreated: {
             /** Format: uuid */
@@ -1803,6 +1845,7 @@ export interface components {
             missing: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
             store: string;
             capture_id?: string | null;
+            recent_adds?: components["schemas"]["RecentAdd"][] | null;
             waiting_id?: string | null;
         };
         /** ReceiptAddress */
@@ -1838,6 +1881,16 @@ export interface components {
         ReceiptUpload: {
             /** Format: binary */
             file: string;
+        };
+        /** RecentAdd */
+        RecentAdd: {
+            /** Format: uuid */
+            food_id: string;
+            variant: string | null;
+            units: number;
+            /** Format: date-time */
+            added_at: string;
+            added_by: string;
         };
         /** RecipeOut */
         RecipeOut: {
@@ -1966,6 +2019,8 @@ export interface components {
             /** Format: uuid */
             food_id: string;
             min_quantity: number;
+            /** @default false */
+            remove_auto?: boolean;
             /** @constant */
             type: "set_min_quantity";
         };
@@ -3793,6 +3848,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsFailuresFailureIdDismissFailure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                failure_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsFailuresFailures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailFailure"][];
                 };
             };
             /** @description Bad request syntax or unsupported method */

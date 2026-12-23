@@ -29,6 +29,7 @@ from speis.foods.locations import load_category_default_locations, resolve_defau
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.households.service import lock_member_household
 from speis.receipts.collect import ModelOnlyReceipt
+from speis.receipts.routes import recent_adds
 from speis.receipts.stores import STORE_NAMES, StoreReceipt
 from speis.receipts.waiting import REPEAT_WINDOW, keep_waiting
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add
@@ -191,6 +192,11 @@ async def _auto_add(
         adds.append(add)
         items.append(ImportedItem(add.id, food.id, location.id, line.name, units, expiry, variant))
     if not adds:
+        return 0
+    # Let the normal receipt review reconcile partial and full matches with recent stock.
+    choices_added = {(add.food_id, add.variant) for add in adds}
+    recent = await recent_adds(db, home.id, {add.food_id for add in adds})
+    if any((item.food_id, item.variant) in choices_added for item in recent):
         return 0
     # A rejected command must leave even the successfully applied lines waiting.
     savepoint = await db.begin_nested()

@@ -134,3 +134,17 @@ async def test_correct_auto_ebon_atomically(anna: Home) -> None:
     undo = f"/api/households/{anna.id}/ebon-imports/{updated['id']}/undo"
     assert (await anna.client.post(undo)).status_code == 204
     assert not await anna.lots()
+
+
+async def test_auto_ebon_waits_for_recent_stock_reconciliation(anna: Home) -> None:
+    address = await enable_auto(anna)
+    await anna.send(
+        command(
+            "add", food_id=MILK, location_id=anna.pantry, expires_on=None, date_kind="best_before"
+        )
+    )
+    before = await anna.lots()
+    await deliver(anna.client, receipt_mail(("milk.pdf", receipt_pdf("MILCH  1,19 B"))), address)
+    assert len(await waiting(anna)) == 1
+    assert await anna.lots() == before
+    assert not await anna.get_json("ebon-imports")
