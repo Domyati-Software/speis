@@ -1,4 +1,24 @@
 {
+  "ebon": {
+    "title": "Bekannte eBons automatisch hinzufügen",
+    "help": "Für alle im Haushalt. Geprüfte eBons landen direkt im Vorrat, wenn Speis jede Zeile erkennt. Sonst wartet der Bon auf eure Prüfung.",
+    "saved": "Gespeichert",
+    "failed": "Speichern fehlgeschlagen. Erneut versuchen.",
+    "recent": "Letzte Importe",
+    "added_one": "{{store}} · {{count}} Artikel automatisch hinzugefügt",
+    "added_other": "{{store}} · {{count}} Artikel automatisch hinzugefügt",
+    "multiple": "{{count}} eBons hinzugefügt",
+    "view": "Artikel ansehen",
+    "more": "Mehr anzeigen",
+    "less": "Weniger anzeigen",
+    "dismiss": "Ausblenden",
+    "undoing": "Wird rückgängig gemacht …",
+    "undone": "Import rückgängig gemacht",
+    "changed": "Artikel wurden geändert. Bitte einzeln prüfen.",
+    "until": "Rückgängig bis {{deadline}}",
+    "retry": "Aktualisierung fehlgeschlagen. Erneut versuchen.",
+    "noDate": "Noch kein Datum"
+  },
   "common": {
     "add": "Hinzufügen",
     "undo": "Rückgängig",
@@ -595,7 +615,7 @@
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",
-      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, oder von einem Postfach, das du unten hinzufügst, an diese Adresse weiter. Gmail, Outlook und Yahoo können sie auch automatisch weiterleiten. Der Kassenbon wartet dann unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
+      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, oder von einem Postfach, das du unten hinzufügst, an diese Adresse weiter. Gmail, Outlook und Yahoo können sie auch automatisch weiterleiten. Der Kassenbon wartet standardmäßig unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
       "forwarding": {
         "asks": "{{service}} fragt, bevor {{email}} Mails hierher weiterleitet.",
         "confirm": "In {{service}} bestätigen",
@@ -604,7 +624,7 @@
       },
       "gmail": {
         "title": "Gmail einrichten",
-        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten dann unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an, außer du fügst sie unten hinzu.",
+        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten standardmäßig unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an, außer du fügst sie unten hinzu.",
         "add": "Speis als Weiterleitungsadresse hinzufügen",
         "addHow": "Geht nur am Computer, nicht in der Gmail-App auf dem Handy. Öffne „Weiterleitung und POP/IMAP“, klicke auf „Weiterleitungsadresse hinzufügen“, füge die Adresse oben ein, dann „Weiter“ und „Fortfahren“.",
         "openSettings": "Gmail-Einstellungen öffnen",

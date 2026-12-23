@@ -129,6 +129,7 @@ export function toHousehold(
     },
     needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,
+    autoAddEbons: detail.auto_add_ebons,
   };
 }
 

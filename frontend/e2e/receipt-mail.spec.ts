@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { asGmail, receiptPdf, signIn } from "./support";
+import { asGmail, foodId, receiptPdf, sendCommands, signIn } from "./support";
 
 /** A forwarded eBon mail as Cloudflare Email Routing hands it on: its results field first. */
 function ebonMail(from: string, ...items: string[]): string {
@@ -249,4 +249,47 @@ test("an eBon from a member's other mailbox arrives once they add it", async ({ 
   await page.goto(`/h/${householdId}/settings/receipt-mail`);
   await page.getByRole("button", { name: "anna@web.de entfernen" }).click();
   await expect(page.getByText("anna@web.de", { exact: true })).toBeHidden();
+});
+
+test("opt in, inspect an automatic eBon and undo from Receipt Mail after departure", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    { type: "link_receipt_text", text: "MILCH", food_id: await foodId(page, id, "Milch") },
+  ]);
+  await openReceiptMail(page, id);
+  const toggle = page.getByRole("switch", { name: "Bekannte eBons automatisch hinzufügen" });
+  await expect(toggle).not.toBeChecked();
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeFocused();
+  await forward(page, id, "MILCH     1,89 B");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`/h/${id}`);
+  const summary = "REWE · 1 Artikel automatisch hinzugefügt";
+  const entry = page.getByRole("article").filter({ hasText: summary });
+  await expect(entry).toBeVisible();
+  const view = entry.getByRole("button", { name: "Artikel ansehen" });
+  await view.click();
+  await expect(entry.getByText("1 × MILCH")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(view).toBeFocused();
+  await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(320);
+  const seen = page.waitForResponse(
+    (response) => response.url().endsWith("/dismiss") && response.status() === 204,
+    { timeout: 20000 },
+  );
+  await view.blur();
+  await entry.scrollIntoViewIfNeeded();
+  await seen;
+  await expect(entry).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(entry).toHaveCount(0);
+  await openReceiptMail(page, id);
+  await expect(toggle).toBeChecked();
+  await expect(entry.getByText(/Rückgängig bis/)).toBeVisible();
+  await entry.getByRole("button", { name: "Rückgängig", exact: true }).click();
+  await expect(page.getByRole("article").getByText(/Import rückgängig gemacht/)).toBeVisible();
 });

@@ -119,6 +119,21 @@ export function createApiData(
           bodySerializer: () => upload(images, "receipt.jpg"),
         }),
       ),
+    autoAdd: (id, enabled) =>
+      ok(
+        api.PATCH("/api/households/{household_id}/auto-add-ebons", {
+          ...household(id),
+          body: { auto_add_ebons: enabled },
+        }),
+      ),
+    imports: (id) => ok(api.GET("/api/households/{household_id}/ebon-imports", household(id))),
+    changeImport: async (id, batch, action) => {
+      await ok(
+        api.POST(`/api/households/{household_id}/ebon-imports/{import_id}/${action}`, {
+          params: { path: { household_id: id, import_id: batch } },
+        }),
+      );
+    },
     async receiptAddress(id) {
       const { data, response } = await api.GET(
         "/api/households/{household_id}/receipt-address",

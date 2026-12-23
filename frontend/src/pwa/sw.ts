@@ -59,6 +59,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(push.title, {
       body: push.body,
       tag: push.tag,
+      silent: push.tag.startsWith("ebon:") || undefined,
       data: { url: push.url },
       icon: "/pwa-192x192.png",
       badge: "/pwa-192x192.png",

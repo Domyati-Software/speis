@@ -1,4 +1,24 @@
 {
+  "ebon": {
+    "title": "Auto-add known eBons",
+    "help": "For everyone in this household. Verified eBons go straight into stock when Speis recognizes every line. Otherwise the receipt waits for review.",
+    "saved": "Saved",
+    "failed": "Couldn’t save. Try again.",
+    "recent": "Recent imports",
+    "added_one": "{{store}} · {{count}} item added automatically",
+    "added_other": "{{store}} · {{count}} items added automatically",
+    "multiple": "{{count}} eBons added",
+    "view": "View items",
+    "more": "Show more",
+    "less": "Show less",
+    "dismiss": "Dismiss",
+    "undoing": "Undoing…",
+    "undone": "Import undone",
+    "changed": "Items changed. Check them individually.",
+    "until": "Undo until {{deadline}}",
+    "retry": "Couldn’t update. Try again.",
+    "noDate": "No date yet"
+  },
   "common": {
     "add": "Add",
     "undo": "Undo",
@@ -595,7 +615,7 @@
     },
     "receiptMail": {
       "title": "Receipts by email",
-      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. The receipt then waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. By default, the receipt waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
       "forwarding": {
         "asks": "{{service}} asks before {{email}} forwards mail here.",
         "confirm": "Confirm in {{service}}",
@@ -604,7 +624,7 @@
       },
       "gmail": {
         "title": "Set up Gmail",
-        "intro": "Let Gmail forward your eBons from {{email}} here automatically. They then wait on Eat soon until someone reviews them. Mail from other addresses is dropped unless you add them below.",
+        "intro": "Let Gmail forward your eBons from {{email}} here automatically. By default, they wait on Eat soon until someone reviews them. Mail from other addresses is dropped unless you add them below.",
         "add": "Add Speis as a forwarding address",
         "addHow": "Only on a computer, not in the Gmail app on a phone. Open “Forwarding and POP/IMAP”, click “Add a forwarding address”, paste the address above, then “Next” and “Proceed”.",
         "openSettings": "Open Gmail settings",
