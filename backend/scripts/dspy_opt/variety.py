@@ -25,7 +25,7 @@ _VARIETY = (
 _LITTLE_WORDS = frozenset(
     {"alla", "am", "auf", "aus", "im", "in", "mit", "ohne", "und", "vom", "von", "zum"}
 )
-_ABBREVIATED = re.compile(r"\b(?!(?:Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
+_ABBREVIATED = re.compile(r"\b(?!(?:Dr|Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
 _SHOUTED = re.compile(r"\b[A-ZÄÖÜ]{5,}\b")
 _SIZE = re.compile(r"\d\s*(?:kg|g|gr|mg|ml|cl|l|ltr|stk|stück|er)\b", re.IGNORECASE)
 

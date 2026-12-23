@@ -263,6 +263,7 @@ def test_an_equally_right_answer_scores_higher_when_it_is_cheaper() -> None:
         ("MA.GAT RINDFLEISCH", "soup", "Maggi Guten Appetit Rindfleisch", None),
         ("SCHLAGSAH. LF 32%", "cream", "Laktosefrei 32 %", None),
         ("MILCH", "milk", "", None),
+        ("DR.OETK.VANILLE", "pudding", "Dr. Oetker Vanille", None),
         ("TRAUB.DUN.KERNL.", "grapes", "TRAUB.DUN.KERNL.", "till text"),
         ("TRAUB.DUN.KERNL.", "grapes", "Dun. kernlos", "till text"),
         ("SCHMAND LF 24%", "schmand", "Fettreduziert", "does not say"),
