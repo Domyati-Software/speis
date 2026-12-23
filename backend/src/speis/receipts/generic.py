@@ -10,7 +10,7 @@ from typing import NamedTuple
 
 from speis.receipts.amounts import CURR_WORD
 from speis.receipts.lines import NotAReceipt, ParsedDocument, ParsedReceipt, stripped
-from speis.receipts.tables import parse_table_sections
+from speis.receipts.tables import has_unread_counts, parse_table_sections
 from speis.receipts.till import read_till
 from speis.receipts.till_photo import WordBox, read_structure, split_2d_columns
 from speis.receipts.wholesale import parse_net_table
@@ -19,12 +19,17 @@ _DOC_TITLE = (
     r"angebot|kostenvoranschlag|quotation|kontoauszug|überweisungsübersicht|umsatzübersicht"
     r"|entgeltabrechnung|gehaltsabrechnung|lohnabrechnung|lieferschein|speisekarte"
 )
+# What a title may say after its document type: "Nr. A-1234", "vom 20.12.2026", "März 2026".
+_TITLE_REFERENCE = (
+    r"[ \t]*(?:nr\.?|#)[ \t]*:?[ \t]*[\w./-]*\d[\w./-]*"
+    r"|[ \t]+(?:nr\.?|#|vom|[a-zäöü]+[ \t]+\d{4}|[\d./-]+)"
+)
 # A document type that records no purchase, named by its own title line above the first item.
 _NOT_A_PURCHASE_LINE = re.compile(
     rf"(?i)^\W*(?:(?:{_DOC_TITLE})"
-    rf"(?:[ \t]+(?:nr\.?|#|vom|[a-zäöü]+[ \t]+\d{{4}}|[\d./-]+))*"
+    rf"(?:{_TITLE_REFERENCE})*"
     rf"|(?:gutschrift|credit\s+note)"
-    rf"(?:[ \t]+(?:nr\.?|#|vom|[a-zäöü]+[ \t]+\d{{4}}|[\d./-]+))+)\W*$"
+    rf"(?:{_TITLE_REFERENCE})+)\W*$"
 )
 _PRICED_LINE = re.compile(r"\d+[.,]\d\d(?!\d)")
 _DATE = re.compile(r"\b\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2})\b")
@@ -36,12 +41,17 @@ class Section(NamedTuple):
 
 
 def _has_non_purchase_title(lines: list[str]) -> bool:
-    for line in lines:
-        # The date of a title is no price: "Angebot vom 20.12.2026".
-        if _NOT_A_PURCHASE_LINE.fullmatch(line) and not _PRICED_LINE.search(_DATE.sub("", line)):
-            return True
-        if _PRICED_LINE.search(line):
+    dated = False
+    printed = [line for line in lines if line]
+    for line, below in zip(printed, [*printed[1:], ""], strict=True):
+        # A date is no price: "Angebot vom 20.12.2026".
+        priced = _PRICED_LINE.search(_DATE.sub("", line))
+        if _NOT_A_PURCHASE_LINE.fullmatch(line) and not priced:
+            # Below a till's date, "Angebot" right above an item is that item's.
+            return not (dated and _PRICED_LINE.search(below))
+        if priced:
             return False
+        dated = dated or bool(_DATE.search(line))
     return False
 
 
@@ -86,6 +96,8 @@ def parse_sections(
             Section(ParsedDocument(receipt, tier), section_text)
             for receipt, section_text in sections
         ]
+    if has_unread_counts(lines):
+        raise NotAReceipt
     return [Section(_read_tape(text, lines, rows, proven_only=proven_only), text)]
 
 

@@ -578,7 +578,7 @@ def test_a_table_header_naming_its_total_column_is_not_the_total() -> None:
     assert redacted_text(swiss) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 CHF"
     spaced = split.replace("\n1,19 €", "\n\n1,19 €")
     assert redacted_text(spaced) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n\n1,19 €"
-    for amount in ("1,19 € A", "1,19 €A", "1,19 € 1"):
+    for amount in ("1,19 € A", "1,19 €A", "1,19 € 1", "1,19 €7"):
         coded = split.replace("1,19 €\n", f"{amount}\n") + "\nGesamt Ersparnis 0,10"
         assert redacted_text(coded) == f"Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n{amount}"
     # A total that counts its articles is one whatever follows it.
@@ -605,9 +605,25 @@ def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
     assert redacted_text(f"Kunde:\nMilch 1,19\n{rows}") == f"Milch 1,19\n{rows}"
 
 
+def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
+    table = "Bezeichnung Menge Gesamt\nButter 1 1,99 €\n{}Gesamt 1,99 €"
+    for identifier in (
+        "Kundennummer:\nABC-123456",
+        "Kunden Nummer: 12345678",
+        "IBAN:\nGB82 WEST 1234 5698 7654 32",
+        "Kartenzahlung 4111222233334444",
+        "Kartenzahlung 4111 2222 3333 4444",
+    ):
+        assert redacted_text(table.format(f"{identifier}\n")) == table.format("")
+    # A barcode is no card number, and goods below a label are no identifier.
+    for row in ("Milch 4001234567890 1,19\n", "Kunde:\nMEHL 500g\n"):
+        assert redacted_text(table.format(row)) == table.format(row.removeprefix("Kunde:\n"))
+
+
 def test_every_fragment_of_an_identifier_is_flagged_but_not_the_count_of_the_next_row() -> None:
     iban = ["IBAN", "DE89", "3704", "0044", "0532", "0130", "00"]
     assert _identifiers([iban, ["2", "Milch", "1,19"]]) == [[True] * 7, [False] * 3]
+    assert _identifiers([["IBAN", "GB82", "WEST", "1234", "56"]]) == [[True] * 5]
     assert _identifiers([["Kundennummer:"], ["12", "345", "678"]]) == [[True], [True] * 3]
     assert _identifiers([["Kundennummer:"], ["4711", "Filiale"]]) == [[True], [True, False]]
 

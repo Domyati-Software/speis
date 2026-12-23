@@ -472,9 +472,19 @@ def test_a_joined_count_beside_a_position_number_or_of_zero() -> None:
     unread = (
         "Bezeichnung MwSt. Menge Gesamt\nMilch {} 4,98 €\nButter 7.0%3 5,97 €\nGesamt 10,95 €\n"
     )
-    assert len(parse_generic(unread.format("7.0%0")).lines) == 2
-    with pytest.raises(NotAReceipt):
-        parse_generic(unread.format("7.0% 0"))
+    # Nor does another reader take the joined counts for a part of the names.
+    for zero in ("7.0%0", "7.0% 0"):
+        with pytest.raises(NotAReceipt):
+            parse_generic(unread.format(zero))
+    # A name can start with a number while other rows show that the count is joined.
+    named = (
+        "Menge Bezeichnung MwSt. Preis/Stk. Gesamt\n7 Up 7.0%6 0,99 € 5,94 €\n"
+        "Butter 7.0%1 1,99 € 1,99 €\nGesamt 7,93 €\n"
+    )
+    assert [(line.name, line.units) for line in parse_generic(named).lines] == [
+        ("7 Up", 6),
+        ("Butter", 1),
+    ]
 
 
 def test_a_packaging_fee_with_its_tax_rate_is_no_purchase() -> None:
@@ -493,6 +503,17 @@ def test_a_dated_offer_is_no_receipt() -> None:
     assert len(parse_generic(rows).lines) == 2
     with pytest.raises(NotAReceipt):
         parse_generic(f"Angebot vom 20.12.2026\n{rows}")
+    for title in (
+        "Datum: 20.12.2026\nAngebot",
+        "Angebot Nr. A-1234",
+        "Quotation #Q-101",
+        "Lieferschein Nr. LS-103",
+    ):
+        with pytest.raises(NotAReceipt):
+            parse_generic(f"{title}\n{rows}")
+    # A till prints "Angebot" above the item it is for.
+    till = "ZQX MARKT\n20.12.2026\nAngebot\nMilch 1,19 A\nButter 1,99 A\nSUMME EUR 3,18\n"
+    assert len(parse_generic(till).lines) == 2
 
 
 def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -> None:
@@ -523,6 +544,8 @@ def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -
             ("Schokolade 70%100", 2),
             ("Butter", 1),
         ]
+        swapped = coded.replace("Menge Bezeichnung", "Bezeichnung Menge")
+        assert [line.units for line in parse_generic(swapped).lines] == [2, 1]
     packaging = (
         "Bezeichnung Menge Stückpreis Gesamt\n"
         "Verpackung beschädigt - Haferflocken 1 2,49 € 2,49 €\n"

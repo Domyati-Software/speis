@@ -413,22 +413,38 @@ _MEAT_HEADS = tuple(
 # gyros is no pork, and neither is what is for gyros: "ZQX MARINADE FUER GYROS".
 _GYROS = ("gyros",)
 _FOR_GYROS = frozenset(words("fuer for"))
+_GYROS_BASES = tuple(words("gemuese veggie pilz soja"))
 _PORK = built_in_food_id("pork")
 
 
 def _pork_gyros(tokens: tuple[str, ...]) -> bool:
+    """Whether the gyros is all a title names: a fish or vegetable gyros is no pork."""
+    others = tokens[:-1]
     return (
         tokens[-1:] == _GYROS
-        and tokens[-2:-1] not in {(word,) for word in _FOR_GYROS}
-        and not _names_fish(tokens)
-        and not _SOY_SEASONED.union(_SEASONINGS).intersection(tokens)
+        and others[-1:] not in {(word,) for word in _FOR_GYROS}
+        and not _names_fish(others)
+        and not _SOY_SEASONED.union(_SEASONINGS).intersection(others)
+        and not any(_names().get((word,)) or word.startswith(_GYROS_BASES) for word in others)
     )
 
 
 def _seasoning_for(tokens: tuple[str, ...]) -> bool:
     """A seasoning names the meat it is for: "ZQX MARINADE FUER HAEHNCHENGYROS"."""
     use = next((i for i, word in enumerate(tokens) if word in _FOR_GYROS), 0)
-    return bool(_SOY_SEASONED.union(_SEASONINGS).intersection(tokens[:use]))
+    return bool(
+        _SOY_SEASONED.union(_SEASONINGS).intersection(tokens[:use])
+        and not _names_animal(tokens[:use])
+        and (_names_animal(tokens[use:]) or "gyros" in tokens[use:])
+    )
+
+
+def _names_animal(tokens: tuple[str, ...]) -> bool:
+    """Whether a title names a real animal or its meat, in a compound or by a catalog name."""
+    animal = _animal_foods()
+    return _names_fish(tokens) or any(
+        _ANIMAL_PREFIX.match(word) or _names().get((word,)) in animal for word in tokens
+    )
 
 
 def _meat_of(tokens: tuple[str, ...]) -> UUID | None:
@@ -1709,14 +1725,28 @@ def _plant_words(tokens: tuple[str, ...]) -> frozenset[str]:
     return frozenset(
         word
         for i, word in enumerate(tokens)
-        if word in _PLANT_WORDS and not (word == "soja" and _seasons(tokens[i + 1 :]))
+        if word in _PLANT_WORDS
+        and not (word == "soja" and _seasons(tokens[i + 1 :]))
+        and not _accompanies(tokens, i)
+    )
+
+
+def _accompanies(tokens: tuple[str, ...], i: int) -> bool:
+    """Whether the plant word describes what comes with real meat or fish: "ZQX FISCHSTAEBCHEN
+    MIT VEGANER REMOULADE", but not "ZQX NUGGETS MIT SOJA"."""
+    return (
+        tokens[i - 1 : i] in {(word,) for word in _FLAVOR_JOINS}
+        and tokens[i + 1 : i + 2] not in {(), *((word,) for word in _FLAVOR_JOINS)}
+        and _names_animal(_without_imitated(tokens[: i - 1]))
+        and not _PLANT_WORDS.intersection(tokens[: i - 1])
     )
 
 
 def _seasons(after: tuple[str, ...]) -> bool:
-    """Whether a seasoning follows before a join or a shape: soy in it is the seasoning's."""
+    """Whether a seasoning follows before a join, a shape or a meat the soy makes: soy in it is
+    the seasoning's."""
     for word in after:
-        if word in _JOINS or word in _PLANT_SHAPES or word in _CUTS:
+        if word in _JOINS | _CUTS or word in _PLANT_SHAPES or _names_animal((word,)):
             return False
         if word in _SOY_SEASONED:
             return True
@@ -1758,7 +1788,7 @@ _PLANT_VERSIONS = {
         ("veggie_mince", "minced_meat"),
         ("veggie_pieces", "chicken_breast"),
         ("veggie_schnitzel", "chicken_nuggets"),
-        ("veggie_spread", "lard liver_sausage"),
+        ("veggie_spread", "lard liver_sausage meat_salad"),
         (
             "plant_fish",
             "salmon smoked_salmon fish_fillet pollock cod trout herring shrimp tuna_can"
@@ -1820,19 +1850,37 @@ def _names_fish(tokens: tuple[str, ...]) -> bool:
     )
 
 
-def _imitated(tokens: tuple[str, ...]) -> Literal["fish", "meat"] | None:
-    """What an animal named as a style makes a title imitate, unless the title names a real
-    animal besides it."""
+# Cured meat named besides a style is real too: "ZQX SCHINKENSPECK NACH BACON-ART".
+_CURED_STEMS = ("schinken", "speck", "salami")
+
+
+def _styled(tokens: tuple[str, ...]) -> dict[int, str]:
+    """The animals a title names as a style, at each token of the style."""
     styled: dict[int, str] = {}
     for i, word in enumerate(tokens):
         if word.endswith("art") and word[: -len("art")] in _IMITATED_ANIMALS:
             styled[i] = word[: -len("art")]
         elif word in _IMITATED_ANIMALS and tokens[i + 1 : i + 2] in _STYLE_WORDS:
             styled[i] = styled[i + 1] = word
+    return styled
+
+
+def _without_imitated(tokens: tuple[str, ...]) -> tuple[str, ...]:
+    styled = _styled(tokens)
+    return tuple(word for i, word in enumerate(tokens) if i not in styled)
+
+
+def _imitated(tokens: tuple[str, ...]) -> Literal["fish", "meat"] | None:
+    """What an animal named as a style makes a title imitate, unless the title names a real
+    animal besides it."""
+    styled = _styled(tokens)
     if not styled:
         return None
-    others = tuple(word for i, word in enumerate(tokens) if i not in styled)
-    if any(_ANIMAL_PREFIX.match(word) for word in others) or _names_fish(others):
+    others = _without_imitated(tokens)
+    if _names_fish(others) or any(
+        _ANIMAL_PREFIX.match(word) or any(cured in word for cured in _CURED_STEMS)
+        for word in others
+    ):
         return None
     return "fish" if _IMITATED_FISH.intersection(styled.values()) else "meat"
 

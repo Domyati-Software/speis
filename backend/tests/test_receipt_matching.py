@@ -629,6 +629,15 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         "ZQX Soja Geschnetzeltes in Sauce": "veggie_pieces",
         "ZQX Soja-Schnitzel BBQ-Marinade": "veggie_schnitzel",
         "ZQX Soja-Steak BBQ-Marinade": "veggie_schnitzel",
+        "ZQX Soja-Hack BBQ-Marinade": "veggie_mince",
+        "ZQX Soja-Hähnchenstreifen BBQ-Marinade": "veggie_pieces",
+        # What comes with real fish may be vegan, and a marinade it lies in is not for it.
+        "ZQX Fischstäbchen mit veganer Remoulade": "fish_fingers",
+        "ZQX Thunfisch mit Soja Dip": "tuna_can",
+        "ZQX Nuggets mit Soja": "veggie_schnitzel",
+        "ZQX Lachsfilet in Marinade für den Grill": "salmon",
+        "ZQX Schinkenspeck nach Bacon-Art": "bacon",
+        "ZQX Gemüse-Gyros": "frozen_vegetables",
         "ZQX Gouda vegetarisches Lab": "gouda",
         "ZQX Joghurt vegetarisch": "yogurt",
     }
@@ -650,6 +659,7 @@ async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSessi
         "Vemondo Putenbrust": "veggie_pieces",
         "Vemondo Rindersteak": "veggie_pieces",
         "Vemondo Backfisch": "plant_fish",
+        "Vemondo Veganer Fleischsalat": "veggie_spread",
         "Vemondo Fischstäbche": None,
         "Vivera Lach": None,
         # A plant-based maker's sauce is a sauce, not its cheese.

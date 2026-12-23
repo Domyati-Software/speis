@@ -290,10 +290,33 @@ def _table_items(rows: list[_Row], *, gross: bool) -> list[ReceiptLine]:
     return items
 
 
+def _has_joined_counts(header: str, lines: list[str]) -> bool:
+    """Whether the rows below `header` print their count joined to their tax rate ("7.0%20"),
+    rather than before a name that ends in the same form: "2 Schokolade 70%100"."""
+    if not {"qty", "vat"} <= header_roles(header):
+        return False
+    joined = [line for line in lines if _split_cells(line) != _split_cells(line, joined_count=True)]
+    leads = [int(found[1]) if (found := _LEAD.match(line)) else None for line in joined]
+    if not joined or None in leads or _ROLES["pos"].search(header):
+        return bool(joined)
+    # Numbers that start every row count it, unless they number the rows below a header that does
+    # not start with the count.
+    firsts = {role: m.start() for role, words in _ROLES.items() if (m := words.search(header))}
+    numbered = [int(found[1]) for line in lines if (found := _LEAD.match(line))]
+    return min(firsts, key=lambda role: firsts[role]) != "qty" and numbered == list(
+        range(1, len(numbered) + 1)
+    )
+
+
+def has_unread_counts(lines: list[str]) -> bool:
+    """Whether a table that did not reconcile prints counts joined to their rates. A reader of
+    single lines takes them for a part of the name."""
+    return any(_has_joined_counts(line, lines[i + 1 :]) for i, line in enumerate(lines))
+
+
 def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Block:
     roles = header_roles(lines[start])
-    firsts = {role: m.start() for role, p in _ROLES.items() if (m := p.search(lines[start]))}
-    count_leads = min(firsts, key=lambda role: firsts[role], default=None) == "qty"
+    joined_count = _has_joined_counts(lines[start], lines[start + 1 : end])
     entries: list[tuple[_Cells, tuple[str, ...]]] = []
     totals: list[_Summary] = []
     taxes: list[_Summary] = []
@@ -319,9 +342,7 @@ def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Blo
                 nets.append(_Summary(len(entries), amount_cents(net_m["amount"]), idx))
             pending.clear()
             continue
-        # A number that starts a row is its count only below a header that starts with the count.
-        counted = count_leads and _LEAD.match(line)
-        cells = _split_cells(line, joined_count={"qty", "vat"} <= roles and not counted)
+        cells = _split_cells(line, joined_count=joined_count)
         if any(cell.kind == "money" for cell in cells.items):
             entries.append((cells, tuple(pending)))
             pending.clear()

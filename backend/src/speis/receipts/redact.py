@@ -53,16 +53,25 @@ _SENSITIVE_BOX = re.compile(
     r"(?i)(?:"
     r"\b(?:iban|bic|pan|tse|vu-?nr|terminal|genehmigungs|signatur|serienn?ummer"
     r"|payback|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
-    r"|\bkunden-?(?:nr|nummer)"
+    r"|\bkunden[\s-]?(?:nr|nummer)"
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
+    # A card number, whatever the line around it says. A barcode has 13 digits at most.
+    r"|(?<!\d)(?:\d{14,19}|\d{4}(?:[ -]\d{4}){3})(?!\d)"
     r")"
 )
 # A bare identifier such as the number below a `Kundennummer:` label ("4711", "123 456 789",
 # "DE-123.456"), or a fragment of one that OCR split ("DE89", "3704", "00").
 _ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?)+[\W_]*$")
-# An amount alone, with its tax code if the till prints one: "1,19 € A", "1,19 €A", "1,19 € 1".
+# One that mixes letters in, as printed in capitals: "ABC-123456", "GB82 WEST 1234 5698".
+_LETTERED_ID = re.compile(
+    r"^[\W_]*(?=(?:\D*\d){4})(?:(?:[A-Z]{1,4}(?=[\s/.-]|\d)|\d)[\s/.-]?)+[\W_]*$"
+)
+# The start of an IBAN and the bank's letters after it, when OCR split them: "GB82", "WEST".
+_IBAN_START = re.compile(r"^[A-Z]{2}\d{2}$")
+_BANK_LETTERS = re.compile(r"^[A-Z]{4}$")
+# An amount alone, with its tax code if the till prints one: "1,19 € A", "1,19 €A", "1,19 €7".
 _AMOUNT_ONLY = re.compile(
-    rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM})?(?:\s*[a-d]|\s+\d)?\W*$"
+    rf"(?i)^\W*(?:{CURR_SYM}\s?)?{AMOUNT_ANY}(?:\s?{CURR_SYM}\d?)?(?:\s*[a-d]|\s+\d)?\W*$"
 )
 # How many articles a total sums: "Summe (3 Artikel inkl. MwSt.)". No column header counts them.
 _ARTICLE_COUNT = re.compile(r"(?i)\b\d+\s*(?:artikel|positionen|posten|stück|stk|items?)\b")
@@ -690,6 +699,7 @@ def _identifiers(rows: Sequence[Sequence[str]]) -> list[list[bool]]:
     for row in rows:
         texts = [text for text in row if text.strip()]
         run = list(takewhile(_is_bare_identifier, texts))
+        before = ""
         # A short number that leads a longer row is that row's count, not the end of the
         # identifier above: "2", "Milch", "1,19".
         if len(run) < len(texts) and len(re.findall(r"\d", "".join(run))) < 4:
@@ -699,13 +709,15 @@ def _identifiers(rows: Sequence[Sequence[str]]) -> list[list[bool]]:
             if not text.strip():
                 flags.append(False)
                 continue
+            bank = _IBAN_START.match(before) and _BANK_LETTERS.match(text.strip())
             after_identifier = bool(_SENSITIVE_BOX.search(text)) or (
-                after_identifier and _is_bare_identifier(text)
+                after_identifier and (_is_bare_identifier(text) or bool(bank))
             )
             flags.append(after_identifier)
+            before = text.strip()
         found.append(flags)
     return found
 
 
 def _is_bare_identifier(text: str) -> bool:
-    return bool(_ID_ONLY.match(text)) and not _AMOUNT_ONLY.match(text)
+    return bool(_ID_ONLY.match(text) or _LETTERED_ID.match(text)) and not _AMOUNT_ONLY.match(text)
