@@ -58,7 +58,7 @@ BIO PNL SALAMI 80G	salami
 BIO PORR. BEERE	oats|muesli
 BIO SCHWEINEBRATW.	bratwurst
 BIO TK KAISERG.	frozen_vegetables
-BIO-BUTTERKÄSE	cheese_sliced|gouda
+BIO-BUTTERKÄSE	cheese_sliced|gouda|semi_hard_cheese
 BIO-GOUDASCHEIBEN	gouda|cheese_sliced
 BIO-JOGH. + MÜSLI	yogurt
 BIO-SCHI/BACONW.	bacon|ham
@@ -170,7 +170,7 @@ HE. WINTERMÜTZE SZ	none
 HEINZ TOMA.KETCHUP	ketchup
 HELL.REAL SQ.	mayonnaise
 HENGLEIN GNOCCHI	gnocchi
-HERTA FINESSE 100G	deli_meat
+HERTA FINESSE 100G	deli_meat|ham
 HERZ.BRIOCHE BUN	burger_buns
 HERZ.BURGER BUNS	burger_buns
 HERZ.CHORIZO EX.	salami
@@ -248,7 +248,7 @@ KPUR.H.BRUSTFILET	chicken_breast
 KRÄUTER-MIX 3	frozen_herbs|herbes_de_provence
 KÜCHENHELFER	none
 LAKFR H-MILCH 1.5%	uht_milk
-LANDL.MISCHSTREI.	butter
+LANDL.MISCHSTREI.	butter|margarine
 LAUGENBRÖTCHEN	rolls|pretzels
 LAUGENSTANGE	pretzels
 LAUGENSTANGERL	pretzels
@@ -260,8 +260,8 @@ LEGO77251	none
 LENOR WSP BASIS 71	none
 LINGUINE NO.7	pasta
 LIPTAUER 150G	veggie_spread
-MA.ASIA CUP BEEF	ready_meal
-MA.ASIA CUP CHICK.	ready_meal
+MA.ASIA CUP BEEF	ready_meal|instant_noodles
+MA.ASIA CUP CHICK.	ready_meal|instant_noodles
 MA.FIX SPAG.TO.MO.	sauce_mix
 MA.GAT HÜHNERSUPPE	soup
 MA.GAT KART.CREME	soup
@@ -286,7 +286,7 @@ MBK BROETCHEN	rolls
 MEERSALZSCHINKEN	ham
 MEG.STREICHZART	butter|margarine
 MEGGLE BAGUETTE	baguette
-MEGGLE BUTTERKÄSE	cheese_sliced|gouda
+MEGGLE BUTTERKÄSE	cheese_sliced|gouda|semi_hard_cheese
 MEGGLE LANDKÄSE	cheese_sliced
 MEGGLE VEG KRÄUTUB	margarine|butter|veggie_spread
 MEHRWEGTASCHE	none
@@ -454,7 +454,7 @@ ZWIEBELN ROT 1KG	onions
 ÄPFEL COSMIC CRISP	apples
 KIRSCHEN KG	cherries
 MANGO PREMIUM 1STK	mango
-BUTTERKÄSE [0GT]	cheese_sliced|gouda
+BUTTERKÄSE [0GT]	cheese_sliced|gouda|semi_hard_cheese
 GEFLÜGELSALAMI	salami
 GEFLÜGEL MORTADELLA	mortadella
 ITAL.WURSTSP. CACCIA	salami
@@ -548,7 +548,7 @@ KAROTTE BIO	carrots
 LAK SKYR NATUR	skyr
 LAK.SAHNE 33%	cream
 VOLLMILCH JOGH.	yogurt
-TK KUERBIS BIO	pumpkin
+TK KUERBIS BIO	pumpkin|frozen_vegetables
 SALTED CARAMEL	ice_cream
 BOURBON VANILLE	ice_cream
 TRIPLE CHOC	ice_cream
@@ -582,7 +582,7 @@ ja! Küchentücher 4x128 Blatt	none
 REWE Bio Reinweinstein Backpulver vegan 4x16g	baking_powder
 REWE Bio Bourbon Vanille Zucker 8g	vanilla_sugar
 ja! Zartbitter-Schokolade 100g	chocolate
-ja! Broccoli Röschen tiefgefroren 1kg	broccoli
+ja! Broccoli Röschen tiefgefroren 1kg	broccoli|frozen_vegetables
 REWE Bio Kichererbsen 215g	chickpeas
 REWE Bio Passata passierte Tomaten 700g	passata
 KART.FESTKOCHEND	potatoes
@@ -608,9 +608,9 @@ MA.SALAMI STICKS 100G	salami
 PIZZA PICCO.ME.STY.TK WA.9X30G	frozen_pizza
 TEIGTA.PIE BREAKFAST TK BH220G	ready_meal
 MARKKLÖSSCHEN TK BW BÜ.1KG	marrow_dumplings
-BRECHBOHNEN JUNG TK GR.1KG	green_beans
+BRECHBOHNEN JUNG TK GR.1KG	green_beans|frozen_vegetables
 ERBSEN EX.ZART S.F. TK GR.1KG	frozen_peas
-ZUCKERMAIS TK GR.1KG	corn_can
+ZUCKERMAIS TK GR.1KG	corn_can|frozen_vegetables
 CHILI CHEESE BAGUETTE MEG.160G	baguette
 MAYONNAISE 70% HEI.400ML	mayonnaise
 CHILI CON CARNE B.O.250G	canned_stew
