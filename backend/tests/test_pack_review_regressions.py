@@ -1,15 +1,7 @@
 """Regression evidence from the strict pack-model review."""
 
-import pytest
-
-from tests.conftest import MakeUser
 from tests.stock_helpers import Home, command
 from tests.test_pack_sizes import WATER, food
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 async def test_default_resize_does_not_reinterpret_variant_pack_counts(anna: Home) -> None:

@@ -1,0 +1,327 @@
+"""Brands and makers on Austrian shelves."""
+
+import pytest
+
+from speis.foods.catalog import built_in_food_id
+from speis.foods.product_names import (
+    ProductMatch,
+    barcode_prediction,
+    receipt_match,
+)
+
+
+@pytest.mark.parametrize(
+    ("brand", "product", "food"),
+    [
+        ("BILLA Bio", "Äpfel", "apples"),
+        ("BILLA immer gut", "Zucker", "sugar"),
+        ("BILLA Genusswelt", "Schokolade", "chocolate"),
+        ("clever", "Vollmilch", "milk"),
+        ("Da komm ich her!", "Karotten", "carrots"),
+        ("SPAR", "Vollmilch", "milk"),
+        ("S-Budget", "Pfeffer schwarz gemahlen", "black_pepper"),
+        ("SPAR Natur*pur", "Bio-Kümmel", "caraway"),
+        ("SPAR Premium", "Zimt gemahlen", "cinnamon"),
+        ("S-Budget", "Erdbeeren", "strawberries"),
+        # "High Protein" names the product, not a SPAR label: the flavour is no food.
+        ("SPAR", "High Protein Drink Kokos", "protein_drink"),
+        ("SPAR", "High Protein Dessert Karamell", "protein_pudding"),
+    ],
+)
+def test_austrian_store_labels_use_the_product_name(brand: str, product: str, food: str) -> None:
+    title = f"{brand} {product}"
+    prediction = barcode_prediction(title, product, brand)
+    assert prediction.kind == "store_brand"
+    assert prediction.match == ProductMatch(built_in_food_id(food))
+    assert receipt_match(title) == ProductMatch(built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # A maker's lines, and a sub-brand that names the rest.
+        ("Ferrero Mon Cheri ZQX", "chocolate"),
+        ("Ferrero Kinder Riegel ZQX", "chocolate"),
+        ("Ferrero Kinder Bueno Ice Cream ZQX", "ice_cream"),
+        ("Ferrero Nutella ZQX Croissant", "croissants"),
+        ("Ferrero Duplo ZQX", "chocolate_bar"),
+        ("Danone Fruchtzwerge ZQX", "quark"),
+        ("Kinder Pingui ZQX", "milk_snack"),
+        ("Storck Merci ZQX", "chocolate"),
+        ("Storck Nimm 2 ZQX", "hard_candy"),
+        ("Manner ZQX Schnitten", "waffles"),
+        ("Manner ZQX Mozartkugeln", "chocolate"),
+        ("Manner ZQX Biskotten", "biscuits"),
+        ("Küfferle ZQX", "chocolate"),
+        ("Iglo Goldschatz ZQX", "fish_bake"),
+        ("Rio Mare ZQX Insalatissime", "tuna_can"),
+        ("Saint Agur ZQX", "blue_cheese"),
+        # A spice house also packs what shares the spice rack, and its spice for potatoes is a
+        # blend.
+        ("Kotányi ZQX Vanillezucker", "vanilla_sugar"),
+        ("Kotányi ZQX Steinpilze getrocknet", "mushrooms"),
+        ("Kotányi ZQX Paprika edelsüß", "paprika_powder"),
+        ("Kotányi ZQX für Kartoffeln", "seasoning_mix"),
+        # HOFER's house brands, and a maker's single-food line.
+        ("Sonnhof Puten-Toast ZQX", "ham"),
+        ("Backbox ZQX Stangerl", "rolls"),
+        ("Roi de Trefle Zarte Scheiben ZQX", "cheese_sliced"),
+        ("Casali ZQX", "chocolate"),
+        ("Cheetos ZQX", "crisps"),
+        ("Danone Actimel ZQX", "yogurt"),
+        ("Danone Activia ZQX Kefir", "kefir"),
+        ("Danone XXL Actimel ZQX", "yogurt"),
+        ("Ölz ZQX Sandwich", "toast"),
+        # A sweets maker's liqueur is a liqueur, its rum sweets stay sweets.
+        ("Manner ZQX Zitrone Likör", "liqueur"),
+        ("Casali ZQX Schoko-Bananen Cremelikör", "liqueur"),
+        ("Manner ZQX Rum Schnitten", "waffles"),
+        ("Dreh&Trink ZQX Bubble Gum", "fruit_drink"),
+        ("Ölz Milch Brötle ZQX", "rolls"),
+        # A preserver's jams, honey, pickles and compotes, and a pasta maker's shapes.
+        ("Staud's ZQX Marille", "jam"),
+        ("Staud's ZQX Blütenhonig", "honey"),
+        ("Staud's ZQX Röster", "compote"),
+        ("Staud's ZQX Champignons", "canned_mushrooms"),
+        ("Stangl ZQX Fadennudeln", "pasta"),
+        # A frozen-food maker's berries, herbs and vegetable mixes are frozen.
+        ("Iglo ZQX Himbeeren", "frozen_berries"),
+        ("Iglo ZQX Petersilie", "frozen_herbs"),
+        ("Iglo ZQX Röstgemüse", "frozen_vegetables"),
+        ("Iglo ZQX Scholle paniert", "fish_bake"),
+        ("Iglo ZQX Nuggets vegan", "veggie_schnitzel"),
+        ("Iglo Ideenküche ZQX Kürbis Quinoa", "frozen_vegetables"),
+        # A butcher's range keeps its plant versions.
+        ("Berger ZQX Pflanzlicher Schinken", "veggie_slices"),
+        ("Berger ZQX Pflanzliche Rostbratwürstel", "veggie_sausage"),
+        ("Berger ZQX Schinken", "ham"),
+        ("Tirol Milch ZQX Kaiser Max", "semi_hard_cheese"),
+        ("Tirol Milch ZQX Vollmilch", "milk"),
+        # A spice house's baking words, its dried herbs on the spice shelf.
+        ("Kotányi ZQX Zuckerstreusel Schokolade", "sprinkles"),
+        ("Kotányi ZQX Zitronenschalen geschnitten", "citrus_zest"),
+        ("Kotányi ZQX Basilikum gerebelt", "dried_basil"),
+        # A line named after its brand still names a food of its kind, but no bare bar.
+        ("Ferrero Duplo ZQX Weihnachtsmann", "chocolate"),
+        ("Ferrero Duplo ZQX Riegel", "chocolate_bar"),
+        # A dish line beats the foods in it.
+        ("Iglo Genießer-Pfanne ZQX Gnocchi mit Blattspinat", "ready_meal"),
+        ("Iglo Gemüse à la Crème ZQX Erbsen & Karotten", "buttered_vegetables"),
+        ("Iglo ZQX Erbsen", "frozen_peas"),
+        ("Iglo Goldschatz ZQX Spinat", "fish_bake"),
+        ("Iglo Filegro ZQX Müllerin", "fish_bake"),
+        ("Iglo Filegro ZQX Classic", "fish_fillet"),
+        ("Iglo ZQX Spinat", "frozen_spinach"),
+        ("Rio Mare ZQX Pesto", "pesto"),
+        ("Rio Mare ZQX Thunfisch", "tuna_can"),
+        ("Staud's ZQX Chutney Apfel Knoblauch", "sauce"),
+        ("Staud's ZQX Knoblauch", "pickles"),
+        ("Vegavita ZQX Frankfurter", "veggie_sausage"),
+        ("Vegavita ZQX Nuggets", "veggie_schnitzel"),
+        ("Vegavita ZQX Tofu", "tofu"),
+        ("Kelly's ZQX Jumpys Sour Cream", "crisps"),
+        ("Kelly's ZQX Erdnüsse gesalzen", "peanuts"),
+        ("Kelly's ZQX Popcorn", "popcorn"),
+        ("Bahlsen ZQX Messino Vollmilch", "biscuits"),
+        ("Bahlsen ZQX Contessa", "cake"),
+        ("Oreo ZQX Sandwich", "ice_cream"),
+        ("Oreo ZQX Milk-Snack", "milk_snack"),
+        ("Zotter ZQX Mitzi Blue", "chocolate"),
+        ("Zotter ZQX Trinkschokolade", "cocoa"),
+        ("Heindl ZQX Gelee Minis", "gummy_bears"),
+        ("Heindl ZQX Sissi Taler", "chocolate"),
+        ("Hofbauer ZQX Krampuspackung", "chocolate"),
+        ("Hofbauer-Schmidt ZQX Grüner Veltliner", "white_wine"),
+        ("Loidl ZQX Salami-Pralinen", "salami"),
+        ("Loidl ZQX Schinken", "ham"),
+        ("Loidl ZQX Verhackert", "lard"),
+        ("Kärntnermilch ZQX Drautaler", "semi_hard_cheese"),
+        ("Kärntnermilch ZQX Vollmilch", "milk"),
+        ("Kärntnermilch ZQX Kakao", "cocoa"),
+        ("Kärntnermilch ZQX Milkfit Vanille", "protein_drink"),
+        ("Gmundner Milch ZQX", "milk"),
+        ("Kärntnermilch", "milk"),
+        ("Käserebellen", None),
+        ("Gmundner Milch ZQX Kochrahm", "cream"),
+        ("NÖM ZQX fru fru Waldbeere", "yogurt"),
+        ("NÖM ZQX Schlagobers", "cream"),
+        ("Schärdinger ZQX Jogurella Kaffee Dessert", "yogurt"),
+        ("Schärdinger ZQX Butter", "butter"),
+        ("Schärdinger ZQX Grieskirchner", "semi_hard_cheese"),
+        ("Schärdinger ZQX Kaisertaler", "camembert"),
+        ("Mirabell ZQX Mozarttaler", "chocolate"),
+        ("Hot Chip ZQX Stripz Wasabi", "crisps"),
+        ("Seeberger ZQX Delikatess Feigen", "dried_figs"),
+        ("Seeberger ZQX Mango getrocknet", "dried_mango"),
+        ("Seeberger ZQX Walnusskerne", "walnuts"),
+        ("Stripz ZQX Wasabi", "crisps"),
+        ("Zweifel ZQX Vaya Snack Bean Salt", "crisps"),
+        ("Zweifel ZQX Corn Taquitos Sweet Chili", "tortilla_chips"),
+        ("Knorr ZQX Pasta Snack Bolognese", "instant_noodles"),
+        ("Golden Seafood ZQX Frutti di Mare", "shrimp"),
+        ("Wiesbauer ZQX Bergsteiger Snack", "salami"),
+        ("Wiesbauer ZQX Beskada", "salami"),
+        ("Wiesbauer ZQX Extrawurst", "lyoner"),
+        ("Sonnhof ZQX Rinder-Pfeffersteaks", "beef"),
+        ("Zott ZQX Sahnejog. Himbeer 140g", "yogurt"),
+        ("Zott ZQX Topfen", "quark"),
+        ("Dr. Oetker Bistro ZQX Baguette Hawaii", "frozen_pizza"),
+        ("Anthon Berg ZQX Marzipan Zartbitter", "chocolate"),
+        ("Mautner Markhof ZQX Kren scharf", "horseradish"),
+        ("Mautner Markhof ZQX Estragon Senf", "mustard"),
+        ("Mautner Markhof ZQX Hüttensenf mit Kren", "mustard"),
+        ("Mautner Markhof ZQX Barbecue Sauce Honig & Senf", "bbq_sauce"),
+        ("Moser Roth ZQX Edel-Vollmilch", "chocolate"),
+        ("Dr. Oetker ZQX Baguette", "baguette"),
+        ("Käserebellen ZQX Nussrebell", "semi_hard_cheese"),
+        ("Käserebellen ZQX Heublumen Rebell", "semi_hard_cheese"),
+        ("Käserebellen ZQX Camembert", "camembert"),
+        ("Käserebellen ZQX Bergkäse", "emmental"),
+        ("Knorr ZQX Feinschmecker Pfeffersauce", "sauce_mix"),
+        ("Knorr ZQX Gulasch Saft Würfel", "sauce_mix"),
+        ("Knorr ZQX Asia Snackbecher Ente", "instant_noodles"),
+        ("Maggi ZQX Genießer Sauce Käse", "sauce_mix"),
+        ("Inzersdorfer ZQX Rindsgulasch", "ready_meal"),
+        ("Inzersdorfer ZQX Linsen mit Speck", "ready_meal"),
+        ("Inzersdorfer ZQX Leberaufstrich", "veggie_spread"),
+        ("Inzersdorfer ZQX Sugo Bolognese", "pasta_sauce"),
+        # A grain alone is the product, beside another food its flavour.
+        ("Fini ZQX Weizengrieß", "semolina"),
+        ("Fini ZQX Bandnudeln Dinkelgrieß", "pasta"),
+        # A plant-protein maker's product word names its own plant food.
+        ("planted ZQX Bratwurst", "veggie_sausage"),
+        ("planted ZQX Hack", "veggie_mince"),
+        ("planted ZQX Steak", "veggie_schnitzel"),
+        ("planted ZQX Kebab", "veggie_pieces"),
+        ("Iglo ZQX Nuggets", "chicken_nuggets"),
+        # Pasta makers' shapes are no croissants, and a spice house's curcuma is turmeric.
+        ("Recheis ZQX Hörnchen", "pasta"),
+        ("Recheis ZQX Spaghettini", "spaghetti"),
+        ("Recheis ZQX Nockerlgrieß", "semolina"),
+        ("Barilla ZQX Orecchiette", "pasta"),
+        ("Barilla Mulino Bianco ZQX", "biscuits"),
+        ("Kotányi ZQX Curcuma gemahlen", "turmeric"),
+        ("Kotányi ZQX Kräutermischung Kräuter der Provence", "herbes_de_provence"),
+        ("Kotányi ZQX Zwiebelgranulat", "onion_powder"),
+    ],
+)
+def test_austrian_brand_lines(name: str, expected: str | None) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert match.preferred == (built_in_food_id(expected) if expected else None)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        # Makers whose lines name their food, and a neighbour of each that must not change.
+        ("Wiener Zucker ZQX Staubzucker", "powdered_sugar"),
+        ("Wiener Zucker ZQX Würfel", "sugar"),
+        ("Driscoll's ZQX Brombeeren", "blackberries"),
+        ("Ehrmann ZQX VanilleTraum Kirsche", "pudding"),
+        ("Ehrmann High Protein ZQX Mousse", "protein_pudding"),
+        ("Danone Obstgarten ZQX Kirsche", "quark"),
+        ("Argeta ZQX Huhn", "veggie_spread"),
+        ("Dr. Oetker Die Ofenfrische ZQX Salami", "frozen_pizza"),
+        ("Dr. Oetker Tradizionale ZQX Mozzarella", "frozen_pizza"),
+        ("Schärdinger ZQX Streichgenuss Rapsöl", "butter"),
+        ("Schärdinger ZQX Baronesse", "semi_hard_cheese"),
+        ("Knusperli ZQX Schoko", "muesli"),
+        ("Knusperli ZQX Porridge Apfel", "oats"),
+        ("Lambertz ZQX Lebkuchenmischung", "cake"),
+        ("Lambertz ZQX Spekulatius", "biscuits"),
+        ("Efko ZQX Party Mix", "pickles"),
+        ("Efko ZQX Diavolos", "chili"),
+        ("Efko ZQX Knoblauch", "garlic"),
+        ("Fireland ZQX Rub Chicken", "seasoning_mix"),
+        ("Levoni ZQX Salsiccia", "salami"),
+        ("Parmalat ZQX Chef Panna", "cream"),
+        ("Maresi ZQX Original", "cream"),
+        ("Maresi ZQX Kaffeemilch", "milk"),
+        ("QimiQ ZQX Classic", "cream"),
+        ("QimiQ ZQX Whip Sahne-Dessert", "pudding"),
+        ("Imperial ZQX das Original", "cake"),
+        ("Olasagasti ZQX Thunfischfilet", "tuna_can"),
+        ("Nestlé ZQX Pirulo Mango", "ice_cream"),
+        ("Ledo ZQX Quattro", "ice_cream"),
+        ("Vegavita ZQX Scheiben", "plant_cheese"),
+        ("die Ohne ZQX Scheiben", "plant_cheese"),
+        ("Schär ZQX Meisterbäckers Mehrkorn", "bread"),
+        ("Frivissa ZQX Reines Pflanzenfett", "coconut_oil"),
+        ("Frivissa ZQX Frittieröl", "frying_oil"),
+        ("Walserstolz ZQX Joghurt", "yogurt"),
+        ("Wiberg ZQX Steak", "seasoning_mix"),
+        ("Wiberg ZQX Pfeffer schwarz", "black_pepper"),
+        ("Uitz Mühle ZQX Weizenmehl", "flour"),
+        ("Holzmann ZQX Spaghetti", "spaghetti"),
+        ("Betz ZQX Linzer Kipferl", "biscuits"),
+        ("Betz ZQX Krapfen", "krapfen"),
+        ("Lattella ZQX Mango", "milk_drink"),
+        ("Kletzerl ZQX Feurig", "salami"),
+        ("Simon Tötschinger ZQX Akazie", "honey"),
+        ("Reyhani ZQX Basmati", "rice"),
+        ("Pep Up Life ZQX Sprossenbeutel", "sprouts"),
+        ("Meica ZQX Mini Wini", "sausages"),
+        ("Kameel ZQX Gemüsesalat", "deli_salad"),
+        ("Heinz ZQX Baked Beanz", "baked_beans"),
+        ("Heinz ZQX Tomato Ketchup", "ketchup"),
+        ("Unsere Heimat ZQX Blütenhonig", "honey"),
+        ("Unsere Heimat ZQX Erdäpfel", "potatoes"),
+        ("Harry ZQX Sonnenkern", "bread"),
+        ("Harry ZQX Sandwich", "toast"),
+        ("Oet.Bistro Bag.ZQX 250g", "frozen_pizza"),
+        ("Efko ZQX Obstmus Apfel", "compote"),
+        ("Exquisa ZQX Cheesecake Lemon", "cake"),
+        ("Coppenrath & Wiese ZQX Cheesecake", "cake"),
+        ("Heinrich Kühlmann ZQX Kartoffelsalat", "potato_salad"),
+        ("Heinrich Kühlmann ZQX Antipastispieße", "mixed_antipasti"),
+        ("Wojnar ZQX Ei Tramezzini", "veggie_spread"),
+        ("Wojnar x Wiesbauer ZQX Feines Ei", "sandwich"),
+        ("Manja Niemetz ZQX Manja", "chocolate_bar"),
+        ("Niemetz ZQX Gugelhupf", "cake"),
+        ("Alpro ZQX Soja Vanille Drink", "soy_milk"),
+        ("Alpro ZQX This is Tasty", "oat_milk"),
+        ("Alpro ZQX Barista Drink Karamell", "plant_drink"),
+        ("Alpro ZQX Soja Mango", "plant_yogurt"),
+        ("planted ZQX pulled BBQ", "veggie_pieces"),
+        ("planted ZQX Grillspieß", "veggie_skewers"),
+        ("Mandl's Ziegenhof ZQX Chili", "goat_cheese"),
+        ("Mandl's Ziegenhof ZQX Zwiebelmarmelade", "jam"),
+        ("GM Pesendorfer ZQX Kerne Walnuss", "walnuts"),
+        ("GM Pesendorfer ZQX Kichererbsen Salz", "chickpeas"),
+        ("Danone Dany+Sahne ZQX Schoko", "pudding"),
+        ("Felix ZQX Kleine Feine Gurken", "pickles"),
+        ("Felix ZQX Tomatenketchup", "ketchup"),
+        ("Retzer ZQX Weinviertler Jausenzwiebel", "pickles"),
+        ("Retzer ZQX Sauerkraut", "sauerkraut"),
+        ("Radatz ZQX Franzfurter", "sausages"),
+        ("Beba ZQX Expert HA Pre", "infant_formula"),
+        ("Knorr ZQX Rindessa", "stock_cubes"),
+        ("Maggi ZQX Würze", "seasoning_mix"),
+        # A brewery's beer named a juice stays a beer.
+        ("Brewdog ZQX Juice Grapefruit", "beer"),
+        ("Schärdinger ZQX Protein Käse-Kugel", "semi_hard_cheese"),
+    ],
+)
+def test_austrian_makers_from_the_blanks(name: str, expected: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert match.preferred == built_in_food_id(expected)
+
+
+@pytest.mark.parametrize(
+    ("name", "category"),
+    [
+        # A cheese dairy's, a cheese seller's and a baby maker's title without a food word
+        # suggests its shelf.
+        ("Walserstolz ZQX", "cheese"),
+        ("Ellersdorfer ZQX mager", "cheese"),
+        ("Freche Freunde ZQX Bällchen", "baby_food"),
+        ("Prima Donna ZQX maturo", "cheese"),
+        ("Le Montagnard ZQX", "cheese"),
+    ],
+)
+def test_a_makers_title_without_a_food_suggests_its_shelf(name: str, category: str) -> None:
+    match = receipt_match(name, "spar")
+    assert match is not None
+    assert (match.preferred, match.suggested_category) == (None, category)

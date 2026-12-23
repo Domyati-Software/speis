@@ -779,7 +779,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             className={`grid transition-[grid-template-rows] duration-200 ease-out lg:hidden ${searching ? "grid-rows-[0fr]" : "grid-rows-[1fr]"}`}
             inert={searching}
           >
-            <div className="min-h-0 overflow-hidden">
+            <div className="min-h-0 overflow-clip">
               <ReceiptDock
                 receiptInput={receiptInput}
                 householdId={householdId}

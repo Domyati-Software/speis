@@ -19,11 +19,6 @@ from tests.stock_helpers import MILK, Home, command, join, receipt_pdf
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home) -> None:
     capture_id = str(uuid4())
     parked = await anna.client.post(
@@ -229,13 +224,14 @@ def take(receipt_id: str) -> dict[str, Any]:
 
 
 async def test_a_saved_read_waits_and_the_same_file_again_finds_it(anna: Home) -> None:
+    unsaved = (await anna.read_receipt(MILK_AND_CREAM)).json()
     read = await read_and_save(anna)
 
+    assert read == {**unsaved, "waiting_id": read["waiting_id"]}
     assert [item["text"] for item in read["items"]] == ["H-MILCH MINUS L", "SCHLAGSAHNE"]
     assert await waiting_ids(anna) == [read["waiting_id"]]
     again = await read_and_save(anna)
-    assert again["waiting_id"] == read["waiting_id"]
-    assert again["items"] == read["items"]
+    assert again == read
     assert await waiting_ids(anna) == [read["waiting_id"]]
 
 
@@ -245,16 +241,6 @@ async def test_a_read_without_save_waits_nowhere_as_older_clients_expect(anna: H
     assert response.status_code == 200
     assert response.json()["waiting_id"] is None
     assert await waiting_ids(anna) == []
-
-
-async def test_a_saved_read_answers_like_an_unsaved_one(anna: Home) -> None:
-    unsaved = (await anna.read_receipt(MILK_AND_CREAM)).json()
-
-    fresh = await read_and_save(anna)
-    repeated = await read_and_save(anna)
-
-    assert fresh == repeated
-    assert fresh == {**unsaved, "waiting_id": fresh["waiting_id"]}
 
 
 async def test_a_photo_without_lines_is_not_saved(

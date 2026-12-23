@@ -12,6 +12,12 @@ INDEX = "<!doctype html><title>Speis</title>"
 
 
 @pytest.fixture
+def clean_database(migrated_database: str) -> str:
+    """No reset here: static files read no data."""
+    return migrated_database
+
+
+@pytest.fixture
 async def site(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[AsyncTestClient]:

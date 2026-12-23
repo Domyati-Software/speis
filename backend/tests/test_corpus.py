@@ -90,27 +90,6 @@ def test_the_extended_marker_selects_the_extended_set_alone(tmp_path: Path) -> N
     ]
 
 
-def test_extended_text_receipt_runs_under_extended_marker(tmp_path: Path) -> None:
-    receipt(
-        tmp_path / "kaufland-abcdef012345",
-        rows=[{"text": "SALAMI", "name": "SALAMI", "units": 1}],
-        labels={"SALAMI": "salami"},
-        text="Kaufland\nPreis EUR\nSALAMI 1,99 B\nSumme 1,99\n",
-        manifest=True,
-    )
-    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
-    ran = subprocess.run(
-        [*command, "-m", "extended", "tests/test_corpus.py"],
-        cwd=Path(__file__).parents[1],
-        env=os.environ | {"SPEIS_EXTENDED_CORPUS": str(tmp_path)},
-        capture_output=True,
-        text=True,
-    )
-
-    assert ran.returncode == 0, ran.stdout + ran.stderr
-    assert "1 passed" in ran.stdout
-
-
 def test_a_bad_extended_set_stops_only_the_corpus_suites(tmp_path: Path) -> None:
     command = [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"]
     collected = subprocess.run(
@@ -186,6 +165,13 @@ def test_the_text_of_a_receipt_reads_as_expected(receipt: Path) -> None:
     assert msgspec.to_builtins({"rows": _rows(parsed.lines), "missing": parsed.missing}) == (
         expected(receipt)
     )
+
+
+def test_a_text_receipt_of_the_extended_set_reads_as_expected(tmp_path: Path) -> None:
+    text = "Kaufland\nPreis EUR\nSALAMI 1,99 B\nSumme 1,99\n"
+    approved = receipt(tmp_path / "kaufland-abcdef012345", text=text, manifest=True)
+
+    test_the_text_of_a_receipt_reads_as_expected(approved)
 
 
 def test_ebon_corpus_receipts_extract_positive_unit_prices() -> None:

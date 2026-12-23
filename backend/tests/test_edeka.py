@@ -8,7 +8,6 @@ from speis.receipts.edeka import parse_edeka, parse_edeka_kassenbon, parse_edeka
 from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
 from speis.receipts.photo import PhotoLine, Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
-from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command, text_pdf
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
@@ -387,11 +386,6 @@ def test_a_kassenbon_subtotal_above_the_amounts_read_names_what_is_missing() -> 
 def test_text_without_edeka_kassenbon_and_subtotal_is_no_kassenbon(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_edeka_kassenbon(text)
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 async def test_more_images_than_a_receipt_has_screenshots(anna: Home) -> None:
