@@ -123,13 +123,22 @@ async def lock_own_households(
 
 
 async def lock_chosen_households(
-    db: AsyncSession, household_ids: Sequence[UUID], user_id: UUID
+    db: AsyncSession,
+    household_ids: Sequence[UUID],
+    user_id: UUID,
+    *,
+    dropped_from: UUID | None = None,
 ) -> list[UUID]:
-    """Like `lock_own_households`, but answers 404 unless every one is the member's."""
-    own = await lock_own_households(db, household_ids, user_id)
-    if len(own) != len(set(household_ids)):
+    """Like `lock_own_households`, but answers 404 unless every one is the member's. Also locks
+    the households that the connection `dropped_from` reaches now and may lose."""
+    linked = await db.scalars(
+        select(McpTokenHousehold.household_id).where(McpTokenHousehold.token_id == dropped_from)
+    )
+    own = await lock_own_households(db, [*household_ids, *linked], user_id)
+    chosen = [household_id for household_id in own if household_id in household_ids]
+    if len(chosen) != len(set(household_ids)):
         raise NotFoundException("household_not_found")
-    return own
+    return chosen
 
 
 async def check_free_slots(
@@ -329,7 +338,9 @@ class McpTokensController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> None:
         """Replaces the households the connection reaches. Only its own member can."""
-        chosen = await lock_chosen_households(db_session, data.household_ids, request.user.id)
+        chosen = await lock_chosen_households(
+            db_session, data.household_ids, request.user.id, dropped_from=token_id
+        )
         row = await _lock_own_connection(db_session, household_id, token_id, request.user.id)
         await _connect(db_session, row, chosen)
 

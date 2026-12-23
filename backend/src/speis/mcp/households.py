@@ -107,6 +107,10 @@ async def enter_household(
     the household and the connection until commit, so a removal comes before or after it."""
     if write:
         await db.execute(select(Household.id).where(Household.id == household.id).with_for_update())
+        await db.execute(
+            select(McpToken.id).where(McpToken.id == principal.token_id).with_for_update(read=True)
+        )
+    # A query of its own: one that waited for a lock would still see what was deleted meanwhile.
     reaches = (
         select(McpToken.id)
         .join(McpTokenHousehold, McpTokenHousehold.token_id == McpToken.id)
@@ -121,8 +125,6 @@ async def enter_household(
             McpTokenHousehold.household_id == household.id,
         )
     )
-    if write:
-        reaches = reaches.with_for_update(read=True, of=McpToken)
     if await db.scalar(reaches) is None:
         raise HouseholdChoiceError(
             "household_not_connected",

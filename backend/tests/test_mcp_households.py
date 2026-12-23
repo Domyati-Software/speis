@@ -673,9 +673,19 @@ LEAVE = "delete from memberships where household_id = :household and user_id = :
             "delete from mcp_token_households"
             " where token_id = :token and household_id = :household",
         ),
+        (
+            "select 1 from mcp_tokens where id = :token for update",
+            "delete from mcp_token_households"
+            " where token_id = :token and household_id = :household",
+        ),
         ("update mcp_tokens set revoked_at = now() where id = :token",),
     ],
-    ids=["left the household", "household removed", "disconnected everywhere"],
+    ids=[
+        "left the household",
+        "household removed",
+        "connection changed",
+        "disconnected everywhere",
+    ],
 )
 @pytest.mark.parametrize("tool", ["create_location", "add_to_inventory"])
 async def test_a_write_that_a_removal_overtakes_changes_nothing(
@@ -755,6 +765,27 @@ async def test_changing_households_does_not_revive_a_connection_that_just_ended(
     )
     assert answer.status_code == 404
     assert await ping(client, created["token"]) == 401
+
+
+async def test_leaving_overtakes_a_change_that_drops_the_same_household(
+    make_user: MakeUser, client: AsyncTestClient, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    mara, ben = await make_user("Mara"), await make_user("Ben")
+    city = await named_home(mara, "City flat")
+    lake = await another_home(mara, "Lake house")
+    bens = await named_home(ben, "Ben's place")
+    created = await connect(city, await join(bens, mara))
+    path = f"/api/households/{city.id}/mcp-tokens/{created['id']}/households"
+    answer = await overtaken(
+        sessions,
+        lambda: mara.put(path, json={"household_ids": [city.id, lake.id]}),
+        HOLD_HOUSEHOLD,
+        LEAVE,
+        household=UUID(bens.id),
+        user=UUID(created["created_by"]),
+    )
+    assert answer.status_code == 204
+    assert await reached(client, created["token"]) == ["City flat", "Lake house"]
 
 
 async def test_leaving_overtakes_the_exchange_of_a_code(
