@@ -708,8 +708,7 @@ export function toReceipt(
       const offered = {
         kind: match.type,
         foodId: offeredFoodId(match),
-        variant:
-          match.type === "known" || match.type === "suggested" ? match.variant || null : null,
+        variant: match.type === "known" ? match.variant || null : null,
         units,
       };
       const row = { text, name, units, offered, unitPriceCents: unit_price_cents ?? null };

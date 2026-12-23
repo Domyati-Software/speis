@@ -147,7 +147,7 @@ export function receiptReview(
       return { ...row, line: { kind: "not_food" } };
     }
     if (match.kind === "known" && text !== null) {
-      linked.set(text, { foodId: match.food.id, variant: match.variant });
+      linked.set(text, { foodId: match.food.id, variant: match.variant || null });
     }
     const printed = printedProduct({ text, name });
     const draft = draftFor(match.food, context, {

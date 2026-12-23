@@ -194,6 +194,17 @@ def _row(till: str, key: str, model: str, identified: Identified) -> dict[str, o
             return row
 
 
+def _asked_keys(names: Iterable[str]) -> dict[str, str]:
+    return {name: normalized_food_name(name) for name in names if len(name) <= MAX_ASKED_NAME}
+
+
+async def stored_answers(db: AsyncSession, store: str, names: Iterable[str]) -> dict[str, Answer]:
+    """What is already known about these printed names, by name. Asks nothing."""
+    keys = _asked_keys(names)
+    stored = await _stored(db, till_of(store), keys.values()) if keys else {}
+    return {name: stored[key] for name, key in keys.items() if key in stored}
+
+
 async def identify_lines(
     db: AsyncSession,
     identifier: Identifier,
@@ -209,7 +220,7 @@ async def identify_lines(
     before it asks and after each model's answers, so no transaction or lock is held meanwhile and
     what the caller wrote is safe. That expires the loaded rows."""
     till = till_of(store)
-    keys = {name: normalized_food_name(name) for name in names if len(name) <= MAX_ASKED_NAME}
+    keys = _asked_keys(names)
     stored = await _stored(db, till, keys.values()) if keys else {}
     remembered = len(stored)
     # One printed name for each key still open.

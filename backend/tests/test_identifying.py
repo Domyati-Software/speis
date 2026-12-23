@@ -411,6 +411,32 @@ async def test_a_food_we_are_sure_of_gets_only_its_variety_from_a_model(
     assert [item.match for [item] in reads] == [structs.replace(own.match, variant=variant)] * 2
 
 
+async def test_our_rules_for_the_translated_name_exclude_foods_too(db: AsyncSession) -> None:
+    line = ReceiptLine(NOTHING, NOTHING, 1, search_name="VEMONDO CHICK. BREAST")
+    model = FakeModel({NOTHING: "chicken_breast"})
+
+    receipt = await match_receipt(
+        db, NOBODY, ParsedReceipt([line]), "lidl", Identifier({"model": model})
+    )
+
+    [item] = receipt.items
+    chicken = built_in_food_id("chicken_breast")
+    assert not (isinstance(item.match, Suggested) and chicken in item.match.food_ids)
+
+
+async def test_a_line_linked_without_a_variety_stays_without_one(make_user: MakeUser) -> None:
+    identifier = Identifier({"model": FakeModel({GRAPES: "grapes|"})})
+    home = await Home.of(await make_user("Anna", identifier=identifier))
+    pdf = receipt_pdf(f"{GRAPES}  1,19 B")
+    [item] = (await home.read_receipt(pdf)).json()["items"]
+    [grapes, *_] = item["match"]["food_ids"]
+
+    await home.send(command("link_receipt_text", text=item["text"], food_id=grapes))
+
+    [again] = (await home.read_receipt(pdf)).json()["items"]
+    assert again["match"] == {"type": "known", "food_id": grapes, "variant": ""}
+
+
 async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
     line = "ZAUBERWURZ ROT"
     model = FakeModel({line: "new|vegetables|Zauberwurz|Rot"})
@@ -435,6 +461,14 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("TRAUBEN 500G KERNLOS", "grapes", "Kernlos 500 g", "size"),
         ("BUTTER", "butter", "Butter", "repeats"),
         ("KAESE", "gouda", "K" + "a" * 60, "longer"),
+        ("BIO WEIZENMEHL 405", "flour", "Bio glutenfrei", "does not say"),
+        ("WEIZENMEHL 500G", "flour", "Glutenfrei", "does not say"),
+        ("WEIZENMEHL 550", "flour", "405", "not the one"),
+        ("H-MILCH 1.5%", "uht_milk", "1,5 %", None),
+        ("JOGHURT ERDBEERE", "yogurt", "Kirsche", "not the one"),
+        ("YOPRO BLAUBEERE", "protein_yogurt", "Heidelbeere", None),
+        ("RITTER SP.HALBBITTER", "chocolate", "Zartbitter", None),
+        ("TRAUB.DUN.KERNL.", "grapes", "Dunkel\0 kernlos", "control"),
     ],
 )
 def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:

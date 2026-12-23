@@ -2363,7 +2363,10 @@ def _food_named(
     # Fresh fruit beside a chocolate word, which tills clip, is its flavour: "ZQX SCHOK TRAUB VOLL".
     if (
         hits
-        and any(word.startswith("schok") for word in core)
+        and any(
+            word.startswith("schok") and (i == 0 or core[i - 1] != "ohne")
+            for i, word in enumerate(core)
+        )
         and all(food_cats[food] == "fruit" for food in hits)
     ):
         return acceptable(_CHOCOLATE)

@@ -37,7 +37,13 @@ from speis.households.service import lock_member_household
 from speis.receipts import collect
 from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
 from speis.receipts.identify import NewFoodAnswer, NotCovered
-from speis.receipts.identifying import Answer, FoodAnswer, Identifier, identify_lines
+from speis.receipts.identifying import (
+    Answer,
+    FoodAnswer,
+    Identifier,
+    identify_lines,
+    stored_answers,
+)
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
     AmountMissing,
@@ -743,6 +749,13 @@ async def match_receipt(
         matches[text] = guess.match
         guesses[text] = guess
     if identifier is not None:
+        # A link keeps no variety when the member left it empty, so say it was meant that way.
+        bare = [text for text, (food_id, variant) in aliases.items() if food_id and not variant]
+        stored = await stored_answers(db, store, [by_text[text].name for text in bare])
+        for text in bare:
+            answer = stored.get(by_text[text].name)
+            if isinstance(answer, FoodAnswer) and answer.food_id == aliases[text][0]:
+                matches[text] = Known(answer.food_id, answer.variant)
         answers = await identify_lines(
             db,
             identifier,
@@ -759,7 +772,10 @@ async def match_receipt(
         for text, own in guesses.items():
             name = by_text[text].name
             if (answer := answers.get(name)) is not None:
-                matches[text] = _identified_match(answer, own, ruled_out(name, store))
+                excluded = ruled_out(name, store)
+                if isinstance(search_name := by_text[text].search_name, str):
+                    excluded |= ruled_out(search_name, store)
+                matches[text] = _identified_match(answer, own, excluded)
     return Receipt(
         items=[
             ReceiptItem(

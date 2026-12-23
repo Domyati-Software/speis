@@ -30,6 +30,30 @@ def stands_for(printed: str, word: str) -> bool:
     return cut or printed in word or (len(word) > 2 and word in printed)
 
 
+def _explains(token: str, first: str, second: str) -> bool:
+    """Whether a token is short for two words at once, as `GAT` is for `Guten Appetit`. One that
+    already stands for either word says nothing about the other."""
+    return stands_for(token, first + second) and not (
+        stands_for(token, first) or stands_for(token, second)
+    )
+
+
+def _figures(text: str) -> set[str]:
+    return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ".")))
+
+
+def _contradicts(printed: str, tokens: Sequence[str], usual: Sequence[str], variety: str) -> bool:
+    """Whether the line rules out this `usual` variety. It need not spell it: `HALBBITTER` is
+    `Zartbitter`. But it may not name another one, and a figure must be on the line."""
+    if figures := _figures(variety):
+        return not figures <= _figures(printed)
+
+    def named(kind: str) -> bool:
+        return any(len(token) > 2 and stands_for(token, letters(kind)) for token in tokens)
+
+    return not named(variety) and any(named(kind) for kind in usual)
+
+
 def variety_faults(
     printed: str, store: str, food_name: str, usual: Sequence[str], variety: str
 ) -> list[str]:
@@ -46,15 +70,22 @@ def variety_faults(
         faults.append("names a size")
     if variety and fold(variety) == fold(food_name):
         faults.append("only repeats the food")
+    if not variety.isprintable():
+        faults.append("has a control character")
+    # A size's unit is no word: the `G` of `500G` does not stand for `Glutenfrei`.
+    tokens = [letters(token) for token in words(_SIZE.sub(" ", printed))]
     if variety in usual:
+        if _contradicts(printed, tokens, usual, variety):
+            faults.append("is not the one the line names")
         return faults
-    tokens = [letters(token) for token in words(printed)]
     parts = [letters(part) for part in variety.split()]
-    # `GAT` is one token for the two words `Guten Appetit`.
-    pairs = [first + second for first, second in pairwise(parts)]
+    pairs = list(pairwise(parts))
     for index, part in enumerate(parts):
-        near = [part, *pairs[max(index - 1, 0) : index + 1]]
         known = not part or part in _LITTLE_WORDS or part == letters(store)
-        if not known and not any(stands_for(token, word) for token in tokens for word in near):
+        near = pairs[max(index - 1, 0) : index + 1]
+        if not known and not any(
+            stands_for(token, part) or any(_explains(token, *pair) for pair in near)
+            for token in tokens
+        ):
             faults.append(f"adds {variety.split()[index]!r}, which the line does not say")
     return faults

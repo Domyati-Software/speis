@@ -119,6 +119,12 @@ describe("receipt review list", () => {
     expect(written(null).rows[0]?.line).toMatchObject({ draft: { variant: "SAHNE" } });
   });
 
+  it("links a line kept without a variety only once", () => {
+    const again = review([{ ...creamLine, match: { kind: "known", food: cream, variant: "" } }]);
+
+    expect(added(again)).toEqual(["add cream×1 fridge"]);
+  });
+
   it("checks every line with a food and leaves the others out", () => {
     const state = review([milkLine, creamLine, waterLine, bagLine]);
 
