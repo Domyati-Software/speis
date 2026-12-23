@@ -155,16 +155,30 @@ async def test_an_answer_counts_for_the_same_name_at_the_same_till(db: AsyncSess
     assert model.asked == [[NOTHING], [NOTHING]]
 
 
-async def test_a_household_link_wins_over_a_stored_answer(make_user: MakeUser) -> None:
-    identifier = Identifier({"model": FakeModel({NOTHING: "honey"})})
-    home = await Home.of(await make_user("Anna", identifier=identifier))
+@pytest.mark.parametrize("answer", ["honey", "new|vegetables|Zauberwurz", "none"])
+@pytest.mark.parametrize(
+    ("food_id", "expected"),
+    [
+        (MILK, {"type": "known", "food_id": MILK, "variant": None}),
+        (None, {"type": "not_food"}),
+    ],
+    ids=["a food", "not food"],
+)
+async def test_a_household_link_wins_over_a_shared_answer_only_at_home(
+    make_user: MakeUser, answer: str, food_id: str | None, expected: dict[str, Any]
+) -> None:
+    identifier = Identifier({"model": FakeModel({NOTHING: answer})})
+    anna = await Home.of(await make_user("Anna", identifier=identifier))
+    ben = await Home.of(await make_user("Ben", identifier=identifier))
     pdf = receipt_pdf(f"{NOTHING}  1,19 B")
-    await home.read_receipt(pdf)
+    [shared] = (await anna.read_receipt(pdf)).json()["items"]
 
-    await home.send(command("link_receipt_text", text=NOTHING, food_id=MILK))
+    await anna.send(command("link_receipt_text", text=NOTHING, food_id=food_id))
 
-    [item] = (await home.read_receipt(pdf)).json()["items"]
-    assert item["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    [at_home] = (await anna.read_receipt(pdf)).json()["items"]
+    [elsewhere] = (await ben.read_receipt(pdf)).json()["items"]
+    assert at_home["match"] == expected
+    assert elsewhere["match"] == shared["match"] != expected
 
 
 async def test_a_new_food_that_joined_the_catalog_since_is_suggested(db: AsyncSession) -> None:
