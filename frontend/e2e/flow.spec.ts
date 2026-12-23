@@ -25,8 +25,8 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await expect(page.getByRole("heading", { name: "Nächste 3 Tage" })).toBeVisible();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Verbrauchen · Milch" }).click();
-  await expect(page.getByText("Milch gegessen")).toBeVisible();
+  await page.getByRole("button", { name: "Trinken · Milch" }).click();
+  await expect(page.getByText("Milch getrunken")).toBeVisible();
 
   await page.getByRole("link", { name: "Einkaufen" }).click();
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();

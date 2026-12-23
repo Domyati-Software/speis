@@ -16,7 +16,7 @@ import {
   type FoodChoice,
   formatDayMonth,
   type IsoDate,
-  isLiquid,
+  isDrink,
   type Language,
   relativeDay,
   type StockItem,
@@ -105,7 +105,7 @@ export function answerToastMessage(
 ): string {
   if (effect.kind === "gone") {
     if (effect.outcome === "eaten") {
-      return t(isLiquid(item) ? "actions.done.drunk" : "actions.done.eaten", { name: label });
+      return t(isDrink(item) ? "actions.done.drunk" : "actions.done.eaten", { name: label });
     }
     if (effect.outcome === "discarded") {
       return t("actions.done.discarded", { name: label });
@@ -280,7 +280,7 @@ export function CheckDone({
                         className={`pressable min-h-11 min-w-11 grow rounded-[10px] px-2 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-brand text-white shadow-sm" : "text-ink-3"}`}
                       >
                         {t(
-                          outcome === "eaten" && isLiquid(lot.item)
+                          outcome === "eaten" && isDrink(lot.item)
                             ? "actions.drunk"
                             : `actions.${outcome}`,
                         )}
@@ -573,17 +573,17 @@ export function CheckActions({
   onSkip: () => void;
 }) {
   const { t } = useTranslation();
-  const liquid = isLiquid(item);
+  const drink = isDrink(item);
 
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex gap-2 text-[clamp(13px,3.6vw,15px)]">
         <AnswerButton
-          icon={liquid ? "drink" : "utensils"}
+          icon={drink ? "drink" : "utensils"}
           className="border-green-line/50 bg-card text-brand-ink"
           onClick={() => onAnswer("eaten")}
         >
-          {t(liquid ? "actions.drunk" : "actions.eaten")}
+          {t(drink ? "actions.drunk" : "actions.eaten")}
         </AnswerButton>
         <AnswerButton
           icon="check"

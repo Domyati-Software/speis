@@ -34,7 +34,8 @@
     "pieceCount_other": "{{count}} pieces"
   },
   "actions": {
-    "consume": "Use up",
+    "eat": "Eat",
+    "drink": "Drink",
     "discard": "Throw away",
     "markOpen": "Mark as opened",
     "gone": "Not sure",
@@ -549,9 +550,9 @@
       "kindLabel": "How do you store food here?",
       "kindHint": "Speis uses this to suggest where to put food.",
       "kind": {
-        "fridge": "Refrigerated",
+        "fridge": "Cold",
         "freezer": "Frozen",
-        "pantry": "Room temperature",
+        "pantry": "Pantry",
         "other": "Other"
       },
       "storageOption": {
@@ -1590,6 +1591,10 @@
     }
   },
   "takeOut": {
+    "packs": {
+      "eaten": "How many packs to use up?",
+      "discarded": "How many packs to throw away?"
+    },
     "menu": "More actions",
     "eaten": "How many to use up?",
     "discarded": "How many to throw away?",

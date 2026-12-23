@@ -132,7 +132,7 @@ test("food rows keep actions aligned next to a two-line food name", async ({ pag
   const cards = page.locator(".food-grid .food-row");
   await expect(cards).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
-  const actions = page.getByRole("button", { name: /^Verbrauchen · / });
+  const actions = page.getByRole("button", { name: /^(Essen|Trinken) · / });
   const positions = await actions.evaluateAll((nodes) =>
     nodes.map((node) => node.getBoundingClientRect().top),
   );
@@ -188,7 +188,7 @@ test("a swipe cannot swallow keyboard activation of the food link", async ({ pag
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: "Verbrauchen · Milch" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Trinken · Milch" })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("link", { name: /^Milch / })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -294,7 +294,7 @@ test("a single food can be consumed in one tap or discarded through the menu, bo
   const menu = page.getByRole("button", { name: "Aktionen für Joghurt" });
   await expect(menu).toBeInViewport();
   await expect(page.getByRole("button", { name: /Gegessen/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Verbrauchen · Joghurt" }).click();
+  await page.getByRole("button", { name: "Essen · Joghurt" }).click();
   await expect(menu).toBeHidden();
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(menu).toBeVisible();
@@ -331,7 +331,7 @@ test("consume and discard choose exact quantities for packs, with undo", async (
   await expect(link).toContainText("×3");
   const shots = process.env.E2E_SHOTS;
   if (shots) await page.screenshot({ path: `${shots}/list.png` });
-  const consume = page.getByRole("button", { name: /^Verbrauchen · Hähnchenbrust/ });
+  const consume = page.getByRole("button", { name: /^Essen · Hähnchenbrust/ });
   const undo = page.getByRole("button", { name: "Rückgängig" });
   await swipeLeft(page, "Hähnchenbrust");
   const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
@@ -346,7 +346,7 @@ test("consume and discard choose exact quantities for packs, with undo", async (
   await undo.click();
   await expect(link).toContainText("×3");
   await consume.click();
-  const use = page.getByRole("dialog", { name: "Wie viele verbrauchen?" });
+  const use = page.getByRole("dialog", { name: "Wie viele davon?" });
   if (shots) await page.screenshot({ path: `${shots}/consume.png`, animations: "disabled" });
   await use.getByRole("button", { name: "1 · 2 übrig" }).click();
   await expect(link).toContainText("×2");

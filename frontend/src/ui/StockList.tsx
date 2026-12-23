@@ -6,10 +6,11 @@ import { ExpiredSheet } from "./ExpiredPrompt";
 import { Icon } from "./Icon";
 import { MoveSheet } from "./MoveSheet";
 import type { StockItem } from "./model";
-import { consumeIcon, packRemovalOptions } from "./packQuantities";
+import { consumeIcon, packRemovalOptions, tracksWholePacks } from "./packQuantities";
 import { Stepper } from "./Stepper";
 import {
   canOpen,
+  consumeLabel,
   countLabel,
   type StockAction,
   StockCard,
@@ -100,7 +101,8 @@ function StockActionSheet({
   commit: (action: StockAction, units?: number) => void;
 }) {
   const { t } = useTranslation();
-  const title = t(`takeOut.${view}`);
+  const title =
+    view !== "menu" && tracksWholePacks(item) ? t(`takeOut.packs.${view}`) : t(`takeOut.${view}`);
   const heading = useRef<HTMLHeadingElement>(null);
   // Discard replaces the focused menu button while the same dialog stays open.
   useEffect(() => {
@@ -108,7 +110,7 @@ function StockActionSheet({
   }, [view]);
   return (
     <Sheet label={title} onClose={onClose}>
-      <div className="flex flex-col gap-3 overflow-y-auto">
+      <div className="flex flex-col gap-3 overflow-y-auto [&_button:focus-visible]:-outline-offset-4">
         <div className="flex items-center justify-between gap-2">
           <h2
             ref={heading}
@@ -234,7 +236,7 @@ function TakeOutQuantity({
         className={`pressable ${discard ? "action-danger" : "action-primary"}`}
       >
         <Icon name={discard ? "bin" : consumeIcon(item)} size={22} />
-        {t(discard ? "actions.discard" : "actions.consume")}
+        {discard ? t("actions.discard") : consumeLabel(t, item)}
       </button>
       <div className="flex gap-1.5">
         {[...(item.counted ? packRemovalOptions(item) : []), item.units].map((count) => (

@@ -167,7 +167,7 @@ test("ask me later keeps the prompt away for the rest of the day", async ({ page
   await page.reload();
   await expect(page.getByText("Joghurt", { exact: true })).toBeVisible();
   await expect(sheet).toBeHidden();
-  await expect(page.getByRole("button", { name: "Verbrauchen · Joghurt" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Essen · Joghurt" })).toHaveCount(0);
   await page.getByRole("button", { name: "Prüfen · Joghurt" }).click();
   await expect(sheet).toBeVisible();
 });

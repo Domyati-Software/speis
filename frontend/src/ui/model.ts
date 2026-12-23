@@ -184,8 +184,28 @@ export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null 
   return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
 }
 
-export function isLiquid(item: { category: Category }): boolean {
+// Milk drinks share their catalog categories with foods such as yogurt and cooking cream.
+const MILK_DRINKS = new Set([
+  "milk",
+  "uht_milk",
+  "buttermilk",
+  "kefir",
+  "milk_drink",
+  "protein_drink",
+  "plant_drink",
+  "oat_milk",
+  "soy_milk",
+  "almond_milk",
+  "coconut_drink",
+  "rice_milk",
+]);
+
+export function usesBottleUnits(item: { category: Category }): boolean {
   return item.category === "drinks" || item.category === "alcohol";
+}
+
+export function isDrink(item: Pick<StockItem, "category" | "foodKey">): boolean {
+  return usesBottleUnits(item) || (item.foodKey != null && MILK_DRINKS.has(item.foodKey));
 }
 
 export function variantPackSize(

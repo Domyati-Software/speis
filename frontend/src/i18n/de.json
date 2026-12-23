@@ -34,7 +34,8 @@
     "pieceCount_other": "{{count}} Stück"
   },
   "actions": {
-    "consume": "Verbrauchen",
+    "eat": "Essen",
+    "drink": "Trinken",
     "discard": "Wegwerfen",
     "markOpen": "Als geöffnet markieren",
     "gone": "Weiß nicht",
@@ -549,10 +550,10 @@
       "kindLabel": "Wie lagerst du Lebensmittel hier?",
       "kindHint": "Speis nutzt die Auswahl, um passende Lagerorte vorzuschlagen.",
       "kind": {
-        "fridge": "Gekühlt",
-        "freezer": "Tiefgekühlt",
-        "pantry": "Ungekühlt",
-        "other": "Sonstiges"
+        "fridge": "Kühlt",
+        "freezer": "Friert",
+        "pantry": "Vorrat",
+        "other": "Anderes"
       },
       "storageOption": {
         "fridge": "Gekühlt (Kühlschrank)",
@@ -1590,8 +1591,12 @@
     }
   },
   "takeOut": {
+    "packs": {
+      "eaten": "Wie viele Packungen?",
+      "discarded": "Wie viele Packungen wegwerfen?"
+    },
     "menu": "Weitere Aktionen",
-    "eaten": "Wie viele verbrauchen?",
+    "eaten": "Wie viele davon?",
     "discarded": "Wie viele wegwerfen?",
     "remaining_zero": "Keine übrig",
     "remaining_other": "{{count}} übrig",

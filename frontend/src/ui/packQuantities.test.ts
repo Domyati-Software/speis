@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stockItem } from "../test/fixtures";
-import type { FoodChoice, StockItem } from "./model";
+import { type FoodChoice, type StockItem, usesBottleUnits } from "./model";
 import {
   canEditLotPackSize,
   consumeIcon,
@@ -95,8 +95,10 @@ describe("shared pack quantities", () => {
     expect(tracksWholePacks(milk)).toBe(false);
     expect(tracksWholePacks(juice)).toBe(false);
     expect(tracksWholePacks(avocado)).toBe(false);
-    expect(consumeIcon(milk)).toBe("utensils");
+    expect(consumeIcon(milk)).toBe("drink");
+    expect(usesBottleUnits(milk)).toBe(false);
     expect(consumeIcon(juice)).toBe("drink");
+    expect(usesBottleUnits(juice)).toBe(true);
     expect(consumeIcon(avocado)).toBe("utensils");
     expect(canEditLotPackSize(milk)).toBe(false);
     expect(canEditLotPackSize(juice)).toBe(false);
@@ -119,6 +121,13 @@ describe("shared pack quantities", () => {
     expect(consumeIcon(item({ category: "dairy", counted: false, packSize: 10, units: 2 }))).toBe(
       "pack",
     );
+  });
+
+  it("distinguishes drinks from other products in the same milk category", () => {
+    const plant = item({ category: "plant_milk", counted: false, packSize: null });
+    expect(consumeIcon({ ...plant, foodKey: "oat_milk" })).toBe("drink");
+    expect(consumeIcon({ ...plant, foodKey: "plant_yogurt" })).toBe("utensils");
+    expect(consumeIcon({ ...plant, foodKey: "plant_cream" })).toBe("utensils");
   });
 
   it("exposes bulk-pack settings and pack-size editing only for products with a known bulk pack", () => {

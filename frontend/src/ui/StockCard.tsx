@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
-import { type PointerEvent, useRef } from "react";
+import { type PointerEvent, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { openCommand, takeOutCommand } from "../data/commands";
 import { countedUnits, shortfall } from "../data/optimistic";
@@ -10,13 +10,13 @@ import { Icon } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
 import {
   displayVariant,
+  isDrink,
   isExpired,
-  isLiquid,
   isOnShoppingList,
   relativeDay,
   type StockItem,
 } from "./model";
-import { consumeIcon, tracksWholePacks } from "./packQuantities";
+import { consumeIcon, tracksWholePacks, wholePackLabel } from "./packQuantities";
 import {
   Avatar,
   ExpiryStack,
@@ -51,6 +51,10 @@ export function commandFor(
 /** An opened unit can be tracked independently of the remaining pieces or packs. */
 export function canOpen(item: StockItem): boolean {
   return item.openedOn === null && (!item.counted || !item.homemade);
+}
+
+export function consumeLabel(t: TFunction, item: StockItem): string {
+  return t(isDrink(item) ? "actions.drink" : "actions.eat");
 }
 
 /** "6 pieces" or "3 portions" for a counted lot, null for one with a level. */
@@ -92,7 +96,7 @@ export function useStockAction(householdId: string) {
     if (!command) return;
     const named = lotName(item, item.variant);
     const label = units > 1 ? `${named} ×${units}` : named;
-    const doneKey = action === "eaten" && isLiquid(item) ? "drunk" : action;
+    const doneKey = action === "eaten" && isDrink(item) ? "drunk" : action;
     const done = t(`actions.done.${doneKey}`, { name: label });
     const food = foods?.find((f) => f.id === item.foodId);
     // The opened unit goes first, so what stays of this lot is sealed.
@@ -128,7 +132,11 @@ function StockMeta({ item }: { item: StockItem }) {
           {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}
         </span>
       ) : (
-        item.addedBy && <Avatar member={item.addedBy} />
+        item.addedBy && (
+          <span className="@max-[320px]:hidden">
+            <Avatar member={item.addedBy} />
+          </span>
+        )
       )}
     </span>
   );
@@ -138,6 +146,7 @@ function StockMeta({ item }: { item: StockItem }) {
 export function StockIdentity({ item }: { item: StockItem }) {
   const language = useLanguage();
   const name = useLotName();
+  const wholePacks = tracksWholePacks(item);
   const variety =
     item.variant && !item.needsVariant ? displayVariant(item, item.variant, language) : null;
   return (
@@ -154,9 +163,10 @@ export function StockIdentity({ item }: { item: StockItem }) {
           <span className="min-w-0 break-words hyphens-auto text-base leading-snug">
             {name(item, variety ? null : item.variant)}
           </span>
-          {showsTimes(item) && (
+          {(wholePacks || showsTimes(item)) && (
             <span className="inline-flex shrink-0 items-center gap-0.5 text-sm text-brand-ink">
-              {tracksWholePacks(item) && <Icon name="pack" size={13} />}×{item.units}
+              {wholePacks && <Icon name="pack" size={13} />}
+              {wholePacks ? wholePackLabel(item) : `×${item.units}`}
             </span>
           )}
         </span>
@@ -214,7 +224,8 @@ export function StockCard({
   const { t } = useTranslation();
   const name = useLotName()(item, item.variant);
   const expired = isExpired(item, useToday());
-  const primary = t(expired ? "badge.check" : "actions.consume");
+  const primary = expired ? t("badge.check") : consumeLabel(t, item);
+  const metaId = useId();
   const hold = useLongPress(() => onSelect("move"));
   const more = useRef<HTMLButtonElement>(null);
   const swipe = useSwipeLeft(() => {
@@ -229,6 +240,7 @@ export function StockCard({
       <Link
         to="/h/$householdId/food/$foodId"
         params={{ householdId, foodId: item.foodId }}
+        aria-describedby={metaId}
         draggable={false}
         {...hold}
         className="flex flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-2xl px-3 pt-3.5 pb-1 text-ink no-underline focus-visible:-outline-offset-3"
@@ -237,7 +249,7 @@ export function StockCard({
         <ExpiryStack item={item} layout="row" />
       </Link>
       <div className="flex items-center gap-1 pr-1 pb-1 pl-3">
-        <div className="min-w-0 flex-1">
+        <div id={metaId} className="min-w-0 flex-1">
           <StockMeta item={item} />
         </div>
         <button
@@ -245,6 +257,7 @@ export function StockCard({
           onClick={() => onSelect(expired ? "check" : "eaten")}
           aria-haspopup={expired || item.units > 1 ? "dialog" : undefined}
           aria-label={`${primary} · ${name}`}
+          aria-describedby={metaId}
           className="pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-1 text-[13px] font-bold text-brand-ink active:bg-chip pointer-hover:bg-chip @min-[340px]:px-2 @min-[340px]:text-sm"
         >
           <Icon name={expired ? "eye" : consumeIcon(item)} size={17} />
@@ -255,6 +268,7 @@ export function StockCard({
           ref={more}
           aria-haspopup="dialog"
           aria-label={t("actions.more", { name })}
+          aria-describedby={metaId}
           onClick={() => onSelect("menu")}
           className="pressable flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip pointer-hover:bg-chip"
         >
