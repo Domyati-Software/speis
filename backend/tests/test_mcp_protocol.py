@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from litestar.testing import AsyncTestClient
 
 from tests.conftest import PUBLIC_URL, MakeUser
-from tests.mcp_helpers import create_mcp_token, mcp_rpc
+from tests.mcp_helpers import call_tool, create_mcp_token, mcp_rpc
 from tests.stock_helpers import MILK, SALT, Home, command
 
 
@@ -274,43 +274,14 @@ async def test_mcp_household_scoping_isolation(make_user: MakeUser, client: Asyn
     bob_token = (await create_mcp_token(bob, bob_home.id))["token"]
 
     # Alice sees only Milk and Alice's shopping list.
-    alice_exp = await mcp_rpc(
-        client,
-        alice_token,
-        {
-            "jsonrpc": "2.0",
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": "list_expiring_soon", "arguments": {"days": 7}},
-        },
-    )
-    alice_items = alice_exp.json()["result"]["structuredContent"]["items"]
+    alice_exp = await call_tool(client, alice_token, "list_expiring_soon", {"days": 7})
+    alice_items = alice_exp["structuredContent"]["items"]
     assert [item["food_id"] for item in alice_items] == [MILK]
 
-    alice_shop = await mcp_rpc(
-        client,
-        alice_token,
-        {
-            "jsonrpc": "2.0",
-            "id": 2,
-            "method": "tools/call",
-            "params": {"name": "list_shopping_list", "arguments": {}},
-        },
-    )
-    assert [i["text"] for i in alice_shop.json()["result"]["structuredContent"]["items"]] == [
-        "Alice Secret Bread"
-    ]
+    alice_shop = await call_tool(client, alice_token, "list_shopping_list")
+    assert [i["text"] for i in alice_shop["structuredContent"]["items"]] == ["Alice Secret Bread"]
 
     # Bob's token cannot consume Alice's milk.
-    bob_consume_milk = await mcp_rpc(
-        client,
-        bob_token,
-        {
-            "jsonrpc": "2.0",
-            "id": 3,
-            "method": "tools/call",
-            "params": {"name": "consume_item", "arguments": {"food_id": MILK}},
-        },
-    )
-    assert bob_consume_milk.json()["result"]["isError"] is True
+    bob_consume_milk = await call_tool(client, bob_token, "consume_item", {"food_id": MILK})
+    assert bob_consume_milk["isError"] is True
     assert (await alice_home.lots())[0]["units"] == 2
