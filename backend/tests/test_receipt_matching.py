@@ -676,7 +676,7 @@ async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSessi
         "Vemondo Fischstäbche": None,
         "Vivera Lach": None,
         # A plant-based maker's sauce is a sauce, not its cheese.
-        "bedda Sauce Hollandaise 200g": "sauce",
+        "bedda Sauce ZQX 150g": "sauce",
         "bedda Bearnaise": "sauce",
         "bedda Mayonnaise": "mayonnaise",
         "bedda Scheiben Classic": "plant_cheese",
