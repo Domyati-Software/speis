@@ -61,6 +61,11 @@ export type GuideStep = { index: number; title: string; action: string } & (
   | { kind: "create"; render: (props: GuidePickerProps) => ReactNode }
 );
 const highlightedRow = "relative z-20 rounded-2xl bg-card ring-2 ring-inset ring-amber-line";
+/** One of the answers to a line without a food. They share one size, so each reads as a button,
+ * and only the likeliest is green: the suggestion, or "Wählen" without one. */
+const answer =
+  "pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] px-3 text-sm font-extrabold";
+const likeliest = "border-brand/35 bg-brand-soft text-brand-ink";
 
 /** The rows by section, each with its place in the receipt. */
 function sections(rows: readonly ReceiptRow[]) {
@@ -316,31 +321,44 @@ export function ReceiptList({
                 <li
                   key={index}
                   inert={!!target && !highlight}
-                  className={`flex flex-col py-1 pr-1.5 pl-3.5 ${highlight ? highlightedRow : ""}`}
+                  className={`flex flex-col px-3.5 pt-1.5 pb-3 ${highlight ? highlightedRow : ""}`}
                 >
-                  <div className="flex min-h-14 items-center gap-1">
-                    {/* A bigger target for a finger; "Wählen" is the same for the keyboard and
-                        screen readers, named after the line. */}
+                  {/* A bigger target for a finger; "Wählen" is the same for the keyboard and
+                      screen readers, named after the line. */}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    disabled={!!overview || !!nonFood}
+                    onClick={() => openPicker(index)}
+                    className="flex min-h-13 min-w-0 items-center gap-3 text-left"
+                  >
+                    <span
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
+                    >
+                      <Icon name="question" size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1 break-words font-bold leading-snug">
+                      {row.name}
+                      {row.units > 1 && ` ×${row.units}`}
+                    </span>
+                  </button>
+                  {suggestedCategoryInfo && quickName && (
                     <button
                       type="button"
-                      tabIndex={-1}
-                      aria-hidden="true"
-                      disabled={!!overview || !!nonFood}
-                      onClick={() => openPicker(index)}
-                      className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left"
+                      onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
+                      className={`${answer} mt-1 mb-1 py-1.5 leading-snug ${likeliest}`}
                     >
-                      <span
-                        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
-                      >
-                        <Icon name="search" size={18} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words font-bold leading-snug">
-                          {row.name}
-                          {row.units > 1 && ` ×${row.units}`}
-                        </span>
+                      <Icon name="plus" size={15} className="shrink-0" />
+                      <span className="min-w-0 break-words">
+                        {t(existing ? "add.receipt.quickUse" : "add.receipt.quickCreate", {
+                          name: quickLabel,
+                          category: name(suggestedCategoryInfo.name),
+                        })}
                       </span>
                     </button>
+                  )}
+                  <div className="mt-1 flex gap-2">
                     <button
                       type="button"
                       disabled={!!overview || !!nonFood}
@@ -349,42 +367,20 @@ export function ReceiptList({
                       })}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
-                      className="pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-[1.5px] border-brand/35 bg-brand-soft px-3 text-sm font-extrabold text-brand-ink"
+                      className={`${answer} flex-1 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
                     >
                       <Icon name="search" size={14} className="shrink-0" />
                       {t("add.receipt.choose")}
                     </button>
-                  </div>
-                  <div className="-mt-2 flex flex-wrap items-center gap-1 pb-1 pl-[52px]">
-                    {suggestedCategoryInfo && quickName && (
-                      <button
-                        type="button"
-                        onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
-                        className="pressable inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-left text-[13px] font-extrabold text-brand-ink"
-                      >
-                        <Icon name="plus" size={15} className="shrink-0" />
-                        <span className="truncate">
-                          {t(existing ? "add.receipt.quickUse" : "add.receipt.quickCreate", {
-                            name: quickLabel,
-                            category: name(suggestedCategoryInfo.name),
-                          })}
-                        </span>
-                      </button>
-                    )}
                     <button
                       type="button"
                       disabled={!!overview || !!step}
                       aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
                       onClick={() => onChange({ type: "not_food", index })}
-                      className="pressable flex min-h-11 shrink-0 items-center"
+                      className={`${answer} flex-1 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
                     >
-                      {/* Smaller than its touch target, so it stays quieter than "Wählen". */}
-                      <span
-                        className={`inline-flex h-8 items-center gap-1 rounded-full border-[1.5px] px-2.5 text-[13px] ${nonFood && highlight ? "border-amber-line bg-amber-fill font-extrabold text-amber-fill-ink" : "border-line bg-card font-bold text-ink-2"}`}
-                      >
-                        <Icon name="ban" size={13} className="shrink-0" />
-                        {t("add.receipt.notFood")}
-                      </span>
+                      <Icon name="ban" size={14} className="shrink-0" />
+                      {t("add.receipt.notFood")}
                     </button>
                   </div>
                 </li>
