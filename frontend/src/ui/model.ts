@@ -373,9 +373,11 @@ export type Receipt = {
   missing: Missing | null;
   store: string;
   captureId: string | null;
+  /** The waiting receipt it is saved as, until someone adds it or throws it away. */
+  waitingId: string | null;
 };
 
-/** A receipt that arrived by email and waits for someone to review it. */
+/** A receipt that waits until someone adds it or throws it away. */
 export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
 
 export type FoodGroup = { key: string; foodId: string; lots: StockItem[] };

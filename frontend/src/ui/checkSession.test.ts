@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stockItem } from "../test/fixtures";
 import {
   createCheckSession,
   hasSessionAnswer,
@@ -16,42 +17,14 @@ import {
 import type { DriftAssessment, SmartCheckEntry, SnoozeChange } from "./drift";
 import type { Location, StockItem } from "./model";
 
-const fridge: Location = { id: "loc-fridge", name: "Kühlschrank", kind: "fridge" };
 const pantry: Location = { id: "loc-pantry", name: "Vorrat", kind: "pantry" };
 
 function makeLot(id: string, foodId: string, overrides: Partial<StockItem> = {}): StockItem {
-  const location = overrides.location ?? fridge;
-  const confirmedOn = overrides.confirmedOn ?? "2026-12-18";
-  return {
-    id,
-    key: { food_id: foodId, location_id: location.id, expires_on: "2026-12-28", variant: null },
-    foodId,
-    names: { de: foodId, en: foodId },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    variant: null,
-    needsVariant: false,
-    category: "dairy",
-    tile: "cream",
-    location,
-    level: "full",
-    units: 1,
-    expiresOn: "2026-12-28",
-    dateKind: "best_before",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    homemade: false,
-    counted: false,
-    predictions: {},
-    openedDays: null,
-    addedOn: "2026-12-10",
-    addedBy: null,
-    confirmedOn,
-    confirmedAt: `${confirmedOn}T10:00:00+01:00`,
-    source: null,
+  return stockItem(id, foodId, {
+    confirmedOn: "2026-12-18",
+    confirmedAt: "2026-12-18T10:00:00+01:00",
     ...overrides,
-  };
+  });
 }
 
 function makeEntry(item: StockItem): SmartCheckEntry {

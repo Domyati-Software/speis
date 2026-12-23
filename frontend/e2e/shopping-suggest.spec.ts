@@ -257,7 +257,7 @@ test("leaving staged items warns before discarding changes, finishing saves with
     buffer: receiptPdf("SCHLAGSAHNE         0,99 B"),
   });
   await page.getByRole("button", { name: "Kassenbon schließen" }).click();
-  await page.getByRole("button", { name: "Verlassen und Änderungen verwerfen" }).click();
+  await page.getByRole("button", { name: "Kassenbon wegwerfen" }).click();
   await finish.click();
   await expect(field).toBeVisible();
   await expect(entry("Zwiebeln")).toBeHidden();

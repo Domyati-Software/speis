@@ -24,7 +24,7 @@ There are two tiers of test receipts:
 Captures are other households' purchases and the repository is public. **A capture never enters the repository, not even redacted**: no image, OCR text, receipt layout, item name, price or review goes into the workspace, a test, a commit or a PR. A fix learned from a capture gets its public regression test as text only, with **invented item names and prices** that reproduce the structure the fix needs, such as the column layout, the tax letter, a price on the next line or an abbreviation pattern:
 
 - a parser test on invented item lines, with no header, total or payment line;
-- an invented row name and its label in `backend/tests/receipts/labels.tsv`, asserted in `backend/tests/test_receipt_matching.py`;
+- an invented row name and its food in a table of `backend/tests/test_receipt_matching.py`, such as `GERMAN_NAMES` (`backend/tests/receipts/labels.tsv` holds only the rows of corpus receipts);
 - a case in `backend/tests/test_generic.py`;
 - or a synthetic receipt.
 

@@ -1,15 +1,7 @@
 from datetime import datetime, timedelta
 from typing import Any
 
-import pytest
-
-from tests.conftest import MakeUser
 from tests.stock_helpers import CREAM, MILK, Home, command
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 def at(when: datetime, cmd: dict[str, Any]) -> dict[str, Any]:

@@ -5,6 +5,8 @@ from litestar.datastructures import State
 from litestar.types import Scope
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics.client import request_analytics
+
 
 def committing_session(
     alchemy: SQLAlchemyAsyncConfig,
@@ -15,11 +17,18 @@ def committing_session(
 
     async def provide(state: State, scope: Scope) -> AsyncIterator[AsyncSession]:
         session = alchemy.provide_session(state, scope)
+        pending = request_analytics(state, scope) if hasattr(state, "analytics") else None
+        if pending is not None:
+            session.info["analytics"] = pending
         try:
             yield session
+            await session.commit()
         except Exception:
+            if pending is not None:
+                pending.discard()
             await session.rollback()
             raise
-        await session.commit()
+        if pending is not None:
+            pending.flush()
 
     return provide

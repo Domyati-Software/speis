@@ -26,6 +26,7 @@ from speis.foods.predict import remember_add_days, remember_shelf_lives, resolve
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
 from speis.receipts.lines import receipt_text
+from speis.receipts.waiting import log_step, take_waiting, untake_waiting
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
@@ -34,6 +35,7 @@ from speis.stock.apply import (
     Confirm,
     Discard,
     Freeze,
+    FromReceipt,
     Gone,
     Lot,
     LotCommand,
@@ -67,8 +69,10 @@ from speis.stock.commands import (
     SetPackSize,
     SetShelfLife,
     ShoppingCommand,
+    TakeReceipt,
     Undo,
 )
+from speis.stock.events import capture_command_events
 from speis.stock.food_migration import delete_food
 from speis.stock.impact import (
     Price,
@@ -173,19 +177,7 @@ async def run_commands(
             results.append(CommandResult(command.id, "duplicate", None, listed=listed))
             continue
         try:
-            after_undo: UUID | None = getattr(command, "after_undo", None)
-            if after_undo is not None:
-                undo_applied = await db.scalar(
-                    select(
-                        exists().where(
-                            EventRow.id == after_undo,
-                            EventRow.household_id == household_id,
-                            EventRow.kind == "undo",
-                        )
-                    )
-                )
-                if not undo_applied:
-                    raise Rejected("stock_changed")
+            await _check_condition(db, household_id, command)
             record = await _handle(db, ctx, command)
         except Rejected as rejection:
             await savepoint.rollback()
@@ -204,7 +196,40 @@ async def run_commands(
         await savepoint.commit()
         listed = _listed(command, record.shopping)
         results.append(CommandResult(command.id, "applied", None, record.saving, listed))
+    if (analytics := db.info.get("analytics")) is not None:
+        capture_command_events(analytics, user_id, household_id, commands, results, source=source)
     return results
+
+
+async def _check_condition(db: AsyncSession, household_id: UUID, command: Command) -> None:
+    """Rejects a command that depends on another one that did not apply."""
+    if (
+        isinstance(command, UseUp | Discard | Gone | CheckStock)
+        and command.after_undo is not None
+        and not await _applied(db, household_id, command.after_undo, "undo")
+    ):
+        raise Rejected("stock_changed")
+    # Only the member whose take got the receipt adds its items; the rest are rejected.
+    if (
+        isinstance(command, FromReceipt)
+        and command.receipt is not None
+        and not await _applied(db, household_id, command.receipt, "take_receipt")
+    ):
+        raise Rejected("receipt_gone")
+
+
+async def _applied(db: AsyncSession, household_id: UUID, event_id: UUID, kind: str) -> bool:
+    return bool(
+        await db.scalar(
+            select(
+                exists().where(
+                    EventRow.id == event_id,
+                    EventRow.household_id == household_id,
+                    EventRow.kind == kind,
+                )
+            )
+        )
+    )
 
 
 def _listed(command: Command, shopping: Sequence[tuple[ShoppingKey, ShoppingEntry | None]]) -> bool:
@@ -265,6 +290,13 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case DeleteRecipe():
             await delete_recipe(db, ctx.household_id, command)
             return Record()
+        case TakeReceipt():
+            taken = await take_waiting(db, ctx.household_id, command.receipt_id)
+            if taken is None:
+                log_step("gone", ctx.household_id, command.receipt_id)
+                raise Rejected("receipt_gone")
+            log_step("added", ctx.household_id, command.receipt_id)
+            return Record(waiting=taken)
         case Undo():
             return await _undo(db, ctx, command)
         case _:
@@ -870,6 +902,9 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         else []
     )
     links = [await replace_link(db, ctx, key, state) for key, state in stored.links]
+    if stored.waiting is not None:
+        await untake_waiting(db, ctx.household_id, stored.waiting)
+        log_step("undone", ctx.household_id, stored.waiting.id)
     if stored.children:
         await db.execute(
             update(EventRow)

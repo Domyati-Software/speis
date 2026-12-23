@@ -7,13 +7,14 @@ from litestar import Controller, Request, Response, delete, get, patch, post, pu
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
-from litestar.params import FromPath, JSONBody
+from litestar.params import FromPath, JSONBody, SkipValidation
 from msgspec import UNSET, Meta, Struct, UnsetType, to_builtins
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.auth.sessions import clear_session_cookie
 from speis.config import Settings
 from speis.db.models import (
@@ -351,8 +352,10 @@ async def update_me(
     data: JSONBody[MeUpdate],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Me:
     user = request.user
+    just_onboarded = False
     starter = None
     if data.main_household_id is not None:
         if (
@@ -405,6 +408,7 @@ async def update_me(
             )
         if user.onboarded_at is None:
             user.onboarded_at = datetime.now().astimezone()
+            just_onboarded = True
     if data.main_household_id is not None:
         user.main_household_id = data.main_household_id
     if data.locale is not None:
@@ -422,6 +426,12 @@ async def update_me(
             await _main_today(db_session, user) + PAUSE if data.pause_reminders else None
         )
     await db_session.flush()
+    if just_onboarded:
+        analytics.capture(
+            str(user.id),
+            "onboarding_completed",
+            {"household_id": str(user.main_household_id)},
+        )
     return await build_me(db_session, user)
 
 
@@ -429,8 +439,11 @@ async def update_me(
 async def delete_me(
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[None]:
+    user_id = str(request.user.id)
     await delete_user(db_session, request.user.id)
+    analytics.capture(user_id, "account_deleted", {"$unset": ["email"]})
     return Response(None, status_code=204, cookies=[clear_session_cookie(request)])
 
 
@@ -439,6 +452,7 @@ async def new_household(
     data: JSONBody[NewHousehold],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> HouseholdDetail:
     household_id = await create_household(
         db_session,
@@ -446,6 +460,9 @@ async def new_household(
         locale=request.user.locale,
         owner_id=request.user.id,
         icon=data.icon,
+    )
+    analytics.capture(
+        str(request.user.id), "household_created", {"household_id": str(household_id)}
     )
     return await household_detail(db_session, household_id, "owner")
 
@@ -495,6 +512,7 @@ async def accept_invite(
     code: FromPath[str],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> HouseholdSummary:
     invite = await _open_invite(db_session, code, datetime.now().astimezone())
     user = request.user
@@ -511,6 +529,9 @@ async def accept_invite(
             )
         )
         await db_session.flush()
+        analytics.capture(
+            str(user.id), "invite_accepted", {"household_id": str(invite.household_id)}
+        )
     summaries = await household_summaries(db_session, user.id)
     return next(s for s in summaries if s.id == invite.household_id)
 
@@ -595,6 +616,7 @@ class HouseholdController(Controller):
         request: Request[User, Any, State],
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> InviteOut:
         await lock_member_household(db_session, household_id, request.user.id, owner_required=True)
         code = new_code()
@@ -607,6 +629,11 @@ class HouseholdController(Controller):
                 created_by=request.user.id,
                 expires_at=window.expires_at,
             )
+        )
+        analytics.capture(
+            str(request.user.id),
+            "invite_created",
+            {"household_id": str(household_id)},
         )
         return InviteOut(
             code=code,

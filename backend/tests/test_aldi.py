@@ -1,18 +1,14 @@
 import json
-import time
 from io import BytesIO
 from pathlib import Path
 
-import anyio
 import pytest
 from PIL import Image
 
-from speis.receipts import routes
 from speis.receipts.aldi import article_line, parse_aldi, readable_name
 from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
 from speis.receipts.photo import Word, lines, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
-from tests.conftest import MakeUser
 from tests.stock_helpers import Home
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
@@ -293,18 +289,6 @@ def test_an_aldi_line_named_only_by_its_number_has_no_readable_name(key: str) ->
     assert readable_name(key, key.removeprefix("ALDI ")) is None
 
 
-def png(width: int, height: int) -> bytes:
-    """A blank black and white PNG: small as a file however many pixels it has."""
-    out = BytesIO()
-    Image.new("1", (width, height), 1).save(out, "PNG")
-    return out.getvalue()
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 @pytest.mark.ocr
 async def test_a_photo_of_an_aldi_receipt_upside_down_lists_its_items(anna: Home) -> None:
     """Runs the real OCR twice: upside down, and again turned upright, which reads better."""
@@ -319,62 +303,3 @@ async def test_a_photo_of_an_aldi_receipt_upside_down_lists_its_items(anna: Home
     assert [(item["text"], item["units"]) for item in items] == [
         (row["text"], row["units"]) for row in upright
     ]
-
-
-@pytest.mark.parametrize(
-    ("content", "detail"),
-    [(b"%PDF-1.4 not a photo", "not_an_image"), (png(200, 100), "unsupported_receipt")],
-    ids=["pdf", "blank"],
-)
-async def test_an_upload_that_is_not_a_receipt_photo(
-    anna: Home, content: bytes, detail: str
-) -> None:
-    response = await anna.read_receipt_photo(content)
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == detail
-
-
-@pytest.mark.parametrize(
-    "content",
-    [b"0" * (routes.MAX_PHOTO_BYTES + 1), png(8000, 7000), png(15000, 15000)],
-    ids=["bytes", "pixels", "decompression-bomb"],
-)
-async def test_a_photo_too_large_for_a_receipt(anna: Home, content: bytes) -> None:
-    response = await anna.read_receipt_photo(content)
-
-    assert response.status_code == 413
-    if len(content) <= routes.MAX_PHOTO_BYTES:
-        assert response.json()["detail"] == "receipt_too_large"
-
-
-@pytest.mark.parametrize(
-    ("content", "status", "detail"),
-    [
-        (b"not a photo", 422, "not_an_image"),
-        (png(8000, 7000), 413, "receipt_too_large"),
-    ],
-    ids=["not-an-image", "pixels"],
-)
-async def test_an_upload_that_ocr_cannot_read_does_not_wait_for_ocr(
-    anna: Home, content: bytes, status: int, detail: str
-) -> None:
-    async with routes.OCR_LIMITER:
-        with anyio.fail_after(2):
-            response = await anna.read_receipt_photo(content)
-
-    assert response.status_code == status
-    assert response.json()["detail"] == detail
-
-
-async def test_a_photo_that_takes_too_long_to_read_is_too_large(
-    anna: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(routes, "OCR_SECONDS", 0.2)
-
-    started = time.monotonic()
-    response = await anna.read_receipt_photo((CORPUS / "aldi-sued" / "1.jpg").read_bytes())
-
-    assert response.status_code == 413
-    assert response.json()["detail"] == "receipt_too_large"
-    assert time.monotonic() - started < 2

@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { shutdownAnalytics } from "../analytics/posthog";
 import { applyAppBadge } from "../pwa/badge";
 import { releasePreviousDevice, signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
@@ -50,10 +51,8 @@ import type {
   Alias,
   ApiCatalog,
   ApiHousehold,
-  ApiParkReceipt,
   ApiReviewedLine,
   ApiStock,
-  ApiWaitingReceipt,
   Command,
   ReceiptLink,
   Role,
@@ -575,7 +574,8 @@ export function useResolveBarcode(householdId: string) {
 
 /**
  * A receipt to read: a PDF, a photo of a paper receipt or screenshots of one in order, or a
- * receipt that arrived by email.
+ * waiting receipt. The server keeps every upload with lines waiting until it is added or thrown
+ * away, so a reload or a closed app loses nothing.
  */
 export type ReceiptUpload =
   | { kind: "pdf"; file: Blob }
@@ -599,6 +599,9 @@ export function useReadReceipt(householdId: string) {
           : upload.kind === "photo"
             ? await speis.data.readReceiptPhoto(householdId, upload.files)
             : await speis.data.openWaitingReceipt(householdId, upload.id);
+      if (upload.kind !== "waiting" && answer.waiting_id) {
+        void queryClient.invalidateQueries({ queryKey: keys.waitingReceipts(householdId) });
+      }
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
       const pending = speis.sync
         .entries()
@@ -612,49 +615,22 @@ export function useReadReceipt(householdId: string) {
   );
 }
 
-/** The receipts that arrived by email or were parked and wait for review. */
+/** The receipts waiting to be added or thrown away. One added in a command still in the
+ * outbox is gone already, offline too. */
 export function useWaitingReceipts(householdId: string) {
   const data = useData();
+  const pending = usePending(householdId);
+  const taken = useMemo(
+    () => new Set(pending.flatMap((c) => (c.type === "take_receipt" ? [c.receipt_id] : []))),
+    [pending],
+  );
   return useQuery({
     queryKey: keys.waitingReceipts(householdId),
     queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
     refetchOnMount: "always",
+    select: (receipts) =>
+      taken.size === 0 ? receipts : receipts.filter((receipt) => !taken.has(receipt.id)),
   });
-}
-
-function recordWaitingReceipt(
-  queryClient: QueryClient,
-  householdId: string,
-  summary: ApiWaitingReceipt,
-): WaitingReceipt {
-  const added = toWaitingReceipt(summary);
-  const key = keys.waitingReceipts(householdId);
-  queryClient.setQueryData<WaitingReceipt[]>(key, (list) => [
-    added,
-    ...(list?.filter((r) => r.id !== added.id) ?? []),
-  ]);
-  void queryClient.invalidateQueries({ queryKey: key });
-  return added;
-}
-
-export type ParkTarget =
-  | { kind: "reviewed"; receipt: ApiParkReceipt }
-  | { kind: "photo"; files: Blob[] };
-
-/** Parks an already-read receipt or reads and parks receipt photos for later review. */
-export function useParkReceipt(householdId: string) {
-  const data = useData();
-  const queryClient = useQueryClient();
-  return useCallback(
-    async (target: ParkTarget): Promise<WaitingReceipt> => {
-      const summary =
-        target.kind === "photo"
-          ? await data.parkReceiptPhoto(householdId, target.files)
-          : await data.parkReceipt(householdId, target.receipt);
-      return recordWaitingReceipt(queryClient, householdId, summary);
-    },
-    [data, queryClient, householdId],
-  );
 }
 
 /** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
@@ -665,11 +641,16 @@ export function useThrowAwayReceipt(householdId: string) {
     async (receiptId: string) => {
       const key = keys.waitingReceipts(householdId);
       await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<WaitingReceipt[]>(key);
       queryClient.setQueryData<WaitingReceipt[]>(key, (list) =>
         list?.filter((r) => r.id !== receiptId),
       );
       try {
         await data.throwAwayReceipt(householdId, receiptId);
+      } catch (error) {
+        // Offline, a refetch fails too: show the receipt again until it is really gone.
+        queryClient.setQueryData(key, before);
+        throw error;
       } finally {
         void queryClient.invalidateQueries({ queryKey: key });
       }
@@ -962,6 +943,7 @@ export function useSignOut() {
     await signOff(data).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await data.signOut();
+    shutdownAnalytics();
     await close();
     return true;
   };
@@ -982,6 +964,7 @@ export function useDeleteAccount(leave: () => Promise<void>) {
       void queryClient.invalidateQueries({ queryKey: keys.me });
       throw error;
     }
+    shutdownAnalytics();
     await releasePreviousDevice(null).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await Promise.all([close(), leave()]);

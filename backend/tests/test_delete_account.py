@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from speis.app import create_app
 from speis.auth.sessions import SESSION_COOKIE, SESSION_REFRESH_AFTER
 from speis.config import Settings
-from tests.conftest import PUBLIC_URL, FakeGoogle, FakePush, MakeUser, main_household, sign_in
-from tests.stock_helpers import MILK, Home, command
+from tests.conftest import PUBLIC_URL, FakeGoogle, FakePush, MakeUser, sign_in
+from tests.stock_helpers import MILK, Home, command, main_household
 
 
 async def test_unauthenticated_delete_me_returns_401(client: AsyncTestClient) -> None:
@@ -193,20 +193,22 @@ async def test_deleting_member_or_coowner_keeps_shared_household_and_purges_conf
         await engine.dispose()
 
 
-async def test_sole_owner_in_two_person_household_promotes_remaining_member_on_delete(
+async def test_sole_owner_in_three_person_household_promotes_earliest_joined_member(
     make_user: MakeUser,
 ) -> None:
     anna = await make_user("Anna")
     ben = await make_user("Ben")
+    carol = await make_user("Carol")
     shared = await Home.of(anna)
     await shared.send(shared.add())
 
     code = (await anna.post(f"/api/households/{shared.id}/invites")).json()["code"]
     assert (await ben.post(f"/api/invites/{code}/accept")).status_code == 201
+    assert (await carol.post(f"/api/invites/{code}/accept")).status_code == 201
 
     anna_me = (await anna.get("/api/me")).json()
     assert anna_me["households"][0]["owner_count"] == 1
-    assert anna_me["households"][0]["member_count"] == 2
+    assert anna_me["households"][0]["member_count"] == 3
 
     deleted = await anna.delete("/api/me")
     assert deleted.status_code == 204
@@ -214,35 +216,12 @@ async def test_sole_owner_in_two_person_household_promotes_remaining_member_on_d
 
     # Ben is promoted to owner and the household with its stock survives.
     ben_detail = (await ben.get(f"/api/households/{shared.id}")).json()
-    assert [(m["display_name"], m["role"]) for m in ben_detail["members"]] == [("Ben", "owner")]
-    assert ben_detail["role"] == "owner"
-    ben_shared = Home(ben, shared.id, shared.fridge, shared.freezer, shared.pantry)
-    lots = await ben_shared.lots()
-    assert len(lots) == 1
-    assert lots[0]["added_by"] is None
-
-
-async def test_sole_owner_in_three_person_household_promotes_earliest_joined_member(
-    make_user: MakeUser,
-) -> None:
-    anna = await make_user("Anna")
-    ben = await make_user("Ben")
-    carol = await make_user("Carol")
-    shared_id = await main_household(anna)
-
-    code = (await anna.post(f"/api/households/{shared_id}/invites")).json()["code"]
-    assert (await ben.post(f"/api/invites/{code}/accept")).status_code == 201
-    assert (await carol.post(f"/api/invites/{code}/accept")).status_code == 201
-
-    deleted = await anna.delete("/api/me")
-    assert deleted.status_code == 204
-    assert (await anna.get("/api/me")).status_code == 401
-
-    ben_detail = (await ben.get(f"/api/households/{shared_id}")).json()
     assert [(m["display_name"], m["role"]) for m in ben_detail["members"]] == [
         ("Ben", "owner"),
         ("Carol", "member"),
     ]
     assert ben_detail["role"] == "owner"
-    carol_detail = (await carol.get(f"/api/households/{shared_id}")).json()
+    carol_detail = (await carol.get(f"/api/households/{shared.id}")).json()
     assert carol_detail["role"] == "member"
+    [lot] = await (await Home.of(ben, shared.id)).lots()
+    assert lot["added_by"] is None

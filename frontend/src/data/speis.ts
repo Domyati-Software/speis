@@ -3,6 +3,7 @@ import type { HomeIcon, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
+export type ApiAnalyticsConfig = Schemas["AnalyticsEnabled"] | Schemas["AnalyticsDisabled"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
 export type ApiHousehold = Schemas["HouseholdDetail"];
 export type ApiStats = Schemas["Stats"];
@@ -18,7 +19,6 @@ export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
-export type ApiParkReceipt = Schemas["ParkReceipt"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
@@ -41,6 +41,7 @@ export type ApiLotKey = Schemas["LotKey"];
  */
 export interface SpeisData {
   me(): Promise<ApiMe | null>;
+  analyticsConfig(): Promise<ApiAnalyticsConfig | null>;
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
   waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
@@ -72,8 +73,6 @@ export interface SpeisData {
   previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
   approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
-  parkReceipt(householdId: string, receipt: ApiParkReceipt): Promise<ApiWaitingReceipt>;
-  parkReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */

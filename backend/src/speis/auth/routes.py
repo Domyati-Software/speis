@@ -8,11 +8,12 @@ from litestar import Controller, Request, Response, get, post
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ValidationException
-from litestar.params import FromQuery, JSONBody, QueryParameter
+from litestar.params import FromQuery, JSONBody, QueryParameter, SkipValidation
 from litestar.response import Redirect
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics, capture_sign_in
 from speis.auth import google
 from speis.auth.flow import FLOW_COOKIE, FLOW_TTL_SECONDS, is_local_path, new_flow, seal, unseal
 from speis.auth.sessions import (
@@ -59,6 +60,7 @@ class AuthController(Controller):
         request: Request[Any, Any, State],
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
         code: FromQuery[str | None] = None,
         returned_state: Annotated[str | None, QueryParameter(name="state")] = None,
     ) -> Redirect:
@@ -86,8 +88,11 @@ class AuthController(Controller):
         except google.SignInError:
             return Redirect(SIGN_IN_FAILED, cookies=[cleared_flow])
         locale = flow.locale or pick_locale(request.headers.get("accept-language"))
-        user_id = await upsert_user(db_session, identity, locale)
+        user_id, created = await upsert_user(db_session, identity, locale)
         token = create_session(db_session, user_id, now)
+        capture_sign_in(
+            analytics, user_id, provider="google", email=identity.email, created=created
+        )
         return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
 
     @post("/logout", status_code=204)
@@ -110,6 +115,7 @@ async def dev_login(
     data: JSONBody[DevLogin],
     request: Request[Any, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[None]:
     """Signs in as a local test user without Google. Only registered when DEV_LOGIN is on."""
     slug = data.name.strip().lower().replace(" ", "-")
@@ -117,6 +123,14 @@ async def dev_login(
         sub=f"dev:{slug}", email=f"{slug}@dev.localhost", name=data.name.strip()
     )
     locale = data.locale or pick_locale(request.headers.get("accept-language"))
-    user_id = await upsert_user(db_session, identity, locale)
+    user_id, created = await upsert_user(db_session, identity, locale)
     token = create_session(db_session, user_id, datetime.now().astimezone())
+    capture_sign_in(
+        analytics,
+        user_id,
+        provider="dev",
+        email=identity.email,
+        created=created,
+        is_test_user=True,
+    )
     return Response(None, status_code=204, cookies=[session_cookie(token)])

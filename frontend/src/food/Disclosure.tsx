@@ -16,7 +16,9 @@ export function DisclosurePanel({
       inert={!open || undefined}
       className={`disclosure-panel ${open ? "is-open" : ""}`}
     >
-      <div className={`min-h-0 overflow-hidden ${className}`}>{children}</div>
+      {/* Clip, not hidden: a hidden box can still scroll while it opens, which moves a button away
+       * from the press on it. */}
+      <div className={`min-h-0 overflow-clip ${className}`}>{children}</div>
     </div>
   );
 }

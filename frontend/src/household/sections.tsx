@@ -8,6 +8,7 @@ import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
 import { Segmented } from "../ui/parts";
 import { ThemeContext } from "../ui/theme";
+import { AnalyticsRow } from "./AnalyticsRow";
 import { DeleteAccount } from "./DeleteAccount";
 import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
@@ -74,6 +75,7 @@ export const SECTIONS = [
   },
   { id: "language", group: "device", Row: LanguageRow },
   { id: "theme", group: "device", Row: ThemeRow },
+  { id: "analytics", group: "device", Row: AnalyticsRow },
   { id: "install", group: "device", Row: InstallRow },
   {
     id: "households",

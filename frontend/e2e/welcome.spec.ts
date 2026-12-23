@@ -289,16 +289,14 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
 
   await expect(cakeHint).toBeVisible();
   const pickOther = list.getByRole("button", {
-    name: /^Geraten, anderes Lebensmittel wählen: /,
+    name: /^Lebensmittel ändern: /,
   });
   await expect(pickOther).toBeInViewport();
   if (viewport) await page.setViewportSize(viewport);
 
   // The wrong guess: cheese for cheesecake, fixed from the row's chip, which opens neither the
   // row's sheet nor its checkbox. The search starts with the line.
-  await expect(pickOther).toHaveAccessibleName(
-    "Geraten, anderes Lebensmittel wählen: Käse · KÄSEKUCHEN",
-  );
+  await expect(pickOther).toHaveAccessibleName("Lebensmittel ändern: Käse · KÄSEKUCHEN");
   await pickOther.click();
   await expect(page.getByRole("dialog", { name: "KÄSEKUCHEN" })).toHaveCount(0);
   const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
