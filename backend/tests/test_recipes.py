@@ -83,16 +83,6 @@ async def test_recipes_come_by_name(anna: Home) -> None:
     assert [r["name"] for r in await recipes(anna)] == ["Bolognese", "Chili", "linsensuppe"]
 
 
-async def test_a_command_sent_twice_is_a_duplicate(anna: Home) -> None:
-    saved = save()
-
-    await anna.send(saved)
-    results = await anna.send(saved)
-
-    assert results[0]["status"] == "duplicate"
-    assert len(await recipes(anna)) == 1
-
-
 async def test_delete_removes_a_recipe_and_saving_restores_it(anna: Home) -> None:
     saved = save()
     deleted = command("delete_recipe", recipe_id=saved["recipe_id"])

@@ -16,7 +16,6 @@ from tests.stock_helpers import (
     Home,
     command,
     join,
-    receipt_pdf,
     summary,
 )
 
@@ -164,6 +163,17 @@ async def _link_receipt_text(home: Home) -> dict[str, Any]:
     return command("link_receipt_text", text="H-MILCH", food_id=MILK)
 
 
+async def _save_recipe(home: Home) -> dict[str, Any]:
+    return command(
+        "save_recipe",
+        recipe_id=str(uuid.uuid4()),
+        name="Pfannkuchen",
+        servings=2,
+        steps="Rühren, braten.",
+        ingredients=[{"food_id": MILK, "amount": "500 ml"}],
+    )
+
+
 async def _undo(home: Home) -> dict[str, Any]:
     await home.send(add := home.add())
     return command("undo", event_id=add["id"])
@@ -191,18 +201,15 @@ SCENARIOS: dict[str, Scenario] = {
     "shopping_check": _shopping_check,
     "shopping_set_quantity": _shopping_set_quantity,
     "shopping_remove": _shopping_remove,
+    "save_recipe": _save_recipe,
     "undo": _undo,
 }
 
 
 async def observe(home: Home) -> list[Any]:
     """Everything a command can change, as the API shows it."""
-    paths = ("stock", "foods", "barcodes")
-    receipt = await home.read_receipt(receipt_pdf("H-MILCH  0,99 B"))
-    return [
-        *[(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths],
-        receipt.json(),
-    ]
+    paths = ("stock", "foods", "barcodes", "receipts/links", "recipes")
+    return [(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths]
 
 
 @pytest.mark.parametrize("kind", SCENARIOS)
