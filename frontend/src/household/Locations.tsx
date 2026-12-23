@@ -183,16 +183,15 @@ function NewLocation({
     <NameForm
       maxLength={40}
       label={t("household.locations.nameLabel")}
-      placeholder={t("household.locations.namePlaceholder")}
+      placeholder={t("household.locations.nameLabel")}
       submitLabel={t("household.locations.addButton")}
       onCancel={onCancel}
       onSubmit={(name) => onSubmit(name, kind)}
     >
       <fieldset className="min-w-0">
-        <legend className="mb-1 text-sm font-extrabold">
+        <legend className="mb-2 text-sm font-extrabold">
           {t("household.locations.kindLabel")}
         </legend>
-        <p className="mb-2 text-sm text-ink-2">{t("household.locations.kindHint")}</p>
         <div className="overflow-hidden rounded-2xl border border-line">
           {KINDS.map((k) => (
             <label

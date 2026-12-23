@@ -546,9 +546,7 @@
       "add": "Add a place",
       "addButton": "Add",
       "nameLabel": "Name of the place",
-      "namePlaceholder": "e.g. Cellar",
       "kindLabel": "How do you store food here?",
-      "kindHint": "Speis uses this to suggest where to put food.",
       "kind": {
         "fridge": "Cold",
         "freezer": "Frozen",
@@ -556,9 +554,9 @@
         "other": "Other"
       },
       "storageOption": {
-        "fridge": "Refrigerated (fridge)",
-        "freezer": "Frozen (freezer)",
-        "pantry": "Room temperature (e.g. spice rack)",
+        "fridge": "Refrigerated",
+        "freezer": "Frozen",
+        "pantry": "Room temperature",
         "other": "Other"
       },
       "rename": "Rename {{name}}",

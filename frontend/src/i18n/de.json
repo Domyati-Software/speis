@@ -546,9 +546,7 @@
       "add": "Ort hinzufügen",
       "addButton": "Hinzufügen",
       "nameLabel": "Name des Orts",
-      "namePlaceholder": "z. B. Keller",
       "kindLabel": "Wie lagerst du Lebensmittel hier?",
-      "kindHint": "Speis nutzt die Auswahl, um passende Lagerorte vorzuschlagen.",
       "kind": {
         "fridge": "Kühlt",
         "freezer": "Friert",
@@ -556,9 +554,9 @@
         "other": "Anderes"
       },
       "storageOption": {
-        "fridge": "Gekühlt (Kühlschrank)",
-        "freezer": "Tiefgekühlt (Gefrierfach)",
-        "pantry": "Ungekühlt (z. B. Gewürzschrank)",
+        "fridge": "Gekühlt",
+        "freezer": "Tiefgekühlt",
+        "pantry": "Ungekühlt",
         "other": "Sonstiges"
       },
       "rename": "{{name}} umbenennen",

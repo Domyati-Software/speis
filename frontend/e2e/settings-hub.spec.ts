@@ -171,8 +171,9 @@ test("a spice cupboard defaults to room temperature and the storage type can be 
   await page.getByRole("button", { name: "Ort hinzufügen" }).click();
   const field = page.getByRole("textbox", { name: "Name des Orts" });
   await field.fill("Gewürze");
-  await expect(page.getByRole("radio", { name: /Ungekühlt/ })).toBeChecked();
-  const frozen = page.getByRole("radio", { name: /Tiefgekühlt/ });
+  const storage = page.getByRole("group", { name: "Wie lagerst du Lebensmittel hier?" });
+  await expect(storage.getByRole("radio", { name: "Ungekühlt", exact: true })).toBeChecked();
+  const frozen = storage.getByRole("radio", { name: "Tiefgekühlt", exact: true });
   await frozen.check();
   await field.fill("Gefriertruhe");
   await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
