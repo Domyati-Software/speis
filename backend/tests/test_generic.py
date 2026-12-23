@@ -4,6 +4,7 @@ receipt Speis has."""
 
 import json
 from pathlib import Path
+from time import perf_counter
 from typing import Any
 
 import msgspec
@@ -511,9 +512,21 @@ def test_a_dated_offer_is_no_receipt() -> None:
     ):
         with pytest.raises(NotAReceipt):
             parse_generic(f"{title}\n{rows}")
-    # A till prints "Angebot" above the item it is for.
-    till = "ZQX MARKT\n20.12.2026\nAngebot\nMilch 1,19 A\nButter 1,99 A\nSUMME EUR 3,18\n"
-    assert len(parse_generic(till).lines) == 2
+    # A till prints "Angebot" above the item it is for, also one whose price is on the next line.
+    # No other document type is a till's.
+    for item in ("Milch 1,19 A", "Milch\n1,19 A"):
+        till = f"ZQX MARKT\n20.12.2026\nAngebot\n{item}\nButter 1,99 A\nSUMME EUR 3,18\n"
+        assert len(parse_generic(till).lines) == 2
+        for document in ("Lieferschein", "Kostenvoranschlag"):
+            with pytest.raises(NotAReceipt):
+                parse_generic(till.replace("Angebot", document))
+
+
+def test_a_title_with_many_references_is_read_at_once() -> None:
+    title = "Gutschrift " + " ".join(f"#{n}" for n in range(24000123, 24000323)) + " (Kopie)"
+    start = perf_counter()
+    assert len(parse_generic(f"{title}\nMilch 1,19 A\nButter 1,99 A\nSUMME EUR 3,18\n").lines) == 2
+    assert perf_counter() - start < 5
 
 
 def test_a_percent_in_a_name_or_a_packaging_word_in_a_name_stays_in_the_name() -> None:

@@ -616,8 +616,21 @@ def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
     ):
         assert redacted_text(table.format(f"{identifier}\n")) == table.format("")
     # A barcode is no card number, and goods below a label are no identifier.
-    for row in ("Milch 4001234567890 1,19\n", "Kunde:\nMEHL 500g\n"):
+    for row in (
+        "Milch 4001234567890 1,19\n",
+        "GTIN 14001234567898 Milch 14,28 €\n",
+        "Kunde:\nMEHL 500g\n",
+        "Kunde:\nMEHL 1050\n1,99 €\n",
+    ):
         assert redacted_text(table.format(row)) == table.format(row.removeprefix("Kunde:\n"))
+
+
+def test_a_payment_line_below_the_total_is_kept_only_without_a_card_number() -> None:
+    total = "Milch 1,19\nSumme\n1,19 €"
+    for payment in ("Visa 41 11 22 22 33 33 44 44", "Visa ****12 34", "Visa 4111 1,19 EUR"):
+        assert redacted_text(f"{total}\n{payment}") == total
+    for payment in ("Visa 1,19 EUR", "Bar 20,00", "Geg. BAR 1.020,00 EUR"):
+        assert redacted_text(f"{total}\n{payment}") == f"{total}\n{payment}"
 
 
 def test_every_fragment_of_an_identifier_is_flagged_but_not_the_count_of_the_next_row() -> None:

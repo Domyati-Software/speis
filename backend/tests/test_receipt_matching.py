@@ -635,6 +635,8 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         "ZQX Fischstäbchen mit veganer Remoulade": "fish_fingers",
         "ZQX Thunfisch mit Soja Dip": "tuna_can",
         "ZQX Nuggets mit Soja": "veggie_schnitzel",
+        "ZQX Schnitzel mit Soja - ohne Fleisch": "veggie_schnitzel",
+        "ZQX Bratwurst mit Tofu statt Fleisch": "veggie_sausage",
         "ZQX Lachsfilet in Marinade für den Grill": "salmon",
         "ZQX Schinkenspeck nach Bacon-Art": "bacon",
         "ZQX Gemüse-Gyros": "frozen_vegetables",

@@ -1731,12 +1731,20 @@ def _plant_words(tokens: tuple[str, ...]) -> frozenset[str]:
     )
 
 
+_DIPS = frozenset(words("dip dips"))
+
+
 def _accompanies(tokens: tuple[str, ...], i: int) -> bool:
-    """Whether the plant word describes what comes with real meat or fish: "ZQX FISCHSTAEBCHEN
-    MIT VEGANER REMOULADE", but not "ZQX NUGGETS MIT SOJA"."""
+    """Whether the plant word describes a sauce that comes with real meat or fish: "ZQX
+    FISCHSTAEBCHEN MIT VEGANER REMOULADE", but not "ZQX NUGGETS MIT SOJA"."""
+    kinds = _food_categories()
+    sauces = (_names().get((word,)) for word in tokens[i + 1 :] if word not in _DIPS)
     return (
         tokens[i - 1 : i] in {(word,) for word in _FLAVOR_JOINS}
-        and tokens[i + 1 : i + 2] not in {(), *((word,) for word in _FLAVOR_JOINS)}
+        and (
+            bool(_DIPS.intersection(tokens[i + 1 :]))
+            or any(food is not None and kinds[food] == "sauces" for food in sauces)
+        )
         and _names_animal(_without_imitated(tokens[: i - 1]))
         and not _PLANT_WORDS.intersection(tokens[: i - 1])
     )

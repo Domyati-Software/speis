@@ -47,7 +47,6 @@ _KEEP_AFTER_TOTAL = re.compile(
     r"|zu\s+bezahlen\b)"
     r")"
 )
-_LONG_DIGITS = re.compile(r"\d{4,}")
 _LETTER_OR_DIGIT = re.compile(r"[^\W_]")
 _SENSITIVE_BOX = re.compile(
     r"(?i)(?:"
@@ -55,16 +54,17 @@ _SENSITIVE_BOX = re.compile(
     r"|payback|karten-?nr|customer|order\s+id|kunde|bestellnummer)\b"
     r"|\bkunden[\s-]?(?:nr|nummer)"
     r"|(?:\*{4,}|x{4,})\s*\d{3,4}"
-    # A card number, whatever the line around it says. A barcode has 13 digits at most.
-    r"|(?<!\d)(?:\d{14,19}|\d{4}(?:[ -]\d{4}){3})(?!\d)"
+    # A card number, whatever the line around it says. A barcode has 14 digits at most.
+    r"|(?<!\d)(?:\d{15,19}|\d{4}(?:[ -]\d{4}){3})(?!\d)"
     r")"
 )
 # A bare identifier such as the number below a `Kundennummer:` label ("4711", "123 456 789",
 # "DE-123.456"), or a fragment of one that OCR split ("DE89", "3704", "00").
 _ID_ONLY = re.compile(r"(?i)^[\W_]*[a-z]{0,2}[\W_]*(?:\d[\s/.-]?)+[\W_]*$")
-# One that mixes letters in, as printed in capitals: "ABC-123456", "GB82 WEST 1234 5698".
+# One that mixes letters in, joined to its digits or in an IBAN: "ABC-123456", "GB82 WEST 1234".
+# A product does not: "MEHL 1050".
 _LETTERED_ID = re.compile(
-    r"^[\W_]*(?=(?:\D*\d){4})(?:(?:[A-Z]{1,4}(?=[\s/.-]|\d)|\d)[\s/.-]?)+[\W_]*$"
+    r"^[\W_]*(?=(?:\D*\d){4})(?:[A-Z]{1,4}[/.-]?\d[A-Z\d/.-]*|[A-Z]{2}\d{2}[A-Z\d\s]+)$"
 )
 # The start of an IBAN and the bank's letters after it, when OCR split them: "GB82", "WEST".
 _IBAN_START = re.compile(r"^[A-Z]{2}\d{2}$")
@@ -669,9 +669,15 @@ def _total_rows(
         end = below + 1
     if end < len(lines):
         after = lines[end].strip()
-        if _KEEP_AFTER_TOTAL.match(after) and not _LONG_DIGITS.search(after) and near(end - 1):
+        if _KEEP_AFTER_TOTAL.match(after) and _is_safe(after) and near(end - 1):
             end += 1
     return total, end - 1
+
+
+def _is_safe(line: str) -> bool:
+    """Whether a line holds too few digits besides its amounts for a payment number, also one OCR
+    split: "Visa 41 11 22"."""
+    return len(re.findall(r"\d", re.sub(AMOUNT_ANY, "", line))) < 4
 
 
 def redacted_text(text: str) -> str | None:
