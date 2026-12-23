@@ -28,7 +28,11 @@ const SAVE_LABELS = {
   avoid_duplicate: "flows.impact.savedAvoided",
 } as const;
 
-const COLORS = { eaten: "var(--brand-ink)", frozen: "#8db5d9", thrownAway: "#e0907f" };
+const COLORS = {
+  eaten: "var(--brand-ink)",
+  frozen: "var(--chart-frozen)",
+  thrownAway: "var(--chart-discarded)",
+};
 
 /** Months, oldest first, in which fewer things were thrown away than the month before. */
 function streakDown(counts: readonly number[]): number {
@@ -94,17 +98,15 @@ function ImpactPage() {
                 ? router.history.back()
                 : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
             }
-            className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+            className="pressable nav-button"
           >
             <Icon name="back" size={20} />
           </button>
-          <h1 className="m-0 min-w-0 text-[20px] font-extrabold leading-tight">
-            {t("flows.impact.title")}
-          </h1>
+          <h1 className="detail-title">{t("flows.impact.title")}</h1>
         </div>
         <fieldset
           aria-label={t("flows.impact.rangeLabel")}
-          className="m-0 flex shrink-0 gap-[2px] rounded-xl border-0 bg-track p-[3px]"
+          className="m-0 flex w-full min-w-0 gap-1 rounded-full border-0 bg-chip p-1 sm:w-auto"
         >
           {(
             [
@@ -118,7 +120,7 @@ function ImpactPage() {
               type="button"
               aria-pressed={range === key}
               onClick={() => setRange(key)}
-              className={`min-h-10 rounded-[9px] px-2.5 text-xs font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
+              className={`min-h-10 flex-1 rounded-full px-3 text-sm font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
             >
               {label}
             </button>
@@ -130,15 +132,15 @@ function ImpactPage() {
         <SkeletonList count={4} />
       ) : (
         <>
-          <section className="flex flex-col gap-3 rounded-[22px] bg-[#1f4d36] p-4 text-white">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[12px] font-extrabold uppercase tracking-[0.04em] text-[#cfe3d5]">
+          <section className="flex flex-col gap-3 surface-report p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[12px] font-extrabold uppercase tracking-[0.04em] text-on-forest">
                 {t("flows.impact.rescuedKicker")}
               </span>
               <button
                 type="button"
                 onClick={() => setShowMethod(true)}
-                className="pressable rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-[#e2ece3]"
+                className="pressable -my-1 min-h-11 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-on-forest"
               >
                 ~ {t("flows.impact.howCalculated")}
               </button>
@@ -147,19 +149,19 @@ function ImpactPage() {
             {impact.rescued_items > 0 ? (
               <>
                 <div>
-                  <div className="text-[28px] font-extrabold leading-tight tabular-nums">
+                  <div className="app-display text-[36px] tabular-nums sm:text-[42px]">
                     {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
                   </div>
-                  <div className="mt-1 text-xs font-bold text-[#cfe3d5]">
+                  <div className="mt-1 text-xs font-bold text-on-forest">
                     {t("flows.impact.saved")}
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[#e2ece3]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-on-forest">
                   <span>{t("flows.impact.rescuedItems", { count: impact.rescued_items })}</span>
                 </div>
               </>
             ) : (
-              <p className="m-0 text-sm font-semibold text-[#e2ece3]">
+              <p className="m-0 text-sm font-semibold text-on-forest">
                 {t("flows.impact.emptyHero")}
               </p>
             )}
@@ -175,7 +177,7 @@ function ImpactPage() {
               />
             )}
 
-          <section className="flex flex-col gap-2.5 rounded-[20px] bg-card p-4">
+          <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-card p-4">
             <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
             <span className="text-[20px] font-extrabold leading-tight">
               {totalOutcomes > 0
@@ -185,43 +187,45 @@ function ImpactPage() {
                     thrown: tally.thrown_away,
                   })}
             </span>
-            <div
-              role="img"
-              aria-label={t("flows.waste.bar", {
-                eaten: tally.eaten,
-                frozen: tally.frozen,
-                thrown: tally.thrown_away,
-              })}
-              className="flex h-3.5 gap-[3px]"
-            >
-              {totalOutcomes === 0 ? (
-                <span className="flex-1 rounded-[7px] bg-track" />
-              ) : (
-                segments.map(([key, count, color]) => (
+            <div className="flex items-center gap-5">
+              <div
+                role="img"
+                aria-label={t("flows.waste.bar", {
+                  eaten: tally.eaten,
+                  frozen: tally.frozen,
+                  thrown: tally.thrown_away,
+                })}
+                className="grid size-24 shrink-0 place-items-center rounded-full sm:size-28"
+                style={{
+                  background: totalOutcomes
+                    ? `conic-gradient(${COLORS.eaten} 0 ${(100 * tally.eaten) / totalOutcomes}%, ${COLORS.frozen} 0 ${(100 * (tally.eaten + tally.frozen)) / totalOutcomes}%, ${COLORS.thrownAway} 0)`
+                    : "var(--chip)",
+                }}
+              >
+                <span className="grid size-[72%] place-items-center rounded-full bg-card text-brand-ink">
+                  <Icon name="leaf" size={30} />
+                </span>
+              </div>
+              <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm font-bold text-ink-3 tabular-nums">
+                {segments.map(([key, count, color]) => (
                   <span
                     key={key}
-                    className="rounded-[7px]"
-                    style={{ flex: count, background: color }}
-                  />
-                ))
-              )}
-            </div>
-            <div className="flex flex-wrap gap-x-3.5 gap-y-1 text-[13px] font-bold text-ink-3">
-              {segments.map(([key, count, color]) => (
-                <span key={key} className="inline-flex items-center gap-1.5">
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 rounded-[3px] dark:outline dark:outline-1 dark:outline-white/20"
-                    style={{ background: color }}
-                  />
-                  {t(`flows.waste.legend.${key}`, { count })}
-                </span>
-              ))}
+                    className="inline-flex items-center gap-2 [overflow-wrap:anywhere]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="size-3 shrink-0 rounded-full"
+                      style={{ background: color }}
+                    />
+                    {t(`flows.waste.legend.${key}`, { count })}
+                  </span>
+                ))}
+              </div>
             </div>
           </section>
 
           {impact.months.some((m) => m.saved_cents > 0 || m.wasted_cents > 0) && (
-            <section className="flex flex-col gap-3 rounded-[20px] bg-card p-4">
+            <section className="flex flex-col gap-3 rounded-3xl border border-line bg-card p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <SectionTitle>{t("flows.impact.trendTitle")}</SectionTitle>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-ink-2">
@@ -230,12 +234,12 @@ function ImpactPage() {
                     {t("flows.impact.trendSaved")}
                   </span>
                   <span className="inline-flex items-center gap-1">
-                    <span className="size-2 rounded-full bg-[#e0907f]" />
+                    <span className="size-2 rounded-full bg-chart-discarded" />
                     {t("flows.impact.trendWasted")}
                   </span>
                 </div>
               </div>
-              <div className="grid h-28 grid-cols-6 items-end gap-2 pt-2">
+              <div className="grid grid-cols-6 items-end gap-1">
                 {impact.months.map((m, idx) => {
                   const savedH =
                     m.saved_cents > 0
@@ -251,7 +255,8 @@ function ImpactPage() {
                       key={m.month}
                       type="button"
                       onClick={() => setSelectedMonthIdx(idx)}
-                      className="flex flex-col items-center gap-1.5"
+                      aria-pressed={active}
+                      className="flex flex-col items-center gap-1.5 rounded-xl py-2 hover:bg-chip aria-pressed:bg-brand-soft"
                     >
                       <span className="flex h-[82px] items-end gap-1">
                         <span
@@ -259,7 +264,7 @@ function ImpactPage() {
                           style={{ height: `${savedH}px`, opacity: active ? 1 : 0.45 }}
                         />
                         <span
-                          className="w-2.5 rounded-t-md bg-[#e0907f] transition-opacity"
+                          className="w-2.5 rounded-t-md bg-chart-discarded transition-opacity"
                           style={{ height: `${wastedH}px`, opacity: active ? 1 : 0.45 }}
                         />
                       </span>
@@ -271,11 +276,14 @@ function ImpactPage() {
                 })}
               </div>
               {activeMonth && (
-                <div className="flex flex-col gap-1 rounded-xl bg-canvas px-3 py-2 text-xs font-bold">
+                <div
+                  aria-live="polite"
+                  className="flex flex-col gap-1 rounded-xl bg-canvas px-3 py-2 text-sm font-bold"
+                >
                   <span className="font-extrabold text-ink">
                     {monthName(activeMonth.month as IsoDate, "long")}
                   </span>
-                  <div className="flex items-center justify-between gap-2 tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
                     <span className="text-brand-ink">
                       {t("flows.impact.trendSaved")}:{" "}
                       {formatMoney(activeMonth.saved_cents, impact.currency, language, true)}
@@ -442,7 +450,7 @@ function ImpactPage() {
             <button
               type="button"
               onClick={() => setShowMethod(false)}
-              className="pressable min-h-12 w-full rounded-2xl bg-brand text-sm font-extrabold text-white"
+              className="pressable action-primary action-compact w-full"
             >
               {t("flows.impact.sheetClose")}
             </button>

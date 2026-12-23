@@ -139,49 +139,43 @@ function OAuthAuthorize() {
     !params || (preview.error instanceof ApiError && preview.error.status < 500);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 bg-canvas p-6">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 bg-canvas px-4 py-[max(20px,env(safe-area-inset-top))]">
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="flex size-20 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
+        <span className="flex size-16 items-center justify-center surface-feature">
           <Icon name="sparkle" size={38} />
         </span>
         <p className="m-0 text-sm font-bold text-ink-2">{t("oauth.eyebrow")}</p>
       </div>
 
       {invalidRequest ? (
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 text-center">
-          <h1 className="m-0 text-xl font-extrabold">{t("oauth.invalidTitle")}</h1>
+        <div className="flex flex-col gap-3 rounded-3xl border border-line bg-card p-5 text-center">
+          <h1 className="detail-title">{t("oauth.invalidTitle")}</h1>
           <p className="m-0 text-sm font-semibold text-ink-2">{t("oauth.invalidBody")}</p>
-          <Link
-            to="/"
-            className="pressable mx-auto mt-1 inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink no-underline"
-          >
+          <Link to="/" className="pressable action-secondary action-inline mx-auto mt-1">
             {t("oauth.backHome")}
           </Link>
         </div>
       ) : preview.isError ? (
-        <div className="flex flex-col gap-3 rounded-2xl bg-card p-5 text-center">
-          <h1 className="m-0 text-xl font-extrabold">{t("oauth.offlineTitle")}</h1>
+        <div className="flex flex-col gap-3 rounded-3xl border border-line bg-card p-5 text-center">
+          <h1 className="detail-title">{t("oauth.offlineTitle")}</h1>
           <p className="m-0 text-sm font-semibold text-ink-2">{t("oauth.offlineBody")}</p>
           <div className="mt-1 flex flex-wrap justify-center gap-2">
             <button
               type="button"
               onClick={() => void preview.refetch()}
-              className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand px-4 text-sm font-extrabold text-white"
+              className="pressable action-primary action-inline"
             >
               {t("oauth.retry")}
             </button>
-            <Link
-              to="/"
-              className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink no-underline"
-            >
+            <Link to="/" className="pressable action-secondary action-inline">
               {t("oauth.backHome")}
             </Link>
           </div>
         </div>
       ) : preview.data && me ? (
-        <div className="flex flex-col gap-4 rounded-2xl bg-card p-5">
+        <div className="flex flex-col gap-4 rounded-3xl border border-line bg-card p-5">
           <div className="flex flex-col items-center gap-1.5 text-center">
-            <h1 className="m-0 text-2xl font-extrabold leading-tight">
+            <h1 className="detail-title">
               {t("oauth.title", { client: preview.data.client_name })}
             </h1>
             <p className="m-0 max-w-full break-all rounded-lg border border-line bg-canvas px-2.5 py-1 font-mono text-xs font-bold text-ink">
@@ -190,7 +184,7 @@ function OAuthAuthorize() {
             <p className="m-0 text-sm font-semibold text-ink-2">{t("oauth.subtitle")}</p>
           </div>
 
-          <ul className="m-0 flex list-none flex-col gap-2 rounded-xl bg-canvas p-3.5 text-sm font-semibold text-ink">
+          <ul className="m-0 flex list-none flex-col gap-2.5 rounded-2xl bg-brand-soft p-3.5 text-sm font-semibold text-ink">
             <li className="flex items-center gap-2">
               <Icon name="check" size={16} className="text-brand-ink" />
               <span>{t("oauth.permStock")}</span>
@@ -224,7 +218,7 @@ function OAuthAuthorize() {
               type="button"
               disabled={chosen.length === 0 || approve.isPending}
               onClick={() => approve.mutate()}
-              className="pressable min-h-[50px] rounded-2xl bg-brand px-4 text-base font-extrabold text-white disabled:opacity-60"
+              className="pressable action-primary action-compact"
             >
               {approve.isPending ? t("oauth.connecting") : t("oauth.allow")}
             </button>

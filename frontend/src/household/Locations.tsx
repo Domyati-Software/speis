@@ -2,13 +2,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHouseholdAdmin, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { Household, Location, LocationKind } from "../ui/model";
+import type { Household, Location } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
-import { Segmented } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { IconButton, ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
-const KINDS: LocationKind[] = ["fridge", "freezer", "pantry", "other"];
+const kindIcons = { fridge: "box", freezer: "snow", pantry: "pack", other: "home" } as const;
 
 export function Locations({ household }: { household: Household }) {
   const { t } = useTranslation();
@@ -64,7 +63,7 @@ export function Locations({ household }: { household: Household }) {
 
   return (
     <section className="flex flex-col gap-1.5">
-      <div className="overflow-hidden rounded-2xl bg-card">
+      <div className="overflow-hidden rounded-3xl border border-line bg-card">
         {locations.map((location, index) =>
           renaming === location.id ? (
             <div key={location.id} className="border-divider border-t px-3.5 first:border-t-0">
@@ -85,7 +84,12 @@ export function Locations({ household }: { household: Household }) {
               />
             </div>
           ) : (
-            <div key={location.id} className={ROW}>
+            <div key={location.id} className={`${ROW} py-2`}>
+              {!editing && (
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-chip text-brand-ink">
+                  <Icon name={kindIcons[location.kind]} size={21} />
+                </span>
+              )}
               {editing ? (
                 <button
                   type="button"
@@ -120,7 +124,7 @@ export function Locations({ household }: { household: Household }) {
                   />
                 </span>
               ) : (
-                <span className="shrink-0 text-[13px] font-semibold text-ink-2">
+                <span className="shrink-0 rounded-full bg-chip px-2.5 py-1 text-[13px] font-bold text-ink-3 tabular-nums">
                   {stock
                     ? unitsIn(location) > 0
                       ? t("household.locations.count", { count: unitsIn(location) })
@@ -164,36 +168,54 @@ export function Locations({ household }: { household: Household }) {
   );
 }
 
+// Existing places can be "other". New places use the three storage types with shelf-life defaults.
+const STORAGE_OPTIONS = ["fridge", "freezer", "pantry"] as const;
+type StorageOption = (typeof STORAGE_OPTIONS)[number];
+
 function NewLocation({
   onSubmit,
   onCancel,
 }: {
-  onSubmit: (name: string, kind: LocationKind) => Promise<void>;
+  onSubmit: (name: string, kind: StorageOption) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<LocationKind>("pantry");
+  const [kind, setKind] = useState<StorageOption>("pantry");
   return (
     <NameForm
       maxLength={40}
       label={t("household.locations.nameLabel")}
-      placeholder={t("household.locations.namePlaceholder")}
+      placeholder={t("household.locations.nameLabel")}
       submitLabel={t("household.locations.addButton")}
       onCancel={onCancel}
       onSubmit={(name) => onSubmit(name, kind)}
     >
-      <div className="flex flex-col gap-1">
-        <span className="mx-1 text-[13px] font-bold text-ink-2">
+      <fieldset className="min-w-0">
+        <legend className="mb-2 text-sm font-extrabold">
           {t("household.locations.kindLabel")}
-        </span>
-        <Segmented
-          label={t("household.locations.kindLabel")}
-          wrap
-          value={kind}
-          onChange={setKind}
-          options={KINDS.map((k) => ({ value: k, label: t(`household.locations.kind.${k}`) }))}
-        />
-      </div>
+        </legend>
+        <div className="overflow-hidden rounded-2xl border border-line">
+          {STORAGE_OPTIONS.map((k) => (
+            <label
+              key={k}
+              className="flex min-h-11 cursor-pointer items-center gap-3 border-divider border-t px-3 py-2 first:border-t-0 has-checked:bg-brand-soft"
+            >
+              <Icon name={kindIcons[k]} size={20} className="shrink-0 text-brand-ink" />
+              <span className="flex-1 text-sm font-bold">
+                {t(`household.locations.storageOption.${k}`)}
+              </span>
+              <input
+                type="radio"
+                name="kind"
+                value={k}
+                checked={kind === k}
+                onChange={() => setKind(k)}
+                className="size-4 accent-brand"
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </NameForm>
   );
 }

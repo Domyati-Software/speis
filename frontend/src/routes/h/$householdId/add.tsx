@@ -33,7 +33,7 @@ import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
 import { ReceiptReviewScreen } from "../../../add/ReceiptReviewScreen";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
 import { classifyReceiptFiles } from "../../../add/receiptFiles";
-import { ListChips, SessionList, UnpackList } from "../../../add/UnpackLists";
+import { SessionList, ShoppingChoices, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
   initialUnpack,
@@ -565,7 +565,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       className={`unpack-page overflow-hidden lg:inset-x-4 lg:max-w-5xl ${
         scanning
           ? "bg-cam text-white"
-          : "bg-cam text-white lg:border lg:border-line lg:bg-canvas lg:text-ink"
+          : "bg-panel text-brand-ink lg:border lg:border-line lg:bg-canvas lg:text-ink"
       }`}
     >
       {blocker.status === "blocked" && (
@@ -600,7 +600,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
         }
         statusText={
           scanning && (
-            <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-[#e8ece8]">
+            <p className="absolute inset-x-4 bottom-[30px] m-0 text-center text-sm font-semibold text-cam-copy">
               {camera.struggling ? (
                 <button
                   type="button"
@@ -712,12 +712,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
               <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:p-6">
                 {live.length === 0 && (
                   <>
-                    <p className="m-0 text-[15px] font-semibold text-ink-2 lg:hidden [@media(max-height:36rem)]:hidden">
+                    <p className="m-0 text-sm font-semibold text-ink-2 lg:hidden [@media(max-height:36rem)]:hidden">
                       {t("add.emptyHint")}
                     </p>
-                    <h2 className="m-0 hidden text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3 lg:block">
-                      {t("add.receipt.manualTitle")}
-                    </h2>
+                    <h2 className="form-title hidden lg:block">{t("add.receipt.manualTitle")}</h2>
                   </>
                 )}
                 <InlineFoodSearch
@@ -739,14 +737,15 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
                     />
                   )}
                   {stillOnList.length > 0 && (
-                    <ListChips
+                    <ShoppingChoices
                       title={t(live.length > 0 ? "flows.add.stillOnList" : "flows.add.yourList")}
                       items={stillOnList}
+                      householdId={householdId}
                       onPick={fromList}
                     />
                   )}
                   <fieldset aria-label={t("add.frequent")} className="m-0 min-w-0 border-0 p-0">
-                    <h2 className="mx-1 mt-0 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                    <h2 className="mx-1 mt-0 mb-2 text-base font-extrabold text-ink">
                       {t("add.frequent")}
                     </h2>
                     {foods ? (

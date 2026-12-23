@@ -34,12 +34,12 @@ function CategoryView() {
           to="/h/$householdId/inventory/have"
           params={{ householdId }}
           aria-label={t("recipes.have.backToHave")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+          className="pressable nav-button"
         >
-          <Icon name="back" size={22} />
+          <Icon name="back" size={20} />
         </Link>
         <div className="min-w-0">
-          <h1 className="m-0 break-words text-2xl font-extrabold leading-[1.2]">{categoryName}</h1>
+          <h1 className="detail-title">{categoryName}</h1>
           <div className="text-[13px] font-semibold text-ink-2">
             {t("recipes.have.categorySub", {
               items: t("recipes.have.items", { count: items.length }),
@@ -66,8 +66,8 @@ function FoodGroup({ householdId, lots }: { householdId: string; lots: StockItem
   if (!first) return null;
   const label = lotName(first, first.variant);
   return (
-    <div className="overflow-hidden rounded-2xl bg-card">
-      <div className="flex items-center gap-3 px-3.5 py-2">
+    <div className="overflow-hidden rounded-3xl border border-line bg-card">
+      <div className="flex items-center gap-3 bg-panel px-3.5 py-2.5">
         <Tile
           short={first.short}
           icon={first.icon}
@@ -76,7 +76,9 @@ function FoodGroup({ householdId, lots }: { householdId: string; lots: StockItem
           size="md"
           homemade={first.homemade}
         />
-        <span className="min-w-0 flex-1 truncate text-base font-extrabold">{label}</span>
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-extrabold">
+          {label}
+        </span>
         <span className="text-sm font-extrabold text-ink-2">
           {lots.reduce((sum, lot) => sum + lot.units, 0)}
         </span>
@@ -103,13 +105,13 @@ function LotRow({ householdId, lot }: { householdId: string; lot: StockItem }) {
     <Link
       to="/h/$householdId/food/$foodId"
       params={{ householdId, foodId: lot.foodId }}
-      className="flex min-h-[46px] items-center gap-2.5 border-divider border-t pr-3.5 pl-16 text-ink no-underline"
+      className="flex min-h-14 flex-wrap items-center gap-2 border-divider border-t px-3.5 py-1.5 hover:bg-chip text-ink no-underline"
     >
-      <span className="shrink-0 whitespace-nowrap rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-chip-ink">
+      <span className="max-w-full [overflow-wrap:anywhere] rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-chip-ink">
         {lot.location.name}
       </span>
       {!lot.counted && (lot.openedOn || lot.level !== "full") && <LevelBars level={lot.level} />}
-      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink-3">
+      <span className="min-w-16 flex-1 [overflow-wrap:anywhere] text-[13px] font-semibold text-ink-3">
         {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
       </span>
       <Pill badge={badge(lot)} />

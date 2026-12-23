@@ -82,7 +82,7 @@ export function ExpiredPrompt({
   );
 }
 
-function ExpiredSheet({
+export function ExpiredSheet({
   householdId,
   item,
   position,
@@ -188,9 +188,7 @@ function ExpiredSheet({
             {!estimated && <Icon name="calendar" size={12} />}
             {t(estimated ? "flows.expired.estimatedTag" : "flows.expired.manualTag")}
           </span>
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight">
-            {t("flows.expired.title", { name: foodName })}
-          </h2>
+          <h2 className="sheet-title">{t("flows.expired.title", { name: foodName })}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
             {t(`flows.expired.${message}`, { when })}
           </p>

@@ -179,10 +179,12 @@ class Promotion(Struct, forbid_unknown_fields=True):
 
 
 class Entry(Struct, omit_defaults=True, forbid_unknown_fields=True):
-    """What became of one capture. `forgetting` says forget began to delete it."""
+    """What became of one capture. `forgetting` says forget began to delete it. `checked` holds
+    the food a person found right for a row name, a catalog key or `none`."""
 
     promotion: Promotion | None = None
     forgetting: bool = False
+    checked: dict[str, str] = {}
 
 
 class Ledger(Struct, omit_defaults=True, forbid_unknown_fields=True):

@@ -76,7 +76,7 @@ export function AssistantPromo({
       <Link
         to="/h/$householdId/assistant"
         params={{ householdId }}
-        className="pressable inline-flex min-h-11 items-center justify-center gap-3 rounded-xl bg-brand px-4 text-sm font-extrabold text-white no-underline sm:self-start"
+        className="pressable action-primary action-inline sm:self-start"
       >
         {t("assistantPromo.cta")}
         <Icon name="chevronRight" size={17} />

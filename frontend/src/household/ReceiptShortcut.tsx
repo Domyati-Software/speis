@@ -41,7 +41,7 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5 [overflow-wrap:anywhere]">
-      <section className="grid grid-cols-1 gap-3 rounded-2xl border border-line bg-card p-4 sm:p-5">
+      <section className="grid grid-cols-1 gap-3 surface-group p-4 sm:p-5">
         <h2 className="m-0 flex items-center gap-2 text-base font-extrabold">
           <Icon name="home" size={19} className="shrink-0 text-brand-ink" />
           {t("household.receiptShortcut.urlLabel")}
@@ -84,7 +84,7 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
         </p>
       </section>
 
-      <section className="rounded-2xl border border-line bg-card">
+      <section className="surface-group">
         <div className="grid grid-cols-1 items-center gap-4 rounded-t-2xl border-b border-line bg-panel p-4 sm:grid-cols-2 sm:gap-6 sm:p-5">
           <div>
             <p className="m-0 mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-brand-ink">

@@ -81,7 +81,7 @@ export function AssistantKey({
               placeholder={t("household.mcp.namePlaceholder")}
               enterKeyHint="done"
               maxLength={60}
-              className="h-11 min-w-0 rounded-xl border border-line bg-canvas px-3 text-sm font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-brand"
+              className="h-11 min-w-0 rounded-xl border border-line bg-canvas px-3 text-sm font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-focus"
             />
           </label>
           {households.length > 1 && (

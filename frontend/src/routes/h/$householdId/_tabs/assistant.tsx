@@ -75,20 +75,20 @@ function AssistantPage() {
           fallback="/h/$householdId/intelligence"
           label={t("common.back")}
         />
-        <h1 className="m-0 text-2xl font-extrabold">{t("assistantPromo.cta")}</h1>
+        <h1 className="detail-title">{t("assistantPromo.cta")}</h1>
       </div>
-      <section className="flex flex-col gap-4 rounded-3xl border border-line bg-panel p-5 dark:bg-card sm:p-7">
+      <section className="grid items-center gap-3 rounded-3xl bg-panel p-5 sm:grid-cols-2 sm:gap-x-8 sm:p-7">
         <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-xs font-extrabold text-white">
           <Icon name="sparkle" size={15} className="text-amber-fill" />
           {t("assistantPage.kicker")}
         </span>
-        <h2 className="app-display m-0 max-w-xl text-[30px] text-brand-ink leading-tight sm:text-[40px]">
+        <h2 className="app-display m-0 max-w-xl text-[26px] text-brand-ink sm:text-[32px]">
           {t("assistantPromo.home.title")}
         </h2>
         <p className="m-0 max-w-xl text-sm font-semibold text-ink-2 sm:text-base">
           {t("assistantPage.intro")}
         </p>
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-3 sm:col-start-2 sm:row-span-3 sm:row-start-1 sm:p-5">
           <p className="m-0 text-sm font-extrabold text-brand-ink">
             {t("assistantPage.compatible")}
           </p>
@@ -101,7 +101,7 @@ function AssistantPage() {
       <McpSettings key={householdId} householdId={householdId} />
       <section aria-labelledby="assistant-examples" className="flex flex-col gap-3">
         <div>
-          <h2 id="assistant-examples" className="m-0 text-xl font-extrabold">
+          <h2 id="assistant-examples" className="feature-title">
             {t("assistantPage.examplesTitle")}
           </h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
@@ -110,10 +110,7 @@ function AssistantPage() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {SCENARIOS.map((scenario) => (
-            <article
-              key={scenario.id}
-              className="flex flex-col gap-3 rounded-2xl border border-line bg-card p-4 sm:p-5"
-            >
+            <article key={scenario.id} className="flex flex-col gap-3 surface-group p-4 sm:p-5">
               <div className="flex items-center gap-2.5">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
                   <Icon name={scenario.icon} size={20} />
@@ -125,14 +122,14 @@ function AssistantPage() {
                 <GroceryPhotoExample />
               ) : (
                 <>
-                  <blockquote className="m-0 mt-auto rounded-xl bg-canvas p-3 text-sm font-bold text-ink">
+                  <blockquote className="m-0 mt-auto rounded-[18px_18px_4px_18px] bg-brand-soft p-3 text-sm font-bold text-brand-ink">
                     {t(scenario.prompt)}
                   </blockquote>
                   <button
                     type="button"
                     aria-label={t("assistantPage.copyLabel", { title: t(scenario.title) })}
                     onClick={() => void copy(t(scenario.prompt), t("assistantPage.copied"))}
-                    className="pressable -my-1 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-extrabold text-brand-ink hover:bg-brand-soft"
+                    className="pressable -my-1 inline-flex min-h-11 items-center gap-1.5 self-end rounded-lg px-2 text-sm font-extrabold text-brand-ink hover:bg-brand-soft"
                   >
                     <Icon name="copy" size={16} />
                     {t("assistantPage.copy")}

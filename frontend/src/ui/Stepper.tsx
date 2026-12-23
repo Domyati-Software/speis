@@ -4,13 +4,13 @@ import { Icon } from "./Icon";
 const styles = {
   default: {
     container: "gap-3",
-    button: "size-10 rounded-full border-[1.5px] border-line bg-card text-brand-ink",
+    button: "size-11 rounded-full border border-line bg-card text-brand-ink",
     count: "min-w-7 text-xl",
     icon: 18,
   },
   compact: {
     container: "gap-1",
-    button: "size-10 text-brand-ink",
+    button: "size-11 rounded-full text-brand-ink pointer-hover:bg-chip",
     count: "w-5 text-lg",
     icon: 18,
   },

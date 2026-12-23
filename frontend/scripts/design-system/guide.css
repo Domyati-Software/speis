@@ -1,0 +1,638 @@
+/* Documentation layout only. The samples import the same CSS as the installed app. */
+#guide {
+  font-weight: 600;
+  --guide-width: 1160px;
+  --pad: clamp(16px, 4vw, 48px);
+  --gap: clamp(12px, 2vw, 24px);
+}
+#guide main,
+.guide-bar > div {
+  max-width: var(--guide-width);
+  margin: auto;
+  padding-inline: var(--pad);
+}
+.guide-bar {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--canvas);
+  z-index: 4;
+  border-bottom: 1px solid var(--line);
+}
+.guide-bar > div,
+.tools,
+.guide-logo,
+.guide-bar nav,
+.guide-bar a,
+.guide-heading h2,
+.swatch > span,
+.pair,
+.spacing,
+.sizes > div,
+.inline-demo,
+.guide-list li,
+.guide-note,
+.guide-feature > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guide-bar > div {
+  min-height: 76px;
+  justify-content: space-between;
+}
+.guide-bar nav {
+  gap: clamp(12px, 2vw, 28px);
+}
+.guide-bar a {
+  min-height: 44px;
+  color: var(--brand-ink);
+  text-decoration: none;
+}
+.guide-bar nav a {
+  color: var(--ink-2);
+  font-weight: 750;
+  font-size: 15px;
+}
+.guide-bar nav a:hover {
+  color: var(--brand-ink);
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.guide-logo {
+  font-size: 28px;
+}
+.tools .action-outline[aria-pressed="true"] {
+  background: var(--brand-soft);
+  border-color: var(--green-line);
+}
+.guide-hero {
+  margin-top: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(24px, 4vw, 48px);
+  gap: 16px;
+  scroll-margin-top: 130px;
+}
+.guide-hero h1 {
+  font-size: clamp(38px, 6.3vw, 74px);
+  margin: 8px 0 12px;
+}
+.guide-hero p {
+  font-size: clamp(16px, 1.8vw, 20px);
+  line-height: 1.45;
+}
+.guide-hero > span {
+  max-width: 230px;
+  width: 28%;
+}
+.guide-section {
+  margin: clamp(38px, 5vw, 64px) 0;
+  scroll-margin-top: 116px;
+}
+.guide-section + .guide-section {
+  padding-top: 46px;
+  border-top: 1px solid var(--line);
+}
+.guide-heading {
+  margin-bottom: 20px;
+}
+.guide-heading h2 {
+  font-size: clamp(30px, 3vw, 38px);
+  color: var(--brand-ink);
+  gap: 14px;
+}
+.guide-heading :where(h2) span {
+  font: 800 14px var(--font-sans);
+  letter-spacing: 0.02em;
+  background: var(--brand-soft);
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+}
+.guide-section p {
+  color: var(--ink-2);
+  max-width: 76ch;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.guide-section > p,
+.guide-heading p {
+  margin-block: 10px 20px;
+}
+.guide-section small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.guide-section strong {
+  font-weight: 800;
+}
+.guide-section code {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.swatches,
+.pair-grid,
+.guide-two,
+.sizes,
+.corners,
+.icon-line {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.swatches {
+  gap: 14px;
+}
+.swatch {
+  overflow: hidden;
+  text-align: left;
+  padding: 5px;
+  transition: border-color 150ms ease;
+}
+.swatch:hover {
+  border-color: var(--green-line);
+}
+.swatch > span {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.swatch > :not(:first-child) {
+  margin: 8px 8px 0;
+}
+.swatch > :last-child {
+  color: var(--ink-2);
+  margin: 2px 8px 8px;
+}
+.swatch strong {
+  font-size: 15px;
+  line-height: 1.5;
+}
+.swatch .swatch-fill {
+  display: grid;
+  place-content: center;
+  height: 72px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.copy-confirm {
+  color: var(--ink);
+  background: var(--card);
+  border-radius: var(--radius-control);
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.swatch code,
+.copy-note {
+  user-select: text;
+}
+.guide-section > .copy-note {
+  margin: 6px 0 16px;
+  min-height: 24px;
+  color: var(--brand-ink);
+  font-size: 14px;
+}
+.pair-grid {
+  row-gap: 14px;
+}
+.pair > span {
+  display: grid;
+  place-items: center;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 14px;
+  font-size: 20px;
+  font-weight: 800;
+}
+.pair small {
+  font-size: 13px;
+}
+.type-table > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 32%);
+  align-items: center;
+  gap: 8px;
+  padding: 18px 24px;
+  min-height: 78px;
+}
+.type-table > :where(div) + div,
+.guide-list :where(li) + li {
+  border-top: 1px solid var(--divider);
+}
+.sample-body {
+  font-size: 16px;
+}
+.sample-meta {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.type-table code {
+  color: var(--brand-ink);
+}
+.frames,
+.guidance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: var(--gap);
+  margin-top: 16px;
+}
+.frames p,
+.guidance p {
+  font-size: 15px;
+}
+.guidance strong {
+  display: block;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.frame {
+  display: grid;
+  margin: 0 0 16px;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--green-line);
+  background-color: var(--card);
+  border-radius: var(--radius-control);
+  height: 142px;
+}
+.frame::before,
+.frame::after {
+  content: "";
+  border-radius: 4px;
+  grid-column: 1 / -1;
+  background: var(--brand-soft);
+  height: 12px;
+}
+.frame::after {
+  background: var(--brand);
+}
+.frame > div {
+  border-radius: 4px;
+  background: var(--chip);
+}
+.frame.phone {
+  width: 92px;
+  grid-template-rows: auto repeat(4, 1fr) auto;
+}
+.frame.tablet {
+  width: 176px;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 1fr 1fr auto;
+}
+.frame.desktop {
+  max-width: 240px;
+  grid-template-columns: 44fr 56fr;
+  grid-template-rows: auto 1fr;
+}
+.frame.desktop::before {
+  background: var(--brand);
+}
+.frame.desktop::after {
+  display: none;
+}
+.guide-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.demo,
+.stack,
+.guide-label,
+.guide-feature {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.demo {
+  padding: clamp(16px, 2.4vw, 28px);
+}
+.spacing {
+  gap: 14px;
+  font-size: 15px;
+}
+.spacing code {
+  min-width: 46px;
+}
+.spacing span {
+  display: block;
+  height: 20px;
+  background: var(--brand-ink);
+  border-radius: 3px;
+}
+.corners {
+  gap: 8px;
+  margin-block: 12px;
+}
+.corners > div {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+.corners span {
+  width: 100%;
+  max-width: 72px;
+  aspect-ratio: 1.06;
+  background: var(--brand-soft);
+  border: 1px solid var(--green-line);
+  margin-bottom: 4px;
+}
+.corners strong {
+  text-transform: capitalize;
+}
+.sizes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 28px 0;
+  align-items: end;
+}
+.sizes > :where(div) > span {
+  width: 14px;
+  background: var(--brand);
+  border-radius: 4px;
+}
+.guide-label {
+  gap: 6px;
+  font-weight: 800;
+}
+.inline-demo {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.portion-pill {
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  padding: 2px 4px;
+}
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.demo .outline-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-row);
+}
+.icon-line {
+  color: var(--brand-ink);
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  padding: 22px 4px;
+  gap: 12px 8px;
+  margin: 20px 0 10px;
+  background: var(--brand-soft);
+  border-radius: var(--radius-row);
+}
+.icon-line span {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.guide-example {
+  padding: 0;
+}
+.guide-list {
+  padding: 0;
+  margin: 0;
+}
+.guide-list li {
+  min-height: 68px;
+  padding: 10px 14px;
+}
+.guide-list li > div {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.clear-demo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.guide-feature {
+  flex: 1;
+  justify-content: center;
+  padding: 24px;
+  gap: 12px;
+}
+.fan {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  margin: 20px 0;
+}
+.fan > :first-child {
+  transform: rotate(-12deg);
+}
+.fan > :nth-child(2) {
+  transform: translateY(-9px);
+}
+.fan > :last-child {
+  transform: rotate(12deg);
+}
+.guide-note {
+  padding: 18px 0;
+  align-items: start;
+  gap: 12px;
+  margin-block: 16px;
+  border-top: 1px solid var(--line);
+}
+.guide-note p {
+  max-width: none;
+}
+#guide footer {
+  border-top: 1px solid var(--line);
+  padding-block: 26px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+@media screen and (max-width: 900px) {
+  .guide-bar > div {
+    flex-wrap: wrap;
+    padding-top: 10px;
+    gap: 4px;
+  }
+  .guide-bar nav {
+    order: 3;
+    flex: 0 0 100%;
+    justify-content: space-between;
+  }
+  .swatches,
+  .pair-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .guide-two {
+    grid-template-columns: 1fr;
+  }
+  .icon-line {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 630px) {
+  .guide-bar {
+    position: static;
+  }
+  .guide-hero,
+  .guide-section {
+    scroll-margin-top: 12px;
+  }
+  .guide-bar nav {
+    flex-wrap: wrap;
+    justify-content: start;
+    gap: 0 16px;
+  }
+  .guide-bar nav a {
+    font-size: 14px;
+  }
+  .guide-logo {
+    font-size: 23px;
+  }
+  .guide-logo img {
+    width: 27px;
+  }
+  .tools {
+    gap: 6px;
+  }
+  .tools button {
+    padding-inline: 10px;
+  }
+  .guide-hero {
+    margin-top: 16px;
+    flex-direction: column-reverse;
+    align-items: start;
+    gap: 8px;
+  }
+  .guide-hero > span {
+    width: 112px;
+    margin: 0;
+  }
+  .guide-hero h1 {
+    font-size: clamp(32px, 8.5vw, 46px);
+  }
+  .swatches,
+  .pair-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .swatch .swatch-fill {
+    height: 60px;
+  }
+  .swatch > :not(:first-child) {
+    margin-inline: 5px;
+  }
+  .swatch code {
+    font-size: 12px;
+  }
+  .swatch svg {
+    display: none;
+  }
+  .pair {
+    gap: 6px;
+  }
+  .pair > span {
+    min-width: 40px;
+    min-height: 44px;
+  }
+  .pair small {
+    font-size: 12px;
+  }
+  .type-table > div {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+  .type-table > div > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    align-items: center;
+    font-size: 14px;
+  }
+  .type-table small {
+    font-size: 13px;
+  }
+  .corners {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 20px;
+  }
+  .sizes {
+    grid-template-columns: 1fr;
+  }
+  .icon-line {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .icon-line code {
+    font-size: 11px;
+  }
+  .guide-feature {
+    padding: 20px;
+  }
+  .demo fieldset {
+    flex-wrap: wrap;
+  }
+}
+@media print {
+  @page {
+    size: 1080px 1170px;
+    margin: 36px 40px 48px;
+    @bottom-left {
+      content: "Speis   /   Design system     •     Draft 01";
+      font:
+        700 14px "Nunito Variable",
+        sans-serif;
+    }
+    @bottom-right {
+      content: counter(page) "   /   " counter(pages);
+      font:
+        700 14px "Nunito Variable",
+        sans-serif;
+    }
+  }
+  * {
+    print-color-adjust: exact;
+  }
+  #guide {
+    --pad: 0px;
+  }
+  .guide-bar,
+  .tools,
+  #guide footer,
+  .swatch svg,
+  .copy-confirm,
+  .copy-note {
+    display: none;
+  }
+  .guide-section {
+    margin-block: 28px;
+    break-inside: avoid;
+  }
+  .guide-section + .guide-section {
+    break-before: page;
+    border: none;
+    padding-top: 8px;
+  }
+  .guide-hero {
+    margin-top: 0;
+    padding: 20px 30px;
+  }
+  .guide-hero h1 {
+    font-size: 58px;
+  }
+  .guide-hero > span {
+    max-width: 162px;
+  }
+  .type-table > div {
+    padding-block: 10px;
+  }
+  .swatch .swatch-fill {
+    height: 46px;
+  }
+  .guide-section > h3 {
+    margin-top: 22px;
+  }
+  .guide-section > article,
+  .demo {
+    break-inside: avoid;
+  }
+}

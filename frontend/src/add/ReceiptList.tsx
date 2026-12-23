@@ -237,12 +237,12 @@ export function ReceiptList({
           type="button"
           onClick={onClose}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink"
+          className="pressable nav-button"
         >
           <Icon name="close" size={22} />
         </button>
         <div className="min-w-0">
-          <h1 className="m-0 text-xl font-extrabold leading-tight">{t("add.receipt.title")}</h1>
+          <h1 className="form-title">{t("add.receipt.title")}</h1>
           <p className="m-0 text-[13px] font-semibold text-ink-2">
             {t("add.receipt.lines", { count: rows.length })}
           </p>
@@ -400,7 +400,9 @@ export function ReceiptList({
                 inactive={!!overview || (!!target && target.index !== index)}
                 onToggle={() => onChange({ type: "toggle", index })}
                 onOpen={() => setEditing(index)}
-                onPickOther={() => openPicker(index)}
+                onPickOther={
+                  line.suggested || (!finish && !guide) ? () => openPicker(index) : undefined
+                }
               />
             ))}
           </Group>
@@ -583,7 +585,7 @@ export function ReceiptList({
                 ? (picked.line.suggestedName ?? undefined)
                 : undefined
             }
-            createLast
+            source="receipt"
             onPick={(food) => pick({ food })}
             onCreate={(text) => {
               if (lookup) {
@@ -724,7 +726,7 @@ function FoodRow({
   inactive: boolean;
   onToggle: () => void;
   onOpen: () => void;
-  onPickOther: () => void;
+  onPickOther?: () => void;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
@@ -786,12 +788,12 @@ function FoodRow({
                 .join(" · ")}
             </span>
           </span>
-          {!suggested && !inactive && !highlight && (
+          {!onPickOther && !inactive && !highlight && (
             <Icon name="chevronRight" size={18} className="mr-1 shrink-0 text-ink-3" />
           )}
         </button>
       </div>
-      {suggested && (
+      {onPickOther && (
         <button
           aria-describedby={highlight ? "receipt-tip" : undefined}
           type="button"

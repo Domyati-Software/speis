@@ -16,7 +16,7 @@ export function McpSettings({ householdId }: { householdId: string }) {
   return (
     <section className="flex flex-col gap-3">
       <AssistantGuides endpointUrl={mcpUrl ?? fallbackUrl} />
-      <div className="overflow-hidden rounded-2xl border border-line bg-card">
+      <div className="overflow-hidden surface-group">
         <ConnectedAssistants
           householdId={householdId}
           connections={connections}

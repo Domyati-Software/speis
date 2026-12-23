@@ -77,9 +77,7 @@ export function CookSheet({
     <Sheet label={t("recipes.cook.title")} onClose={onClose} above={<SheetToast />}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="m-0 text-[21px] font-extrabold leading-[1.2]">
-            {t("recipes.cook.title")}
-          </h2>
+          <h2 className="feature-title">{t("recipes.cook.title")}</h2>
           {rows.length > 0 && (
             <p className="m-0 mt-[3px] text-[13px] font-semibold text-ink-2">
               {t("recipes.cook.hint")}
@@ -99,7 +97,7 @@ export function CookSheet({
         {rows.length === 0 ? (
           <p className="m-0 text-[15px] font-semibold text-ink-2">{t("recipes.cook.nothing")}</p>
         ) : (
-          <div className="flex flex-col gap-3 sm:gap-1">
+          <div className="flex flex-col divide-y divide-divider surface-group px-3">
             {rows.map((m) => (
               <ChoiceRow
                 key={m.ingredient.foodId}
@@ -170,11 +168,7 @@ export function CookSheet({
           </div>
         )}
       </div>
-      <button
-        type="button"
-        onClick={done}
-        className="pressable flex min-h-14 shrink-0 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
-      >
+      <button type="button" onClick={done} className="pressable action-primary shrink-0">
         <Icon name="check" size={22} />
         {t("recipes.cook.done")}
       </button>
@@ -207,7 +201,7 @@ function ChoiceRow({
   ].filter(Boolean);
 
   return (
-    <div className="flex flex-col gap-1.5 sm:min-h-[50px] sm:flex-row sm:items-center sm:gap-2">
+    <div className="flex flex-col gap-1.5 py-2.5 sm:min-h-[50px] sm:flex-row sm:items-center sm:gap-2">
       <span className="[overflow-wrap:anywhere] sm:flex-1">
         <span className="block text-[15px] font-bold">{name}</span>
         <span className="mt-0.5 block text-xs font-semibold text-ink-2">{meta.join(" · ")}</span>

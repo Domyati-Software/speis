@@ -146,7 +146,7 @@ export function AddPage({
           >
             {t("common.back")}
           </button>
-          <h1 className="m-0 min-w-0 text-[22px] font-extrabold leading-tight">{title}</h1>
+          <h1 className="detail-title sm:text-[26px]">{title}</h1>
         </div>
         {children}
       </div>
@@ -189,15 +189,17 @@ export function UnpackHeader({
           type="button"
           onClick={onClose}
           aria-label={t("add.close")}
-          className={`pressable flex size-11 shrink-0 items-center justify-center rounded-full ${
-            scanning ? "bg-black/40" : "bg-black/40 lg:bg-chip lg:text-ink"
+          className={`pressable ${
+            scanning
+              ? "flex size-11 shrink-0 items-center justify-center rounded-full bg-black/40"
+              : "nav-button"
           }`}
         >
           <Icon name="close" size={22} />
         </button>
         {!scanning && (
           <h1
-            className={`app-display pointer-events-none absolute inset-x-14 text-center text-2xl lg:text-brand-ink ${
+            className={`app-display pointer-events-none absolute inset-x-14 text-center text-[26px] text-brand-ink ${
               hasSession ? "hidden lg:block" : ""
             }`}
           >
@@ -209,7 +211,7 @@ export function UnpackHeader({
           onClick={onOpenSession}
           disabled={!hasSession}
           aria-live="polite"
-          className={`pressable inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-[#e2ece3] px-3.5 text-sm font-extrabold tabular-nums text-[#1f4d36] transition-opacity duration-150 ${!hasSession ? "invisible opacity-0" : "opacity-100"}`}
+          className={`pressable inline-flex h-11 min-w-0 items-center gap-1.5 rounded-full bg-brand px-3.5 text-sm font-extrabold tabular-nums text-white transition-opacity duration-150 ${!hasSession ? "invisible opacity-0" : "opacity-100"}`}
         >
           <Icon name="check" size={16} />
           <span key={pill} className="min-w-0 truncate animate-[fade-in_180ms_ease-out]">

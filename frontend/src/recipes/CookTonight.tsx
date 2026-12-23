@@ -1,17 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
-import { useLanguage } from "../ui/parts";
-import { suggestions } from "./model";
+import { useLanguage, useToday } from "../ui/parts";
+import { dinnerIdea, suggestions } from "./model";
 import { useIngredientName, useRecipeMatches, useSoonWord } from "./parts";
 
-/** The recipe that uses up the most of what expires soon, on top of Eat soon. */
+/** The same dinner idea as Recipes, just after the most urgent foods. */
 export function CookTonight({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const soonWord = useSoonWord();
   const ingredientName = useIngredientName();
-  const best = suggestions(useRecipeMatches(householdId) ?? [])[0];
+  const best = dinnerIdea(suggestions(useRecipeMatches(householdId) ?? []), useToday());
   if (!best) return null;
   const uses = new Intl.ListFormat(language, { type: "conjunction" }).format(
     best.soon.map((m) =>
@@ -22,7 +22,7 @@ export function CookTonight({ householdId }: { householdId: string }) {
     <Link
       to="/h/$householdId/recipe/$recipeId"
       params={{ householdId, recipeId: best.recipe.id }}
-      className="pressable flex items-center gap-3 rounded-[18px] bg-[#1f4d36] px-3.5 py-3 text-white no-underline"
+      className="pressable flex items-center gap-3 rounded-[18px] bg-forest-card px-3.5 py-3 text-white no-underline"
     >
       <span
         aria-hidden="true"
@@ -31,18 +31,18 @@ export function CookTonight({ householdId }: { householdId: string }) {
         <Icon name="pot" size={24} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-extrabold uppercase tracking-[0.04em] text-[#cfe3d5]">
+        <span className="block text-xs font-extrabold uppercase tracking-[0.04em] text-on-forest">
           {t("recipes.suggest.label")}
         </span>
-        <span className="block truncate text-[17px] font-extrabold leading-[1.2]">
+        <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-[17px] font-extrabold leading-[1.2]">
           {best.recipe.name}
         </span>
-        <span className="mt-0.5 block text-[13px] font-semibold text-[#e2ece3]">
+        <span className="mt-0.5 block text-[13px] font-semibold text-on-forest">
           {t("recipes.suggest.uses", { list: uses })}
         </span>
       </span>
       <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-extrabold">
-        {t("recipes.suggest.view")}
+        <span className="max-sm:sr-only">{t("recipes.suggest.view")}</span>
         <Icon name="chevronRight" size={16} />
       </span>
     </Link>

@@ -5,7 +5,10 @@ import type { FoodChoice, StockItem } from "../ui/model";
 import {
   cookCommands,
   defaultChoice,
+  dinnerIdea,
+  firstBatches,
   ingredientChoices,
+  kitchenIngredients,
   leftoverFood,
   matchRecipe,
   type Recipe,
@@ -75,6 +78,39 @@ describe("ingredientChoices", () => {
   });
 });
 
+it("offers distinct kitchen ingredients by expiry, leaving out used, pet and expired use-by foods", () => {
+  const catalog = new Map(foods);
+  catalog.set("eggs", food("eggs", "Eier"));
+  catalog.set("pet", food("pet", "Katzenfutter", { category: "petfood" }));
+  const stock = [
+    lot("onions", null),
+    lot("not-in-catalog", today),
+    lot("eggs", "2026-12-08"),
+    lot("mince", "2026-12-03"),
+    lot("pet", today),
+    lot("eggs", today),
+    lot("tomatoes", today),
+    lot("cream", "2026-12-05"),
+  ];
+  expect(kitchenIngredients(stock, catalog, new Set(["tomatoes"]), today).map((f) => f.id)).toEqual(
+    ["eggs", "cream", "onions"],
+  );
+});
+
+it("uses the same first batch for cooking and suggestions, including tied dates", () => {
+  const first = lot("cream", today, { id: "first" });
+  const stock = [
+    lot("mince", today),
+    lot("mince", "2026-12-03"),
+    first,
+    lot("cream", today, { id: "second" }),
+  ];
+  const batches = firstBatches(stock);
+  expect(batches.get("cream")).toBe(first);
+  expect(matchRecipe(bolognese, batches, foods, today).ingredients[0]?.lot).toBe(stock[1]);
+  expect(kitchenIngredients(stock, foods, new Set(), today)).toEqual([foods.get("cream")]);
+});
+
 describe("toRecipes", () => {
   it("applies the outbox's saves and deletes on top of the server, sorted by name", () => {
     const server = [
@@ -109,7 +145,7 @@ describe("matchRecipe", () => {
       lot("onions", null),
     ];
 
-    const match = matchRecipe(bolognese, stock, foods, today);
+    const match = matchRecipe(bolognese, firstBatches(stock), foods, today);
 
     expect([match.atHome, match.counted]).toEqual([3, 4]);
     expect(match.missing.map((m) => m.ingredient.foodId)).toEqual(["parmesan"]);
@@ -120,6 +156,22 @@ describe("matchRecipe", () => {
 });
 
 describe("suggestions", () => {
+  it("features food due today ahead of later matches and skips overdue use-by batches", () => {
+    const dish = (foodId: string, expiresOn: string) =>
+      matchRecipe(
+        { ...bolognese, ingredients: [{ foodId, amount: "", staple: false }] },
+        firstBatches([lot(foodId, expiresOn)]),
+        foods,
+        today,
+      );
+    const later = dish("cream", "2026-12-05");
+    const now = dish("mince", today);
+    const past = dish("mince", "2026-12-03");
+    expect(dinnerIdea([past, later, now], today)).toBe(now);
+    expect(dinnerIdea([past, later], today)).toBe(later);
+    expect(dinnerIdea([past], today)).toBeUndefined();
+  });
+
   it("puts the recipe that rescues the most food first and skips recipes with nothing urgent", () => {
     const pasta: Recipe = {
       ...bolognese,
@@ -129,7 +181,9 @@ describe("suggestions", () => {
     };
     const soup: Recipe = { ...bolognese, id: "soup", name: "Suppe", ingredients: [] };
     const stock = [lot("mince", today), lot("tomatoes", "2026-12-05"), lot("cream", "2026-12-03")];
-    const matches = [pasta, soup, bolognese].map((r) => matchRecipe(r, stock, foods, today));
+    const matches = [pasta, soup, bolognese].map((r) =>
+      matchRecipe(r, firstBatches(stock), foods, today),
+    );
 
     expect(suggestions(matches).map((m) => m.recipe.name)).toEqual(["Bolognese", "Sahnepasta"]);
   });
@@ -141,7 +195,7 @@ describe("cooking", () => {
     lot("tomatoes", "2026-12-06", { units: 6 }),
     lot("onions", null, { units: 5, level: "half", openedOn: "2026-12-01" }),
   ];
-  const match = matchRecipe(bolognese, stock, foods, today);
+  const match = matchRecipe(bolognese, firstBatches(stock), foods, today);
   const [mince, tomatoes, onions, parmesan, salt] = match.ingredients;
 
   it("expects sealed food that expires soon to be used up and the rest to have some left", () => {
