@@ -16,6 +16,7 @@ from speis.receipts.lines import (
     after,
     bought,
     cents,
+    counted,
     named,
     receipt_text,
     stated_count,
@@ -267,7 +268,7 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
             amounts.append(amount)
             name, price, count = match["name"], match["price"], match["count"]
             if bare := match["bare"]:
-                proven = cents(price) > 0 and int(bare) * cents(price) == cents(amount)
+                proven = cents(price) > 0 and counted(price, bare, amount)
                 count, price = (bare, price) if proven else (None, None)
             if name and named(name):
                 entries.append((receipt_text(name), price, count, amount))
@@ -285,7 +286,7 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
             entries.append((receipt_text(cleaned), None, None, ""))
     # A count line whose count times its price makes its amount keeps that amount.
     if len(amounts) == len(entries) and not any(
-        _proven(price, count, own) and own != amount
+        counted(price, count, own) and own != amount
         for (_, price, count, own), amount in zip(entries, amounts, strict=True)
     ):
         entries = [
@@ -293,12 +294,6 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
             for (name, price, count, _), amount in zip(entries, amounts, strict=True)
         ]
     return _build_receipt(entries, amounts, total, _print_line)
-
-
-def _proven(price: str | None, count: str | None, amount: str) -> bool:
-    return bool(price and count and amount) and int(count or 0) * cents(price or "") == cents(
-        amount
-    )
 
 
 def _line(name: str) -> ReceiptLine:

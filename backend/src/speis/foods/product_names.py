@@ -2111,6 +2111,29 @@ def _yields_to_product(phrase: UUID, tokens: tuple[str, ...], at: int) -> bool:
     return any(names.get((word,)) not in (None, phrase) for word in tokens[:end])
 
 
+def _pet_food(hits: set[UUID], food_cats: dict[UUID, Category]) -> UUID | None:
+    """The one pet food among `hits`. Pet food names the product and the rest its flavour or
+    shape, so a cat snack is never bread or cereal: "ZQX KATZENSNACK KNUSPERKISSEN"."""
+    pets = [food for food in hits if food_cats[food] == "petfood"]
+    return pets[0] if len(pets) == 1 else None
+
+
+def _garnished(hits: set[UUID], found: list[UUID | None], core: tuple[str, ...]) -> UUID | None:
+    """What a title with croutons or Backerbsen in `hits` names: the dish named before them
+    ("ZQX SALATMIX CROUTONS", "ZQX SALAT CAESAR MIT CROUTONS", "ZQX TOMATENSUPPE CROUTONS"),
+    or else the garnish itself, whose flavour follows it ("ZQX CROUTONS MIT GOUDA"). None
+    without a garnish, or with more than one dish before it. `found` holds the food of each
+    word of `core`."""
+    if _SOUP_GARNISH not in hits:
+        return None
+    at = found.index(_SOUP_GARNISH) if _SOUP_GARNISH in found else len(core)
+    dish = hits.intersection(found[:at]) - {_SOUP_GARNISH} - _FLAVORS
+    if dish:
+        return next(iter(dish)) if len(dish) == 1 else None
+    salad = any(word.endswith(tuple(_SALADS)) for word in core[:at])
+    return _MIXED_SALAD if salad else _SOUP_GARNISH
+
+
 def _food_named(
     tokens: tuple[str, ...],
     *,
@@ -2553,24 +2576,8 @@ def _food_named(
     with_sauce = hits.intersection(found[:joined]) if _SAUCE in found[:joined] else hits
     if any(food_cats[food] not in _SAUCE_FLAVOUR_CATEGORIES for food in with_sauce - {_SAUCE}):
         hits.discard(_SAUCE)
-    # Pet food names the product and the rest its flavour or shape, so a cat snack is never
-    # bread or cereal: "ZQX KATZENSNACK KNUSPERKISSEN".
-    if len(pets := {food for food in hits if food_cats[food] == "petfood"}) == 1:
-        return acceptable(pets.pop())
-    # Croutons or Backerbsen in a title go with the dish named before them: "ZQX SALATMIX
-    # CROUTONS", "ZQX SALAT CAESAR MIT CROUTONS", "ZQX TOMATENSUPPE CROUTONS". What follows
-    # them is their flavour: "ZQX CROUTONS MIT GOUDA".
-    if _SOUP_GARNISH in hits:
-        at = found.index(_SOUP_GARNISH) if _SOUP_GARNISH in found else len(core)
-        dish = hits.intersection(found[:at]) - {_SOUP_GARNISH} - _FLAVORS
-        if len(dish) == 1:
-            return acceptable(dish.pop())
-        if not dish:
-            return acceptable(
-                _MIXED_SALAD
-                if any(word.endswith(tuple(_SALADS)) for word in core[:at])
-                else _SOUP_GARNISH
-            )
+    if (titled := _pet_food(hits, food_cats) or _garnished(hits, found, core)) is not None:
+        return acceptable(titled)
     if len(hits) == 1:
         return acceptable(hits.pop())
 
