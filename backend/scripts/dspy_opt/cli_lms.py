@@ -8,8 +8,9 @@ import mimetypes
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from speis.receipts.model_read import SCHEMA
 
@@ -24,6 +25,16 @@ RECEIPT_WRAPPER_SCHEMA: dict[str, Any] = {
     "required": ["receipt"],
     "additionalProperties": False,
 }
+
+
+def require_dspy() -> Any:
+    try:
+        import dspy  # pyright: ignore[reportMissingImports]
+    except ImportError as error:
+        raise SystemExit(
+            "dspy is not installed. Run with: uv run --group dspy python -m <script>"
+        ) from error
+    return dspy
 
 
 def image_part_bytes(part: Any) -> tuple[bytes, str]:
@@ -168,6 +179,148 @@ def normalize_claude_usage(usage_raw: dict[str, Any]) -> dict[str, int | None]:
     }
 
 
+class CliAnswer(NamedTuple):
+    text: str
+    usage: dict[str, int | None]
+    id: str | None
+
+
+def run_claude(
+    model: str,
+    system: str | None,
+    blocks: list[dict[str, Any]],
+    *,
+    schema: dict[str, Any] | None = None,
+    effort: str | None = None,
+    timeout: int = CLI_TIMEOUT_SECONDS,
+) -> CliAnswer:
+    """One `claude -p` call without tools or settings. `system` replaces Claude Code's own."""
+    payload = {"type": "user", "message": {"role": "user", "content": blocks}}
+    cmd = [
+        "claude",
+        "-p",
+        "--model",
+        model,
+        "--tools",
+        "",
+        "--setting-sources",
+        "",
+        "--strict-mcp-config",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+    ]
+    if system:
+        cmd += ["--system-prompt", system]
+    if schema is not None:
+        cmd += ["--json-schema", json.dumps(schema)]
+    if effort is not None:
+        cmd += ["--effort", effort]
+    proc = subprocess.run(
+        cmd,
+        input=json.dumps(payload) + "\n",
+        text=True,
+        capture_output=True,
+        timeout=timeout,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()[-500:]
+        raise RuntimeError(f"claude exited with {proc.returncode}: {detail}")
+    events = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
+    result = next((e for e in events if e.get("type") == "result"), None)
+    if result is None or result.get("is_error"):
+        raise RuntimeError(f"claude call failed: {str(result)[:500]}")
+    if schema is not None and result.get("structured_output") is not None:
+        text = json.dumps(result["structured_output"], ensure_ascii=False)
+    else:
+        text = str(result.get("result", "")).strip()
+    usage = next(iter((result.get("modelUsage") or {}).values()), {})
+    return CliAnswer(text, normalize_claude_usage(usage), result.get("session_id"))
+
+
+def run_agy(
+    model: str,
+    prompt: str,
+    work_dir: Path,
+    *,
+    schema: dict[str, Any] | None = None,
+    read_files: bool = False,
+    timeout: int = CLI_TIMEOUT_SECONDS,
+) -> CliAnswer:
+    """One `agy -p` call in `work_dir`. agy puts its own system text before `prompt` and has no
+    setting against it. Without `read_files` it is refused every tool that needs permission."""
+    cmd = [
+        "agy",
+        "--model",
+        model,
+        "--output-format",
+        "json",
+        "--disable-slash-commands",
+        "--print-timeout",
+        f"{timeout}s",
+    ]
+    if read_files:
+        cmd.append("--dangerously-skip-permissions")
+    if schema is not None:
+        cmd += ["--json-schema", json.dumps(schema)]
+    cmd.append(f"-p={prompt}")
+    proc = subprocess.run(
+        cmd,
+        cwd=work_dir,
+        text=True,
+        capture_output=True,
+        timeout=timeout + 30,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout).strip()[-500:]
+        raise RuntimeError(f"agy exited with {proc.returncode}: {detail}")
+    payload = parse_agy_json(proc.stdout)
+    if payload.get("status") != "SUCCESS":
+        raise RuntimeError(f"agy call failed: {payload}")
+    if payload.get("structured_output") is not None:
+        text = json.dumps(payload["structured_output"], ensure_ascii=False)
+    else:
+        text = str(payload.get("response", "")).strip()
+    usage = normalize_agy_usage(payload.get("usage") or {})
+    return CliAnswer(text, usage, payload.get("conversation_id"))
+
+
+def ask_cli(
+    model_id: str,
+    system: str,
+    user: str,
+    *,
+    schema: dict[str, Any] | None = None,
+    effort: str | None = None,
+    timeout: int = CLI_TIMEOUT_SECONDS,
+) -> CliAnswer:
+    """`claude/<model>` or `agy/<model>` asked with exactly these texts, nothing added here. agy
+    takes no system text, so there it opens the prompt, and its model names hold the effort."""
+    if model_id.startswith(CLAUDE_PREFIX):
+        return run_claude(
+            model_id.removeprefix(CLAUDE_PREFIX),
+            system,
+            [{"type": "text", "text": user}],
+            schema=schema,
+            effort=effort,
+            timeout=timeout,
+        )
+    if model_id.startswith(AGY_PREFIX) and effort is None:
+        with tempfile.TemporaryDirectory(prefix="speis-dspy-agy-") as tmp:
+            return run_agy(
+                model_id.removeprefix(AGY_PREFIX),
+                f"{system}\n\n{user}",
+                Path(tmp),
+                schema=schema,
+                timeout=timeout,
+            )
+    raise SystemExit(f"Not a CLI model: {model_id} with effort {effort}")
+
+
 def _make_claude_lm(
     dspy: Any, claude_model: str, timeout: int = CLI_TIMEOUT_SECONDS, cache: bool = True
 ) -> Any:
@@ -191,58 +344,20 @@ def _make_claude_lm(
 
         def complete(self, request: Any) -> Any:
             system_prompt, blocks, has_images = render_claude_stream_input(request)
-            payload = {"type": "user", "message": {"role": "user", "content": blocks}}
-            cmd = [
-                "claude",
-                "-p",
-                "--model",
+            wants_receipt = has_images and "`receipt` (PredictedReceipt)" in (system_prompt or "")
+            answer = run_claude(
                 self.model_name,
-                "--tools",
-                "",
-                "--setting-sources",
-                "",
-                "--strict-mcp-config",
-                "--disable-slash-commands",
-                "--no-session-persistence",
-                "--input-format",
-                "stream-json",
-                "--output-format",
-                "stream-json",
-                "--verbose",
-            ]
-            use_receipt_schema = has_images and "`receipt` (PredictedReceipt)" in (
-                system_prompt or ""
-            )
-            if system_prompt:
-                cmd += ["--system-prompt", system_prompt]
-            if use_receipt_schema:
-                cmd += ["--json-schema", json.dumps(RECEIPT_WRAPPER_SCHEMA)]
-            proc = subprocess.run(
-                cmd,
-                input=json.dumps(payload) + "\n",
-                text=True,
-                capture_output=True,
+                system_prompt,
+                blocks,
+                schema=RECEIPT_WRAPPER_SCHEMA if wants_receipt else None,
                 timeout=self.call_timeout,
             )
-            if proc.returncode != 0:
-                detail = (proc.stderr or proc.stdout).strip()[-500:]
-                raise RuntimeError(f"claude exited with {proc.returncode}: {detail}")
-            events = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
-            result = next((e for e in events if e.get("type") == "result"), None)
-            if result is None or result.get("is_error"):
-                raise RuntimeError(f"claude call failed: {str(result)[:500]}")
-            if use_receipt_schema and result.get("structured_output") is not None:
-                output_text = json.dumps(result["structured_output"])
-            else:
-                output_text = str(result.get("result", "")).strip()
-            model_usage = result.get("modelUsage") or {}
-            usage_entry = next(iter(model_usage.values()), {})
             return Response(
-                id=result.get("session_id"),
+                id=answer.id,
                 model=f"{CLAUDE_PREFIX}{self.model_name}",
-                message=Message.assistant([TextPart(output_text)]),
+                message=Message.assistant([TextPart(answer.text)]),
                 finish_reason="stop",
-                usage=Usage(**normalize_claude_usage(usage_entry)),
+                usage=Usage(**answer.usage),
             )
 
         def stream(self, request: Any) -> Any:
@@ -297,43 +412,20 @@ def _make_agy_lm(
             with tempfile.TemporaryDirectory(prefix="speis-dspy-agy-") as tmp:
                 work_dir = Path(tmp)
                 prompt, image_paths = render_agy_prompt(request, work_dir)
-                cmd = [
-                    "agy",
-                    "--model",
+                answer = run_agy(
                     self.model_name,
-                    "--output-format",
-                    "json",
-                    "--disable-slash-commands",
-                    "--print-timeout",
-                    f"{self.call_timeout}s",
-                ]
-                if image_paths:
-                    cmd.append("--dangerously-skip-permissions")
-                cmd.append(f"-p={prompt}")
-                proc = subprocess.run(
-                    cmd,
-                    cwd=work_dir,
-                    text=True,
-                    capture_output=True,
-                    timeout=self.call_timeout + 30,
+                    prompt,
+                    work_dir,
+                    read_files=bool(image_paths),
+                    timeout=self.call_timeout,
                 )
-                if proc.returncode != 0:
-                    detail = (proc.stderr or proc.stdout).strip()[-500:]
-                    raise RuntimeError(f"agy exited with {proc.returncode}: {detail}")
-                payload = parse_agy_json(proc.stdout)
-                if payload.get("status") != "SUCCESS":
-                    raise RuntimeError(f"agy call failed: {payload}")
-                if payload.get("structured_output") is not None:
-                    output_text = json.dumps(payload["structured_output"])
-                else:
-                    output_text = str(payload.get("response", "")).strip()
-                return Response(
-                    id=payload.get("conversation_id"),
-                    model=f"{AGY_PREFIX}{self.model_name}",
-                    message=Message.assistant([TextPart(output_text)]),
-                    finish_reason="stop",
-                    usage=Usage(**normalize_agy_usage(payload.get("usage") or {})),
-                )
+            return Response(
+                id=answer.id,
+                model=f"{AGY_PREFIX}{self.model_name}",
+                message=Message.assistant([TextPart(answer.text)]),
+                finish_reason="stop",
+                usage=Usage(**answer.usage),
+            )
 
         def stream(self, request: Any) -> Any:
             return response_to_events(self.complete(request))
@@ -372,3 +464,28 @@ def make_lm(
     if model_id.startswith(AGY_PREFIX):
         return _make_agy_lm(dspy, model_id.removeprefix(AGY_PREFIX), timeout=timeout, cache=cache)
     return dspy.LM(model_id, cache=cache)
+
+
+def make_ask_lm(dspy: Any, name: str, ask: Callable[[str, str], CliAnswer]) -> Any:
+    """`ask`, a function of the system and the user text, as a dspy LM. dspy caches its answers by
+    `name` and texts."""
+    from dspy.lm15 import (  # pyright: ignore[reportMissingImports]
+        Message,
+        Response,
+        TextPart,
+        Usage,
+    )
+
+    class AskEngine:
+        def complete(self, request: Any) -> Any:
+            [message] = request.messages
+            answer = ask(request.system, "".join(part.text for part in message.parts))
+            return Response(
+                id=answer.id,
+                model=name,
+                message=Message.assistant([TextPart(answer.text)]),
+                finish_reason="stop",
+                usage=Usage(**answer.usage),
+            )
+
+    return dspy.BaseLM(name, engine=AskEngine(), num_retries=0)
