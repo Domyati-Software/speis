@@ -234,7 +234,8 @@ def test_the_model_is_sent_productions_prompt_and_nothing_else() -> None:
         return CliAnswer('{"l": ["1|milk", "2|none"]}', usage, None)
 
     [example] = to_examples(dspy, [receipt])
-    with dspy.context(lm=make_ask_lm(dspy, "fake/identify", ask), disable_history=True):
+    lm = make_ask_lm(dspy, "fake/identify", ask, cache=False)
+    with dspy.context(lm=lm, disable_history=True):
         answer = build_identifier(dspy, "Decode the lines.", catalog)(**example.inputs())
 
     assert sent == [

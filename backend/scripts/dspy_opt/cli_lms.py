@@ -466,9 +466,11 @@ def make_lm(
     return dspy.LM(model_id, cache=cache)
 
 
-def make_ask_lm(dspy: Any, name: str, ask: Callable[[str, str], CliAnswer]) -> Any:
-    """`ask`, a function of the system and the user text, as a dspy LM. dspy caches its answers by
-    `name` and texts."""
+def make_ask_lm(
+    dspy: Any, name: str, ask: Callable[[str, str], CliAnswer], cache: bool = True
+) -> Any:
+    """`ask`, a function of the system and the user text, as a dspy LM. With `cache` dspy keeps its
+    answers on disk by `name` and texts."""
     from dspy.lm15 import (  # pyright: ignore[reportMissingImports]
         Message,
         Response,
@@ -488,4 +490,4 @@ def make_ask_lm(dspy: Any, name: str, ask: Callable[[str, str], CliAnswer]) -> A
                 usage=Usage(**answer.usage),
             )
 
-    return dspy.BaseLM(name, engine=AskEngine(), num_retries=0)
+    return dspy.BaseLM(name, engine=AskEngine(), num_retries=0, cache=cache)
