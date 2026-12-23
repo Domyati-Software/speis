@@ -305,17 +305,6 @@ describe("search and labels", () => {
     expect(searchFoods(foods, "pizzakase").map((f) => f.names.de)).toEqual(["Reibekäse"]);
   });
 
-  it("offers the food inside a longer typed name when nothing else matches", () => {
-    const foods = [
-      { names: { de: "Milch", en: "Milk" } },
-      { names: { de: "H-Milch", en: "UHT milk" } },
-      { names: { de: "Eier", en: "Eggs" } },
-    ];
-    expect(searchFoods(foods, "Milch vom Bauern").map((f) => f.names.de)).toEqual(["Milch"]);
-    expect(searchFoods(foods, "Bio-Eier 10er").map((f) => f.names.de)).toEqual(["Eier"]);
-    expect(searchFoods(foods, "milch").map((f) => f.names.de)).toEqual(["Milch", "H-Milch"]);
-  });
-
   it("prefers matches in the shown name and keeps household order for ties", () => {
     const foods = [
       { names: { de: "Speiseeis", en: "Ice cream" } },
@@ -341,7 +330,9 @@ describe("search and labels", () => {
     expect(names("ice", "en")).toEqual(["Ice cream", "Iceberg lettuce"]);
     expect(names("kase")).toEqual(["Käse"]);
     expect(names("  ")).toEqual([]);
+    // With no match for the whole text, it offers the food named inside it.
     expect(names("Milch vom Bauern")).toEqual(["Milch"]);
+    expect(names("Bio-Eier 10er")).toEqual(["Eier"]);
   });
 
   it("reads how many to buy from the typed text", () => {
