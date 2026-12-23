@@ -1,0 +1,449 @@
+.kitchen-scene {
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  padding: clamp(60px, 6vw, 94px) 20px 30px;
+  border-radius: 36px;
+  background: #e8cb9d;
+}
+.kitchen-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #eeb567 url("/landing/kitchen.svg") center top / 110% 42% no-repeat;
+  z-index: -1;
+}
+[data-theme="dark"] .kitchen-scene::before {
+  filter: brightness(0.68);
+}
+.kitchen-title img {
+  border-radius: 50%;
+}
+.kitchen-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 670 25px / 1.1 var(--font-display);
+  letter-spacing: -0.042em;
+}
+.storage-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-bottom: 1px solid #d6ded4;
+  margin-top: 12px;
+}
+.storage-options button {
+  min-height: 76px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 780;
+  overflow-wrap: anywhere;
+  color: #496051;
+  border-radius: 10px 10px 0 0;
+  border-bottom: 3px solid transparent;
+}
+.storage-options button[aria-pressed="true"] {
+  border-color: #1d7145;
+  color: #165e39;
+  background: #ecf5e8;
+}
+.storage-options svg {
+  width: 52px;
+  transition: transform 0.18s;
+}
+.storage-options :where(button:hover) svg {
+  transform: translateY(-3px);
+}
+.expiry-label {
+  margin-left: auto;
+  border-radius: 20px;
+  font-size: 12px;
+  padding: 3px 9px;
+  white-space: nowrap;
+  background: #e6f2e4;
+  color: #184e2f;
+}
+.expiry-label[data-tone="red"] {
+  background: #ffe5d9;
+  color: #85240f;
+}
+.expiry-label[data-tone="amber"] {
+  background: #fff0cd;
+  color: #643e00;
+}
+
+.milk-check {
+  background: #ecf5e8;
+  border-radius: 18px;
+  padding: 14px;
+  margin-block: 10px 4px;
+}
+.rhythm-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #145b38;
+  font-size: 15px;
+  font-weight: 830;
+}
+.rhythm-days {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  position: relative;
+  margin: 12px 0 8px;
+}
+.rhythm-days::before {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 22px;
+  right: 22px;
+  border-top: 2px dashed #87ae83;
+}
+.rhythm-days > span {
+  position: relative;
+  min-width: 40px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 780;
+}
+.rhythm-days > :where(span) > span {
+  height: 36px;
+  width: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: #155e3c;
+  font-size: 22px;
+}
+.rhythm-days > :where(span):where(:first-child) > span {
+  background: #fff;
+}
+.rhythm-days > :where(span):where(:nth-child(2), :nth-child(3)) > span {
+  background: radial-gradient(circle, #79a37b 4px, #ecf5e8 5px 8px, transparent 9px);
+}
+.milk-action,
+.milk-action button,
+.restock-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.milk-action {
+  justify-content: space-between;
+  text-align: left;
+  padding-block: 4px 2px;
+  color: #46624e;
+  font-size: 13px;
+  font-weight: 720;
+}
+.milk-action button {
+  justify-content: center;
+  min-height: 44px;
+  font-size: 14px;
+  border-radius: 12px;
+  cursor: pointer;
+  background: #11633f;
+  color: white;
+  font-weight: 800;
+  padding-inline: 12px;
+}
+.milk-action button:where(:hover) {
+  background: #103c2a;
+}
+.restock-link {
+  min-height: 44px;
+  color: #14613b;
+  font-size: 14px;
+  text-align: left;
+}
+.restock-link > :first-child {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+.restock-link:hover {
+  text-decoration: underline;
+}
+
+.shopping-scene {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(transparent 71%, #527c4b14 71%), var(--wash);
+  padding-block: 38px 20px;
+}
+.shopping-preview {
+  justify-self: start;
+  width: min(69%, 374px);
+  padding-bottom: 32px;
+}
+.shopping-preview :where(strong) span {
+  width: 10px;
+  height: 10px;
+  margin-left: 5px;
+  background: #419a51;
+  border-radius: 50%;
+  box-shadow: 0 0 0 5px #def1d9;
+  flex-shrink: 0;
+}
+.shopping-preview label {
+  padding-block: 10px;
+  cursor: pointer;
+}
+.shopping-preview input {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  accent-color: #11633f;
+  cursor: pointer;
+  color-scheme: light;
+}
+.shopping-preview label:hover b {
+  color: #11633f;
+}
+.shopping-preview label:has(:checked) b {
+  text-decoration: line-through;
+}
+.shopping-progress {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  font-size: 13px;
+  font-weight: 770;
+}
+.shopping-progress progress {
+  flex: 1;
+  width: 0;
+  height: 7px;
+  appearance: none;
+  border: none;
+  background: #dfeadd;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.shopping-progress progress::-webkit-progress-bar {
+  background: #dfeadd;
+}
+.shopping-progress progress::-webkit-progress-value {
+  background: #147247;
+  border-radius: 999px;
+}
+.shopping-progress progress::-moz-progress-bar {
+  background: #147247;
+}
+.grocery-bag {
+  position: absolute;
+  z-index: -1;
+  bottom: 30%;
+  right: 4%;
+  width: 28%;
+  height: min(37%, 214px);
+  transform: rotate(7deg);
+  filter: drop-shadow(0 10px 8px #55310d25);
+}
+.grocery-bag::before {
+  content: "";
+  position: absolute;
+  bottom: 86%;
+  left: 28%;
+  width: 47%;
+  height: 41%;
+  border: 10px solid #995132;
+  border-radius: 50% 50% 0 0;
+}
+.grocery-bag > div {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  position: relative;
+  border-radius: 4px 4px 10px 10px;
+  background: linear-gradient(90deg, #e2a35f, #f8cb8f 79%, #c78543 80%);
+  box-shadow:
+    inset 0 12px #fff3,
+    inset 0 -18px #80451e20;
+}
+.grocery-bag img {
+  width: 34%;
+  transform: translateX(-30%);
+}
+.grocery-bag span {
+  position: absolute;
+  bottom: 89%;
+  left: 26%;
+  width: 54%;
+  transform: rotate(12deg);
+}
+.grocery-bag span:where(:nth-child(2n)) {
+  left: 0;
+  bottom: 90%;
+  transform: rotate(-24deg);
+}
+.grocery-bag span:where(:nth-child(3n)) {
+  left: 46%;
+  transform: rotate(27deg);
+}
+.grocery-bag span:where(:nth-child(4)) {
+  bottom: 78%;
+  left: 8%;
+}
+.grocery-bag span:where(:nth-child(5)) {
+  bottom: 80%;
+  left: 40%;
+}
+.grocery-bag :where(span) > svg {
+  width: 100%;
+}
+.shopping-aware-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -12px 0 18px 16%;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: #194f36;
+  color: #fffef8;
+  box-shadow: 0 10px 24px #2132161f;
+  transform: rotate(-3deg);
+  font-size: 15px;
+}
+.shopping-aware-note > svg {
+  width: 38px;
+  height: 42px;
+  flex-shrink: 0;
+}
+.shopping-aware-note :where(div) span {
+  display: block;
+  color: #cef2b9;
+  font-size: 14px;
+}
+.shopping-aware-note button {
+  min-height: 42px;
+  border-radius: 12px;
+  cursor: pointer;
+  background: #faf8ea;
+  color: #194f36;
+  padding-inline: 14px;
+  font-weight: 820;
+}
+.shopping-aware-note button:where(:hover) {
+  background: #d9efc8;
+}
+
+@media (max-width: 1179px) {
+  .shopping-scene {
+    padding-top: 108px;
+  }
+  .grocery-bag {
+    width: 120px;
+    height: 100px;
+    bottom: auto;
+    top: 72px;
+    left: calc(50% - 60px);
+  }
+  .shopping-preview {
+    justify-self: center;
+    width: min(100%, 374px);
+  }
+  .shopping-aware-note {
+    margin-left: 0;
+  }
+}
+@media (min-width: 768px) and (max-width: 1000px) {
+  .kitchen-stock {
+    padding-inline: 12px;
+  }
+  .storage-options button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 1000px) {
+  .shopping-preview {
+    padding: 18px 16px 30px;
+  }
+  .shopping-preview label {
+    gap: 8px;
+    font-size: 15px;
+  }
+
+  .shopping-aware-note {
+    font-size: 14px;
+    padding: 12px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 767px) {
+  .expiry-label {
+    padding-inline: 7px;
+  }
+  .kitchen-scene {
+    padding: clamp(48px, 15vw, 88px) 12px 18px;
+    border-radius: 24px;
+  }
+  .kitchen-stock li {
+    min-height: 48px;
+  }
+  .kitchen-stock {
+    padding: 16px 10px 8px;
+  }
+  .kitchen-title {
+    font-size: 21px;
+  }
+  .storage-options button {
+    font-size: clamp(11px, 2.95vw, 13px);
+    min-height: 66px;
+  }
+  .storage-options svg {
+    width: 45px;
+  }
+  .shopping-scene {
+    border-radius: 24px;
+    padding-inline: 6%;
+  }
+  .story-step .shopping-aware-note {
+    gap: 6px;
+    padding: 10px;
+    font-size: 13px;
+  }
+  .shopping-aware-note :where(div) span {
+    font-size: 12px;
+  }
+  .shopping-aware-note button {
+    padding-inline: 8px;
+  }
+  .milk-action button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .milk-check {
+    padding: 10px;
+  }
+}
+@media (max-width: 359px) {
+  .milk-action {
+    display: grid;
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .kitchen-stock li {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .shopping-preview strong {
+    gap: 6px;
+    font-size: 15px;
+  }
+}

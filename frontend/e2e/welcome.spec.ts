@@ -632,19 +632,3 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await expect(guest).toHaveURL(`/h/${householdId}`);
   await phone.close();
 });
-
-test("the public shopping example shows how an extra carton saves a purchase", async ({ page }) => {
-  await page.goto("/#shopping");
-  await expect(
-    page.getByRole("heading", { name: "Eine Einkaufsliste, die euren Vorrat kennt." }),
-  ).toBeVisible();
-  await expect(page.getByText("Noch 1 Hafermilch im Vorrat")).toBeVisible();
-  await expect(page.getByText("Nicht gekauft · ~1,79 € gespart")).toBeVisible();
-
-  await page.goto("/en/#shopping");
-  await expect(
-    page.getByRole("heading", { name: "A shopping list that knows your home." }),
-  ).toBeVisible();
-  await expect(page.getByText("1 carton of oat milk in the pantry")).toBeVisible();
-  await expect(page.getByText("Skipped · You saved ~€1.79")).toBeVisible();
-});

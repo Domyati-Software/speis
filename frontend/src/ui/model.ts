@@ -185,8 +185,28 @@ export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null 
   return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
 }
 
-export function isLiquid(item: { category: Category }): boolean {
+// Milk drinks share their catalog categories with foods such as yogurt and cooking cream.
+const MILK_DRINKS = new Set([
+  "milk",
+  "uht_milk",
+  "buttermilk",
+  "kefir",
+  "milk_drink",
+  "protein_drink",
+  "plant_drink",
+  "oat_milk",
+  "soy_milk",
+  "almond_milk",
+  "coconut_drink",
+  "rice_milk",
+]);
+
+export function usesBottleUnits(item: { category: Category }): boolean {
   return item.category === "drinks" || item.category === "alcohol";
+}
+
+export function isDrink(item: Pick<StockItem, "category" | "foodKey">): boolean {
+  return usesBottleUnits(item) || (item.foodKey != null && MILK_DRINKS.has(item.foodKey));
 }
 
 export function variantPackSize(
@@ -629,8 +649,6 @@ export function expiryBadge(
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
 
-export const URGENCY_GROUPS: readonly UrgencyGroup[] = ["today", "next3", "week", "later"];
-
 export function urgencyGroup(expiresOn: IsoDate | null, today: IsoDate): UrgencyGroup {
   if (expiresOn === null) return "later";
   const days = daysBetween(today, expiresOn);
@@ -876,10 +894,14 @@ export function splitQuantity(text: string): { quantity: number; name: string } 
 /** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
 export const GONE_AFTER_DAYS = 7;
 
+export function isExpired(item: DatedItem, today: IsoDate): boolean {
+  return item.expiresOn !== null && item.expiresOn < today;
+}
+
 /** Lots past their date, oldest first. */
 export function expiredItems(items: readonly StockItem[], today: IsoDate): StockItem[] {
   return items
-    .filter((item) => item.expiresOn !== null && item.expiresOn < today)
+    .filter((item) => isExpired(item, today))
     .sort((a, b) => (a.expiresOn ?? "").localeCompare(b.expiresOn ?? ""));
 }
 

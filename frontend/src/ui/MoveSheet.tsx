@@ -17,11 +17,6 @@ export function useCanMove(householdId: string): boolean {
   return (useHousehold(householdId).data?.locations.length ?? 0) > 1;
 }
 
-/** The lot sheet always has at least "Change variety", plus destinations or "Not this?". */
-export function opensSheet(_canMove: boolean, _item: StockItem): boolean {
-  return true;
-}
-
 /**
  * "Where does the Milch go?": moves some or all units of one lot to another place. A freezer
  * freezes it, so it gets a freezer date.
