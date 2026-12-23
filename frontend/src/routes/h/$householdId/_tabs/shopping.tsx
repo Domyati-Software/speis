@@ -39,7 +39,7 @@ import {
   useLotName,
 } from "../../../../ui/parts";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
-import { useStopRestock, useUndoable } from "../../../../ui/toast";
+import { useUndoable } from "../../../../ui/toast";
 import { useOnline } from "../../../../ui/useOnline";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/shopping")({
@@ -268,7 +268,6 @@ function Row({
 }) {
   const { t } = useTranslation();
   const { send } = useCommands(householdId);
-  const stop = useStopRestock(householdId);
   const food = useFoodMap(householdId)?.get(item.foodId ?? "");
   const claimer = claims && !item.checked ? item.claimedBy : null;
   const quantityLabel = item.units > 1 ? `${item.name}×${item.units}` : item.name;
@@ -381,15 +380,6 @@ function Row({
           </button>
         )}
       </div>
-      {item.source === "auto" && !item.checked && item.foodId && (
-        <button
-          type="button"
-          className="pressable ml-14 min-h-11 rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-          onClick={() => item.foodId && stop(item.foodId, item.name, item.variant)}
-        >
-          {t("shopping.stop")}
-        </button>
-      )}
       {editing && (
         <ShoppingItemSheet
           householdId={householdId}

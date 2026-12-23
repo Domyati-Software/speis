@@ -65,8 +65,6 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
     .toMatchObject({
       shopping: [{ food_id: cream, quantity: 2, auto: true }],
     });
-  await page.getByRole("button", { name: "Nicht nachkaufen" }).click();
-  await expect(page.getByRole("checkbox", { name: /Sahne/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Rückgängig" }).click();
-  await expect(page.getByRole("checkbox", { name: /Sahne×2/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nicht nachkaufen" })).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/shopping-restock.png` });
 });

@@ -241,7 +241,7 @@ export function useDismissToast() {
   return useContext(ToastDismissContext);
 }
 
-export function useStopRestock(householdId: string) {
+function useStopRestock(householdId: string) {
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
   const { t } = useTranslation();
