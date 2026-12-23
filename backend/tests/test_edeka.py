@@ -165,6 +165,61 @@ def test_a_misread_price_gives_no_count_but_a_glued_count_still_reads(
     assert parse_receipt(text, PHOTO_PARSERS).lines[0].units == count
 
 
+@pytest.mark.parametrize(
+    ("item", "units", "price"),
+    [
+        # OCR lost the `x`, and the count times the price makes the amount.
+        ("NUDELN 1,35 €2  2,70 A", 2, 135),
+        # A bare number that does not make the amount is no count, and the price beside it
+        # is no longer to be trusted either.
+        ("NUDELN 1,36 €2  2,70 A", 1, 270),
+        ("NUDELN 1,35 €3  2,70 A", 1, 270),
+        ("NUDELN 0,00 €7  0,00 A", 1, None),
+        # Lost with its count, the amount over the price still gives it, read whole.
+        ("NUDELN 6,15 € 18,45 A", 3, 615),
+    ],
+)
+def test_a_count_whose_x_ocr_lost_reads_when_the_amount_proves_it(
+    item: str, units: int, price: int
+) -> None:
+    text = f"EUR\n{item}\nPosten: {units}\nSUMME€ {item.split()[-2]}"
+
+    line = parse_receipt(text, PHOTO_PARSERS).lines[0]
+
+    assert (line.name, line.units, line.unit_price_cents) == ("NUDELN", units, price)
+
+
+def test_an_amount_ocr_tore_apart_is_left_out_of_the_name() -> None:
+    text = """
+    EUR
+    BUTTERKEKSE  3189 A
+    ROTE BETE  3 18 A
+    KRAEUTERBUTTER  3,
+    TEELICHTER 5278
+    COLA 0,5
+    MINERALWASSER 1,5  3189 A
+    EISTEE 0,5  3 18 A
+    SALZSTANGEN  1  37  A
+    BIRNEN  1,89 A
+    Posten: 9
+    SUMME  €  13,24
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert [line.name for line in receipt.lines] == [
+        "BUTTERKEKSE",
+        "ROTE BETE",
+        "KRAEUTERBUTTER",
+        "TEELICHTER",
+        "COLA 0,5",
+        "MINERALWASSER 1,5",
+        "EISTEE 0,5",
+        "SALZSTANGEN",
+        "BIRNEN",
+    ]
+
+
 def test_app_screenshots_read_a_price_and_count_as_part_of_the_name() -> None:
     text = "Einkauf vom 08.10.2026\nSTICKERPACK 1,99 € X 3  5,97€\nSumme  5,97 €"
 
@@ -266,6 +321,67 @@ def test_tilted_paper_edeka_photo_without_posten_pairs_upward_shifted_amounts() 
         ReceiptLine("ORANGEN", "ORANGEN", 1, 179),
         ReceiptLine("DINKELMEHL", "DINKELMEHL", 1, 249),
         ReceiptLine("HAFERFLOCKEN", "HAFERFLOCKEN", 1, 129),
+    ]
+
+
+def test_a_count_line_keeps_the_amount_its_count_proves_when_amounts_pair_in_order() -> None:
+    text = "EDEKA\nEUR\n1,50 A\nNUDELN 1,35 €2  2,70 A\nBROT\n----------Posten: 3\nSUMME  €  4,20"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert [(line.name, line.units, line.unit_price_cents) for line in receipt.lines] == [
+        ("NUDELN", 2, 135),
+        ("BROT", 1, None),
+    ]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        # A weight at the start of a name is no weight line.
+        "0,5 KG XYLIT",
+        # A year is no amount OCR tore apart.
+        "RIESLING 2018",
+    ],
+)
+def test_a_name_keeps_its_weight_or_year(item: str) -> None:
+    text = f"EDEKA\nEUR\nMILCH  1,19 A\n{item}\n----------Posten: 2\nSUMME  €  4,18"
+
+    assert [line.name for line in parse_receipt(text, PHOTO_PARSERS).lines] == ["MILCH", item]
+
+
+def test_a_stray_digit_before_the_tax_code_is_no_part_of_the_name() -> None:
+    text = "EDEKA\nEUR\nMILCH  1,19 A\nNUDELN  3,15  7A\n----------Posten: 2\nSUMME  €  4,34"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("MILCH", "MILCH", 1, 119),
+        ReceiptLine("NUDELN", "NUDELN", 1, 315),
+    ]
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        # OCR put the price per kilo on the name line and left the weight alone.
+        "QUARK  0,85 A\nPASTINAKEN  3,80 €/kg  0,42 A\n0,110 kg x\nLAUCH  1,05 AW",
+        # The amount column slipped a line up as well: the weight line holds the next amount.
+        "QUARK  0,85 A\n0,42 A\nPASTINAKEN  3,80 €/kg\n0,110 kg x  1,05 AW\nLAUCH",
+    ],
+)
+def test_a_weight_line_without_its_price_per_kilo_is_no_item(items: str) -> None:
+    text = f"EDEKA\nEUR\n{items}\n----------Posten: 3\nSUMME  €  2,32"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("QUARK", "QUARK", 1, 85),
+        ReceiptLine("PASTINAKEN", "PASTINAKEN", 1, 42),
+        ReceiptLine("LAUCH", "LAUCH", 1, 105),
     ]
 
 

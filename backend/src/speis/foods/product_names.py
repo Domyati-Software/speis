@@ -308,6 +308,7 @@ _DESSERT_WORDS = frozenset(words("dessert desserts"))
 _FILLED_ROLL = built_in_food_id("filled_roll")
 _CHICKEN = built_in_food_id("chicken_breast")
 _CHICKEN_LEGS = built_in_food_id("chicken_legs")
+_SOUP_GARNISH = built_in_food_id("soup_garnish")
 _ROLLS = built_in_food_id("rolls")
 # A croissant or pretzel stick beside its ham and cheese is filled too:
 # "ZQX SPECK-KAESE-LAUGENCROISSANT", "LAUGEN-KAESE-SCHINKEN STANGE".
@@ -2343,6 +2344,24 @@ def _food_named(
     with_sauce = hits.intersection(found[:joined]) if _SAUCE in found[:joined] else hits
     if any(food_cats[food] not in _SAUCE_FLAVOUR_CATEGORIES for food in with_sauce - {_SAUCE}):
         hits.discard(_SAUCE)
+    # Pet food names the product and the rest its flavour or shape, so a cat snack is never
+    # bread or cereal: "ZQX KATZENSNACK KNUSPERKISSEN".
+    if len(pets := {food for food in hits if food_cats[food] == "petfood"}) == 1:
+        return acceptable(pets.pop())
+    # Croutons or Backerbsen in a title go with the dish named before them: "ZQX SALATMIX
+    # CROUTONS", "ZQX SALAT CAESAR MIT CROUTONS", "ZQX TOMATENSUPPE CROUTONS". What follows
+    # them is their flavour: "ZQX CROUTONS MIT GOUDA".
+    if _SOUP_GARNISH in hits:
+        at = found.index(_SOUP_GARNISH) if _SOUP_GARNISH in found else len(core)
+        dish = hits.intersection(found[:at]) - {_SOUP_GARNISH} - _FLAVORS
+        if len(dish) == 1:
+            return acceptable(dish.pop())
+        if not dish:
+            return acceptable(
+                _MIXED_SALAD
+                if any(word.endswith(tuple(_SALADS)) for word in core[:at])
+                else _SOUP_GARNISH
+            )
     if len(hits) == 1:
         return acceptable(hits.pop())
 

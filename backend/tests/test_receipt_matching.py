@@ -183,6 +183,21 @@ async def test_first_suggestion_on_labelled_receipt_names(
         ("G&G KIRSCHLIMONADE 1,5L", "fruit_soda"),
         ("G&G KIRSCHLIMONA. PET1,5", "fruit_soda"),
         ("MAGGI SALATFIX DILL", "salad_dressing_mix"),
+        # Named Swiss cheeses: a cave-aged line keeps a variety it names.
+        ("ZQX SCHARFER MAXX 200G", "semi_hard_cheese"),
+        ("ZQX KALTBACH LE CREMEUX", "semi_hard_cheese"),
+        ("ZQX KALTBACH EMMENTALER", "emmental"),
+        # Croutons garnish a soup, and a salad with them stays a salad.
+        ("ZQX CROUTONS KRÄUTER 100G", "soup_garnish"),
+        ("CAESAR SALAT MIT CROUTONS", "mixed_salad"),
+        ("ZQX SALAT CAESAR MIT CROUTONS", "mixed_salad"),
+        ("ZQX SALATMIX CROUTONS", "mixed_salad"),
+        ("ZQX BLATTSALAT CROUTONS", "mixed_salad"),
+        ("ZQX TOMATENSUPPE CROUTONS", "soup"),
+        ("ZQX CROUTONS KNOBLAUCH", "soup_garnish"),
+        ("ZQX CROUTONS MIT GOUDA", "soup_garnish"),
+        ("ZQX CROUTONS TOMATE", "soup_garnish"),
+        ("ZQX BIO TOMTENK.", "tomato_paste"),
     ],
 )
 async def test_receipt_names_suggest_the_newer_catalog_foods(
@@ -814,6 +829,20 @@ async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSessio
         "HEINZ SPICY CHICK.": "sauce",
         "HEINZ BAKED BEANZ": "baked_beans",
         "SHEBA RAGOUT": "cat_wet_food",
+        # Herzstücke pet food, cut anywhere after its line's first letter, beside the own
+        # label's food for people that starts alike.
+        "HERZ.FEINES RA": "cat_wet_food",
+        "HERZ FEINES RAGOUT 100G": "cat_wet_food",
+        "HERZ.KNUSPERKISSEN LACHS": "cat_treats",
+        "HERZ.KNUSPER MUESLI": "muesli",
+        "ZQX KATZENSNACK KNUSPERKISSEN": "cat_treats",
+        "ZQX HUNDESNACK KNOCHEN": "dog_treats",
+        # Gut & Günstig's salad herbs are dried herbs, Dittmann's peppers sit in jars.
+        "G&G SALATKRAEUTER 25G": "seasoning_mix",
+        "ZQX SALATKROENUNG": "salad_dressing_mix",
+        "DITTM.PAPRIKA ROT 320G": "mixed_antipasti",
+        "DITTMANN OLIVEN GRUEN": "olives",
+        "ZQX PAPRIKA ROT": "bell_pepper",
         "ZQX BITTERM.AROMA": "baking_aroma",
         "ZQX RUM-AROMA": "baking_aroma",
     }
