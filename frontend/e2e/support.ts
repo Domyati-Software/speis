@@ -137,10 +137,12 @@ export function textPdf(...lines: string[]): Buffer {
   return Buffer.from(pdf, "latin1");
 }
 
-/** Signs in a new person and opens the page that adds what they bought. */
-export async function openAdd(page: Page) {
-  await signIn(page);
+/** Signs in a new person and opens the page that adds what they bought; returns their household
+ * id. */
+export async function openAdd(page: Page): Promise<string> {
+  const householdId = await signIn(page);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  return householdId;
 }
 
 /** New households see setup progress at home. Inventory shows every unpacked item. */

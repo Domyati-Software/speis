@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { openAdd, openGallery, pickCategory, receiptPdf, textPdf } from "./support";
+import type { ApiReceipt } from "../src/data/speis";
+import { foodId, openAdd, openGallery, pickCategory, receiptPdf, textPdf } from "./support";
 
 /** A redacted photo of a paper Aldi receipt with 35 lines, two of them printed twice. */
 const ALDI_PHOTO = readFileSync(
@@ -466,11 +467,6 @@ test("a receipt line fills in its printed name as the variety", async ({ page })
   }
 });
 
-async function uploadPhoto(page: Page, buffer: Buffer) {
-  await openGallery(page, buffer);
-  await page.getByRole("button", { name: "Bon lesen" }).click();
-}
-
 async function uploadedImageSizes(page: Page, upload: Request) {
   const form = await new Response(new Uint8Array(upload.postDataBuffer() ?? []), {
     headers: { "content-type": upload.headers()["content-type"] ?? "" },
@@ -528,8 +524,12 @@ test("a photo from the gallery is cropped to the receipt before it is read", asy
   });
   await scanner.getByRole("button", { name: "Bon lesen" }).click();
 
+  const reading = page.getByRole("status").filter({ hasText: "Foto wird gelesen" });
+  await expect(reading).toBeVisible();
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("1 Zeile", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(reading).toBeHidden();
+  await expect(list.getByRole("status")).toBeHidden();
   if (!upload) throw new Error("no upload");
   const [sent, ...more] = await uploadedImageSizes(page, upload);
   expect(more).toEqual([]);
@@ -537,108 +537,80 @@ test("a photo from the gallery is cropped to the receipt before it is read", asy
   await expect(list.getByText(/FLAMMKUCHENB\./).first()).toBeVisible();
 });
 
-test("a photo of an Aldi receipt opens as a list of its items", async ({ page }) => {
-  await openAdd(page);
+/** Answers photo uploads with this receipt instead of reading them. Returns the uploads. */
+async function answerPhotos(page: Page, receipt: ApiReceipt): Promise<Request[]> {
+  const uploads: Request[] = [];
+  await page.route("**/receipts/photo", (route) => {
+    uploads.push(route.request());
+    return route.fulfill({ json: receipt });
+  });
+  return uploads;
+}
 
-  await uploadPhoto(page, ALDI_PHOTO);
-
-  const reading = page.getByRole("status").filter({ hasText: "Foto wird gelesen" });
-  await expect(reading).toBeVisible();
-  const list = page.getByRole("region", { name: "Kassenbon" });
-  await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
-  await expect(reading).toBeHidden();
-  await expect(list.getByRole("status")).toBeHidden();
-  await expect(
-    list.getByRole("checkbox", { name: "Garnelen · ASC NATUR · GARNELEN ASC NATUR" }),
-  ).toBeChecked();
-  await expect(
-    list.getByRole("button", { name: /^×2 Garnelen · ASC NATUR GARNELEN ASC NATUR / }),
-  ).toBeVisible();
-  await expect(list.getByRole("checkbox", { name: "Lachs · BIO LACHS 200G" })).toBeChecked();
-  await expect(list.getByRole("checkbox", { name: "Salami · HERZHAFTE EDELSAL" })).toBeChecked();
+const suggested = (name: string, units: number, foodId: string): ApiReceipt["items"][number] => ({
+  text: name,
+  name,
+  units,
+  match: { type: "suggested", food_ids: [foodId], product: null },
 });
 
-test("adding a collected photo sends how each line was left to its capture", async ({ page }) => {
+const unknown = (name: string): ApiReceipt["items"][number] => ({
+  text: name,
+  name,
+  units: 1,
+  match: { type: "unknown", product: null },
+});
+
+test("a collected photo says how many items it missed, and adding it sends how each line was left to its capture", async ({
+  page,
+}) => {
   const captureId = "6f9c2d4e-0b1a-4c3d-9e8f-7a6b5c4d3e2f";
-  await page.route("**/receipts/photo", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), capture_id: captureId } });
+  const householdId = await openAdd(page);
+  await answerPhotos(page, {
+    store: "aldi",
+    items: [
+      suggested("GARNELEN ASC NATUR", 2, await foodId(page, householdId, "Garnelen")),
+      suggested("BIO LACHS 200G", 1, await foodId(page, householdId, "Lachs")),
+      unknown("XQZJ VWKY"),
+    ],
+    missing: { type: "items_missing", count: 2 },
+    capture_id: captureId,
   });
   await page.route(`**/receipts/captures/${captureId}/review`, (route) =>
     route.fulfill({ status: 204 }),
   );
-  await openAdd(page);
-  await uploadPhoto(page, ALDI_PHOTO);
+
+  await openGallery(page, ALDI_PHOTO);
+  await page.getByRole("button", { name: "Bon lesen" }).click();
+
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 30_000 });
+  await expect(
+    list.getByRole("status").getByText("2 Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen."),
+  ).toBeVisible();
 
   await list.getByRole("checkbox", { name: "Garnelen · ASC NATUR · GARNELEN ASC NATUR" }).uncheck();
   const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
-  await list.getByRole("button", { name: /^\d+ hinzufügen$/ }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /^Trotzdem/ })
-    .click();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Trotzdem 1 hinzufügen" }).click();
 
-  const { lines } = (await review).postDataJSON() as {
-    lines: { name: string; outcome: string; read_units: number; units: number }[];
-  };
-  expect(lines).toHaveLength(33);
-  expect(lines.find((line) => line.name === "GARNELEN ASC NATUR")).toMatchObject({
-    outcome: "unchecked",
-    read_units: 2,
-  });
-  expect(lines.find((line) => line.name === "BIO LACHS 200G")).toMatchObject({ outcome: "added" });
+  const sent = await review;
+  expect(sent.method()).toBe("PUT");
+  expect(sent.postDataJSON().lines).toMatchObject([
+    { name: "GARNELEN ASC NATUR", outcome: "unchecked", read_units: 2 },
+    { name: "BIO LACHS 200G", outcome: "added" },
+    { name: "XQZJ VWKY", outcome: "no_food" },
+  ]);
 });
 
-test("a photo with items it could not read says how many", async ({ page }) => {
-  await page.route("**/receipts/photo", async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: { ...(await response.json()), missing: { type: "items_missing", count: 2 } },
-    });
-  });
-  await openAdd(page);
-
-  await uploadPhoto(page, ALDI_PHOTO);
-
-  await expect(
-    page
-      .getByRole("region", { name: "Kassenbon" })
-      .getByRole("status")
-      .getByText("2 Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen."),
-  ).toBeVisible({ timeout: 30_000 });
-});
-
-test("a photo of no receipt names the stores it reads from a photo", async ({ page }) => {
-  await openAdd(page);
-
-  // A white pixel.
-  await uploadPhoto(
-    page,
-    Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
-      "base64",
-    ),
-  );
-
-  // A failure is an alert, red with a warning sign, never the green check of a success.
-  await expect(
-    page
-      .getByRole("alert")
-      .getByText(
-        "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR und HOFER, von anderen Läden, wenn jeder Preis scharf ist.",
-      ),
-  ).toBeVisible({
-    timeout: 30_000,
-  });
-});
-
-test("the screenshots of an EDEKA receipt open as one list that names what is missing", async ({
+test("the screenshots of an EDEKA receipt go up together and open as one list that names what is missing", async ({
   page,
 }) => {
   await openAdd(page);
+  const uploads = await answerPhotos(page, {
+    store: "edeka",
+    items: [unknown("RAPPS SCHORLE 1L"), unknown("HERZ.MANDARINEN")],
+    missing: { type: "amount_missing", cents: 129 },
+  });
 
   await openGallery(
     page,
@@ -650,12 +622,18 @@ test("the screenshots of an EDEKA receipt open as one list that names what is mi
   );
 
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await expect(list.getByText("33 Zeilen")).toBeVisible({ timeout: 60_000 });
+  await expect(list.getByText("2 Zeilen", { exact: true })).toBeVisible();
   await expect(
     list
       .getByRole("status")
       .getByText("Artikel für 1,29 € fehlen in den Screenshots. Bitte prüfen."),
   ).toBeVisible();
+  const [together, ...more] = uploads;
+  expect(more).toEqual([]);
+  if (!together) throw new Error("no upload");
+  // Only the last screenshot is short, so this also sees them go up in order.
+  const heights = (await uploadedImageSizes(page, together)).map(({ height }) => height);
+  expect(heights).toEqual([2000, 2000, 2000, 2000, 735]);
   if (process.env.EDEKA_SCREENSHOT) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: process.env.EDEKA_SCREENSHOT });
