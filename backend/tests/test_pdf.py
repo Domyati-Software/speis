@@ -5,6 +5,7 @@ import random
 import time
 from uuid import uuid4
 
+import anyio.to_process
 import pytest
 from litestar.exceptions import ClientException
 
@@ -311,7 +312,9 @@ async def test_multi_invoice_form_xobject_pdf_keeps_only_grocery_sections(anna: 
 async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # Start the worker under the normal deadline so cold imports do not time out the control.
+    # A worker that starts slowly, as on a busy machine, uses up the deadline and is killed. So
+    # it starts here, on the app's loop and with no deadline, and the reads find it running.
+    anna.client.blocking_portal.call(anyio.to_process.run_sync, routes.check_photo, [])
     assert (await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))).status_code == 200
     monkeypatch.setattr(routes, "READ_SECONDS", 1)
     slow = text_pdf(*["A"] * 400_000, compress=True)
