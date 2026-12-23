@@ -694,6 +694,26 @@ test("a read receipt survives a reload and is added once from the waiting receip
   expect((await stock.json()).lots.map((lot: { units: number }) => lot.units)).toEqual([1, 1]);
 });
 
+test("leaving the page during a review asks once and then leaves", async ({ page }) => {
+  const householdId = await openAdd(page);
+  await upload(page, "ebon.pdf", MILK_AND_CREAM);
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("2 Zeilen")).toBeVisible();
+
+  // No link shows during a review, so navigate as the app itself would.
+  await page.evaluate((to) => {
+    const { __TSR_ROUTER__: router } = window as unknown as {
+      __TSR_ROUTER__: { navigate: (options: { to: string }) => void };
+    };
+    router.navigate({ to });
+  }, `/h/${householdId}`);
+  const leave = page.getByRole("dialog", { name: "Kassenbon schließen?" });
+  await leave.getByRole("button", { name: "Später prüfen" }).click();
+
+  await expect(page.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/h/${householdId}/?$`));
+});
+
 test("a receipt someone else threw away meanwhile adds nothing and says why", async ({ page }) => {
   const householdId = await openAdd(page);
   await upload(page, "ebon.pdf", MILK_AND_CREAM);

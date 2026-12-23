@@ -67,13 +67,12 @@ export function ReceiptReviewScreen({
     blocker.reset?.();
   };
 
-  /** Closes the review and leaves the page if that was asked. A staged basket would be lost by
-   * leaving: stay, and the next try asks about it. */
+  /** Leaves the page if that was asked, which closes the review too: closing it first would step
+   * back in the history. A staged basket would be lost by leaving: stay, and the next try asks. */
   const finish = () => {
+    if (blocker.status === "blocked" && !hasStaged()) return blocker.proceed();
+    blocker.reset?.();
     onClose();
-    if (blocker.status !== "blocked") return;
-    if (hasStaged()) blocker.reset();
-    else blocker.proceed();
   };
 
   const reviewLater = () => {
