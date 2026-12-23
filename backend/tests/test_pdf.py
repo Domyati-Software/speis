@@ -307,6 +307,7 @@ async def test_multi_invoice_form_xobject_pdf_keeps_only_grocery_sections(anna: 
     assert non_grocery_resp.json()["detail"] == "not_a_grocery_receipt"
 
 
+@pytest.mark.worker_process
 async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
