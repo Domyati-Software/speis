@@ -17,7 +17,7 @@ from speis.receipts import routes, worker
 from speis.receipts.collect import Collector
 from speis.receipts.model_read import ModelAnswer
 from speis.receipts.stores import StoreReceipt
-from tests.conftest import FakePush, MakeUser
+from tests.conftest import FakePush
 from tests.stock_helpers import Home, receipt_pdf, signed_up, text_pdf
 from tests.test_collect import MODEL_READ, FakeBucket
 from tests.test_receipt_mail import deliver, receipt_address, receipt_mail, waiting
@@ -30,11 +30,6 @@ READ_SECONDS = 1
 DIES = "exit 1"
 # AnyIO's worker says READY, and then this one never takes a job.
 HANGS = "echo READY; exec sleep 60"
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 def start_workers_with(script: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
