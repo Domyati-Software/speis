@@ -1672,7 +1672,23 @@
       "lightMode": "Hellen Modus aktivieren",
       "darkMode": "Dunklen Modus aktivieren"
     },
+    "trust": {
+      "title": "Deine Daten bei Speis",
+      "photos": "Bonfotos",
+      "photosBody": "Speis liest hochgeladene Fotos auf dem eigenen Server. Auch KI-Dienste können die Fotos verarbeiten. Bei aktivierter Bonsammlung speichert Speis die Fotos für das Training.",
+      "iphone": "iPhone",
+      "iphoneBody": "Wähle im Apple-Kurzbefehl „Auf dem Gerät“, damit Apple Intelligence das Foto lokal liest.",
+      "cookies": "Cookies",
+      "cookiesBody": "Ein notwendiges Sitzungscookie hält dich angemeldet. Keine Werbe- oder Tracking-Cookies von Drittanbietern.",
+      "account": "Konto",
+      "accountBody": "In den Einstellungen kannst du dein Konto selbst löschen. Du bestätigst zum Schluss.",
+      "link": "Datenschutz"
+    },
     "hero": {
+      "sampleTitle": "Beispiel-eBon",
+      "sampleRead": "Beispielbon einlesen",
+      "sampleReset": "Bon ansehen",
+      "sampleResult": "Beispiel · {{count}} Artikel im Vorrat",
       "title": "Die Vorrats-App,",
       "accent": "die von euch lernt.",
       "subtitle": "Speis Intelligence lernt eure Bonkürzel und schätzt mit euren Angaben, wie lange Lebensmittel bei euch halten.",
@@ -1683,7 +1699,6 @@
       "autoAdded": "Automatisch ergänzt"
     },
     "demo": {
-      "market": "Frischemarkt",
       "total": "Summe",
       "step": "Demo {{step}} / 3",
       "confirm": "Bestätige einen Artikel vom Bon",

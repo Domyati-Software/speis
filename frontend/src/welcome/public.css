@@ -505,6 +505,51 @@ html:has(.speis-public[data-theme="dark"]) {
 .site-faq p {
   margin: 0 30px 24px 0;
 }
+.site-privacy {
+  background: var(--wash);
+  padding-block: 40px;
+}
+.site-privacy > div {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 24px;
+}
+.site-privacy h2 {
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+.site-privacy-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.site-privacy-link:focus-visible {
+  outline: 3px solid var(--forest);
+  outline-offset: 2px;
+}
+.site-privacy dl {
+  max-width: 65ch;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.site-privacy :where(dl > div + div) {
+  margin-top: 16px;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.site-privacy dt {
+  font-weight: 850;
+}
+.site-privacy dd {
+  color: var(--muted);
+}
+
 .site-cta {
   background: linear-gradient(var(--paper), var(--lemon));
   padding-top: 28px;
@@ -780,6 +825,9 @@ html:has(.speis-public[data-theme="dark"]) {
   }
   .site-faq h2 {
     margin-bottom: 24px;
+  }
+  .site-privacy > div {
+    grid-template-columns: 1fr;
   }
   .site-cta > div {
     flex-direction: column;

@@ -1,12 +1,15 @@
 import { devices, expect, type Page, test } from "@playwright/test";
 import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
 
+// The API schedules checks and pauses in the new household’s zone, even on UTC runners.
+const householdDay = (offset: number) => day(offset, "Europe/Berlin");
+
 const WEEKDAYS = {
   de: ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."],
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
 };
 const weekday = (offset: number, language: "de" | "en") =>
-  WEEKDAYS[language][new Date(`${day(offset)}T00:00:00Z`).getUTCDay()] ?? "";
+  WEEKDAYS[language][new Date(`${householdDay(offset)}T00:00:00Z`).getUTCDay()] ?? "";
 
 const api = async (page: Page, path: string) => (await page.request.get(path)).json();
 const check = (page: Page, householdId: string) =>
@@ -81,7 +84,7 @@ test("a new household books one check before its next shop and cancels it on Hom
     .poll(async () => {
       return (await check(page, householdId)).booking;
     })
-    .toEqual({ lot: bread, day: day(5), time: "08:00" });
+    .toEqual({ lot: bread, day: householdDay(5), time: "08:00" });
   await expect(card.getByRole("checkbox", { name: /nach Brot fragen/ })).toBeChecked();
   await page.screenshot({ path: test.info().outputPath("booked-de.png") });
 
@@ -115,9 +118,9 @@ test("the household's reminder settings show the booking and pause every reminde
     day: "numeric",
     month: "short",
     timeZone: "UTC",
-  }).format(new Date(`${day(13)}T00:00:00Z`));
+  }).format(new Date(`${householdDay(13)}T00:00:00Z`));
   await expect(page.getByText(`Pausiert bis ${until}`)).toBeVisible();
-  expect((await api(page, "/api/me")).reminders_paused_until).toBe(day(13));
+  expect((await api(page, "/api/me")).reminders_paused_until).toBe(householdDay(13));
   await page.screenshot({ path: test.info().outputPath("paused-de.png") });
 
   await page.getByRole("button", { name: "Check absagen" }).click();
