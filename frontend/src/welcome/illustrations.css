@@ -24,10 +24,10 @@
   box-shadow:
     0 10px 24px #243a2314,
     0 2px 6px #243a230d;
-  position: absolute;
-  left: -2%;
-  bottom: -6%;
-  width: clamp(228px, 20vw, 270px);
+  position: relative;
+  margin-top: clamp(-190px, 80px - 20vw, -70px);
+  width: min(100%, 272px);
+  overflow-wrap: anywhere;
   padding: 16px 19px 10px;
   font-size: 15px;
   font-weight: 780;
@@ -55,6 +55,59 @@
   align-items: center;
   gap: 9px;
   min-height: 46px;
+}
+.sample-lines {
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+.pantry-note button,
+.sample-result {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 100%;
+  margin-top: 8px;
+  text-align: center;
+}
+.pantry-note button {
+  background: #dfefde;
+  border-radius: 14px;
+  cursor: pointer;
+  font-weight: 850;
+  touch-action: manipulation;
+}
+.pantry-note button:focus-visible {
+  outline: 3px solid #11633f;
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pantry-note button:hover {
+    background: #cce7cd;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pantry-note button {
+    transition: transform 100ms var(--ease-out);
+  }
+  .pantry-note button:active {
+    transform: scale(0.97);
+  }
+  .sample-stock li {
+    animation: sample-rise 180ms var(--ease-out) backwards;
+  }
+  .sample-stock li:nth-child(2) {
+    animation-delay: 35ms;
+  }
+  .sample-stock li:nth-child(3) {
+    animation-delay: 70ms;
+  }
+}
+@keyframes sample-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 .pantry-note .expiry-label {
   margin-left: auto;
@@ -342,46 +395,12 @@
     padding: 12px;
     gap: 8px;
   }
-  .pantry-note {
-    font-size: 14px;
-    padding: 12px 15px 7px;
-    bottom: -8%;
-    left: -4%;
-    width: 216px;
-    border-radius: 17px;
-  }
-  .pantry-note li {
-    min-height: 39px;
-  }
-  .pantry-note [data-tile] {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-  }
 }
 
 @media (max-width: 767px) {
-  .pantry-art {
-    /* Keep the preview below the smile even on narrow screens. */
-    --overhang: clamp(60px, 196px - 34vw, 88px);
-    margin-bottom: calc(var(--overhang) - 36px);
-  }
   .pantry-note {
-    left: 0;
-    bottom: calc(-1 * var(--overhang));
-    width: 204px;
-    padding: 10px 12px 6px;
-  }
-  .pantry-note strong {
-    font-size: 16px;
-  }
-  .pantry-note li {
-    gap: 6px;
-    min-height: 35px;
-    font-size: 13px;
-  }
-  .pantry-note .expiry-label {
-    padding-inline: 7px;
+    margin: -24px auto 0;
+    width: min(100%, 340px);
   }
   .receipt-scene {
     order: 2;
@@ -398,11 +417,5 @@
   }
   .paper {
     transform: rotate(-3deg);
-  }
-}
-
-@media (max-width: 359px) {
-  .pantry-note {
-    left: -3%;
   }
 }

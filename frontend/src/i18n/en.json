@@ -1657,7 +1657,26 @@
       "lightMode": "Switch to light mode",
       "darkMode": "Switch to dark mode"
     },
+    "trust": {
+      "title": "Your data at Speis",
+      "photos": "Receipt photos",
+      "photosBody": "Speis reads uploaded photos on its server. AI services may also process them. When receipt collection is enabled, Speis saves photos for training.",
+      "iphone": "iPhone",
+      "iphoneBody": "Choose “On-Device” in Apple Shortcuts to have Apple Intelligence read the photo locally.",
+      "cookies": "Cookies",
+      "cookiesBody": "One essential session cookie keeps you signed in. No advertising or third-party tracking cookies.",
+      "account": "Account",
+      "accountBody": "Delete your account in Settings with a final confirmation.",
+      "link": "Privacy"
+    },
     "hero": {
+      "sampleTitle": "Sample eBon",
+      "sampleLine1": "TOMATOES",
+      "sampleLine2": "BABY SPINACH",
+      "sampleLine3": "WHOLE MILK",
+      "sampleRead": "Try sample receipt",
+      "sampleReset": "Show receipt",
+      "sampleResult": "Sample · 3 items in stock",
       "title": "Your kitchen,",
       "accent": "at a glance.",
       "subtitle": "Speis reads your receipts and reminds you what to eat soon. Your shared shopping list knows what’s already at home.",

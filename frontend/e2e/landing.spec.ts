@@ -119,3 +119,25 @@ for (const language of ["de", "en"] as const) {
     }
   });
 }
+
+for (const language of ["de", "en"] as const) {
+  test(`the ${language} sample keeps keyboard focus and respects reduced motion`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openHomepage(page, language);
+    const sample = page.locator(".pantry-note");
+    const toggle = sample.getByRole("button");
+    const read = language === "de" ? "Beispielbon einlesen" : "Try sample receipt";
+    await expect(toggle).toHaveAccessibleName(read);
+    await toggle.press("Enter");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAccessibleName(language === "de" ? "Bon ansehen" : "Show receipt");
+    await expect(sample.locator("[data-tile]")).toHaveCount(3);
+    await expect(sample.locator("li").first()).toHaveCSS("animation-name", "none");
+    await toggle.press("Space");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAccessibleName(read);
+    await expect(sample.locator("[data-tile]")).toHaveCount(0);
+  });
+}

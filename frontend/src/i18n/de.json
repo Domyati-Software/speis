@@ -1657,7 +1657,26 @@
       "lightMode": "Hellen Modus aktivieren",
       "darkMode": "Dunklen Modus aktivieren"
     },
+    "trust": {
+      "title": "Deine Daten bei Speis",
+      "photos": "Bonfotos",
+      "photosBody": "Speis liest hochgeladene Fotos auf dem eigenen Server. Auch KI-Dienste können mitlesen. Bei aktivierter Bonsammlung speichert Speis die Fotos für das Training.",
+      "iphone": "iPhone",
+      "iphoneBody": "Wähle im Apple-Kurzbefehl „Auf dem Gerät“, damit Apple Intelligence das Foto lokal liest.",
+      "cookies": "Cookies",
+      "cookiesBody": "Ein notwendiges Cookie hält dich angemeldet. Keine Werbe- oder Tracking-Cookies von Drittanbietern.",
+      "account": "Konto",
+      "accountBody": "In den Einstellungen kannst du dein Konto selbst löschen. Du bestätigst zum Schluss.",
+      "link": "Datenschutz"
+    },
     "hero": {
+      "sampleTitle": "Beispiel-eBon",
+      "sampleLine1": "TOMATEN",
+      "sampleLine2": "BABYSPINAT",
+      "sampleLine3": "VOLLMILCH",
+      "sampleRead": "Beispielbon einlesen",
+      "sampleReset": "Bon ansehen",
+      "sampleResult": "Beispiel · 3 Artikel im Vorrat",
       "title": "Deine Vorräte",
       "accent": "immer im Blick.",
       "subtitle": "Speis liest deine Kassenbons und erinnert dich ans Aufbrauchen. Eure gemeinsame Einkaufsliste weiß, was ihr noch zu Hause habt.",

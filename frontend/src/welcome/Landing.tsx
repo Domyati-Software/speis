@@ -1,3 +1,5 @@
+import { useHydrated } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   EMAIL_STORES,
@@ -8,8 +10,9 @@ import {
 } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
 import { shortNames } from "../ui/model";
-import { Tile } from "../ui/parts";
+import { Tile, useLanguage } from "../ui/parts";
 import { PublicLayout } from "./PublicLayout";
+import { localizedPath } from "./publicPaths";
 
 const pantryItems = [
   ["tomato", "red", 1],
@@ -50,7 +53,8 @@ function StartLink({ bottom = false }: { bottom?: boolean }) {
 }
 
 function PantryPreview() {
-  const { t } = useTranslation();
+  const ready = useHydrated();
+  const [stocked, setStocked] = useState(false);
   return (
     <div className="pantry-art">
       <img
@@ -74,26 +78,47 @@ function PantryPreview() {
           strokeLinecap="round"
         />
       </svg>
-      <aside className="pantry-note" aria-label={t("landing.hero.previewTitle")}>
-        <div className="flex items-center gap-2">
-          <Icon name="bell" size={18} />
-          <strong>{t("landing.hero.previewTitle")}</strong>
-          <span className="note-count">{pantryItems.length}</span>
-        </div>
-        <ul>
-          {pantryItems.map(([icon, tile, n]) => {
-            const name = t(`landing.hero.previewItem${n}`);
-            return (
-              <li key={icon}>
-                <Tile icon={icon} tile={tile} size="sm" short={shortNames(name)} />
-                {name}
-                <span className="expiry-label">{t(`landing.hero.previewItem${n}Meta`)}</span>
-              </li>
-            );
-          })}
-        </ul>
-      </aside>
+      <SampleNote
+        stocked={stocked}
+        onToggle={ready ? () => setStocked((value) => !value) : undefined}
+      />
     </div>
+  );
+}
+
+export function SampleNote({ stocked, onToggle }: { stocked: boolean; onToggle?: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <aside className="pantry-note" aria-labelledby="sample-title">
+      <div className="flex items-center gap-2">
+        <Icon name={stocked ? "bell" : "receipt"} size={18} />
+        <strong id="sample-title">
+          {t(stocked ? "landing.hero.previewTitle" : "landing.hero.sampleTitle")}
+        </strong>
+        <span className="note-count">{pantryItems.length}</span>
+      </div>
+      <ul id="sample-items" className={stocked ? "sample-stock" : "sample-lines"}>
+        {pantryItems.map(([icon, tile, n]) => {
+          if (!stocked) return <li key={icon}>1 × {t(`landing.hero.sampleLine${n}`)}</li>;
+          const name = t(`landing.hero.previewItem${n}`);
+          return (
+            <li key={icon}>
+              <Tile icon={icon} tile={tile} size="sm" short={shortNames(name)} />
+              {name}
+              <span className="expiry-label">{t(`landing.hero.previewItem${n}Meta`)}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <span role="status" aria-atomic="true" className={onToggle ? "sr-only" : "sample-result"}>
+        {(!onToggle || stocked) && t("landing.hero.sampleResult")}
+      </span>
+      {onToggle && (
+        <button type="button" aria-controls="sample-items" onClick={onToggle}>
+          {t(stocked ? "landing.hero.sampleReset" : "landing.hero.sampleRead")}
+        </button>
+      )}
+    </aside>
   );
 }
 
@@ -236,6 +261,31 @@ function Assistant() {
   );
 }
 
+function Privacy() {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  return (
+    <section className="site-band site-privacy" aria-labelledby="privacy-title">
+      <div className="site-width">
+        <div>
+          <h2 id="privacy-title">{t("landing.trust.title")}</h2>
+          <a className="site-privacy-link" href={localizedPath("/datenschutz", language)}>
+            {t("landing.trust.link")}
+          </a>
+        </div>
+        <dl>
+          {(["photos", "iphone", "cookies", "account"] as const).map((key) => (
+            <div key={key}>
+              <dt>{t(`landing.trust.${key}`)}</dt>
+              <dd>{t(`landing.trust.${key}Body`)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}
+
 export function Landing() {
   const { t } = useTranslation();
   return (
@@ -284,6 +334,7 @@ export function Landing() {
         <ReceiptGuide />
         <Shopping />
         <Assistant />
+        <Privacy />
         <section className="site-width site-cta">
           <div>
             <h2>{t("landing.cta.title")}</h2>
