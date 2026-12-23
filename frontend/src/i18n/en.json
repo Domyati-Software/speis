@@ -556,8 +556,7 @@
       "storageOption": {
         "fridge": "Refrigerated",
         "freezer": "Frozen",
-        "pantry": "Room temperature",
-        "other": "Other"
+        "pantry": "Room temperature"
       },
       "rename": "Rename {{name}}",
       "up": "Move {{name}} up",

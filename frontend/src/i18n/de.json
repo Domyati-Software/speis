@@ -34,7 +34,7 @@
     "pieceCount_other": "{{count}} Stück"
   },
   "actions": {
-    "eat": "Essen",
+    "eat": "Aufessen",
     "drink": "Trinken",
     "discard": "Wegwerfen",
     "markOpen": "Als geöffnet markieren",
@@ -556,8 +556,7 @@
       "storageOption": {
         "fridge": "Gekühlt",
         "freezer": "Tiefgekühlt",
-        "pantry": "Ungekühlt",
-        "other": "Sonstiges"
+        "pantry": "Ungekühlt"
       },
       "rename": "{{name}} umbenennen",
       "up": "{{name}} nach oben",

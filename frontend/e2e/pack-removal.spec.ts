@@ -3,7 +3,7 @@ import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 for (const [name, action, individual, consume] of [
   ["Wasser", "Trinken", "Einzelne Flaschen entnehmen", "Getrunken"],
-  ["Eier", "Essen", "Einzelne Stücke entnehmen", "Gegessen"],
+  ["Eier", "Aufessen", "Einzelne Stücke entnehmen", "Gegessen"],
 ] as const) {
   test(`${name}: individual removal preserves pack mode and main action removes a pack`, async ({
     page,

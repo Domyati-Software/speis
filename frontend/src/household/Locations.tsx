@@ -2,12 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHouseholdAdmin, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { Household, Location, LocationKind } from "../ui/model";
+import type { Household, Location } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import { useToast } from "../ui/toast";
 import { IconButton, ROW, SMALL_BUTTON, useServerChange } from "./parts";
-
-const KINDS: LocationKind[] = ["fridge", "freezer", "pantry", "other"];
 
 const kindIcons = { fridge: "box", freezer: "snow", pantry: "pack", other: "home" } as const;
 
@@ -170,15 +168,19 @@ export function Locations({ household }: { household: Household }) {
   );
 }
 
+// Existing places can be "other". New places use the three storage types with shelf-life defaults.
+const STORAGE_OPTIONS = ["fridge", "freezer", "pantry"] as const;
+type StorageOption = (typeof STORAGE_OPTIONS)[number];
+
 function NewLocation({
   onSubmit,
   onCancel,
 }: {
-  onSubmit: (name: string, kind: LocationKind) => Promise<void>;
+  onSubmit: (name: string, kind: StorageOption) => Promise<void>;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<LocationKind>("pantry");
+  const [kind, setKind] = useState<StorageOption>("pantry");
   return (
     <NameForm
       maxLength={40}
@@ -193,7 +195,7 @@ function NewLocation({
           {t("household.locations.kindLabel")}
         </legend>
         <div className="overflow-hidden rounded-2xl border border-line">
-          {KINDS.map((k) => (
+          {STORAGE_OPTIONS.map((k) => (
             <label
               key={k}
               className="flex min-h-11 cursor-pointer items-center gap-3 border-divider border-t px-3 py-2 first:border-t-0 has-checked:bg-brand-soft"

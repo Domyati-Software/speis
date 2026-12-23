@@ -16,7 +16,7 @@ import {
   relativeDay,
   type StockItem,
 } from "./model";
-import { consumeIcon, tracksWholePacks, wholePackLabel } from "./packQuantities";
+import { tracksWholePacks, wholePackLabel } from "./packQuantities";
 import {
   Avatar,
   ExpiryStack,
@@ -132,11 +132,7 @@ function StockMeta({ item }: { item: StockItem }) {
           {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}
         </span>
       ) : (
-        item.addedBy && (
-          <span className="@max-[320px]:hidden">
-            <Avatar member={item.addedBy} />
-          </span>
-        )
+        item.addedBy && <Avatar member={item.addedBy} />
       )}
     </span>
   );
@@ -258,10 +254,10 @@ export function StockCard({
           aria-haspopup={expired || item.units > 1 ? "dialog" : undefined}
           aria-label={`${primary} · ${name}`}
           aria-describedby={metaId}
-          className="pressable inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-1 text-[13px] font-bold text-brand-ink active:bg-chip pointer-hover:bg-chip @min-[340px]:px-2 @min-[340px]:text-sm"
+          title={primary}
+          className="pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-bold text-brand-ink active:bg-chip pointer-hover:bg-chip"
         >
-          <Icon name={expired ? "eye" : consumeIcon(item)} size={17} />
-          {primary}
+          {expired ? primary : <Icon name={isDrink(item) ? "drink" : "utensils"} size={22} />}
         </button>
         <button
           type="button"
