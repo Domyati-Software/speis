@@ -16,6 +16,20 @@ class ConfigError(Exception):
 ReceiptReader = Literal["gemini", "haiku", "ocr"]
 
 
+def _validate_https_origin(value: str, name: str) -> None:
+    parsed = urlsplit(value)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(f"{name} must be a bare https:// origin without path, query, or fragment")
+
+
 class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     database_url: Annotated[str, msgspec.Meta(pattern=r"^postgresql\+asyncpg://")]
     public_url: Annotated[str, msgspec.Meta(pattern=r"^https?://[^/]+$")]
@@ -58,6 +72,11 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     redact_receipts: bool = False
     gemini_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
     anthropic_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    posthog_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
+    posthog_host: Annotated[str, msgspec.Meta(pattern=r"^https://[^/]+$")] = (
+        "https://eu.i.posthog.com"
+    )
+    posthog_server_host: Annotated[str, msgspec.Meta(pattern=r"^https://[^/]+$")] | None = None
 
     def __post_init__(self) -> None:
         if self.dev_login and not is_dev_login_url(self.public_url):
@@ -84,6 +103,16 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
         key = self.vapid_private_key
         if key is not None and public_key_of(key) != self.vapid_public_key:
             raise ValueError("VAPID_PUBLIC_KEY does not belong to VAPID_PRIVATE_KEY")
+        _validate_https_origin(self.posthog_host, "POSTHOG_HOST")
+        if self.posthog_server_host is not None:
+            _validate_https_origin(self.posthog_server_host, "POSTHOG_SERVER_HOST")
+        if self.posthog_api_key is not None:
+            if self.posthog_api_key.startswith("phx_"):
+                raise ValueError(
+                    "POSTHOG_API_KEY must be a public project token (phc_), not a personal API key"
+                )
+            if not self.posthog_api_key.startswith("phc_"):
+                raise ValueError("POSTHOG_API_KEY must start with phc_")
 
     @property
     def push_on(self) -> bool:
@@ -92,6 +121,19 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     @property
     def collect_on(self) -> bool:
         return self.r2_endpoint is not None
+
+    @property
+    def analytics_on(self) -> bool:
+        return self.posthog_api_key is not None
+
+    @property
+    def posthog_ingest_host(self) -> str:
+        """Direct PostHog ingestion host for server-side SDK calls, bypassing any browser proxy."""
+        if self.posthog_server_host is not None:
+            return self.posthog_server_host
+        if self.posthog_host in ("https://eu.i.posthog.com", "https://us.i.posthog.com"):
+            return self.posthog_host
+        return "https://eu.i.posthog.com"
 
 
 def public_key_of(private_key: str) -> str | None:
@@ -117,11 +159,20 @@ def is_dev_login_url(public_url: str) -> bool:
 
 def load_settings(env: Mapping[str, str]) -> Settings:
     try:
-        names = env.get("RECEIPT_MODELS", "")
+        normalized = dict(env)
+        for key in ("POSTHOG_API_KEY", "POSTHOG_HOST", "POSTHOG_SERVER_HOST"):
+            value = normalized.get(key)
+            if value is not None:
+                stripped = value.strip()
+                if stripped:
+                    normalized[key] = stripped
+                else:
+                    normalized.pop(key, None)
+        names = normalized.get("RECEIPT_MODELS", "")
         readers = dict.fromkeys(names.split(",") if names else [])
         readers["ocr"] = None
         settings = msgspec.convert(
-            {**env, "RECEIPT_MODELS": tuple(readers)}, Settings, strict=False
+            {**normalized, "RECEIPT_MODELS": tuple(readers)}, Settings, strict=False
         )
         if names and not settings.collect_on:
             raise ConfigError("RECEIPT_MODELS needs the R2 bucket that their answers go to")

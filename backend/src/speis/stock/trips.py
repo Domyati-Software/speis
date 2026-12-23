@@ -16,6 +16,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
 from speis.db.models import Membership, ShoppingEntryRow, ShoppingTrip, User
 from speis.households.service import lock_member_household
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
@@ -42,12 +43,24 @@ async def running_trips(db: AsyncSession, household_id: UUID, now: datetime) -> 
 
 async def start_trip(
     db: AsyncSession, household_id: UUID, user_id: UUID, now: datetime
-) -> list[UUID]:
+) -> tuple[list[UUID], bool]:
     """Starts the member's trip, or extends a running one to two hours from now, and answers
-    the members to notify. Only the first trip of a round notifies, so a second shopper or an
-    extension says nothing, and a round starts with no claims left from the last one."""
+    the members to notify and whether this started a new trip for the caller. Only the first trip
+    of a round notifies, so a second shopper or an extension says nothing, and a round starts with
+    no claims left from the last one."""
     household, _ = await lock_member_household(db, household_id, user_id)
     household.last_trip_at = now
+    already_running = bool(
+        await db.scalar(
+            select(
+                exists().where(
+                    ShoppingTrip.household_id == household_id,
+                    ShoppingTrip.user_id == user_id,
+                    ShoppingTrip.ends_at > now,
+                )
+            )
+        )
+    )
     round_running = await db.scalar(
         select(
             exists().where(ShoppingTrip.household_id == household_id, ShoppingTrip.ends_at > now)
@@ -68,8 +81,9 @@ async def start_trip(
             },
         )
     )
+    started = not already_running
     if round_running:
-        return []
+        return [], started
     await db.execute(
         update(ShoppingEntryRow)
         .where(
@@ -78,20 +92,23 @@ async def start_trip(
         .values(claimed_by=None)
     )
     if household.trip_pushed_at is not None and now - household.trip_pushed_at < PUSH_GAP:
-        return []
+        return [], started
     household.trip_pushed_at = now
     today = now.astimezone(ZoneInfo(household.timezone)).date()
-    return list(
-        await db.scalars(
-            select(Membership.user_id)
-            .join(User, User.id == Membership.user_id)
-            .where(
-                Membership.household_id == household_id,
-                Membership.user_id != user_id,
-                Membership.notify_trips,
-                or_(User.reminders_paused_until.is_(None), User.reminders_paused_until < today),
+    return (
+        list(
+            await db.scalars(
+                select(Membership.user_id)
+                .join(User, User.id == Membership.user_id)
+                .where(
+                    Membership.household_id == household_id,
+                    Membership.user_id != user_id,
+                    Membership.notify_trips,
+                    or_(User.reminders_paused_until.is_(None), User.reminders_paused_until < today),
+                )
             )
-        )
+        ),
+        started,
     )
 
 
@@ -109,12 +126,17 @@ class ShoppingTripController(Controller):
         # Litestar cannot check a Protocol or a Callable.
         push: NamedDependency[SkipValidation[PushSender | None]],
         sessions: NamedDependency[SkipValidation[Sessions]],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> Response[None]:
         """Starts the caller's trip, or extends it to two hours from now. The first trip of a
         round pushes the other members once, after the session commits."""
         user = request.user
         now = datetime.now().astimezone()
-        notify = await start_trip(db_session, household_id, user.id, now)
+        notify, started = await start_trip(db_session, household_id, user.id, now)
+        if started:
+            analytics.capture(
+                str(user.id), "shopping_trip_started", {"household_id": str(household_id)}
+            )
         if not notify or push is None:
             return Response(None, status_code=204)
         notice = Notice(
@@ -132,15 +154,17 @@ class ShoppingTripController(Controller):
         household_id: FromPath[UUID],
         request: Request[User, Any, State],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> None:
         """Ends the caller's trip. What they said they would get and did not is up for grabs."""
         user_id = request.user.id
+        now = datetime.now().astimezone()
         household, _ = await lock_member_household(db_session, household_id, user_id)
-        household.last_trip_at = datetime.now().astimezone()
-        await db_session.execute(
-            sql_delete(ShoppingTrip).where(
-                ShoppingTrip.household_id == household_id, ShoppingTrip.user_id == user_id
-            )
+        household.last_trip_at = now
+        deleted_ends_at = await db_session.scalar(
+            sql_delete(ShoppingTrip)
+            .where(ShoppingTrip.household_id == household_id, ShoppingTrip.user_id == user_id)
+            .returning(ShoppingTrip.ends_at)
         )
         await db_session.execute(
             update(ShoppingEntryRow)
@@ -150,3 +174,7 @@ class ShoppingTripController(Controller):
             )
             .values(claimed_by=None)
         )
+        if deleted_ends_at is not None and deleted_ends_at > now:
+            analytics.capture(
+                str(user_id), "shopping_trip_ended", {"household_id": str(household_id)}
+            )

@@ -14,6 +14,7 @@ dependencies = [
     "msgspec>=0.23.0",
     "onnxruntime>=1.32.0",
     "pillow>=13.0.0",
+    "posthog>=8.18.1",
     "pypdf>=7.2.0",
     "pywebpush>=2.5.0",
     "pyyaml>=6.0.4",
