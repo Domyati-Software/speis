@@ -37,6 +37,24 @@ async def mcp_rpc(
     return await client.post("/api/mcp", json=payload, headers=req_headers)
 
 
+async def call_tool(
+    client: AsyncTestClient, token: str, name: str, arguments: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """The result of the tool `name`: its `structuredContent`, and `isError` when it refused."""
+    response = await mcp_rpc(
+        client,
+        token,
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments or {}},
+        },
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["result"]
+
+
 def pkce_challenge(verifier: str) -> str:
     return (
         base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())

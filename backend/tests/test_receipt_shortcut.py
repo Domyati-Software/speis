@@ -36,11 +36,6 @@ from tests.conftest import PUBLIC_URL, FakePush, Logged, MakeUser
 from tests.stock_helpers import MILK, Home, command, join, signed_up
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def shortcut_path(home: Home) -> str:
     response = await home.client.get(f"/api/households/{home.id}/receipt-shortcut")
     assert response.status_code == 200

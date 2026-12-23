@@ -34,15 +34,8 @@ from tests.stock_helpers import (
 from tests.test_collect import FakeBucket
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def receipt_address(home: Home) -> str:
-    response = await home.client.get(f"/api/households/{home.id}/receipt-address")
-    assert response.status_code == 200
-    return response.json()["address"]
+    return (await home.get_json("receipt-address"))["address"]
 
 
 async def test_a_household_gets_one_receipt_address_on_first_view(
@@ -124,9 +117,7 @@ async def deliver(
 
 
 async def waiting(home: Home) -> list[dict[str, Any]]:
-    response = await home.client.get(f"/api/households/{home.id}/receipts/waiting")
-    assert response.status_code == 200
-    return response.json()
+    return await home.get_json("receipts/waiting")
 
 
 async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestClient) -> None:
@@ -139,7 +130,7 @@ async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestCl
     assert (receipt["store"], receipt["lines"]) == ("rewe", 18)
 
 
-async def test_a_mail_the_database_could_not_keep_is_refused_so_cloudflare_retries(
+async def test_a_mail_the_database_could_not_keep_is_refused_so_the_sender_retries(
     anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch, pushes: FakePush
 ) -> None:
     address = await receipt_address(anna)
@@ -556,9 +547,7 @@ def gmail_confirmation(
 
 
 async def forwarding_requests(home: Home) -> list[dict[str, Any]]:
-    response = await home.client.get(f"/api/households/{home.id}/forwarding-confirmations")
-    assert response.status_code == 200
-    return response.json()
+    return await home.get_json("forwarding-confirmations")
 
 
 async def test_gmails_forwarding_confirmation_waits_for_the_household(
@@ -667,9 +656,7 @@ WEB_DE = (
 
 
 async def mailboxes(home: Home) -> list[str]:
-    response = await home.client.get(f"/api/households/{home.id}/receipt-mailboxes")
-    assert response.status_code == 200
-    return response.json()
+    return await home.get_json("receipt-mailboxes")
 
 
 async def add_mailbox(home: Home, address: str) -> Response:

@@ -54,7 +54,7 @@ async def test_sign_in_creates_a_user_and_a_session(
     }
 
 
-async def test_signing_in_again_updates_the_same_user(
+async def test_signing_in_again_updates_the_same_user_and_keeps_the_household(
     client: AsyncTestClient, fake_google: FakeGoogle
 ) -> None:
     await sign_in(client, fake_google)
@@ -65,6 +65,8 @@ async def test_signing_in_again_updates_the_same_user(
 
     assert second["id"] == first["id"]
     assert second["display_name"] == "Anna B."
+    assert second["main_household_id"] == first["main_household_id"]
+    assert len(second["households"]) == 1
 
 
 async def test_new_user_gets_the_browser_language(

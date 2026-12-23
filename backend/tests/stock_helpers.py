@@ -7,7 +7,6 @@ from typing import Any
 from litestar.testing import AsyncTestClient
 
 from speis.foods.catalog import built_in_food_id
-from tests.conftest import main_household
 
 MILK = str(built_in_food_id("milk"))
 CREAM = str(built_in_food_id("cream"))
@@ -66,6 +65,10 @@ def text_pdf(*lines: str, pages: int = 1, compress: bool = False) -> bytes:
     return pdf_bytes(objects)
 
 
+async def main_household(client: AsyncTestClient) -> str:
+    return (await client.get("/api/me")).json()["main_household_id"]
+
+
 def command(kind: str, **fields: Any) -> dict[str, Any]:
     return {"type": kind, "id": str(uuid.uuid4()), "occurred_at": NOW, **fields}
 
@@ -106,10 +109,14 @@ class Home:
             files=[("file", ("bon.jpg", image, "image/jpeg")) for image in images],
         )
 
-    async def stock(self) -> dict[str, Any]:
-        response = await self.client.get(f"/api/households/{self.id}/stock")
-        assert response.status_code == 200
+    async def get_json(self, path: str) -> Any:
+        """What the household answers for `path`, such as `receipts/links`."""
+        response = await self.client.get(f"/api/households/{self.id}/{path}")
+        assert response.status_code == 200, response.text
         return response.json()
+
+    async def stock(self) -> dict[str, Any]:
+        return await self.get_json("stock")
 
     async def lots(self) -> list[dict[str, Any]]:
         return (await self.stock())["lots"]
@@ -118,7 +125,7 @@ class Home:
         return (await self.stock())["shopping"]
 
     async def foods(self) -> dict[str, Any]:
-        return (await self.client.get(f"/api/households/{self.id}/foods")).json()
+        return await self.get_json("foods")
 
     async def prediction_at(self, food_id: str, location_id: str) -> dict[str, Any] | None:
         """What sets the food's shelf life in this place: fixed, learned and built-in days."""

@@ -4,7 +4,8 @@ import pytest
 from alembic import command
 
 from speis.config import Settings
-from tests.conftest import MakeUser, main_household
+from tests.conftest import MakeUser
+from tests.stock_helpers import main_household
 from tests.test_migrations import alembic_config
 
 

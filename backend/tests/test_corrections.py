@@ -12,25 +12,8 @@ RECEIPT = receipt_pdf("MEERSALZSCHINKEN    2,49 B")
 CODE = "4001513000613"
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
 async def me(home: Home) -> str:
     return (await home.client.get("/api/me")).json()["id"]
-
-
-async def receipt_links(home: Home) -> list[dict[str, Any]]:
-    response = await home.client.get(f"/api/households/{home.id}/receipts/links")
-    assert response.status_code == 200, response.text
-    return response.json()
-
-
-async def barcode_links(home: Home) -> list[dict[str, Any]]:
-    response = await home.client.get(f"/api/households/{home.id}/barcodes")
-    assert response.status_code == 200, response.text
-    return response.json()
 
 
 async def first_match(home: Home) -> dict[str, Any]:
@@ -62,7 +45,7 @@ async def test_a_lot_remembers_the_line_it_came_from(anna: Home) -> None:
 async def test_a_kept_guess_is_listed_with_who_kept_it(anna: Home) -> None:
     await add_from_receipt_as_salt(anna)
 
-    [link] = await receipt_links(anna)
+    [link] = await anna.get_json("receipts/links")
     assert link == {
         "text": LINE,
         "name": LINE,
@@ -86,7 +69,7 @@ async def test_fixing_a_lot_moves_it_to_the_right_food_and_the_next_receipt_know
     [lot] = await anna.lots()
     assert (lot["food_id"], lot["location_id"], lot["variant"]) == (HAM, anna.pantry, LINE)
     assert await first_match(anna) == {"type": "known", "food_id": HAM, "variant": LINE}
-    [link] = await receipt_links(anna)
+    [link] = await anna.get_json("receipts/links")
     assert (link["food_id"], link["picked"], link["store"]) == (HAM, True, "rewe")
 
 
@@ -100,7 +83,7 @@ async def test_undoing_a_fix_brings_back_the_lot_and_the_link(anna: Home) -> Non
     [lot] = await anna.lots()
     assert lot["food_id"] == SALT
     assert await first_match(anna) == {"type": "known", "food_id": SALT, "variant": LINE}
-    [link] = await receipt_links(anna)
+    [link] = await anna.get_json("receipts/links")
     assert (link["food_id"], link["picked"]) == (SALT, False)
 
 
@@ -123,7 +106,7 @@ async def test_fixing_a_scanned_lot_relinks_its_code_and_keeps_the_pack_size(ann
 
     await anna.send(command("set_food", lot=anna.key(SALT), food_id=HAM))
 
-    [link] = await barcode_links(anna)
+    [link] = await anna.get_json("barcodes")
     assert (link["food_id"], link["pack_size"], link["picked"]) == (HAM, 6, True)
 
 
@@ -148,7 +131,7 @@ async def test_changing_a_receipt_lots_variant_relinks_its_line_and_undo_restore
         "food_id": MILK,
         "variant": "0,9 %",
     }
-    [link] = await receipt_links(anna)
+    [link] = await anna.get_json("receipts/links")
     assert (link["food_id"], link["variant"], link["picked"], link["store"]) == (
         MILK,
         "0,9 %",
@@ -163,7 +146,7 @@ async def test_changing_a_receipt_lots_variant_relinks_its_line_and_undo_restore
         "food_id": MILK,
         "variant": line,
     }
-    [restored] = await receipt_links(anna)
+    [restored] = await anna.get_json("receipts/links")
     assert (restored["variant"], restored["picked"]) == (line, False)
 
 
@@ -177,7 +160,7 @@ async def test_changing_a_scanned_lots_variant_relinks_its_code_and_keeps_pack_s
 
     await anna.send(command("set_variant", lot=anna.key(MILK), variant="0,9 %"))
 
-    [link] = await barcode_links(anna)
+    [link] = await anna.get_json("barcodes")
     assert (link["food_id"], link["variant"], link["pack_size"], link["picked"]) == (
         MILK,
         "0,9 %",
@@ -193,7 +176,7 @@ async def test_a_scanned_lot_that_is_not_food_forgets_its_code(anna: Home) -> No
 
     await anna.send(command("set_food", lot=anna.key(SALT), food_id=None))
 
-    assert await barcode_links(anna) == []
+    assert await anna.get_json("barcodes") == []
 
 
 async def test_a_lot_added_by_hand_changes_food_and_links_nothing(anna: Home) -> None:
@@ -202,8 +185,8 @@ async def test_a_lot_added_by_hand_changes_food_and_links_nothing(anna: Home) ->
     await anna.send(command("set_food", lot=anna.key(SALT), food_id=HAM))
 
     assert [lot["food_id"] for lot in await anna.lots()] == [HAM]
-    assert await barcode_links(anna) == []
-    assert await receipt_links(anna) == []
+    assert await anna.get_json("barcodes") == []
+    assert await anna.get_json("receipts/links") == []
 
 
 async def test_a_fix_to_a_food_the_household_cannot_see_is_rejected(
@@ -229,7 +212,7 @@ async def test_forgetting_a_line_asks_again_and_undo_remembers_it(anna: Home) ->
 
     assert forgotten["type"] == "suggested"
     assert await first_match(anna) == {"type": "known", "food_id": SALT, "variant": LINE}
-    assert [link["picked"] for link in await receipt_links(anna)] == [False]
+    assert [link["picked"] for link in await anna.get_json("receipts/links")] == [False]
 
 
 async def test_undoing_a_relinked_receipt_variant_restores_the_previous_link(anna: Home) -> None:
@@ -252,7 +235,7 @@ async def test_undoing_a_relinked_receipt_variant_restores_the_previous_link(ann
     [result] = await anna.send(command("undo", event_id=relink["id"]))
     assert result["status"] == "applied"
     assert await first_match(anna) == {"type": "known", "food_id": SALT, "variant": LINE}
-    assert [link["picked"] for link in await receipt_links(anna)] == [False]
+    assert [link["picked"] for link in await anna.get_json("receipts/links")] == [False]
 
 
 async def test_undoing_a_relinked_barcode_restores_the_previous_link(anna: Home) -> None:
@@ -260,12 +243,12 @@ async def test_undoing_a_relinked_barcode_restores_the_previous_link(anna: Home)
     relink = command("link_barcode", barcode=CODE, food_id=MILK, variant="0,9 %")
 
     await anna.send(relink)
-    [changed] = await barcode_links(anna)
+    [changed] = await anna.get_json("barcodes")
     assert (changed["food_id"], changed["variant"]) == (MILK, "0,9 %")
 
     [result] = await anna.send(command("undo", event_id=relink["id"]))
     assert result["status"] == "applied"
-    [restored] = await barcode_links(anna)
+    [restored] = await anna.get_json("barcodes")
     assert (restored["food_id"], restored["variant"]) == (SALT, "Fein")
 
 
@@ -274,7 +257,7 @@ async def test_forgetting_a_code(anna: Home) -> None:
 
     await anna.send(command("forget_link", source="barcode", key=CODE))
 
-    assert await barcode_links(anna) == []
+    assert await anna.get_json("barcodes") == []
 
 
 async def test_the_last_member_to_link_is_the_one_listed(anna: Home, make_user: MakeUser) -> None:
@@ -283,14 +266,14 @@ async def test_the_last_member_to_link_is_the_one_listed(anna: Home, make_user: 
 
     await ben.send(command("link_barcode", barcode=CODE, food_id=MILK, occurred_at=NOW))
 
-    [link] = await barcode_links(anna)
+    [link] = await anna.get_json("barcodes")
     assert (link["food_id"], link["linked_by"], link["picked"]) == (MILK, await me(ben), True)
 
 
 async def test_linking_a_barcode_is_never_a_guess(anna: Home) -> None:
     await anna.send(command("link_barcode", barcode=CODE, food_id=SALT, picked=False))
 
-    [link] = await barcode_links(anna)
+    [link] = await anna.get_json("barcodes")
     assert (link["food_id"], link["picked"]) == (SALT, True)
 
 
@@ -316,7 +299,7 @@ async def test_an_aldi_line_is_never_named_by_its_article_number(anna: Home) -> 
         command("link_receipt_text", text="H-MILCH", food_id=MILK),
     )
 
-    names = {link["text"]: link["name"] for link in await receipt_links(anna)}
+    names = {link["text"]: link["name"] for link in await anna.get_json("receipts/links")}
     assert names == {
         "ALDI 317329": LINE,
         "ALDI 402113": None,
