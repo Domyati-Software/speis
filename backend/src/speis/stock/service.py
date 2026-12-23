@@ -279,7 +279,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             return Record(
                 food_id=food.id,
                 habit=HabitBefore(min_quantity=previous),
-                shopping=await remove_auto(db, ctx, food.id, command.auto_variant)
+                shopping=await remove_auto(db, ctx, food.id)
                 if command.remove_auto
                 else await restock(db, ctx, food, command.occurred_at),
             )

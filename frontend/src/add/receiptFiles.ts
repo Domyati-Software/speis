@@ -1,3 +1,18 @@
+import type { ChangeEvent } from "react";
+
+export function receiptFileProps(onFiles: (files: File[]) => void) {
+  return {
+    type: "file",
+    accept: "application/pdf,image/*",
+    multiple: true,
+    onChange(event: ChangeEvent<HTMLInputElement>) {
+      const files = [...(event.currentTarget.files ?? [])];
+      event.currentTarget.value = "";
+      if (files.length) onFiles(files);
+    },
+  };
+}
+
 export type ReceiptFiles =
   | { kind: "pdf"; file: File }
   | { kind: "photo"; file: File }

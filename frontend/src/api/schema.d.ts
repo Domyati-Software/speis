@@ -1881,7 +1881,6 @@ export interface components {
             min_quantity: number;
             /** @default false */
             remove_auto?: boolean;
-            auto_variant?: string | null;
             /** @constant */
             type: "set_min_quantity";
         };

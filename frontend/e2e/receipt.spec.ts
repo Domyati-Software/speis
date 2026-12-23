@@ -430,7 +430,7 @@ test("a receipt line's variety starts as its printed name, and the next receipt 
   await upload(page, "again.pdf", yogurt);
   await list.getByRole("button", { name: "Schon hinzugefügt · 1" }).click();
   const matched = list.getByRole("checkbox", {
-    name: "Proteinyogurt · Schoko · PROTEINPUDD SCHOKO",
+    name: "Joghurt · Erdbeere · ALMIGHURT ERD.",
   });
   await expect(matched).not.toBeChecked();
   await expect(matched).toHaveAccessibleDescription(/Vor .* von .* hinzugefügt/);

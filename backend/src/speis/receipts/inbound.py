@@ -61,7 +61,7 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import MAX_BYTES, READER_UNAVAILABLE, read_pdf_receipt
+from speis.receipts.routes import KEEP_WAITING, MAX_BYTES, READER_UNAVAILABLE, read_pdf_receipt
 from speis.receipts.shortcut import (
     MAX_SHORTCUT_BYTES,
     SECRET_PATTERN,
@@ -74,7 +74,6 @@ from speis.receipts.waiting import keep_waiting, summary, upload_digest
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
 MAX_DAILY_SHORTCUT_RECEIPTS = 30
-KEEP_WAITING = timedelta(days=14)
 CLEANUP_SECONDS = 60 * 60
 
 logger = logging.getLogger(__name__)

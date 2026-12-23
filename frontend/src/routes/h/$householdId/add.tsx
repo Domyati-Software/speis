@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { LeaveSheet, UnpackHeader } from "../../../add/AddPage";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
+import { FailedReceiptMail } from "../../../add/FailedReceiptMail";
 import {
   FoodGrid,
   FoodGridSkeleton,
@@ -406,56 +407,19 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     if (context) setOverlay({ kind: "review", read, key: newId() });
   });
 
-  const recover = (id: string, trigger: HTMLButtonElement) => {
-    const desktop = desktopReceiptInput.current;
-    const input = desktop?.closest("aside")?.offsetParent
-      ? desktop
-      : (receiptInput.current ?? desktop);
-    if (!input) return;
-    const controller = new AbortController();
-    const reset = () => {
-      controller.abort();
-      trigger.focus();
-    };
-    input.addEventListener("cancel", reset, { signal: controller.signal });
-    input.addEventListener(
-      "change",
-      async (event) => {
-        // Consume this selection here instead of opening the normal photo editor.
-        event.stopPropagation();
-        const picked = classifyReceiptFiles([...(input.files ?? [])]);
-        input.value = "";
-        reset();
-        if (!picked) return;
-        if (picked.kind === "invalid") {
-          toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
-          return;
-        }
-        const opened = await importReceipt(
-          picked.kind === "pdf"
-            ? picked
-            : { kind: "gallery", files: picked.kind === "photo" ? [picked.file] : picked.files },
-        );
-        if (opened) await mail.dismiss(id).catch(() => undefined);
-        else requestAnimationFrame(() => trigger.focus());
-      },
-      { signal: controller.signal },
-    );
-    input.click();
-  };
-
-  const handleReceiptFiles = (files: File[]) => {
+  const handleReceiptFiles = async (files: File[], recovery = false) => {
     const picked = classifyReceiptFiles(files);
     if (!picked) return;
-    if (picked.kind === "pdf") {
-      void importReceipt({ kind: "pdf", file: picked.file });
-    } else if (picked.kind === "photo") {
-      setOverlay({ kind: "scan", initialFile: picked.file });
-    } else if (picked.kind === "photos") {
-      void importReceipt({ kind: "gallery", files: picked.files });
-    } else {
+    if (picked.kind === "invalid") {
       toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
+      return;
     }
+    if (picked.kind === "pdf") return importReceipt(picked);
+    if (picked.kind === "photo" && !recovery) {
+      setOverlay({ kind: "scan", initialFile: picked.file });
+      return;
+    }
+    return importReceipt({ kind: "gallery", files });
   };
 
   const draggingFile = useFileDrop(!modalOpen && !importing, handleReceiptFiles);
@@ -614,10 +578,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       <SyncStatus inline />
       {(waiting.length > 0 || mail.failures.length > 0) && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
-          <WaitingReceipts
+          <FailedReceiptMail
             mail={mail}
-            onRecover={recover}
+            onImport={(files) => handleReceiptFiles(files, true)}
+            focusPicker={focusReceiptInput}
             busy={importing}
+          />
+          <WaitingReceipts
             householdId={householdId}
             onReview={(receipt) => void openWaiting(receipt.id)}
           />

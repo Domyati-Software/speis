@@ -69,29 +69,6 @@ const milkLine: ReceiptItem = {
   offered: { kind: "known", foodId: milk.id, variant: "H-MILCH", units: 2 },
   match: { kind: "known", food: milk, variant: "H-MILCH" },
 };
-it("allocates additions once and lets a member restore a match", () => {
-  const add = {
-    food_id: "milk",
-    variant: "H-MILCH",
-    units: 3,
-    added_by: "Ben",
-    added_at: context().now(),
-  };
-  const state = receiptReview(
-    {
-      items: [milkLine, milkLine, milkLine],
-      missing: null,
-      store: "rewe",
-      captureId: null,
-      waitingId: null,
-      recentAdds: [add, { ...add, variant: "other" }],
-    },
-    context(),
-  );
-  expect(added(state)).toEqual(["add milk×1 fridge H-MILCH", "add milk×2 fridge H-MILCH"]);
-  expect(added(receipt(state, { type: "toggle", index: 0 }, context()))).toHaveLength(3);
-});
-
 const creamLine: ReceiptItem = {
   text: "SAHNE",
   name: "SAHNE",

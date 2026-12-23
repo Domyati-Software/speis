@@ -258,17 +258,29 @@ function useStopRestock(householdId: string) {
   const toast = useToast();
   const { t } = useTranslation();
   return useCallback(
-    (foodId: string, name: string, variant: string | null = null) => {
+    (foodId: string, name: string) => {
       const command = {
         ...setMinQuantityCommand(foodId, 0),
         remove_auto: true,
-        auto_variant: variant,
       };
       send(command);
       toast({ message: t("shopping.off", { name }), undo: () => undo(command.id) });
     },
     [send, undo, toast, t],
   );
+}
+
+function restockFoodId(command: Command) {
+  switch (command.type) {
+    case "use_up":
+      return command.lot.food_id;
+    case "check_stock":
+      return command.purchase ? null : command.food_id;
+    case "set_min_quantity":
+      return command.min_quantity > 0 ? command.food_id : null;
+    default:
+      return null;
+  }
 }
 
 /** Only the server knows whether a command created a new entry across household devices. */
@@ -278,14 +290,7 @@ export function useRestockActions(householdId: string) {
   const nameOf = useName();
   return (list: readonly Command[]) =>
     list.flatMap((cmd) => {
-      const id =
-        cmd.type === "use_up"
-          ? cmd.lot.food_id
-          : cmd.type === "check_stock" && !cmd.purchase
-            ? cmd.food_id
-            : cmd.type === "set_min_quantity" && cmd.min_quantity > 0
-              ? cmd.food_id
-              : null;
+      const id = restockFoodId(cmd);
       const food = id && foods?.get(id);
       if (!food) return [];
       const name = nameOf(food.names);

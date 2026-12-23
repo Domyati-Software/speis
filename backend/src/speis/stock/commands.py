@@ -113,7 +113,6 @@ class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
     food_id: UUID
     min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
     remove_auto: bool = False
-    auto_variant: str | None = None
 
 
 class LotEdit(Struct, kw_only=True):

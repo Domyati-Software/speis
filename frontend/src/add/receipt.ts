@@ -20,6 +20,7 @@ import type {
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
 import { commit, stamp } from "./commit";
+import { type RecentMatch, recentAllocator } from "./recentAdds";
 import {
   type Draft,
   type DraftEdit,
@@ -68,7 +69,7 @@ export type ReceiptRow = {
         draft: Draft;
         checked: boolean;
         suggested: boolean;
-        recent?: { units: number; full: boolean; at: string; by: string };
+        recent?: RecentMatch;
       }
     | ({ kind: "needs_food" } & UnknownHint)
     | { kind: "not_food" };
@@ -135,7 +136,7 @@ export function receiptReview(
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
   // Allocate just once at review creation. Refetches never reset the member's choices.
-  const available = recentAdds?.map((add) => ({ ...add }));
+  const allocate = recentAllocator(recentAdds);
   const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
     const price = unitPriceCents == null ? {} : { unitPriceCents };
     const row = { text, name, units, offered, ...price };
@@ -166,34 +167,18 @@ export function receiptReview(
       location: locationForPrinted(match.food, name, context.locations),
       ...price,
     });
-    let remaining = units;
-    let first: NonNullable<Receipt["recentAdds"]>[number] | undefined;
-    for (const add of available ?? []) {
-      if (!remaining) break;
-      if (
-        !add.units ||
-        add.food_id !== draft.food.id ||
-        add.variant !== normalizeVariant(draft.variant)
-      )
-        continue;
-      first ??= add;
-      const used = Math.min(remaining, add.units);
-      remaining -= used;
-      add.units -= used;
-    }
-    const recent = first && {
-      units: units - remaining,
-      full: remaining === 0,
-      at: first.added_at,
-      by: first.added_by,
-    };
+    const { quantity, checked, recent } = allocate(
+      draft.food.id,
+      normalizeVariant(draft.variant),
+      units,
+    );
     return {
       ...row,
-      units: remaining || units,
+      units: quantity,
       line: {
         kind: "food",
-        draft: { ...draft, units: remaining || units },
-        checked: remaining > 0,
+        draft: { ...draft, units: quantity },
+        checked,
         suggested: match.kind === "suggested",
         recent,
       },

@@ -541,7 +541,7 @@ export function applyCommand(
               entry.auto &&
               !entry.checked_at &&
               entry.food_id === command.food_id &&
-              (entry.variant ?? null) === (command.auto_variant ?? null)
+              entry.variant == null
             ),
         ),
       };

@@ -8981,16 +8981,6 @@
                         "type": "boolean",
                         "default": false
                     },
-                    "auto_variant": {
-                        "oneOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
                     "type": {
                         "type": "string",
                         "const": "set_min_quantity"

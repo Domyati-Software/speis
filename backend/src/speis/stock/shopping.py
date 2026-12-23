@@ -119,9 +119,9 @@ def _added(
 
 
 async def remove_auto(
-    db: AsyncSession, ctx: Context, food_id: UUID, variant: str | None
+    db: AsyncSession, ctx: Context, food_id: UUID
 ) -> list[tuple[ShoppingKey, ShoppingEntry | None]]:
-    key = ShoppingKey(food_id, None, variant)
+    key = ShoppingKey(food_id, None)
     entry = await find_entry(db, ctx, key)
     if not entry or not entry.auto or entry.checked_at is not None:
         raise Rejected("stock_changed")

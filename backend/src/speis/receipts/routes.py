@@ -77,6 +77,7 @@ from speis.receipts.zugferd import parse_zugferd_attachments
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
 from speis.stock.commands import ReceiptText, StoreKey
 
+KEEP_WAITING = timedelta(days=14)
 MAX_BYTES = 2 * 1024 * 1024
 # Counts from when a worker process begins the read. A normal receipt takes milliseconds.
 READ_SECONDS = 10
@@ -532,7 +533,7 @@ class ReceiptsController(Controller):
             select(FailedReceiptMail)
             .where(
                 FailedReceiptMail.household_id == household_id,
-                FailedReceiptMail.received_at > func.now() - timedelta(days=14),
+                FailedReceiptMail.received_at > func.now() - KEEP_WAITING,
             )
             .order_by(FailedReceiptMail.received_at.desc(), FailedReceiptMail.id)
         )
