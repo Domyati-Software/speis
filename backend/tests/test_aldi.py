@@ -367,6 +367,7 @@ async def test_an_upload_that_ocr_cannot_read_does_not_wait_for_ocr(
     assert response.json()["detail"] == detail
 
 
+@pytest.mark.worker_process
 async def test_a_photo_that_takes_too_long_to_read_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
