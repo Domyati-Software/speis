@@ -524,6 +524,11 @@ def test_a_dated_offer_is_no_receipt() -> None:
                 parse_generic(till.replace("Angebot", document))
 
 
+def test_a_discount_named_at_the_top_of_a_till_is_no_offer_document() -> None:
+    till = "20.12.2026 12:45\nAngebot -20%\nMilch 1,19 A\nButter 1,99 A\nSUMME EUR 3,18\n"
+    assert len(parse_generic(till).lines) == 2
+
+
 def test_a_title_with_many_references_is_read_at_once() -> None:
     title = "Gutschrift " + " ".join(f"#{n}" for n in range(24000123, 24000323)) + " (Kopie)"
     start = perf_counter()

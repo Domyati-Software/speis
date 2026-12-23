@@ -612,6 +612,7 @@ def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
         "Kundennummer:\nABC-123 456",
         "Kunden Nummer: 12345678",
         "Kundenkarte 12345678901234",
+        "Kundenkarten-Nr. 1234 5678",
         "IBAN:\nGB82 WEST 1234 5698 7654 32",
         "Kartenzahlung 4111222233334444",
         "Kartenzahlung 4111 2222 3333 4444",
@@ -621,6 +622,8 @@ def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
     for row in (
         "Milch 4001234567890 1,19\n",
         "GTIN 14001234567898 Milch 14,28 €\n",
+        "Kundenkartenrabatt -0,20 A\n",
+        "Kundenkarte Rabatt -0,20 A\n",
         "Kunde:\nMEHL 500g\n",
         "Kunde:\nMEHL 1050\n1,99 €\n",
     ):

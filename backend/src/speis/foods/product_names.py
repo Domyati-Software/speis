@@ -1731,12 +1731,19 @@ def _plant_words(tokens: tuple[str, ...]) -> frozenset[str]:
     )
 
 
+_MEAT_SALAD = built_in_food_id("meat_salad")
+
+
 def _accompanies(tokens: tuple[str, ...], i: int) -> bool:
-    """Whether the plant word comes after what a title says comes with real fish: "ZQX
-    FISCHSTAEBCHEN MIT VEGANER REMOULADE"."""
+    """Whether the plant word only describes what comes with real fish or a meat salad: "ZQX
+    FISCHSTAEBCHEN MIT VEGANER REMOULADE". A closing "vegan" describes all of it: "ZQX
+    RAEUCHERLACHS MIT DILL (VEGAN)"."""
+    if tokens[i:] == ("vegan",):
+        return False
     join = next((k for k, word in enumerate(tokens[:i]) if word in _FLAVOR_JOINS), 0)
     before = _without_imitated(tokens[:join])
-    return _names_fish(before) and not _PLANT_WORDS.intersection(before)
+    animal = _names_fish(before) or any(_names().get((word,)) == _MEAT_SALAD for word in before)
+    return animal and not _PLANT_WORDS.intersection(before)
 
 
 def _seasons(after: tuple[str, ...]) -> bool:

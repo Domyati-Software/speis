@@ -638,6 +638,8 @@ async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) ->
         # What comes with real fish may be vegan, and a marinade it lies in is not for it.
         "ZQX Fischstäbchen mit veganer Remoulade": "fish_fingers",
         "ZQX Thunfisch mit Soja Dip": "tuna_can",
+        "ZQX Räucherlachs mit Dill (vegan)": "plant_fish",
+        "ZQX Fleischsalat mit veganer Mayonnaise 200 g": "meat_salad",
         "ZQX Thunfisch mit Soja-Sesam-Kruste": "tuna_can",
         "ZQX Fischstäbchen mit veganer Panade": "fish_fingers",
         "ZQX Nuggets mit Soja": "veggie_schnitzel",

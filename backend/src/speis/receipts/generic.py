@@ -38,6 +38,8 @@ class Section(NamedTuple):
 def _title_references(rest: str) -> int | None:
     """How many references follow a document type in its title ("Nr. A-1234", "vom 20.12.2026",
     "März 2026"), or None when something else does."""
+    if "%" in rest:
+        return None
     tokens = [token.lower() for token in _TITLE_WORD.findall(rest)]
     count = 0
     numbered = False
