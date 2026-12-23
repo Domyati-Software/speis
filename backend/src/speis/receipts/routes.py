@@ -30,7 +30,7 @@ from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import Membership, ReceiptAlias, User, WaitingReceipt
 from speis.foods.catalog import built_in_food_id, catalog_food_ids
-from speis.foods.product_names import receipt_match
+from speis.foods.product_names import receipt_match, ruled_out
 from speis.foods.terms import search_foods
 from speis.foods.till import COUNTER_FOODS
 from speis.households.service import lock_member_household
@@ -741,7 +741,9 @@ async def match_receipt(
             deadline=deadline,
         )
         for text, own in unsure.items():
-            if (answer := answers.get(by_text[text].name)) is not None:
+            name = by_text[text].name
+            answer = answers.get(name)
+            if answer is not None and answer not in ruled_out(name, store):
                 matches[text] = _identified_match(answer, own)
     return Receipt(
         items=[

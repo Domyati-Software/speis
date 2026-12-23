@@ -3368,6 +3368,13 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     return match
 
 
+def ruled_out(name: str, store: str) -> frozenset[UUID]:
+    """The foods a receipt line is not, whoever suggests them. `_UNSEARCHED` foods are only hidden
+    from the search, so they can still be right."""
+    match = receipt_match(name, store)
+    return frozenset() if match is None else match.excluded - _UNSEARCHED
+
+
 # An age in months makes a title baby food: "ZQX KAROTTE PUR AB DEM 5. MONAT" is a jar, not
 # carrots, a porridge's oats are a baby porridge and a pouch stays a pouch. Drinks, sweets,
 # rusks and oils stay what they are, and from twelve months a child eats muesli and pasta

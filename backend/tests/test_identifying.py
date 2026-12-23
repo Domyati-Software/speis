@@ -1,5 +1,6 @@
 """The receipt lines our own matching is unsure of are asked of a model once, for everyone."""
 
+import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
@@ -16,7 +17,7 @@ from speis.barcodes.resolution import Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.config import Settings
 from speis.db.models import IdentifiedLine, WaitingReceipt
-from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.catalog import built_in_food_id, catalog_food_ids, load_catalog
 from speis.households.service import lock_household
 from speis.receipts import gemini, haiku, identifying
 from speis.receipts.identify import NewFoodAnswer, parse_answer
@@ -183,6 +184,44 @@ async def test_a_new_food_that_joined_the_catalog_since_is_suggested(db: AsyncSe
     assert item.match == Suggested([UUID(MILK)], None)
 
 
+async def test_an_answer_whose_food_left_the_catalog_is_asked_about_once_more(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await match(db, [NOTHING], FakeModel({NOTHING: "butter"}))
+    current = catalog_food_ids() - {built_in_food_id("butter")}
+    monkeypatch.setattr(identifying, "catalog_food_ids", lambda: current)
+    model = FakeModel({NOTHING: "honey"})
+
+    reads = [(await match(db, [NOTHING], model)).items[0].match for _ in range(2)]
+
+    assert reads == [Suggested([built_in_food_id("honey")], None)] * 2
+    assert model.asked == [[NOTHING]]
+
+
+async def test_a_food_our_rules_exclude_is_not_taken_from_a_model(db: AsyncSession) -> None:
+    plant_based = "VEMONDO HÄHN. BRUST"
+    model = FakeModel({plant_based: "chicken_breast"})
+
+    asked, own = [await match(db, [plant_based], *models) for models in ([model], [])]
+
+    assert model.asked == [[plant_based]]
+    assert asked == own
+
+
+async def test_answers_are_saved_before_the_next_model_is_asked(db: AsyncSession) -> None:
+    async def stops(system: str, text: str) -> TextAnswer:
+        raise asyncio.CancelledError
+
+    first = FakeModel({FUZZY: "honey"})
+    with pytest.raises(asyncio.CancelledError):
+        await match(db, [FUZZY, NOTHING], first, stops)
+    await db.rollback()
+
+    await match(db, [FUZZY, NOTHING], first)
+
+    assert first.asked == [[FUZZY, NOTHING], [NOTHING]]
+
+
 @pytest.mark.parametrize(
     ("first", "left"),
     [(FakeModel({FUZZY: "honey"}), [NOTHING]), (raises, [FUZZY, NOTHING])],
@@ -214,14 +253,16 @@ async def test_a_line_no_model_answers_keeps_our_own_match(
     assert await db.scalar(select(func.count()).select_from(IdentifiedLine)) == 0
 
 
-async def test_no_model_is_asked_after_the_deadline(db: AsyncSession) -> None:
+async def test_no_model_is_asked_after_the_deadline(db: AsyncSession, logged: Logged) -> None:
     model = FakeModel({NOTHING: "honey"})
     receipt = ParsedReceipt([ReceiptLine(NOTHING, NOTHING, 1)])
+    records = logged(identifying.__name__)
 
     late = anyio.current_time() - 1
     await match_receipt(db, NOBODY, receipt, "rewe", Identifier({"m": model}), deadline=late)
 
     assert model.asked == []
+    assert vars(records[-1])["asked"] == 0
 
 
 async def test_the_receipt_is_saved_and_unlocked_while_a_model_is_asked(
@@ -293,12 +334,15 @@ async def test_a_model_without_its_key_is_not_asked(
     async def nothing(*_: object) -> TextAnswer:
         return TextAnswer('{"l": []}', input_tokens=0, output_tokens=0)
 
+    async def keep(_: object) -> None:
+        raise AssertionError
+
     monkeypatch.setattr(gemini, "answer_text", nothing)
     monkeypatch.setattr(haiku, "answer_text", nothing)
     configured = structs.replace(settings, identify_models=("gemini", "haiku"), **keys)
 
     async with identifier_for(configured) as identifier:
-        asked = identifier and await identifier.ask("rewe", [str(uuid4())], float("inf"))
+        asked = identifier and await identifier.ask("rewe", [str(uuid4())], float("inf"), keep)
 
     assert (asked and asked.models) == models
 
@@ -309,6 +353,7 @@ async def test_a_model_without_its_key_is_not_asked(
         ("Hähnchen-Pasta-Salat", True),
         ("Mac & Cheese", True),
         ("Gewinne auf www.example.test", False),
+        ("Erika Muster Musterstraße 5", False),
         ("Du bist hier leider ganz falsch", False),
         ("<b>Kuchen</b>", False),
     ],

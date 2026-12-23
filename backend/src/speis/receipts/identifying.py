@@ -14,7 +14,7 @@ import anthropic
 import anyio
 import httpx
 from msgspec import Struct, field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,6 +22,7 @@ from speis.config import Settings
 from speis.db.models import IdentifiedLine
 from speis.foods.catalog import (
     built_in_food_id,
+    catalog_food_ids,
     catalog_match,
     load_catalog,
     normalized_food_name,
@@ -51,6 +52,8 @@ MAX_ASKED_NAME = 200
 
 # Answers `(system, text)`.
 type Asker = Callable[[str, str], Awaitable[TextAnswer]]
+# Saves what one model answered.
+type Keeper = Callable[[Mapping[str, tuple[str, Identified]]], Awaitable[None]]
 # A catalog food by ID, or what the line is without one.
 type Answer = UUID | NewFoodAnswer | NotCovered
 
@@ -72,8 +75,9 @@ class Identifier:
         self._catalog = load_catalog()
         self._system = system_text(self._catalog)
 
-    async def ask(self, store: str, names: list[str], deadline: float) -> Asked:
-        """Each model gets the lines that those before it left unanswered."""
+    async def ask(self, store: str, names: list[str], deadline: float, keep: Keeper) -> Asked:
+        """Each model gets the lines that those before it left unanswered. Every model's answers
+        go to `keep` before the next is asked, so a restart cannot lose what was paid for."""
         asked = Asked()
         deadline = min(deadline, anyio.current_time() + ASK_SECONDS)
         for model, ask in self._models.items():
@@ -92,7 +96,10 @@ class Identifier:
                 # Provider exception messages can contain the submitted data or credentials.
                 logger.warning("%s could not identify lines (%s)", model, type(error).__name__)
                 continue
-            asked.answers |= {name: (model, identified) for name, identified in found.items()}
+            if found:
+                answers = {name: (model, identified) for name, identified in found.items()}
+                asked.answers |= answers
+                await keep(answers)
         return asked
 
 
@@ -106,6 +113,7 @@ def _answer(food_id: UUID | None, category: str | None, food_name: str | None) -
 
 
 async def _stored(db: AsyncSession, till: str, keys: Iterable[str]) -> dict[str, Answer]:
+    """Without the answers whose food has left the catalog: those lines are asked about again."""
     rows = await db.execute(
         select(
             IdentifiedLine.name,
@@ -115,8 +123,26 @@ async def _stored(db: AsyncSession, till: str, keys: Iterable[str]) -> dict[str,
         ).where(IdentifiedLine.till == till, IdentifiedLine.name.in_(keys))
     )
     return {
-        name: _answer(food_id, category, food_name) for name, food_id, category, food_name in rows
+        name: _answer(food_id, category, food_name)
+        for name, food_id, category, food_name in rows
+        if food_id is None or food_id in catalog_food_ids()
     }
+
+
+async def _save(db: AsyncSession, rows: list[dict[str, object]]) -> None:
+    """The first answer to a line stays, unless its food has left the catalog."""
+    # In one order everywhere: two receipts that save the same names cannot deadlock.
+    new = insert(IdentifiedLine).values(sorted(rows, key=lambda row: str(row["name"])))
+    changed = ("food_id", "category", "food_name", "model")
+    await db.execute(
+        new.on_conflict_do_update(
+            index_elements=[IdentifiedLine.till, IdentifiedLine.name],
+            set_={column: new.excluded[column] for column in changed}
+            | {"identified_at": func.now()},
+            where=IdentifiedLine.food_id.not_in(catalog_food_ids()),
+        )
+    )
+    await db.commit()
 
 
 def _row(till: str, key: str, model: str, identified: Identified) -> dict[str, object]:
@@ -140,8 +166,9 @@ async def identify_lines(
     deadline: float,
 ) -> dict[str, Answer]:
     """What the `unsure` printed names of a receipt with `lines` lines are, by name, as stored or
-    asked now. A name without an answer is left out. Commits before it asks, so no transaction or
-    lock is held meanwhile and what the caller wrote is safe. That expires the loaded rows."""
+    asked now. A name without an answer is left out. Commits before it asks and after each model's
+    answers, so no transaction or lock is held meanwhile and what the caller wrote is safe. That
+    expires the loaded rows."""
     till = till_of(store)
     keys = {name: normalized_food_name(name) for name in unsure if len(name) <= MAX_ASKED_NAME}
     stored = await _stored(db, till, keys.values()) if keys else {}
@@ -152,16 +179,14 @@ async def identify_lines(
     started = anyio.current_time()
     if missing:
         await db.commit()
-        asked = await identifier.ask(store, list(missing.values()), deadline)
+        key_of = {name: key for key, name in missing.items()}
+
+        async def keep(answers: Mapping[str, tuple[str, Identified]]) -> None:
+            await _save(db, [_row(till, key_of[name], *answer) for name, answer in answers.items()])
+
+        asked = await identifier.ask(store, list(key_of), deadline, keep)
     seconds = anyio.current_time() - started
     if asked.answers:
-        # In one order everywhere: two receipts that save the same names cannot deadlock.
-        rows = [
-            _row(till, key, *asked.answers[name])
-            for key, name in sorted(missing.items())
-            if name in asked.answers
-        ]
-        await db.execute(insert(IdentifiedLine).values(rows).on_conflict_do_nothing())
         stored |= await _stored(db, till, missing)
     logger.info(
         "Identified receipt lines",
@@ -169,7 +194,7 @@ async def identify_lines(
             "lines": lines,
             "sure": lines - len(unsure),
             "remembered": remembered,
-            "asked": len(missing),
+            "asked": len(missing) if asked.models else 0,
             "answered": len(asked.answers),
             "model": ",".join(asked.models),
             "input_tokens": asked.input_tokens,
