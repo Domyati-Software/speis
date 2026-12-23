@@ -11,7 +11,7 @@ from speis.config import Settings
 from speis.db.models import EventRow
 from speis.foods.catalog import built_in_food_id
 from tests.conftest import MakeUser
-from tests.mcp_helpers import OATS, create_mcp_token, mcp_rpc
+from tests.mcp_helpers import OATS, call_tool, create_mcp_token
 from tests.stock_helpers import CINNAMON, MILK, SALT, Home, command
 
 
@@ -57,24 +57,17 @@ async def test_mcp_locations_list_stock_and_move_inventory(
 
     # Create a custom food in a custom category and stock it in the pantry.
     custom_food = (
-        await mcp_rpc(
+        await call_tool(
             client,
             token,
+            "create_food",
             {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "tools/call",
-                "params": {
-                    "name": "create_food",
-                    "arguments": {
-                        "name": "Homemade Chili Oil",
-                        "category": "Hot Sauces",
-                        "location_kind": "pantry",
-                    },
-                },
+                "name": "Homemade Chili Oil",
+                "category": "Hot Sauces",
+                "location_kind": "pantry",
             },
         )
-    ).json()["result"]["structuredContent"]
+    )["structuredContent"]
     custom_food_id = custom_food["food_id"]
     custom_cat_key = custom_food["category"]
     await home.send(
@@ -89,18 +82,7 @@ async def test_mcp_locations_list_stock_and_move_inventory(
     )
 
     # 1. list_locations returns initial household locations with lot_count and total_units.
-    locs_res = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "tools/call",
-                "params": {"name": "list_locations", "arguments": {}},
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    locs_res = (await call_tool(client, token, "list_locations"))["structuredContent"]
     assert locs_res["count"] == 3
     locs_by_id = {loc["id"]: loc for loc in locs_res["locations"]}
     assert locs_by_id[home.fridge]["lot_count"] == 1
@@ -112,21 +94,9 @@ async def test_mcp_locations_list_stock_and_move_inventory(
 
     # 2. create_location creates Gewürzregal (default pantry) + Keller (explicit other),
     #    and is idempotent on repeat calls (case/diacritic-insensitive).
-    created_rack = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": {
-                    "name": "create_location",
-                    "arguments": {"name": "Gewürzregal"},
-                },
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    created_rack = (await call_tool(client, token, "create_location", {"name": "Gewürzregal"}))[
+        "structuredContent"
+    ]
     assert created_rack["status"] == "created"
     assert created_rack["created"] is True
     rack_id = created_rack["location"]["id"]
@@ -134,229 +104,94 @@ async def test_mcp_locations_list_stock_and_move_inventory(
     assert created_rack["location"]["kind"] == "pantry"
 
     repeat_rack = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": "tools/call",
-                "params": {
-                    "name": "create_location",
-                    "arguments": {"name": "  gewürzregal  ", "kind": "other"},
-                },
-            },
+        await call_tool(
+            client, token, "create_location", {"name": "  gewürzregal  ", "kind": "other"}
         )
-    ).json()["result"]["structuredContent"]
+    )["structuredContent"]
     assert repeat_rack["status"] == "already_exists"
     assert repeat_rack["created"] is False
     assert repeat_rack["location"]["id"] == rack_id
 
     created_cellar = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 5,
-                "method": "tools/call",
-                "params": {
-                    "name": "create_location",
-                    "arguments": {"name": "Keller", "kind": "other"},
-                },
-            },
-        )
-    ).json()["result"]["structuredContent"]
+        await call_tool(client, token, "create_location", {"name": "Keller", "kind": "other"})
+    )["structuredContent"]
     assert created_cellar["status"] == "created"
     assert created_cellar["location"]["kind"] == "other"
     cellar_id = created_cellar["location"]["id"]
 
-    blank_loc = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 6,
-                "method": "tools/call",
-                "params": {"name": "create_location", "arguments": {"name": "   "}},
-            },
-        )
-    ).json()["result"]
+    blank_loc = await call_tool(client, token, "create_location", {"name": "   "})
     assert blank_loc["isError"] is True
 
     # 3. list_stock unfiltered, by built-in category (key & German), by custom category,
     #    by location_id & location_name, and error handling on unknown filters.
-    all_stock = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 7,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {}},
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    all_stock = (await call_tool(client, token, "list_stock"))["structuredContent"]
     assert all_stock["count"] == 4
     assert all_stock["total_units"] == 7
     assert all_stock["category"] is None
     assert all_stock["location_id"] is None
 
-    spices_en = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 8,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {"category": "spices"}},
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    spices_en = (await call_tool(client, token, "list_stock", {"category": "spices"}))[
+        "structuredContent"
+    ]
     assert spices_en["category"] == "spices"
     assert {item["food_id"] for item in spices_en["items"]} == {SALT, CINNAMON}
     assert all(item["category"] == "spices" for item in spices_en["items"])
 
-    spices_de = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 9,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {"category": "Gewürze"}},
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    spices_de = (await call_tool(client, token, "list_stock", {"category": "Gewürze"}))[
+        "structuredContent"
+    ]
     assert spices_de["category"] == "spices"
     assert {item["food_id"] for item in spices_de["items"]} == {SALT, CINNAMON}
 
-    custom_cat_stock = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 10,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {"category": "hot sauces"}},
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    custom_cat_stock = (await call_tool(client, token, "list_stock", {"category": "hot sauces"}))[
+        "structuredContent"
+    ]
     assert custom_cat_stock["category"] == custom_cat_key
     assert [item["food_id"] for item in custom_cat_stock["items"]] == [custom_food_id]
 
-    fridge_stock = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 11,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {"location_id": home.fridge}},
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    fridge_stock = (await call_tool(client, token, "list_stock", {"location_id": home.fridge}))[
+        "structuredContent"
+    ]
     assert fridge_stock["location_id"] == home.fridge
     assert [item["food_id"] for item in fridge_stock["items"]] == [MILK]
 
     pantry_name = locs_by_id[home.pantry]["name"]
     pantry_by_name = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 12,
-                "method": "tools/call",
-                "params": {
-                    "name": "list_stock",
-                    "arguments": {"location_name": pantry_name.lower()},
-                },
-            },
-        )
-    ).json()["result"]["structuredContent"]
+        await call_tool(client, token, "list_stock", {"location_name": pantry_name.lower()})
+    )["structuredContent"]
     assert pantry_by_name["location_id"] == home.pantry
     assert pantry_by_name["count"] == 3
 
-    bad_cat = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 13,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {"category": "NonExistentCat"}},
-            },
-        )
-    ).json()["result"]
+    bad_cat = await call_tool(client, token, "list_stock", {"category": "NonExistentCat"})
     assert bad_cat["isError"] is True
     assert bad_cat["structuredContent"]["error"] == "category_not_found"
     assert len(bad_cat["structuredContent"]["available_categories"]) > 0
 
-    bad_loc = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 14,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {"location_name": "Nowhere"}},
-            },
-        )
-    ).json()["result"]
+    bad_loc = await call_tool(client, token, "list_stock", {"location_name": "Nowhere"})
     assert bad_loc["isError"] is True
     assert bad_loc["structuredContent"]["error"] == "location_not_found"
 
-    conflict_loc = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 15,
-                "method": "tools/call",
-                "params": {
-                    "name": "list_stock",
-                    "arguments": {"location_id": home.fridge, "location_name": "Gewürzregal"},
-                },
-            },
-        )
-    ).json()["result"]
+    conflict_loc = await call_tool(
+        client, token, "list_stock", {"location_id": home.fridge, "location_name": "Gewürzregal"}
+    )
     assert conflict_loc["isError"] is True
     assert conflict_loc["structuredContent"]["error"] == "location_not_found"
 
     # 4. move_inventory: move whole Cinnamon lot + partial Salt (2 of 3 units) to Gewürzregal,
     #    and Chili Oil to Keller via per-item destination override.
-    move_res = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 16,
-                "method": "tools/call",
-                "params": {
-                    "name": "move_inventory",
-                    "arguments": {
-                        "to_location_name": "Gewürzregal",
-                        "items": [
-                            {"food_id": CINNAMON},
-                            {"food_id": SALT, "units": 2},
-                            {"food_id": custom_food_id, "to_location_id": cellar_id},
-                        ],
-                    },
-                },
-            },
-        )
-    ).json()["result"]
+    move_res = await call_tool(
+        client,
+        token,
+        "move_inventory",
+        {
+            "to_location_name": "Gewürzregal",
+            "items": [
+                {"food_id": CINNAMON},
+                {"food_id": SALT, "units": 2},
+                {"food_id": custom_food_id, "to_location_id": cellar_id},
+            ],
+        },
+    )
     assert move_res["isError"] is False
     move_body = move_res["structuredContent"]
     assert move_body["moved_count"] == 3
@@ -372,36 +207,18 @@ async def test_mcp_locations_list_stock_and_move_inventory(
 
     # Verify list_stock and list_locations reflect the moves, with zero shopping-list side effects.
     assert await home.shopping() == []
-    rack_stock = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 17,
-                "method": "tools/call",
-                "params": {"name": "list_stock", "arguments": {"location_name": "Gewürzregal"}},
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    rack_stock = (await call_tool(client, token, "list_stock", {"location_name": "Gewürzregal"}))[
+        "structuredContent"
+    ]
     assert rack_stock["count"] == 2
     assert rack_stock["total_units"] == 3
     assert {item["food_id"] for item in rack_stock["items"]} == {CINNAMON, SALT}
 
     locs_after = {
         loc["id"]: loc
-        for loc in (
-            await mcp_rpc(
-                client,
-                token,
-                {
-                    "jsonrpc": "2.0",
-                    "id": 18,
-                    "method": "tools/call",
-                    "params": {"name": "list_locations", "arguments": {}},
-                },
-            )
-        ).json()["result"]["structuredContent"]["locations"]
+        for loc in (await call_tool(client, token, "list_locations"))["structuredContent"][
+            "locations"
+        ]
     }
     assert locs_after[rack_id]["lot_count"] == 2
     assert locs_after[rack_id]["total_units"] == 3
@@ -428,24 +245,15 @@ async def test_mcp_locations_list_stock_and_move_inventory(
     assert rows == [("move", "mcp"), ("move", "mcp"), ("move", "mcp")]
 
     # 5. Idempotent re-run: moving Cinnamon to Gewürzregal again reports already_in_location.
-    repeat_move = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 19,
-                "method": "tools/call",
-                "params": {
-                    "name": "move_inventory",
-                    "arguments": {
-                        "to_location_id": rack_id,
-                        "items": [{"food_id": CINNAMON}],
-                    },
-                },
-            },
-        )
-    ).json()["result"]
+    repeat_move = await call_tool(
+        client,
+        token,
+        "move_inventory",
+        {
+            "to_location_id": rack_id,
+            "items": [{"food_id": CINNAMON}],
+        },
+    )
     assert repeat_move["isError"] is False
     repeat_body = repeat_move["structuredContent"]
     assert repeat_body["moved_count"] == 0
@@ -454,84 +262,45 @@ async def test_mcp_locations_list_stock_and_move_inventory(
     assert repeat_body["results"][0]["moved_units"] == 0
 
     # 6. Error handling & tenant isolation.
-    unknown_dest = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 20,
-                "method": "tools/call",
-                "params": {
-                    "name": "move_inventory",
-                    "arguments": {
-                        "to_location_name": "Attic",
-                        "items": [{"food_id": CINNAMON}],
-                    },
-                },
-            },
-        )
-    ).json()["result"]
+    unknown_dest = await call_tool(
+        client,
+        token,
+        "move_inventory",
+        {
+            "to_location_name": "Attic",
+            "items": [{"food_id": CINNAMON}],
+        },
+    )
     assert unknown_dest["isError"] is True
     assert unknown_dest["structuredContent"]["error"] == "location_not_found"
 
-    missing_dest = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 21,
-                "method": "tools/call",
-                "params": {
-                    "name": "move_inventory",
-                    "arguments": {"items": [{"food_id": CINNAMON}]},
-                },
-            },
-        )
-    ).json()["result"]
+    missing_dest = await call_tool(
+        client, token, "move_inventory", {"items": [{"food_id": CINNAMON}]}
+    )
     assert missing_dest["isError"] is True
     assert missing_dest["structuredContent"]["error"] == "invalid_arguments"
 
-    missing_lot = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 22,
-                "method": "tools/call",
-                "params": {
-                    "name": "move_inventory",
-                    "arguments": {
-                        "to_location_id": rack_id,
-                        "items": [{"food_id": OATS}],
-                    },
-                },
-            },
-        )
-    ).json()["result"]
+    missing_lot = await call_tool(
+        client,
+        token,
+        "move_inventory",
+        {
+            "to_location_id": rack_id,
+            "items": [{"food_id": OATS}],
+        },
+    )
     assert missing_lot["isError"] is True
     assert missing_lot["structuredContent"]["results"][0]["error"] == "lot_not_found"
 
-    bob_cross_tenant = (
-        await mcp_rpc(
-            client,
-            bob_token,
-            {
-                "jsonrpc": "2.0",
-                "id": 23,
-                "method": "tools/call",
-                "params": {
-                    "name": "move_inventory",
-                    "arguments": {
-                        "to_location_id": rack_id,
-                        "items": [{"food_id": CINNAMON}],
-                    },
-                },
-            },
-        )
-    ).json()["result"]
+    bob_cross_tenant = await call_tool(
+        client,
+        bob_token,
+        "move_inventory",
+        {
+            "to_location_id": rack_id,
+            "items": [{"food_id": CINNAMON}],
+        },
+    )
     assert bob_cross_tenant["isError"] is True
     assert bob_cross_tenant["structuredContent"]["error"] == "location_not_found"
 
@@ -545,60 +314,27 @@ async def test_mcp_add_to_inventory_uses_inferred_category_default_location(
     paprika_powder = str(built_in_food_id("paprika_powder"))
     curry_powder = str(built_in_food_id("curry_powder"))
 
-    created_rack = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 1,
-                "method": "tools/call",
-                "params": {
-                    "name": "create_location",
-                    "arguments": {"name": "Gewürzregal"},
-                },
-            },
-        )
-    ).json()["result"]["structuredContent"]
+    created_rack = (await call_tool(client, token, "create_location", {"name": "Gewürzregal"}))[
+        "structuredContent"
+    ]
     rack_id = created_rack["location"]["id"]
 
     await home.send(home.add(CINNAMON, location_id=home.pantry, expires_on=None, units=1))
-    move_res = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "tools/call",
-                "params": {
-                    "name": "move_inventory",
-                    "arguments": {
-                        "to_location_id": rack_id,
-                        "items": [{"food_id": CINNAMON}],
-                    },
-                },
-            },
-        )
-    ).json()["result"]
+    move_res = await call_tool(
+        client,
+        token,
+        "move_inventory",
+        {
+            "to_location_id": rack_id,
+            "items": [{"food_id": CINNAMON}],
+        },
+    )
     assert move_res["isError"] is False
 
     # New spice with no FoodHabit defaults to Gewürzregal via active lot in Gewürzregal.
-    add_first = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 3,
-                "method": "tools/call",
-                "params": {
-                    "name": "add_to_inventory",
-                    "arguments": {"items": [{"food_id": paprika_powder}]},
-                },
-            },
-        )
-    ).json()["result"]
+    add_first = await call_tool(
+        client, token, "add_to_inventory", {"items": [{"food_id": paprika_powder}]}
+    )
     assert add_first["isError"] is False
     assert add_first["structuredContent"]["results"][0]["location_id"] == rack_id
 
@@ -618,20 +354,8 @@ async def test_mcp_add_to_inventory_uses_inferred_category_default_location(
         )
     assert await home.lots() == []
 
-    add_second = (
-        await mcp_rpc(
-            client,
-            token,
-            {
-                "jsonrpc": "2.0",
-                "id": 4,
-                "method": "tools/call",
-                "params": {
-                    "name": "add_to_inventory",
-                    "arguments": {"items": [{"food_id": curry_powder}]},
-                },
-            },
-        )
-    ).json()["result"]
+    add_second = await call_tool(
+        client, token, "add_to_inventory", {"items": [{"food_id": curry_powder}]}
+    )
     assert add_second["isError"] is False
     assert add_second["structuredContent"]["results"][0]["location_id"] == rack_id
