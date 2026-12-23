@@ -157,7 +157,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <div
       key={toast.id}
       onPointerEnter={(e) => {
-        if (e.pointerType === "mouse") setHover(toast.id);
+        if (toast.stop && e.pointerType === "mouse") setHover(toast.id);
       }}
       onPointerLeave={() => setHover(undefined)}
       onFocus={() => setFocus(toast.id)}
