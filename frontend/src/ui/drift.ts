@@ -252,19 +252,6 @@ export function assessStock(
   }));
 }
 
-/**
- * Pure drift assessment for one lot against the household's stock.
- * Prefer `assessStock` or `buildDriftIndex` + `assessLot` when assessing multiple lots.
- */
-export function driftOf(
-  item: StockItem,
-  stock: readonly StockItem[],
-  foodsById: ReadonlyMap<string, FoodChoice>,
-  today: IsoDate,
-): DriftAssessment {
-  return assessLot(item, buildDriftIndex(stock), foodsById.get(item.foodId), today);
-}
-
 function byDriftDesc(a: SmartCheckEntry, b: SmartCheckEntry): number {
   if (b.assessment.drift !== a.assessment.drift) return b.assessment.drift - a.assessment.drift;
   if (a.item.confirmedOn !== b.item.confirmedOn) {

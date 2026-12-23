@@ -23,6 +23,7 @@ from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics, capture_receipt_imported
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.db.models import (
@@ -36,7 +37,12 @@ from speis.households.service import checked_actor, lock_member_household
 from speis.notifications.push import Notice, PushSender, Sessions, push_quietly
 from speis.notifications.text import ForwardingRequested, ReceiptArrived
 from speis.receipts import collect
-from speis.receipts.authorizations import authorized_senders, purge_confirmations, sender_ids
+from speis.receipts.authorizations import (
+    authorized_senders,
+    matching_sender_ids,
+    purge_confirmations,
+    sender_ids,
+)
 from speis.receipts.collect import Collector
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.mail import (
@@ -338,6 +344,7 @@ async def inbound_receipts(
     push: NamedDependency[SkipValidation[PushSender | None]],
     sessions: NamedDependency[SkipValidation[Sessions]],
     collector: NamedDependency[SkipValidation[Collector | None]],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[None]:
     """A raw mail from the Cloudflare Email Worker. Each PDF receipt it carries waits for review
     in the household that owns the recipient address, when a member sent it or a member's
@@ -353,7 +360,7 @@ async def inbound_receipts(
     if settings.email_ingest_secret is None or not hmac.compare_digest(expected, given):
         raise NotAuthorizedException()
     outcome = await _take_mail(
-        request, recipient, envelope_from, settings, db_session, collector, push
+        request, recipient, envelope_from, settings, db_session, collector, push, analytics
     )
     # The 204 is the same whatever happened, so this line is the only trace of a mail.
     logger.info("%s", outcome.summary, extra=outcome.fields)
@@ -448,6 +455,7 @@ async def inbound_shortcut_receipt(
     db_session: NamedDependency[AsyncSession],
     push: NamedDependency[SkipValidation[PushSender | None]],
     sessions: NamedDependency[SkipValidation[Sessions]],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Response[ShortcutReceiptResult] | Response[ShortcutError] | Response[bytes]:
     """Authenticate the member before reading the body, then recheck before saving."""
     if not SECRET_PATTERN.fullmatch(secret):
@@ -492,6 +500,14 @@ async def inbound_shortcut_receipt(
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
         return _shortcut_error("daily_limit_reached", german=german)
     saved = await save_waiting(db_session, household_id, receipt)
+    capture_receipt_imported(
+        analytics,
+        user_id,
+        household_id,
+        kind="shortcut",
+        store=saved.store,
+        item_count=saved.lines,
+    )
     notice = await _receipt_notice(db_session, household_id, receipt, 1, push)
     logger.info(
         "Kept shortcut receipt: %s (%d lines)",
@@ -535,6 +551,7 @@ async def _take_mail(
     db_session: AsyncSession,
     collector: Collector | None,
     push: PushSender | None,
+    analytics: Analytics,
 ) -> _Outcome:
     local_part = recipient_local_part(recipient, settings.email_ingest_mail_domain or "")
     if local_part is None:
@@ -602,7 +619,8 @@ async def _take_mail(
                 continue
             parsed.append(result)
     # Parsing can take seconds. Never hold a household write lock during that work.
-    if not await _mail_arrived(db_session, household_id, local_part, senders):
+    owner_ids = await _mail_arrived(db_session, household_id, local_part, senders)
+    if not owner_ids:
         return _dropped("receipt authorization expired")
     if not pdfs:
         return _dropped(
@@ -618,6 +636,16 @@ async def _take_mail(
             household_id=household_id,
             refused=refused,
         )
+    if len(owner_ids) == 1:
+        for receipt, _ in parsed:
+            capture_receipt_imported(
+                analytics,
+                owner_ids[0],
+                household_id,
+                kind="email",
+                store=receipt.store,
+                item_count=len(receipt.lines),
+            )
     notice = await _receipt_notice(db_session, household_id, parsed[0][0], len(parsed), push)
     kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _ in parsed)
     refused_part = f"; not kept: {', '.join(refused)}" if refused else ""
@@ -630,18 +658,19 @@ async def _take_mail(
 
 async def _mail_arrived(
     db: AsyncSession, household_id: UUID, local_part: str, senders: set[str]
-) -> bool:
+) -> list[UUID] | None:
     """Recheck the destination and senders under the same lock as rotation and removal."""
     household = await db.scalar(
         select(Household).where(Household.id == household_id).with_for_update()
     )
     if household is None or household.receipt_address != local_part:
-        return False
-    if senders.isdisjoint(await db.scalars(authorized_senders(household_id))):
-        return False
+        return None
+    owner_ids = list(await db.scalars(matching_sender_ids(household_id, senders)))
+    if not owner_ids:
+        return None
     if household.receipt_mail_at is None:
         household.receipt_mail_at = datetime.now().astimezone()
-    return True
+    return owner_ids
 
 
 async def forget_old_receipts(db: AsyncSession) -> None:

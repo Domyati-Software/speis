@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Lot } from "../data/apply";
 import { applyAll } from "../data/optimistic";
 import type { ApiShoppingEntry } from "../data/speis";
-import type { FoodChoice, StockItem } from "./model";
+import { foodChoice, stockItem } from "../test/fixtures";
+import type { StockItem } from "./model";
 import {
   type LotDraft,
   matchingStockLots,
@@ -11,50 +12,16 @@ import {
   shoppingStockCommand,
 } from "./shoppingStockCheck";
 
-const food: FoodChoice = {
-  id: "milk",
-  names: { de: "Milch", en: "Milk" },
-  short: { de: "Mi", en: "Mi" },
-  icon: null,
-  category: "pantry",
-  tile: "cream",
-  locationKind: "fridge",
-  defaultLocationId: null,
-  predictions: {},
-  kindDays: {},
-  openedDays: null,
-  dateKind: "best_before",
-  addCount: 0,
-  minQuantity: 1,
-  custom: false,
-  homemade: false,
-  aliases: [],
-  variants: [],
-  needsVariant: false,
-  packSize: null,
-};
+const food = foodChoice("milk", { names: { de: "Milch", en: "Milk" }, minQuantity: 1 });
 
 function lot(day: string, variant: string | null = null, units = 1): StockItem {
-  return {
-    ...food,
-    id: day,
-    key: { food_id: food.id, expires_on: day, location_id: "fridge", variant },
-    foodId: food.id,
-    location: { id: "fridge", kind: "fridge", name: "Fridge" },
+  return stockItem(day, food.id, {
     expiresOn: day,
     variant,
     units,
-    level: "full",
-    openedOn: null,
-    needsReview: false,
-    estimated: false,
-    counted: false,
     addedOn: "2026-12-01",
-    addedBy: null,
     confirmedOn: "2026-12-01",
-    confirmedAt: "2026-12-01T12:00:00Z",
-    source: null,
-  };
+  });
 }
 
 const early = lot("2026-12-02", "Oat");

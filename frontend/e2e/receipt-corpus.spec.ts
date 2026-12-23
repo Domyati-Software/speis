@@ -18,7 +18,7 @@ import { openCornerCheck, readWithCorners } from "./support";
  */
 
 const CORPUS = new URL("../../backend/tests/receipts/corpus/", import.meta.url);
-const SHOTS = fileURLToPath(new URL("../test-results/receipt-corpus/", import.meta.url));
+const READS = fileURLToPath(new URL("../test-results/receipt-corpus/", import.meta.url));
 
 const RECEIPTS = readdirSync(CORPUS, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -69,13 +69,13 @@ for (const { name: receipt, image } of RECEIPTS) {
     test.setTimeout(90_000);
     const folder = new URL(`${receipt}/`, CORPUS);
     const expected = JSON.parse(readFileSync(new URL("expected.json", folder), "utf8"));
-    mkdirSync(SHOTS, { recursive: true });
+    mkdirSync(READS, { recursive: true });
 
     const photo = readFileSync(new URL(image, folder));
-    const scanner = await openCornerCheck(page, photo, `${SHOTS}${receipt}-corners.png`);
+    const scanner = await openCornerCheck(page, photo, `receipt-corpus/${receipt}-corners`);
     const answer = await readWithCorners(page, scanner);
     const body = await answer.text();
-    writeFileSync(`${SHOTS}${receipt}.json`, body);
+    writeFileSync(`${READS}${receipt}.json`, body);
 
     expect(answer.status(), body).toBe(200);
     const { items, missing } = JSON.parse(body) as ApiReceipt;
