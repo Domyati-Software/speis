@@ -55,6 +55,7 @@ def assert_milk(response: Any) -> None:
     assert [item["text"] for item in response.json()["items"]] == ["MILCH"]
 
 
+@pytest.mark.worker_process
 @pytest.mark.usefixtures("slow_start")
 async def test_the_first_read_waits_for_a_worker_that_starts_slowly(
     anna: Home, monkeypatch: pytest.MonkeyPatch
@@ -64,6 +65,7 @@ async def test_the_first_read_waits_for_a_worker_that_starts_slowly(
     assert_milk(await anna.read_receipt(MILK))
 
 
+@pytest.mark.worker_process
 @pytest.mark.usefixtures("slow_start")
 async def test_reads_that_need_another_worker_wait_for_its_slow_start(
     anna: Home, monkeypatch: pytest.MonkeyPatch
@@ -85,6 +87,7 @@ async def test_reads_that_need_another_worker_wait_for_its_slow_start(
     assert_milk(responses["milk"])
 
 
+@pytest.mark.worker_process
 @pytest.mark.usefixtures("slow_start")
 async def test_the_read_after_one_that_took_too_long_waits_for_a_new_worker(
     anna: Home, monkeypatch: pytest.MonkeyPatch
@@ -100,6 +103,7 @@ async def test_the_read_after_one_that_took_too_long_waits_for_a_new_worker(
     assert_milk(await anna.read_receipt(MILK))
 
 
+@pytest.mark.worker_process
 @pytest.mark.parametrize("script", [DIES, HANGS])
 async def test_a_worker_that_never_starts_does_not_blame_the_receipt(
     anna: Home, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str
@@ -114,7 +118,8 @@ async def test_a_worker_that_never_starts_does_not_blame_the_receipt(
     assert response.json()["detail"] == "receipt_reader_unavailable"
 
 
-async def test_a_mail_that_no_worker_could_read_is_refused_so_cloudflare_retries(
+@pytest.mark.worker_process
+async def test_a_mail_that_no_worker_could_read_is_refused_so_the_sender_retries(
     anna: Home,
     client: AsyncTestClient,
     pushes: FakePush,
@@ -160,6 +165,7 @@ async def test_a_model_still_answers_when_no_worker_can_parse(
     assert error.value.detail == "receipt_reader_unavailable"
 
 
+@pytest.mark.worker_process
 async def test_the_jobs_of_one_read_share_its_time() -> None:
     read_time = worker.WorkTime(1)
 
