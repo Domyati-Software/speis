@@ -28,6 +28,8 @@ ENDLESS = text_pdf(*["A"] * 400_000, compress=True)
 START_DELAY = 1.5
 READ_SECONDS = 1
 DIES = "exit 1"
+# Its output closes after it is gone, so AnyIO fails to kill it.
+DIES_FIRST = "sleep 0.2 &\nexit 1"
 # AnyIO's worker says READY, and then this one never takes a job.
 HANGS = "echo READY; exec sleep 60"
 
@@ -99,7 +101,7 @@ async def test_the_read_after_one_that_took_too_long_waits_for_a_new_worker(
 
 
 @pytest.mark.worker_process
-@pytest.mark.parametrize("script", [DIES, HANGS])
+@pytest.mark.parametrize("script", [DIES, DIES_FIRST, HANGS])
 async def test_a_worker_that_never_starts_does_not_blame_the_receipt(
     anna: Home, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str
 ) -> None:

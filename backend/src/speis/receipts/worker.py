@@ -66,7 +66,8 @@ async def run_timed[T](job: Callable[[], T], time: WorkTime) -> T:
                     return await to_process.run_sync(
                         _announced, fifo, job, cancellable=True, limiter=own_slot
                     )
-        except BrokenWorkerProcess as error:
+        except (BrokenWorkerProcess, OSError) as error:
+            # OSError: no process could start, or it was gone before AnyIO could kill it.
             if began is not None:
                 raise
             logger.error("A receipt worker did not start")
