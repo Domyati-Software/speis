@@ -157,7 +157,8 @@ jobs:
     name: e2e (${{ matrix.project }} ${{ matrix.shard }})
     needs: scope
     if: needs.scope.outputs.e2e == 'true'
-    # Playwright 1.60 ships Chromium dependency lists through Ubuntu 24.04.
+    # This image has every library Playwright 1.60's Chromium needs. Its `--with-deps` would add only
+    # fonts for other scripts, through an apt download that can stall for minutes.
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -203,7 +204,7 @@ jobs:
           PROJECT: ${{ matrix.project }}
           SHARD: ${{ matrix.shard }}
         run: |
-          mise run install ::: install:chromium --with-deps
+          mise run install ::: install:chromium
           mise run e2e --project="$PROJECT" --shard="$SHARD" --forbid-only --fail-on-flaky-tests
 
   check:
