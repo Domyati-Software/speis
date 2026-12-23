@@ -327,22 +327,6 @@ async def test_a_kaufland_receipt_suggests_foods_for_its_lines(anna: Home) -> No
     assert (water["text"], water["units"]) == ("GEROLST.MEDIUM", 2)
 
 
-async def test_a_receipt_tells_protein_products_and_cheeses_apart(anna: Home) -> None:
-    response = await anna.read_receipt(
-        receipt_pdf(
-            "PROTEINPUDD. SCH    0,89 B",
-            "YOPRO BLAUBEERE     1,89 B",
-            "HUETTENKAESE        1,29 B",
-            "GOUDA SCHEIBEN      2,49 B",
-        )
-    )
-
-    assert [line["match"]["food_ids"][0] for line in response.json()["items"]] == [
-        str(built_in_food_id(key))
-        for key in ("protein_pudding", "protein_drink", "cottage_cheese", "gouda")
-    ]
-
-
 async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
     anna: Home, make_user: MakeUser
 ) -> None:

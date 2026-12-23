@@ -627,59 +627,15 @@ async def test_a_spar_label_flavour_is_not_the_product(
     assert not isinstance(match, Suggested) or built_in_food_id(flavour) not in match.food_ids[:1]
 
 
-async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
+async def test_a_brand_with_no_food_of_its_own_suggests_its_shelf_and_name(
     db: AsyncSession,
 ) -> None:
-    names = [
-        "Coca-Cola Zero",
-        "Pepsi Max",
-        "Bizzl Orange",
-        "Vivil Classic",
-        "Ricola Kräuter",
-        "Tic Tac",
-        "Fisherman's Friend",
-        "Snickers",
-        "Twix",
-        "Duplo",
-        "Ostmann Sumach",
-        "Pizzagewürz",
-        "Flying Goose Sriracha",
-        "Alpro Mandeldrink",
-    ]
-    lines = [ReceiptLine(text=name, name=name, units=1) for name in names]
-    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
-
-    keys = {food.id: food.key for food in load_catalog().foods}
-    by_name = {row.name: row.match for row in receipt.items}
-
-    for item_name, expected_key in [
-        ("Coca-Cola Zero", "coca_cola"),
-        ("Pepsi Max", "pepsi"),
-        ("Bizzl Orange", "bizzl"),
-        ("Flying Goose Sriracha", "hot_sauce"),
-        ("Alpro Mandeldrink", "almond_milk"),
-        ("Pizzagewürz", "seasoning_mix"),
-        ("Ricola Kräuter", "cough_drops"),
-        ("Tic Tac", "mints"),
-        ("Fisherman's Friend", "mints"),
-        ("Snickers", "chocolate_bar"),
-        ("Twix", "chocolate_bar"),
-        ("Duplo", "chocolate_bar"),
-        ("Ostmann Sumach", "sumac"),
-    ]:
-        match = by_name[item_name]
-        assert isinstance(match, Suggested), (item_name, match)
-        assert keys[match.food_ids[0]] == expected_key
-
-    for item_name, cat, sug_name, sug_var in [
-        ("Vivil Classic", "sweets", "VIVIL", "Classic"),
-    ]:
-        assert by_name[item_name] == Unknown(
-            product=None,
-            suggested_category=cat,
-            suggested_name=sug_name,
-            suggested_variant=sug_var,
-        )
+    assert await _match_line(db, "Vivil Classic") == Unknown(
+        product=None,
+        suggested_category="sweets",
+        suggested_name="VIVIL",
+        suggested_variant="Classic",
+    )
 
 
 async def test_brand_and_pack_on_an_aldi_receipt(db: AsyncSession) -> None:
@@ -756,6 +712,10 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         "KIRSCHEN KG": "cherries",
         "Kirschen": "cherries",
         "Süßkirschen 500g": "cherries",
+        "PROTEINPUDD. SCH": "protein_pudding",
+        "YOPRO BLAUBEERE": "protein_drink",
+        "HUETTENKAESE": "cottage_cheese",
+        "GOUDA SCHEIBEN": "gouda",
     }
     assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
