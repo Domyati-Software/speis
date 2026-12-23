@@ -124,6 +124,10 @@ class WaitingReceiptSummary(Struct):
     lines: int
 
 
+class MoveReceipt(Struct):
+    destination_id: UUID
+
+
 class ScannedReceipt(Exception):
     pass
 
@@ -502,6 +506,34 @@ class ReceiptsController(Controller):
         matched = await match_receipt(db_session, household_id, receipt, row.store)
         matched.capture_id = row.capture_id
         return matched
+
+    @post("/waiting/{receipt_id:uuid}/move", status_code=200)
+    async def move_waiting(
+        self,
+        household_id: FromPath[UUID],
+        receipt_id: FromPath[UUID],
+        data: JSONBody[MoveReceipt],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> WaitingReceiptSummary:
+        """Transfer the original lines. Opening them uses the destination's current aliases."""
+        if household_id == data.destination_id:
+            raise ClientException("same_household", status_code=422)
+        # Both directions acquire locks in the same order, including Undo.
+        for home in sorted((household_id, data.destination_id)):
+            await lock_member_household(db_session, home, membership.user_id)
+        row = await db_session.scalar(
+            select(WaitingReceipt)
+            .where(WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id)
+            .with_for_update()
+        )
+        if row is None:
+            raise NotFoundException()
+        row.household_id = data.destination_id
+        # A capture belongs to the original household and cannot receive another home's edits.
+        row.capture_id = None
+        await db_session.flush()
+        return WaitingReceiptSummary(row.id, row.store, row.received_at, len(row.lines))
 
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(

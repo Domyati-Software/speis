@@ -201,3 +201,44 @@ async def test_parking_an_empty_photo_is_rejected(
 
     assert response.status_code == 422
     assert response.json()["detail"] == "empty_receipt"
+
+
+async def test_move_requires_both_memberships_and_rematches_without_copying(
+    anna: Home, make_user: MakeUser
+) -> None:
+    other = await Home.of(await make_user("Other"))
+    destination = (await anna.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    source = f"/api/households/{anna.id}/receipts/waiting"
+    target = f"/api/households/{destination}/receipts/waiting"
+    receipt = (
+        await anna.client.post(
+            source,
+            json={
+                "store": "rewe",
+                "capture_id": str(uuid4()),
+                "lines": [{"text": "XYZ", "name": "XYZ", "units": 2, "unit_price_cents": 189}],
+            },
+        )
+    ).json()
+    key = receipt["id"]
+    await anna.send(command("link_receipt_text", text="XYZ", food_id=MILK))
+    move = f"{source}/{key}/move"
+    for home, status in [(other.id, 404), (anna.id, 422)]:
+        assert (
+            await anna.client.post(move, json={"destination_id": str(home)})
+        ).status_code == status
+    body = {"destination_id": destination}
+    assert (await other.client.post(move, json=body)).status_code == 404
+    assert (await anna.client.post(move, json=body)).json() == receipt
+    assert (await anna.client.post(move, json=body)).status_code == 404
+    assert (await anna.client.get(source)).json() == []
+    assert (await anna.client.get(target)).json() == [receipt]
+    opened = (await anna.client.get(f"{target}/{key}")).json()
+    assert opened["capture_id"] is None
+    assert opened["items"][0]["match"]["type"] != "known"
+    assert opened["items"][0]["unit_price_cents"] == 189
+    undo = await anna.client.post(f"{target}/{key}/move", json={"destination_id": str(anna.id)})
+    assert undo.json() == receipt
+    assert (await anna.client.get(target)).json() == []
+    original = (await anna.client.get(f"{source}/{key}")).json()
+    assert original["items"][0]["match"]["food_id"] == MILK

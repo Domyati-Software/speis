@@ -34,6 +34,7 @@ import { ReceiptList } from "../../../add/ReceiptList";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
 import {
   commitReceipt,
+  parkableReceipt,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -56,6 +57,7 @@ import {
 import { useCamera } from "../../../add/useCamera";
 import { useFileDrop } from "../../../add/useFileDrop";
 import { useReceiptImport } from "../../../add/useReceiptImport";
+import { useReceiptMoves } from "../../../add/useReceiptMoves";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
@@ -112,6 +114,7 @@ export const Route = createFileRoute("/h/$householdId/add")({
 
 /** Only mount the add tools once the entry is safe for reload and overlay history. */
 function AddRoute() {
+  const { householdId } = Route.useParams();
   const shortcut = useLocation({ select: (location) => location.state.addMode });
   const [mode, setMode] = useState<AddMode | "default" | null>(shortcut ? null : "default");
 
@@ -128,7 +131,7 @@ function AddRoute() {
     }
   }, [mode, shortcut]);
 
-  return mode === null ? null : <Unpack mode={mode} />;
+  return mode === null ? null : <Unpack key={householdId} mode={mode} />;
 }
 
 type Search = {
@@ -213,13 +216,30 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const scanningReceipt = overlay?.kind === "scan";
   const covered = reviewing || scanningReceipt;
   const hasStaged = () => stateRef.current.session.some((entry) => entry.staged && !entry.undone);
+  const forgetShare = () => {
+    if (shared && shareId) void clearShare(shareId).catch(() => undefined);
+  };
+  const moves = useReceiptMoves(
+    householdId,
+    () => {
+      forgetShare();
+      if (hasStaged()) {
+        setOverlay(null);
+        if (shared) void navigate({ search: {}, replace: true });
+      }
+    },
+    hasStaged(),
+  );
   const blocker = useBlocker({
     disabled: !hasReceiptRows && !hasStaged(),
     withResolver: true,
     shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname,
   });
   const modalOpen =
-    blocker.status === "blocked" || overlay !== null || state.sheet.kind === "unknown";
+    !!moves.sheet ||
+    blocker.status === "blocked" ||
+    overlay !== null ||
+    state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
       ? {
@@ -428,7 +448,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     parkPhoto,
     parkReview,
   } = useReceiptImport(householdId, (read, waitingId) => {
-    if (context) setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
+    if (context) {
+      setOverlay({ kind: "review", review: receiptReview(read, context), waitingId });
+      moves.onRead(waitingId);
+    }
   });
 
   const handleReceiptFiles = (files: File[]) => {
@@ -463,14 +486,12 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     void navigate({ search: {}, replace: true });
   }, [shared, receiptToOpen, context, navigate]);
 
-  const forgetShare = () => {
-    if (shared && shareId) void clearShare(shareId).catch(() => undefined);
-  };
   const closeShare = () => {
     forgetShare();
     if (shared) void navigate({ search: {}, replace: true });
   };
   const discardReview = () => {
+    moves.clearUndo();
     closeShare();
     setOverlay(null);
   };
@@ -489,6 +510,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     const since = stateRef.current.session.length;
     const { entries, send: commands } = commitReceipt(overlay.review, context);
     send(...commands);
+    moves.clearUndo();
     forgetShare();
     if (hasStaged() && shared) void navigate({ search: {}, replace: true });
     if (overlay.waitingId) void throwAwayReceipt(overlay.waitingId).catch(() => undefined);
@@ -664,10 +686,18 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
             setScanning(false);
             return resolve(code);
           }}
+          onMove={
+            moves.home && hasReceiptRows
+              ? {
+                  name: moves.home.name,
+                  open: () => moves.open(overlay.waitingId ?? parkableReceipt(review), true),
+                }
+              : undefined
+          }
           onChange={changeReceipt}
           onAdd={addReceipt}
           onPark={canParkReview ? () => void parkAndClose() : undefined}
-          parking={parking}
+          parking={parking || moves.busy}
           onClose={() => {
             if (prompt) {
               prompt.onKeep();
@@ -682,6 +712,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           }}
         />
         {leaveSheet}
+        {moves.sheet}
       </>
     );
   }
@@ -695,11 +726,13 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
       }`}
     >
       {leaveSheet}
+      {moves.sheet}
       <SyncStatus inline />
       {waiting.length > 0 && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
           <WaitingReceipts
             householdId={householdId}
+            onMove={moves.home ? (id) => moves.open(id, false) : undefined}
             onReview={(receipt) => void openWaiting(receipt.id)}
           />
         </div>

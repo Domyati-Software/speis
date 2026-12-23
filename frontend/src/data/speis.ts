@@ -74,6 +74,11 @@ export interface SpeisData {
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
   parkReceipt(householdId: string, receipt: ApiParkReceipt): Promise<ApiWaitingReceipt>;
   parkReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiWaitingReceipt>;
+  moveWaitingReceipt(
+    householdId: string,
+    receiptId: string,
+    destinationId: string,
+  ): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */

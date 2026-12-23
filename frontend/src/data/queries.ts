@@ -657,6 +657,34 @@ export function useParkReceipt(householdId: string) {
   );
 }
 
+/** An unparked review has no source row. Save its printed lines directly at the destination. */
+export function useMoveReceipt() {
+  const data = useData();
+  const client = useQueryClient();
+  return async (from: string, to: string, source: string | ApiParkReceipt) => {
+    const key = keys.waitingReceipts(from);
+    try {
+      const summary =
+        typeof source === "string"
+          ? await data.moveWaitingReceipt(from, source, to)
+          : await data.parkReceipt(to, { ...source, capture_id: null });
+      if (typeof source === "string") {
+        await client.cancelQueries({ queryKey: key });
+        client.setQueryData<WaitingReceipt[]>(key, (list) =>
+          list?.filter((row) => row.id !== summary.id),
+        );
+      }
+      return recordWaitingReceipt(client, to, summary);
+    } catch (error) {
+      // The response can be lost after the server has committed the move.
+      void client.invalidateQueries({ queryKey: keys.waitingReceipts(to) });
+      throw error;
+    } finally {
+      if (typeof source === "string") void client.invalidateQueries({ queryKey: key });
+    }
+  };
+}
+
 /** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
 export function useThrowAwayReceipt(householdId: string) {
   const data = useData();

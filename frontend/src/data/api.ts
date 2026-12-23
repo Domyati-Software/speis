@@ -186,6 +186,13 @@ export function createApiData(
           bodySerializer: () => upload(images, "receipt.jpg"),
         }),
       ),
+    moveWaitingReceipt: (id, receiptId, destinationId) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting/{receipt_id}/move", {
+          params: { path: { household_id: id, receipt_id: receiptId } },
+          body: { destination_id: destinationId },
+        }),
+      ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {

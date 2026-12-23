@@ -86,6 +86,7 @@ export function ReceiptList({
   onAdd,
   onClose,
   onPark,
+  onMove,
   parking = false,
   guide,
   finish,
@@ -100,6 +101,7 @@ export function ReceiptList({
   onAdd: () => void;
   onClose: CloseOverlay;
   onPark?: () => void;
+  onMove?: { name: string; open: () => void };
   parking?: boolean;
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
@@ -261,6 +263,18 @@ export function ReceiptList({
           </button>
         )}
       </header>
+      {onMove && (
+        <button
+          type="button"
+          disabled={covered || parking}
+          onClick={onMove.open}
+          className="pressable mx-4 mb-2 flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-card px-3 text-sm font-bold"
+        >
+          <span className="min-w-0 flex-1 truncate text-left">{onMove.name}</span>
+          <span className="font-extrabold text-brand-ink">{t("add.waiting.move")}</span>
+          <Icon name="chevronRight" size={16} className="text-brand-ink" />
+        </button>
+      )}
 
       <div
         inert={covered}

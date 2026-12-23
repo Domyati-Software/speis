@@ -574,6 +574,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/waiting/{receipt_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** MoveWaiting */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdMoveMoveWaiting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipts/waiting/{receipt_id}": {
         parameters: {
             query?: never;
@@ -1540,6 +1557,11 @@ export interface components {
             units?: number | null;
             /** @constant */
             type: "move";
+        };
+        /** MoveReceipt */
+        MoveReceipt: {
+            /** Format: uuid */
+            destination_id: string;
         };
         /** Names */
         Names: {
@@ -3611,6 +3633,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptLink"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdMoveMoveWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveReceipt"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"];
                 };
             };
             /** @description Bad request syntax or unsupported method */
