@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.dspy_opt.cli_lms import CliAnswer, make_ask_lm
+from scripts.dspy_opt.cli_lms import CliAnswer
 from scripts.dspy_opt.identify_cases import (
     CatalogView,
     IdentifyCase,
@@ -18,6 +18,8 @@ from scripts.dspy_opt.identify_cases import (
     score_line,
     split_test,
 )
+from scripts.dspy_opt.identify_task import IdentifyTask, Spent, with_cost
+from scripts.dspy_opt.variety import variety_faults
 from scripts.optimize_identify import (
     Accuracy,
     accuracy,
@@ -210,7 +212,7 @@ def test_accuracy_counts_lines_and_a_near_food_only_by_category() -> None:
         pytest.param([0.86, 0.87, 0.88], [0.69, 0.70, 0.71], True, id="check worse by chance"),
     ],
 )
-def test_new_instructions_must_beat_the_spread_between_repeats(
+def test_new_instructions_at_the_same_cost_must_beat_the_spread_between_repeats(
     model: list[float], check: list[float], keep: bool
 ) -> None:
     before = [run(value) for value in (0.80, 0.81, 0.82)]
@@ -219,9 +221,86 @@ def test_new_instructions_must_beat_the_spread_between_repeats(
     kept = worth_keeping(
         gain(before, [run(value) for value in model]),
         gain(check_before, [run(value) for value in check]),
+        cost=1.0,
     )
 
     assert kept is keep
+
+
+@pytest.mark.parametrize(
+    ("rise", "cost", "keep"),
+    [
+        pytest.param(0.05, 1.2, True, id="better for a little more"),
+        pytest.param(0.05, 1.3, False, id="better but too dear"),
+        pytest.param(0.0, 0.85, True, id="as good and cheaper"),
+        pytest.param(0.0, 0.95, False, id="as good and hardly cheaper"),
+        pytest.param(-0.05, 0.5, False, id="cheap but worse"),
+    ],
+)
+def test_cost_decides_with_accuracy(rise: float, cost: float, keep: bool) -> None:
+    assert worth_keeping((rise, 0.02), (0.0, 0.02), cost) is keep
+
+
+def test_cost_counts_prompt_and_output_at_their_prices() -> None:
+    spent = Spent(calls=1, prompt_chars=3_500_000, output_tokens=2_000_000)
+
+    assert spent.dollars((1.5, 7.5)) == pytest.approx(1.5 + 2 * 7.5)
+
+
+def test_an_equally_right_answer_scores_higher_when_it_is_cheaper() -> None:
+    scores = [with_cost(0.9, dollars, 1.0, 0.1) for dollars in (0.5, 1.0, 2.0)]
+
+    assert scores == sorted(scores, reverse=True)
+    assert len(set(scores)) == 3
+    assert with_cost(0.9, 5.0, 1.0, 0.0) == 0.9
+
+
+@pytest.mark.parametrize(
+    ("printed", "food", "variety", "fault"),
+    [
+        ("TRAUB.DUN.KERNL.", "grapes", "Dunkel kernlos", None),
+        ("TRAUB.DUN.KERNL.", "grapes", "Rot", None),
+        ("MA.GAT RINDFLEISCH", "soup", "Maggi Guten Appetit Rindfleisch", None),
+        ("SCHLAGSAH. LF 32%", "cream", "Laktosefrei 32 %", None),
+        ("MILCH", "milk", "", None),
+        ("TRAUB.DUN.KERNL.", "grapes", "TRAUB.DUN.KERNL.", "till text"),
+        ("TRAUB.DUN.KERNL.", "grapes", "Dun. kernlos", "till text"),
+        ("SCHMAND LF 24%", "schmand", "Fettreduziert", "does not say"),
+        ("TRAUBEN 500G KERNLOS", "grapes", "Kernlos 500 g", "size"),
+        ("BUTTER", "butter", "Butter", "repeats"),
+        ("KAESE", "gouda", "K" + "a" * 60, "longer"),
+    ],
+)
+def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:
+    [found] = [row for row in load_catalog().foods if row.key == food]
+
+    faults = variety_faults(printed, "rewe", found, variety)
+
+    assert (fault is None and not faults) or (fault is not None and fault in "; ".join(faults))
+
+
+def test_a_variety_moves_the_score_of_a_right_food_only() -> None:
+    receipt = case(
+        "rewe-1",
+        line("TRAUB.DUN.KERNL.", "grapes"),
+        line("TRAUB.HELL KERNL.", "grapes"),
+        line("TRAUBEN KERNLOS", "grapes"),
+        line("H-MILCH LF", "milk"),
+        line("TRAGETASCHE"),
+    )
+    rows = [
+        "1|grapes|Dunkel kernlos",
+        "2|grapes|",
+        "3|grapes|KERNLOS",
+        "4|salt|Laktosefrei",
+        "5|none",
+    ]
+
+    scores = IdentifyTask(view("yogurt"), variety=True).score(receipt, json.dumps({"l": rows}))
+
+    assert [row.score for row in scores] == pytest.approx([1, 0.9, 0.8, 0, 1])
+    assert accuracy(scores, view("yogurt")).strict == 0.8
+    assert accuracy(scores, view("yogurt")).variety == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize(
@@ -255,9 +334,9 @@ def test_the_model_is_sent_productions_prompt_and_nothing_else() -> None:
         return CliAnswer('{"l": ["1|milk", "2|none"]}', usage, None)
 
     [example] = to_examples(dspy, [receipt])
-    lm = make_ask_lm(dspy, "fake/identify", ask, cache=False)
-    program = build_identifier(dspy, "Decode the lines.", catalog)
-    with dspy.context(lm=lm, disable_history=True):
+    task = IdentifyTask(catalog)
+    program = build_identifier(dspy, "Decode the lines.", task, ask)
+    with dspy.context(disable_history=True):
         answer = program(**example.inputs())
 
     assert sent == [
@@ -266,5 +345,6 @@ def test_the_model_is_sent_productions_prompt_and_nothing_else() -> None:
             lines_text("rewe", ["H-MILCH", "ERDB.JOGH"]),
         )
     ]
-    assert make_metric(dspy, catalog)(example, answer).score == 0.5
+    assert make_metric(dspy, task, (1.0, 1.0), 0.0)(example, answer).score == 0.5
+    assert (answer.spent.calls, answer.spent.output_tokens) == (1, 1)
     assert instructions_in(program.flex.module_src) == "Decode the lines."

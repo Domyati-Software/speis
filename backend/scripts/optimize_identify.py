@@ -14,7 +14,13 @@ writes `module_src.py` instead.
 It learns from the labelled lines of the public corpus only, because the result is published. The
 first run with `--save` writes `prompt.txt`, found without the `--test` receipts. The run with
 `--candidate` scores that text and today's on them, and says which to keep. `--source` adds a free
-source to that comparison.
+source to that comparison, `--variety-candidate` a text that is also asked for each line's variety.
+
+Cost counts beside accuracy. While searching, `--cost-weight` of each score is for the price of our
+own prompt and the model's output. In the comparison a better text may cost at most a quarter more,
+and an equally good one has to be a tenth cheaper.
+
+With `--variety` the search asks for the variety too, which production's format does not know yet.
 
 Models are local CLIs, `agy/<model>` or `claude/<model>:<effort>`. A CLI may add a system text of
 its own, so its token counts are not what production pays.
@@ -33,10 +39,8 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, median
 from typing import Any
-
-import msgspec
 
 from scripts.add_receipt import CORPUS
 from scripts.dspy_opt.cli_lms import (
@@ -58,19 +62,23 @@ from scripts.dspy_opt.identify_cases import (
     load_receipts,
     mean_score,
     quoted_lines,
-    score_case,
     split_test,
+)
+from scripts.dspy_opt.identify_task import (
+    Ask,
+    IdentifyTask,
+    Meter,
+    Spent,
+    price_of,
+    remembering,
+    with_cost,
 )
 from scripts.dspy_opt.scoring import stratified_split
 from speis.foods.catalog import load_catalog
 from speis.receipts.identify import (
-    ANSWER_FORMAT,
     INSTRUCTIONS,
     SCHEMA,
-    Identified,
     lines_text,
-    parse_answer,
-    system_text,
 )
 
 MODEL = "agy/gemini-helium-low"
@@ -79,8 +87,8 @@ MAX_CHARS = 2500
 REWRITES = 3
 FREE_CALLS = 2
 RETRY_WAITS = (20, 60, 180)
-
-type Ask = Callable[[str, str], CliAnswer]
+MAX_COST = 1.25
+CHEAPER = 0.9
 
 
 def logged_ask(spec: str, log: Path, timeout: int) -> Ask:
@@ -119,13 +127,6 @@ def logged_ask(spec: str, log: Path, timeout: int) -> Ask:
     return ask
 
 
-def answers_in(text: str, case: IdentifyCase, view: CatalogView) -> dict[str, Identified]:
-    try:
-        return parse_answer(text, case.names, view.shown)
-    except msgspec.DecodeError:
-        return {}
-
-
 def _signature(dspy: Any, instructions: str) -> Any:
     return dspy.make_signature(
         "store: str, names: list[str] -> answer: str",
@@ -135,11 +136,16 @@ def _signature(dspy: Any, instructions: str) -> Any:
 
 
 def build_identifier(
-    dspy: Any, instructions: str, view: CatalogView, source: str | None = None, calls: int = 1
+    dspy: Any,
+    instructions: str,
+    task: IdentifyTask,
+    ask: Ask,
+    source: str | None = None,
+    calls: int = 1,
 ) -> Any:
     """A Flex program that starts as one call with `instructions`, or as `source`. Whatever its
     code does, each model call goes out as production sends it, with any input besides the store
-    and the names on a line of its own below them."""
+    and the names on a line of its own below them. Its prediction carries what it `spent`."""
     from dspy.adapters.base import Prompt  # pyright: ignore[reportMissingImports]
     from dspy.lm15 import Message  # pyright: ignore[reportMissingImports]
 
@@ -150,7 +156,7 @@ def build_identifier(
             more = [f"{key}: {inputs[key]}" for key in inputs if key not in ("store", "names")]
             user = "\n".join([lines_text(inputs["store"], inputs["names"]), *more])
             return Prompt(
-                system=system_text(view.shown, signature.instructions),
+                system=task.system(signature.instructions),
                 messages=(Message.user(user),),
             )
 
@@ -166,8 +172,12 @@ def build_identifier(
                 self.flex.load_state({"module_src": source})
 
         def forward(self, store: str, names: list[str]) -> Any:
-            with dspy.context(adapter=ProductionAdapter()):
-                return self.flex(store=store, names=names)
+            meter = Meter(ask)
+            lm = make_ask_lm(dspy, "identify", meter, cache=False)
+            with dspy.context(lm=lm, adapter=ProductionAdapter()):
+                prediction = self.flex(store=store, names=names)
+            prediction.spent = meter.spent
+            return prediction
 
     return Identifier()
 
@@ -199,19 +209,29 @@ def to_examples(dspy: Any, cases: Sequence[IdentifyCase]) -> list[Any]:
     ]
 
 
-def make_metric(dspy: Any, view: CatalogView) -> Callable[..., Any]:
+def make_metric(
+    dspy: Any, task: IdentifyTask, price: tuple[float, float], cost_weight: float
+) -> Callable[..., Any]:
     def metric(
         gold: Any, pred: Any, trace: Any = None, pred_name: Any = None, pred_trace: Any = None
     ) -> Any:
-        text = getattr(pred, "answer", None) or ""
-        scores = score_case(gold.case, answers_in(text, gold.case, view), view)
-        return dspy.Prediction(score=mean_score(scores), feedback=feedback(scores))
+        scores = task.score(gold.case, getattr(pred, "answer", None) or "")
+        dollars = pred.spent.dollars(price)
+        usual = task.usual_dollars(gold.case, price)
+        cost = (
+            f"Cost: {dollars / usual:.2f} times today's prompt, {pred.spent.calls} call(s), "
+            f"{pred.spent.output_tokens} output tokens with thinking."
+        )
+        return dspy.Prediction(
+            score=with_cost(mean_score(scores), dollars, usual, cost_weight),
+            feedback=f"{feedback(scores)}\n{cost}",
+        )
 
     return metric
 
 
-def _guidance(view: CatalogView, free: bool) -> str:
-    categories = ", ".join(f"{c.key} ({c.name.de})" for c in view.shown.categories)
+def _guidance(task: IdentifyTask, free: bool) -> str:
+    categories = ", ".join(f"{c.key} ({c.name.de})" for c in task.view.shown.categories)
     shape = (
         "Change the structure where that helps: Python that prepares the names or checks and mends "
         f"the answer, and at most {FREE_CALLS} model calls, for instance a second look at doubtful "
@@ -230,18 +250,20 @@ def _guidance(view: CatalogView, free: bool) -> str:
         "The instruction opens a system prompt. After it the program always adds the answer format "
         "below and the whole catalog, so neither repeat nor change the format and do not list "
         "catalog foods.\n"
-        f"<answer_format>\n{ANSWER_FORMAT}\n</answer_format>\n"
+        f"<answer_format>\n{task.answer_format}\n</answer_format>\n"
         f"The catalog's categories: {categories}.\n"
         "The instruction is published and used on receipts nobody has seen yet. Teach general "
         "rules that decode any line: how tills cut and join words, what brand, own-label, size, "
         "flavour and packing words mean for the food, how to choose between a broad and a narrow "
         "food, when a food is new instead of a near match, and what is `none`. Never quote a "
         "printed line from the examples, and never list lines or products with their answers. "
-        "The model answers at once with little thinking, so write short, plain rules."
+        "The score counts cost beside accuracy: each character is paid for on every call, and "
+        "the model's thinking costs most. Write few, short, plain rules it can answer by at once, "
+        "and drop a rule that does not earn its length."
     )
 
 
-def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine], free: bool) -> Any:
+def build_proposer(dspy: Any, task: IdentifyTask, lines: Sequence[LabelledLine], free: bool) -> Any:
     """GEPA's own Flex proposer. A `free` source stays as written unless it quotes `lines`. Any
     other source becomes production's one call with its instructions, rewritten until they quote
     none of `lines`. A source of no use gives way to the one it started from."""
@@ -268,7 +290,7 @@ def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine], 
 
     def rule(draft: str) -> str | None:
         for left in range(REWRITES, -1, -1):
-            quoted = quoted_lines(draft, lines, view.full)
+            quoted = quoted_lines(draft, lines, task.view.full)
             if draft and not quoted and len(draft) <= MAX_CHARS:
                 return draft
             print(f"  draft of {len(draft)} characters quotes {len(quoted)} lines", flush=True)
@@ -291,13 +313,13 @@ def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine], 
             candidate,
             reflective_dataset,
             task_descriptions,
-            dict.fromkeys(context_blurbs, _guidance(view, free)),
+            dict.fromkeys(context_blurbs, _guidance(task, free)),
             dspy.settings.lm,
         )
         kept: dict[str, str] = {}
         for name, source in sources.items():
             if free:
-                quoted = quoted_lines(source, lines, view.full)
+                quoted = quoted_lines(source, lines, task.view.full)
                 print(f"  source quotes {len(quoted)} lines", flush=True)
                 kept[name] = candidate[name] if quoted else source
                 continue
@@ -315,27 +337,27 @@ def build_proposer(dspy: Any, view: CatalogView, lines: Sequence[LabelledLine], 
 
 def optimize(
     dspy: Any,
-    view: CatalogView,
+    task: IdentifyTask,
     train: Sequence[IdentifyCase],
     val: Sequence[IdentifyCase],
     options: argparse.Namespace,
 ) -> str:
     """The best instructions, or with `--free-source` the best source."""
     lines = [line for case in (*train, *val) for line in case.lines]
-    ask = logged_ask(options.model, options.save / "calls.jsonl", options.timeout)
+    ask = remembering(logged_ask(options.model, options.save / "calls.jsonl", options.timeout))
     gepa = dspy.GEPA(
-        metric=make_metric(dspy, view),
+        metric=make_metric(dspy, task, price_of(options.model), options.cost_weight),
         reflection_lm=make_lm(dspy, options.reflection_model, timeout=options.timeout),
-        code_proposer=build_proposer(dspy, view, lines, options.free_source),
+        code_proposer=build_proposer(dspy, task, lines, options.free_source),
         max_metric_calls=options.max_calls,
         num_threads=options.threads,
         seed=options.seed,
         track_stats=True,
     )
-    with dspy.context(lm=make_ask_lm(dspy, options.model, ask)):
+    with dspy.context(lm=make_ask_lm(dspy, options.model, ask, cache=False)):
         best = gepa.compile(
             build_identifier(
-                dspy, INSTRUCTIONS, view, calls=FREE_CALLS if options.free_source else 1
+                dspy, INSTRUCTIONS, task, ask, calls=FREE_CALLS if options.free_source else 1
             ),
             trainset=to_examples(dspy, train),
             valset=to_examples(dspy, val),
@@ -348,20 +370,22 @@ def optimize(
     instructions = instructions_in(best.flex.module_src)
     if instructions is None:
         raise SystemExit("The best candidate has no instructions.")
-    if instructions != INSTRUCTIONS and quoted_lines(instructions, lines, view.full):
+    if instructions != INSTRUCTIONS and quoted_lines(instructions, lines, task.view.full):
         raise SystemExit("The best candidate quotes training lines.")
     return instructions
 
 
 @dataclass(frozen=True)
 class Accuracy:
-    """Shares of all lines. `category` counts a wrong food in the right category as right."""
+    """Shares of all lines. `category` counts a wrong food in the right category as right, and
+    `variety` is the mean over the right foods that were asked for one."""
 
     strict: float
     category: float
     lines: int
     unanswered: int
     by_kind: dict[str, float]
+    variety: float | None = None
 
 
 def accuracy(scores: Sequence[LineScore], view: CatalogView) -> Accuracy:
@@ -371,13 +395,18 @@ def accuracy(scores: Sequence[LineScore], view: CatalogView) -> Accuracy:
         return "food" if line.foods - view.hidden else "new"
 
     totals = Counter(kind(score.line) for score in scores)
-    right = Counter(kind(score.line) for score in scores if score.score == 1.0)
+    # A right food scores less than 1 only for its variety.
+    right = Counter(
+        kind(score.line) for score in scores if score.score == 1 or score.variety is not None
+    )
+    varieties = [score.variety for score in scores if score.variety is not None]
     return Accuracy(
         strict=sum(right.values()) / len(scores),
         category=sum(score.score > 0 for score in scores) / len(scores),
         lines=len(scores),
         unanswered=sum(score.answer is None for score in scores),
         by_kind={key: right[key] / totals[key] for key in sorted(totals)},
+        variety=fmean(varieties) if varieties else None,
     )
 
 
@@ -392,68 +421,117 @@ def gain(baseline: Sequence[Accuracy], optimized: Sequence[Accuracy]) -> tuple[f
     return rise, max(spread(baseline), spread(optimized))
 
 
-def worth_keeping(model: tuple[float, float], check: tuple[float, float]) -> bool:
-    """Whether the model's gain is more than chance, and the check model's loss, if any, is not."""
-    return model[0] > model[1] and check[0] >= -check[1]
+def worth_keeping(model: tuple[float, float], check: tuple[float, float], cost: float) -> bool:
+    """Whether the check model does not get worse by more than chance, and the model either gets
+    better by more than chance for at most MAX_COST, or as good for at most CHEAPER. `cost` is a
+    multiple of today's."""
+    if check[0] < -check[1]:
+        return False
+    better, worse = model[0] > model[1], model[0] < -model[1]
+    return cost <= MAX_COST if better else not worse and cost <= CHEAPER
 
 
-type Answer = Callable[[IdentifyCase], str]
+type Answer = Callable[[IdentifyCase], tuple[str, Spent]]
 
 
-def answer_with_text(ask: Ask, instructions: str, view: CatalogView) -> Answer:
-    system = system_text(view.shown, instructions)
-    return lambda case: ask(system, lines_text(case.store_prefix, case.names)).text
+@dataclass(frozen=True)
+class Arm:
+    """One of the compared ways to ask."""
+
+    task: IdentifyTask
+    answer: Answer
 
 
-def answer_with_source(dspy: Any, ask: Ask, spec: str, source: str, view: CatalogView) -> Answer:
+@dataclass(frozen=True)
+class Run:
+    """An arm's score on all receipts once, and what it used on average for each."""
+
+    accuracy: Accuracy
+    calls: float
+    prompt_chars: float
+    answer_chars: float
+    output_tokens: float
+    dollars: float
+    median_seconds: float
+
+
+def text_arm(ask: Ask, instructions: str, task: IdentifyTask) -> Arm:
+    system = task.system(instructions)
+
+    def answer(case: IdentifyCase) -> tuple[str, Spent]:
+        meter = Meter(ask)
+        return meter(system, lines_text(case.store_prefix, case.names)).text, meter.spent
+
+    return Arm(task, answer)
+
+
+def source_arm(dspy: Any, ask: Ask, source: str, task: IdentifyTask) -> Arm:
     """`source` run by Flex. Where its code fails, the receipt has no answer."""
-    program = build_identifier(dspy, INSTRUCTIONS, view, source, FREE_CALLS)
-    lm = make_ask_lm(dspy, spec, ask, cache=False)
+    program = build_identifier(dspy, INSTRUCTIONS, task, ask, source, FREE_CALLS)
 
-    def answer(case: IdentifyCase) -> str:
-        with dspy.context(lm=lm):
-            try:
-                return program(store=case.store_prefix, names=case.names).answer
-            except dspy.CodeInterpreterError as error:
-                print(f"  source failed on {case.name}: {str(error)[-300:]}", flush=True)
-                return ""
+    def answer(case: IdentifyCase) -> tuple[str, Spent]:
+        try:
+            prediction = program(store=case.store_prefix, names=case.names)
+        except dspy.CodeInterpreterError as error:
+            print(f"  source failed on {case.name}: {str(error)[-300:]}", flush=True)
+            return "", Spent()
+        return prediction.answer, prediction.spent
 
-    return answer
+    return Arm(task, answer)
 
 
-def score_receipts(
-    answer: Answer, cases: Sequence[IdentifyCase], view: CatalogView, threads: int
-) -> list[LineScore]:
-    def score(case: IdentifyCase) -> list[LineScore]:
-        return score_case(case, answers_in(answer(case), case, view), view)
-
+def run_arm(
+    arm: Arm, cases: Sequence[IdentifyCase], price: tuple[float, float], threads: int
+) -> Run:
     with ThreadPoolExecutor(threads) as pool:
-        return [line for lines in pool.map(score, cases) for line in lines]
+        answers = list(pool.map(arm.answer, cases))
+    scores = [
+        line
+        for case, (text, _) in zip(cases, answers, strict=True)
+        for line in arm.task.score(case, text)
+    ]
+    spent = [used for _, used in answers]
+    return Run(
+        accuracy(scores, arm.task.view),
+        calls=fmean(used.calls for used in spent),
+        prompt_chars=fmean(used.prompt_chars for used in spent),
+        answer_chars=fmean(used.answer_chars for used in spent),
+        output_tokens=fmean(used.output_tokens for used in spent),
+        dollars=fmean(used.dollars(price) for used in spent),
+        median_seconds=median(used.seconds for used in spent),
+    )
 
 
 def compare(test: Sequence[IdentifyCase], view: CatalogView, options: argparse.Namespace) -> None:
-    """Scores today's instructions, the candidate and the free source on `test`, taking turns so
-    that a model that changes with the hour changes for all. Both models run at once."""
-    candidate = options.candidate.read_text().strip()
-    source = options.source.read_text() if options.source else None
+    """Scores today's instructions and each candidate on `test`, taking turns so that a model that
+    changes with the hour changes for all. Both models run at once."""
+    task = IdentifyTask(view)
 
-    def score_model(spec: str) -> dict[str, list[Accuracy]]:
+    def score_model(spec: str) -> dict[str, list[Run]]:
         ask = logged_ask(spec, options.save / "calls.jsonl", options.timeout)
         arms = {
-            "baseline": answer_with_text(ask, INSTRUCTIONS, view),
-            "optimized": answer_with_text(ask, candidate, view),
+            "baseline": text_arm(ask, INSTRUCTIONS, task),
+            "optimized": text_arm(ask, options.candidate.read_text().strip(), task),
         }
-        if source is not None:
-            arms["source"] = answer_with_source(require_dspy(), ask, spec, source, view)
-        runs: dict[str, list[Accuracy]] = {name: [] for name in arms}
+        if options.source:
+            arms["source"] = source_arm(require_dspy(), ask, options.source.read_text(), task)
+        if options.variety_candidate:
+            text = options.variety_candidate.read_text().strip()
+            arms["variety"] = text_arm(ask, text, IdentifyTask(view, variety=True))
+        runs: dict[str, list[Run]] = {name: [] for name in arms}
         for repeat in range(1, options.repeats + 1):
-            for name, answer in arms.items():
-                run = accuracy(score_receipts(answer, test, view, options.threads), view)
+            for name, arm in arms.items():
+                run = run_arm(arm, test, price_of(spec), options.threads)
                 runs[name].append(run)
-                kinds = " ".join(f"{key}={value:.3f}" for key, value in run.by_kind.items())
+                right = run.accuracy
+                kinds = " ".join(f"{key}={value:.3f}" for key, value in right.by_kind.items())
+                variety = "" if right.variety is None else f" variety={right.variety:.3f}"
                 print(
-                    f"{spec:22} {name:9} #{repeat} strict={run.strict:.4f} "
-                    f"category={run.category:.4f} unanswered={run.unanswered}/{run.lines} {kinds}",
+                    f"{spec:22} {name:9} #{repeat} strict={right.strict:.4f} "
+                    f"category={right.category:.4f}{variety} "
+                    f"unanswered={right.unanswered}/{right.lines} {kinds} "
+                    f"${run.dollars * 1000:.2f}/1000 calls={run.calls:.2f} "
+                    f"tokens={run.output_tokens:.0f} {run.median_seconds:.1f}s",
                     flush=True,
                 )
         return runs
@@ -466,11 +544,18 @@ def compare(test: Sequence[IdentifyCase], view: CatalogView, options: argparse.N
         for spec, runs in scored.items()
     }
     (options.save / "report.json").write_text(json.dumps(report, indent=2) + "\n")
-    for name in ("optimized", *(["source"] if source is not None else [])):
-        gains = [gain(runs["baseline"], runs[name]) for runs in scored.values()]
-        for spec, (rise, chance) in zip(specs, gains, strict=True):
-            print(f"{spec:22} {name:9} strict {rise:+.4f}, spread between repeats {chance:.4f}")
-        kept = worth_keeping(gains[0], gains[1])
+    for name in list(scored[options.model])[1:]:
+        gains: list[tuple[float, float]] = []
+        costs: list[float] = []
+        for spec, runs in scored.items():
+            before, after = runs["baseline"], runs[name]
+            gains.append(gain([run.accuracy for run in before], [run.accuracy for run in after]))
+            costs.append(fmean(r.dollars for r in after) / fmean(r.dollars for r in before))
+            print(
+                f"{spec:22} {name:9} strict {gains[-1][0]:+.4f}, spread between repeats "
+                f"{gains[-1][1]:.4f}, cost x{costs[-1]:.2f}"
+            )
+        kept = worth_keeping(gains[0], gains[1], costs[0])
         print(f"{name}: {'better, keep it' if kept else 'not better, keep today'}")
 
 
@@ -485,6 +570,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--source", type=Path, help="With --candidate: also score this source.")
     parser.add_argument(
         "--free-source", action="store_true", help="Let Flex change the program's structure too."
+    )
+    parser.add_argument(
+        "--variety-candidate",
+        type=Path,
+        help="With --candidate: also score this text, asked for varieties.",
+    )
+    parser.add_argument(
+        "--variety", action="store_true", help="Search with the variety in the answer format."
+    )
+    parser.add_argument(
+        "--cost-weight", type=float, default=0.1, help="Share of a score that is for cost."
     )
     parser.add_argument("--save", type=Path, help="Directory for the prompt, calls and report.")
     parser.add_argument("--val-fraction", type=float, default=0.3)
@@ -526,7 +622,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     if options.candidate is not None:
         compare(test, view, options)
         return
-    best = optimize(require_dspy(), view, train, val, options)
+    best = optimize(require_dspy(), IdentifyTask(view, options.variety), train, val, options)
     (options.save / ("module_src.py" if options.free_source else "prompt.txt")).write_text(
         best + "\n"
     )

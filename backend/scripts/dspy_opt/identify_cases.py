@@ -61,6 +61,8 @@ class LineScore:
     answer: Identified | None
     score: float
     feedback: str | None
+    # How good the variety beside a right food is, None where nobody asked for one.
+    variety: float | None = None
 
 
 def load_receipts(corpus: Path) -> list[IdentifyCase]:
