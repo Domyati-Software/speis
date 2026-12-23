@@ -51,7 +51,6 @@ import type {
   Alias,
   ApiCatalog,
   ApiHousehold,
-  ApiMoveReceipt,
   ApiReviewedLine,
   ApiStock,
   Command,
@@ -239,6 +238,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
     (catalog?.foods ?? []).map((f) => [
       f.id,
       {
+        category: f.category,
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
         defaultPackSize: f.default_pack_size ?? f.pack_size ?? null,
@@ -616,6 +616,23 @@ export function useReadReceipt(householdId: string) {
   );
 }
 
+export function useMailFailures(householdId: string) {
+  const data = useData();
+  const client = useQueryClient();
+  const queryKey = ["mailFailures", householdId] as const;
+  const { data: failures = [] } = useQuery({
+    queryKey,
+    queryFn: () => data.mailFailures(householdId),
+    refetchOnMount: "always",
+  });
+  async function dismiss(id: string) {
+    await data.dismissFailure(householdId, id);
+    await client.cancelQueries({ queryKey });
+    client.setQueryData<typeof failures>(queryKey, (rows) => rows?.filter((row) => row.id !== id));
+  }
+  return { failures, dismiss };
+}
+
 /** The receipts waiting to be added or thrown away. One added in a command still in the
  * outbox is gone already, offline too. */
 export function useWaitingReceipts(householdId: string) {
@@ -632,20 +649,6 @@ export function useWaitingReceipts(householdId: string) {
     select: (receipts) =>
       taken.size === 0 ? receipts : receipts.filter((receipt) => !taken.has(receipt.id)),
   });
-}
-
-export function useMoveReceipt() {
-  const data = useData();
-  const client = useQueryClient();
-  return async (from: string, to: string, id: string, lines?: ApiMoveReceipt["lines"]) => {
-    try {
-      await data.moveWaitingReceipt(from, id, to, lines);
-    } finally {
-      // A lost response can still mean the server committed the move.
-      for (const home of [from, to])
-        void client.invalidateQueries({ queryKey: keys.waitingReceipts(home) });
-    }
-  };
 }
 
 /** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */

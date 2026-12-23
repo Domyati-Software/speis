@@ -83,7 +83,10 @@ export function useReceiptImport(householdId: string, onRead: (receipt: Receipt)
       );
       if (ticket !== latestImport.current) return;
       if (read.items.length === 0) toast({ message: t("add.receipt.empty"), tone: "error" });
-      else onRead(read);
+      else {
+        onRead(read);
+        return true;
+      }
     } catch (error) {
       if (ticket !== latestImport.current) return;
       if (kind === "waiting" && error instanceof ApiError && error.status === 404) {

@@ -21,6 +21,7 @@ import type {
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
 import { commit, stamp } from "./commit";
+import { type RecentMatch, recentAllocator } from "./recentAdds";
 import {
   type Draft,
   type DraftEdit,
@@ -65,7 +66,13 @@ export type ReceiptRow = {
   /** Kept for the review of a collected photo, which says what the member changed. */
   offered: ReceiptItem["offered"];
   line:
-    | { kind: "food"; draft: Draft; checked: boolean; suggested: boolean }
+    | {
+        kind: "food";
+        draft: Draft;
+        checked: boolean;
+        suggested: boolean;
+        recent?: RecentMatch;
+      }
     | ({ kind: "needs_food"; unavailable?: boolean } & UnknownHint)
     | { kind: "not_food" };
 };
@@ -126,10 +133,12 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store, captureId, waitingId }: Receipt,
+  { items, missing, store, captureId, waitingId, recentAdds }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
+  // Allocate just once at review creation. Refetches never reset the member's choices.
+  const allocate = recentAllocator(recentAdds);
   const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
     const price = unitPriceCents == null ? {} : { unitPriceCents };
     const row = { text, name, units, offered, ...price };
@@ -165,9 +174,31 @@ export function receiptReview(
       line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
     };
   });
-  // Destination aliases remain the baseline for commit, even after restoring explicit edits.
+  // Reconcile recent additions against the destination food after restoring user choices.
+  const reconciled = rows.map((base, i) => {
+    const row = restoreRow(base, items[i], context);
+    const { line, edits } = row;
+    if (line.kind !== "food") return row;
+    const { draft } = line;
+    const { quantity, checked, recent } = allocate(
+      draft.food.id,
+      normalizeVariant(draft.variant),
+      row.units,
+    );
+    if (!recent || edits?.units_changed) return row;
+    return {
+      ...row,
+      units: quantity,
+      line: {
+        ...line,
+        draft: { ...draft, units: quantity },
+        checked: edits?.checked ?? checked,
+        recent,
+      },
+    };
+  });
   return {
-    rows: rows.map((row, i) => restoreRow(row, items[i], context)),
+    rows: reconciled,
     linked,
     missing,
     store,
@@ -178,10 +209,11 @@ export function receiptReview(
 }
 
 export function moveLines(review: ReceiptReview) {
-  return review.rows.map(({ text, name, units, unitPriceCents, edits }) => ({
+  return review.rows.map(({ text, name, units, unitPriceCents, edits, offered }) => ({
     text,
     name,
-    units,
+    // Automatic deductions belong to the source household only.
+    units: edits?.units_changed ? units : offered.units,
     unit_price_cents: unitPriceCents ?? null,
     edits,
   }));
@@ -311,6 +343,7 @@ export function receipt(
     const old = row.line.kind === "needs_food" && row.line.unavailable ? row.edits : undefined;
     const edits: ReviewEdits = {
       ...old,
+      units_changed: row.edits?.units_changed,
       choice: "food",
       food_id: draft.food.id,
       barcode: draft.barcode,
@@ -392,13 +425,17 @@ export function receipt(
     }
     case "not_food":
       return withRows(
-        sameText((row) => ({ ...row, edits: { choice: "not_food" }, line: { kind: "not_food" } })),
+        sameText((row) => ({
+          ...row,
+          edits: { choice: "not_food", units_changed: row.edits?.units_changed },
+          line: { kind: "not_food" },
+        })),
       );
     case "is_food":
       return withRows(
         sameText((row) => ({
           ...row,
-          edits: { choice: "needs_food" },
+          edits: { choice: "needs_food", units_changed: row.edits?.units_changed },
           line: { kind: "needs_food" },
         })),
       );
@@ -416,6 +453,7 @@ export function receipt(
             ...row.line,
             draft,
             suggested: event.type !== "set_variant" && row.line.suggested,
+            recent: event.type === "set_variant" ? undefined : row.line.recent,
           };
           const edits = { ...row.edits };
           switch (event.type) {
@@ -434,7 +472,7 @@ export function receipt(
               edits.pack_size = draft.packSize;
               break;
             case "set_units":
-              return { ...row, line, units: draft.units };
+              return { ...row, line, units: draft.units, edits: { ...edits, units_changed: true } };
           }
           return { ...row, line, edits };
         }),

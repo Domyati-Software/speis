@@ -3,9 +3,7 @@ import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
-test("the last milk going nearly empty puts it on the list, and undo takes it off", async ({
-  page,
-}) => {
+test("marking the last milk nearly empty leaves shopping unchanged", async ({ page }) => {
   const householdId = await signIn(page);
   const milk = await foodId(page, householdId, "Milch");
   const lot = { food_id: milk, location_id: await fridge(page, householdId), expires_on: day(20) };
@@ -29,7 +27,7 @@ test("the last milk going nearly empty puts it on the list, and undo takes it of
   await expect(page).toHaveURL(`/h/${householdId}`);
   await page.getByRole("link", { name: "Einkaufen" }).click();
   const listed = page.getByRole("checkbox", { name: "Milch von selbst hinzugefügt", exact: true });
-  await expect(listed).toBeVisible();
+  await expect(listed).toBeHidden();
 
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(listed).toBeHidden();

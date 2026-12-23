@@ -40,6 +40,48 @@ describe("moving an edited review", () => {
     return receiptReview(read, cabin);
   };
 
+  it("leaves recent stock deductions at home while keeping an explicit quantity", () => {
+    const read = {
+      store: "rewe",
+      items: [milkLine],
+      captureId: null,
+      waitingId: "receipt",
+      missing: null,
+      recentAdds: [
+        {
+          food_id: milk.id,
+          variant: "H-MILCH",
+          units: 1,
+          added_by: "Anna",
+          added_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+    };
+    const source = receiptReview(read, context());
+    expect(source.rows[0]?.units).toBe(1);
+    expect(moveLines(source)[0]?.units).toBe(2);
+    const changed = receipt(source, { type: "set_units", index: 0, units: 4 }, context());
+    const [line] = moveLines(changed);
+    if (!line) throw new Error("Missing moved row");
+    expect(line.units).toBe(4);
+    const moved = receiptReview(
+      {
+        ...read,
+        items: [
+          {
+            ...milkLine,
+            units: line.units,
+            edits: line.edits,
+            offered: { ...milkLine.offered, units: line.units },
+          },
+        ],
+      },
+      cabin,
+    );
+    expect(moved.rows[0]?.units).toBe(4);
+    expect(moveLines(moved)[0]?.units).toBe(4);
+  });
+
   it("uses the destination catalog and locations, keeps deliberate changes and rematches untouched rows", () => {
     const pack = { ...milk, packSize: 4 };
     const source = review(

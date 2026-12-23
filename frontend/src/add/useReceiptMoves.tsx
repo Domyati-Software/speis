@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMe, useMoveReceipt } from "../data/queries";
+import { keys, useData, useMe } from "../data/queries";
+import type { ApiMoveReceipt } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import { HomeIconBadge } from "../ui/HomeIcon";
 import type { HouseholdRef } from "../ui/model";
@@ -30,7 +32,18 @@ export function useReceiptMoves(
   const destinations = homes.filter((h) => h.id !== householdId);
   const [picker, setPicker] = useState<Move | null>(null);
   const [busy, setBusy] = useState(false);
-  const move = useMoveReceipt();
+  const data = useData();
+  const client = useQueryClient();
+  const move = async (from: string, to: string, id: string, lines?: ApiMoveReceipt["lines"]) => {
+    try {
+      await data.moveWaitingReceipt(from, id, to, lines);
+    } finally {
+      // A lost response can still mean the server committed the move.
+      for (const home of [from, to])
+        void client.invalidateQueries({ queryKey: keys.waitingReceipts(home) });
+    }
+  };
+
   const change = useServerChange();
   const router = useRouter();
   const toast = useToast();

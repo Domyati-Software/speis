@@ -20,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { LeaveSheet, UnpackHeader } from "../../../add/AddPage";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
+import { FailedReceiptMail } from "../../../add/FailedReceiptMail";
 import {
   FoodGrid,
   FoodGridSkeleton,
@@ -58,6 +59,7 @@ import {
   useCommands,
   useFoods,
   useHousehold,
+  useMailFailures,
   useResolveBarcode,
   useShopping,
   useTrips,
@@ -180,6 +182,7 @@ function Unpack({
   const trip = useTrips(householdId);
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
+  const mail = useMailFailures(householdId);
   const waiting = useWaitingReceipts(householdId).data ?? [];
 
   const [state, setState] = useState(initialUnpack);
@@ -423,18 +426,19 @@ function Unpack({
       setOverlay({ kind: "review", read, key: newId(), original: moves.onRead(read.waitingId) });
   });
 
-  const handleReceiptFiles = (files: File[]) => {
+  const handleReceiptFiles = async (files: File[], recovery = false) => {
     const picked = classifyReceiptFiles(files);
     if (!picked) return;
-    if (picked.kind === "pdf") {
-      void importReceipt({ kind: "pdf", file: picked.file });
-    } else if (picked.kind === "photo") {
-      setOverlay({ kind: "scan", initialFile: picked.file });
-    } else if (picked.kind === "photos") {
-      void importReceipt({ kind: "gallery", files: picked.files });
-    } else {
+    if (picked.kind === "invalid") {
       toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
+      return;
     }
+    if (picked.kind === "pdf") return importReceipt(picked);
+    if (picked.kind === "photo" && !recovery) {
+      setOverlay({ kind: "scan", initialFile: picked.file });
+      return;
+    }
+    return importReceipt({ kind: "gallery", files });
   };
 
   const draggingFile = useFileDrop(!modalOpen && !importing, handleReceiptFiles);
@@ -603,8 +607,14 @@ function Unpack({
         <LeaveSheet onKeep={blocker.reset} onDiscard={blocker.proceed} />
       )}
       <SyncStatus inline />
-      {waiting.length > 0 && !draft && (
+      {(waiting.length > 0 || mail.failures.length > 0) && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
+          <FailedReceiptMail
+            mail={mail}
+            onImport={(files) => handleReceiptFiles(files, true)}
+            focusPicker={focusReceiptInput}
+            busy={importing}
+          />
           <WaitingReceipts
             householdId={householdId}
             onMove={moves.home ? (id) => moves.open({ id }) : undefined}

@@ -13,7 +13,7 @@ import {
 import type { Receipt } from "../ui/model";
 import { useToast } from "../ui/toast";
 import { shrinkPhotos } from "./photo";
-import { truncateFilename } from "./receiptFiles";
+import { receiptFileProps, truncateFilename } from "./receiptFiles";
 import { receiptError } from "./useReceiptImport";
 
 declare module "@tanstack/react-router" {
@@ -173,17 +173,12 @@ export function SharedReceiptIntake({
               <>
                 <input
                   ref={picker}
-                  type="file"
                   hidden
-                  multiple
-                  accept="application/pdf,.pdf,image/*"
-                  onChange={(event) => {
-                    const files = Array.from(event.currentTarget.files ?? []);
-                    event.currentTarget.value = "";
-                    if (!files.length) return;
+                  {...receiptFileProps((files) => {
                     if (!sharedBatch(files)) setProblem("invalid");
-                    else replace(files);
-                  }}
+                    else void replace(files);
+                  })}
+                  accept="application/pdf,.pdf,image/*"
                 />
                 <button type="button" className={button} onClick={() => picker.current?.click()}>
                   {t("add.receipt.shared.chooseFile")}

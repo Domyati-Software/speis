@@ -168,20 +168,21 @@ test("still here confirms the one lot the check asks about", async ({ page }) =>
     .toEqual([]);
 });
 
-test("gone puts the food on the list only when it goes there, and undo takes both back", async ({
-  page,
-}) => {
+test("gone removes stock without restocking and undo brings it back", async ({ page }) => {
   const { householdId, skyr } = await newHousehold(page);
   await land(page, householdId, skyr);
   const stockNow = () => api(page, `/api/households/${householdId}/stock`);
 
   await page.getByRole("button", { name: "Weg" }).click();
 
-  await expect(page.getByText("Skyr steht auf der Liste", { exact: true })).toBeVisible();
-  const listed = await stockNow();
-  expect(listed.shopping.map((e: { food_id: string }) => e.food_id)).toEqual([skyr.food_id]);
-  expect(listed.lots.map((l: { food_id: string }) => l.food_id)).not.toContain(skyr.food_id);
-  await page.screenshot({ path: test.info().outputPath("gone-listed-de.png") });
+  await expect(page.getByText("Skyr ist weg.", { exact: true })).toBeVisible();
+  await expect
+    .poll(async () => {
+      const stock = await stockNow();
+      return [stock.shopping.length, stock.lots.some((lot: Lot) => lot.food_id === skyr.food_id)];
+    })
+    .toEqual([0, false]);
+  await page.screenshot({ path: test.info().outputPath("gone-de.png") });
 
   await page.getByRole("button", { name: "Rückgängig" }).click();
 
@@ -215,9 +216,9 @@ test("the check and its landing speak English to an English account", async ({ p
     await expect(page.getByRole("button", { name })).toBeVisible();
   }
   await page.getByRole("button", { name: "Gone" }).click();
-  await expect(page.getByText("Skyr is on the list", { exact: true })).toBeVisible();
+  await expect(page.getByText("Skyr is gone.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("gone-listed-en.png") });
+  await page.screenshot({ path: test.info().outputPath("gone-en.png") });
 });
 
 test("unticking before reminders are on books nothing", async ({ page }) => {
