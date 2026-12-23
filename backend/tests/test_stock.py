@@ -278,14 +278,19 @@ async def test_another_households_food_and_location_are_rejected(
 async def test_a_command_id_another_household_used_is_new_here(
     anna: Home, make_user: MakeUser
 ) -> None:
+    """Only a food's id is global, as it is the id of the command that created it."""
     ben = await Home.of(await make_user("Ben"))
     bens = anna.add()
-    await ben.send({**bens, "location_id": ben.fridge})
+    food = command("create_food", name="Brot", category="bread", location_kind="pantry")
+    listed = command("shopping_add", food_id=MILK)
+    await ben.send({**bens, "location_id": ben.fridge}, food, listed)
 
-    [result] = await anna.send(bens)
+    results = await anna.send(bens, food, listed)
     [again] = await anna.send(bens)
 
-    assert (result["status"], again["status"]) == ("applied", "duplicate")
+    assert [r["status"] for r in results] == ["applied", "rejected", "applied"]
+    assert again["status"] == "duplicate"
+    assert len(await anna.shopping()) == 1
     assert [lot["units"] for lot in await anna.lots()] == [1]
     assert [lot["units"] for lot in await ben.lots()] == [1]
 

@@ -59,13 +59,3 @@ async def test_stale_custom_food_and_naive_time_do_not_block_other_writes(home: 
     naive = home.add(occurred_at="2026-12-10T12:00:00")
     results = await home.send(unknown, naive, home.add())
     assert [r["reason"] for r in results] == ["food_not_found", "invalid_entry", None]
-
-
-async def test_reused_command_ids_across_households(home: Home, make_user: MakeUser) -> None:
-    other = await Home.of(await make_user("Ben"))
-    custom = command("create_food", name="Brot", category="bread", location_kind="pantry")
-    listed = command("shopping_add", food_id=MILK)
-    await home.send(custom, listed)
-    results = await other.send(custom, listed)
-    assert [r["status"] for r in results] == ["rejected", "applied"]
-    assert len(await other.shopping()) == 1
