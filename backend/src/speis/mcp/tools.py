@@ -2,11 +2,12 @@
 
 from collections.abc import Mapping
 from typing import Any
-from uuid import UUID
 
+import msgspec
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.mcp.registry import UnknownToolError, registry
+from speis.mcp.registry import ConnectionToolSpec, UnknownToolError, registry
+from speis.mcp.tokens import McpPrincipal
 from speis.mcp.tools_foods import (
     DELETE_FOOD_SPEC,
     FORGET_LINK_SPEC,
@@ -50,7 +51,21 @@ from speis.mcp.tools_stock import (
     SET_MIN_QUANTITY_SPEC,
 )
 
+LIST_HOUSEHOLDS_SPEC = ConnectionToolSpec(
+    name="list_households",
+    description=(
+        "List the Speis households this connection reaches, with id, name, and member count. "
+        "Pass an id or exact name as `household` to the other tools. If several are connected "
+        "and it is unclear which one the user means, ask."
+    ),
+    answer=lambda connected: {
+        "count": len(connected),
+        "households": msgspec.to_builtins(connected),
+    },
+)
+
 for _spec in (
+    LIST_HOUSEHOLDS_SPEC,
     LIST_EXPIRING_SOON_SPEC,
     LIST_STOCK_SPEC,
     SEARCH_STOCK_SPEC,
@@ -90,12 +105,11 @@ TOOLS: list[dict[str, Any]] = registry.schemas()
 
 async def call_tool(
     db: AsyncSession,
-    household_id: UUID,
-    user_id: UUID,
+    principal: McpPrincipal,
     name: str,
     arguments: Mapping[str, Any],
 ) -> dict[str, Any]:
-    return await registry.call(db, household_id, user_id, name, arguments)
+    return await registry.call(db, principal.households, principal.user_id, name, arguments)
 
 
 __all__ = ["TOOLS", "UnknownToolError", "call_tool"]

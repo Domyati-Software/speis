@@ -5,9 +5,10 @@ from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 
 from msgspec import Meta, Struct, structs
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food
+from speis.db.models import EventRow, Food
 from speis.domain import DateKind, Level, LocationName, Variant, normalize_variant
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.mcp.context import (
@@ -516,7 +517,10 @@ _INTELLIGENCE_EVENT_KINDS = frozenset(
 async def _list_events(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListEventsInput
 ) -> dict[str, Any]:
-    ctx = await load_household_context(db, household_id)
+    if data.before is not None and not await db.scalar(
+        select(exists().where(EventRow.id == data.before, EventRow.household_id == household_id))
+    ):
+        return tool_result({"error": "event_not_found", "before": str(data.before)}, is_error=True)
     page = await load_events(
         db,
         household_id,
@@ -548,7 +552,6 @@ async def _list_events(
     ]
     return tool_result(
         {
-            "household": ctx.household.name,
             "count": len(items),
             "next_before": str(page.next_before) if page.next_before is not None else None,
             "events": items,
@@ -567,7 +570,6 @@ async def _get_impact_report(
 
     return tool_result(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "range": impact.range,
             "month": impact.month.isoformat(),
@@ -666,6 +668,7 @@ LIST_EVENTS_SPEC = ToolSpec(
     input_type=ListEventsInput,
     handler=_list_events,
     read_only=True,
+    one_household=("before",),
 )
 
 GET_IMPACT_REPORT_SPEC = ToolSpec(

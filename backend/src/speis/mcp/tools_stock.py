@@ -184,7 +184,6 @@ async def _list_expiring_soon(
     ]
     return tool_result(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "days": data.days,
             "include_overdue": data.include_overdue,
@@ -239,7 +238,6 @@ async def _list_stock(
     ]
     return tool_result(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "category": resolved_category,
             "location_id": str(target_loc.id) if target_loc is not None else None,
@@ -319,7 +317,6 @@ async def _search_stock(
         )
     return tool_result(
         {
-            "household": ctx.household.name,
             "query": query,
             "today": ctx.today.isoformat(),
             "count": len(matches),
@@ -531,7 +528,6 @@ async def _reduce_inventory(
     ]
     return tool_result(
         {
-            "household": ctx.household.name,
             "updated_count": updated_count,
             "total_requested": len(data.items),
             "results": results_out,
@@ -601,24 +597,25 @@ async def _set_min_quantity(
 
 LIST_EXPIRING_SOON_SPEC = ToolSpec(
     name="list_expiring_soon",
-    description=(
-        "List items in this household's stock that are overdue or expiring within N days."
-    ),
+    description=("List items in the household's stock that are overdue or expiring within N days."),
     input_type=ListExpiringSoonInput,
     handler=_list_expiring_soon,
     read_only=True,
+    rows="items",
 )
 
 LIST_STOCK_SPEC = ToolSpec(
     name="list_stock",
     description=(
-        "List all currently stocked inventory lots for this household, optionally filtered by "
+        "List all currently stocked inventory lots for the household, optionally filtered by "
         "category (key, German, or English name, or a custom category) and/or storage location "
         "(by location_id or case-insensitive location_name)."
     ),
     input_type=ListStockInput,
     handler=_list_stock,
     read_only=True,
+    rows="items",
+    one_household=("location_id",),
 )
 
 SEARCH_STOCK_SPEC = ToolSpec(
@@ -630,6 +627,7 @@ SEARCH_STOCK_SPEC = ToolSpec(
     input_type=SearchStockInput,
     handler=_search_stock,
     read_only=True,
+    rows="matches",
 )
 
 CONSUME_ITEM_SPEC = ToolSpec(

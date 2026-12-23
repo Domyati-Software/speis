@@ -800,6 +800,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/mcp-tokens/{token_id}/households": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** ChangeHouseholds */
+        put: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdChangeHouseholds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/mcp-tokens": {
         parameters: {
             query?: never;
@@ -1455,6 +1472,12 @@ export interface components {
             expires_on: string | null;
             variant?: string | null;
         };
+        /** McpHousehold */
+        McpHousehold: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /** McpTokenCreated */
         McpTokenCreated: {
             /** Format: uuid */
@@ -1468,6 +1491,10 @@ export interface components {
             created_at: string;
             mcp_url: string;
         };
+        /** McpTokenHouseholds */
+        McpTokenHouseholds: {
+            household_ids: string[];
+        };
         /** McpTokenOut */
         McpTokenOut: {
             /** Format: uuid */
@@ -1479,6 +1506,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             last_used_at: string | null;
+            households: components["schemas"]["McpHousehold"][];
         };
         /** McpTokensOut */
         McpTokensOut: {
@@ -1597,6 +1625,7 @@ export interface components {
         /** NewMcpToken */
         NewMcpToken: {
             name: string;
+            household_ids?: string[] | null;
         };
         /** NewSubscription */
         NewSubscription: {
@@ -1612,8 +1641,6 @@ export interface components {
         OAuthApproveRequest: {
             client_id: string;
             redirect_uri: string;
-            /** Format: uuid */
-            household_id: string;
             code_challenge: string;
             /**
              * @default S256
@@ -1624,6 +1651,8 @@ export interface components {
             /** @default mcp */
             scope?: string;
             resource?: string | null;
+            household_ids?: string[] | null;
+            household_id?: string | null;
         };
         /** OAuthApproveResponse */
         OAuthApproveResponse: {
@@ -4334,6 +4363,46 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdMcpTokensTokenIdChangeHouseholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpTokenHouseholds"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdMcpTokensListTokens: {
         parameters: {
             query?: never;
@@ -4414,7 +4483,9 @@ export interface operations {
     };
     ApiHouseholdsHouseholdIdMcpTokensTokenIdRevokeToken: {
         parameters: {
-            query?: never;
+            query?: {
+                everywhere?: boolean;
+            };
             header?: never;
             path: {
                 household_id: string;

@@ -646,6 +646,68 @@ Household writes recheck membership after taking the household lock. This includ
 
 The session cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, and has the `__Host-` prefix. Every request that changes data must also carry an `Origin` header equal to `PUBLIC_URL`. A small middleware rejects all other requests that change data. `/api/alexa` is exempt because Amazon signs those requests, and so is a route whose `opt` sets `skip_origin_check`: the mail worker's `POST /api/inbound/receipts` carries a secret instead.
 
+## AI assistants (MCP)
+
+`POST /api/mcp` is a stateless JSON-RPC endpoint for Claude, ChatGPT and other assistants. A **connection** is one bearer token of one member. It reaches one or more of that member's households, because many assistants accept a server address only once.
+
+```sql
+mcp_tokens (
+  id uuid pk,
+  created_by uuid not null references users on delete cascade,   -- the member who connected
+  household_id uuid,                     -- only for the version before mcp_token_households, see below
+  name text not null,
+  token_hash bytea unique not null,      -- sha256, the token itself is shown once
+  token_prefix text not null,
+  created_at timestamptz not null,
+  last_used_at timestamptz,
+  revoked_at timestamptz,                -- set when the member disconnects everywhere
+  unique (id, created_by)
+)
+
+mcp_token_households (
+  token_id uuid,
+  user_id uuid,
+  household_id uuid,
+  created_at timestamptz not null,
+  primary key (token_id, household_id),
+  foreign key (token_id, user_id) references mcp_tokens (id, created_by) on delete cascade,
+  foreign key (user_id, household_id) references memberships (user_id, household_id) on delete cascade
+)
+```
+
+The two composite keys mean that a connection can only reach households its own member belongs to. Leaving a household, or being removed from it, deletes that one row, and the other households stay connected.
+
+### Life of a connection
+
+1. **Choosing.** The consent screen `/oauth/authorize` lists the member's households with checkboxes. It preselects the household last open on this device, or the only one, and otherwise none. `POST /api/oauth/authorize` stores the choice in `mcp_oauth_codes.household_ids`. A key made by hand (`POST /api/households/{id}/mcp-tokens`) takes the same `household_ids`.
+2. **Issuing.** The token exchange connects the chosen households the member still belongs to, and fails with `invalid_grant` when none is left. Leaving the first chosen household before the exchange cancels the ten-minute code. The exchange locks the households in id order and refuses when one of them already has 20 active connections.
+3. **Changing.** `PUT /api/households/{id}/mcp-tokens/{token_id}/households` replaces the selection. Only the member who connected may do this. The assistant keeps its token and needs no new sign-in.
+4. **Removing.** `DELETE /api/households/{id}/mcp-tokens/{token_id}` removes this household from the connection, and every member of the household may do it. `?everywhere=true` ends the whole connection, and only the member who connected may do that.
+5. **Dead.** A connection with no household left answers `401`. The hourly OAuth cleanup deletes it.
+
+`GET /api/households/{id}/mcp-tokens` lists every connection that reaches the household. For each one it names only the connected households that the caller is also in, so nobody learns of a member's other households.
+
+### Which household a call is about
+
+`resolve_households()` in `mcp/households.py` decides this once, before any tool runs. Tools still receive exactly one household id and never see the others. Every tool takes an optional `household`: an id, or the exact name when only one connected household has it.
+
+| `household` | One connected | Several connected, tool reads | Several connected, tool writes |
+| --- | --- | --- | --- |
+| left out | that household | every household, one group each | `household_required`, nothing changes |
+| id or unique name | that household | that household | that household |
+| name of two households | not possible | `household_ambiguous` | `household_ambiguous` |
+| anything else | `household_not_connected` | `household_not_connected` | `household_not_connected` |
+
+Each of these errors lists the connected households. `list_households` returns them with their member count. The server keeps no current household, because a forgotten one would put food into the wrong home. The dispatcher adds `household` and `household_id` to every answer, refusals included.
+
+A combined read returns `{"households": [...]}` with one group per household. The groups share 200 rows evenly, at least one each. A longer list is cut, keeps its full `count`, and is marked with `truncated` and `shown`. The assistant gets the rest by naming the household. `list_events` pages by itself, so its `limit` is lowered to the share and each group has its own `next_before`. Arguments that belong to one household (`before`, and `location_id` in `list_stock`) need `household` as well.
+
+Ids of lots, locations, custom foods, recipes, shopping entries and events are looked up inside the household of the call. An id from another household is not found, even when the same connection reaches both.
+
+### Upgrading
+
+The previous version runs for a moment against the new schema, and it reads and writes only `mcp_tokens.household_id`. The migration therefore keeps that column, copies it into `mcp_token_households`, and adds an insert trigger that does the same for tokens the previous version still issues. The new version keeps a connected household in it, or null, so the previous version never sees more than was chosen. A code with `household_ids` null comes from the previous version and means its `household_id`.
+
 ## Google sign-in
 
 The backend implements the OpenID Connect authorization code flow with PKCE. It uses `httpx` for the token request and `joserfc` to verify the ID token against Google's published keys.

@@ -4412,6 +4412,89 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/mcp-tokens/{token_id}/households": {
+            "put": {
+                "summary": "ChangeHouseholds",
+                "operationId": "ApiHouseholdsHouseholdIdMcpTokensTokenIdChangeHouseholds",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "token_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/McpTokenHouseholds"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/mcp-tokens": {
             "get": {
                 "summary": "ListTokens",
@@ -4584,6 +4667,18 @@
                         },
                         "required": true,
                         "deprecated": false
+                    },
+                    {
+                        "name": "everywhere",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "required": false,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
                     }
                 ],
                 "responses": {
@@ -7256,6 +7351,23 @@
                 ],
                 "title": "LotKey"
             },
+            "McpHousehold": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "name"
+                ],
+                "title": "McpHousehold"
+            },
             "McpTokenCreated": {
                 "properties": {
                     "id": {
@@ -7295,6 +7407,24 @@
                 ],
                 "title": "McpTokenCreated"
             },
+            "McpTokenHouseholds": {
+                "properties": {
+                    "household_ids": {
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "type": "array",
+                        "maxItems": 200,
+                        "minItems": 1
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "household_ids"
+                ],
+                "title": "McpTokenHouseholds"
+            },
             "McpTokenOut": {
                 "properties": {
                     "id": {
@@ -7325,12 +7455,19 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "households": {
+                        "items": {
+                            "$ref": "#/components/schemas/McpHousehold"
+                        },
+                        "type": "array"
                     }
                 },
                 "type": "object",
                 "required": [
                     "created_at",
                     "created_by",
+                    "households",
                     "id",
                     "last_used_at",
                     "name",
@@ -7842,6 +7979,22 @@
                         "type": "string",
                         "maxLength": 60,
                         "minLength": 1
+                    },
+                    "household_ids": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxItems": 200,
+                        "minItems": 1
                     }
                 },
                 "type": "object",
@@ -7893,10 +8046,6 @@
                         "maxLength": 512,
                         "minLength": 1
                     },
-                    "household_id": {
-                        "type": "string",
-                        "format": "uuid"
-                    },
                     "code_challenge": {
                         "type": "string",
                         "maxLength": 128,
@@ -7933,13 +8082,39 @@
                             }
                         ],
                         "maxLength": 512
+                    },
+                    "household_ids": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxItems": 200,
+                        "minItems": 1
+                    },
+                    "household_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
                 "required": [
                     "client_id",
                     "code_challenge",
-                    "household_id",
                     "redirect_uri"
                 ],
                 "title": "OAuthApproveRequest"

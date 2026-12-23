@@ -29,9 +29,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.auth.sessions import hash_token
 from speis.config import Settings
-from speis.db.models import McpOAuthClient, McpOAuthCode, User
-from speis.households.service import find_membership
-from speis.mcp.tokens import TooManyTokensError, mcp_url, mint_mcp_token
+from speis.db.models import (
+    McpOAuthClient,
+    McpOAuthCode,
+    McpToken,
+    McpTokenHousehold,
+    Membership,
+    User,
+)
+from speis.mcp.tokens import (
+    HouseholdIds,
+    TooManyTokensError,
+    lock_for_connection,
+    mcp_url,
+    mint_mcp_token,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,12 +75,14 @@ class OAuthClientPreview(Struct):
 class OAuthApproveRequest(Struct):
     client_id: Annotated[str, Meta(min_length=1, max_length=120)]
     redirect_uri: Annotated[str, Meta(min_length=1, max_length=MAX_URI_LENGTH)]
-    household_id: UUID
     code_challenge: Annotated[str, Meta(min_length=43, max_length=128)]
     code_challenge_method: Literal["S256"] = "S256"
     state: Annotated[str, Meta(max_length=MAX_STATE_LENGTH)] | None = None
     scope: Annotated[str, Meta(max_length=120)] = "mcp"
     resource: Annotated[str, Meta(max_length=MAX_URI_LENGTH)] | None = None
+    household_ids: HouseholdIds | None = None
+    household_id: UUID | None = None
+    """What an app version from before `household_ids` sends instead."""
 
 
 class OAuthApproveResponse(Struct):
@@ -347,7 +361,8 @@ def well_known_router() -> Router:
 
 
 async def forget_old_oauth(db: AsyncSession, now: datetime | None = None) -> None:
-    """Deletes expired/used OAuth codes and abandoned OAuth clients older than 24 hours."""
+    """Deletes expired or used OAuth codes, OAuth clients abandoned for 24 hours, and connections
+    whose member has left every household they reached."""
     cutoff_now = now or datetime.now().astimezone()
     await db.execute(
         sql_delete(McpOAuthCode).where(
@@ -361,6 +376,8 @@ async def forget_old_oauth(db: AsyncSession, now: datetime | None = None) -> Non
             ~has_code,
         )
     )
+    reaches_household = exists(select(1).where(McpTokenHousehold.token_id == McpToken.id))
+    await db.execute(sql_delete(McpToken).where(~reaches_household))
 
 
 def forget_old_oauth_hourly(
@@ -516,20 +533,27 @@ class PublicOAuthController(Controller):
         if not hmac.compare_digest(_pkce_s256(code_verifier), code_row.code_challenge):
             raise _OAuthError("invalid_grant", "PKCE code_verifier mismatch")
 
-        if await find_membership(db_session, code_row.user_id, code_row.household_id) is None:
-            raise _OAuthError("invalid_grant", "User is no longer a member of this household")
+        chosen = code_row.household_ids or [code_row.household_id]
+        own = await db_session.scalars(
+            select(Membership.household_id).where(
+                Membership.user_id == code_row.user_id, Membership.household_id.in_(chosen)
+            )
+        )
+        household_ids = list(own)
+        if not household_ids:
+            raise _OAuthError("invalid_grant", "User is no longer a member of these households")
 
         try:
             _, plaintext = await mint_mcp_token(
                 db_session,
-                code_row.household_id,
+                household_ids,
                 code_row.user_id,
                 client.client_name[:60],
                 now,
             )
         except TooManyTokensError as exc:
             raise _OAuthError(
-                "invalid_grant", "Household has reached the maximum active tokens"
+                "invalid_grant", "A household has reached the maximum active tokens"
             ) from exc
 
         return Response(
@@ -598,8 +622,14 @@ class PrivateOAuthController(Controller):
             raise NotFoundException("unknown_client")
         if data.redirect_uri not in client.redirect_uris:
             raise ClientException("invalid_redirect_uri")
-        if await find_membership(db_session, request.user.id, data.household_id) is None:
-            raise NotFoundException("household_not_found")
+        chosen = data.household_ids or ([data.household_id] if data.household_id else [])
+        if not chosen:
+            raise ClientException("no_household")
+        household_ids = list(dict.fromkeys(chosen))
+        try:
+            await lock_for_connection(db_session, household_ids, request.user.id)
+        except TooManyTokensError as exc:
+            raise ClientException("too_many_mcp_tokens") from exc
 
         now = datetime.now().astimezone()
         code = secrets.token_urlsafe(32)
@@ -607,7 +637,8 @@ class PrivateOAuthController(Controller):
             McpOAuthCode(
                 code_hash=hash_token(code),
                 client_id=client.client_id,
-                household_id=data.household_id,
+                household_id=household_ids[0],
+                household_ids=household_ids,
                 user_id=request.user.id,
                 redirect_uri=data.redirect_uri,
                 code_challenge=data.code_challenge,

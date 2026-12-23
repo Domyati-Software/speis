@@ -152,7 +152,6 @@ class ForgetLinkInput(Struct, forbid_unknown_fields=True, kw_only=True):
 async def _list_categories(
     db: AsyncSession, household_id: UUID, _user_id: UUID, _data: ListCategoriesInput
 ) -> dict[str, Any]:
-    ctx = await load_household_context(db, household_id)
     custom_cats = list(
         await db.scalars(
             select(FoodCategory)
@@ -184,7 +183,6 @@ async def _list_categories(
     )
     return tool_result(
         {
-            "household": ctx.household.name,
             "count": len(categories),
             "categories": categories,
         }
@@ -373,6 +371,7 @@ LIST_CATEGORIES_SPEC = ToolSpec(
     input_type=ListCategoriesInput,
     handler=_list_categories,
     read_only=True,
+    rows="categories",
 )
 
 UPDATE_FOOD_SPEC = ToolSpec(

@@ -18,7 +18,17 @@ SUPPORTED_PROTOCOL_VERSIONS = frozenset({"2025-11-25", "2025-06-18", "2025-03-26
 DEFAULT_PROTOCOL_VERSION = "2025-11-25"
 
 SERVER_INSTRUCTIONS = (
-    "Speis tracks this household's food stock, expiry dates, recipes, and shopping list. "
+    "Speis tracks the food stock, expiry dates, recipes, and shopping list of one or more "
+    "households. This connection may reach several of the user's households: list_households "
+    "returns them, and every other tool takes an optional `household` (id or exact name). With "
+    "one connected household you can leave it out. With several, tools that change something "
+    "need `household`, and tools that only read answer for every connected household when you "
+    "leave it out, grouped by household and cut to a shared number of rows. Take the household "
+    "from what the user said. If it is unclear which one they mean, ask before you change "
+    "anything, never guess, and do not assume the last one still applies. Food, location, "
+    "recipe, shopping, and event ids belong to the household they were read from, so pass that "
+    "same `household` along with them. Say which household an answer is about when several are "
+    "connected. The user connects more households in Speis under Speis Intelligence. "
     "Use list_expiring_soon to see what needs to be eaten soon, list_stock to browse stocked "
     "inventory (optionally filtered by category or storage location), search_stock to check "
     "whether a food is at home and look up exact Speis food_ids and min_quantity, "
@@ -173,8 +183,7 @@ class McpController(Controller):
                 try:
                     result = await call_tool(
                         db_session,
-                        principal.household_id,
-                        principal.user_id,
+                        principal,
                         tool_name,
                         arguments,
                     )

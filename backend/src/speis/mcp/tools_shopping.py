@@ -17,7 +17,6 @@ from speis.mcp.context import (
     fold_text,
     foods_by_id,
     is_exact_food_match,
-    load_household_context,
     run_atomic_commands,
     serialize_shopping_entries,
 )
@@ -219,13 +218,11 @@ def _match_shopping_entry(
 async def _list_shopping_list(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListShoppingListInput
 ) -> dict[str, Any]:
-    ctx = await load_household_context(db, household_id)
     shopping = await load_shopping(db, household_id)
     entries = [entry for entry in shopping if data.include_checked or entry.checked_at is None]
     items = await serialize_shopping_entries(db, household_id, entries)
     return tool_result(
         {
-            "household": ctx.household.name,
             "count": len(items),
             "items": items,
         }
@@ -293,7 +290,6 @@ async def _remove_from_shopping_list(
             raise ToolInputError(f"items[{idx}] must provide 'id', 'food_id', or 'item'")
         cleaned_items.append((entry, item_text))
 
-    ctx = await load_household_context(db, household_id)
     shopping = await load_shopping(db, household_id)
     working: dict[UUID, ShoppingEntry] = {entry.id: entry for entry in shopping}
     foods = await foods_by_id(
@@ -403,7 +399,6 @@ async def _remove_from_shopping_list(
     remaining_list = await serialize_shopping_entries(db, household_id, after_shopping)
     return tool_result(
         {
-            "household": ctx.household.name,
             "removed_count": removed_count,
             "updated_count": updated_count,
             "total_requested": len(data.items),
@@ -530,16 +525,17 @@ async def _update_shopping_item(
 
 LIST_SHOPPING_LIST_SPEC = ToolSpec(
     name="list_shopping_list",
-    description="List items currently on this household's shopping list.",
+    description="List items currently on the household's shopping list.",
     input_type=ListShoppingListInput,
     handler=_list_shopping_list,
     read_only=True,
+    rows="items",
 )
 
 ADD_TO_SHOPPING_LIST_SPEC = ToolSpec(
     name="add_to_shopping_list",
     description=(
-        "Add a food or free-text item to this household's shopping list via the event log. "
+        "Add a food or free-text item to the household's shopping list via the event log. "
         "Provide either `item` (name) or `food_id`."
     ),
     input_type=AddToShoppingListInput,
@@ -549,7 +545,7 @@ ADD_TO_SHOPPING_LIST_SPEC = ToolSpec(
 REMOVE_FROM_SHOPPING_LIST_SPEC = ToolSpec(
     name="remove_from_shopping_list",
     description=(
-        "Remove bought or unneeded items from this household's shopping list (or lower their "
+        "Remove bought or unneeded items from the household's shopping list (or lower their "
         "quantity) via the event log. After reading a receipt and calling `add_to_inventory`, "
         "inspect `remaining_shopping_list` and call this tool to remove any remaining bought "
         "items (such as non-food household items, free-text entries, or similar "

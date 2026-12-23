@@ -83,7 +83,6 @@ async def run_atomic_commands(
 
 @dataclass(frozen=True)
 class HouseholdContext:
-    household: Household
     zone: ZoneInfo
     today: date
     locations: dict[UUID, Location]
@@ -121,7 +120,7 @@ async def load_household_context(db: AsyncSession, household_id: UUID) -> Househ
     zone = ZoneInfo(household.timezone)
     today = datetime.now(zone).date()
     locations = {loc.id: loc for loc in await household_locations(db, household_id)}
-    return HouseholdContext(household=household, zone=zone, today=today, locations=locations)
+    return HouseholdContext(zone=zone, today=today, locations=locations)
 
 
 async def foods_by_id(

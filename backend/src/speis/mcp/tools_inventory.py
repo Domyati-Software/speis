@@ -226,7 +226,7 @@ class InventoryItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, 
         Meta(
             description=(
                 "If true and `query` has no exact catalog match, create a "
-                "custom food for this household (and custom category if "
+                "custom food for the household (and custom category if "
                 "needed) and add it to inventory."
             )
         ),
@@ -726,7 +726,6 @@ async def _add_to_inventory(
 
     return tool_result(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "added_count": added_count,
             "total_requested": len(data.items),
@@ -741,7 +740,7 @@ async def _add_to_inventory(
 ADD_TO_INVENTORY_SPEC = ToolSpec(
     name="add_to_inventory",
     description=(
-        "Add one or more grocery items to this household's inventory (fridge, freezer, or "
+        "Add one or more grocery items to the household's inventory (fridge, freezer, or "
         "pantry) via Speis's event log. Supports an optional `level` ('full', 'half', or 'low') "
         "when adding an already-opened or partially-used item. Designed for unpacking groceries, "
         "packages, or receipt photos parsed by your vision model: predicts missing expiry dates, "
@@ -758,7 +757,7 @@ ADD_TO_INVENTORY_SPEC = ToolSpec(
 CREATE_FOOD_SPEC = ToolSpec(
     name="create_food",
     description=(
-        "Create a custom food (and, if needed, a new custom category) for this household via "
+        "Create a custom food (and, if needed, a new custom category) for the household via "
         "Speis's event log when an item does not exist in the built-in catalog."
     ),
     input_type=CreateFoodInput,
