@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from tests.conftest import FakePush, MakeUser
@@ -140,7 +142,12 @@ async def test_auto_ebon_waits_for_recent_stock_reconciliation(anna: Home) -> No
     address = await enable_auto(anna)
     await anna.send(
         command(
-            "add", food_id=MILK, location_id=anna.pantry, expires_on=None, date_kind="best_before"
+            "add",
+            occurred_at=datetime.now(UTC).isoformat(),
+            food_id=MILK,
+            location_id=anna.pantry,
+            expires_on=None,
+            date_kind="best_before",
         )
     )
     before = await anna.lots()
