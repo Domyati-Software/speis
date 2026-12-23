@@ -99,6 +99,37 @@ export function ingredientChoices(
   );
 }
 
+/** Cooking uses the first batch by expiry, keeping stock order for ties. */
+export function firstBatches(stock: readonly StockItem[]): Map<string, StockItem> {
+  const first = new Map<string, StockItem>();
+  for (const lot of stock) {
+    const current = first.get(lot.foodId);
+    if (!current || byExpiry(lot, current) < 0) first.set(lot.foodId, lot);
+  }
+  return first;
+}
+
+function pastUseBy(lot: StockItem, today: IsoDate) {
+  return lot.dateKind === "use_by" && lot.expiresOn !== null && lot.expiresOn < today;
+}
+
+/** Offer the first batch of each food, in the same order as the recipe matcher. */
+export function kitchenIngredients(
+  stock: readonly StockItem[],
+  foods: ReadonlyMap<string, FoodChoice>,
+  used: ReadonlySet<string>,
+  today: IsoDate,
+): FoodChoice[] {
+  const picks: FoodChoice[] = [];
+  for (const lot of [...firstBatches(stock).values()].sort(byExpiry)) {
+    if (used.has(lot.foodId) || pastUseBy(lot, today)) continue;
+    const food = foods.get(lot.foodId);
+    if (food && food.category !== "petfood") picks.push(food);
+    if (picks.length === 4) break;
+  }
+  return picks;
+}
+
 export function deleteRecipeCommand(id: string): Command {
   return { type: "delete_recipe", id: newId(), occurred_at: nowIso(), recipe_id: id };
 }
@@ -132,13 +163,13 @@ function isSoon(lot: StockItem, today: IsoDate): boolean {
 /** Which ingredients are at home, which are missing, and which use food that expires soon. */
 export function matchRecipe(
   recipe: Recipe,
-  stock: readonly StockItem[],
+  batches: ReadonlyMap<string, StockItem>,
   foods: ReadonlyMap<string, FoodChoice>,
   today: IsoDate,
 ): RecipeMatch {
   const ingredients = recipe.ingredients.map((ingredient): IngredientMatch => {
     const food = foods.get(ingredient.foodId);
-    const lot = stock.filter((item) => item.foodId === ingredient.foodId).sort(byExpiry)[0] ?? null;
+    const lot = batches.get(ingredient.foodId) ?? null;
     const status = ingredient.staple ? "staple" : lot ? "home" : "missing";
     return { ingredient, food, status, lot, soon: lot !== null && isSoon(lot, today) };
   });
@@ -170,6 +201,16 @@ export function suggestions(matches: readonly RecipeMatch[]): RecipeMatch[] {
         a.missing.length - b.missing.length ||
         byName(a.recipe, b.recipe),
     );
+}
+
+/** Prefer a dish that uses food due today. Never feature overdue use-by food. */
+export function dinnerIdea(ranked: readonly RecipeMatch[], today: IsoDate) {
+  const eligible = ranked.filter(
+    (match) => !match.soon.some(({ lot }) => lot && pastUseBy(lot, today)),
+  );
+  return (
+    eligible.find((match) => match.soon.some(({ lot }) => lot?.expiresOn === today)) ?? eligible[0]
+  );
 }
 
 export type CookChoice = "used_up" | "some_left" | "not_used";

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn, swipeLeft } from "./support";
+import { signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -27,13 +27,12 @@ test("eggs are added by the pack, counted by the piece, and eaten a few at a tim
   await expect(page.getByText("6 Stück")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/2-eat-soon.png` });
 
-  await swipeLeft(page, "Eier");
-  await page.getByRole("button", { name: "Gegessen" }).click();
-  const sheet = page.getByRole("dialog", { name: "Wie viele gegessen?" });
+  await page.getByRole("button", { name: "Aufessen · Eier" }).click();
+  const sheet = page.getByRole("dialog", { name: "Wie viele davon?" });
   await expect(sheet.getByText("6 im Haus")).toBeVisible();
   await sheet.getByRole("button", { name: "Eins mehr" }).click();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/3-how-many.png` });
-  await sheet.getByRole("button", { name: "Gegessen" }).click();
+  await sheet.getByRole("button", { name: "Aufessen", exact: true }).click();
   await expect(page.getByText("Eier ×2 gegessen")).toBeVisible();
   await expect(page.getByText("4 Stück")).toBeVisible();
 

@@ -102,6 +102,13 @@ def cents(amount: str) -> int:
     return int(amount.replace(",", "").replace(".", ""))
 
 
+def counted(price: str | None, count: str | None, amount: str | None) -> bool:
+    """Whether `count` times `price` makes `amount`, each as printed: `1,29`, `2`, `2,58`."""
+    if not price or not count or not amount:
+        return False
+    return int(count) * cents(price) == cents(amount)
+
+
 def stated_count(amount: str, price: str | None, count: str | None) -> int | None:
     """The count printed after the price of one, or else the amount over that price when the
     price divides it. None without a price, or when a misread price gives no count."""

@@ -37,9 +37,9 @@ export function BackHome({
           ? router.history.back()
           : void router.navigate({ to: fallback, params: { householdId } })
       }
-      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+      className="pressable nav-button"
     >
-      <Icon name="back" size={22} />
+      <Icon name="back" size={20} />
     </button>
   );
 }

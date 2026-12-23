@@ -9,6 +9,7 @@ import {
   type ExpiryBadge,
   expiryBadge,
   type IsoDate,
+  isExpired,
   type Language,
   type Level,
   lotName,
@@ -206,7 +207,7 @@ function badgeClass(badge: ExpiryBadge): string {
 export function Pill({ badge, children }: { badge: ExpiryBadge; children?: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${badgeClass(badge)}`}
+      className={`inline-flex items-center gap-1 rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${children ? "max-w-full [overflow-wrap:anywhere]" : "whitespace-nowrap"} ${badgeClass(badge)}`}
     >
       {badge.check && <Icon name="eye" size={12} />}
       {children ?? badge.label}
@@ -230,44 +231,44 @@ export function ExpiryStack({
   layout = "detail",
 }: {
   item: DatedItem;
-  layout?: "detail" | "card" | "inline";
+  layout?: "detail" | "row";
 }) {
-  const { t, i18n } = useTranslation();
-  const badge = useBadge()(item);
-  // Keep the abbreviation together with its duration. Past dates retain their full caption.
-  if (
-    layout !== "detail" &&
-    i18n.language === "de" &&
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const badge = expiryBadge(item, today, t, language);
+  const row = layout === "row";
+  // Keep the German abbreviation next to the duration. Past dates retain their full caption.
+  const short =
+    row &&
+    language === "de" &&
     item.dateKind === "best_before" &&
     item.expiresOn &&
     !item.estimated &&
-    !badge.check
-  ) {
-    return (
-      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-        <span
-          aria-hidden="true"
-          title={t("badge.bestBeforeLong")}
-          className="text-xs font-semibold text-ink-2"
-        >
-          {t("badge.bestBeforeShort")}
-        </span>
-        <span className="sr-only">{t("badge.bestBeforeLong")}</span>
-        <Pill badge={badge} />
-      </span>
-    );
-  }
+    !badge.check;
+  const caption =
+    row && item.dateKind === "use_by" && item.expiresOn && !isExpired(item, today)
+      ? t("badge.useBy")
+      : badge.caption;
+  const placement = row
+    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]"
+    : "flex-col items-end gap-[3px]";
   return (
     <span
-      className={
-        layout === "inline"
-          ? "flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5"
-          : "flex shrink-0 flex-col items-end gap-[3px]"
-      }
+      className={`flex shrink-0 ${placement} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
     >
-      {badge.caption && (
+      {caption && (
         <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
-          {badge.caption}
+          {short ? (
+            <>
+              <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
+                {t("badge.bestBeforeShort")}
+              </span>
+              <span className="sr-only">{t("badge.bestBeforeLong")}</span>
+            </>
+          ) : (
+            caption
+          )}
         </span>
       )}
       <Pill badge={badge} />
@@ -334,7 +335,7 @@ export function EmptyState({
           <FoodIcon name={icon === "book" ? "tomato" : "apple"} />
         </span>
       </div>
-      <h2 className="app-display text-2xl text-brand-ink sm:text-3xl">{title}</h2>
+      <h2 className="feature-title">{title}</h2>
       <p className="max-w-sm text-base font-semibold leading-relaxed text-ink-2">{body}</p>
       {children}
     </section>
@@ -344,9 +345,7 @@ export function EmptyState({
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
-      <h2 className="m-0 flex min-w-0 items-center gap-1.5 text-base font-extrabold text-ink sm:text-lg">
-        {children}
-      </h2>
+      <h2 className="section-title flex items-center gap-1.5">{children}</h2>
       {aside && <span className="normal-case tracking-normal">{aside}</span>}
     </div>
   );
@@ -375,7 +374,7 @@ export function Segmented<T extends string>({
   return (
     <fieldset
       aria-label={label}
-      className={`m-0 min-w-0 border-0 gap-1 rounded-[15px] bg-track p-1 ${layout}`}
+      className={`m-0 min-w-0 border-0 gap-1 rounded-2xl bg-track p-1 ${layout}`}
     >
       {options.map((option) => {
         const on = option.value === value;
@@ -421,13 +420,11 @@ export function SkeletonList({ count = 4 }: { count?: number }) {
 }
 
 export function PageTitle({ children }: { children: ReactNode }) {
-  return (
-    <h1 className="app-display min-w-0 text-[28px] text-brand-ink sm:text-[38px]">{children}</h1>
-  );
+  return <h1 className="page-title">{children}</h1>;
 }
 
 export function SectionLabel({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
-  const className = "mx-1 block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3";
+  const className = "section-label mx-1";
   return htmlFor ? (
     <label htmlFor={htmlFor} className={className}>
       {children}
@@ -436,8 +433,6 @@ export function SectionLabel({ children, htmlFor }: { children: ReactNode; htmlF
     <div className={className}>{children}</div>
   );
 }
-
-/** "~ 4 days, check it" with a line on what the date means and a badge. */
 
 export function Choice({
   on,
@@ -455,7 +450,7 @@ export function Choice({
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold ${large ? "min-h-11 px-[11px]" : "min-h-10 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
     >
       {children}
     </button>
@@ -479,16 +474,16 @@ export function PrimaryButton({
   children: ReactNode;
 }) {
   const dimensions = {
-    sm: "min-h-12 rounded-2xl px-4 text-[15px]",
-    md: "min-h-14 rounded-[18px] px-5 text-[17px]",
-    lg: "min-h-[58px] rounded-[18px] px-5 text-lg shadow-[0_6px_16px_rgba(31,77,54,.25)] disabled:shadow-none",
+    sm: "action-compact",
+    md: "",
+    lg: "shadow-md",
   };
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`pressable flex w-full items-center justify-center gap-2.5 bg-brand font-extrabold text-white disabled:opacity-50 ${dimensions[size]}`}
+      className={`pressable action-primary w-full ${dimensions[size]}`}
     >
       {icon && <Icon name={icon} size={size === "lg" ? 22 : 20} />}
       {children}
@@ -516,7 +511,7 @@ export function Checkbox({
       <span className="relative flex shrink-0">
         <span
           aria-hidden="true"
-          className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-[#8f978f]"}`}
+          className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
         >
           {checked && <Icon name="check" size={16} strokeWidth={3} />}
         </span>
@@ -558,7 +553,7 @@ export function SwitchRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73]">
+    <label className="flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus">
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold">{title}</span>
         <span className="block text-[13px] font-semibold text-ink-2">{line}</span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineWords, openingQuery } from "./lineSearch";
+import { lineWords, openingQuery, receiptMatches } from "./lineSearch";
 
 function food(id: string, de: string, en = de, aliases: string[] = []) {
   return { id, names: { de, en }, aliases };
@@ -49,5 +49,29 @@ describe("openingQuery", () => {
 
   it("starts empty for a line that is only an amount", () => {
     expect(openingQuery(foods, "250 G", "de")).toBe("");
+  });
+});
+
+describe("receiptMatches", () => {
+  const tomatoes = food("tomatoes", "Tomaten", "Tomatoes");
+  const paste = { ...food("paste", "Tomatenmark", "Tomato paste"), category: "canned" };
+  it("recognizes an abbreviated compound and keeps alternatives in either language", () => {
+    const passata = {
+      ...food("passata", "Passata", "Passata", ["Tomatenpassata"]),
+      category: "canned",
+    };
+    const herring = food("herring", "Hering in Tomatensauce");
+    const choices = [tomatoes, paste, herring, passata];
+    expect(openingQuery(choices, "TOM.MARK 200G", "de")).toBe("TOM.MARK");
+    for (const language of ["de", "en"] as const) {
+      expect(receiptMatches(choices, "TOM.MARK", language)).toEqual({
+        matches: [paste, passata, tomatoes],
+        likely: paste,
+      });
+    }
+  });
+  it("does not promote a guess when two names fit", () => {
+    const other = food("other", "Tomaten Paprika Mark");
+    expect(receiptMatches([paste, other], "TOM.MARK", "de").likely).toBeUndefined();
   });
 });

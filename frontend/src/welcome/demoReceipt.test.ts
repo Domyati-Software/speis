@@ -1,35 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { receipt, receiptReview } from "../add/receipt";
+import { foodChoice, fridge } from "../test/fixtures";
 import type { FoodChoice, Location } from "../ui/model";
 import { CATALOG, demoReceipt, nextLesson, taughtLines } from "./demoReceipt";
 
 function food(key: keyof typeof CATALOG): FoodChoice {
-  return {
-    id: CATALOG[key],
-    names: { de: key, en: key },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "dairy",
-    tile: "blue",
-    locationKind: "fridge",
-    defaultLocationId: null,
-    predictions: {},
-    kindDays: {},
-    openedDays: null,
-    dateKind: "best_before",
-    addCount: 0,
-    minQuantity: 0,
-    custom: false,
-    homemade: false,
-    aliases: [],
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-  };
+  return foodChoice(CATALOG[key], { names: { de: key, en: key } });
 }
 
 const catalog = (Object.keys(CATALOG) as (keyof typeof CATALOG)[]).map(food);
-const locations: Location[] = [{ id: "fridge", name: "Kühlschrank", kind: "fridge" }];
+const locations: Location[] = [fridge];
 const context = {
   locations,
   today: "2026-12-17",

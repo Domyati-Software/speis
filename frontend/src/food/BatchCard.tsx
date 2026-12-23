@@ -4,7 +4,14 @@ import { setLevelCommand, takeOutBottleCommands } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
-import { formatDayMonth, isLiquid, type Level, relativeDay, type StockItem } from "../ui/model";
+import {
+  formatDayMonth,
+  isDrink,
+  type Level,
+  relativeDay,
+  type StockItem,
+  usesBottleUnits,
+} from "../ui/model";
 import {
   batchQuantityLabel,
   consumeIcon,
@@ -14,8 +21,13 @@ import {
 } from "../ui/packQuantities";
 import { Avatar, ExpiryStack, LevelBars, useLanguage, useLotName, useToday } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
-import { canOpen, countLabel, type StockAction, useStockAction } from "../ui/StockCard";
-import { asksHowMany, type TakeOut } from "../ui/TakeOutSheet";
+import {
+  canOpen,
+  countLabel,
+  type StockAction,
+  type TakeOut,
+  useStockAction,
+} from "../ui/StockCard";
 
 import { useUndoable } from "../ui/toast";
 import { VariantSheet } from "../ui/VariantSheet";
@@ -41,10 +53,12 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   const stockAction = useStockAction(householdId);
   const undoable = useUndoable(householdId);
   const wholePack = tracksWholePacks(lot);
+  const bottled = usesBottleUnits(lot);
+  const drink = isDrink(lot);
   const unitTotal = individualUnits(lot);
 
   const act = (action: StockAction) => {
-    if (asksHowMany(lot, action)) {
+    if (lot.counted && lot.units > 1 && action !== "open") {
       if (inlineAction === action) {
         setInlineAction(null);
       } else {
@@ -66,7 +80,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
       if (commands.length === 1 && commands[0]) {
         undoable(
           commands[0],
-          t(isLiquid(lot) ? "detail.bottlesRemoved" : "detail.unitsRemoved", { count }),
+          t(bottled ? "detail.bottlesRemoved" : "detail.unitsRemoved", { count }),
         );
       } else send(...commands);
     } else stockAction(lot, action, count);
@@ -79,21 +93,21 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
     </span>
   );
 
-  const liquid = isLiquid(lot);
   const hasLevel = lot.openedOn !== null || (!lot.counted && !wholePack);
   const quantityText = batchQuantityLabel(lot, t, countLabel(t, lot));
 
   return (
-    <article className="flex flex-col gap-2.5 rounded-[18px] bg-card p-3.5">
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <h2 className="m-0 min-w-0 flex-1 text-[22px] font-extrabold leading-tight text-ink">
+    <article className="flex flex-col gap-3 rounded-3xl border border-line bg-card p-3.5 sm:p-5">
+      <div className="flex min-w-0 items-center justify-between gap-3 border-b border-divider pb-3">
+        <h2 className="m-0 min-w-0 flex-1 text-[19px] font-extrabold leading-tight text-ink">
           <button
             type="button"
             onClick={() => setNaming(true)}
             aria-label={t("variant.change")}
             className="pressable -my-2 min-h-11 max-w-full break-words rounded-lg text-left"
           >
-            {lot.variant || lotName(lot, null)}
+            {lot.variant || lotName(lot, null)}{" "}
+            <Icon name="pencil" className="inline text-brand-ink" size={13} />
           </button>
         </h2>
         <button
@@ -101,7 +115,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           onClick={() => setMoving(true)}
           disabled={!canMove}
           aria-label={t("detail.moveLabel", { place: lot.location.name })}
-          className="pressable -my-2 flex min-h-11 shrink-0 items-center gap-1 rounded-lg text-xs font-semibold text-ink-2"
+          className="pressable -my-2 flex min-h-11 max-w-[55%] items-center gap-1 rounded-lg text-xs font-bold text-ink-2 [overflow-wrap:anywhere]"
         >
           <Icon name="box" size={13} />
           {lot.location.name}
@@ -150,10 +164,10 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
 
       {hasLevel && (
         <fieldset
-          aria-label={t(liquid ? "detail.openBottle" : "detail.levelLabel")}
+          aria-label={t(bottled ? "detail.openBottle" : "detail.levelLabel")}
           className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
         >
-          {liquid && (
+          {bottled && (
             <span className="flex items-center px-1 text-xs font-semibold text-ink-2">
               {t("detail.openBottle")}
             </span>
@@ -176,7 +190,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
         </fieldset>
       )}
 
-      {!liquid && !lot.counted && lot.openedOn && (
+      {!bottled && !lot.counted && lot.openedOn && (
         <div className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
           <Icon name="opened" size={14} />
           {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
@@ -192,13 +206,13 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
               className="pressable flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 px-3 text-sm font-extrabold"
             >
               <Icon name={consumeIcon(lot)} size={18} />
-              {t(liquid ? "actions.drunk" : "actions.eaten")}
+              {t(drink ? "actions.drunk" : "actions.eaten")}
             </button>
             {wholePack && (
               <button
                 type="button"
-                aria-label={t(liquid ? "detail.removeBottles" : "detail.removeUnits")}
-                title={t(liquid ? "detail.removeBottles" : "detail.removeUnits")}
+                aria-label={t(bottled ? "detail.removeBottles" : "detail.removeUnits")}
+                title={t(bottled ? "detail.removeBottles" : "detail.removeUnits")}
                 aria-expanded={inlineAction !== null}
                 onClick={() => {
                   setTakeUnits(1);
@@ -207,7 +221,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
                 }}
                 className={`pressable flex min-h-11 w-11 shrink-0 items-center justify-center border-l border-brand-ink/15 ${inlineAction !== null ? "bg-brand-ink text-canvas" : ""}`}
               >
-                <Icon name={liquid ? "drink" : "utensils"} size={17} />
+                <Icon name={drink ? "drink" : "utensils"} size={17} />
               </button>
             )}
           </div>
@@ -237,7 +251,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-track p-2">
             {wholePack && (
               <span className="text-xs font-bold text-ink-2">
-                {t(liquid ? "detail.bottles" : "detail.units")}
+                {t(bottled ? "detail.bottles" : "detail.units")}
               </span>
             )}
             <Stepper
@@ -270,7 +284,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
               <button
                 type="button"
                 aria-label={t(
-                  shownInlineAction === "eaten" && isLiquid(lot)
+                  shownInlineAction === "eaten" && drink
                     ? "actions.drunk"
                     : `actions.${shownInlineAction}`,
                 )}

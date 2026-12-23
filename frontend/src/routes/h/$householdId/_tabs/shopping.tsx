@@ -177,7 +177,7 @@ function ShoppingList({ householdId }: { householdId: string }) {
                   {names.get(key) ?? t("shopping.other")} · {rows.length}
                 </span>
               </SectionTitle>
-              <div className="overflow-hidden rounded-2xl border border-line bg-card">
+              <div className="overflow-hidden surface-group">
                 {rows.map(row)}
               </div>
             </section>
@@ -191,26 +191,34 @@ function ShoppingList({ householdId }: { householdId: string }) {
               </SectionTitle>
               <div className="overflow-hidden rounded-2xl border border-line bg-basket">
                 {basket.map(row)}
-                <div className="flex flex-wrap items-center gap-2.5 border-bar-off/40 border-t py-2.5 pr-2.5 pl-3.5">
-                  <span className="min-w-28 flex-1 text-[13px] font-bold text-brand-ink">
-                    {t("shopping.unpackHint")}
-                  </span>
-                  <Link
-                    to="/h/$householdId/add"
-                    params={{ householdId }}
-                    search={{ basket: true }}
-                    className="pressable inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-brand px-4 text-[15px] font-extrabold text-white no-underline"
-                  >
-                    <Icon name="scan" size={18} />
-                    {t("shopping.unpackNow")}
-                  </Link>
-                </div>
+                <p className="border-bar-off/40 border-t px-3.5 py-3 text-[13px] font-bold text-brand-ink">
+                  {t("shopping.unpackHint")}
+                </p>
               </div>
             </section>
           )}
         </>
       )}
       <AssistantPromo householdId={householdId} placement="shopping" />
+      {basket.length > 0 && (
+        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-auto bg-canvas py-2 max-[320px]:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
+          <Link
+            to="/h/$householdId/add"
+            params={{ householdId }}
+            search={{ basket: true }}
+            className="pressable flex min-h-13 flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-2xl bg-brand px-3 py-2 text-white no-underline"
+          >
+            <span className="inline-flex items-center gap-2 text-sm font-bold tabular-nums">
+              <Icon name="basket" size={19} className="max-[360px]:hidden" />
+              {t("shopping.basketProgress", { count: basket.length, total: items.length })}
+            </span>
+            <span className="inline-flex items-center gap-1 text-[15px] font-extrabold">
+              {t("shopping.unpackNow")}
+              <Icon name="chevronRight" size={16} className="max-[360px]:hidden" />
+            </span>
+          </Link>
+        </div>
+      )}
       {asking && (
         <TripQuestion
           onYes={() => {
@@ -293,7 +301,7 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
             type="button"
             disabled={busy}
             onClick={() => act(trip.end)}
-            className="pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 text-[15px] font-extrabold text-white disabled:opacity-50"
+            className="pressable action-primary action-inline shrink-0"
           >
             <Icon name="check" size={18} />
             {t("shopping.trip.done")}
@@ -315,7 +323,7 @@ function TripQuestion({ onYes, onNo }: { onYes: () => void; onNo: () => void }) 
           <Icon name="basket" size={24} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 text-[21px] font-extrabold leading-tight">{t("shopping.trip.ask")}</h2>
+          <h2 className="sheet-title">{t("shopping.trip.ask")}</h2>
           <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{t("shopping.trip.askBody")}</p>
         </div>
       </div>
@@ -351,6 +359,7 @@ function Row({
   const { send } = useCommands(householdId);
   const food = useFoodMap(householdId)?.get(item.foodId ?? "");
   const claimer = claims && !item.checked ? item.claimedBy : null;
+  const needsVariant = !item.checked && food?.needsVariant && !item.variant;
   const quantityLabel = item.units > 1 ? `${item.name}×${item.units}` : item.name;
   const [editing, setEditing] = useState(false);
   const setUnits = (units: number) => send(shoppingQuantityCommand(item, units));
@@ -363,7 +372,7 @@ function Row({
       data-shopping={item.id}
       className={`border-divider border-t first:border-t-0 ${highlight ? "bg-brand-soft" : "motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out"}`}
     >
-      <div className="flex min-h-16 flex-wrap items-center gap-1 px-2 py-1">
+      <div className="grid min-h-16 scroll-mb-44 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 px-1 py-1 sm:px-2">
         <Checkbox
           checked={item.checked}
           onChange={toggleChecked}
@@ -372,31 +381,43 @@ function Row({
               ? t("shopping.autoEntry", { name: quantityLabel })
               : quantityLabel
           }
-          className="flex min-h-14 shrink-0 cursor-pointer w-11 items-center justify-center has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-[#4f9a73] has-[:focus-visible]:-outline-offset-2"
+          className="flex min-h-14 shrink-0 cursor-pointer w-11 items-center justify-center has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus has-[:focus-visible]:-outline-offset-2"
         />
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="pressable flex min-h-14 min-w-[min(9rem,65%)] flex-1 items-center gap-2 py-2 text-left focus-visible:-outline-offset-2"
+          className="pressable flex min-h-14 min-w-0 items-center gap-2 py-2 text-left focus-visible:-outline-offset-2"
         >
           {food && (
-            <Tile
-              short={food.short}
-              icon={food.icon}
-              variant={item.variant}
-              tile={food.tile}
-              size="sm"
-              homemade={food.homemade}
-              count={item.units}
-            />
+            <span className="max-[360px]:hidden">
+              <Tile
+                short={food.short}
+                icon={food.icon}
+                variant={item.variant}
+                tile={food.tile}
+                size="sm"
+                homemade={food.homemade}
+                count={item.units}
+              />
+            </span>
           )}
           <span className="min-w-0 flex-1">
             <span className="block break-words text-base font-bold leading-snug">
               <span className={item.checked ? "text-ink-2 line-through" : ""}>{item.name}</span>
-              {!food && item.units > 1 && (
-                <span className="ml-1 text-xs font-semibold text-ink-2">×{item.units}</span>
+              {item.units > 1 && (
+                <span
+                  className={`ml-1 text-xs font-semibold text-ink-2 ${food ? "min-[360px]:hidden" : ""}`}
+                >
+                  ×{item.units}
+                </span>
               )}
             </span>
+            {(needsVariant || item.addedBy) && (
+              <span className="mt-1 flex flex-wrap items-center gap-1">
+                {needsVariant && <VariantMissing />}
+                {item.addedBy && <Avatar member={item.addedBy} size={18} />}
+              </span>
+            )}
             {claimer && (
               <span
                 data-hue={claimer.hue}
@@ -409,26 +430,26 @@ function Row({
               </span>
             )}
           </span>
-          {!item.checked && food?.needsVariant && !item.variant && <VariantMissing />}
-          {item.addedBy && <Avatar member={item.addedBy} size={22} />}
         </button>
         {!item.checked && (
           <fieldset
             aria-label={t("shopping.quantity", { name: item.name })}
-            className="ml-auto flex shrink-0 items-center rounded-full border-0 bg-chip"
+            className="flex items-center border-0"
           >
             <button
               type="button"
               aria-label={t("add.fewer")}
               disabled={item.units <= 1}
               onClick={() => setUnits(item.units - 1)}
-              className="pressable flex size-11 items-center justify-center rounded-full text-ink-3 enabled:hover:bg-brand-soft disabled:opacity-40"
+              className="pressable flex size-11 items-center justify-center rounded-full text-brand-ink enabled:hover:bg-brand-soft disabled:opacity-40"
             >
-              <Icon name="minus" size={16} />
+              <span className="flex size-8 items-center justify-center rounded-full border border-bar-off">
+                <Icon name="minus" size={16} />
+              </span>
             </button>
             <output
+              className="w-7 text-center text-sm font-extrabold tabular-nums"
               aria-live="off"
-              className="min-w-6 tabular-nums px-0.5 text-center text-sm font-extrabold"
             >
               {item.units}
             </output>
@@ -437,9 +458,11 @@ function Row({
               aria-label={t("add.more")}
               disabled={item.units >= 999}
               onClick={() => setUnits(item.units + 1)}
-              className="pressable flex size-11 items-center justify-center rounded-full text-ink-3 enabled:hover:bg-brand-soft disabled:opacity-40"
+              className="pressable flex size-11 items-center justify-center rounded-full text-brand-ink enabled:hover:bg-brand-soft disabled:opacity-40"
             >
-              <Icon name="plus" size={16} />
+              <span className="flex size-8 items-center justify-center rounded-full border border-bar-off">
+                <Icon name="plus" size={16} />
+              </span>
             </button>
           </fieldset>
         )}
@@ -448,7 +471,7 @@ function Row({
             type="button"
             aria-label={t("shopping.claim.takeLabel", { name: item.name })}
             onClick={() => send(shoppingClaimCommand(item, true))}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-[13px] font-extrabold text-brand-ink"
+            className="pressable col-start-2 col-end-4 inline-flex min-h-11 justify-self-start shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-[13px] font-extrabold text-brand-ink"
           >
             {t("shopping.claim.take")}
           </button>
@@ -458,7 +481,7 @@ function Row({
             type="button"
             aria-label={t("shopping.claim.releaseLabel", { name: item.name })}
             onClick={() => send(shoppingClaimCommand(item, false))}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-extrabold text-ink-2"
+            className="pressable col-start-2 col-end-4 inline-flex min-h-11 justify-self-start shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-extrabold text-ink-2"
           >
             {t("shopping.claim.release")}
           </button>
@@ -515,19 +538,19 @@ function ShoppingItemSheet({
       >
         <div className="flex items-center gap-3 px-1 pt-1">
           {food && (
-            <Tile
-              short={food.short}
-              icon={food.icon}
-              variant={variant}
-              tile={food.tile}
-              size="md"
-              homemade={food.homemade}
-              count={item.units}
-            />
+            <span className="max-[360px]:hidden">
+              <Tile
+                short={food.short}
+                icon={food.icon}
+                variant={variant}
+                tile={food.tile}
+                size="md"
+                homemade={food.homemade}
+                count={item.units}
+              />
+            </span>
           )}
-          <h2 className="m-0 min-w-0 flex-1 truncate text-[21px] font-extrabold leading-tight">
-            {item.name}
-          </h2>
+          <h2 className="sheet-title flex-1 truncate">{item.name}</h2>
         </div>
         {food && (
           <VariantField

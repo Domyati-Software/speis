@@ -841,6 +841,33 @@
                 "deprecated": false
             }
         },
+        "/api/analytics/config": {
+            "get": {
+                "summary": "AnalyticsConfig",
+                "operationId": "ApiAnalyticsConfigAnalyticsConfig",
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "oneOf": [
+                                        {
+                                            "$ref": "#/components/schemas/AnalyticsEnabled"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/AnalyticsDisabled"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/locations": {
             "post": {
                 "summary": "AddLocation",
@@ -2212,6 +2239,9 @@
                                             "$ref": "#/components/schemas/DeleteRecipe"
                                         },
                                         {
+                                            "$ref": "#/components/schemas/TakeReceipt"
+                                        },
+                                        {
                                             "$ref": "#/components/schemas/Undo"
                                         }
                                     ]
@@ -3392,164 +3422,6 @@
                     }
                 },
                 "deprecated": false
-            },
-            "post": {
-                "summary": "Park",
-                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingPark",
-                "parameters": [
-                    {
-                        "name": "household_id",
-                        "in": "path",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        },
-                        "required": true,
-                        "deprecated": false
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/ParkReceipt"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "201": {
-                        "description": "Document created, URL follows",
-                        "headers": {},
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WaitingReceiptSummary"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request syntax or unsupported method",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "status_code": {
-                                            "type": "integer"
-                                        },
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "extra": {
-                                            "additionalProperties": {},
-                                            "type": [
-                                                "null",
-                                                "object",
-                                                "array"
-                                            ]
-                                        }
-                                    },
-                                    "type": "object",
-                                    "required": [
-                                        "detail",
-                                        "status_code"
-                                    ],
-                                    "description": "Validation Exception",
-                                    "examples": [
-                                        {
-                                            "status_code": 400,
-                                            "detail": "Bad Request",
-                                            "extra": {}
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                "deprecated": false
-            }
-        },
-        "/api/households/{household_id}/receipts/waiting/photo": {
-            "post": {
-                "summary": "ParkPhoto",
-                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingPhotoParkPhoto",
-                "parameters": [
-                    {
-                        "name": "household_id",
-                        "in": "path",
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        },
-                        "required": true,
-                        "deprecated": false
-                    }
-                ],
-                "requestBody": {
-                    "content": {
-                        "multipart/form-data": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PhotoUpload"
-                            }
-                        }
-                    },
-                    "required": true
-                },
-                "responses": {
-                    "201": {
-                        "description": "Document created, URL follows",
-                        "headers": {},
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WaitingReceiptSummary"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Bad request syntax or unsupported method",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "status_code": {
-                                            "type": "integer"
-                                        },
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "extra": {
-                                            "additionalProperties": {},
-                                            "type": [
-                                                "null",
-                                                "object",
-                                                "array"
-                                            ]
-                                        }
-                                    },
-                                    "type": "object",
-                                    "required": [
-                                        "detail",
-                                        "status_code"
-                                    ],
-                                    "description": "Validation Exception",
-                                    "examples": [
-                                        {
-                                            "status_code": 400,
-                                            "detail": "Bad Request",
-                                            "extra": {}
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                "deprecated": false
             }
         },
         "/api/households/{household_id}/receipts/photo": {
@@ -3566,6 +3438,18 @@
                         },
                         "required": true,
                         "deprecated": false
+                    },
+                    {
+                        "name": "save",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "required": false,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
                     }
                 ],
                 "requestBody": {
@@ -3646,6 +3530,18 @@
                         },
                         "required": true,
                         "deprecated": false
+                    },
+                    {
+                        "name": "save",
+                        "in": "query",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "required": false,
+                        "deprecated": false,
+                        "allowEmptyValue": false,
+                        "allowReserved": false
                     }
                 ],
                 "requestBody": {
@@ -4752,6 +4648,17 @@
         "schemas": {
             "Add": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -4945,6 +4852,39 @@
                     "type"
                 ],
                 "title": "AmountMissing"
+            },
+            "AnalyticsDisabled": {
+                "properties": {
+                    "enabled": {
+                        "type": "boolean",
+                        "const": false,
+                        "default": false
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "AnalyticsDisabled"
+            },
+            "AnalyticsEnabled": {
+                "properties": {
+                    "enabled": {
+                        "type": "boolean",
+                        "const": true
+                    },
+                    "api_key": {
+                        "type": "string"
+                    },
+                    "api_host": {
+                        "type": "string"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "api_host",
+                    "api_key",
+                    "enabled"
+                ],
+                "title": "AnalyticsEnabled"
             },
             "AvoidDuplicate": {
                 "properties": {
@@ -5226,6 +5166,7 @@
                             "cannot_undo",
                             "stock_changed",
                             "invalid_barcode",
+                            "receipt_gone",
                             null
                         ]
                     },
@@ -5281,6 +5222,17 @@
             },
             "CreateCategory": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -5310,6 +5262,17 @@
             },
             "CreateFood": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -5537,6 +5500,7 @@
                             "shopping_remove",
                             "save_recipe",
                             "delete_recipe",
+                            "take_receipt",
                             "undo"
                         ]
                     },
@@ -5679,6 +5643,9 @@
                             },
                             {
                                 "$ref": "#/components/schemas/DeleteRecipe"
+                            },
+                            {
+                                "$ref": "#/components/schemas/TakeReceipt"
                             },
                             {
                                 "$ref": "#/components/schemas/Undo"
@@ -6809,6 +6776,17 @@
             },
             "LinkBarcode": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -6868,6 +6846,17 @@
             },
             "LinkReceiptText": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -8036,96 +8025,6 @@
                 ],
                 "title": "Open"
             },
-            "ParkReceipt": {
-                "properties": {
-                    "store": {
-                        "type": "string",
-                        "maxLength": 20,
-                        "minLength": 1
-                    },
-                    "lines": {
-                        "items": {
-                            "$ref": "#/components/schemas/ParkReceiptLine"
-                        },
-                        "type": "array"
-                    },
-                    "missing": {
-                        "oneOf": [
-                            {
-                                "$ref": "#/components/schemas/ItemsMissing"
-                            },
-                            {
-                                "$ref": "#/components/schemas/AmountMissing"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "capture_id": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uuid"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "lines",
-                    "store"
-                ],
-                "title": "ParkReceipt"
-            },
-            "ParkReceiptLine": {
-                "properties": {
-                    "text": {
-                        "oneOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "maxLength": 80,
-                        "minLength": 1
-                    },
-                    "name": {
-                        "type": "string",
-                        "maxLength": 500,
-                        "minLength": 1
-                    },
-                    "units": {
-                        "type": "integer",
-                        "maximum": 999.0,
-                        "minimum": 1.0
-                    },
-                    "unit_price_cents": {
-                        "oneOf": [
-                            {
-                                "type": "integer"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ],
-                        "maximum": 100000,
-                        "minimum": 1
-                    }
-                },
-                "type": "object",
-                "required": [
-                    "name",
-                    "text",
-                    "units"
-                ],
-                "title": "ParkReceiptLine"
-            },
             "PhotoUpload": {
                 "properties": {
                     "file": {
@@ -8244,6 +8143,17 @@
                         "type": "string"
                     },
                     "capture_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "waiting_id": {
                         "oneOf": [
                             {
                                 "type": "string",
@@ -9444,6 +9354,17 @@
             },
             "ShoppingRemove": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -9728,6 +9649,34 @@
                     "type"
                 ],
                 "title": "Suggested"
+            },
+            "TakeReceipt": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "receipt_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "const": "take_receipt"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "id",
+                    "occurred_at",
+                    "receipt_id",
+                    "type"
+                ],
+                "title": "TakeReceipt"
             },
             "Tally": {
                 "properties": {

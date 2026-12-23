@@ -98,9 +98,9 @@ function FoodDetail() {
               ? router.history.back()
               : void router.navigate({ to: "/h/$householdId/inventory", params: { householdId } })
           }
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+          className="pressable nav-button"
         >
-          <Icon name="back" size={22} />
+          <Icon name="back" size={20} />
         </button>
       </div>
 
@@ -112,7 +112,7 @@ function FoodDetail() {
           <Link
             to="/h/$householdId/inventory"
             params={{ householdId }}
-            className="pressable inline-flex min-h-11 items-center rounded-xl bg-brand-soft px-4 text-sm font-extrabold text-brand-ink no-underline"
+            className="pressable action-secondary action-inline"
           >
             {t("detail.backToInventory")}
           </Link>
@@ -172,7 +172,7 @@ function FoodDetail() {
 
           <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col divide-y divide-divider surface-group">
             {food && (
               <ProductSettings
                 householdId={householdId}
@@ -330,7 +330,7 @@ function FoodHeader({
     );
   }
   return (
-    <header className="flex items-center gap-3.5">
+    <header className="flex items-center gap-3.5 rounded-3xl bg-panel px-4 py-5 sm:px-6">
       {food ? (
         <EditableFoodTile
           householdId={householdId}
@@ -355,17 +355,15 @@ function FoodHeader({
         />
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="app-display hyphens-auto text-[26px] text-brand-ink sm:text-[32px]">
-          {name(names)}
-        </h1>
-        <div className="text-sm font-semibold text-ink-2">{subtitle}</div>
+        <h1 className="detail-title hyphens-auto">{name(names)}</h1>
+        <div className="mt-1 text-sm font-bold text-ink-2 [overflow-wrap:anywhere]">{subtitle}</div>
       </div>
       {food?.custom && (
         <button
           type="button"
           onClick={() => setRenaming(true)}
           aria-label={t("detail.rename")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+          className="pressable nav-button"
         >
           <Icon name="pencil" size={20} />
         </button>
@@ -390,7 +388,7 @@ function OnTheList({
   if (!shopping) return null;
   const [listed, another] = shopping.filter((item) => item.foodId === foodId && !item.checked);
   const row =
-    "pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold";
+    "pressable flex min-h-14 items-center gap-3 rounded-2xl border border-green-line/40 bg-basket px-3.5 text-left text-base font-extrabold";
   if (listed) {
     return (
       <Link

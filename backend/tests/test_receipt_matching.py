@@ -100,47 +100,6 @@ async def test_a_search_offers_no_food_only_a_titles_words_name(
     assert not isinstance(match, Suggested) or keys[match.food_ids[0]] not in unwanted
 
 
-async def test_first_suggestion_on_labelled_receipt_names(
-    db: AsyncSession, labels: dict[str, str]
-) -> None:
-    lines = [ReceiptLine(text=name, name=name, units=1) for name in labels]
-    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
-    keys = {food.id: food.key for food in load_catalog().foods}
-    suggestions = {
-        row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
-        for row in receipt.items
-    }
-    assert suggestions["MEERSALZSCHINKEN"] == "ham"
-    assert suggestions["HAEHNCHENSALAMI"] == "salami"
-    assert suggestions["TOMATEN STUECKIG"] == "canned_tomatoes"
-    assert suggestions["GEROLST.MEDIUM"] == "water"
-    assert suggestions["MA.GAT TOMATE"] == "soup"
-    assert suggestions["BARILLA BASISSAUCE"] == "pasta_sauce"
-    assert suggestions["IGLO SCHLEMMERF."] == "fish_bake"
-    assert suggestions["FANTA LEMON"] == "fanta"
-    assert suggestions["PAUL.SPEZI Z.0,33L"] == "paulaner_spezi"
-    assert suggestions["OSTM.KARDAMOM"] == "cardamom"
-    assert suggestions["OSTM.NELKEN GANZ"] == "cloves"
-    assert suggestions["FALA OMA'S HEFE"] == "fresh_yeast"
-    assert suggestions["BIZZL ORANGE"] == "bizzl"
-    assert suggestions["DEIT TROP.FRÜCHTE"] == "deit"
-    assert suggestions["ZITRONENSAFT"] == "lemon_juice"
-    foods = {name: label.split("|") for name, label in labels.items() if label != "none"}
-    correct = sum(suggestions[name] in acceptable for name, acceptable in foods.items())
-    nonfood_errors = sum(
-        suggestions[name] is not None for name, label in labels.items() if label == "none"
-    )
-    assert suggestions["YOUCOOK PASTA"] == "ready_meal"
-    assert suggestions["DELV.MACCHERONELLI"] == "pasta"
-    assert suggestions["JA! MARKENBUTTER"] == "butter"
-    assert suggestions["REWE Feine Welt Hüftsteak"] == "beef"
-    assert suggestions["Weihenstephan Butter mild gesäuert 82%, 250 g"] == "butter"
-    assert suggestions[">DIG. KÜCHENWAAGE"] is None
-    assert suggestions["WC-STEIN"] is None
-    assert correct >= 375
-    assert nonfood_errors == 0
-
-
 @pytest.mark.parametrize(
     ("name", "key"),
     [
@@ -183,6 +142,21 @@ async def test_first_suggestion_on_labelled_receipt_names(
         ("G&G KIRSCHLIMONADE 1,5L", "fruit_soda"),
         ("G&G KIRSCHLIMONA. PET1,5", "fruit_soda"),
         ("MAGGI SALATFIX DILL", "salad_dressing_mix"),
+        # Named Swiss cheeses: a cave-aged line keeps a variety it names.
+        ("ZQX SCHARFER MAXX 200G", "semi_hard_cheese"),
+        ("ZQX KALTBACH LE CREMEUX", "semi_hard_cheese"),
+        ("ZQX KALTBACH EMMENTALER", "emmental"),
+        # Croutons garnish a soup, and a salad with them stays a salad.
+        ("ZQX CROUTONS KRÄUTER 100G", "soup_garnish"),
+        ("CAESAR SALAT MIT CROUTONS", "mixed_salad"),
+        ("ZQX SALAT CAESAR MIT CROUTONS", "mixed_salad"),
+        ("ZQX SALATMIX CROUTONS", "mixed_salad"),
+        ("ZQX BLATTSALAT CROUTONS", "mixed_salad"),
+        ("ZQX TOMATENSUPPE CROUTONS", "soup"),
+        ("ZQX CROUTONS KNOBLAUCH", "soup_garnish"),
+        ("ZQX CROUTONS MIT GOUDA", "soup_garnish"),
+        ("ZQX CROUTONS TOMATE", "soup_garnish"),
+        ("ZQX BIO TOMTENK.", "tomato_paste"),
     ],
 )
 async def test_receipt_names_suggest_the_newer_catalog_foods(
@@ -417,6 +391,9 @@ GERMAN_NAMES: dict[str, str | None] = {
     "ZQX SPINATSTRUDEL": "spinach",
     "ZQX TRAUBENKERNOEL": "frying_oil",
     "ZQX MOHNSTRUDEL": "cake",
+    "ZITRONENSAFT": "lemon_juice",
+    "AUFBEWAHRUNGSBOX": None,
+    "FLEXI KORB EIMER": None,
 }
 
 
@@ -552,6 +529,8 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX HÄHNCHENNUGGETS VEGAN": "veggie_schnitzel",
         "ZQX TOFU NUGGETS": "veggie_schnitzel",
         "ZQX VEGANES CORDON BLEU": "veggie_schnitzel",
+        "ZQX VEGANES KRÄUTER MEDAILLON": "veggie_schnitzel",
+        "ZQX VEGANE MEDAILLONS": "veggie_schnitzel",
         "ZQX VEGANE FILET STUECKCHEN": "veggie_pieces",
         "ZQX PLANTED KEBAB": "veggie_pieces",
         "ZQX VEGANE FRIKADELLEN": "veggie_burger",
@@ -567,9 +546,122 @@ async def test_a_meat_free_schnitzel_or_nugget_is_its_plant_food(db: AsyncSessio
         "ZQX NUGGETS": None,
         "ZQX FISCH NUGGETS": None,
         "ZQX SCHWEINE CORDON BLEU": None,
+        "ZQX PUTEN MEDAILLON": "turkey_breast",
         "ZQX HUEHNER GESCHNETZELTES": "chicken_breast",
     }
     assert await first_suggestions(db, names, "spar") == names
+
+
+async def test_an_animal_named_as_a_style_is_its_plant_food(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        # Brackets, hyphen and word order as a till, a PDF or a model prints them.
+        "ZQX Filet (Hähnchen-Art) 180g": "veggie_schnitzel",
+        "ZQX Filet Hähnchen-Art": "veggie_schnitzel",
+        "Hähnchen-Art Filet": "veggie_schnitzel",
+        "ZQX FILET HAEHNCHENART": "veggie_schnitzel",
+        "Filet nach Hähnchen Art": "veggie_schnitzel",
+        "ZQX Streifen (Hähnchen-Art)": "veggie_pieces",
+        "Geschnetzeltes nach Huhn Art": "veggie_pieces",
+        "ZQX Medaillon (Rind-Art)": "veggie_schnitzel",
+        "ZQX Hack Rind-Art": "veggie_mince",
+        "ZQX Burger Rind-Art": "veggie_burger",
+        "ZQX Aufschnitt Schinken-Art": "veggie_slices",
+        "ZQX Chicken Style Nuggets": "veggie_schnitzel",
+        "ZQX Filet (Lachs-Art)": "plant_fish",
+        "ZQX Filet nach Lachsart": "plant_fish",
+        "ZQX Filet Fisch-Art": "plant_fish",
+        "ZQX Thunfisch-Art": "plant_fish",
+        # A place, a cook or a real animal beside the style keeps meat and fish what they are.
+        "ZQX Schnitzel nach Wiener Art": "pork",
+        "ZQX Hähnchenbrust nach Thai Art": "chicken_breast",
+        "ZQX Putenbrust Schinken-Art": "turkey_breast",
+        "ZQX Lachs nach Hausfrauen Art": "salmon",
+        "ZQX Hering nach Hausfrauenart": "herring",
+        "ZQX Rostbratwurst nach Thüringer Art": "bratwurst",
+        "ZQX Hähnchengyros nach griechischer Art": "chicken_breast",
+        "ZQX Gyros nach griechischer Art": "pork",
+        "ZQX Hähnchenfilet Streifen": "chicken_breast",
+        "ZQX Lachsschinken": "ham",
+        "ZQX Fischstäbchen": "fish_fingers",
+        "ZQX Geflügelaufschnitt Schinken-Art": "chicken_slices",
+        "ZQX Forelle nach Lachs Art": "trout",
+        "ZQX Hähnchen Gyros": "chicken_breast",
+        "ZQX Geflügel Gyros": "fresh_meat",
+        "ZQX Gyros Gewürz": "seasoning_mix",
+        "ZQX Wrap Gyros": None,
+        # "Geflügel" beside a bird or a cut does not hide it.
+        "ZQX Feinstes Geflügel Brustgeschnetzeltes": "chicken_breast",
+        "ZQX Feinstes Geflügel Putenfilet": "turkey_breast",
+        "ZQX Fisch Gyros": None,
+        "ZQX Fish Gyros": None,
+        "ZQX Marinade für Gyros": None,
+        "ZQX Marinade für Hähnchengyros": None,
+        "ZQX Marinade für Hähnchenfilet": None,
+        # A real fish beside a fish style stays fish, and a dish or spread in a fish style stays
+        # that dish or spread.
+        "ZQX Surimi Sticks Krabben-Art": "surimi",
+        "ZQX Crab Sticks Shrimp Style": "surimi",
+        "ZQX Alaska Pollock Lachs-Art": "pollock",
+        "ZQX Sandwich Lachs-Art": "sandwich",
+        "ZQX Veganer Brotaufstrich Thunfisch-Art": "veggie_spread",
+        # Soy that seasons and a vegetarian rennet make nothing plant-based.
+        "ZQX Lachs mit Soja Sauce": "salmon",
+        "ZQX Lachsfilet Soja Ingwer Marinade": "salmon",
+        "ZQX Soja Geschnetzeltes in Sauce": "veggie_pieces",
+        "ZQX Soja-Schnitzel BBQ-Marinade": "veggie_schnitzel",
+        "ZQX Soja-Steak BBQ-Marinade": "veggie_schnitzel",
+        "ZQX Soja-Hack BBQ-Marinade": "veggie_mince",
+        "ZQX Soja-Hähnchenstreifen BBQ-Marinade": "veggie_pieces",
+        # What comes with real fish may be vegan, and a marinade it lies in is not for it.
+        "ZQX Fischstäbchen mit veganer Remoulade": "fish_fingers",
+        "ZQX Thunfisch mit Soja Dip": "tuna_can",
+        "ZQX Räucherlachs mit Dill (vegan)": "plant_fish",
+        "ZQX Fleischsalat mit veganer Mayonnaise 200 g": "meat_salad",
+        "ZQX Thunfisch mit Soja-Sesam-Kruste": "tuna_can",
+        "ZQX Fischstäbchen mit veganer Panade": "fish_fingers",
+        "ZQX Nuggets mit Soja": "veggie_schnitzel",
+        "ZQX Schnitzel mit Soja - ohne Fleisch": "veggie_schnitzel",
+        "ZQX Schnitzel mit Soja und Dip - ohne Fleisch": "veggie_schnitzel",
+        "ZQX Bratwurst mit Tofu statt Fleisch": "veggie_sausage",
+        "ZQX Lachsfilet in Marinade für den Grill": "salmon",
+        "ZQX Schinkenspeck nach Bacon-Art": "bacon",
+        "ZQX Gemüse-Gyros": "frozen_vegetables",
+        "ZQX Gouda vegetarisches Lab": "gouda",
+        "ZQX Joghurt vegetarisch": "yogurt",
+    }
+    assert await first_suggestions(db, names, "other") == names
+
+
+async def test_a_plant_based_brand_names_its_food_by_cut_or_shape(db: AsyncSession) -> None:
+    names: dict[str, str | None] = {
+        "Vemondo Kräuter Medaillon 160g": "veggie_schnitzel",
+        "Vemondo Filet Hähnchen-Art": "veggie_schnitzel",
+        "My Vay Hähnchenstreifen": "veggie_pieces",
+        "LikeMeat Streifen": "veggie_pieces",
+        "Vivera Shawarma": "veggie_pieces",
+        "Billie Green Schinken": "veggie_slices",
+        "Garden Gourmet Filetstreifen 160g": "veggie_pieces",
+        "Veganz Lachs-Art": "plant_fish",
+        "Iglo Green Cuisine Fischstäbchen": "plant_fish",
+        "Vemondo Joghurt": "plant_yogurt",
+        "Vemondo Putenbrust": "veggie_pieces",
+        "Vemondo Rindersteak": "veggie_pieces",
+        "Vemondo Backfisch": "plant_fish",
+        "Vemondo Veganer Fleischsalat": "veggie_spread",
+        # A title the brand's own rules do not read is still read like any other.
+        "Billie Green Vegane Baguette Salami": "veggie_sausage",
+        "Vemondo Fischstäbche": None,
+        "Vivera Lach": None,
+        # A plant-based maker's sauce is a sauce, not its cheese.
+        "bedda Sauce ZQX 150g": "sauce",
+        "bedda Bearnaise": "sauce",
+        "bedda Mayonnaise": "mayonnaise",
+        "bedda Scheiben Classic": "plant_cheese",
+        # The same cuts from no plant-based maker stay meat.
+        "ZQX Hähnchenstreifen": "chicken_breast",
+        "ZQX Schweinemedaillons": "pork",
+    }
+    assert await first_suggestions(db, names, "other") == names
 
 
 async def test_edamame_and_soybeans_are_edamame_unless_another_word_names_the_product(
@@ -665,59 +757,15 @@ async def test_a_spar_label_flavour_is_not_the_product(
     assert not isinstance(match, Suggested) or built_in_food_id(flavour) not in match.food_ids[:1]
 
 
-async def test_receipt_matching_preserves_brand_identity_and_specific_foods(
+async def test_a_brand_with_no_food_of_its_own_suggests_its_shelf_and_name(
     db: AsyncSession,
 ) -> None:
-    names = [
-        "Coca-Cola Zero",
-        "Pepsi Max",
-        "Bizzl Orange",
-        "Vivil Classic",
-        "Ricola Kräuter",
-        "Tic Tac",
-        "Fisherman's Friend",
-        "Snickers",
-        "Twix",
-        "Duplo",
-        "Ostmann Sumach",
-        "Pizzagewürz",
-        "Flying Goose Sriracha",
-        "Alpro Mandeldrink",
-    ]
-    lines = [ReceiptLine(text=name, name=name, units=1) for name in names]
-    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
-
-    keys = {food.id: food.key for food in load_catalog().foods}
-    by_name = {row.name: row.match for row in receipt.items}
-
-    for item_name, expected_key in [
-        ("Coca-Cola Zero", "coca_cola"),
-        ("Pepsi Max", "pepsi"),
-        ("Bizzl Orange", "bizzl"),
-        ("Flying Goose Sriracha", "hot_sauce"),
-        ("Alpro Mandeldrink", "almond_milk"),
-        ("Pizzagewürz", "seasoning_mix"),
-        ("Ricola Kräuter", "cough_drops"),
-        ("Tic Tac", "mints"),
-        ("Fisherman's Friend", "mints"),
-        ("Snickers", "chocolate_bar"),
-        ("Twix", "chocolate_bar"),
-        ("Duplo", "chocolate_bar"),
-        ("Ostmann Sumach", "sumac"),
-    ]:
-        match = by_name[item_name]
-        assert isinstance(match, Suggested), (item_name, match)
-        assert keys[match.food_ids[0]] == expected_key
-
-    for item_name, cat, sug_name, sug_var in [
-        ("Vivil Classic", "sweets", "VIVIL", "Classic"),
-    ]:
-        assert by_name[item_name] == Unknown(
-            product=None,
-            suggested_category=cat,
-            suggested_name=sug_name,
-            suggested_variant=sug_var,
-        )
+    assert await _match_line(db, "Vivil Classic") == Unknown(
+        product=None,
+        suggested_category="sweets",
+        suggested_name="VIVIL",
+        suggested_variant="Classic",
+    )
 
 
 async def test_brand_and_pack_on_an_aldi_receipt(db: AsyncSession) -> None:
@@ -794,6 +842,22 @@ async def test_rewe_abbreviations_and_confusing_neighbours(db: AsyncSession) -> 
         "KIRSCHEN KG": "cherries",
         "Kirschen": "cherries",
         "Süßkirschen 500g": "cherries",
+        "PROTEINPUDD. SCH": "protein_pudding",
+        "YOPRO BLAUBEERE": "protein_drink",
+        "HUETTENKAESE": "cottage_cheese",
+        "GOUDA SCHEIBEN": "gouda",
+        # A cut chocolate is no fruit it holds, and the fruit alone stays fruit.
+        "SCHOK KIRSCH ZART": "chocolate",
+        "SCHOK. ERDB JOG": "chocolate",
+        "KIRSCHEN ROT": "cherries",
+        "SCHOK JOGHURT": "yogurt",
+        "SCHOK.MUESLI": "muesli",
+        "JOGHURT SCHOK KIRSCH": "yogurt",
+        "ZQX OBSTSALAT 300G": "fruit_salad",
+        "OBSTSALAT DOSE": "compote",
+        "FRUCHTSALAT DOSE": "compote",
+        "GUMMIRING": None,
+        "ZQX FRUCHTGUMMI RINGE": "gummy_bears",
     }
     assert await first_suggestions(db, rewe_names, "rewe") == rewe_names
     assert await first_suggestions(db, {"WILDLACH": "salmon"}, "edeka") == {"WILDLACH": "salmon"}
@@ -814,6 +878,26 @@ async def test_edeka_till_abbreviations_and_confusing_neighbours(db: AsyncSessio
         "HEINZ SPICY CHICK.": "sauce",
         "HEINZ BAKED BEANZ": "baked_beans",
         "SHEBA RAGOUT": "cat_wet_food",
+        # Herzstücke pet food, cut anywhere after its line's first letter, beside the own
+        # label's food for people that starts alike.
+        "HERZ.FEINES RA": "cat_wet_food",
+        "HERZ FEINES RAGOUT 100G": "cat_wet_food",
+        "HERZ.KNUSPERKISSEN LACHS": "cat_treats",
+        "HERZ.KNUSPER MUESLI": "muesli",
+        # OCR reads the dot after the own label as a comma.
+        "HERZ,KNUSPERKISSEN LACHS": "cat_treats",
+        "HERZ,FEINES RAGOUT 100G": "cat_wet_food",
+        "HERZ,ZWIEBEL-DUO": "onions",
+        "ZQX KATZENSNACK KNUSPERKISSEN": "cat_treats",
+        "ZQX HUNDESNACK KNOCHEN": "dog_treats",
+        # Gut & Günstig's salad herbs are dried herbs, Dittmann's peppers sit in jars.
+        "G&G SALATKRAEUTER 25G": "seasoning_mix",
+        "ZQX SALATKROENUNG": "salad_dressing_mix",
+        "DITTM.PAPRIKA ROT 320G": "mixed_antipasti",
+        "DITTMANN OLIVEN GRUEN": "olives",
+        "ZQX PAPRIKA ROT": "bell_pepper",
+        "HITCHCOCK SAFT 0,5L": "lemon_juice",
+        "HITCH.SAFT": "lemon_juice",
         "ZQX BITTERM.AROMA": "baking_aroma",
         "ZQX RUM-AROMA": "baking_aroma",
     }

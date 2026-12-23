@@ -34,7 +34,7 @@ export function FirstRun({ householdId, as = "h1" }: { householdId: string; as?:
           to="/h/$householdId/add"
           params={{ householdId }}
           state={{ addMode: "search" }}
-          className="pressable col-span-full mt-1 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-brand px-4 font-extrabold text-white sm:col-span-1 sm:mt-2 sm:justify-self-start sm:px-6"
+          className="pressable action-primary action-compact col-span-full mt-1 sm:col-span-1 sm:mt-2 sm:justify-self-start sm:px-6"
         >
           <Icon name="plus" size={22} />
           {t("firstRun.addOne")}

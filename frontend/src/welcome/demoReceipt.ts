@@ -145,7 +145,7 @@ export function demoReceipt(foods: readonly FoodChoice[], language: Language): S
       match: { kind: "unknown" },
     });
   }
-  return { items, newFood, missing: null, store: "demo", captureId: null };
+  return { items, newFood, missing: null, store: "demo", captureId: null, waitingId: null };
 }
 
 /** A line the person changed in the demo: what it printed, and the food they chose or null for not food. */

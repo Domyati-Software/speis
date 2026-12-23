@@ -4,8 +4,13 @@ import type { Command } from "../data/speis";
 import type { ShoppingItem } from "../ui/model";
 import type { Draft, SessionEntry, UnpackContext } from "./unpack";
 
-export function stamp(context: UnpackContext) {
-  return { id: context.newId(), occurred_at: context.now() };
+/** `take` is the `take_receipt` the command depends on, for a line of a waiting receipt. */
+export function stamp(context: UnpackContext, take?: string) {
+  return {
+    id: context.newId(),
+    occurred_at: context.now(),
+    ...(take ? { receipt: take } : {}),
+  };
 }
 
 type Purchase = Pick<
@@ -21,12 +26,13 @@ type Purchase = Pick<
   | "barcode"
   | "receiptText"
   | "unitPriceCents"
+  | "take"
 >;
 
 export function addPack(context: UnpackContext, lot: Purchase, packs = 1): AddCommand {
   return {
     type: "add",
-    ...stamp(context),
+    ...stamp(context, lot.take),
     food_id: lot.food.id,
     location_id: lot.location.id,
     expires_on: lot.expiresOn,
@@ -53,14 +59,14 @@ function additions(context: UnpackContext, lot: Purchase): [AddCommand, ...AddCo
   return commands;
 }
 
-function remove(context: UnpackContext, item: ShoppingItem): Command {
-  return { type: "shopping_remove", ...stamp(context), ...targetOf(item) };
+function remove(context: UnpackContext, item: ShoppingItem, take?: string): Command {
+  return { type: "shopping_remove", ...stamp(context, take), ...targetOf(item) };
 }
 
 /** The server handles matching food entries. Remove typed or reassigned entries explicitly. */
 function removals(
   context: UnpackContext,
-  lot: Pick<Purchase, "food" | "variant">,
+  lot: Pick<Purchase, "food" | "variant" | "take">,
   items: readonly ShoppingItem[],
 ) {
   return items
@@ -68,7 +74,7 @@ function removals(
       (item) =>
         item.foodId !== lot.food.id || (item.variant !== null && item.variant !== lot.variant),
     )
-    .map((item) => remove(context, item));
+    .map((item) => remove(context, item, lot.take));
 }
 
 export function commitStaged(
@@ -100,11 +106,11 @@ function relinks(draft: Draft, variant: string | null): boolean {
 export function linkCommand(
   context: UnpackContext,
   barcode: string,
-  lot: Pick<SessionEntry, "food" | "variant" | "packSize">,
+  lot: Pick<SessionEntry, "food" | "variant" | "packSize" | "take">,
 ): Command {
   return {
     type: "link_barcode",
-    ...stamp(context),
+    ...stamp(context, lot.take),
     barcode,
     food_id: lot.food.id,
     variant: lot.variant,
@@ -137,6 +143,7 @@ export function commit(
   send.push(...removed);
   return {
     entry: {
+      ...(draft.take ? { take: draft.take } : {}),
       id: adds[0].id,
       commands: [...adds, ...removed].map((c) => c.id),
       ...(draft.unitPriceCents != null ? { unitPriceCents: draft.unitPriceCents } : {}),

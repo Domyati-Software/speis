@@ -1,0 +1,299 @@
+.assistant-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-top: 24px;
+}
+.assistant-services li {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 830;
+}
+[data-theme="dark"] .assistant-services img[src$="chatgpt.svg"] {
+  filter: invert(1);
+}
+.assistant-scene {
+  padding: clamp(26px, 3vw, 48px);
+  border-radius: 36px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(#416b4521 1.5px, transparent 1.5px) 0 0 / 18px 18px,
+    var(--assistant-backdrop);
+}
+.assistant-chat {
+  width: min(100%, 430px);
+  display: grid;
+  gap: 20px;
+  padding: 22px;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.assistant-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.assistant-user {
+  width: fit-content;
+  margin-left: auto;
+  padding: 11px 15px;
+  background: #14613b;
+  color: white;
+  border-radius: 16px 16px 4px 16px;
+}
+.assistant-reply {
+  margin-top: 16px;
+}
+.meal-match,
+.chat-transfer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.meal-match img {
+  width: 25%;
+  filter: drop-shadow(0 4px 4px #73361020);
+}
+.meal-match strong {
+  font: 670 22px / 1.12 var(--font-display);
+  letter-spacing: -0.035em;
+}
+.meal-match small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-weight: 820;
+  color: #156240;
+}
+.chat-action {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  padding: 18px 12px;
+  min-height: 186px;
+  background: #eef5e9;
+  border-radius: 18px;
+  text-align: center;
+  font-weight: 780;
+}
+.chat-transfer {
+  justify-content: center;
+}
+.chat-transfer > :where(:first-child, :last-child) {
+  width: min(32%, 84px);
+  height: auto;
+}
+.matched-food {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 14px 0 4px;
+}
+.matched-food > span {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  padding: 10px 3px;
+  border-radius: 12px;
+  color: #155639;
+  background: #eef5e9;
+  font-size: 12px;
+  font-weight: 820;
+  text-align: center;
+}
+.matched-food [data-missing="true"] {
+  background: #fff1d2;
+  color: #7e490b;
+}
+.matched-food svg {
+  width: min(90%, 44px);
+  height: 44px;
+}
+.assistant-chat fieldset {
+  display: flex;
+  gap: 6px;
+}
+.assistant-chat button {
+  flex: 1;
+  white-space: nowrap;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  cursor: pointer;
+  min-height: 54px;
+  border-radius: 14px;
+  border: 1px solid #d6ded4;
+  gap: 4px;
+  padding: 7px 4px;
+  font-size: 13px;
+  font-weight: 780;
+}
+.assistant-chat button:hover,
+.assistant-chat button[aria-pressed="true"] {
+  background: #e7f6e1;
+  border-color: #4a8f5f;
+  color: #176637;
+}
+
+.recipe-scene {
+  background: var(--lemon);
+}
+.recipe-scene img {
+  position: relative;
+  width: min(60%, 242px);
+  filter: drop-shadow(0 10px 7px #8b591734);
+  transform: rotate(-16deg);
+  margin-bottom: -74px;
+}
+.recipe-paper {
+  width: min(96%, 366px);
+  background: #fffef8;
+  box-shadow: 0 10px 24px #482d121f;
+  border-radius: 10px;
+  padding: 24px;
+  transform: rotate(-3deg);
+  font-size: 14px;
+}
+.recipe-paper .feature-label {
+  color: #916221;
+  margin-bottom: 8px;
+}
+.recipe-paper h4 {
+  font: 670 23px / 1.15 var(--font-display);
+  margin-bottom: 5px;
+}
+.recipe-paper ul {
+  border-top: 1px dashed #c5c6b5;
+  margin-block: 14px;
+  padding-top: 8px;
+}
+.recipe-paper li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  font-weight: 730;
+}
+.recipe-paper li > :first-child {
+  width: 32px;
+  height: 32px;
+}
+.recipe-paper li > :last-child {
+  color: #14613b;
+}
+.recipe-missing {
+  margin-top: 6px;
+  border-top: 1px dashed #c5c6b5;
+}
+.recipe-undo {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 740;
+  float: right;
+}
+.save-portion {
+  margin-top: 18px;
+}
+.leftover-result {
+  text-align: center;
+  color: #155438;
+}
+.leftover-result > :is(div, span) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  margin-block: 12px;
+}
+.leftover-result div > :where(:first-child, :last-child) {
+  width: 32%;
+  height: auto;
+}
+.leftover-result > span > :where(:first-child, :nth-child(2)) {
+  width: 30px;
+  height: 30px;
+}
+.leftover-result strong {
+  padding: 5px 12px;
+  border-radius: 30px;
+  background: #e7f6e1;
+}
+.recipe-paper small {
+  color: #784b05;
+  font-weight: 800;
+  margin-left: auto;
+  font-size: 13px;
+}
+.demo-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 8px;
+  text-align: center;
+  cursor: pointer;
+  border-radius: 14px;
+  background: #11633f;
+  color: white;
+  font-weight: 800;
+}
+.demo-add:hover {
+  background: #103c2a;
+}
+
+@media (min-width: 768px) and (max-width: 1000px) {
+  .assistant-scene {
+    padding-inline: 7%;
+  }
+}
+@media (max-width: 1000px) {
+  .assistant-services {
+    gap: 8px 12px;
+  }
+  .assistant-services li {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .recipe-paper,
+  .assistant-chat {
+    padding: 18px 16px;
+  }
+}
+@media (max-width: 767px) {
+  .recipe-scene,
+  .assistant-scene {
+    border-radius: 24px;
+    padding-inline: 6%;
+  }
+  .assistant-scene {
+    padding-block: 22px;
+  }
+  .recipe-scene img {
+    margin-bottom: -44px;
+  }
+  .assistant-chat fieldset {
+    gap: 4px;
+  }
+  .assistant-chat button {
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .matched-food {
+    gap: 3px;
+  }
+  .matched-food > span {
+    font-size: 11px;
+  }
+}

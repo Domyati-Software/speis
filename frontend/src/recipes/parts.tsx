@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useFoodMap, useRecipes, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { daysBetween, durationLabel, type StockItem } from "../ui/model";
-import { Pill, useBadge, useName, useToday } from "../ui/parts";
-import { type IngredientMatch, matchRecipe, type RecipeMatch } from "./model";
+import { Pill, Tile, useBadge, useName, useToday } from "../ui/parts";
+import { firstBatches, type IngredientMatch, matchRecipe, type RecipeMatch } from "./model";
 
 /** Every recipe matched against the current stock, in name order. */
 export function useRecipeMatches(householdId: string): RecipeMatch[] | undefined {
@@ -13,13 +13,11 @@ export function useRecipeMatches(householdId: string): RecipeMatch[] | undefined
   const stock = useStock(householdId).data;
   const foods = useFoodMap(householdId);
   const today = useToday();
-  return useMemo(
-    () =>
-      recipes && stock && foods
-        ? recipes.map((r) => matchRecipe(r, stock, foods, today))
-        : undefined,
-    [recipes, stock, foods, today],
-  );
+  return useMemo(() => {
+    if (!recipes || !stock || !foods) return undefined;
+    const batches = firstBatches(stock);
+    return recipes.map((recipe) => matchRecipe(recipe, batches, foods, today));
+  }, [recipes, stock, foods, today]);
 }
 
 /** "today", "tomorrow", "2 days", "check it": how soon a batch needs eating, in running text. */
@@ -75,7 +73,7 @@ export function HomeLine({ match }: { match: RecipeMatch }) {
       className={`inline-flex min-w-0 items-center gap-[5px] text-[13px] font-bold ${complete ? "text-brand-ink" : "text-amber-ink"}`}
     >
       <Icon name={complete ? "check" : "basket"} size={15} />
-      <span className="truncate">
+      <span className="[overflow-wrap:anywhere]">
         {complete
           ? t("recipes.allHome", { count: match.counted })
           : t("recipes.partHome", {
@@ -101,9 +99,9 @@ export function BackToRecipes({ householdId }: { householdId: string }) {
           ? router.history.back()
           : void router.navigate({ to: "/h/$householdId/recipes", params: { householdId } })
       }
-      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+      className="pressable nav-button"
     >
-      <Icon name="back" size={22} />
+      <Icon name="back" size={20} />
     </button>
   );
 }
@@ -118,13 +116,34 @@ export function RoundButton({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
-    >
+    <button type="button" aria-label={label} onClick={onClick} className="pressable nav-button">
       <Icon name={icon} size={20} />
     </button>
+  );
+}
+
+/** Use the same ingredients on the suggestion and the recipe it opens. */
+export function RecipeArt({ match }: { match: RecipeMatch }) {
+  const ingredients = [...match.soon, ...match.ingredients.filter((part) => !part.soon)]
+    .flatMap(({ food }) => food ?? [])
+    .slice(0, 3);
+  if (ingredients.length === 0) return null;
+  return (
+    <span aria-hidden="true" className="flex justify-center gap-1 py-3">
+      {ingredients.map((food) => (
+        <span
+          key={food.id}
+          className="rounded-[18px] shadow-sm first:-rotate-12 last:rotate-12 only:rotate-0 nth-2:-translate-y-2"
+        >
+          <Tile
+            short={food.short}
+            icon={food.icon}
+            tile={food.tile}
+            homemade={food.homemade}
+            size="hero"
+          />
+        </span>
+      ))}
+    </span>
   );
 }

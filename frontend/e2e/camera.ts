@@ -54,10 +54,10 @@ const HEIGHT = 240;
 const FPS = 10;
 
 /**
- * A Y4M video for Chromium's fake camera: the barcode in view for `showSeconds`, then an empty
- * white frame for `gapSeconds`. Chromium loops the file, so the same package comes back.
+ * A Y4M video for Chromium's fake camera that holds the barcode in view. A held code counts once
+ * per visit of the camera, however slow the machine is.
  */
-export function barcodeVideo(code: string, showSeconds = 1.5, gapSeconds = 3): string {
+function barcodeVideo(code: string): string {
   const modules = ean13Modules(code);
   const scale = 2;
   const barsWidth = modules.length * scale;
@@ -65,16 +65,12 @@ export function barcodeVideo(code: string, showSeconds = 1.5, gapSeconds = 3): s
   const top = 60;
   const bottom = 180;
   const luma = Buffer.alloc(WIDTH * HEIGHT, 235);
-  const blank = Buffer.alloc(WIDTH * HEIGHT, 235);
   for (let y = top; y < bottom; y++) {
     for (let x = 0; x < barsWidth; x++) {
       if (modules[Math.floor(x / scale)] === "1") luma[y * WIDTH + left + x] = 16;
     }
   }
-  return writeY4m(`speis-barcode-${code}.y4m`, WIDTH, HEIGHT, [
-    ...Array.from({ length: Math.round(showSeconds * FPS) }, () => luma),
-    ...Array.from({ length: Math.round(gapSeconds * FPS) }, () => blank),
-  ]);
+  return writeY4m(`speis-barcode-${code}.y4m`, WIDTH, HEIGHT, [luma, luma]);
 }
 
 /** A grey Y4M video of `frames`, each the luma of one frame, in the temp folder. */
@@ -104,7 +100,7 @@ export function fakeCamera(code: string) {
   return fakeCameraWith(barcodeVideo(code));
 }
 
-/** Stop the looping video before the same package comes back while we edit the list. */
+/** Turns the camera off to edit the list. */
 export async function stopBarcodeCamera(page: Page) {
   await page.getByRole("button", { name: "Barcode", exact: true, pressed: true }).click();
 }

@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Locator, test } from "@playwright/test";
 import type { ApiReceipt } from "../src/data/speis";
-import { openCornerCheck, readWithCorners } from "./support";
+import { openCornerCheck, readWithCorners, settledShot } from "./support";
 
 /**
  * Real receipt photos, each picked from the gallery, read with the corners the scanner finds,
@@ -241,7 +241,7 @@ const PHOTOS: Photo[] = [
   },
 ];
 
-const SHOTS = fileURLToPath(new URL("../test-results/receipt-photos/", import.meta.url));
+const READS = fileURLToPath(new URL("../test-results/receipt-photos/", import.meta.url));
 
 /** A printed line as compared: the till's monospace leaves it unclear whether a word after a
  * period has a space before it, `KR.BUTTER` or `KR. BUTTER`. */
@@ -270,9 +270,9 @@ for (const { file, wrong, ...expected } of PHOTOS) {
   test(`the receipt photo ${name} reads as printed`, async ({ page }) => {
     test.fail(wrong !== undefined, wrong);
     test.setTimeout(90_000);
-    mkdirSync(SHOTS, { recursive: true });
+    mkdirSync(READS, { recursive: true });
     const photo = readFileSync(new URL(`receipt-photos/${file}`, import.meta.url));
-    const scanner = await openCornerCheck(page, photo, `${SHOTS}${name}-corners.png`);
+    const scanner = await openCornerCheck(page, photo, `receipt-photos/${name}-corners`);
     const quad = await corners(scanner);
     const answer = await readWithCorners(page, scanner);
     const read = answer.ok() ? ((await answer.json()) as ApiReceipt) : null;
@@ -285,10 +285,9 @@ for (const { file, wrong, ...expected } of PHOTOS) {
     } else {
       await expect(page.getByRole("alert").or(page.getByRole("status")).first()).toBeVisible();
     }
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${SHOTS}${name}-result.png`, fullPage: true });
+    await settledShot(page, `receipt-photos/${name}-result`, { fullPage: true });
     writeFileSync(
-      `${SHOTS}${name}.json`,
+      `${READS}${name}.json`,
       JSON.stringify(
         { quad, status: answer.status(), read: read ?? (await answer.text()) },
         null,

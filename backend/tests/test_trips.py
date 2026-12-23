@@ -18,11 +18,6 @@ from tests.stock_helpers import MILK, Home, command, join, signed_up
 
 
 @pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
-
-
-@pytest.fixture
 async def ben(anna: Home, make_user: MakeUser) -> Home:
     return await join(anna, await make_user("Ben", locale="en"))
 

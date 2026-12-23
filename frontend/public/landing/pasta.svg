@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+  <title>Tomato and spinach pasta</title>
+  <defs>
+    <g id="penne" stroke-linecap="round">
+      <path d="M-34 10l9-21h56L23 10Z" fill="#ffbe47" stroke="#d67120" stroke-width="2"/>
+      <path d="M-22-6H23M-24-1H18" stroke="#ffe68f" stroke-width="3"/>
+      <ellipse cx="27" rx="4" ry="11" fill="#b94b16" transform="rotate(22 27 0)"/>
+    </g>
+    <g id="tomato">
+      <circle r="18" fill="#b72a14"/><circle cy="-3" r="17" fill="#ef4725"/>
+      <path d="M-11-7Q-8-13-3-13" fill="none" stroke="#ffa366" stroke-linecap="round" stroke-width="4"/>
+    </g>
+    <g id="spinach"><path d="M0 0Q-24-29 0-51Q31-39 17-11Q11 3 0 0Z" fill="#367836"/>
+      <path d="M-2 4Q6-11 3-37M4-21l8-8M3-15l-6-10" fill="none" stroke="#91b337" stroke-width="2.5"/>
+    </g>
+  </defs>
+  <circle cx="150" cy="152" r="145" fill="#e1cf9d"/>
+  <circle cx="150" cy="148" r="145" fill="#fffdf3"/>
+  <circle cx="150" cy="148" r="133" fill="none" stroke="#357073" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round"/>
+  <circle cx="150" cy="148" r="122" fill="#f3edda" stroke="#357073" stroke-width="2"/>
+  <path fill="#d95627" d="M54 102Q70 40 158 45T256 138Q264 210 187 244T66 212Q21 178 54 102Z"/>
+  <use href="#penne" transform="translate(90 104) rotate(-64)"/>
+  <use href="#penne" transform="translate(129 71) rotate(-25)"/>
+  <use href="#spinach" transform="translate(185 90) rotate(-12)"/>
+  <use href="#penne" transform="translate(217 119) rotate(65)"/>
+  <use href="#spinach" transform="translate(77 157) rotate(-19)"/>
+  <use href="#penne" transform="translate(96 162) rotate(30)"/>
+  <use href="#penne" transform="translate(107 186) rotate(-35)"/>
+  <use href="#penne" transform="translate(98 219) rotate(28)"/>
+  <use href="#penne" transform="translate(170 228) rotate(32)"/>
+  <use href="#penne" transform="translate(212 202) rotate(-42)"/>
+  <use href="#spinach" transform="translate(212 160) rotate(55)"/>
+  <use href="#tomato" x="85" y="86"/>
+  <use href="#tomato" x="222" y="174"/>
+  <use href="#tomato" x="143" y="235"/>
+  <use href="#tomato" x="64" y="178"/>
+  <use href="#penne" transform="translate(106 127) rotate(-28)"/>
+  <use href="#spinach" transform="translate(139 133) rotate(-22)"/>
+  <use href="#penne" transform="translate(177 93) rotate(28)"/>
+  <use href="#penne" transform="translate(150 134) rotate(48)"/>
+  <use href="#penne" transform="translate(195 139) rotate(-30)"/>
+  <use href="#penne" transform="translate(185 180) rotate(-63)"/>
+  <use href="#spinach" transform="translate(138 210) rotate(-52)"/>
+  <use href="#spinach" transform="translate(141 206) rotate(51)"/>
+  <use href="#tomato" x="160" y="180"/>
+  <use href="#tomato" x="212" y="95"/>
+  <use href="#tomato" x="116" y="148"/>
+  <use href="#spinach" transform="translate(172 133) rotate(-15)"/>
+  <use href="#spinach" transform="translate(172 134) rotate(61)"/>
+  <path d="M107 111l11-8m52 47 13 3m-55 27 8-7m-36 37 15-2m59-5 5 7m-13-141 21 9m-91 74 9 2m99-32 6-14" stroke="#fff4b7" stroke-width="5" stroke-linecap="round"/>
+</svg>
