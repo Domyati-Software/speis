@@ -313,6 +313,7 @@ test("client", async () => {
     const data: SyncData = {
       me: async () => null,
       foods: async () => ({ foods: [], categories: [], frequent: [] }),
+      recipes: async () => [],
       send: async (_home: string, commands: Command[]) => {
         if (delay) await new Promise((r) => setTimeout(r, delay));
         return commands.map(({ id }) => ({ id, status: "applied" as const, reason: null }));

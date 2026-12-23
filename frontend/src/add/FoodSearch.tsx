@@ -6,6 +6,8 @@ import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../u
 import { type CloseOverlay, useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
+import { receiptMatches } from "./lineSearch";
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -167,8 +169,8 @@ type SearchProps = {
   onCreate: (text: string) => void;
   /** What a new food is called before anything is typed, such as the scanned product's name. */
   newName?: string;
-  /** Offers a new food after the matches in place of before them. */
-  createLast?: boolean;
+  /** In receipt review, show identifying details and offer creation after the matches. */
+  receiptSearch?: boolean;
   onClose: () => void;
 };
 
@@ -190,7 +192,7 @@ export function FoodSearchPanel({
   onPick,
   onCreate,
   newName,
-  createLast = false,
+  receiptSearch = false,
   onClose,
 }: SearchProps) {
   const { t } = useTranslation();
@@ -214,7 +216,9 @@ export function FoodSearchPanel({
             if (guide?.retry) guide.clearRetry();
             setQuery(text);
           }}
-          onEnter={() => pickFirst(foods ?? [], query, language, onPick, onCreate, guide)}
+          onEnter={() =>
+            pickFirst(foods ?? [], query, language, onPick, onCreate, guide, receiptSearch)
+          }
           onEscape={onClose}
         />
         <button
@@ -262,7 +266,7 @@ export function FoodSearchPanel({
             onPick={onPick}
             onCreate={onCreate}
             guide={guide}
-            createLast={createLast}
+            receiptSearch={receiptSearch}
           />
         )}
       </div>
@@ -386,7 +390,7 @@ export function SearchField({
 }) {
   const { t } = useTranslation();
   return (
-    <label className="flex h-12 min-w-0 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-green-line focus-within:ring-2 focus-within:ring-green-line">
+    <label className="field shrink-0">
       <Icon name="search" />
       <span className="sr-only">{label}</span>
       <input
@@ -407,7 +411,6 @@ export function SearchField({
         placeholder={placeholder ?? t("add.searchPlaceholder")}
         enterKeyHint="go"
         autoComplete="off"
-        className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
       />
     </label>
   );
@@ -421,13 +424,28 @@ function pickFirst(
   onPick: (food: FoodChoice) => void,
   onCreate: (text: string) => void,
   guide?: FoodGuide,
+  receiptSearch = false,
 ) {
-  const matches = searchFoods(foods, query, language);
+  const matches = receiptSearch
+    ? receiptMatches(foods, query, language).matches
+    : searchFoods(foods, query, language);
   const first =
     (guide && matches.slice(0, 20).find((food) => guide.foodId === food.id)) ?? matches[0];
   if (first) onPick(first);
   else if (query.trim()) onCreate(query.trim());
 }
+
+// Only use a catalog key for these hints. A household can change a food's icon.
+const clues = {
+  tomato_paste: "add.receipt.clues.tomatoPaste",
+  passata: "add.receipt.clues.passata",
+  canned_tomatoes: "add.receipt.clues.cannedTomatoes",
+  tomatoes: "add.receipt.clues.tomatoes",
+  milk: "add.receipt.clues.milk",
+  uht_milk: "add.receipt.clues.uht",
+  cream: "add.receipt.clues.cream",
+  sour_cream: "add.receipt.clues.sourCream",
+} as const;
 
 /** The foods matching what was typed, and a new food when none is called exactly that. */
 function FoodMatches({
@@ -437,7 +455,7 @@ function FoodMatches({
   query,
   onPick,
   onCreate,
-  createLast = false,
+  receiptSearch = false,
 }: {
   householdId: string;
   foods: readonly FoodChoice[];
@@ -445,25 +463,35 @@ function FoodMatches({
   onPick: (food: FoodChoice) => void;
   onCreate: (text: string) => void;
   guide?: FoodGuide;
-  /** Offers the new food after the matches in place of before them. */
-  createLast?: boolean;
+  receiptSearch?: boolean;
 }) {
   const { t } = useTranslation();
   const name = useName();
   const categoryName = useCategoryName(householdId);
   const language = useLanguage();
   const text = query.trim();
-  const matches = useMemo(() => searchFoods(foods, query, language), [foods, query, language]);
+  const { matches, likely } = useMemo(
+    () =>
+      receiptSearch
+        ? receiptMatches(foods, query, language)
+        : { matches: searchFoods(foods, query, language), likely: undefined },
+    [foods, query, language, receiptSearch],
+  );
   const exact = matches.some(
     (food) => namedExactly(food.names, text) || namedCompactly(food.names, text),
   );
-  const create = !exact && (
+  const create = !exact && !likely && (
     <CreateRow label={t("add.createFood", { name: text })} onClick={() => onCreate(text)} />
   );
   return (
     <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0">
-      {!createLast && create}
-      {matches.slice(0, 20).map((food) => (
+      {!receiptSearch && create}
+      {receiptSearch && matches.length > 0 && (
+        <li className="bg-canvas px-1 pb-2 text-sm font-extrabold text-ink-2">
+          {t("add.receipt.matches")}
+        </li>
+      )}
+      {matches.slice(0, 20).map((food, index) => (
         <li key={food.id} className="border-divider border-t first:border-t-0">
           {guide && guide.foodId === food.id && <GuideTip label={guide.label} />}
           <button
@@ -476,19 +504,34 @@ function FoodMatches({
               short={food.short}
               icon={food.icon}
               tile={food.tile}
-              size="md"
+              size={receiptSearch ? "lg" : "md"}
               homemade={food.homemade}
             />
-            <span className="flex-1">
+            <span className="min-w-0 flex-1 py-2 [overflow-wrap:anywhere]">
               {name(food.names)}
               <span className="block text-xs font-semibold text-ink-2">
-                {categoryName(food.category)}
+                {receiptSearch
+                  ? food.key && Object.hasOwn(clues, food.key)
+                    ? t(clues[food.key as keyof typeof clues])
+                    : `${categoryName(food.category)} · ${t(`household.locations.kind.${food.locationKind}`)}`
+                  : categoryName(food.category)}
               </span>
             </span>
+            {receiptSearch &&
+              (index === 0 &&
+              (food === likely ||
+                namedExactly(food.names, text) ||
+                namedExactly(food.aliases, text)) ? (
+                <span className="rounded-full bg-brand-soft px-2 py-1 text-xs font-extrabold text-brand-ink">
+                  {t("add.receipt.likely")}
+                </span>
+              ) : (
+                <Icon name="chevronRight" size={18} className="shrink-0 text-ink-2" />
+              ))}
           </button>
         </li>
       ))}
-      {createLast && create}
+      {receiptSearch && create}
     </ul>
   );
 }

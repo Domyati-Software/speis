@@ -5,7 +5,9 @@ import type { FoodChoice, Location, StockItem } from "../ui/model";
 import {
   cookCommands,
   defaultChoice,
+  dinnerIdea,
   ingredientChoices,
+  kitchenIngredients,
   leftoverFood,
   matchRecipe,
   type Recipe,
@@ -123,6 +125,23 @@ describe("ingredientChoices", () => {
   });
 });
 
+it("offers distinct kitchen ingredients by expiry, leaving out used, pet and expired use-by foods", () => {
+  const catalog = new Map(foods);
+  catalog.set("pet", food("pet", "Katzenfutter", { category: "petfood" }));
+  const stock = [
+    lot("onions", null),
+    lot("eggs", "2026-12-08"),
+    lot("mince", "2026-12-03"),
+    lot("pet", today),
+    lot("eggs", today),
+    lot("tomatoes", today),
+    lot("cream", "2026-12-05"),
+  ];
+  expect(kitchenIngredients(stock, catalog, new Set(["tomatoes"]), today).map((f) => f.id)).toEqual(
+    ["eggs", "cream", "onions"],
+  );
+});
+
 describe("toRecipes", () => {
   it("applies the outbox's saves and deletes on top of the server, sorted by name", () => {
     const server = [
@@ -168,6 +187,22 @@ describe("matchRecipe", () => {
 });
 
 describe("suggestions", () => {
+  it("features food due today ahead of later matches and skips overdue use-by batches", () => {
+    const dish = (foodId: string, expiresOn: string) =>
+      matchRecipe(
+        { ...bolognese, ingredients: [{ foodId, amount: "", staple: false }] },
+        [lot(foodId, expiresOn)],
+        foods,
+        today,
+      );
+    const later = dish("cream", "2026-12-05");
+    const now = dish("mince", today);
+    const past = dish("mince", "2026-12-03");
+    expect(dinnerIdea([past, later, now], today)).toBe(now);
+    expect(dinnerIdea([past, later], today)).toBe(later);
+    expect(dinnerIdea([past], today)).toBeUndefined();
+  });
+
   it("puts the recipe that rescues the most food first and skips recipes with nothing urgent", () => {
     const pasta: Recipe = {
       ...bolognese,

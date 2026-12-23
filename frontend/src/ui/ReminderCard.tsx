@@ -134,7 +134,7 @@ function Offer({
           disabled={card.kind === "registering"}
           aria-busy={card.kind === "registering"}
           onClick={() => void turnOn()}
-          className="pressable flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-[15px] font-extrabold text-white disabled:opacity-60"
+          className="pressable action-primary action-compact w-full"
         >
           <Icon name="bell" size={18} />
           {card.kind === "registering" ? t("home.reminder.connecting") : t("home.reminder.turnOn")}

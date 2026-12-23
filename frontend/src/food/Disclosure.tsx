@@ -56,7 +56,9 @@ export function DisclosureCard({
           detached ? "rounded-2xl bg-card py-2.5" : ""
         }`}
       >
-        <Icon name={icon} className="text-ink-3" />
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-chip text-ink-3">
+          <Icon name={icon} size={19} />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block text-base font-extrabold text-ink">{title}</span>
           {subtitle && (

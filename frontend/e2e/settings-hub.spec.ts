@@ -62,6 +62,8 @@ test("the household screen sums up each section and opens it on its own page", a
   const title = page.getByRole("heading", { level: 1 });
   await expect(row("Mitglieder")).toContainText(`Anna ${suffix}, Ben ${suffix}, Cleo ${suffix}`);
   await expect(row("Orte")).toContainText("Keller");
+  await expect(row("Mitglieder").getByText("3", { exact: true })).toBeVisible();
+  await expect(row("Orte").getByText("4", { exact: true })).toBeVisible();
   await expect(row("Kassenbons per E-Mail")).toContainText("Noch nicht eingerichtet");
   await expect(row("iPhone-Kurzbefehl")).toContainText("iPhone · Apple Intelligence");
   await expect(row("Speis Intelligence")).toBeInViewport();

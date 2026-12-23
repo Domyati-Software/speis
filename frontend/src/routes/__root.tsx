@@ -96,7 +96,7 @@ function Document({ isPublic }: { isPublic: boolean }) {
         <HeadContent />
         {!isPublic && (
           <>
-            <meta name="theme-color" content={theme.dark ? "#151a17" : "#f5f2ea"} />
+            <meta name="theme-color" content={theme.dark ? "#151a17" : "#f8f8f3"} />
             <meta name="robots" content="noindex" />
           </>
         )}

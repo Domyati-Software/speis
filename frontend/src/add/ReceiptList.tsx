@@ -229,12 +229,12 @@ export function ReceiptList({
           onClick={onClose}
           disabled={parking}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink disabled:opacity-50"
+          className="pressable nav-button"
         >
           <Icon name="close" size={22} />
         </button>
         <div className="min-w-0">
-          <h1 className="m-0 text-xl font-extrabold leading-tight">{t("add.receipt.title")}</h1>
+          <h1 className="form-title">{t("add.receipt.title")}</h1>
           <p className="m-0 text-[13px] font-semibold text-ink-2">
             {t("add.receipt.lines", { count: rows.length })}
           </p>
@@ -379,6 +379,7 @@ export function ReceiptList({
               <FoodRow
                 key={index}
                 name={row.name}
+                canRematch={!finish && !guide}
                 line={line}
                 highlight={target?.index === index}
                 inactive={!!overview || (!!target && target.index !== index)}
@@ -567,7 +568,7 @@ export function ReceiptList({
                 ? (picked.line.suggestedName ?? undefined)
                 : undefined
             }
-            createLast
+            receiptSearch
             onPick={(food) => pick({ food })}
             onCreate={(text) => {
               if (lookup) {
@@ -695,6 +696,7 @@ function Group({
  */
 function FoodRow({
   name: printed,
+  canRematch,
   highlight,
   inactive,
   line,
@@ -704,6 +706,7 @@ function FoodRow({
 }: {
   name: string;
   line: FoodLine;
+  canRematch: boolean;
   highlight: boolean;
   inactive: boolean;
   onToggle: () => void;
@@ -773,12 +776,22 @@ function FoodRow({
                 : "shrink-0"
             }
           >
-            {!inactive && !highlight && (
+            {!inactive && !highlight && (suggested || !canRematch) && (
               <Icon name="chevronRight" size={18} className="mr-1 text-ink-3" />
             )}
           </span>
         </button>
       </div>
+      {!suggested && canRematch && (
+        <button
+          type="button"
+          className="pressable min-h-11 rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          onClick={onPickOther}
+          aria-label={t("add.receipt.changeFood", { name: full })}
+        >
+          {t("add.receipt.change")}
+        </button>
+      )}
       {suggested && (
         <button
           aria-describedby={highlight ? "receipt-tip" : undefined}

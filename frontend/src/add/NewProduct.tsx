@@ -277,7 +277,7 @@ export function NewProduct({
                 openCategories();
               }
             }}
-            className={`h-[52px] min-w-0 flex-1 rounded-[14px] border-[1.5px] bg-card px-3.5 text-[17px] font-bold text-ink outline-none transition-colors duration-150 focus:border-brand ${
+            className={`field-frame h-(--field-size) flex-1 px-3.5 text-base font-bold text-ink outline-none transition-colors duration-150 ${
               tooLong ? "border-danger-ink" : nameMissing ? "border-amber-line" : "border-line"
             }`}
           />

@@ -100,7 +100,11 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
     await page.screenshot({ path: `${SHOTS}/remembers-shelf-lives.png` });
   }
 
+  await page.setViewportSize({ width: 320, height: 640 });
+  const shelfLifeFilter = page.getByRole("button", { name: /^Haltbarkeiten/ });
+  await expect(shelfLifeFilter).toBeInViewport({ ratio: 1 });
   await page.getByRole("searchbox").fill("Vorrat");
+  await expect(shelfLifeFilter).toContainText("0");
   await expect(row).toBeHidden();
   await page.getByRole("searchbox").fill("kühl");
   await expect(row).toBeVisible();

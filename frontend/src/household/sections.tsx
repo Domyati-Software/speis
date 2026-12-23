@@ -19,14 +19,13 @@ import { ReceiptMail, useOfferedReceiptMail } from "./ReceiptMail";
 import { ReceiptShortcut } from "./ReceiptShortcut";
 import { Reminder } from "./Reminder";
 
-export const GROUPS = ["household", "device", "account"] as const;
-export type Group = (typeof GROUPS)[number];
+export type Group = "household" | "device" | "account";
 
 type Props = { household: Household };
 
 /** A settings section: its row on the hub and, for most, a page of its own under settings. */
 type Section = { id: string; group: Group; Row: ComponentType<Props> } & (
-  | { title: ParseKeys; Page: ComponentType<Props> }
+  | { title: ParseKeys; icon: IconName; Page: ComponentType<Props> }
   | { title?: never; Page?: never }
 );
 
@@ -35,6 +34,7 @@ export const SECTIONS = [
   { id: "intelligence", group: "household", Row: IntelligenceRow },
   {
     id: "members",
+    icon: "people",
     group: "household",
     title: "household.members",
     Row: MembersRow,
@@ -42,6 +42,7 @@ export const SECTIONS = [
   },
   {
     id: "locations",
+    icon: "box",
     group: "household",
     title: "household.locations.title",
     Row: LocationsRow,
@@ -49,6 +50,7 @@ export const SECTIONS = [
   },
   {
     id: "receipt-mail",
+    icon: "mail",
     group: "household",
     title: "household.receiptMail.title",
     Row: ReceiptMailRow,
@@ -56,6 +58,7 @@ export const SECTIONS = [
   },
   {
     id: "receipt-shortcut",
+    icon: "camera",
     group: "household",
     title: "household.receiptShortcut.title",
     Row: ReceiptShortcutRow,
@@ -63,6 +66,7 @@ export const SECTIONS = [
   },
   {
     id: "reminder",
+    icon: "bell",
     group: "device",
     title: "flows.reminder.title",
     Row: ReminderRow,
@@ -73,6 +77,7 @@ export const SECTIONS = [
   { id: "install", group: "device", Row: InstallRow },
   {
     id: "households",
+    icon: "home",
     group: "account",
     title: "household.yours",
     Row: HouseholdsRow,
@@ -80,6 +85,7 @@ export const SECTIONS = [
   },
   {
     id: "delete-account",
+    icon: "bin",
     group: "account",
     title: "household.deleteAccount.title",
     Row: DeleteAccountRow,
@@ -106,24 +112,31 @@ const ROW =
  * the page of its own elsewhere in the app. */
 function HubLink({
   householdId,
-  icon,
   summary,
+  count,
   ...target
-}: { householdId: string; icon: IconName; summary: ReactNode } & (
+}: { householdId: string; summary: ReactNode; count?: number } & (
   | { section: PageSectionId }
-  | { to: "/h/$householdId/intelligence"; title: ParseKeys }
+  | { to: "/h/$householdId/intelligence"; icon: IconName; title: ParseKeys }
 )) {
   const { t } = useTranslation();
   const body = (title: ParseKeys) => (
     <>
-      <SectionIcon name={icon} />
+      <SectionIcon name={"section" in target ? PAGES[target.section].icon : target.icon} />
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold [overflow-wrap:anywhere]">{t(title)}</span>
         {summary && (
-          <span className="block truncate text-[13px] font-semibold text-ink-2">{summary}</span>
+          <span className="block line-clamp-2 text-[13px] font-semibold text-ink-2 [overflow-wrap:anywhere]">
+            {summary}
+          </span>
         )}
       </span>
-      <Icon name="chevronRight" className="text-ink-2" />
+      {count !== undefined && (
+        <span className="rounded-full bg-chip px-2.5 py-1 text-[13px] font-extrabold text-ink-3 tabular-nums">
+          {count}
+        </span>
+      )}
+      <Icon name="chevronRight" size={18} className="text-ink-2" />
     </>
   );
   return "section" in target ? (
@@ -148,8 +161,8 @@ function MembersRow({ household }: Props) {
     <HubLink
       section="members"
       householdId={household.id}
-      icon="people"
       summary={names(household.members)}
+      count={household.members.length}
     />
   );
 }
@@ -159,8 +172,8 @@ function LocationsRow({ household }: Props) {
     <HubLink
       section="locations"
       householdId={household.id}
-      icon="box"
       summary={names(household.locations)}
+      count={household.locations.length}
     />
   );
 }
@@ -174,7 +187,6 @@ function ReceiptMailRow({ household }: Props) {
     <HubLink
       section="receipt-mail"
       householdId={household.id}
-      icon="mail"
       summary={
         requests.length > 0 ? (
           <span className="font-extrabold text-amber-ink">
@@ -194,7 +206,6 @@ function ReceiptShortcutRow({ household }: Props) {
     <HubLink
       section="receipt-shortcut"
       householdId={household.id}
-      icon="camera"
       summary={t("household.hub.shortcutSummary")}
     />
   );
@@ -228,7 +239,7 @@ function ReminderRow({ household }: Props) {
       : member.notifyCheck
         ? t(`household.hub.check${suffix}`, { time: me.digestTimes.join(", ") })
         : t("household.hub.remindersOff"));
-  return <HubLink section="reminder" householdId={household.id} icon="bell" summary={summary} />;
+  return <HubLink section="reminder" householdId={household.id} summary={summary} />;
 }
 
 function HouseholdsRow({ household }: Props) {
@@ -237,7 +248,6 @@ function HouseholdsRow({ household }: Props) {
     <HubLink
       section="households"
       householdId={household.id}
-      icon="home"
       summary={households && names(households)}
     />
   );
@@ -249,7 +259,6 @@ function DeleteAccountRow({ household }: Props) {
     <HubLink
       section="delete-account"
       householdId={household.id}
-      icon="bin"
       summary={t("household.deleteAccount.summary")}
     />
   );
@@ -314,9 +323,11 @@ function ThemeRow() {
   );
 }
 
-function SectionIcon({ name }: { name: IconName }) {
+export function SectionIcon({ name }: { name: IconName }) {
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink @max-[15rem]:hidden">
+    <span
+      className={`flex size-10 shrink-0 items-center justify-center rounded-xl @max-[15rem]:hidden ${name === "bin" ? "bg-danger/10 text-danger-ink" : name === "mail" || name === "camera" || name === "bell" ? "bg-amber-fill/25 text-amber-ink" : "bg-brand-soft text-brand-ink"}`}
+    >
       <Icon name={name} />
     </span>
   );

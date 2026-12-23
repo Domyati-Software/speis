@@ -8,6 +8,7 @@
     "check-build": "node --test scripts/check-build.ts",
     "preview": "vite preview",
     "check-i18n": "node scripts/check-i18n.ts",
+    "design-system": "node scripts/design-system/build.ts",
     "generate-icons": "pwa-assets-generator",
     "food-icons": "node scripts/food-icons.ts",
     "food-icons:studio": "vite --config scripts/icon-studio/vite.config.ts"

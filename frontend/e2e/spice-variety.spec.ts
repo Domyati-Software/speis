@@ -51,16 +51,25 @@ test("a specific spice teaches the barcode and spices filter by category", async
   await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Milch/ })).toBeVisible();
 
+  const search = page.getByRole("searchbox");
+  await search.fill("Zimt");
+  await expect(page.getByRole("link", { name: /^×2 Zimt/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeHidden();
+  await search.clear();
+
   // The category filter shows only the spices.
-  const categories = page.getByRole("group", { name: "Kategorie" });
-  await categories.getByRole("button", { name: "Gewürze · 2" }).click();
+  const categories = page.getByRole("combobox", { name: "Kategorie" });
+  await categories.selectOption({ label: "Gewürze · 2" });
   await expect(page.getByRole("link", { name: /^Milch/ })).toBeHidden();
   await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Alle · 2" })).toBeVisible();
   if (process.env.SPICE_INVENTORY_SCREENSHOT) {
     await page.screenshot({ path: process.env.SPICE_INVENTORY_SCREENSHOT, animations: "disabled" });
   }
-  await categories.getByRole("button", { name: "Gewürze · 2" }).click();
+  await page.getByRole("button", { name: /Kühlschrank · 0/ }).click();
+  await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeHidden();
+  await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
+  await expect(categories).toHaveValue("");
   await expect(page.getByRole("link", { name: /^Milch/ })).toBeVisible();
 
   // "Do I have …?" lists each spice by name under its category.

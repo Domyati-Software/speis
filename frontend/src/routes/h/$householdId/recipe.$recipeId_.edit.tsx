@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useTranslation } from "react-i18next";
 import { useRecipes } from "../../../data/queries";
+import { BackToRecipes } from "../../../recipes/parts";
 import { RecipeForm } from "../../../recipes/RecipeForm";
 import { SkeletonList } from "../../../ui/parts";
 
@@ -8,6 +10,7 @@ export const Route = createFileRoute("/h/$householdId/recipe/$recipeId_/edit")({
 });
 
 function EditRecipe() {
+  const { t } = useTranslation();
   const { householdId, recipeId } = Route.useParams();
   const recipes = useRecipes(householdId).data;
   if (!recipes) {
@@ -17,7 +20,17 @@ function EditRecipe() {
       </div>
     );
   }
-  const recipe = recipes.find((r) => r.id === recipeId) ?? null;
+  const recipe = recipes.find((r) => r.id === recipeId);
+  if (!recipe) {
+    return (
+      <div className="mx-auto max-w-xl px-4 pt-6">
+        <BackToRecipes householdId={householdId} />
+        <p role="status" className="mt-6 text-center font-semibold text-ink-2">
+          {t("recipes.detail.gone")}
+        </p>
+      </div>
+    );
+  }
   return (
     <RecipeForm key={recipeId} householdId={householdId} recipeId={recipeId} recipe={recipe} />
   );

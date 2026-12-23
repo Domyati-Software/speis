@@ -58,10 +58,9 @@ function Remembers() {
   const [open, setOpen] = useState<string | null>(null);
 
   const forFood = (items ?? []).filter((item) => !foodId || item.food?.id === foodId);
-  const count = (k: Kind) => forFood.filter((item) => k === "all" || item.kind === k).length;
-  const shown = forFood.filter(
-    (item) => (kind === "all" || item.kind === kind) && finds(item, query),
-  );
+  const matches = forFood.filter((item) => finds(item, query));
+  const count = (k: Kind) => matches.filter((item) => k === "all" || item.kind === k).length;
+  const shown = matches.filter((item) => kind === "all" || item.kind === kind);
   // The sheet shows the row as it is now, so a fix made elsewhere does not show stale.
   const current = items?.find((item) => item.key === open);
 
@@ -73,26 +72,25 @@ function Remembers() {
           fallback="/h/$householdId/intelligence"
           label={t("common.back")}
         />
-        <h1 className="m-0 flex-1 text-2xl font-extrabold leading-tight">{t("remembers.title")}</h1>
+        <h1 className="detail-title flex-1">{t("remembers.title")}</h1>
       </div>
       <p className="mx-1 my-0 text-[15px] font-semibold text-ink-2">{t("remembers.lead")}</p>
 
-      <label className="flex h-12 min-w-0 shrink-0 items-center gap-2.5 rounded-[14px] border border-line bg-card px-3.5 text-ink-2 focus-within:border-brand">
+      <label className="field shrink-0">
         <Icon name="search" />
         <span className="sr-only">{t("remembers.search")}</span>
         <input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={t("remembers.search")}
+          placeholder={t("remembers.searchHint")}
           autoComplete="off"
-          className="min-w-0 flex-1 bg-transparent text-base font-semibold text-ink outline-none placeholder:text-ink-2"
         />
       </label>
 
       <fieldset
         aria-label={t("remembers.filter")}
-        className="m-0 flex flex-wrap gap-1.5 border-0 p-0"
+        className="m-0 -mt-2 grid min-w-0 grid-cols-2 gap-2 border-0 p-0 sm:grid-cols-4 [&>button]:justify-between [&>button]:whitespace-normal [&>button]:px-3 [&>button]:text-left [&>button]:[overflow-wrap:anywhere]"
       >
         {(["all", "receipt_line", "barcode", "shelf_life"] as const).map((k) => (
           <Choice key={k} on={kind === k} onClick={() => setKind(k)}>
@@ -140,7 +138,7 @@ function Remembers() {
             section.rows.length > 0 && (
               <section key={section.key} aria-label={section.title} className="flex flex-col gap-2">
                 <SectionTitle aside={section.rows.length}>{section.title}</SectionTitle>
-                <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
+                <ul className="m-0 list-none overflow-hidden surface-group p-0">
                   {section.rows.map((item) =>
                     item.kind === "shelf_life" ? (
                       <ShelfLifeRow

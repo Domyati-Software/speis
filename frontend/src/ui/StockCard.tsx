@@ -214,6 +214,13 @@ export function SwipeCard({
   // For foods such as spices the variety already is the name.
   const variety =
     item.needsVariant || !item.variant ? null : displayVariant(item, item.variant, language);
+  const today = useToday();
+  const quick =
+    item.units === 1 &&
+    !tracksWholePacks(item) &&
+    item.expiresOn !== null &&
+    item.expiresOn >= today;
+  const consume = t(isLiquid(item) ? "actions.drunk" : "actions.eaten");
   const hold = useLongPress(onMove);
   const [dragX, setDragX] = useState<number | null>(null);
   const swipePeek = useSwipePeek(peek, open || dragX !== null);
@@ -254,7 +261,8 @@ export function SwipeCard({
   const down = (event: PointerEvent<HTMLElement>) => {
     if (gesture.current?.dragging) return;
     swipePeek.cancel();
-    hold.onPointerDown(event);
+    if (!(event.target instanceof Element && event.target.closest("button")))
+      hold.onPointerDown(event);
     if (event.button !== 0) return;
     const limit = CLOSE_WIDTH - event.currentTarget.clientWidth;
     gesture.current = {
@@ -296,7 +304,7 @@ export function SwipeCard({
   };
 
   return (
-    <div className="food-row relative overflow-hidden">
+    <div className="food-row relative overflow-hidden max-md:rounded-none max-md:border-0 max-md:border-divider max-md:not-first:border-t">
       <div
         onPointerDown={down}
         onPointerMove={move}
@@ -318,7 +326,7 @@ export function SwipeCard({
             event.preventDefault();
             onOpenChange(false);
           }}
-          className={`flex min-w-0 flex-1 items-center gap-x-2 rounded-2xl py-2.5 pl-3 text-ink no-underline focus-visible:-outline-offset-3 sm:gap-x-3 ${variety ? "flex-wrap gap-y-1.5" : ""}`}
+          className={`flex min-w-0 flex-1 items-center gap-x-2 rounded-2xl py-2.5 pl-3 text-ink no-underline focus-visible:-outline-offset-3 sm:gap-x-3 ${variety && !quick ? "flex-wrap gap-y-1.5" : ""}`}
         >
           <Tile
             short={item.short}
@@ -338,25 +346,42 @@ export function SwipeCard({
                 </span>
               )}
             </span>
-            {variety ? (
-              <span className="line-clamp-2 break-words text-sm font-semibold">{variety}</span>
-            ) : (
+            {variety && (
+              <span className="block break-words text-sm font-semibold [overflow-wrap:anywhere]">
+                {variety}
+              </span>
+            )}
+            {(!variety || quick) && (
               <span className="mt-1 block">
                 <StockMeta item={item} />
               </span>
             )}
+            {quick && <ExpiryStack item={item} layout="row" />}
           </span>
-          {variety ? (
-            <span className="flex basis-full items-center justify-between gap-2">
-              <span className="min-w-0 max-w-[55%]">
-                <StockMeta item={item} />
+          {!quick &&
+            (variety ? (
+              <span className="flex basis-full items-center justify-between gap-2">
+                <span className="min-w-0 max-w-[55%]">
+                  <StockMeta item={item} />
+                </span>
+                <ExpiryStack item={item} layout="inline" />
               </span>
-              <ExpiryStack item={item} layout="inline" />
-            </span>
-          ) : (
-            <ExpiryStack item={item} layout="card" />
-          )}
+            ) : (
+              <ExpiryStack item={item} layout="card" />
+            ))}
         </Link>
+        {quick && (
+          <button
+            type="button"
+            inert={open}
+            aria-hidden={open}
+            aria-label={`${consume} · ${name}`}
+            onClick={() => onAction("eaten")}
+            className="pressable ml-1 min-h-11 shrink-0 rounded-full bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink"
+          >
+            {consume}
+          </button>
+        )}
         <button
           type="button"
           aria-label={t("actions.more", { name })}

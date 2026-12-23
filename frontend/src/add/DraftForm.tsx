@@ -56,7 +56,7 @@ function EstimateCard({
   const days = draft.expiresOn ? Math.max(0, daysBetween(today, draft.expiresOn)) : null;
 
   return (
-    <div className="shrink-0 overflow-hidden rounded-2xl bg-card">
+    <div className="shrink-0 overflow-hidden surface-group">
       <div className="flex items-center gap-3 p-3.5">
         <span className="min-w-0 flex-1">
           <span className="block text-[22px] font-extrabold leading-tight">
@@ -225,7 +225,7 @@ export function VariantField({
           setTyping(true);
           onChange(event.target.value);
         }}
-        className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-brand"
+        className="h-11 w-full rounded-xl border-[1.5px] border-line bg-card px-3 text-base font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-3 focus:border-focus"
       />
     </div>
   );
@@ -268,7 +268,7 @@ export function DraftForm({
   return (
     <>
       <div className="-mx-4 flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-4 pb-1">
-        <div className="flex items-center gap-3.5">
+        <div className="flex items-center gap-2.5 rounded-3xl bg-panel p-3 max-[375px]:flex-wrap">
           <Tile
             short={draft.food.short}
             icon={draft.food.icon}
@@ -280,9 +280,7 @@ export function DraftForm({
             bump={bump}
           />
           <span className="min-w-0 flex-1">
-            <span className="block line-clamp-2 break-words hyphens-auto text-xl font-extrabold leading-tight">
-              {foodName}
-            </span>
+            <span className="form-title block hyphens-auto">{foodName}</span>
             <span className="block truncate text-[13px] font-semibold text-ink-2">
               {meta.join(" · ")}
             </span>
@@ -296,7 +294,7 @@ export function DraftForm({
           </span>
           <fieldset
             aria-label={t("add.units")}
-            className="m-0 flex min-w-0 items-center rounded-full border-0 bg-track p-0.5"
+            className="m-0 flex shrink-0 items-center rounded-full border-0 bg-card p-0.5 max-[375px]:ml-auto"
           >
             <button
               type="button"
@@ -328,7 +326,7 @@ export function DraftForm({
           onChange={(variant) => onEdit({ type: "set_variant", variant })}
         />
         {draft.packSize !== null && (
-          <div className="flex shrink-0 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-1.5">
+          <div className="flex shrink-0 items-center justify-between gap-3 surface-group px-3.5 py-1.5">
             <span className="text-base font-extrabold">{t("add.perPack")}</span>
             <Stepper
               value={draft.packSize}

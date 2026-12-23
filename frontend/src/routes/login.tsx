@@ -48,71 +48,74 @@ function Login() {
   const invited = next.startsWith("/invite/");
   return (
     <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-brand-soft via-canvas to-canvas px-4 py-4 text-center">
-      <div className="w-full max-w-[410px]">
-        <div
-          className="relative mx-auto -mb-5 w-[clamp(84px,calc(40dvh_-_176px),190px)] max-w-[70%]"
-          aria-hidden="true"
-        >
-          <div className="absolute inset-2 rounded-full bg-amber-fill/40" />
-          <svg
-            aria-hidden="true"
-            className="absolute -left-[20%] top-0 w-[140%] text-brand-ink"
-            viewBox="0 0 350 220"
-            fill="none"
-          >
-            <path
-              d="M37 67Q36 89 19 90Q36 92 37 113Q39 92 55 90Q39 89 37 67M288 145Q287 162 275 163Q287 164 288 181Q290 164 302 163Q290 162 288 145"
-              fill="currentColor"
-            />
-            <path
-              d="M294 65l15-19m-4 35 23-5M33 147l-15-6m17 23-16 5"
-              stroke="currentColor"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-          </svg>
-          <img
-            className="relative w-full"
-            src="/landing/market-bag-640.webp"
-            width="640"
-            height="640"
-            alt=""
-            fetchPriority="high"
-          />
-        </div>
-        <div className="flex flex-col gap-4 rounded-[32px] border border-line bg-card px-4 pt-8 pb-5 shadow-[0_12px_42px_rgba(30,65,41,.08)] sm:px-8">
-          <div>
-            <h1 className="app-display m-0 text-[46px] leading-none text-brand-ink">Speis</h1>
-            <p className="mx-auto mt-2 mb-0 max-w-[30ch] text-balance font-semibold text-ink-2">
-              {t("login.tagline")}
-            </p>
-          </div>
-          {invited && (
-            <p className="m-0 rounded-xl bg-brand-soft p-3 font-bold text-brand-ink">
-              {t("login.invited")}
-            </p>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="m-0 rounded-xl bg-danger/10 p-3 font-semibold text-danger-ink"
+      <div className="w-full max-w-[418px] lg:max-w-4xl">
+        <div className="grid items-center overflow-hidden rounded-[32px] border border-line bg-card shadow-[0_12px_42px_rgba(30,65,41,.08)] lg:grid-cols-2">
+          <div className="flex h-full flex-col items-center justify-center gap-2 bg-brand-soft px-4 pt-4 pb-5 lg:gap-6 lg:p-10">
+            <div
+              className="relative mx-auto w-[clamp(80px,calc(35dvh_-_151px),155px)] max-w-[70%] lg:w-full"
+              aria-hidden="true"
             >
-              {t("login.signInFailed")}
-            </p>
-          )}
-          <a
-            href={`/api/auth/google/start?${params}`}
-            className="pressable rounded-2xl bg-brand px-4 py-3.5 text-lg font-extrabold text-white"
-          >
-            {t("login.signIn")}
-          </a>
-          {!invited && (
-            <p className="m-0 text-balance text-sm font-semibold text-ink-2">
-              {t("login.benefit")}
-            </p>
-          )}
-          <IntelligencePreview />
-          {import.meta.env.DEV && <DevLogin next={next} locale={lang} />}
+              <div className="absolute inset-2 rounded-full bg-amber-fill/40" />
+              <svg
+                aria-hidden="true"
+                className="absolute -left-[20%] top-0 w-[140%] text-brand-ink"
+                viewBox="0 0 350 220"
+                fill="none"
+              >
+                <path
+                  d="M37 67Q36 89 19 90Q36 92 37 113Q39 92 55 90Q39 89 37 67M288 145Q287 162 275 163Q287 164 288 181Q290 164 302 163Q290 162 288 145"
+                  fill="currentColor"
+                />
+                <path
+                  d="M294 65l15-19m-4 35 23-5M33 147l-15-6m17 23-16 5"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <img
+                className="relative w-full"
+                src="/landing/market-bag-640.webp"
+                width="640"
+                height="640"
+                alt=""
+                fetchPriority="high"
+              />
+            </div>
+            <div>
+              <h1 className="app-display m-0 text-[40px] leading-none lg:text-[56px] text-brand-ink">
+                Speis
+              </h1>
+              <p className="mx-auto mt-2 mb-0 max-w-[30ch] text-balance font-semibold text-ink-2">
+                {t("login.tagline")}
+              </p>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 px-4 py-5 sm:px-7 lg:gap-5 lg:py-9">
+            {invited && (
+              <p className="m-0 rounded-xl bg-brand-soft p-3 font-bold text-brand-ink">
+                {t("login.invited")}
+              </p>
+            )}
+            {error && (
+              <p
+                role="alert"
+                className="m-0 rounded-xl bg-danger/10 p-3 font-semibold text-danger-ink"
+              >
+                {t("login.signInFailed")}
+              </p>
+            )}
+            <a href={`/api/auth/google/start?${params}`} className="pressable action-primary">
+              {t("login.signIn")}
+            </a>
+            {!invited && (
+              <p className="m-0 text-balance text-sm font-semibold text-ink-2">
+                {t("login.benefit")}
+              </p>
+            )}
+            <IntelligencePreview />
+            {import.meta.env.DEV && <DevLogin next={next} locale={lang} />}
+          </div>
         </div>
         <nav
           aria-label="Legal"
@@ -136,7 +139,7 @@ function IntelligencePreview() {
   const [corrected, setCorrected] = useState(false);
   const line = "BI0-ESL LEICHTM.";
   return (
-    <section className="rounded-2xl bg-brand-soft p-3 text-sm text-brand-ink">
+    <section className="rounded-2xl border border-line bg-canvas p-3 text-sm text-brand-ink">
       <div className="-mt-2 mb-1 flex items-center justify-between gap-1">
         <h2 className="m-0 text-left text-xs font-extrabold min-[360px]:text-sm">
           <span aria-hidden="true">✦ </span>

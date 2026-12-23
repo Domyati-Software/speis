@@ -783,3 +783,20 @@ test("an uploaded receipt can be parked from the header or leave sheet and revie
   await expect(page.getByText("2 Teile dazu")).toBeVisible();
   await expect(page.getByRole("link", { name: "Auspacken oder scannen" })).toBeVisible();
 });
+
+test("receipt matches keep the printed line and can be changed before saving", async ({ page }) => {
+  await openAdd(page);
+  await upload(page, "ebon.pdf", receiptPdf("TOM.MARK 200G       1,00 B"));
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await list.getByRole("button", { name: /^Geraten, anderes Lebensmittel/ }).click();
+  const picker = page.getByRole("dialog");
+  await expect(picker.getByRole("searchbox")).toHaveValue("TOM.MARK");
+  await expect(picker.getByText(/TOM.MARK 200G/)).toBeVisible();
+  await expect(picker.getByText("Fein passierte Tomaten")).toBeVisible();
+  await expect(picker.getByRole("button", { name: /Tomatenmark.*Tube.*Passend/ })).toBeVisible();
+  await picker.getByRole("searchbox").press("Enter");
+  await list.getByRole("button", { name: /^Lebensmittel für Tomatenmark/ }).click();
+  await picker.getByRole("searchbox").fill("Passata");
+  await picker.getByRole("button", { name: /Passata.*Passend/ }).click();
+  await expect(list.getByRole("checkbox", { name: /^Passata/ })).toBeChecked();
+});

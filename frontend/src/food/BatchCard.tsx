@@ -84,16 +84,17 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   const quantityText = batchQuantityLabel(lot, t, countLabel(t, lot));
 
   return (
-    <article className="flex flex-col gap-2.5 rounded-[18px] bg-card p-3.5">
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <h2 className="m-0 min-w-0 flex-1 text-[22px] font-extrabold leading-tight text-ink">
+    <article className="flex flex-col gap-3 rounded-3xl border border-line bg-card p-3.5 sm:p-5">
+      <div className="flex min-w-0 items-center justify-between gap-3 border-b border-divider pb-3">
+        <h2 className="m-0 min-w-0 flex-1 text-[19px] font-extrabold leading-tight text-ink">
           <button
             type="button"
             onClick={() => setNaming(true)}
             aria-label={t("variant.change")}
             className="pressable -my-2 min-h-11 max-w-full break-words rounded-lg text-left"
           >
-            {lot.variant || lotName(lot, null)}
+            {lot.variant || lotName(lot, null)}{" "}
+            <Icon name="pencil" className="inline text-brand-ink" size={13} />
           </button>
         </h2>
         <button
@@ -101,7 +102,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           onClick={() => setMoving(true)}
           disabled={!canMove}
           aria-label={t("detail.moveLabel", { place: lot.location.name })}
-          className="pressable -my-2 flex min-h-11 shrink-0 items-center gap-1 rounded-lg text-xs font-semibold text-ink-2"
+          className="pressable -my-2 flex min-h-11 max-w-[55%] items-center gap-1 rounded-lg text-xs font-bold text-ink-2 [overflow-wrap:anywhere]"
         >
           <Icon name="box" size={13} />
           {lot.location.name}

@@ -57,14 +57,14 @@ export function CheckShell({
             type="button"
             aria-label={t("check.close")}
             onClick={onClose}
-            className="pressable flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink-3 pointer-hover:border-green-line"
+            className="pressable nav-button"
           >
             <Icon name="close" size={22} />
           </button>
           <h1 className="app-display text-center text-[clamp(18px,5.25vw,20px)] text-brand-ink sm:text-[26px]">
             {title}
           </h1>
-          <span className="min-w-11 shrink-0 text-right text-[15px] font-extrabold text-brand-ink tabular-nums">
+          <span className="min-w-11 shrink-0 rounded-full bg-brand-soft px-2 py-1 text-center text-sm font-extrabold text-brand-ink tabular-nums">
             {progressLabel}
           </span>
         </div>
@@ -75,7 +75,14 @@ export function CheckShell({
             aria-valuemin={0}
             aria-valuemax={total}
             aria-valuenow={done}
-            className="h-1.5 overflow-hidden rounded-full bg-line"
+            className="h-2 overflow-hidden rounded-full bg-[var(--progress-track)]"
+            style={
+              total > 1 && total <= 12
+                ? {
+                    maskImage: `repeating-linear-gradient(to right, black 0 calc(${100 / total}% - 3px), transparent calc(${100 / total}% - 3px) ${100 / total}%)`,
+                  }
+                : undefined
+            }
           >
             <div
               className="check-progress h-full rounded-full bg-bar-on"
@@ -204,14 +211,14 @@ export function CheckDone({
 
   return (
     <>
-      <div className="flex flex-col items-center gap-2 py-3 text-center">
+      <div className="flex flex-col items-center gap-2 rounded-3xl bg-panel py-4 text-center">
         <span
           aria-hidden="true"
-          className="mb-1 flex size-16 items-center justify-center rounded-full bg-brand-soft text-brand-ink"
+          className="mb-1 flex size-16 items-center justify-center rounded-full bg-brand text-white"
         >
           <Icon name="check" size={36} strokeWidth={2.5} />
         </span>
-        <h2 className="app-display text-[28px] text-brand-ink">{t("check.doneTitle")}</h2>
+        <h2 className="detail-title">{t("check.doneTitle")}</h2>
         <p className="flex items-center gap-1.5 text-sm font-bold text-ink-2 tabular-nums">
           <Icon name="clock" size={16} />
           {took}
@@ -239,7 +246,7 @@ export function CheckDone({
           <h3 className="mx-1 text-base font-extrabold text-ink">
             {t("flows.check.goneTitle", { count: totals.gone.length })}
           </h3>
-          <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-xs">
+          <div className="overflow-hidden surface-group shadow-xs">
             {totals.gone.map((lot) => {
               const label = lotName(lot.item, lot.item.variant);
               return (
@@ -296,7 +303,7 @@ export function CheckDone({
           to="/h/$householdId"
           params={{ householdId }}
           replace
-          className="pressable flex min-h-14 items-center justify-center rounded-2xl bg-brand text-[17px] font-extrabold text-white no-underline"
+          className="pressable action-primary"
         >
           {t("flows.check.back")}
         </Link>
@@ -383,8 +390,8 @@ export function CheckCard({
       : badge.label;
   const why = whyLine(reason, name, today, t, language);
   return (
-    <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-[28px] [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-card px-4 py-4 text-center shadow-[0_2px_4px_rgb(30_55_38/0.04),0_8px_20px_rgb(30_55_38/0.05)]">
-      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-[13px] font-extrabold text-brand-ink tabular-nums [overflow-wrap:anywhere]">
+    <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-[28px] [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-panel px-4 py-4 text-center">
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-[13px] font-extrabold text-brand-ink tabular-nums [overflow-wrap:anywhere]">
         <Icon name="fridgeCheck" size={16} />
         {item.location.name} · {locationRemaining}
       </span>
@@ -398,7 +405,7 @@ export function CheckCard({
           homemade={item.homemade}
           count={showsTimes(item) ? item.units : undefined}
         />
-        <h2 className="app-display min-w-0 text-[clamp(26px,8vw,32px)] text-ink hyphens-auto [overflow-wrap:anywhere]">
+        <h2 className="app-display min-w-0 text-[clamp(26px,8vw,35px)] text-brand-ink hyphens-auto [overflow-wrap:anywhere]">
           {name}
         </h2>
         {why && (
@@ -421,7 +428,7 @@ export function CheckCard({
           </p>
         )}
       </div>
-      <div className="flex w-full flex-col items-center gap-2 border-divider border-t pt-3 tabular-nums [@media(max-height:47rem)]:gap-1 [@media(max-height:47rem)]:pt-1.5">
+      <div className="flex w-full flex-col items-center gap-1.5 rounded-2xl bg-card p-3 tabular-nums [@media(max-height:47rem)]:gap-1 [@media(max-height:47rem)]:py-1.5">
         <span className="inline-flex items-center gap-2 text-base font-extrabold text-ink">
           {item.counted ? (
             countLabel(t, item)
@@ -483,7 +490,7 @@ export function CountedLessSheet({
           homemade={item.homemade}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="app-display text-[22px] leading-tight text-ink">{title}</h2>
+          <h2 className="form-title leading-tight text-ink">{title}</h2>
           <p className="mt-0.5 text-sm font-bold text-ink-2 tabular-nums">
             {t("check.countedLess.hint", { perDay, expected: expectedLeft })}
           </p>
@@ -510,7 +517,7 @@ export function CountedLessSheet({
         <button
           type="button"
           onClick={() => onConfirm(remaining)}
-          className="pressable flex min-h-14 items-center justify-center rounded-2xl bg-brand text-[17px] font-extrabold text-white"
+          className="pressable action-primary"
         >
           {t("check.countedLess.confirm")}
         </button>
@@ -573,7 +580,7 @@ export function CheckActions({
       <div className="flex gap-2 text-[clamp(13px,3.6vw,15px)]">
         <AnswerButton
           icon={liquid ? "drink" : "utensils"}
-          className="border-green-line/35 bg-brand-soft text-brand-ink"
+          className="border-green-line/50 bg-card text-brand-ink"
           onClick={() => onAnswer("eaten")}
         >
           {t(liquid ? "actions.drunk" : "actions.eaten")}
@@ -587,7 +594,7 @@ export function CheckActions({
         </AnswerButton>
         <AnswerButton
           icon="bin"
-          className="border-act-thrown bg-act-thrown text-white max-[375px]:flex-[1.15]"
+          className="border-danger/25 bg-danger/10 text-danger-ink max-[375px]:flex-[1.15]"
           onClick={() => onAnswer("discarded")}
         >
           {t("actions.discarded")}

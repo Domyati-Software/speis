@@ -99,6 +99,26 @@ export function ingredientChoices(
   );
 }
 
+/** Offer the first batch of each food, in the same order as the recipe matcher. */
+export function kitchenIngredients(
+  stock: readonly StockItem[],
+  foods: ReadonlyMap<string, FoodChoice>,
+  used: ReadonlySet<string>,
+  today: IsoDate,
+): FoodChoice[] {
+  const seen = new Set(used);
+  const picks: FoodChoice[] = [];
+  for (const lot of [...stock].sort(byExpiry)) {
+    if (seen.has(lot.foodId)) continue;
+    seen.add(lot.foodId);
+    if (lot.dateKind === "use_by" && lot.expiresOn && lot.expiresOn < today) continue;
+    const food = foods.get(lot.foodId);
+    if (food && food.category !== "petfood") picks.push(food);
+    if (picks.length === 4) break;
+  }
+  return picks;
+}
+
 export function deleteRecipeCommand(id: string): Command {
   return { type: "delete_recipe", id: newId(), occurred_at: nowIso(), recipe_id: id };
 }
@@ -170,6 +190,19 @@ export function suggestions(matches: readonly RecipeMatch[]): RecipeMatch[] {
         a.missing.length - b.missing.length ||
         byName(a.recipe, b.recipe),
     );
+}
+
+/** Prefer a dish that uses food due today. Never feature overdue use-by food. */
+export function dinnerIdea(ranked: readonly RecipeMatch[], today: IsoDate) {
+  const eligible = ranked.filter(
+    (match) =>
+      !match.soon.some(
+        ({ lot }) => lot?.dateKind === "use_by" && lot.expiresOn && lot.expiresOn < today,
+      ),
+  );
+  return (
+    eligible.find((match) => match.soon.some(({ lot }) => lot?.expiresOn === today)) ?? eligible[0]
+  );
 }
 
 export type CookChoice = "used_up" | "some_left" | "not_used";

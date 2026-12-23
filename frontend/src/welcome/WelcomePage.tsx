@@ -23,14 +23,14 @@ export function Page({
   const settling = useContext(WelcomeSettlingContext);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-5 pt-[max(36px,env(safe-area-inset-top))] pb-[max(34px,env(safe-area-inset-bottom))] text-ink">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] [@media(max-height:700px)]:gap-2 text-ink">
       {(onBack || headerAction) && (
         <div className="-mt-2 flex items-center justify-end gap-2">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="pressable mr-auto min-h-11 rounded-full bg-track px-4 text-sm font-extrabold text-brand-ink"
+              className="pressable mr-auto min-h-11 rounded-full border border-line bg-card px-4 text-sm font-extrabold text-brand-ink"
             >
               {t("common.back")}
             </button>
@@ -47,13 +47,13 @@ export function Page({
           <div
             role="img"
             aria-label={t("flows.welcome.progress", { step: progress.step, of: progress.of })}
-            className="flex justify-center gap-1.5 pt-1"
+            className="mx-auto flex w-full max-w-48 justify-center gap-1.5 pt-2"
           >
             {Array.from({ length: progress.of }, (_, i) => (
               <span
                 // biome-ignore lint/suspicious/noArrayIndexKey: the dots are positions
                 key={i}
-                className={`h-2 rounded-full ${i + 1 === progress.step ? "w-[22px] rounded-[4px] bg-brand" : "w-2 bg-line"}`}
+                className={`h-1.5 flex-1 rounded-full ${i < progress.step ? "bg-brand" : "bg-line"}`}
               />
             ))}
           </div>
@@ -69,7 +69,7 @@ export function Heading({ title, body, icon }: { title: string; body: string; ic
     <div>
       <div className="flex items-center gap-3.5">
         {icon}
-        <h1 className="m-0 min-w-0 flex-1 whitespace-pre-line text-balance text-[26px] font-extrabold leading-[1.15]">
+        <h1 className="page-title flex-1 whitespace-pre-line [@media(max-height:700px)]:text-[24px] sm:text-[34px]">
           {title}
         </h1>
       </div>
