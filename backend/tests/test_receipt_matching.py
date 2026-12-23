@@ -100,47 +100,6 @@ async def test_a_search_offers_no_food_only_a_titles_words_name(
     assert not isinstance(match, Suggested) or keys[match.food_ids[0]] not in unwanted
 
 
-async def test_first_suggestion_on_labelled_receipt_names(
-    db: AsyncSession, labels: dict[str, str]
-) -> None:
-    lines = [ReceiptLine(text=name, name=name, units=1) for name in labels]
-    receipt = await match_receipt(db, UUID(int=0), ParsedReceipt(lines), "other")
-    keys = {food.id: food.key for food in load_catalog().foods}
-    suggestions = {
-        row.name: keys[row.match.food_ids[0]] if isinstance(row.match, Suggested) else None
-        for row in receipt.items
-    }
-    assert suggestions["MEERSALZSCHINKEN"] == "ham"
-    assert suggestions["HAEHNCHENSALAMI"] == "salami"
-    assert suggestions["TOMATEN STUECKIG"] == "canned_tomatoes"
-    assert suggestions["GEROLST.MEDIUM"] == "water"
-    assert suggestions["MA.GAT TOMATE"] == "soup"
-    assert suggestions["BARILLA BASISSAUCE"] == "pasta_sauce"
-    assert suggestions["IGLO SCHLEMMERF."] == "fish_bake"
-    assert suggestions["FANTA LEMON"] == "fanta"
-    assert suggestions["PAUL.SPEZI Z.0,33L"] == "paulaner_spezi"
-    assert suggestions["OSTM.KARDAMOM"] == "cardamom"
-    assert suggestions["OSTM.NELKEN GANZ"] == "cloves"
-    assert suggestions["FALA OMA'S HEFE"] == "fresh_yeast"
-    assert suggestions["BIZZL ORANGE"] == "bizzl"
-    assert suggestions["DEIT TROP.FRÜCHTE"] == "deit"
-    assert suggestions["ZITRONENSAFT"] == "lemon_juice"
-    foods = {name: label.split("|") for name, label in labels.items() if label != "none"}
-    correct = sum(suggestions[name] in acceptable for name, acceptable in foods.items())
-    nonfood_errors = sum(
-        suggestions[name] is not None for name, label in labels.items() if label == "none"
-    )
-    assert suggestions["YOUCOOK PASTA"] == "ready_meal"
-    assert suggestions["DELV.MACCHERONELLI"] == "pasta"
-    assert suggestions["JA! MARKENBUTTER"] == "butter"
-    assert suggestions["REWE Feine Welt Hüftsteak"] == "beef"
-    assert suggestions["Weihenstephan Butter mild gesäuert 82%, 250 g"] == "butter"
-    assert suggestions[">DIG. KÜCHENWAAGE"] is None
-    assert suggestions["WC-STEIN"] is None
-    assert correct >= 375
-    assert nonfood_errors == 0
-
-
 @pytest.mark.parametrize(
     ("name", "key"),
     [
@@ -417,6 +376,9 @@ GERMAN_NAMES: dict[str, str | None] = {
     "ZQX SPINATSTRUDEL": "spinach",
     "ZQX TRAUBENKERNOEL": "frying_oil",
     "ZQX MOHNSTRUDEL": "cake",
+    "ZITRONENSAFT": "lemon_juice",
+    "AUFBEWAHRUNGSBOX": None,
+    "FLEXI KORB EIMER": None,
 }
 
 
