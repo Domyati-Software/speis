@@ -35,7 +35,7 @@ from speis.mcp.context import (
     load_household_context,
     serialize_shopping_entries,
 )
-from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.receipts.lines import receipt_text as normalize_receipt_text
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add, LotKey, SetLevel
 from speis.stock.commands import (
@@ -335,7 +335,7 @@ async def _create_food(
         raise ToolInputError(f"Could not create food '{name}': {food_result.reason}")
 
     food = await db.get_one(Food, food_id)
-    return tool_result(
+    return ToolResult(
         {
             "status": "applied",
             "food_id": str(food.id),
@@ -394,7 +394,7 @@ async def _add_to_inventory(
     ctx = await load_household_context(db, household_id)
     location_list = list(ctx.locations.values())
     if not location_list:
-        return tool_result({"error": "no_locations"}, is_error=True)
+        return ToolResult({"error": "no_locations"}, is_error=True)
 
     category_defaults = await load_category_default_locations(db, household_id, location_list)
 
@@ -721,7 +721,7 @@ async def _add_to_inventory(
         db, household_id, shopping_before, shopping_after
     )
 
-    return tool_result(
+    return ToolResult(
         {
             "today": ctx.today.isoformat(),
             "added_count": added_count,

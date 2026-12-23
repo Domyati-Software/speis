@@ -26,7 +26,7 @@ from speis.mcp.context import (
     resolve_target_lot,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.notifications.digest import UNSURE_AFTER
 from speis.stock.apply import MAX_UNITS, Lot, SetLevel, UseUp
 from speis.stock.commands import Command, SetMinQuantity
@@ -190,7 +190,7 @@ async def _list_expiring_soon(
         lot_dict(lot, foods.get(lot.food_id), ctx.locations.get(lot.location_id), ctx.today)
         for lot in expiring
     ]
-    return tool_result(
+    return ToolResult(
         {
             "today": ctx.today.isoformat(),
             "days": data.days,
@@ -209,13 +209,13 @@ async def _list_stock(
         ctx.locations, location_id=data.location_id, location_name=data.location_name
     )
     if loc_err is not None:
-        return tool_result(loc_err, is_error=True)
+        return ToolResult(loc_err, is_error=True)
 
     resolved_category: str | None = None
     if data.category is not None:
         resolved_category, cat_err = await resolve_category(db, household_id, data.category)
         if cat_err is not None:
-            return tool_result(cat_err, is_error=True)
+            return ToolResult(cat_err, is_error=True)
 
     lots = [lot for lot in await load_lots(db, household_id) if lot.units > 0]
     foods = await foods_by_id(db, household_id, {lot.food_id for lot in lots})
@@ -244,7 +244,7 @@ async def _list_stock(
         }
         for lot in filtered
     ]
-    return tool_result(
+    return ToolResult(
         {
             "today": ctx.today.isoformat(),
             "category": resolved_category,
@@ -323,7 +323,7 @@ async def _search_stock(
                 ],
             }
         )
-    return tool_result(
+    return ToolResult(
         {
             "query": query,
             "today": ctx.today.isoformat(),
@@ -386,7 +386,7 @@ async def _consume_item(
         variant=data.variant,
     )
     if err is not None or target_food is None or lot is None:
-        return tool_result(err or {"error": "lot_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "lot_not_found"}, is_error=True)
 
     units_to_use = data.units if data.units is not None else (0 if data.level is not None else 1)
     now = datetime.now().astimezone()
@@ -401,7 +401,7 @@ async def _consume_item(
 
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
 
     shopping_after = await load_shopping(db, household_id)
     on_shopping = any(
@@ -409,7 +409,7 @@ async def _consume_item(
     )
     location = ctx.locations.get(lot.location_id)
     consumed = min(lot.units, units_to_use)
-    return tool_result(
+    return ToolResult(
         {
             "status": results[0].status,
             "event_id": str(commands[0].id),
@@ -533,7 +533,7 @@ async def _reduce_inventory(
     missing_from_inventory = [
         item for item in results_out if item.get("error") in ("not_in_stock", "lot_not_found")
     ]
-    return tool_result(
+    return ToolResult(
         {
             "updated_count": updated_count,
             "total_requested": len(data.items),
@@ -554,7 +554,7 @@ async def _set_min_quantity(
 
     target_food, err = await resolve_food_ref(db, household_id, data.food_id, query)
     if err is not None or target_food is None:
-        return tool_result(err or {"error": "food_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "food_not_found"}, is_error=True)
 
     habit_before = await db.get(FoodHabit, (household_id, target_food.id))
     previous_min = habit_before.min_quantity if habit_before is not None else 1
@@ -569,7 +569,7 @@ async def _set_min_quantity(
     )
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
 
     lots = await load_lots(db, household_id)
@@ -586,7 +586,7 @@ async def _set_min_quantity(
         ),
         None,
     )
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),
@@ -604,7 +604,7 @@ async def _set_min_quantity(
 
 LIST_EXPIRING_SOON_SPEC = ToolSpec(
     name="list_expiring_soon",
-    description=("List items in the household's stock that are overdue or expiring within N days."),
+    description="List items in the household's stock that are overdue or expiring within N days.",
     input_type=ListExpiringSoonInput,
     handler=_list_expiring_soon,
     read_only=True,

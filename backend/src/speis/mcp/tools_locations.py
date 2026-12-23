@@ -26,7 +26,7 @@ from speis.mcp.context import (
     resolve_location,
     resolve_target_lot,
 )
-from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.stock.apply import MAX_UNITS, Lot, LotKey, Move
 from speis.stock.commands import Command
 from speis.stock.service import run_commands
@@ -197,7 +197,7 @@ async def _list_locations(
         }
         for loc in ordered
     ]
-    return tool_result(
+    return ToolResult(
         {
             "count": len(locations),
             "locations": locations,
@@ -206,7 +206,7 @@ async def _list_locations(
 
 
 async def _create_location(
-    db: AsyncSession, household_id: UUID, user_id: UUID, data: CreateLocationInput
+    db: AsyncSession, household_id: UUID, _user_id: UUID, data: CreateLocationInput
 ) -> ToolResult:
     name = clean_opt_str(data.name)
     if not name:
@@ -216,7 +216,7 @@ async def _create_location(
     folded = fold_text(name)
     match = next((loc for loc in existing if fold_text(loc.name) == folded), None)
     if match is not None:
-        return tool_result(
+        return ToolResult(
             {
                 "status": "already_exists",
                 "created": False,
@@ -225,7 +225,7 @@ async def _create_location(
         )
 
     location = await create_household_location(db, household_id, name=name, kind=data.kind)
-    return tool_result(
+    return ToolResult(
         {
             "status": "created",
             "created": True,
@@ -235,7 +235,7 @@ async def _create_location(
 
 
 async def _update_location(
-    db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateLocationInput
+    db: AsyncSession, household_id: UUID, _user_id: UUID, data: UpdateLocationInput
 ) -> ToolResult:
     if data.location_id is None and clean_opt_str(data.location_name) is None:
         raise ToolInputError("Provide either 'location_id' or 'location_name'")
@@ -250,25 +250,25 @@ async def _update_location(
         ctx.locations, location_id=data.location_id, location_name=data.location_name
     )
     if err is not None or location is None:
-        return tool_result(err or {"error": "location_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "location_not_found"}, is_error=True)
 
     try:
         updated = await update_household_location(
             db, household_id, location.id, name=new_name, kind=data.kind
         )
     except LocationOperationError as op_err:
-        return tool_result({"error": op_err.code, "location_id": str(location.id)}, is_error=True)
-    return tool_result({"status": "updated", "location": _location_summary(updated)})
+        return ToolResult({"error": op_err.code, "location_id": str(location.id)}, is_error=True)
+    return ToolResult({"status": "updated", "location": _location_summary(updated)})
 
 
 async def _reorder_locations(
-    db: AsyncSession, household_id: UUID, user_id: UUID, data: ReorderLocationsInput
+    db: AsyncSession, household_id: UUID, _user_id: UUID, data: ReorderLocationsInput
 ) -> ToolResult:
     try:
         ordered = await reorder_household_locations(db, household_id, data.location_ids)
     except LocationOperationError as op_err:
         ctx = await load_household_context(db, household_id)
-        return tool_result(
+        return ToolResult(
             {
                 "error": op_err.code,
                 "message": "location_ids must contain every household location UUID exactly once.",
@@ -279,7 +279,7 @@ async def _reorder_locations(
             },
             is_error=True,
         )
-    return tool_result(
+    return ToolResult(
         {
             "status": "reordered",
             "count": len(ordered),
@@ -289,7 +289,7 @@ async def _reorder_locations(
 
 
 async def _delete_location(
-    db: AsyncSession, household_id: UUID, user_id: UUID, data: DeleteLocationInput
+    db: AsyncSession, household_id: UUID, _user_id: UUID, data: DeleteLocationInput
 ) -> ToolResult:
     if data.location_id is None and clean_opt_str(data.location_name) is None:
         raise ToolInputError("Provide either 'location_id' or 'location_name'")
@@ -299,7 +299,7 @@ async def _delete_location(
         ctx.locations, location_id=data.location_id, location_name=data.location_name
     )
     if err is not None or location is None:
-        return tool_result(err or {"error": "location_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "location_not_found"}, is_error=True)
 
     summary = _location_summary(location)
     try:
@@ -314,8 +314,8 @@ async def _delete_location(
         payload: dict[str, Any] = {"error": op_err.code, "location_id": str(location.id)}
         if op_err.code in messages:
             payload["message"] = messages[op_err.code]
-        return tool_result(payload, is_error=True)
-    return tool_result({"status": "deleted", "location": summary})
+        return ToolResult(payload, is_error=True)
+    return ToolResult({"status": "deleted", "location": summary})
 
 
 def _move_item_payload(
@@ -373,7 +373,7 @@ async def _move_inventory(
         ctx.locations, location_id=data.to_location_id, location_name=data.to_location_name
     )
     if default_err is not None:
-        return tool_result(default_err, is_error=True)
+        return ToolResult(default_err, is_error=True)
 
     lots = await load_lots(db, household_id)
     now = datetime.now().astimezone()
@@ -489,7 +489,7 @@ async def _move_inventory(
             already_in_location_count += 1
         results_out.append(payload)
 
-    return tool_result(
+    return ToolResult(
         {
             "moved_count": moved_count,
             "already_in_location_count": already_in_location_count,

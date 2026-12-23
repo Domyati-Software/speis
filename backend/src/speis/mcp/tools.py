@@ -7,7 +7,7 @@ import msgspec
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.mcp.households import McpPrincipal
-from speis.mcp.registry import ConnectionToolSpec, UnknownToolError, registry, tool_result
+from speis.mcp.registry import ConnectionToolSpec, ToolResult, UnknownToolError, registry
 from speis.mcp.tools_foods import (
     DELETE_FOOD_SPEC,
     FORGET_LINK_SPEC,
@@ -58,7 +58,7 @@ LIST_HOUSEHOLDS_SPEC = ConnectionToolSpec(
         "Pass an id or exact name as `household` to the other tools. If several are connected "
         "and it is unclear which one the user means, ask."
     ),
-    answer=lambda principal: tool_result(
+    answer=lambda principal: ToolResult(
         {
             "count": len(principal.households),
             "households": msgspec.to_builtins(principal.households),

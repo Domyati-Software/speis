@@ -45,10 +45,6 @@ class ToolResult(Struct, frozen=True):
 type ToolHandler[T: Struct] = Callable[[AsyncSession, UUID, UUID, T], Awaitable[ToolResult]]
 
 
-def tool_result(payload: dict[str, Any], *, is_error: bool = False) -> ToolResult:
-    return ToolResult(payload, is_error)
-
-
 def _refusal(err: HouseholdChoiceError | ToolInputError | msgspec.ValidationError) -> ToolResult:
     if isinstance(err, HouseholdChoiceError):
         return ToolResult(err.payload, is_error=True)

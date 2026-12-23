@@ -9,11 +9,13 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx import Response
+from litestar.exceptions import NotFoundException
 from litestar.testing import AsyncTestClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from speis.mcp.oauth import forget_old_oauth
+from speis.mcp.tokens import lock_chosen_households
 from speis.mcp.tools import TOOLS
 from tests.conftest import MakeUser
 from tests.mcp_helpers import OATS, call_tool, mcp_rpc, pkce_challenge
@@ -727,6 +729,19 @@ async def test_a_write_that_a_removal_overtakes_changes_nothing(
     locations = (await ben.get(f"/api/households/{bens.id}")).json()["locations"]
     assert "Attic" not in [location["name"] for location in locations]
     assert await bens.lots() == []
+
+
+async def test_choosing_a_household_of_others_does_not_wait_for_it(
+    make_user: MakeUser, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    mara, ben = await make_user("Mara"), await make_user("Ben")
+    city, bens = await Home.of(mara), await Home.of(ben)
+    mara_id = UUID((await mara.get("/api/me")).json()["id"])
+    async with sessions() as other, sessions() as db:
+        await other.execute(text(HOLD_HOUSEHOLD), {"household": UUID(bens.id)})
+        await db.execute(text("set local lock_timeout = '1s'"))
+        with pytest.raises(NotFoundException, match="household_not_found"):
+            await lock_chosen_households(db, [UUID(city.id), UUID(bens.id)], mara_id)
 
 
 async def test_a_removed_member_no_longer_takes_connections_off(

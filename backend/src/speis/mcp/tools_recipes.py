@@ -16,7 +16,7 @@ from speis.mcp.context import (
     resolve_food_ref,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.recipes.commands import Amount, DeleteRecipe, Ingredient, SaveRecipe, Servings, Steps
 from speis.recipes.routes import load_recipes
 from speis.stock.storage import load_lots
@@ -107,7 +107,7 @@ async def _list_recipes(
         }
         for recipe in recipes
     ]
-    return tool_result(
+    return ToolResult(
         {
             "count": len(items),
             "recipes": items,
@@ -120,7 +120,7 @@ async def _has_recipe(db: AsyncSession, household_id: UUID, recipe_id: UUID) -> 
 
 
 def _recipe_not_found(recipe_id: UUID) -> ToolResult:
-    return tool_result({"error": "recipe_not_found", "recipe_id": str(recipe_id)}, is_error=True)
+    return ToolResult({"error": "recipe_not_found", "recipe_id": str(recipe_id)}, is_error=True)
 
 
 async def _save_recipe(
@@ -152,9 +152,7 @@ async def _save_recipe(
             preloaded=known_foods,
         )
         if err is not None or food is None:
-            return tool_result(
-                {"index": idx, **(err or {"error": "food_not_found"})}, is_error=True
-            )
+            return ToolResult({"index": idx, **(err or {"error": "food_not_found"})}, is_error=True)
         if food.id in seen_foods:
             continue
         seen_foods.add(food.id)
@@ -173,9 +171,9 @@ async def _save_recipe(
     )
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),
@@ -201,7 +199,7 @@ async def _delete_recipe(
         recipes = await load_recipes(db, household_id)
         match = next((r for r in recipes if fold_text(r.name) == folded), None)
         if match is None:
-            return tool_result(
+            return ToolResult(
                 {"error": "recipe_not_found", "name": name},
                 is_error=True,
             )
@@ -213,9 +211,9 @@ async def _delete_recipe(
     cmd = DeleteRecipe(id=uuid4(), occurred_at=now, recipe_id=recipe_id)
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),

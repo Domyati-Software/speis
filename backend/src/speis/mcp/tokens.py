@@ -2,7 +2,7 @@
 
 import secrets
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from contextlib import suppress
 from datetime import datetime, timedelta
 from typing import Annotated, Any
@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.auth.sessions import hash_token
 from speis.config import Settings
 from speis.db.models import Household, McpToken, McpTokenHousehold, Membership, User
-from speis.households.service import lock_household, lock_member_household
+from speis.households.service import lock_member_household
 from speis.mcp.households import McpPrincipal, connected_households
 
 TOKEN_PREFIX = "speis_mcp_"
@@ -104,37 +104,33 @@ def new_mcp_token() -> tuple[str, bytes, str]:
 
 
 async def lock_own_households(
-    db: AsyncSession, household_ids: Sequence[UUID], user_id: UUID
+    db: AsyncSession, household_ids: Collection[UUID], user_id: UUID
 ) -> list[UUID]:
-    """Locks the connection slots of the households, before any connection or code row, and
-    returns the ones `user_id` belongs to."""
-    wanted = dict.fromkeys(household_ids)
-    for household_id in sorted(wanted):
-        with suppress(NotFoundException):
-            await lock_household(db, household_id, resource="mcp_tokens")
-    own = set(
-        await db.scalars(
-            select(Membership.household_id).where(
-                Membership.user_id == user_id, Membership.household_id.in_(wanted)
-            )
-        )
+    """Locks the connection slots of the households that `user_id` belongs to, before any
+    connection or code row, and returns those households."""
+    memberships = await db.scalars(
+        select(Membership.household_id)
+        .where(Membership.user_id == user_id, Membership.household_id.in_(household_ids))
+        .order_by(Membership.household_id)
     )
-    return [household_id for household_id in wanted if household_id in own]
+    own: set[UUID] = set()
+    for household_id in memberships.all():
+        with suppress(NotFoundException):  # The member left while this waited for the lock.
+            await lock_member_household(db, household_id, user_id, resource="mcp_tokens")
+            own.add(household_id)
+    return [household_id for household_id in dict.fromkeys(household_ids) if household_id in own]
 
 
 async def lock_chosen_households(
     db: AsyncSession,
-    household_ids: Sequence[UUID],
+    household_ids: Collection[UUID],
     user_id: UUID,
     *,
-    dropped_from: UUID | None = None,
+    dropping: Collection[UUID] = (),
 ) -> list[UUID]:
     """Like `lock_own_households`, but answers 404 unless every one is the member's. Also locks
-    the households that the connection `dropped_from` reaches now and may lose."""
-    linked = await db.scalars(
-        select(McpTokenHousehold.household_id).where(McpTokenHousehold.token_id == dropped_from)
-    )
-    own = await lock_own_households(db, [*household_ids, *linked], user_id)
+    the households in `dropping`, which a connection may lose."""
+    own = await lock_own_households(db, [*household_ids, *dropping], user_id)
     chosen = [household_id for household_id in own if household_id in household_ids]
     if len(chosen) != len(set(household_ids)):
         raise NotFoundException("household_not_found")
@@ -338,8 +334,11 @@ class McpTokensController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> None:
         """Replaces the households the connection reaches. Only its own member can."""
+        connected = await db_session.scalars(
+            select(McpTokenHousehold.household_id).where(McpTokenHousehold.token_id == token_id)
+        )
         chosen = await lock_chosen_households(
-            db_session, data.household_ids, request.user.id, dropped_from=token_id
+            db_session, data.household_ids, request.user.id, dropping=connected.all()
         )
         row = await _lock_own_connection(db_session, household_id, token_id, request.user.id)
         await _connect(db_session, row, chosen)

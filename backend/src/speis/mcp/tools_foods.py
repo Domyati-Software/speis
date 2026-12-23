@@ -18,7 +18,7 @@ from speis.mcp.context import (
     resolve_location,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import (
     Command,
@@ -181,7 +181,7 @@ async def _list_categories(
         }
         for cat in custom_cats
     )
-    return tool_result(
+    return ToolResult(
         {
             "count": len(categories),
             "categories": categories,
@@ -225,7 +225,7 @@ async def _update_food(
     ctx = await load_household_context(db, household_id)
     target_food, err = await resolve_food_ref(db, household_id, data.food_id, query)
     if err is not None or target_food is None:
-        return tool_result(err or {"error": "food_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "food_not_found"}, is_error=True)
 
     target_loc = None
     if wants_shelf_life:
@@ -237,7 +237,7 @@ async def _update_food(
             ctx.locations, location_id=data.location_id, location_name=data.location_name
         )
         if loc_err is not None or target_loc is None:
-            return tool_result(loc_err or {"error": "location_not_found"}, is_error=True)
+            return ToolResult(loc_err or {"error": "location_not_found"}, is_error=True)
 
     now = datetime.now().astimezone()
     commands: list[Command] = []
@@ -303,10 +303,10 @@ async def _update_food(
 
     _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
 
     refreshed = await db.get_one(Food, target_food.id)
-    return tool_result(
+    return ToolResult(
         {
             "status": "applied",
             "actions": actions,
@@ -331,9 +331,9 @@ async def _delete_food(
     )
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result({**cmd_err, "food_id": str(data.food_id)}, is_error=True)
+        return ToolResult({**cmd_err, "food_id": str(data.food_id)}, is_error=True)
     result = results[0]
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),
@@ -353,9 +353,9 @@ async def _forget_link(
     cmd = ForgetLink(id=uuid4(), occurred_at=now, source=data.source, key=key)
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),

@@ -20,7 +20,7 @@ from speis.mcp.context import (
     run_atomic_commands,
     serialize_shopping_entries,
 )
-from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import (
     Command,
@@ -221,7 +221,7 @@ async def _list_shopping_list(
     shopping = await load_shopping(db, household_id)
     entries = [entry for entry in shopping if data.include_checked or entry.checked_at is None]
     items = await serialize_shopping_entries(db, household_id, entries)
-    return tool_result(
+    return ToolResult(
         {
             "count": len(items),
             "items": items,
@@ -243,7 +243,7 @@ async def _add_to_shopping_list(
     if data.food_id is not None:
         matched_food = (await foods_by_id(db, household_id, {data.food_id})).get(data.food_id)
         if matched_food is None:
-            return tool_result(
+            return ToolResult(
                 {"error": "food_not_found", "food_id": str(data.food_id)}, is_error=True
             )
     else:
@@ -265,8 +265,8 @@ async def _add_to_shopping_list(
     results = await run_commands(db, household_id, user_id, [command], source="mcp")
     result = results[0]
     if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
-    return tool_result(
+        return ToolResult({"error": result.reason or "rejected"}, is_error=True)
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(command.id),
@@ -397,7 +397,7 @@ async def _remove_from_shopping_list(
 
     after_shopping = await load_shopping(db, household_id)
     remaining_list = await serialize_shopping_entries(db, household_id, after_shopping)
-    return tool_result(
+    return ToolResult(
         {
             "removed_count": removed_count,
             "updated_count": updated_count,
@@ -445,7 +445,7 @@ async def _update_shopping_item(
         variant=data.variant,
     )
     if matched is None:
-        return tool_result({"error": "shopping_item_not_found"}, is_error=True)
+        return ToolResult({"error": "shopping_item_not_found"}, is_error=True)
 
     if (data.new_variant is not None or data.clear_variant) and matched.food_id is None:
         raise ToolInputError("Variant can only be changed on catalog food shopping entries")
@@ -508,9 +508,9 @@ async def _update_shopping_item(
 
     _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
 
-    return tool_result(
+    return ToolResult(
         {
             "status": "applied",
             "actions": actions,

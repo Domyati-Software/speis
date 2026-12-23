@@ -4,14 +4,10 @@ import { Sheet } from "../add/FoodSearch";
 import { useRemoveMcpConnection, useSetMcpHouseholds } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpToken } from "../data/speis";
-import { useLanguage } from "../ui/parts";
-import { useToast } from "../ui/toast";
+import { PrimaryButton, useLanguage } from "../ui/parts";
+import { SheetToast, useToast } from "../ui/toast";
 import { HouseholdChoice } from "./HouseholdChoice";
 import { HINT_TEXT, IconButton, useServerChange } from "./parts";
-
-const SHEET_BUTTON =
-  "pressable min-h-[52px] w-full break-words rounded-2xl px-4 py-2 text-base font-extrabold disabled:opacity-60";
-const SHEET_TITLE = "m-0 break-words font-display text-xl font-bold";
 
 function formatDate(iso: string, language: string): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(iso));
@@ -156,14 +152,19 @@ function HouseholdsSheet({
   const change = useServerChange();
   const households = useMe().data?.households ?? [];
   const save = useSetMcpHouseholds(householdId, id);
-  const [chosen, setChosen] = useState(() => connected.map((h) => h.id));
+  const [ticked, setTicked] = useState(() => connected.map((h) => h.id));
+  // Only what the sheet shows: the connection may still list a household the member just left.
+  const chosen = households.filter((h) => ticked.includes(h.id));
 
   const submit = async () => {
-    if (save.isPending || !(await change(() => save.mutateAsync(chosen)))) return;
+    const ids = chosen.map((h) => h.id);
+    if (save.isPending || !(await change(() => save.mutateAsync(ids)))) return;
     onClose();
-    const now = households.filter((h) => chosen.includes(h.id));
     toast({
-      message: t("household.mcp.householdsSaved", { name, households: quotedNames(now, language) }),
+      message: t("household.mcp.householdsSaved", {
+        name,
+        households: quotedNames(chosen, language),
+      }),
     });
   };
 
@@ -172,17 +173,17 @@ function HouseholdsSheet({
       label={t("household.mcp.changeHouseholdsFor", { name })}
       surface="card"
       onClose={onClose}
+      above={<SheetToast />}
     >
-      <h2 className={SHEET_TITLE}>{t("household.mcp.changeTitle", { name })}</h2>
-      <HouseholdChoice households={households} chosen={chosen} onChange={setChosen} />
-      <button
-        type="button"
-        disabled={save.isPending || chosen.length === 0}
-        onClick={() => void submit()}
-        className={`${SHEET_BUTTON} bg-brand text-white`}
-      >
+      <h2 className="sheet-title">{t("household.mcp.changeTitle", { name })}</h2>
+      <HouseholdChoice
+        households={households}
+        chosen={chosen.map((h) => h.id)}
+        onChange={setTicked}
+      />
+      <PrimaryButton disabled={save.isPending || chosen.length === 0} onClick={() => void submit()}>
         {t("common.save")}
-      </button>
+      </PrimaryButton>
     </Sheet>
   );
 }
@@ -204,29 +205,29 @@ function RemovalSheet({
   const language = useLanguage();
   const others = households.filter((h) => h.id !== householdId);
   return (
-    <Sheet label={t("household.mcp.removeTitle", { name })} surface="card" onClose={onClose}>
-      <h2 className={SHEET_TITLE}>{t("household.mcp.removeTitle", { name })}</h2>
+    <Sheet
+      label={t("household.mcp.removeTitle", { name })}
+      surface="card"
+      onClose={onClose}
+      above={<SheetToast />}
+    >
+      <h2 className="sheet-title">{t("household.mcp.removeTitle", { name })}</h2>
       <p className="m-0 break-words text-sm font-semibold text-ink-2">
         {t("household.mcp.removeBody", { name, others: quotedNames(others, language) })}
       </p>
       <div className="mt-2 flex flex-col gap-2">
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => onRemove("here")}
-          className={`${SHEET_BUTTON} bg-brand text-white`}
-        >
+        <PrimaryButton disabled={pending} onClick={() => onRemove("here")}>
           {t("household.mcp.removeOnlyHere")}
-        </button>
+        </PrimaryButton>
         <button
           type="button"
           disabled={pending}
           onClick={() => onRemove("everywhere")}
-          className={`${SHEET_BUTTON} border-[1.5px] border-line bg-card text-danger-ink`}
+          className="pressable action-outline text-danger-ink"
         >
           {t("household.mcp.removeEverywhere")}
         </button>
-        <button type="button" onClick={onClose} className={`${SHEET_BUTTON} text-ink-2`}>
+        <button type="button" onClick={onClose} className="pressable action-outline">
           {t("common.cancel")}
         </button>
       </div>

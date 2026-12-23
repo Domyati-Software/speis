@@ -29,6 +29,7 @@ function useConnectionChange<Input, Output>(mutationFn: (input: Input) => Promis
 export function useCreateMcpKey(householdId: string) {
   const data = useData();
   return useConnectionChange(({ name, chosen }: { name: string; chosen: string[] }) => {
+    // A server from before `household_ids` connects the household in the path, so name a chosen one.
     const [first = householdId] = chosen;
     return data.createMcpToken(first, name, chosen);
   });
