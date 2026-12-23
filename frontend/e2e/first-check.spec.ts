@@ -1,5 +1,9 @@
 import { devices, expect, type Page, test } from "@playwright/test";
-import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
+import { fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
+
+// Reminder offers and pauses use the test household's date, even on a UTC runner.
+const day = (offset: number) =>
+  Temporal.Now.plainDateISO("Europe/Berlin").add({ days: offset }).toString();
 
 const WEEKDAYS = {
   de: ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."],
