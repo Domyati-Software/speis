@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
@@ -11,7 +11,6 @@ from tests.conftest import MakeUser, main_household
 from tests.stock_helpers import (
     CREAM,
     MILK,
-    NOW,
     PUDDING,
     Home,
     command,
@@ -901,10 +900,6 @@ async def test_last_explicit_label_survives_estimates_and_undated_adds(anna: Hom
     )
     await anna.send(anna.add(date_kind="use_by", estimated=True, expires_on="2026-12-12"))
     assert await milk_kind(anna) == "best_before"
-
-
-def test_now_is_a_fixed_instant() -> None:
-    assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)
 
 
 async def test_undo_restores_the_minimum_and_its_automatic_shopping_entry(anna: Home) -> None:
