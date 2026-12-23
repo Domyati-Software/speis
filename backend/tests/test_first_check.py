@@ -746,9 +746,9 @@ async def test_a_command_says_when_it_put_its_food_on_the_shopping_list(
     ben = await join(anna, await make_user("Ben"))
 
     # Ben takes the last skyr out first: his command puts it on the list.
-    [first] = await ben.send(command("gone", lot=skyr))
+    [first] = await ben.send(command("use_up", lot=skyr))
     # Anna's answer finds nothing left to take, and puts nothing on the list.
-    [late] = await anna.send(command("gone", lot=skyr))
+    [late] = await anna.send(command("use_up", lot=skyr))
 
     assert (first["status"], first.get("listed")) == ("applied", True)
     assert (late["status"], late.get("listed", False)) == ("applied", False)
@@ -800,11 +800,11 @@ async def test_a_booking_whose_time_left_the_reminder_times_asks_for_a_new_one(
 async def test_a_retried_command_hears_that_it_put_its_food_on_the_list(anna: Home) -> None:
     skyr = lot(anna)
     await stocked(anna, skyr)
-    gone = command("gone", lot=skyr)
+    eaten = command("use_up", lot=skyr)
 
-    [first] = await anna.send(gone)
+    [first] = await anna.send(eaten)
     # The answer got lost, and the outbox sends the same command again.
-    [again] = await anna.send(gone)
+    [again] = await anna.send(eaten)
 
     assert (first["status"], first.get("listed")) == ("applied", True)
     assert (again["status"], again.get("listed")) == ("duplicate", True)

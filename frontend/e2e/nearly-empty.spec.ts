@@ -1,9 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { day, daysAgo, foodId, fridge, sendCommands, signIn } from "./support";
 
-test("the last milk going nearly empty puts it on the list, and undo takes it off", async ({
-  page,
-}) => {
+test("marking the last milk nearly empty leaves shopping unchanged", async ({ page }) => {
   const householdId = await signIn(page);
   const milk = await foodId(page, householdId, "Milch");
   const lot = { food_id: milk, location_id: await fridge(page, householdId), expires_on: day(20) };
@@ -27,7 +25,7 @@ test("the last milk going nearly empty puts it on the list, and undo takes it of
   await expect(page).toHaveURL(`/h/${householdId}`);
   await page.getByRole("link", { name: "Einkaufen" }).click();
   const listed = page.getByRole("checkbox", { name: "Milch von selbst hinzugefügt", exact: true });
-  await expect(listed).toBeVisible();
+  await expect(listed).toBeHidden();
 
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(listed).toBeHidden();

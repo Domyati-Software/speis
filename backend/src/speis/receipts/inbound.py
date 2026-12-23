@@ -32,6 +32,7 @@ from speis.analytics import Analytics, capture_receipt_imported
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.db.models import (
+    FailedReceiptMail,
     ForwardingConfirmation,
     Household,
     Membership,
@@ -60,7 +61,7 @@ from speis.receipts.mail import (
     recipient_local_part,
     verified_senders,
 )
-from speis.receipts.routes import MAX_BYTES, READER_UNAVAILABLE, read_pdf_receipt
+from speis.receipts.routes import KEEP_WAITING, MAX_BYTES, READER_UNAVAILABLE, read_pdf_receipt
 from speis.receipts.shortcut import (
     MAX_SHORTCUT_BYTES,
     SECRET_PATTERN,
@@ -73,7 +74,6 @@ from speis.receipts.waiting import keep_waiting, summary, upload_digest
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
 MAX_DAILY_SHORTCUT_RECEIPTS = 30
-KEEP_WAITING = timedelta(days=14)
 CLEANUP_SECONDS = 60 * 60
 
 logger = logging.getLogger(__name__)
@@ -355,9 +355,10 @@ async def inbound_receipts(
     """A raw mail from the Cloudflare Email Worker. Each PDF receipt it carries waits for review
     in the household that owns the recipient address, when a member sent it or a member's
     mailbox forwarded it. A mail service's request to confirm a member's forwarding waits for
-    the household too. Any other mail answers 204 too and stores nothing, so the answer tells
-    nothing about addresses or members. Speis never replies to a mail. When no worker process
-    could read a member's PDF, the answer is 503 and the mail worker fails the mail.
+    the household too. Failed member mail keeps only a reason and time.
+    Other mail stores nothing. The 204 tells nothing about addresses or members.
+    Speis never replies to a mail.
+    A temporary reader outage returns 503 so the worker can retry.
 
     Waiting receipts push every member of the household, and a confirmation pushes the member
     whose mailbox asks. The push goes out after the session commits and the 204 is sent, so a
@@ -369,7 +370,6 @@ async def inbound_receipts(
     outcome = await _take_mail(
         request, recipient, envelope_from, settings, db_session, collector, push, analytics
     )
-    # The 204 is the same whatever happened, so this line is the only trace of a mail.
     logger.info("%s", outcome.summary, extra=outcome.fields)
     notice = outcome.notice
     if notice is None or push is None:
@@ -638,6 +638,10 @@ async def _take_mail(
     owner_ids = await _mail_arrived(db_session, household_id, local_part, senders)
     if not owner_ids:
         return _dropped("receipt authorization expired")
+    if not parsed:
+        db_session.add(
+            FailedReceiptMail(household_id=household_id, reason="unreadable" if pdfs else "no_pdf")
+        )
     if not pdfs:
         return _dropped(
             "the mail carries no PDF",
@@ -702,7 +706,7 @@ async def _mail_arrived(
 async def forget_old_receipts(db: AsyncSession) -> None:
     """Receipts nobody reviewed in KEEP_WAITING go away, and so do requests to confirm
     forwarding."""
-    for table in (WaitingReceipt, ForwardingConfirmation):
+    for table in (FailedReceiptMail, WaitingReceipt, ForwardingConfirmation):
         await db.execute(sql_delete(table).where(table.received_at < func.now() - KEEP_WAITING))
 
 

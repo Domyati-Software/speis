@@ -18,6 +18,7 @@ from speis.db.models import (
     PushSubscription,
     User,
     pack_size,
+    stock_minimum,
 )
 from speis.foods.predict import cadence_days, resolve, shelf_life_layers
 from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
@@ -143,7 +144,7 @@ async def digests(
                 cadence_days=cadence_days(habit.recent_add_days) if habit is not None else None,
                 pack_size=p_size,
                 variant_pack_sizes=habit.variant_pack_sizes if habit is not None else {},
-                min_quantity=habit.min_quantity if habit is not None else 1,
+                min_quantity=stock_minimum(food, habit),
             )
         )
     last_confirm = await db.scalar(

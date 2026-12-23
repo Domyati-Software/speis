@@ -398,7 +398,7 @@ test("reclassification dismisses stale toast and keeps edits when undoing anothe
   await page.getByRole("button", { name: "Gegessen", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Kühlschrank ist aktuell" })).toBeVisible();
-  await expect(page.getByText("Frischkäse gegessen")).toBeVisible();
+  await expect(page.getByText("Frischkäse zur Einkaufsliste hinzugefügt")).toBeVisible();
 
   // Reclassify Paprika while Frischkäse's toast is still active: Frischkäse's toast survives.
   const paprika = page.getByRole("group", { name: "Was ist mit Paprika passiert" });
@@ -423,10 +423,10 @@ test("reclassification dismisses stale toast and keeps edits when undoing anothe
   await page.getByRole("button", { name: "Letzte Karte" }).click();
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
   await page.getByRole("button", { name: "Gegessen", exact: true }).click();
-  await expect(page.getByText("Frischkäse gegessen")).toBeVisible();
+  await expect(page.getByText("Frischkäse zur Einkaufsliste hinzugefügt")).toBeVisible();
   const frischkaese = page.getByRole("group", { name: "Was ist mit Frischkäse passiert" });
   await frischkaese.getByRole("button", { name: /^Weg.?geworfen$/ }).click();
-  await expect(page.getByText("Frischkäse gegessen")).toBeHidden();
+  await expect(page.getByText("Frischkäse zur Einkaufsliste hinzugefügt")).toBeHidden();
 });
 
 test("detached toast Undo updates saved run and offline Back restores the card", async ({

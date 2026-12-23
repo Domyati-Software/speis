@@ -110,7 +110,7 @@ function Shopping() {
               <div className="overflow-hidden rounded-2xl border border-line bg-basket">
                 {basket.map(row)}
                 <p className="border-bar-off/40 border-t px-3.5 py-3 text-[13px] font-bold text-brand-ink">
-                  {t("shopping.unpackHint")}
+                  {t("shopping.unpackHint")} {t("add.receipt.skip")}
                 </p>
               </div>
             </section>

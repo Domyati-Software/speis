@@ -255,7 +255,7 @@ export function toPendingFood(
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
-    minQuantity: 1,
+    minQuantity: command.category === "leftovers" ? 0 : 1,
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
@@ -271,7 +271,8 @@ export function toPendingFood(
 export type FoodFacts = Pick<
   FoodChoice,
   "minQuantity" | "packSize" | "defaultPackSize" | "variantPackSizes" | "predictions"
->;
+> &
+  Partial<Pick<FoodChoice, "category">>;
 
 /** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
 function withLayers(
@@ -699,7 +700,7 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, store, capture_id, waiting_id }: ApiReceipt,
+  { items, missing, store, capture_id, waiting_id, recent_adds }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
@@ -729,6 +730,7 @@ export function toReceipt(
     }),
     missing,
     store,
+    ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,
     waitingId: waiting_id ?? null,
   };
