@@ -80,8 +80,12 @@ _PRINT_COUPON = re.compile(r"Coupon\s*:", re.IGNORECASE)
 _DETACHED_COUNT = re.compile(r"\s{2,}\d+$")
 # Every item prints an amount and a tax code. On a blurry photo OCR can lose the amount's comma
 # (`3189 A`, `5278` for `5,27 B`) or break it, in a box or across boxes (`3 18 A`, `3  18  A`,
-# `3,`), and what is left is no name. A year is no amount: `RIESLING 2018`.
-_TORN_AMOUNT = re.compile(r"\s+(?!(?:19|20)\d\d$)(?:\d{1,3}(?:\s+|:)?\d{2}\s*\*?[AB8]W?|\d+[.,])$")
+# `3,`), or read only a piece of it with the tax code (`18 B`, `3, A`), and what is left is no
+# name. A year is no amount: `RIESLING 2018`.
+_TORN_AMOUNT = re.compile(
+    r"\s+(?!(?:19|20)\d\d$)"
+    r"(?:\d{1,3}(?:\s+|:)?\d{2}\s*\*?[AB8]W?|\d{2}\s+\*?[AB8]W?|\d+[.,](?:\s*\*?[AB8]W?)?)$"
+)
 _SUBTOTAL = re.compile(rf"(?i:zwischensum+e)\b\s*(?P<amount>{_PHOTO_AMOUNT})?")
 _KASSENBON_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s+)?(?P<amount>{_PHOTO_AMOUNT})")
 # A brand alone on its line, whose product the till wraps onto the next: `SENSODYNE`.

@@ -251,6 +251,7 @@ def close_read(image: Image.Image, read: Read) -> Read:
     # A short, narrow receipt is enlarged both ways first: even a read that parses can miss
     # whole items where the price column ran together.
     compact = narrow and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
+    short: _Sums | None = None
     if compact:
         scale_x, scale_y = 2, 2
     elif stacked:
@@ -268,15 +269,23 @@ def close_read(image: Image.Image, read: Read) -> Read:
         scale_x, scale_y = 2, 2
     elif sparse and span <= image.width / 2:
         scale_x, scale_y = 1, 1
+    elif (short := _sums(read)) is not None and short.short:
+        # Detection can miss most of a blurry price column without merging any of it into one
+        # tall box: the amounts read fall short of the total the receipt printed. It is read
+        # again as a merged column is, and only the amounts' distance to that total decides.
+        scale_x, scale_y = 1, 2
     else:
         return read
     stretched = Read(
         _bands(image, xs, ys, height, (scale_x, scale_y), compact=compact, sparse=sparse),
         read.score,
     )
-    closer = stretched if len(stretched.boxes) > len(read.boxes) else read
-    if not stacked or compact:
-        return closer
+    if short is not None:
+        closer = read
+    else:
+        closer = stretched if len(stretched.boxes) > len(read.boxes) else read
+        if not stacked or compact:
+            return closer
     # Stretched rows of a small, blurry photo can still lose the price column's commas
     # (`3189 A`). Enlarged both ways the amounts read whole. A reread is kept only when its
     # amounts come closer to the total this read printed, so a reread that loses prices,

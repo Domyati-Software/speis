@@ -200,8 +200,10 @@ def test_an_amount_ocr_tore_apart_is_left_out_of_the_name() -> None:
     MINERALWASSER 1,5  3189 A
     EISTEE 0,5  3 18 A
     SALZSTANGEN  1  37  A
+    HAFERDRINK  59 B
+    SPUELMITTEL  4, A
     BIRNEN  1,89 A
-    Posten: 9
+    Posten: 11
     SUMME  €  13,24
     """
 
@@ -216,6 +218,8 @@ def test_an_amount_ocr_tore_apart_is_left_out_of_the_name() -> None:
         "MINERALWASSER 1,5",
         "EISTEE 0,5",
         "SALZSTANGEN",
+        "HAFERDRINK",
+        "SPUELMITTEL",
         "BIRNEN",
     ]
 
@@ -340,8 +344,12 @@ def test_a_count_line_keeps_the_amount_its_count_proves_when_amounts_pair_in_ord
     [
         # A weight at the start of a name is no weight line.
         "0,5 KG XYLIT",
-        # A year is no amount OCR tore apart.
+        # A year, a size, a count or a type is no amount OCR tore apart.
         "RIESLING 2018",
+        "COLA 0,5",
+        "EIER 10",
+        "MEHL TYPE 405",
+        "KAFFEEPADS 18 ST",
     ],
 )
 def test_a_name_keeps_its_weight_or_year(item: str) -> None:
