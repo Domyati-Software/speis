@@ -18,7 +18,7 @@ from scripts.dspy_opt.identify_cases import (
     score_line,
     split_test,
 )
-from scripts.dspy_opt.identify_task import IdentifyTask, Spent, with_cost
+from scripts.dspy_opt.identify_task import IdentifyTask, Price, Spent, with_cost
 from scripts.optimize_identify import (
     Accuracy,
     accuracy,
@@ -243,7 +243,7 @@ def test_cost_decides_with_accuracy(rise: float, cost: float, keep: bool) -> Non
 def test_cost_counts_prompt_and_output_at_their_prices() -> None:
     spent = Spent(calls=1, prompt_chars=3_500_000, output_tokens=2_000_000)
 
-    assert spent.dollars((1.5, 7.5)) == pytest.approx(1.5 + 2 * 7.5)
+    assert spent.dollars(Price(1.5, 7.5, 3.5)) == pytest.approx(1.5 + 2 * 7.5)
 
 
 def test_an_equally_right_answer_scores_higher_when_it_is_cheaper() -> None:

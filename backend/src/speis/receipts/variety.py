@@ -42,11 +42,9 @@ def _figures(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ".")))
 
 
-def _contradicts(printed: str, tokens: Sequence[str], usual: Sequence[str], variety: str) -> bool:
-    """Whether the line rules out this `usual` variety. It need not spell it: `HALBBITTER` is
-    `Zartbitter`. But it may not name another one, and a figure must be on the line."""
-    if figures := _figures(variety):
-        return not figures <= _figures(printed)
+def _names_another(tokens: Sequence[str], usual: Sequence[str], variety: str) -> bool:
+    """Whether the line names a `usual` variety, but not this one. It may name none at all:
+    `HALBBITTER` is `Zartbitter`."""
 
     def named(kind: str) -> bool:
         return any(len(token) > 2 and stands_for(token, letters(kind)) for token in tokens)
@@ -74,14 +72,16 @@ def variety_faults(
         faults.append("has a control character")
     # A size's unit is no word: the `G` of `500G` does not stand for `Glutenfrei`.
     tokens = [letters(token) for token in words(_SIZE.sub(" ", printed))]
-    if variety in usual:
-        if _contradicts(printed, tokens, usual, variety):
-            faults.append("is not the one the line names")
-        return faults
+    if not _figures(variety) <= _figures(printed):
+        faults.append("has a figure that is not the one the line names")
+    given = [kind for kind in usual if re.search(rf"(?<!\w){re.escape(kind)}(?!\w)", variety)]
+    if any(letters(kind) and _names_another(tokens, usual, kind) for kind in given):
+        faults.append("is not the one the line names")
+    given_words = {letters(word) for kind in given for word in kind.split()}
     parts = [letters(part) for part in variety.split()]
     pairs = list(pairwise(parts))
     for index, part in enumerate(parts):
-        known = not part or part in _LITTLE_WORDS or part == letters(store)
+        known = not part or part in _LITTLE_WORDS | given_words | {letters(store)}
         near = pairs[max(index - 1, 0) : index + 1]
         if not known and not any(
             stands_for(token, part) or any(_explains(token, *pair) for pair in near)

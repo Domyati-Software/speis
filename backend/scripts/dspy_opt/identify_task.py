@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
+from typing import NamedTuple
 
 import msgspec
 
@@ -21,9 +22,21 @@ from speis.receipts.identify import (
 )
 from speis.receipts.variety import variety_faults
 
-# Dollars per million input and output tokens of the API that production would call.
-PRICES = {"agy/gemini-helium": (1.50, 7.50), "claude/haiku": (0.10, 0.50)}
-CHARS_PER_TOKEN = 3.5
+
+class Price(NamedTuple):
+    """Dollars per million tokens of the API that production would call, and how many characters of
+    our prompt make one, as that API counted them."""
+
+    input: float
+    output: float
+    chars_per_token: float
+
+
+PRICES = {
+    "agy/gemini-helium": Price(1.50, 7.50, 2.74),
+    "claude/haiku": Price(0.10, 0.50, 1.72),
+    "claude/claude-sonnet-5-6": Price(2.00, 10.00, 1.72),
+}
 # Gemini Helium's output for today's prompt, thinking included, over 47 examples.
 USUAL_TOKENS, USUAL_TOKENS_PER_LINE = 39, 42
 # How much of a right line its variety is worth.
@@ -32,7 +45,7 @@ VARIETY_SHARE = 0.2
 type Ask = Callable[[str, str], CliAnswer]
 
 
-def price_of(spec: str) -> tuple[float, float]:
+def price_of(spec: str) -> Price:
     for prefix, price in PRICES.items():
         if spec.startswith(prefix):
             return price
@@ -50,9 +63,9 @@ class Spent:
     output_tokens: int = 0
     seconds: float = 0.0
 
-    def dollars(self, price: tuple[float, float]) -> float:
-        tokens = self.prompt_chars / CHARS_PER_TOKEN
-        return (tokens * price[0] + self.output_tokens * price[1]) / 1e6
+    def dollars(self, price: Price) -> float:
+        tokens = self.prompt_chars / price.chars_per_token
+        return (tokens * price.input + self.output_tokens * price.output) / 1e6
 
 
 @dataclass
@@ -127,7 +140,7 @@ class IdentifyTask:
             )
         return scored
 
-    def usual_dollars(self, case: IdentifyCase, price: tuple[float, float]) -> float:
+    def usual_dollars(self, case: IdentifyCase, price: Price) -> float:
         """What today's instructions cost for `case` on average."""
         chars = len(self.system(INSTRUCTIONS)) + len(lines_text(case.store_prefix, case.names))
         tokens = USUAL_TOKENS + USUAL_TOKENS_PER_LINE * len(case.lines)

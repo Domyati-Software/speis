@@ -80,7 +80,10 @@ def system_text(catalog: Catalog, instructions: str = INSTRUCTIONS) -> str:
     )
     return (
         f"{instructions}\n{ANSWER_FORMAT}\n"
-        f"Where one of these varieties fits, use its spelling: {varieties}.\n"
+        "Where one of these usual varieties fits, use exactly its spelling, also when the line has "
+        "another word for it, such as `Halbbitter` for `Zartbitter`. Beside it leave out the "
+        "brand, but keep what sets the product apart, such as `Bio` or `Laktosefrei`: "
+        f"{varieties}.\n"
         f"Catalog, as `[category key] category: food key=name, ...`:\n{listed}"
     )
 

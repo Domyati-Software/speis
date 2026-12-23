@@ -469,6 +469,10 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("YOPRO BLAUBEERE", "protein_yogurt", "Heidelbeere", None),
         ("RITTER SP.HALBBITTER", "chocolate", "Zartbitter", None),
         ("TRAUB.DUN.KERNL.", "grapes", "Dunkel\0 kernlos", "control"),
+        ("SPITZPAPRIKA MIX", "bell_pepper", "Spitzpaprika Gemischt", None),
+        ("REWE Bio Weizenmehl Type 550 1kg", "flour", "Bio 550", None),
+        ("H-MILCH LF 1,5", "uht_milk", "Laktosefrei 3,5 %", "not the one"),
+        ("BIO JOGHURT ERDBEERE", "yogurt", "Bio Kirsche", "not the one"),
     ],
 )
 def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:

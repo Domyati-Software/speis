@@ -14,7 +14,7 @@ writes `module_src.py` instead.
 It learns from the labelled lines of the public corpus only, because the result is published. The
 first run with `--save` writes `prompt.txt`, found without the `--test` receipts. The run with
 `--candidate` scores that text and today's on them, and says which to keep. `--source` adds a free
-source to that comparison.
+source to that comparison. `--bench` only compares models on today's prompt.
 
 Cost counts beside accuracy. While searching, `--cost-weight` of each score is for the price of our
 own prompt and the model's output. In the comparison a better text may cost at most a quarter more,
@@ -66,6 +66,7 @@ from scripts.dspy_opt.identify_task import (
     Ask,
     IdentifyTask,
     Meter,
+    Price,
     Spent,
     price_of,
     remembering,
@@ -209,7 +210,7 @@ def to_examples(dspy: Any, cases: Sequence[IdentifyCase]) -> list[Any]:
 
 
 def make_metric(
-    dspy: Any, task: IdentifyTask, price: tuple[float, float], cost_weight: float
+    dspy: Any, task: IdentifyTask, price: Price, cost_weight: float
 ) -> Callable[..., Any]:
     def metric(
         gold: Any, pred: Any, trace: Any = None, pred_name: Any = None, pred_trace: Any = None
@@ -479,9 +480,7 @@ def source_arm(dspy: Any, ask: Ask, source: str, task: IdentifyTask) -> Arm:
     return Arm(task, answer)
 
 
-def run_arm(
-    arm: Arm, cases: Sequence[IdentifyCase], price: tuple[float, float], threads: int
-) -> Run:
+def run_arm(arm: Arm, cases: Sequence[IdentifyCase], price: Price, threads: int) -> Run:
     with ThreadPoolExecutor(threads) as pool:
         answers = list(pool.map(arm.answer, cases))
     scores = [
@@ -499,6 +498,29 @@ def run_arm(
         dollars=fmean(used.dollars(price) for used in spent),
         median_seconds=median(used.seconds for used in spent),
     )
+
+
+def bench(test: Sequence[IdentifyCase], view: CatalogView, options: argparse.Namespace) -> None:
+    """Scores production's prompt with each model in `--bench`, for the table in the docs."""
+
+    def score_model(spec: str) -> str:
+        ask = logged_ask(spec, options.save / "calls.jsonl", options.timeout)
+        arm = text_arm(ask, INSTRUCTIONS, IdentifyTask(view))
+        runs = [run_arm(arm, test, price_of(spec), options.threads) for _ in range(options.repeats)]
+        strict = [run.accuracy.strict for run in runs]
+        variety = fmean(run.accuracy.variety or 0 for run in runs)
+        return (
+            f"{spec}: food {fmean(strict):.1%} ({min(strict):.1%} to {max(strict):.1%}), category "
+            f"{fmean(run.accuracy.category for run in runs):.1%}, variety {variety:.1%}, "
+            f"unanswered {sum(run.accuracy.unanswered for run in runs)}, "
+            f"${1000 * fmean(run.dollars for run in runs):.2f} per 1000 receipts, "
+            f"{fmean(run.output_tokens for run in runs):.0f} output tokens, "
+            f"{fmean(run.median_seconds for run in runs):.1f} s"
+        )
+
+    with ThreadPoolExecutor(len(options.bench)) as pool:
+        for line in pool.map(score_model, options.bench):
+            print(line, flush=True)
 
 
 def compare(test: Sequence[IdentifyCase], view: CatalogView, options: argparse.Namespace) -> None:
@@ -563,6 +585,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--test", nargs="+", required=True, help="Corpus receipts the optimizer never sees."
     )
     parser.add_argument("--candidate", type=Path, help="Score this text on the test receipts.")
+    parser.add_argument(
+        "--bench", nargs="+", metavar="MODEL", help="Only score today's prompt with these models."
+    )
     parser.add_argument("--source", type=Path, help="With --candidate: also score this source.")
     parser.add_argument(
         "--free-source", action="store_true", help="Let Flex change the program's structure too."
@@ -607,6 +632,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     if options.dry_run:
         return
     options.save.mkdir(parents=True, exist_ok=True)
+    if options.bench:
+        bench(test, view, options)
+        return
     if options.candidate is not None:
         compare(test, view, options)
         return
