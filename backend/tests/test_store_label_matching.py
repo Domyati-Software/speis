@@ -45,6 +45,8 @@ def test_kaufland_till_prefixes() -> None:
         ("nahkauf", "THUNFISCHFI. FRISCH", "fish_fillet"),
         ("other", "THUNFISCHFI.", "fish_fillet"),
         ("rewe", "W. SÜSS SCHOKO 400G", "muesli"),
+        ("rewe", "ZQX SCHOK TRAUB VOLL", "chocolate"),
+        ("rewe", "ZQX SCHOKO ERDBEER JOGHURT", "yogurt"),
         ("rewe", "W. SUESS BONBONS", "hard_candy"),
         ("rewe", "Milchreis Naturelle", "rice_pudding"),
         ("rewe", "Kartoffel Gnocc. 500g", "gnocchi"),
