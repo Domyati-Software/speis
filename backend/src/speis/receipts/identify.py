@@ -33,7 +33,7 @@ SCHEMA: dict[str, Any] = {
 }
 # Every household can see the name of a new food, and a receipt someone made up can talk the model
 # into any name. So only a few plain words pass: no address, sentence or markup.
-_FOOD_NAME = re.compile(r"(?=.{2,48}$)[^\W\d_][\w%&'’/-]*(?: [\w%&'’/-]+){0,4}")
+_FOOD_NAME = re.compile(r"(?=.{2,48}$)[^\W\d_][\w%&'\u2019/-]*(?: [\w%&'\u2019/-]+){0,4}")
 
 
 class CatalogFoodAnswer(Struct, frozen=True):
