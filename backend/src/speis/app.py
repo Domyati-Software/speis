@@ -59,7 +59,6 @@ from speis.receipts.inbound import (
 )
 from speis.receipts.routes import ReceiptsController
 from speis.recipes.routes import RecipesController
-from speis.stock.live import StockEvents
 from speis.stock.routes import StockController
 from speis.stock.trips import ShoppingTripController
 from speis.web import frontend_router
@@ -115,7 +114,6 @@ def create_app(
     if settings.vapid_private_key is not None:
         sender = push or WebPush(settings.vapid_private_key, settings.public_url)
     sessions = alchemy.create_session_maker()
-    stock_events = StockEvents(settings.database_url, sessions)
     reminders = [send_every_quarter_hour(sessions, sender)] if sender else []
 
     @asynccontextmanager
@@ -205,7 +203,6 @@ def create_app(
         ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
         dependencies={
-            "stock_events": Provide(lambda: stock_events, sync_to_thread=False),
             "settings": Provide(lambda: settings, sync_to_thread=False),
             "db_session": Provide(committing_session(alchemy)),
             "push": Provide(lambda: sender, sync_to_thread=False),

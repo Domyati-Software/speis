@@ -382,7 +382,6 @@
     "down": "{{name}} nach unten",
     "other": "Sonstiges",
     "disconnected": "Offline",
-    "connecting": "Verbindung wird hergestellt …",
     "liveAdded": "{{name}} hinzugefügt",
     "changes_one": "{{count}} Änderung",
     "changes_other": "{{count}} Änderungen",

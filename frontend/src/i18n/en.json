@@ -381,7 +381,6 @@
     "down": "Move {{name}} down",
     "other": "Other",
     "disconnected": "Offline",
-    "connecting": "Connecting …",
     "liveAdded": "{{name}} added",
     "changes_one": "{{count}} change",
     "changes_other": "{{count}} changes",

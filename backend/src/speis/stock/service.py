@@ -84,7 +84,6 @@ from speis.stock.impact import (
     set_lot_price,
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
-from speis.stock.live import notify_stock
 from speis.stock.packs import lot_capacities, set_pack_size, validate_bottle_removal
 from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
 from speis.stock.state import (
@@ -197,8 +196,6 @@ async def run_commands(
         await savepoint.commit()
         listed = _listed(command, record.shopping)
         results.append(CommandResult(command.id, "applied", None, record.saving, listed))
-    if any(result.status == "applied" for result in results):
-        await notify_stock(db, household_id)
     if (analytics := db.info.get("analytics")) is not None:
         capture_command_events(analytics, user_id, household_id, commands, results, source=source)
     return results

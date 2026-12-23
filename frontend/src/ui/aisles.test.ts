@@ -1,5 +1,4 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { reconcile } from "../data/live";
 import { aisles, orderedKeys, readOrder, saveOrder } from "./aisles";
 import { anchorDelta, changes, duringInteraction } from "./LiveShopping";
 import type { ShoppingItem } from "./model";
@@ -63,16 +62,6 @@ it("stores per home and ignores deleted or repeated keys while appending new cat
   ]);
   map.set("speis.aisles.home", "{");
   expect(readOrder("home")).toEqual([]);
-});
-it("coalesces a burst while a snapshot is in flight without losing the trailing read", async () => {
-  const read = vi.fn(() => Promise.resolve());
-  const update = reconcile(read);
-  const first = update();
-  void update();
-  void update();
-  expect(read).toHaveBeenCalledTimes(1);
-  await first;
-  expect(read).toHaveBeenCalledTimes(2);
 });
 it("holds structural changes but updates units and claims and ignores equivalent snapshots", () => {
   const before = [row("milk"), row("bread")];

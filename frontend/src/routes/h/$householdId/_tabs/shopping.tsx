@@ -92,13 +92,11 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
   const first = notice[0];
   const message = !online
     ? t("shopping.disconnected")
-    : !trip.connected
-      ? t("shopping.connecting")
-      : first && notice.length === 1 && first.added
-        ? t("shopping.liveAdded", { name: first.item.name })
-        : first
-          ? t("shopping.changes", { count: notice.length })
-          : "";
+    : first && notice.length === 1 && first.added
+      ? t("shopping.liveAdded", { name: first.item.name })
+      : first
+        ? t("shopping.changes", { count: notice.length })
+        : "";
   const target = notice.find(({ item }) => items.some((row) => row.id === item.id));
   const onBasket = () => {
     const declinedAt = tripDeclinedAt(householdId);
@@ -175,14 +173,14 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
           )}
         </div>
       )}
-      {together && (
+      {together && tripRunning && (
         <div
           data-live
           className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 h-11 bg-canvas lg:top-[calc(5rem+env(safe-area-inset-top))]"
         >
           <button
             type="button"
-            disabled={!target || !online || !trip.connected}
+            disabled={!target || !online}
             className="pressable h-11 w-full truncate rounded-xl px-2 text-sm font-bold text-brand-ink enabled:bg-brand-soft"
             onClick={() => {
               const row = Array.from(
