@@ -840,6 +840,7 @@ export interface components {
     schemas: {
         /** Add */
         Add: {
+            receipt?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -860,7 +861,6 @@ export interface components {
             barcode?: string | null;
             receipt_text?: string | null;
             unit_price_cents?: number | null;
-            receipt?: string | null;
             /** @constant */
             type: "add";
         };
@@ -978,17 +978,18 @@ export interface components {
         };
         /** CreateCategory */
         CreateCategory: {
+            receipt?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
             occurred_at: string;
             name: string;
-            receipt?: string | null;
             /** @constant */
             type: "create_category";
         };
         /** CreateFood */
         CreateFood: {
+            receipt?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1003,7 +1004,6 @@ export interface components {
              */
             date_kind?: "use_by" | "best_before";
             icon?: string | null;
-            receipt?: string | null;
             /** @constant */
             type: "create_food";
         };
@@ -1339,6 +1339,7 @@ export interface components {
         };
         /** LinkBarcode */
         LinkBarcode: {
+            receipt?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1350,12 +1351,12 @@ export interface components {
             pack_size?: number | null;
             /** @default true */
             picked?: boolean;
-            receipt?: string | null;
             /** @constant */
             type: "link_barcode";
         };
         /** LinkReceiptText */
         LinkReceiptText: {
+            receipt?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1367,7 +1368,6 @@ export interface components {
             picked?: boolean;
             store?: string | null;
             name?: string | null;
-            receipt?: string | null;
             /** @constant */
             type: "link_receipt_text";
         };
@@ -1941,6 +1941,7 @@ export interface components {
         };
         /** ShoppingRemove */
         ShoppingRemove: {
+            receipt?: string | null;
             /** Format: uuid */
             id: string;
             /** Format: date-time */
@@ -1948,7 +1949,6 @@ export interface components {
             food_id?: string | null;
             variant?: string | null;
             text?: string | null;
-            receipt?: string | null;
             /** @constant */
             type: "shopping_remove";
         };

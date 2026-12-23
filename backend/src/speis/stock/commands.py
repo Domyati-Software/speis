@@ -20,6 +20,7 @@ from speis.stock.apply import (
     Confirm,
     Discard,
     Freeze,
+    FromReceipt,
     Gone,
     LotKey,
     Move,
@@ -39,19 +40,18 @@ StoreKey = Annotated[str, Meta(min_length=1, max_length=20)]
 LinkSource = Literal["barcode", "receipt_line"]
 
 
-class CreateCategory(Struct, tag="create_category", kw_only=True):
+class CreateCategory(FromReceipt, tag="create_category", kw_only=True):
     """A reusable category for this household. The command id becomes the category key."""
 
     id: UUID
     occurred_at: datetime
     name: Category
-    receipt: UUID | None = None
 
     def __post_init__(self) -> None:
         structs.force_setattr(self, "name", " ".join(self.name.split()))
 
 
-class CreateFood(Struct, tag="create_food", kw_only=True):
+class CreateFood(FromReceipt, tag="create_food", kw_only=True):
     """A custom food for this household. The command id becomes the food id."""
 
     id: UUID
@@ -61,7 +61,6 @@ class CreateFood(Struct, tag="create_food", kw_only=True):
     location_kind: LocationKind
     date_kind: DateKind = "best_before"
     icon: str | None = None
-    receipt: UUID | None = None
 
 
 class SetFoodIcon(Struct, tag="set_food_icon", kw_only=True):
@@ -226,16 +225,15 @@ class ShoppingSetVariant(NormalizesVariant, Struct, tag="shopping_set_variant", 
         structs.force_setattr(self, "new_variant", normalize_variant(self.new_variant))
 
 
-class ShoppingRemove(NormalizesVariant, Struct, tag="shopping_remove", kw_only=True):
+class ShoppingRemove(NormalizesVariant, FromReceipt, tag="shopping_remove", kw_only=True):
     id: UUID
     occurred_at: datetime
     food_id: UUID | None = None
     variant: Variant | None = None
     text: ShoppingText | None = None
-    receipt: UUID | None = None
 
 
-class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
+class LinkBarcode(NormalizesVariant, FromReceipt, tag="link_barcode", kw_only=True):
     """Remembers that a barcode is this food and variant, replacing an earlier link.
     `pack_size` is the pieces in this package, for a food counted by the piece. `picked` is
     false when the member kept the food Speis guessed, and true when they chose it."""
@@ -247,10 +245,9 @@ class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
     variant: Variant | None = None
     pack_size: Units | None = None
     picked: bool = True
-    receipt: UUID | None = None
 
 
-class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_only=True):
+class LinkReceiptText(NormalizesVariant, FromReceipt, tag="link_receipt_text", kw_only=True):
     """Remembers that a receipt line is this food and variant, or with no food that it is not
     food, replacing an earlier link. `picked` is false when the member kept the food Speis
     guessed. `store` and `name` are where the line was printed and how, for the list of links."""
@@ -263,7 +260,6 @@ class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_onl
     picked: bool = True
     store: StoreKey | None = None
     name: ReceiptText | None = None
-    receipt: UUID | None = None
 
 
 class ForgetLink(Struct, tag="forget_link", kw_only=True):

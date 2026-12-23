@@ -35,6 +35,7 @@ from speis.stock.apply import (
     Confirm,
     Discard,
     Freeze,
+    FromReceipt,
     Gone,
     Lot,
     LotCommand,
@@ -176,13 +177,7 @@ async def run_commands(
             results.append(CommandResult(command.id, "duplicate", None, listed=listed))
             continue
         try:
-            after_undo: UUID | None = getattr(command, "after_undo", None)
-            if after_undo is not None and not await _applied(db, household_id, after_undo, "undo"):
-                raise Rejected("stock_changed")
-            # Only the member whose take got the receipt adds its items; the rest are rejected.
-            take: UUID | None = getattr(command, "receipt", None)
-            if take is not None and not await _applied(db, household_id, take, "take_receipt"):
-                raise Rejected("receipt_gone")
+            await _check_condition(db, household_id, command)
             record = await _handle(db, ctx, command)
         except Rejected as rejection:
             await savepoint.rollback()
@@ -204,6 +199,23 @@ async def run_commands(
     if (analytics := db.info.get("analytics")) is not None:
         capture_command_events(analytics, user_id, household_id, commands, results, source=source)
     return results
+
+
+async def _check_condition(db: AsyncSession, household_id: UUID, command: Command) -> None:
+    """Rejects a command that depends on another one that did not apply."""
+    if (
+        isinstance(command, UseUp | Discard | Gone | CheckStock)
+        and command.after_undo is not None
+        and not await _applied(db, household_id, command.after_undo, "undo")
+    ):
+        raise Rejected("stock_changed")
+    # Only the member whose take got the receipt adds its items; the rest are rejected.
+    if (
+        isinstance(command, FromReceipt)
+        and command.receipt is not None
+        and not await _applied(db, household_id, command.receipt, "take_receipt")
+    ):
+        raise Rejected("receipt_gone")
 
 
 async def _applied(db: AsyncSession, household_id: UUID, event_id: UUID, kind: str) -> bool:

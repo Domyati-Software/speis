@@ -4580,6 +4580,17 @@
         "schemas": {
             "Add": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -4678,17 +4689,6 @@
                         ],
                         "maximum": 100000,
                         "minimum": 1
-                    },
-                    "receipt": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uuid"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     },
                     "type": {
                         "type": "string",
@@ -5154,6 +5154,17 @@
             },
             "CreateCategory": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -5166,17 +5177,6 @@
                         "type": "string",
                         "maxLength": 60,
                         "minLength": 1
-                    },
-                    "receipt": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uuid"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     },
                     "type": {
                         "type": "string",
@@ -5194,6 +5194,17 @@
             },
             "CreateFood": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -5233,17 +5244,6 @@
                         "oneOf": [
                             {
                                 "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "receipt": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uuid"
                             },
                             {
                                 "type": "null"
@@ -6708,6 +6708,17 @@
             },
             "LinkBarcode": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -6750,17 +6761,6 @@
                         "type": "boolean",
                         "default": true
                     },
-                    "receipt": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uuid"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
                     "type": {
                         "type": "string",
                         "const": "link_barcode"
@@ -6778,6 +6778,17 @@
             },
             "LinkReceiptText": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -6840,17 +6851,6 @@
                         ],
                         "maxLength": 80,
                         "minLength": 1
-                    },
-                    "receipt": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uuid"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     },
                     "type": {
                         "type": "string",
@@ -9286,6 +9286,17 @@
             },
             "ShoppingRemove": {
                 "properties": {
+                    "receipt": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "id": {
                         "type": "string",
                         "format": "uuid"
@@ -9327,17 +9338,6 @@
                         ],
                         "maxLength": 80,
                         "minLength": 1
-                    },
-                    "receipt": {
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "uuid"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     },
                     "type": {
                         "type": "string",
