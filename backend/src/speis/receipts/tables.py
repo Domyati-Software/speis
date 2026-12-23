@@ -39,7 +39,10 @@ _CELL = re.compile(
     rf"|(?P<tax>[A-D](?:/[A-D])?)"
     rf")\s*$"
 )
-_QUALIFIER = rf"(?:in\s+{CURR_SYM}|{CURR_SYM}|brutto|\((?:incl|inkl)\.?\s*(?:vat|mwst)\.?\))"
+# A tax rate and a count that text extraction joined into one word: "7.0%20".
+_RATE_COUNT = re.compile(r"(?:^|(?<=\s))(?P<pct>\d{1,2}(?:[.,]\d)?%)(?P<int>\d{1,3})\s*$")
+_TAX_INCLUDED = r"(?:incl|inkl)\.?\s*(?:vat|mwst)\.?"
+_QUALIFIER = rf"(?:in\s+{CURR_SYM}|{CURR_SYM}|brutto|{_TAX_INCLUDED}|\({_TAX_INCLUDED}\))"
 _TABLE_TOTAL = re.compile(
     rf"(?i)(?:gesamt(?:summe|betrag|preis)?|summe|total|endsumme|endbetrag|rechnungsbetrag"
     rf"|zahlbetrag|zu\s+zahlen|grand\s+total|amount\s+due)"
@@ -72,6 +75,9 @@ _CHARGE = re.compile(
     r"(?i)^(?:zzgl\.?\s+)?(?:(?:einweg|mehrweg)?pfand|leergut|liefer(?:gebühr|ung|kosten|pauschale)"
     r"|delivery|service\s?fee|servicegebühr|versand(?:kosten)?|shipping|porto"
     r"|bearbeitungsgebühr|(?:klein|minder)mengenzuschlag|trinkgeld|tip)\b"
+    # A packaging word starts a goods name too ("Verpackung beschädigt - ..."): only the whole name.
+    r"|^(?:zzgl\.?\s+)?(?:(?:kühl|isolier)?verpackung(?:spauschale|skosten)?"
+    r"|kühl(?:pauschale|versand)|packaging(?:\s+fee)?)\W*(?:\d{1,2}(?:[.,]\d)?\s?%\W*)?$"
 )
 _LEAD = re.compile(r"^(\d{1,3})\s+(?=\S)")
 _MAX_MERGED_BLOCKS = 10
@@ -128,7 +134,8 @@ class _Block(NamedTuple):
     text_end: int
 
 
-def _header_roles(line: str) -> frozenset[str]:
+def header_roles(line: str) -> frozenset[str]:
+    """The column roles a table header line names, or none when the line is no table header."""
     if re.search(AMOUNT_ANY, line):
         return frozenset()
     roles = frozenset(role for role, pattern in _ROLES.items() if pattern.search(line))
@@ -136,11 +143,26 @@ def _header_roles(line: str) -> frozenset[str]:
     return roles if counted and len(roles - {"pos"}) >= 3 else frozenset()
 
 
-def _split_cells(line: str) -> _Cells:
+def _split_cells(line: str, *, joined_count: bool = False) -> _Cells:
+    """`joined_count` reads a rate and a count joined into one word, for a table with a count
+    and a rate column, as long as no other rate, count or tax code was read to the right of it."""
     parsed: list[_Cell] = []
     seen_kinds: set[CellKind] = set()
     rest = line
-    while found := _CELL.search(rest):
+    while True:
+        found = _CELL.search(rest)
+        if found is None:
+            joined = _RATE_COUNT.search(rest) if joined_count else None
+            if joined is None or seen_kinds & {"pct", "int", "tax"}:
+                break
+            rate, count = joined["pct"], joined["int"]
+            parsed[:0] = [
+                _Cell("pct", rate, number=float(rate.rstrip("%").replace(",", "."))),
+                _Cell("int", count, cents=int(count)),
+            ]
+            seen_kinds |= {"pct", "int"}
+            rest = rest[: joined.start()].rstrip()
+            continue
         kind = found.lastgroup
         if kind not in ("money", "pct", "int", "tax"):
             break
@@ -181,6 +203,9 @@ def _row_amounts(cells: _Cells, lead: int | None) -> tuple[int, int, int | None]
         elif cell.kind == "pct" and cell.number is not None:
             rate = cell.number
     total = moneys[-1]
+    # None of something costs nothing: the count was misread, and dropping the row would hide it.
+    if count == 0 and total > 0:
+        return None
     if len(moneys) == 1:
         return (count if count is not None else lead or 1), total, None
     if count is None and all(amount == 0 for amount in moneys):
@@ -265,8 +290,33 @@ def _table_items(rows: list[_Row], *, gross: bool) -> list[ReceiptLine]:
     return items
 
 
+def _has_joined_counts(header: str, lines: list[str]) -> bool:
+    """Whether the rows below `header` print their count joined to their tax rate ("7.0%20"),
+    rather than before a name that ends in the same form: "2 Schokolade 70%100"."""
+    if not {"qty", "vat"} <= header_roles(header):
+        return False
+    joined = [line for line in lines if _split_cells(line) != _split_cells(line, joined_count=True)]
+    leads = [int(found[1]) if (found := _LEAD.match(line)) else None for line in joined]
+    if not joined or None in leads or _ROLES["pos"].search(header):
+        return bool(joined)
+    # Numbers that start every row count it, unless they number the rows below a header that does
+    # not start with the count.
+    firsts = {role: m.start() for role, words in _ROLES.items() if (m := words.search(header))}
+    numbered = [int(found[1]) for line in lines if (found := _LEAD.match(line))]
+    return min(firsts, key=lambda role: firsts[role]) != "qty" and numbered == list(
+        range(1, len(numbered) + 1)
+    )
+
+
+def has_unread_counts(lines: list[str]) -> bool:
+    """Whether a table that did not reconcile prints counts joined to their rates. A reader of
+    single lines takes them for a part of the name."""
+    return any(_has_joined_counts(line, lines[i + 1 :]) for i, line in enumerate(lines))
+
+
 def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Block:
-    roles = _header_roles(lines[start])
+    roles = header_roles(lines[start])
+    joined_count = _has_joined_counts(lines[start], lines[start + 1 : end])
     entries: list[tuple[_Cells, tuple[str, ...]]] = []
     totals: list[_Summary] = []
     taxes: list[_Summary] = []
@@ -292,7 +342,7 @@ def _scan_block(lines: list[str], start: int, end: int, text_start: int) -> _Blo
                 nets.append(_Summary(len(entries), amount_cents(net_m["amount"]), idx))
             pending.clear()
             continue
-        cells = _split_cells(line)
+        cells = _split_cells(line, joined_count=joined_count)
         if any(cell.kind == "money" for cell in cells.items):
             entries.append((cells, tuple(pending)))
             pending.clear()
@@ -365,7 +415,7 @@ def _reconcile_blocks(blocks: list[_Block]) -> ParsedReceipt | None:
 def parse_table_sections(lines: list[str]) -> tuple[list[tuple[ParsedReceipt, str]], bool]:
     """Parse header-led blocks once in linear time, returning `(sections, had_unreconciled)`.
     Every line belongs to exactly one section, including lines printed below a total."""
-    headers = [i for i, line in enumerate(lines) if _header_roles(line)]
+    headers = [i for i, line in enumerate(lines) if header_roles(line)]
     if not headers:
         return [], False
     blocks = [
