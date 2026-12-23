@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { keys, useData } from "../data/queries";
@@ -8,6 +8,8 @@ import { Icon } from "../ui/Icon";
 import { useLanguage } from "../ui/parts";
 import { useOnline } from "../ui/useOnline";
 import { visibleTime } from "./visibleTime";
+
+const EbonReview = lazy(() => import("./EbonReview"));
 
 const action =
   "min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-lg text-sm font-extrabold text-brand-ink focus-visible:outline-3 focus-visible:outline-offset-2 motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[.97] disabled:opacity-60";
@@ -18,6 +20,7 @@ export function EbonImports({ householdId, history = false }: Props) {
   const { t } = useTranslation();
   const api = useData();
   const client = useQueryClient();
+  const [review, setReview] = useState<ImportedEbon | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [limit, setLimit] = useState(10);
   const [retained, setRetained] = useState<string[]>([]);
@@ -72,6 +75,11 @@ export function EbonImports({ householdId, history = false }: Props) {
       <span role="status" aria-atomic="true" className="sr-only">
         {status}
       </span>
+      {review && (
+        <Suspense fallback={null}>
+          <EbonReview householdId={householdId} batch={review} onClose={() => setReview(null)} />
+        </Suspense>
+      )}
       {first && (
         <section className="flex flex-col gap-2 rounded-2xl bg-brand-soft p-3.5 text-ink tabular-nums">
           {history && <h3 className="text-base font-extrabold">{t("ebon.recent")}</h3>}
@@ -94,6 +102,8 @@ export function EbonImports({ householdId, history = false }: Props) {
                 householdId={householdId}
                 history={history}
                 row={row}
+                reviewing={!!review}
+                open={() => setReview(row)}
                 retain={() => setRetained((old) => [...old, row.id])}
                 dismiss={() => dismiss(row.id)}
                 announce={setStatus}
@@ -115,11 +125,15 @@ function Entry({
   householdId,
   history,
   row,
+  reviewing,
+  open,
   retain,
   dismiss,
   announce,
 }: Props & {
   row: ImportedEbon;
+  reviewing: boolean;
+  open: () => void;
   retain: () => void;
   dismiss: () => void;
   announce: (s: string) => void;
@@ -130,9 +144,6 @@ function Entry({
   const api = useData();
   const client = useQueryClient();
   const ref = useRef<HTMLElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  const [limit, setLimit] = useState(0);
   const change = useMutation({
     mutationFn: (kind: "undo" | "dismiss" | "seen") =>
       api.changeImport(householdId, row.id, kind === "undo" ? "undo" : "dismiss"),
@@ -166,7 +177,7 @@ function Entry({
     row.undone ||
     !row.can_undo ||
     !online ||
-    limit > 0 ||
+    reviewing ||
     change.isPending ||
     change.isError;
   useEffect(() => {
@@ -206,12 +217,6 @@ function Entry({
     <article
       ref={ref}
       className="flex flex-col gap-2 border-divider border-t py-2 first:border-0 first:pt-0 last:pb-0"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && limit) {
-          setLimit(0);
-          trigger.current?.focus();
-        }
-      }}
     >
       <div className="flex items-start gap-2 text-[15px] font-extrabold wrap-anywhere">
         <Icon name="receipt" size={18} className="mt-0.5 shrink-0 text-brand-ink" />
@@ -250,13 +255,12 @@ function Entry({
             )}
             <button
               type="button"
-              ref={trigger}
-              aria-expanded={limit > 0}
-              aria-controls={id}
+              aria-haspopup="dialog"
               className={action}
-              onClick={() => setLimit(limit ? 0 : 10)}
+              disabled={change.isPending}
+              onClick={open}
             >
-              {limit ? t("ebon.less") : t("ebon.view")}
+              {t("ebon.view")}
             </button>
             {!history && (
               <button
@@ -274,27 +278,6 @@ function Entry({
               {t("ebon.retry")}
             </p>
           )}
-          <div id={id} hidden={!limit}>
-            <ul className="flex flex-col gap-2 text-sm font-semibold">
-              {row.items.slice(0, limit).map((item) => (
-                <li className="flex flex-wrap justify-between gap-2" key={item.event_id}>
-                  <span className="wrap-anywhere">
-                    {item.units} × {item.name}
-                  </span>
-                  <span className="text-ink-2">
-                    {item.expires_on
-                      ? new Date(item.expires_on).toLocaleDateString(language, { timeZone: "UTC" })
-                      : t("ebon.noDate")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {limit < row.items.length && (
-              <button type="button" className={action} onClick={() => setLimit(limit + 10)}>
-                {t("ebon.more")}
-              </button>
-            )}
-          </div>
         </>
       )}
     </article>

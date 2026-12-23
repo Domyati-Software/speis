@@ -1,6 +1,7 @@
 """One transaction per delivery, one independently reversible group per known eBon."""
 
 from datetime import UTC, date, datetime, timedelta
+from typing import Annotated
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -8,18 +9,20 @@ import msgspec
 from litestar import Controller, get, post
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
-from litestar.params import FromPath
+from litestar.params import FromPath, JSONBody
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.resolution import Known
 from speis.db.models import (
     EbonImport,
+    EventRow,
     Food,
     FoodHabit,
     Household,
     Location,
     Membership,
+    ReceiptAlias,
     WaitingReceipt,
     variant_pack_size,
 )
@@ -30,7 +33,15 @@ from speis.receipts.collect import ModelOnlyReceipt
 from speis.receipts.routes import NotFood, match_receipt
 from speis.receipts.stores import STORE_NAMES, StoreReceipt
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add
-from speis.stock.commands import Undo
+from speis.stock.commands import (
+    Command,
+    CreateCategory,
+    CreateFood,
+    LinkBarcode,
+    LinkReceiptText,
+    Undo,
+)
+from speis.stock.routes import MAX_COMMANDS
 from speis.stock.service import can_undo_adds, run_commands
 
 RECOVERY = timedelta(days=14)
@@ -157,6 +168,32 @@ def _recent(home: UUID):
     )
 
 
+class Correction(msgspec.Struct):
+    commands: Annotated[list[Command], msgspec.Meta(max_length=MAX_COMMANDS)]
+
+
+async def _originals(db: AsyncSession, row: EbonImport) -> list[Add]:
+    items = msgspec.convert(row.items, list[ImportedItem])
+    ids = [item.event_id for item in items]
+    events = await db.scalars(
+        select(EventRow).where(EventRow.household_id == row.household_id, EventRow.id.in_(ids))
+    )
+    by_id = {event.id: msgspec.convert(event.payload["command"], Add) for event in events}
+    if not all(i in by_id for i in ids):
+        raise ClientException("stock_changed", status_code=409)
+    return [by_id[i] for i in ids]
+
+
+async def _reverse(db: AsyncSession, row: EbonImport, user: UUID) -> None:
+    ids = [item.event_id for item in msgspec.convert(row.items, list[ImportedItem])]
+    if not await can_undo_adds(db, row.household_id, ids):
+        raise ClientException("stock_changed", status_code=409)
+    commands = [Undo(id=uuid4(), occurred_at=datetime.now(UTC), event_id=i) for i in reversed(ids)]
+    results = await run_commands(db, row.household_id, user, commands)
+    if any(result.status != "applied" for result in results):
+        raise ClientException("stock_changed", status_code=409)
+
+
 class ImportsController(Controller):
     path = "/ebon-imports"
 
@@ -219,13 +256,88 @@ class ImportsController(Controller):
             raise NotFoundException()
         if row.undone:
             return
-        ids = [item.event_id for item in msgspec.convert(row.items, list[ImportedItem])]
-        if not await can_undo_adds(db_session, home, ids):
+        await _reverse(db_session, row, user)
+        row.undone = True
+
+    @get("/{import_id:uuid}/review")
+    async def review(
+        self,
+        import_id: FromPath[UUID],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> list[Add]:
+        """Read the exact lot choices, including prices and estimates, without taking stock out."""
+        row = await db_session.scalar(
+            _recent(membership.household_id).where(EbonImport.id == import_id)
+        )
+        if row is None or row.undone:
+            raise NotFoundException()
+        return await _originals(db_session, row)
+
+    @post("/{import_id:uuid}/correct", status_code=204)
+    async def correct(
+        self,
+        import_id: FromPath[UUID],
+        data: JSONBody[Correction],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> None:
+        """Replace atomically. Stale corrections and undos cannot target the next revision."""
+        home, user = membership.household_id, membership.user_id
+        await lock_member_household(db_session, home, user)
+        row = await db_session.scalar(
+            _recent(home).where(EbonImport.id == import_id).with_for_update()
+        )
+        if row is None or row.undone:
             raise ClientException("stock_changed", status_code=409)
-        commands = [
-            Undo(id=uuid4(), occurred_at=datetime.now(UTC), event_id=i) for i in reversed(ids)
-        ]
+        originals = await _originals(db_session, row)
+        items = msgspec.convert(row.items, list[ImportedItem])
+        lines = {
+            add.receipt_text: (add, item.name) for add, item in zip(originals, items, strict=True)
+        }
+        revised: list[ImportedItem] = []
+        commands: list[Command] = []
+        for command in data.commands:
+            if (
+                not isinstance(
+                    command, Add | LinkReceiptText | LinkBarcode | CreateFood | CreateCategory
+                )
+                or command.receipt
+            ):
+                raise ClientException("invalid_entry")
+            if isinstance(command, Add):
+                if command.receipt_text not in lines:
+                    raise ClientException("invalid_entry")
+                original, name = lines[command.receipt_text]
+                command = msgspec.structs.replace(command, occurred_at=original.occurred_at)
+                revised.append(
+                    ImportedItem(
+                        command.id,
+                        command.food_id,
+                        command.location_id,
+                        name,
+                        command.units,
+                        command.expires_on,
+                        command.variant,
+                    )
+                )
+            elif isinstance(command, LinkReceiptText):
+                if command.text not in lines:
+                    raise ClientException("invalid_entry")
+                previous = lines[command.text][0]
+                alias = await db_session.get(ReceiptAlias, (home, command.text))
+                if not alias or (alias.food_id, alias.variant) != (
+                    previous.food_id,
+                    previous.variant,
+                ):
+                    raise ClientException("stock_changed", status_code=409)
+            commands.append(command)
+        await _reverse(db_session, row, user)
         results = await run_commands(db_session, home, user, commands)
         if any(result.status != "applied" for result in results):
             raise ClientException("stock_changed", status_code=409)
-        row.undone = True
+        if revised:
+            row.id = uuid4()
+            row.items = msgspec.to_builtins(revised)
+        else:
+            row.undone = True

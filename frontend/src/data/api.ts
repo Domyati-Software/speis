@@ -127,6 +127,20 @@ export function createApiData(
         }),
       ),
     imports: (id) => ok(api.GET("/api/households/{household_id}/ebon-imports", household(id))),
+    reviewImport: (id, batch) =>
+      ok(
+        api.GET("/api/households/{household_id}/ebon-imports/{import_id}/review", {
+          params: { path: { household_id: id, import_id: batch } },
+        }),
+      ),
+    correctImport: async (id, batch, commands) => {
+      await ok(
+        api.POST("/api/households/{household_id}/ebon-imports/{import_id}/correct", {
+          params: { path: { household_id: id, import_id: batch } },
+          body: { commands },
+        }),
+      );
+    },
     changeImport: async (id, batch, action) => {
       await ok(
         api.POST(`/api/households/{household_id}/ebon-imports/{import_id}/${action}`, {

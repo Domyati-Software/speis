@@ -251,7 +251,7 @@ test("an eBon from a member's other mailbox arrives once they add it", async ({ 
   await expect(page.getByText("anna@web.de", { exact: true })).toBeHidden();
 });
 
-test("opt in, inspect an automatic eBon and undo from Receipt Mail after departure", async ({
+test("opt in, inspect, correct and undo an automatic eBon from Receipt Mail after departure", async ({
   page,
 }) => {
   const id = await signIn(page);
@@ -272,7 +272,10 @@ test("opt in, inspect an automatic eBon and undo from Receipt Mail after departu
   await expect(entry).toBeVisible();
   const view = entry.getByRole("button", { name: "Artikel ansehen" });
   await view.click();
-  await expect(entry.getByText("1 × MILCH")).toBeVisible();
+  const review = page.getByRole("region", { name: "Kassenbon" });
+  await expect(review.getByText("Milch", { exact: true })).toBeVisible();
+  const save = review.getByRole("button", { name: "Änderungen speichern" });
+  await expect(save).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(view).toBeFocused();
   await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(320);
@@ -290,6 +293,18 @@ test("opt in, inspect an automatic eBon and undo from Receipt Mail after departu
   await openReceiptMail(page, id);
   await expect(toggle).toBeChecked();
   await expect(entry.getByText(/Rückgängig bis/)).toBeVisible();
-  await entry.getByRole("button", { name: "Rückgängig", exact: true }).click();
+  await view.click();
+  await review.getByText("Milch", { exact: true }).click();
+  await page.getByRole("button", { name: "Eins mehr", exact: true }).click();
+  await page.getByRole("button", { name: "Fertig", exact: true }).click();
+  await save.click();
+  const corrected = page
+    .getByRole("article")
+    .filter({ hasText: "REWE · 2 Artikel automatisch hinzugefügt" });
+  await expect(corrected).toBeVisible();
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  expect((await stock()).lots).toMatchObject([{ units: 2 }]);
+  await corrected.getByRole("button", { name: "Rückgängig", exact: true }).click();
   await expect(page.getByRole("article").getByText(/Import rückgängig gemacht/)).toBeVisible();
+  expect((await stock()).lots).toEqual([]);
 });

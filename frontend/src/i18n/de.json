@@ -10,14 +10,18 @@
     "multiple": "{{count}} eBons hinzugefügt",
     "view": "Artikel ansehen",
     "more": "Mehr anzeigen",
-    "less": "Weniger anzeigen",
     "dismiss": "Ausblenden",
     "undoing": "Wird rückgängig gemacht …",
     "undone": "Import rückgängig gemacht",
     "changed": "Artikel wurden geändert. Bitte einzeln prüfen.",
     "until": "Rückgängig bis {{deadline}}",
     "retry": "Aktualisierung fehlgeschlagen. Erneut versuchen.",
-    "noDate": "Noch kein Datum"
+    "save": "Änderungen speichern",
+    "discard": "Änderungen verwerfen?",
+    "unchanged": "Dein Vorrat bleibt unverändert.",
+    "updated": "Kassenbon aktualisiert",
+    "saving": "Wird gespeichert …",
+    "hint": "Entferne das Häkchen, um einen Artikel aus dem Vorrat zu nehmen."
   },
   "common": {
     "add": "Hinzufügen",

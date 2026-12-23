@@ -694,6 +694,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/ebon-imports/{import_id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct */
+        post: operations["ApiHouseholdsHouseholdIdEbonImportsImportIdCorrectCorrect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/ebon-imports/{import_id}/dismiss": {
         parameters: {
             query?: never;
@@ -720,6 +737,23 @@ export interface paths {
         };
         /** Recent */
         get: operations["ApiHouseholdsHouseholdIdEbonImportsRecent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/ebon-imports/{import_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review */
+        get: operations["ApiHouseholdsHouseholdIdEbonImportsImportIdReviewReview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1047,6 +1081,10 @@ export interface components {
             lot: components["schemas"]["LotKey"];
             /** @constant */
             type: "confirm";
+        };
+        /** Correction */
+        Correction: {
+            commands: (components["schemas"]["Add"] | components["schemas"]["UseUp"] | components["schemas"]["Discard"] | components["schemas"]["Gone"] | components["schemas"]["SetLevel"] | components["schemas"]["Open"] | components["schemas"]["Freeze"] | components["schemas"]["Move"] | components["schemas"]["SetExpiry"] | components["schemas"]["Confirm"] | components["schemas"]["SetVariant"] | components["schemas"]["SetFood"] | components["schemas"]["CreateCategory"] | components["schemas"]["CreateFood"] | components["schemas"]["RenameFood"] | components["schemas"]["SetFoodIcon"] | components["schemas"]["DeleteFood"] | components["schemas"]["SetPackSize"] | components["schemas"]["SetMinQuantity"] | components["schemas"]["CheckStock"] | components["schemas"]["AvoidDuplicate"] | components["schemas"]["LinkBarcode"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["ForgetLink"] | components["schemas"]["ForgetShelfLife"] | components["schemas"]["SetShelfLife"] | components["schemas"]["ShoppingAdd"] | components["schemas"]["ShoppingCheck"] | components["schemas"]["ShoppingClaim"] | components["schemas"]["ShoppingSetQuantity"] | components["schemas"]["ShoppingSetVariant"] | components["schemas"]["ShoppingRemove"] | components["schemas"]["SaveRecipe"] | components["schemas"]["DeleteRecipe"] | components["schemas"]["TakeReceipt"] | components["schemas"]["Undo"])[];
         };
         /** CreateCategory */
         CreateCategory: {
@@ -4047,6 +4085,46 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdEbonImportsImportIdCorrectCorrect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdEbonImportsImportIdDismissDismiss: {
         parameters: {
             query?: never;
@@ -4101,6 +4179,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportedEbon"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdEbonImportsImportIdReviewReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Add"][];
                 };
             };
             /** @description Bad request syntax or unsupported method */

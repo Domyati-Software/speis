@@ -10,14 +10,18 @@
     "multiple": "{{count}} eBons added",
     "view": "View items",
     "more": "Show more",
-    "less": "Show less",
     "dismiss": "Dismiss",
     "undoing": "Undoing…",
     "undone": "Import undone",
     "changed": "Items changed. Check them individually.",
     "until": "Undo until {{deadline}}",
     "retry": "Couldn’t update. Try again.",
-    "noDate": "No date yet"
+    "save": "Save changes",
+    "discard": "Discard changes?",
+    "unchanged": "Your stock will stay as it is.",
+    "updated": "Receipt updated",
+    "saving": "Saving…",
+    "hint": "Uncheck an item to remove it from stock."
   },
   "common": {
     "add": "Add",

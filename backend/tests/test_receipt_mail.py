@@ -1116,6 +1116,7 @@ async def test_auto_ebon_undo(anna: Home, changed: bool) -> None:
         )
         assert not (await anna.get_json("ebon-imports"))[0]["can_undo"]
         before = await anna.lots()
+        assert (await anna.client.post(path + "/correct", json={"commands": []})).status_code == 409
         assert (await anna.client.post(path + "/undo")).status_code == 409
         assert await anna.lots() == before
     else:
@@ -1160,3 +1161,31 @@ async def test_auto_ebon_does_not_repeat_a_manually_taken_receipt(anna: Home) ->
     assert not await anna.lots()
     assert not await waiting(anna)
     assert not await anna.get_json("ebon-imports")
+
+
+async def test_correct_auto_ebon_atomically(anna: Home) -> None:
+    address = await enable_auto(anna)
+    await deliver(anna.client, receipt_mail(("milk.pdf", receipt_pdf("MILCH  1,19 B"))), address)
+    [batch] = await anna.get_json("ebon-imports")
+    path = f"/api/households/{anna.id}/ebon-imports/{batch['id']}"
+    original = await anna.lots()
+    [add] = (await anna.client.get(path + "/review")).json()
+    assert add["receipt_text"] == "MILCH" and add["unit_price_cents"] == 119
+    assert await anna.lots() == original
+    # Even a failure after undoing the old lot leaves it intact.
+    assert (await anna.client.post(path + "/correct", json={"commands": [add]})).status_code == 409
+    assert await anna.lots() == original
+    edit = {**add, **command("add", units=3, location_id=anna.pantry, variant="Bio")}
+    link = command("link_receipt_text", text="MILCH", food_id=MILK, variant="Bio")
+    body = {"commands": [edit, link]}
+    assert (await anna.client.post(path + "/correct", json=body)).status_code == 204
+    assert (await anna.client.post(path + "/correct", json=body)).status_code == 409
+    [lot] = await anna.lots()
+    assert lot["units"] == 3 and lot["location_id"] == anna.pantry
+    [updated] = await anna.get_json("ebon-imports")
+    assert updated["count"] == 3 and updated["items"][0]["variant"] == "Bio"
+    [alias] = await anna.get_json("receipts/links")
+    assert alias["variant"] == "Bio"
+    undo = f"/api/households/{anna.id}/ebon-imports/{updated['id']}/undo"
+    assert (await anna.client.post(undo)).status_code == 204
+    assert not await anna.lots()

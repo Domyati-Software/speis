@@ -3703,6 +3703,89 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/ebon-imports/{import_id}/correct": {
+            "post": {
+                "summary": "Correct",
+                "operationId": "ApiHouseholdsHouseholdIdEbonImportsImportIdCorrectCorrect",
+                "parameters": [
+                    {
+                        "name": "import_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Correction"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/ebon-imports/{import_id}/dismiss": {
             "post": {
                 "summary": "Dismiss",
@@ -3801,6 +3884,89 @@
                                 "schema": {
                                     "items": {
                                         "$ref": "#/components/schemas/ImportedEbon"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/ebon-imports/{import_id}/review": {
+            "get": {
+                "summary": "Review",
+                "operationId": "ApiHouseholdsHouseholdIdEbonImportsImportIdReviewReview",
+                "parameters": [
+                    {
+                        "name": "import_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/Add"
                                     },
                                     "type": "array"
                                 }
@@ -5462,6 +5628,131 @@
                     "type"
                 ],
                 "title": "Confirm"
+            },
+            "Correction": {
+                "properties": {
+                    "commands": {
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/Add"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/UseUp"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/Discard"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/Gone"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetLevel"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/Open"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/Freeze"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/Move"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetExpiry"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/Confirm"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetVariant"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetFood"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CreateCategory"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CreateFood"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/RenameFood"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetFoodIcon"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/DeleteFood"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetPackSize"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetMinQuantity"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CheckStock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/AvoidDuplicate"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/LinkBarcode"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/LinkReceiptText"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ForgetLink"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ForgetShelfLife"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SetShelfLife"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ShoppingAdd"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ShoppingCheck"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ShoppingClaim"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ShoppingSetQuantity"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ShoppingSetVariant"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ShoppingRemove"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/SaveRecipe"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/DeleteRecipe"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/TakeReceipt"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/Undo"
+                                }
+                            ]
+                        },
+                        "type": "array",
+                        "maxItems": 500
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "commands"
+                ],
+                "title": "Correction"
             },
             "CreateCategory": {
                 "properties": {

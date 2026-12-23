@@ -60,6 +60,8 @@ export interface SpeisData {
   /** Null while receipts by email is not set up on this server. */
   autoAdd(id: string, enabled: boolean): Promise<ApiHousehold>;
   imports(id: string): Promise<ImportedEbon[]>;
+  reviewImport(id: string, batch: string): Promise<Schemas["Add"][]>;
+  correctImport(id: string, batch: string, commands: Command[]): Promise<void>;
   changeImport(id: string, batch: string, action: "dismiss" | "undo"): Promise<void>;
   receiptAddress(householdId: string): Promise<string | null>;
   newReceiptAddress(householdId: string): Promise<string>;
