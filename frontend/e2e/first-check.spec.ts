@@ -1,9 +1,5 @@
 import { devices, expect, type Page, test } from "@playwright/test";
-import { fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
-
-// Reminder offers and pauses use the test household's date, even on a UTC runner.
-const day = (offset: number) =>
-  Temporal.Now.plainDateISO("Europe/Berlin").add({ days: offset }).toString();
+import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
 
 // The API schedules checks and pauses in the new household’s zone, even on UTC runners.
 const householdDay = (offset: number) => day(offset, "Europe/Berlin");
