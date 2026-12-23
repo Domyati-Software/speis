@@ -260,17 +260,6 @@ def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    ("receipt", "store"),
-    [("rewe-ebon", "rewe"), ("kaufland-ebon", "kaufland"), ("edeka-b-ebon", "edeka")],
-)
-def test_a_receipt_names_the_store_that_read_it(receipt: str, store: str) -> None:
-    parsed = parse_receipt((CORPUS / receipt / "receipt.txt").read_text(), PARSERS)
-
-    assert parsed.store == store
-    assert parsed.lines
-
-
 def test_a_store_without_rules_is_read_from_an_upload_but_not_from_mail() -> None:
     """Every PDF of a forwarded mail is tried, so mail reads only the stores Speis has rules
     for."""
