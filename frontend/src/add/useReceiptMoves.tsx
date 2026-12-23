@@ -101,12 +101,12 @@ export function useReceiptMoves(
             review: picker.review,
             destination: to.id,
           };
-          onLeaveReview();
           // Keep unsaved basket items in their own household.
           if (!staged) {
             await openReview(to.id, picker.id);
             return;
           }
+          onLeaveReview();
         }
         setPicker(null);
         offerUndo(householdId, to, picker.id, false);

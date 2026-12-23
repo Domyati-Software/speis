@@ -64,7 +64,7 @@ import {
   useWaitingReceipts,
 } from "../../../data/queries";
 import type { Command } from "../../../data/speis";
-import { clearShare, type ShareSearch, shareSearch } from "../../../pwa/sharedReceipt";
+import { type ShareSearch, shareSearch } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
 import {
   type Category,
@@ -212,21 +212,7 @@ function Unpack({
   const scanningReceipt = overlay?.kind === "scan";
   const covered = reviewing || scanningReceipt;
   const hasStaged = () => stateRef.current.session.some((entry) => entry.staged && !entry.undone);
-  const forgetShare = () => {
-    if (shared && shareId) void clearShare(shareId).catch(() => undefined);
-  };
-  const moves = useReceiptMoves(
-    householdId,
-    previousReview,
-    () => {
-      forgetShare();
-      if (hasStaged()) {
-        setOverlay(null);
-        if (shared) void navigate({ search: {}, replace: true });
-      }
-    },
-    hasStaged(),
-  );
+  const moves = useReceiptMoves(householdId, previousReview, () => setOverlay(null), hasStaged());
   const blocker = useBlocker({
     // A receipt review asks its own question about leaving.
     disabled: reviewing || !hasStaged(),
@@ -469,21 +455,14 @@ function Unpack({
     void navigate({ search: {}, replace: true });
   }, [shared, receiptToOpen, context, navigate]);
 
-  const closeShare = () => {
-    forgetShare();
-    if (shared) void navigate({ search: {}, replace: true });
-  };
   const discardReview = () => {
     moves.clearUndo();
-    closeShare();
     setOverlay(null);
   };
 
   const addReceipt = (entries: SessionEntry[], commands: Command[]) => {
     send(...commands);
     moves.clearUndo();
-    forgetShare();
-    if (shared && hasStaged()) void navigate({ search: {}, replace: true });
     step({ type: "added", entries });
     setOverlay(null);
     if (!hasStaged()) saveAndLeave();
@@ -583,7 +562,6 @@ function Unpack({
         id={shareId}
         householdId={householdId}
         show={(read) => setOverlay({ kind: "review", read, key: newId() })}
-        close={closeShare}
       />
     );
   }

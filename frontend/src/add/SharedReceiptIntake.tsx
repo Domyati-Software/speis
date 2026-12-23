@@ -14,7 +14,6 @@ import type { Receipt } from "../ui/model";
 import { useToast } from "../ui/toast";
 import { shrinkPhotos } from "./photo";
 import { truncateFilename } from "./receiptFiles";
-
 import { receiptError } from "./useReceiptImport";
 
 declare module "@tanstack/react-router" {
@@ -31,12 +30,10 @@ export function SharedReceiptIntake({
   id,
   householdId,
   show,
-  close,
 }: {
   id: string;
   householdId: string;
   show: (review: Receipt) => void;
-  close: () => void;
 }) {
   const { t } = useTranslation();
   const homes = useMe().data?.households;
@@ -72,10 +69,16 @@ export function SharedReceiptIntake({
   useEffect(() => {
     heading.current?.focus();
   }, []);
-  const finish = useEffectEvent((result: Receipt) => {
+  // Replace the share URL before review pushes its Back guard. Closing review then
+  // returns to the waiting list instead of reopening the consumed share.
+  const close = async () => {
+    await navigate({ search: {}, replace: true });
+    await clearShare(id).catch(() => undefined);
+  };
+  const finish = useEffectEvent(async (result: Receipt) => {
+    await close();
     if (sharedReviewDestination(result, queued) === "waiting") {
       toast({ message: t("add.waiting.saved") });
-      close();
     } else show(result);
   });
   useEffect(() => {
@@ -100,7 +103,7 @@ export function SharedReceiptIntake({
         const result = await read(upload);
         if (!active) return;
         if (result.items.length) {
-          finish(result);
+          await finish(result);
           return;
         }
         setProblem("unreadable");
