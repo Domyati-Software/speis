@@ -178,6 +178,144 @@
   animation: card-reveal 200ms var(--ease-out);
 }
 
+/* A sheet rises from the bottom edge on a phone and grows from the middle on a wide screen.
+   `motion.ts` plays the way out, on a copy, because React has dropped the sheet by then. */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+.sheet-backdrop,
+dialog.sheet-panel::backdrop {
+  animation: fade-in 220ms ease-out;
+}
+
+.sheet-panel {
+  animation: sheet-in 340ms var(--ease-sheet);
+}
+
+@media (width >= 40rem) {
+  .sheet-panel {
+    animation: dialog-in 220ms var(--ease-out);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+@keyframes tick-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+  }
+}
+
+/* Tailwind turns the tiles with `rotate`, so the fan opens on the same property. */
+@keyframes fan-left {
+  from {
+    opacity: 0;
+    translate: 22px 0;
+    rotate: 0deg;
+  }
+}
+
+@keyframes fan-right {
+  from {
+    opacity: 0;
+    translate: -22px 0;
+    rotate: 0deg;
+  }
+}
+
+/* Nothing here may keep its transform once it has arrived: a transformed block would hold on to
+   the fixed sheets and bars inside it. So every animation fills backwards only. */
+@media (prefers-reduced-motion: no-preference) {
+  /* The blocks of a page arrive one after the other, top to bottom. */
+  .tab-page > *,
+  .page-enter > * {
+    animation: rise-in 380ms var(--ease-out) backwards;
+  }
+  .tab-page > :nth-child(2),
+  .page-enter > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .tab-page > :nth-child(3),
+  .page-enter > :nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .tab-page > :nth-child(4),
+  .page-enter > :nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .tab-page > :nth-child(5),
+  .page-enter > :nth-child(5) {
+    animation-delay: 180ms;
+  }
+  .tab-page > :nth-child(n + 6),
+  .page-enter > :nth-child(n + 6) {
+    animation-delay: 225ms;
+  }
+  .tab-page[data-settled] > * {
+    animation-delay: 0ms;
+  }
+
+  /* The tab you land on answers with its icon. */
+  [data-status="active"] > .tab-icon > svg {
+    animation: pop-in 360ms var(--ease-spring);
+  }
+
+  .pop-in {
+    animation: pop-in 300ms var(--ease-spring);
+  }
+
+  /* Where a food is a card of its own and there is a pointer, the card rises to meet it. `translate`
+     leaves `transform` free for a card gliding to a new place. */
+  @media (hover: hover) and (pointer: fine) and (width >= 48rem) {
+    .food-row {
+      transition:
+        border-color 150ms ease,
+        box-shadow 200ms var(--ease-out),
+        translate 200ms var(--ease-out);
+    }
+    .food-row:hover {
+      translate: 0 -1px;
+      box-shadow: 0 8px 18px -10px rgb(25 46 36 / 0.28);
+    }
+  }
+
+  .tick-in {
+    animation: tick-in 180ms var(--ease-out);
+  }
+
+  .empty-art > :first-child {
+    animation: fan-left 520ms var(--ease-spring) 120ms backwards;
+  }
+  .empty-art > :last-child {
+    animation: fan-right 520ms var(--ease-spring) 120ms backwards;
+  }
+  .empty-art > :nth-child(2) {
+    animation: pop-in 420ms var(--ease-spring) backwards;
+  }
+}
+
 .welcome-step {
   animation: step-in 200ms var(--ease-out);
 }
@@ -335,6 +473,16 @@ input[type="search"]::-webkit-search-cancel-button {
 
 @media (prefers-reduced-motion: reduce) {
   @keyframes toast-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes dialog-in {
     from {
       opacity: 0;
     }

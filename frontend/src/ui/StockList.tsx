@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { ExpiredSheet } from "./ExpiredPrompt";
 import { Icon } from "./Icon";
 import { MoveSheet } from "./MoveSheet";
-import type { StockItem } from "./model";
+import { isExpired, type StockItem } from "./model";
 import { consumeIcon, packRemovalOptions, tracksWholePacks } from "./packQuantities";
+import { useToday } from "./parts";
 import { Stepper } from "./Stepper";
 import {
   canOpen,
@@ -32,6 +32,21 @@ export function useStockList(householdId: string) {
   );
 }
 
+type Act = ReturnType<typeof useStockAction>;
+
+/** One piece goes out at once; more than one first asks how many. */
+function selectView(
+  item: StockItem,
+  action: StockView,
+  act: Act,
+  setView: (view: StockView | null) => void,
+) {
+  if ((action === "eaten" || action === "discarded") && item.units === 1) {
+    setView(null);
+    act(item, action, 1);
+  } else setView(action);
+}
+
 // Keep the sheet with its live lot. A sync that removes the lot also dismisses the sheet.
 function StockEntry({
   item,
@@ -40,18 +55,45 @@ function StockEntry({
 }: {
   item: StockItem;
   householdId: string;
-  act: ReturnType<typeof useStockAction>;
+  act: Act;
 }) {
   const [view, setView] = useState<StockView | null>(null);
-  const close = () => setView(null);
+  return (
+    <>
+      <StockCard
+        householdId={householdId}
+        item={item}
+        onSelect={(action) => selectView(item, action, act, setView)}
+      />
+      <StockSheets householdId={householdId} item={item} view={view} act={act} onView={setView} />
+    </>
+  );
+}
+
+/**
+ * The sheets that act on one lot: its menu, how many to take out, where to move it and what became
+ * of it after its date. Every list of stock opens the same ones, so "…" means one thing.
+ */
+export function StockSheets({
+  householdId,
+  item,
+  view,
+  act,
+  onView,
+}: {
+  householdId: string;
+  item: StockItem;
+  view: StockView | null;
+  act: Act;
+  onView: (view: StockView | null) => void;
+}) {
+  if (!view) return null;
+  const close = () => onView(null);
   const commit = (action: StockAction, units = 1) => {
     close();
     act(item, action, units);
   };
-  function select(action: StockView) {
-    if ((action === "eaten" || action === "discarded") && item.units === 1) commit(action);
-    else setView(action);
-  }
+  const select = (action: StockView) => selectView(item, action, act, onView);
   function sheet(view: StockView) {
     switch (view) {
       case "move":
@@ -72,41 +114,36 @@ function StockEntry({
           <StockActionSheet
             item={item}
             view={view}
-            onDiscard={() => select("discarded")}
+            onSelect={select}
             commit={commit}
             onClose={close}
           />
         );
     }
   }
-  return (
-    <>
-      <StockCard householdId={householdId} item={item} onSelect={select} />
-      {view && createPortal(sheet(view), document.body)}
-    </>
-  );
+  return sheet(view);
 }
 
 function StockActionSheet({
   item,
   view,
   onClose,
-  onDiscard,
+  onSelect,
   commit,
 }: {
   item: StockItem;
   view: "menu" | TakeOut;
   onClose: () => void;
-  onDiscard: () => void;
+  onSelect: (view: StockView) => void;
   commit: (action: StockAction, units?: number) => void;
 }) {
   const { t } = useTranslation();
   const title =
     view !== "menu" && tracksWholePacks(item) ? t(`takeOut.packs.${view}`) : t(`takeOut.${view}`);
   const heading = useRef<HTMLHeadingElement>(null);
-  // Discard replaces the focused menu button while the same dialog stays open.
+  // A count replaces the focused menu button while the same dialog stays open.
   useEffect(() => {
-    if (view === "discarded") heading.current?.focus();
+    if (view !== "menu") heading.current?.focus();
   }, [view]);
   return (
     <Sheet label={title} onClose={onClose}>
@@ -115,7 +152,7 @@ function StockActionSheet({
           <h2
             ref={heading}
             tabIndex={-1}
-            className={`form-title outline-none ${view === "discarded" ? "text-danger-ink" : "text-brand-ink"}`}
+            className={`sheet-title outline-none ${view === "discarded" ? "text-danger-ink" : ""}`}
           >
             {title}
           </h2>
@@ -133,7 +170,7 @@ function StockActionSheet({
           {item.counted && <span className="text-sm font-bold">{countLabel(t, item)}</span>}
         </div>
         {view === "menu" ? (
-          <MoreActions item={item} onOpen={() => commit("open")} onDiscard={onDiscard} />
+          <MoreActions item={item} onOpen={() => commit("open")} onSelect={onSelect} />
         ) : (
           <TakeOutQuantity
             key={item.units}
@@ -147,31 +184,42 @@ function StockActionSheet({
   );
 }
 
+/** Everything one lot can do, in the same order wherever its "…" is. */
 function MoreActions({
   item,
   onOpen,
-  onDiscard,
+  onSelect,
 }: {
   item: StockItem;
   onOpen: () => void;
-  onDiscard: () => void;
+  onSelect: (view: StockView) => void;
 }) {
   const { t } = useTranslation();
+  const expired = isExpired(item, useToday());
+  const row =
+    "pressable flex min-h-14 items-center gap-2.5 px-4 text-left font-extrabold text-brand-ink pointer-hover:bg-chip";
+  const asks = <Icon name="chevronRight" className="ml-auto text-ink-2" size={17} />;
   return (
     <div className="flex flex-col divide-y divide-divider overflow-hidden rounded-2xl border border-line bg-card">
+      <button type="button" onClick={() => onSelect(expired ? "check" : "eaten")} className={row}>
+        <Icon name={expired ? "fridgeCheck" : consumeIcon(item)} size={20} />
+        {expired ? t("badge.check") : consumeLabel(t, item)}
+        {(expired || item.units > 1) && asks}
+      </button>
       {canOpen(item) && (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="pressable flex min-h-14 items-center gap-2.5 px-4 text-left font-extrabold text-brand-ink pointer-hover:bg-chip"
-        >
+        <button type="button" onClick={onOpen} className={row}>
           <Icon name="opened" size={20} />
           {t("actions.markOpen")}
         </button>
       )}
+      <button type="button" onClick={() => onSelect("move")} className={row}>
+        <Icon name="box" size={20} />
+        {t("actions.move")}
+        {asks}
+      </button>
       <button
         type="button"
-        onClick={onDiscard}
+        onClick={() => onSelect("discarded")}
         className="pressable flex min-h-14 items-center gap-2.5 px-4 text-left font-extrabold text-danger-ink pointer-hover:bg-danger/5"
       >
         <Icon name="bin" size={20} />

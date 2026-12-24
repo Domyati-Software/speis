@@ -13,6 +13,11 @@
     @apply flex flex-col gap-4 px-4 pt-5 sm:gap-5 sm:pt-8;
   }
 
+  /* A page of one column reads at this width. Pages of several columns fill the frame. */
+  .tab-page-narrow {
+    @apply mx-auto w-full max-w-3xl;
+  }
+
   .unpack-page {
     @apply fixed inset-0 mx-auto flex max-w-xl flex-col sm:inset-y-4 sm:overflow-hidden sm:rounded-3xl sm:shadow-lg;
   }
