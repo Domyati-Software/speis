@@ -19,6 +19,7 @@ export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ImportedEbon = Schemas["ImportedEbon"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
+export type ApiMoveReceipt = Schemas["MoveReceipt"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
@@ -81,6 +82,12 @@ export interface SpeisData {
   mailFailures(householdId: string): Promise<Schemas["MailFailure"][]>;
   dismissFailure(householdId: string, id: string): Promise<void>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
+  moveWaitingReceipt(
+    householdId: string,
+    receiptId: string,
+    destinationId: string,
+    lines?: ApiMoveReceipt["lines"],
+  ): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */

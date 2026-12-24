@@ -3,14 +3,12 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { keys, type ReceiptUpload, useReadReceipt } from "../data/queries";
+import { MAX_PDF_BYTES } from "../pwa/sharedReceipt";
 import type { Receipt } from "../ui/model";
 import { useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { PhotoDecodeError, shrinkPhotos } from "./photo";
 import { PHOTO_STORES, RECEIPT_STORES, storeList } from "./ReceiptStores";
-
-/** The largest receipt PDF the server reads, as `MAX_BYTES` in receipts/routes.py. */
-const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 
 const RECEIPT_ERRORS = [
   "unsupported_receipt",
@@ -21,7 +19,7 @@ const RECEIPT_ERRORS = [
   "not_an_image",
 ] as const;
 
-function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
+export function receiptError(error: unknown, kind: ReceiptUpload["kind"]) {
   if (error instanceof PhotoDecodeError) return "not_an_image";
   if (!(error instanceof ApiError)) return "offline";
   if (error.status === 413) return "receipt_too_large";
@@ -66,7 +64,7 @@ export function useReceiptImport(householdId: string, onRead: (receipt: Receipt)
   };
 
   const importReceipt = async (source: ReceiptSource) => {
-    if (source.kind === "pdf" && source.file.size > MAX_RECEIPT_BYTES) {
+    if (source.kind === "pdf" && source.file.size > MAX_PDF_BYTES) {
       toast({ message: t("add.receipt.errors.receipt_too_large"), tone: "error" });
       return;
     }

@@ -131,6 +131,28 @@ async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestCl
     assert (receipt["store"], receipt["lines"]) == ("rewe", 18)
 
 
+async def test_moving_a_forwarded_ebon_does_not_redirect_future_mail(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    address = await receipt_address(anna)
+    await deliver(client, receipt_mail(("eBon.pdf", EDEKA_SHORT)), address)
+    [receipt] = await waiting(anna)
+    destination = (await anna.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    moved = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/{receipt['id']}/move",
+        json={"destination_id": destination},
+    )
+    assert moved.json() == receipt
+    assert await waiting(anna) == []
+    opened = await anna.client.get(
+        f"/api/households/{destination}/receipts/waiting/{receipt['id']}"
+    )
+    assert opened.json()["missing"] == {"type": "amount_missing", "cents": 399}
+    await deliver(client, receipt_mail(("next.pdf", REWE_EBON)), address)
+    [next_receipt] = await waiting(anna)
+    assert next_receipt["store"] == "rewe"
+
+
 async def test_a_mail_the_database_could_not_keep_is_refused_so_the_sender_retries(
     anna: Home, client: AsyncTestClient, monkeypatch: pytest.MonkeyPatch, pushes: FakePush
 ) -> None:

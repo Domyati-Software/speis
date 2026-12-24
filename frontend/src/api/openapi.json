@@ -3358,6 +3358,96 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipts/waiting/{receipt_id}/move": {
+            "post": {
+                "summary": "MoveWaiting",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdMoveMoveWaiting",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "receipt_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MoveReceipt"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WaitingReceiptSummary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/receipts/waiting/{receipt_id}": {
             "get": {
                 "summary": "OpenWaiting",
@@ -8466,6 +8556,32 @@
                 ],
                 "title": "Move"
             },
+            "MoveReceipt": {
+                "properties": {
+                    "destination_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "lines": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/ParkReceiptLine"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "destination_id"
+                ],
+                "title": "MoveReceipt"
+            },
             "Names": {
                 "properties": {
                     "de": {
@@ -8746,6 +8862,61 @@
                 ],
                 "title": "Open"
             },
+            "ParkReceiptLine": {
+                "properties": {
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "minLength": 1
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0
+                    },
+                    "unit_price_cents": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 100000,
+                        "minimum": 1
+                    },
+                    "edits": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ReviewEdits"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name",
+                    "text",
+                    "units"
+                ],
+                "title": "ParkReceiptLine"
+            },
             "PhotoUpload": {
                 "properties": {
                     "file": {
@@ -8960,6 +9131,13 @@
                             },
                             {
                                 "type": "null"
+                            }
+                        ]
+                    },
+                    "edits": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ReviewEdits"
                             }
                         ]
                     }
@@ -9195,6 +9373,131 @@
                     "type"
                 ],
                 "title": "RenameFood"
+            },
+            "ReviewEdits": {
+                "properties": {
+                    "choice": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "food",
+                            "not_food",
+                            "needs_food",
+                            null
+                        ]
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "checked": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "units_changed": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 99,
+                        "minimum": 1
+                    },
+                    "location_kind": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "fridge",
+                            "freezer",
+                            "pantry",
+                            "other",
+                            null
+                        ]
+                    },
+                    "location_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40,
+                        "minLength": 1
+                    },
+                    "date_kind": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "use_by",
+                            "best_before",
+                            null
+                        ]
+                    },
+                    "expires_on": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "barcode": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 32
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "ReviewEdits"
             },
             "ReviewIn": {
                 "properties": {

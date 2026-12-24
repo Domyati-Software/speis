@@ -642,6 +642,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/waiting/{receipt_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** MoveWaiting */
+        post: operations["ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdMoveMoveWaiting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipts/waiting/{receipt_id}": {
         parameters: {
             query?: never;
@@ -1742,6 +1759,12 @@ export interface components {
             /** @constant */
             type: "move";
         };
+        /** MoveReceipt */
+        MoveReceipt: {
+            /** Format: uuid */
+            destination_id: string;
+            lines?: components["schemas"]["ParkReceiptLine"][] | null;
+        };
         /** Names */
         Names: {
             de: string;
@@ -1819,6 +1842,14 @@ export interface components {
             /** @constant */
             type: "open";
         };
+        /** ParkReceiptLine */
+        ParkReceiptLine: {
+            text: string | null;
+            name: string;
+            units: number;
+            unit_price_cents?: number | null;
+            edits?: components["schemas"]["ReviewEdits"] | null;
+        };
         /** PhotoUpload */
         PhotoUpload: {
             file: string[];
@@ -1859,6 +1890,7 @@ export interface components {
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
             unit_price_cents?: number | null;
+            edits?: components["schemas"]["ReviewEdits"];
         };
         /** ReceiptLink */
         ReceiptLink: {
@@ -1914,6 +1946,24 @@ export interface components {
             name: string;
             /** @constant */
             type: "rename_food";
+        };
+        /** ReviewEdits */
+        ReviewEdits: {
+            /** @enum {null|string} */
+            choice?: "food" | "not_food" | "needs_food" | null;
+            food_id?: string | null;
+            checked?: boolean | null;
+            /** @default false */
+            units_changed?: boolean;
+            variant?: string | null;
+            pack_size?: number | null;
+            /** @enum {null|string} */
+            location_kind?: "fridge" | "freezer" | "pantry" | "other" | null;
+            location_name?: string | null;
+            /** @enum {null|string} */
+            date_kind?: "use_by" | "best_before" | null;
+            expires_on?: string | null;
+            barcode?: string | null;
         };
         /** ReviewIn */
         ReviewIn: {
@@ -3958,6 +4008,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReceiptLink"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdMoveMoveWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveReceipt"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingReceiptSummary"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

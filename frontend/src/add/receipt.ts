@@ -16,6 +16,7 @@ import type {
   Missing,
   Receipt,
   ReceiptItem,
+  ReviewEdits,
   UnknownHint,
 } from "../ui/model";
 import { namedExactly } from "../ui/model";
@@ -54,6 +55,7 @@ function sameChoice(a: Choice | undefined, b: Choice): boolean {
 
 /** One line of the receipt in the review list. Only a row with a food can be checked. */
 export type ReceiptRow = {
+  edits?: ReviewEdits;
   /** The alias key, null for a line that is never linked: picking its food links nothing. */
   text: string | null;
   /** What the receipt printed. */
@@ -71,7 +73,7 @@ export type ReceiptRow = {
         suggested: boolean;
         recent?: RecentMatch;
       }
-    | ({ kind: "needs_food" } & UnknownHint)
+    | ({ kind: "needs_food"; unavailable?: boolean } & UnknownHint)
     | { kind: "not_food" };
 };
 
@@ -167,24 +169,54 @@ export function receiptReview(
       location: locationForPrinted(match.food, name, context.locations),
       ...price,
     });
+    return {
+      ...row,
+      line: { kind: "food", draft, checked: true, suggested: match.kind === "suggested" },
+    };
+  });
+  // Reconcile recent additions against the destination food after restoring user choices.
+  const reconciled = rows.map((base, i) => {
+    const row = restoreRow(base, items[i], context);
+    const { line, edits } = row;
+    if (line.kind !== "food") return row;
+    const { draft } = line;
     const { quantity, checked, recent } = allocate(
       draft.food.id,
       normalizeVariant(draft.variant),
-      units,
+      row.units,
     );
+    if (!recent || edits?.units_changed) return row;
     return {
       ...row,
       units: quantity,
       line: {
-        kind: "food",
+        ...line,
         draft: { ...draft, units: quantity },
-        checked,
-        suggested: match.kind === "suggested",
+        checked: edits?.checked ?? checked,
         recent,
       },
     };
   });
-  return { rows, linked, missing, store, pendingCreates: [], captureId, waitingId };
+  return {
+    rows: reconciled,
+    linked,
+    missing,
+    store,
+    pendingCreates: [],
+    captureId,
+    waitingId,
+  };
+}
+
+export function moveLines(review: ReceiptReview) {
+  return review.rows.map(({ text, name, units, unitPriceCents, edits, offered }) => ({
+    text,
+    name,
+    // Automatic deductions belong to the source household only.
+    units: edits?.units_changed ? units : offered.units,
+    unit_price_cents: unitPriceCents ?? null,
+    edits,
+  }));
 }
 
 /** How the member left each line when they added the receipt, for its capture. */
@@ -214,7 +246,7 @@ export function reviewedLines({ rows }: ReceiptReview): ApiReviewedLine[] {
   });
 }
 
-function pickedLine(row: ReceiptRow, draft: Draft): ReceiptRow["line"] {
+function pickedLine(row: ReceiptRow, draft: Draft): Extract<ReceiptRow["line"], { kind: "food" }> {
   return {
     kind: "food",
     checked: true,
@@ -228,6 +260,73 @@ function pickedLine(row: ReceiptRow, draft: Draft): ReceiptRow["line"] {
   };
 }
 
+function applyEdits(
+  line: Extract<ReceiptRow["line"], { kind: "food" }>,
+  edits: ReviewEdits,
+  context: UnpackContext,
+) {
+  let draft = line.draft;
+  if (edits.variant != null)
+    draft = editDraft(draft, { type: "set_variant", variant: edits.variant }, context);
+  if (edits.pack_size != null)
+    draft = editDraft(draft, { type: "set_pack_size", packSize: edits.pack_size }, context);
+  if (edits.location_kind) {
+    const sameKind = context.locations.filter((l) => l.kind === edits.location_kind);
+    const location = sameKind.find((l) => l.name === edits.location_name) ?? sameKind[0];
+    if (location) draft = editDraft(draft, { type: "set_location", location }, context);
+  }
+  if (edits.date_kind)
+    draft = editDraft(
+      draft,
+      { type: "set_expiry", dateKind: edits.date_kind, expiresOn: edits.expires_on ?? null },
+      context,
+    );
+  return {
+    ...line,
+    draft,
+    checked: edits.checked ?? line.checked,
+    suggested: line.suggested && edits.variant == null,
+  };
+}
+
+function restoreRow(
+  row: ReceiptRow,
+  item: ReceiptItem | undefined,
+  context: UnpackContext,
+): ReceiptRow {
+  const edits = item?.edits;
+  if (!edits) return row;
+  row = { ...row, edits };
+  if (edits.choice === "not_food" || edits.choice === "needs_food")
+    return { ...row, line: { kind: edits.choice } };
+  let line = row.line;
+  if (edits.choice === "food") {
+    const food = item.editedFood;
+    if (!food)
+      return {
+        ...row,
+        line: { kind: "needs_food", unavailable: true, suggestedVariant: edits.variant },
+      };
+    line = pickedLine(
+      row,
+      draftFor(food, context, {
+        location: locationForPrinted(food, row.name, context.locations),
+        barcode: edits.barcode ?? null,
+        scannedPackSize: piecesIn(printedProduct(row)),
+      }),
+    );
+  }
+  if (line.kind !== "food") {
+    // Even when an automatic match disappears, retain its corrections for the replacement.
+    return {
+      ...row,
+      line: { kind: "needs_food", unavailable: true, suggestedVariant: edits.variant },
+    };
+  }
+  return { ...row, line: applyEdits(line, edits, context) };
+}
+
+/** Remember only deliberate changes, leaving household-specific suggestions and estimates live. */
 export function receipt(
   review: ReceiptReview,
   event: ReceiptEvent,
@@ -236,11 +335,36 @@ export function receipt(
   const { rows } = review;
   const target = rows[event.index];
   if (!target) return review;
-  const sameText = (change: (row: ReceiptRow) => ReceiptRow["line"]) =>
+  const pick = (
+    row: ReceiptRow,
+    draft: Draft,
+    selection: Extract<ReceiptEvent, { type: "pick" | "confirm_scan" }>,
+  ): ReceiptRow => {
+    const old = row.line.kind === "needs_food" && row.line.unavailable ? row.edits : undefined;
+    const edits: ReviewEdits = {
+      ...old,
+      units_changed: row.edits?.units_changed,
+      choice: "food",
+      food_id: draft.food.id,
+      barcode: draft.barcode,
+      variant:
+        selection.type === "pick" && selection.variant === undefined
+          ? (old?.variant ?? draft.variant)
+          : draft.variant,
+      ...(selection.type === "pick" &&
+        selection.location && {
+          location_kind: draft.location.kind,
+          location_name: draft.location.name,
+        }),
+      ...(draft.expiryTouched && { date_kind: draft.dateKind, expires_on: draft.expiresOn }),
+      ...(selection.type === "confirm_scan" && { pack_size: draft.packSize }),
+    };
+    const line = pickedLine(row, draft);
+    return { ...row, edits, line: old ? applyEdits(line, edits, context) : line };
+  };
+  const sameText = (change: (row: ReceiptRow) => ReceiptRow) =>
     rows.map((row) =>
-      row === target || (target.text !== null && row.text === target.text)
-        ? { ...row, line: change(row) }
-        : row,
+      row === target || (target.text !== null && row.text === target.text) ? change(row) : row,
     );
   const onTarget = (change: (row: ReceiptRow) => ReceiptRow) =>
     rows.map((row, i) => (i === event.index ? change(row) : row));
@@ -251,7 +375,11 @@ export function receipt(
       return withRows(
         onTarget((row) =>
           row.line.kind === "food"
-            ? { ...row, line: { ...row.line, checked: !row.line.checked } }
+            ? {
+                ...row,
+                edits: { ...row.edits, checked: !row.line.checked },
+                line: { ...row.line, checked: !row.line.checked },
+              }
             : row,
         ),
       );
@@ -260,7 +388,7 @@ export function receipt(
       const scanned = scannedDraft(event.result, context);
       return withRows(
         sameText((row) =>
-          pickedLine(row, row === target ? scanned : { ...scanned, barcode: null }),
+          pick(row, row === target ? scanned : { ...scanned, barcode: null }, event),
         ),
       );
     }
@@ -291,38 +419,65 @@ export function receipt(
           if (event.expiry) {
             draft = editDraft(draft, { type: "set_expiry", ...event.expiry }, context);
           }
-          return pickedLine(row, draft);
+          return pick(row, draft, event);
         }),
       };
     }
     case "not_food":
-      return withRows(sameText(() => ({ kind: "not_food" })));
-    case "is_food":
-      return withRows(sameText(() => ({ kind: "needs_food" })));
-    case "set_variant":
       return withRows(
-        sameText((row) =>
-          row.line.kind === "food"
-            ? {
-                ...row.line,
-                recent: undefined,
-                suggested: false,
-                draft: editDraft(row.line.draft, event, context),
-              }
-            : row.line,
-        ),
+        sameText((row) => ({
+          ...row,
+          edits: { choice: "not_food", units_changed: row.edits?.units_changed },
+          line: { kind: "not_food" },
+        })),
       );
+    case "is_food":
+      return withRows(
+        sameText((row) => ({
+          ...row,
+          edits: { choice: "needs_food", units_changed: row.edits?.units_changed },
+          line: { kind: "needs_food" },
+        })),
+      );
+    case "set_variant":
     case "set_location":
     case "set_expiry":
     case "set_units":
-    case "set_pack_size":
+    case "set_pack_size": {
+      const update = event.type === "set_variant" ? sameText : onTarget;
       return withRows(
-        onTarget((row) => {
+        update((row) => {
           if (row.line.kind !== "food") return row;
           const draft = editDraft(row.line.draft, event, context);
-          return { ...row, units: draft.units, line: { ...row.line, draft } };
+          const line = {
+            ...row.line,
+            draft,
+            suggested: event.type !== "set_variant" && row.line.suggested,
+            recent: event.type === "set_variant" ? undefined : row.line.recent,
+          };
+          const edits = { ...row.edits };
+          switch (event.type) {
+            case "set_variant":
+              edits.variant = draft.variant;
+              break;
+            case "set_location":
+              edits.location_kind = draft.location.kind;
+              edits.location_name = draft.location.name;
+              break;
+            case "set_expiry":
+              edits.expires_on = draft.expiresOn;
+              edits.date_kind = draft.dateKind;
+              break;
+            case "set_pack_size":
+              edits.pack_size = draft.packSize;
+              break;
+            case "set_units":
+              return { ...row, line, units: draft.units, edits: { ...edits, units_changed: true } };
+          }
+          return { ...row, line, edits };
         }),
       );
+    }
   }
 }
 

@@ -364,8 +364,12 @@ export type ScanResult =
   | MatchedScan
   | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
+export type ReviewEdits = components["schemas"]["ReviewEdits"];
+
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
+  edits?: ReviewEdits;
+  editedFood?: FoodChoice;
   /** The alias key, null for a line that is never linked, such as a category of counter goods. */
   text: string | null;
   name: string;

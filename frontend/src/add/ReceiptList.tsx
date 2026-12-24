@@ -101,6 +101,7 @@ export function ReceiptList({
   onAdd,
   onClose,
   onLater,
+  onMove,
   guide,
   finish,
 }: {
@@ -115,6 +116,7 @@ export function ReceiptList({
   onClose: CloseOverlay;
   /** Closes a receipt the server keeps waiting, so the member reviews it another time. */
   onLater?: () => void;
+  onMove?: { name: string; open: () => void };
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
     title: string;
@@ -287,13 +289,25 @@ export function ReceiptList({
             type="button"
             onClick={onLater}
             aria-describedby={laterHint}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink"
+            className="pressable ml-auto inline-flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink"
           >
             <Icon name="clock" size={16} />
             {t("add.receipt.later")}
           </button>
         )}
       </header>
+      {onMove && (
+        <button
+          type="button"
+          disabled={covered}
+          onClick={onMove.open}
+          className="pressable mx-4 mb-2 flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-card px-3 text-sm font-bold"
+        >
+          <span className="min-w-0 flex-1 truncate text-left">{onMove.name}</span>
+          <span className="font-extrabold text-brand-ink">{t("add.waiting.move")}</span>
+          <Icon name="chevronRight" size={16} className="text-brand-ink" />
+        </button>
+      )}
 
       <div
         inert={covered}
@@ -325,7 +339,12 @@ export function ReceiptList({
         )}
         {needsFood.length > 0 && !guide && (
           <p className="m-0 text-sm font-semibold text-ink-2">
-            {t("add.receipt.open", { count: needsFood.length })}
+            {t(
+              needsFood.some(({ row }) => row.line.kind === "needs_food" && row.line.unavailable)
+                ? "add.receipt.reviewHere"
+                : "add.receipt.open",
+              { count: needsFood.length },
+            )}
           </p>
         )}
         {needsFood.length > 0 && (

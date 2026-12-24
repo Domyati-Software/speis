@@ -8,8 +8,16 @@ import type { Receipt, ScanResult } from "../ui/model";
 import { useToast } from "../ui/toast";
 import { LeaveReceiptSheet } from "./AddPage";
 import { ReceiptList } from "./ReceiptList";
-import { commitReceipt, type ReceiptEvent, receipt, receiptReview, reviewedLines } from "./receipt";
+import {
+  commitReceipt,
+  type ReceiptEvent,
+  type ReceiptReview,
+  receipt,
+  receiptReview,
+  reviewedLines,
+} from "./receipt";
 import type { SessionEntry, UnpackContext } from "./unpack";
+import type { useReceiptMoves } from "./useReceiptMoves";
 
 /**
  * The review of a receipt that was just read or opened, until it is added or closed. A waiting
@@ -17,6 +25,8 @@ import type { SessionEntry, UnpackContext } from "./unpack";
  */
 export function ReceiptReviewScreen({
   read,
+  moves,
+  original,
   context,
   householdId,
   resolveBarcode,
@@ -25,6 +35,8 @@ export function ReceiptReviewScreen({
   onClose,
 }: {
   read: Receipt;
+  moves: Pick<ReturnType<typeof useReceiptMoves>, "home" | "open">;
+  original?: ReceiptReview;
   context: UnpackContext;
   householdId: string;
   resolveBarcode: (code: string) => Promise<ScanResult>;
@@ -38,8 +50,18 @@ export function ReceiptReviewScreen({
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
   const change = useServerChange();
-  const [review, setReview] = useState(() => receiptReview(read, context));
-  const [edited, setEdited] = useState(false);
+  const [review, setReview] = useState(() => {
+    const current = receiptReview(read, context);
+    return original
+      ? {
+          ...original,
+          linked: current.linked,
+          captureId: current.captureId,
+          waitingId: current.waitingId,
+        }
+      : current;
+  });
+  const [edited, setEdited] = useState(!!original?.pendingCreates?.length);
   const [confirmingClose, setConfirmingClose] = useState(false);
   const added = useRef(false);
   const blocker = useBlocker({
@@ -98,6 +120,11 @@ export function ReceiptReviewScreen({
         householdId={householdId}
         locations={context.locations}
         resolveBarcode={resolveBarcode}
+        onMove={
+          moves.home && waitingId
+            ? { name: moves.home.name, open: () => moves.open({ id: waitingId, review }) }
+            : undefined
+        }
         onChange={edit}
         onAdd={add}
         // Closing would drop the changes made here, so it asks first once there are any.
