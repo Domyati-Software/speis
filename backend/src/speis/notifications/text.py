@@ -1,7 +1,7 @@
 """The words of a push. The phone shows them without running Speis, so the server writes them,
 in the recipient's language."""
 
-from msgspec import Struct, structs
+from msgspec import Struct
 
 from speis.domain import Locale
 from speis.notifications.digest import Check, Digest, Expiring
@@ -36,16 +36,7 @@ class FirstCheckDue(Struct, frozen=True, tag=True):
     food: str
 
 
-class CheckWithExpiry(Struct, frozen=True, tag=True):
-    """A requested fridge check combined with an expiry reminder due at the same time."""
-
-    check: Check
-    expiring: Expiring
-
-
-Message = (
-    Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue | CheckWithExpiry
-)
+Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue
 
 TEXTS: dict[Locale, dict[str, str]] = {
     "en": {
@@ -151,6 +142,3 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             return texts["trip.title"], texts["trip.body"].format(shopper=shopper)
         case FirstCheckDue(food=food):
             return texts["first_check.title"].format(food=food), texts["first_check.body"]
-        case CheckWithExpiry(check=check, expiring=expiring):
-            # The check they asked for is the one that rides along.
-            return render(structs.replace(expiring, also=check.first), locale)

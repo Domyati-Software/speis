@@ -66,8 +66,8 @@ class Expiring(Struct, frozen=True, tag=True):
     first_due: Due
     first_kind: DateKind
     also: str | None = None
-    """The lot most in doubt, when the weekly fridge check is due too. It then rides along in
-    this reminder and has no push of its own."""
+    """The lot most in doubt, when a fridge check rides along in this reminder instead of
+    having a push of its own."""
 
 
 class Check(Struct, frozen=True, tag=True):

@@ -9,7 +9,6 @@ from speis.notifications.digest import Check, Digest, DigestLot, Expiring, diges
 from speis.notifications.push import message_badge, message_push
 from speis.notifications.text import (
     TEXTS,
-    CheckWithExpiry,
     ForwardingRequested,
     Message,
     ReceiptArrived,
@@ -143,9 +142,12 @@ def test_the_fridge_check_that_rides_along_names_a_lot_the_warning_does_not() ->
     assert digest([salt, *unsure_lots(2)], TODAY, None) == Expiring(
         1, "Salz", "today", "best_before", also="Old 0"
     )
-    assert digest([salt, lot("Brot", expires_in=0, seen_days_ago=30)], TODAY, None) == Expiring(
-        2, "Salz", "today", "best_before"
-    )
+    all_expiring = [
+        salt,
+        lot("Brot", expires_in=0, seen_days_ago=30),
+        lot("Käse", expires_in=0, seen_days_ago=25),
+    ]
+    assert digest(all_expiring, TODAY, None) == Expiring(3, "Salz", "today", "best_before")
 
 
 @pytest.mark.parametrize(
@@ -384,25 +386,7 @@ def test_both_languages_have_the_same_texts() -> None:
             ("Eat soon", "Joghurt expires today. Plus 1 more. Also: is Milk still there?"),
         ),
         (
-            # The check they asked for is the one named, not the weekly one that was due too.
-            CheckWithExpiry(
-                Check(count=2, first="Butter"),
-                Expiring(1, "Joghurt", "today", "best_before", also="Milk"),
-            ),
-            "en",
-            ("Eat soon", "Joghurt expires today. Also: is Butter still there?"),
-        ),
-        (
-            CheckWithExpiry(
-                Check(count=4, first="Milk"), Expiring(2, "Joghurt", "today", "best_before")
-            ),
-            "en",
-            ("Eat soon", "Joghurt expires today. Plus 1 more. Also: is Milk still there?"),
-        ),
-        (
-            CheckWithExpiry(
-                Check(count=1, first="Milch"), Expiring(1, "Brot", "today", "best_before")
-            ),
+            Expiring(1, "Brot", "today", "best_before", also="Milch"),
             "de",
             ("Bald essen", "Brot läuft heute ab. Und: Ist Milch noch da?"),
         ),
@@ -422,12 +406,7 @@ def test_renders_the_message_in_the_recipients_language(
         (Check(count=4, first="Milk"), None),
         (ForwardingRequested(service="Gmail"), None),
         (TripStarted(shopper="Anna"), None),
-        (
-            CheckWithExpiry(
-                Check(count=4, first="Milk"), Expiring(2, "Joghurt", "today", "best_before")
-            ),
-            2,
-        ),
+        (Expiring(2, "Joghurt", "today", "best_before", also="Milk"), 2),
     ],
 )
 def test_message_badge_counts_only_urgent_messages(message: Message, expected: int | None) -> None:
