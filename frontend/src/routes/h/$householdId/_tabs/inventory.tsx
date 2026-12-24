@@ -68,13 +68,9 @@ function Inventory() {
   const language = useLanguage();
   const filters = useRef<HTMLFieldSetElement>(null);
   const { place: opensOn } = Route.useSearch();
-  const [chosen, setSelection] = useState(() =>
+  const [selection, setSelection] = useState(() =>
     opensOn ? { ...NO_FILTERS, location: { kind: "location" as const, id: opensOn } } : NO_FILTERS,
   );
-  // A place that is gone, in an old link, shows everything.
-  const placeId = chosen.location.kind === "location" ? chosen.location.id : null;
-  const gone = placeId !== null && household && !household.locations.some((l) => l.id === placeId);
-  const selection = gone ? { ...chosen, location: NO_FILTERS.location } : chosen;
   const { query, category } = selection;
   // The id, so the sheet follows its live lot and closes when a sync removes it.
   const [acting, setActing] = useState<{ id: string; view: StockView } | null>(null);
@@ -535,29 +531,30 @@ function FoodCard({
                     when: agoLabel(first.confirmedOn, today, t, language),
                   })}
                 </>
-              ) : single ? (
-                <>
-                  {frozen && <FrozenSince day={frozen} />}
-                  {kind && <span className="font-bold">{kind}</span>}
-                  {first.counted ? (
-                    countLabel(t, first)
-                  ) : (
-                    <>
-                      <LevelBars level={first.level} />
-                      {t(`level.${first.level}`)}
-                    </>
-                  )}
-                </>
               ) : (
                 <>
                   {frozen && <FrozenSince day={frozen} />}
-                  {[
-                    kind,
-                    first.counted ? countLabel(t, { ...first, units }) : null,
-                    t("inventory.batches", { count: group.lots.length }),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {single ? (
+                    <>
+                      {kind && <span className="font-bold">{kind}</span>}
+                      {first.counted ? (
+                        countLabel(t, first)
+                      ) : (
+                        <>
+                          <LevelBars level={first.level} />
+                          {t(`level.${first.level}`)}
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    [
+                      kind,
+                      first.counted ? countLabel(t, { ...first, units }) : null,
+                      t("inventory.batches", { count: group.lots.length }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
+                  )}
                 </>
               )}
             </span>

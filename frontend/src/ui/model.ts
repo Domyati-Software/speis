@@ -547,8 +547,11 @@ export function relativeDay(
 
 /** The day the oldest of these lots went into the freezer, or null when none remembers one. */
 export function frozenSince(lots: readonly Pick<StockItem, "frozenOn">[]): IsoDate | null {
-  const days = lots.flatMap((lot) => (lot.frozenOn ? [lot.frozenOn] : []));
-  return days.sort()[0] ?? null;
+  let earliest: IsoDate | null = null;
+  for (const { frozenOn } of lots) {
+    if (frozenOn && (earliest === null || frozenOn < earliest)) earliest = frozenOn;
+  }
+  return earliest;
 }
 
 /**

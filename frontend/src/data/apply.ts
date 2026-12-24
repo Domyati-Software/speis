@@ -235,6 +235,13 @@ function some(lot: Lot, units: number | null | undefined): number {
   return units == null ? lot.units : Math.min(units, lot.units);
 }
 
+export type ApplyOptions = {
+  needsReview?: boolean;
+  capacity?: (key: LotKey) => number | undefined;
+  /** The place an `add`, `move` or `freeze` puts food in is a freezer. */
+  intoFreezer?: boolean;
+};
+
 /**
  * The stock after `command`. Commands written against an older stock are clamped, never
  * refused, so phones that sync in any order end with the same stock.
@@ -243,10 +250,7 @@ export function apply(
   lots: readonly Lot[],
   command: LotCommand,
   actor: string,
-  needsReview = false,
-  capacity?: (key: LotKey) => number | undefined,
-  /** The place an `add`, `move` or `freeze` puts food in is a freezer. */
-  intoFreezer = false,
+  { needsReview = false, capacity, intoFreezer = false }: ApplyOptions = {},
 ): Outcome {
   const stock = new Stock(lots, capacity);
   const today = dayOf(command.occurred_at);
