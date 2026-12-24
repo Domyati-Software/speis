@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { asGmail, foodId, receiptPdf, sendCommands, signIn } from "./support";
+import { asGmail, day, daysAgo, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
 
 /** A forwarded eBon mail as Cloudflare Email Routing hands it on: its results field first. */
 function ebonMail(from: string, ...items: string[]): string {
@@ -146,6 +146,79 @@ test("Add links to the receipt address until an eBon arrives", async ({ page }) 
   await page.reload();
   await expect(page.getByLabel("Kassenbon einlesen")).toBeVisible();
   await expect(setUp).toBeHidden();
+});
+
+test("an automatic eBon asks on Eat soon about the opened milk it replaced", async ({ page }) => {
+  const id = await signIn(page);
+  const milk = {
+    food_id: await foodId(page, id, "Milch"),
+    location_id: await fridge(page, id),
+    expires_on: day(1),
+  };
+  await sendCommands(page, id, [
+    { type: "link_receipt_text", text: "MILCH", food_id: milk.food_id },
+    { type: "add", occurred_at: daysAgo(6), ...milk, date_kind: "best_before", units: 1 },
+    { type: "open", occurred_at: daysAgo(5), lot: milk },
+  ]);
+  await openReceiptMail(page, id);
+  const toggle = page.getByRole("switch", { name: "Bekannte eBons automatisch hinzufügen" });
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await forward(page, id, "MILCH     1,89 B");
+
+  await page.goto(`/h/${id}`);
+
+  const card = page.getByRole("region", { name: "Nach dem Einkauf" });
+  const summary = "REWE · 1 Artikel automatisch hinzugefügt";
+  const entry = card.getByRole("article").filter({ hasText: summary });
+  await expect(entry).toBeVisible();
+  await expect(entry.getByRole("button", { name: "Artikel ansehen" })).toBeVisible();
+  await expect(entry.getByRole("button", { name: "Rückgängig", exact: true })).toBeVisible();
+  // No duplicate second banner on Eat soon while the card hosts the automatic import.
+  await expect(page.getByRole("article").filter({ hasText: summary })).toHaveCount(1);
+
+  const question = card.getByRole("group", {
+    name: /^Noch Milch vom .+ da\? War schon offen\.$/,
+  });
+  await question.getByRole("button", { name: "Aufgebraucht" }).click();
+  await expect(page.getByText("Milch getrunken")).toBeVisible();
+  await expect(card).toBeHidden();
+});
+
+test("turning off After your shop hides the card for automatic eBons but keeps the import banner", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  const milk = {
+    food_id: await foodId(page, id, "Milch"),
+    location_id: await fridge(page, id),
+    expires_on: day(1),
+  };
+  await sendCommands(page, id, [
+    { type: "link_receipt_text", text: "MILCH", food_id: milk.food_id },
+    { type: "add", occurred_at: daysAgo(6), ...milk, date_kind: "best_before", units: 1 },
+    { type: "open", occurred_at: daysAgo(5), lot: milk },
+  ]);
+
+  await page.goto(`/h/${id}/settings/reminder`);
+  await page.getByText("Nach dem Einkauf", { exact: true }).click();
+  await expect(page.getByRole("switch", { name: /Nach dem Einkauf/ })).not.toBeChecked();
+
+  await openReceiptMail(page, id);
+  const toggle = page.getByRole("switch", { name: "Bekannte eBons automatisch hinzufügen" });
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await forward(page, id, "MILCH     1,89 B");
+
+  await page.goto(`/h/${id}`);
+
+  const banner = page
+    .getByRole("article")
+    .filter({ hasText: "REWE · 1 Artikel automatisch hinzugefügt" });
+  await expect(banner).toBeVisible();
+  await expect(banner.getByRole("button", { name: "Artikel ansehen" })).toBeVisible();
+  await expect(banner.getByRole("button", { name: "Rückgängig", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Nach dem Einkauf" })).toBeHidden();
 });
 
 /** Opens "Receipts by email" the way a member does: from the household screen's row. */
