@@ -45,7 +45,7 @@ export function useCountUp<T extends HTMLElement>(target: number) {
   const [value, setValue] = useState(target);
   useEffect(() => {
     const element = ref.current;
-    if (!element || !lively()) return;
+    if (!element || target <= 1 || !lively()) return;
     let timer = 0;
     const watcher = new IntersectionObserver(
       ([entry]) => {

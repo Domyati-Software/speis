@@ -14,6 +14,7 @@ import { useSeen } from "./useSeen";
 
 import "./illustrations.css";
 import "./Landing.css";
+import "./Hero.css";
 import "./IntelligenceDemo.css";
 import "./KitchenDemo.css";
 import "./DinnerDemo.css";
@@ -80,11 +81,9 @@ function Stamp() {
 function lean(event: PointerEvent<HTMLElement>) {
   if (event.pointerType !== "mouse") return;
   const hero = event.currentTarget;
-  const stickers = hero.querySelector<HTMLElement>(".hero-stickers");
-  if (!stickers) return;
   const { left, top, width, height } = hero.getBoundingClientRect();
-  stickers.style.setProperty("--lean-x", ((event.clientX - left) / width - 0.5).toFixed(3));
-  stickers.style.setProperty("--lean-y", ((event.clientY - top) / height - 0.5).toFixed(3));
+  hero.style.setProperty("--lean-x", ((event.clientX - left) / width - 0.5).toFixed(3));
+  hero.style.setProperty("--lean-y", ((event.clientY - top) / height - 0.5).toFixed(3));
 }
 
 function Questions() {

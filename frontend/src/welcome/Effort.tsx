@@ -39,7 +39,7 @@ const tapes = [
 ] as const;
 
 /** Two crossing banners. The section below says the same in sentences, so readers skip them. */
-export function Tapes() {
+function Tapes() {
   const { t } = useTranslation();
   return (
     <div className="tapes" aria-hidden="true">
@@ -71,10 +71,23 @@ const swaps = [
   ["restock", "basket"],
 ] as const;
 
+const step = (n: number) => ({ "--n": n }) as CSSProperties;
+
+function ScanTotal({ count, label }: { count: number; label: string }) {
+  const [ref, scans] = useCountUp<HTMLParagraphElement>(count);
+  return (
+    <p className="effort-total" ref={ref}>
+      <strong key={scans} className="effort-count">
+        {scans}
+      </strong>{" "}
+      {label}
+    </p>
+  );
+}
+
 export function Effort() {
   const { t } = useTranslation();
   const count = SHOP.length;
-  const [slow, scans] = useCountUp<HTMLParagraphElement>(count);
   return (
     <section className="effort" id="effort" aria-labelledby="effort-title">
       <Tapes />
@@ -99,23 +112,18 @@ export function Effort() {
                 ))}
               </ol>
             </div>
-            <p className="effort-total" ref={slow}>
-              <strong key={scans} className="effort-count">
-                {scans}
-              </strong>{" "}
-              {t("landing.effort.slowTotal")}
-            </p>
+            <ScanTotal count={count} label={t("landing.effort.slowTotal")} />
           </article>
           <article className="effort-card effort-fast">
             <h3>{t("landing.effort.fastTitle")}</h3>
             <p className="effort-body">{t("landing.effort.fastBody")}</p>
             <div className="effort-shelf" aria-hidden="true">
               {SHOP.map((name, index) => (
-                <span key={name} style={{ "--n": index } as CSSProperties}>
+                <span key={name} style={step(index)}>
                   <FoodIcon name={name} />
                 </span>
               ))}
-              <span className="effort-done" style={{ "--n": count } as CSSProperties}>
+              <span className="effort-done" style={step(count)}>
                 <Icon name="check" size={26} />
               </span>
             </div>
@@ -132,7 +140,7 @@ export function Effort() {
         </h3>
         <ul className="swaps">
           {swaps.map(([key, icon], index) => (
-            <li key={key} className="swap" style={{ "--n": index } as CSSProperties}>
+            <li key={key} className="swap" style={step(index)}>
               <span className="swap-icon">
                 <Icon name={icon} size={24} />
               </span>

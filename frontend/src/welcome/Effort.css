@@ -24,8 +24,8 @@
   white-space: nowrap;
 }
 .tape-forest {
-  background: #103c2a;
-  color: #fffcf4;
+  background: var(--pine);
+  color: var(--cream);
   rotate: 1.9deg;
   translate: 0 clamp(50px, 6.6vw, 96px);
 }
@@ -146,8 +146,8 @@
   box-shadow: 2px 2px 0 var(--edge);
 }
 .effort-shelf > .effort-done {
-  background: #103c2a;
-  color: #fffcf4;
+  background: var(--pine);
+  color: var(--cream);
 }
 .effort-more {
   display: inline-flex;
@@ -198,8 +198,8 @@
   color: var(--deep);
 }
 .swap.swap-bonus {
-  background: #103c2a;
-  color: #fffcf4;
+  background: var(--pine);
+  color: var(--cream);
 }
 .swap.swap-honest {
   border-style: dashed;
@@ -251,7 +251,7 @@
   height: 46px;
   padding: 8px;
   border-radius: 50%;
-  background: #fffcf4;
+  background: var(--cream);
 }
 .swap-reasons {
   display: grid;

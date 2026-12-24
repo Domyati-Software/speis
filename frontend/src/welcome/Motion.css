@@ -35,11 +35,6 @@
   }
 
   /* Stickers land one by one, then bob for good. */
-  .sticker {
-    translate: calc(var(--lean-x, 0) * var(--depth) * 1px)
-      calc(var(--lean-y, 0) * var(--depth) * 1px);
-    transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
   .sticker-art {
     animation: bob var(--pace, 5.2s) ease-in-out infinite var(--way, alternate);
   }
@@ -48,19 +43,22 @@
     --way: alternate-reverse;
   }
   .hero-stickers .sticker {
-    animation: land 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+    translate: calc(var(--lean-x, 0) * var(--depth) * 1px)
+      calc(var(--lean-y, 0) * var(--depth) * 1px);
+    transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: land 0.7s var(--land-delay, 0s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
   }
   .hero-stickers .sticker:nth-child(2) {
-    animation-delay: 0.08s, 0s;
+    --land-delay: 0.08s;
   }
   .hero-stickers .sticker:nth-child(3) {
-    animation-delay: 0.16s, 0s;
+    --land-delay: 0.16s;
   }
   .hero-stickers .sticker:nth-child(4) {
-    animation-delay: 0.24s, 0s;
+    --land-delay: 0.24s;
   }
   .hero-stickers .sticker:nth-child(n + 5) {
-    animation-delay: 0.32s, 0s;
+    --land-delay: 0.32s;
   }
 
   /* Store logos pop in as a wave when the row scrolls into view. */
@@ -232,7 +230,7 @@
     }
     .hero-stickers .sticker {
       animation:
-        land 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) backwards,
+        land 0.7s var(--land-delay, 0s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards,
         drift linear both;
       animation-timeline: auto, scroll(root);
       animation-range:

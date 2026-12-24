@@ -84,6 +84,7 @@
 }
 .demo-prompt h3 {
   margin: 22px 0 16px;
+  font-size: clamp(19px, 1.7vw, 23px);
   text-wrap: balance;
 }
 .demo-products {
