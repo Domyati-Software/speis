@@ -12,6 +12,7 @@ import {
   useIngredientName,
   useRecipeMatches,
 } from "../../../recipes/parts";
+import { AppHeader } from "../../../ui/AppHeader";
 import { Icon } from "../../../ui/Icon";
 import { isOnShoppingList } from "../../../ui/model";
 import { Pill, SectionTitle, SkeletonList, useBadge } from "../../../ui/parts";
@@ -40,48 +41,51 @@ function RecipeDetail() {
   }, [tallFooter]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))]">
-      <div className="flex items-center justify-between">
-        <BackToRecipes householdId={householdId} />
-        {match && (
-          <RoundButton
-            label={t("recipes.detail.edit")}
-            icon="pencil"
-            onClick={() =>
-              void navigate({
-                to: "/h/$householdId/recipe/$recipeId/edit",
-                params: { householdId, recipeId },
-              })
-            }
-          />
-        )}
-      </div>
-      {!matches ? (
-        <SkeletonList count={5} />
-      ) : !match ? (
-        <p className="m-0 mt-6 text-center text-base font-semibold text-ink-2">
-          {t("recipes.detail.gone")}
-        </p>
-      ) : (
-        <>
-          <Body isListed={isListed} match={match} householdId={householdId} />
-          <Actions
-            isListed={isListed}
-            match={match}
-            householdId={householdId}
-            onCook={() => setCooking(true)}
-          />
-          {cooking && (
-            <CookSheet
-              match={match}
-              householdId={householdId}
-              onClose={() => setCooking(false)}
-              onDone={() => void navigate({ to: "/h/$householdId", params: { householdId } })}
+    <>
+      <AppHeader householdId={householdId} wideOnly />
+      <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))] lg:min-h-0 lg:max-w-3xl lg:pt-8">
+        <div className="flex items-center justify-between">
+          <BackToRecipes householdId={householdId} />
+          {match && (
+            <RoundButton
+              label={t("recipes.detail.edit")}
+              icon="pencil"
+              onClick={() =>
+                void navigate({
+                  to: "/h/$householdId/recipe/$recipeId/edit",
+                  params: { householdId, recipeId },
+                })
+              }
             />
           )}
-        </>
-      )}
-    </div>
+        </div>
+        {!matches ? (
+          <SkeletonList count={5} />
+        ) : !match ? (
+          <p className="m-0 mt-6 text-center text-base font-semibold text-ink-2">
+            {t("recipes.detail.gone")}
+          </p>
+        ) : (
+          <>
+            <Body isListed={isListed} match={match} householdId={householdId} />
+            <Actions
+              isListed={isListed}
+              match={match}
+              householdId={householdId}
+              onCook={() => setCooking(true)}
+            />
+            {cooking && (
+              <CookSheet
+                match={match}
+                householdId={householdId}
+                onClose={() => setCooking(false)}
+                onDone={() => void navigate({ to: "/h/$householdId", params: { householdId } })}
+              />
+            )}
+          </>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -239,7 +243,7 @@ function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCoo
   const unlisted = match.missing.filter((m) => !isListed(m.ingredient.foodId));
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 lg:max-w-3xl bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
       <button type="button" onClick={onCook} className="pressable action-primary">
         <Icon name="pot" size={22} />
         {t("recipes.detail.cook")}

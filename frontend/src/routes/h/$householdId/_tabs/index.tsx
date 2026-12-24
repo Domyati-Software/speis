@@ -230,8 +230,9 @@ function Groups({
     return (
       <section key={group} className="stock-section">
         <SectionTitle
+          count={items.length}
           aside={
-            hidden > 0 ? (
+            hidden > 0 && (
               <Link
                 to="/h/$householdId/inventory"
                 params={{ householdId }}
@@ -239,10 +240,6 @@ function Groups({
               >
                 {t("home.more", { count: hidden })}
               </Link>
-            ) : (
-              <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
-                {items.length}
-              </span>
             )
           }
         >

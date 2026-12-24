@@ -63,6 +63,8 @@ Use one page heading. Use `section-label` for short uppercase labels. Keep amoun
 - Start with a 4 px grid. Use 8 px between related rows, 12 px from tile to name, 16 px at phone edges and 24 px between form sections. Wide layouts can use 32 px insets.
 - Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Back and Close use circular targets.
 - On phones, stack sections and leave room for the bottom tabs or fixed action and the device safe area. At 768 px, `food-grid` can show two columns. At 1024 px, move tabs into the header and place ingredients beside recipe details. Keep reading and keyboard order coherent.
+- Give a page one of two widths. A page of several columns, such as Eat soon, the inventory or the settings hub, fills the frame with `tab-page`. A page of one column, such as the shopping list or one settings section, adds `tab-page-narrow`. Pick by the content, so the width stays the same from one tab to the next.
+- A page outside the tabs, such as one food or one recipe, shows `AppHeader` with `wideOnly`. From 1024 px it keeps the household bar and the tabs. A phone shows only Back. Use the extra width for a second column before you stretch a row.
 
 ## Controls and states
 
@@ -74,6 +76,9 @@ Use one page heading. Use `section-label` for short uppercase labels. Keep amoun
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
 | Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
+| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Keep `aside` for a link or a legend. |
+| Actions on one lot | The “…” button opens `StockSheets` with the menu, wherever the lot is listed: consume, mark as opened, move, discard. Right-click and long press go straight to moving. |
+| Sheet | `Sheet` with a `sheet-title` heading. Keep the display typeface for pages. |
 
 Give each field a label independent of its placeholder. Aim for 44 px touch targets. Keyboard focus must remain visible above fixed controls. Use the wrapper's focus ring for a compound field. Use native disabled states, announce successful saves and keep entered values after a failed request. Respect reduced motion and reserve hover feedback for devices with a fine pointer.
 

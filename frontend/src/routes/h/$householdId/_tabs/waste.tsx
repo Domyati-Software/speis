@@ -87,7 +87,7 @@ function ImpactPage() {
     : 100;
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
-    <div className="tab-page mx-auto max-w-2xl">
+    <div className="tab-page tab-page-narrow">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <button

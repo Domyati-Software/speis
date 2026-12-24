@@ -206,27 +206,21 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
         <>
           {!grouped && open.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>{t("shopping.toBuy", { count: open.length })}</SectionTitle>
+              <SectionTitle count={open.length}>{t("shopping.toBuy")}</SectionTitle>
               <div className="overflow-hidden surface-group">{open.map(row)}</div>
             </section>
           )}
           {groups.map(([key, rows]) => (
             <section key={key} className="flex flex-col gap-1.5">
-              <SectionTitle>
-                <span className="tabular-nums">
-                  {names.get(key) ?? t("shopping.other")} · {rows.length}
-                </span>
+              <SectionTitle count={rows.length}>
+                {names.get(key) ?? t("shopping.other")}
               </SectionTitle>
               <div className="overflow-hidden surface-group">{rows.map(row)}</div>
             </section>
           ))}
           {basket.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>
-                <span className="tabular-nums">
-                  {t("shopping.basket", { count: basket.length })}
-                </span>
-              </SectionTitle>
+              <SectionTitle count={basket.length}>{t("shopping.basket")}</SectionTitle>
               <div className="overflow-hidden rounded-2xl border border-line bg-basket">
                 {basket.map(row)}
                 <p className="border-bar-off/40 border-t px-3.5 py-3 text-[13px] font-bold text-brand-ink">

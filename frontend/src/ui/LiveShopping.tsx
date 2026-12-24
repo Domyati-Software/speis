@@ -195,7 +195,7 @@ export class AnchoredShopping extends Component<{ children: ReactNode; local: bo
     return (
       <div
         ref={this.root}
-        className="tab-page mx-auto min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] max-w-3xl [overflow-anchor:none]"
+        className="tab-page tab-page-narrow min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] [overflow-anchor:none]"
       >
         {this.props.children}
       </div>
