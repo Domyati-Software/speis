@@ -25,7 +25,7 @@ function IntelligencePage() {
   const { t } = useTranslation();
   const showAppleShortcut = typeof navigator !== "undefined" && isAppleDevice(navigator);
   return (
-    <div className="tab-page mx-auto max-w-5xl pb-8">
+    <div className="tab-page pb-8">
       <header className="flex items-start gap-2.5 sm:gap-3.5">
         <BackHome householdId={householdId} />
         <div>

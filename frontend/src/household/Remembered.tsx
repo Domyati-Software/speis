@@ -58,7 +58,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
   const who = `${link.linkedBy?.name ?? t("remembers.formerMember")}, ${when(link)}`;
   const summary = [food, where, who].filter(Boolean).join(" · ");
   return (
-    <li className="border-divider border-t first:border-t-0">
+    <li data-motion className="border-divider border-t first:border-t-0">
       <button
         type="button"
         onClick={onOpen}
