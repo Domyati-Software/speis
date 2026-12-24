@@ -58,6 +58,8 @@ test("a member connects an assistant to several households and takes one off aga
   page,
 }) => {
   const home = await signIn(page);
+  // The consent preselects the household shown last, which is remembered once its page is up.
+  await page.waitForFunction((id) => localStorage.getItem("speis.lastHousehold") === id, home);
   const origin = new URL(page.url()).origin;
   const api = { headers: { origin } };
   await page.request.patch(`/api/households/${home}`, { ...api, data: { name: "Zuhause" } });
