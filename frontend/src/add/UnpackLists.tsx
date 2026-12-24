@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useFoodMap } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { ShoppingItem, StockItem } from "../ui/model";
-import { Tile, useLotKind, useLotName } from "../ui/parts";
+import { SectionTitle, Tile, useLotKind, useLotName } from "../ui/parts";
 import { useExpiryLine, VariantMissing } from "./DraftForm";
 import { Sheet } from "./FoodSearch";
 import { ReplacementPrompt } from "./ReplacementPrompt";
@@ -93,10 +93,9 @@ export function UnpackList({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <h2 className="mx-1 mt-0 mb-0.5 flex justify-between text-base font-extrabold text-ink">
-        <span>{t(allStaged ? "flows.add.fromBasket" : "flows.add.scanned")}</span>
-        <span>{live.length}</span>
-      </h2>
+      <SectionTitle count={live.length}>
+        {t(allStaged ? "flows.add.fromBasket" : "flows.add.scanned")}
+      </SectionTitle>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {live.map((entry) => {
           const foodName = lotName(entry.food, entry.variant);
@@ -201,7 +200,7 @@ export function SessionList({
   return (
     <Sheet label={t("flows.add.scanned")} onClose={onClose}>
       <div className="flex items-center justify-between">
-        <h2 className="feature-title">{t("flows.add.scanned")}</h2>
+        <h2 className="sheet-title">{t("flows.add.scanned")}</h2>
         <button
           type="button"
           onClick={onClose}
