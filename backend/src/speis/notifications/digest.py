@@ -171,6 +171,10 @@ def _frozen_long(lots: Sequence[DigestLot], today: date) -> FrozenLong | None:
     return FrozenLong(len(foods), first.name, (today - since).days // 30, first.location_id)
 
 
+def _within(today: date, since: date | None, period: timedelta) -> bool:
+    return since is not None and today - since < period
+
+
 def digest(
     lots: Sequence[DigestLot],
     today: date,
@@ -189,17 +193,19 @@ def digest(
     if not include_check:
         return None
 
-    nudges = [day for day in (unsure_nudged_on, frozen_nudged_on) if day is not None]
-    nudged_lately = bool(nudges) and today - max(nudges) < UNSURE_EVERY
     checked_lately = (
         household_checked_on is not None
         and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
     )
-    if nudged_lately or checked_lately:
+    if (
+        _within(today, unsure_nudged_on, UNSURE_EVERY)
+        or _within(today, frozen_nudged_on, UNSURE_EVERY)
+        or checked_lately
+    ):
         return None
     if check := _check(lots, today):
         return check
-    if frozen_nudged_on is not None and today - frozen_nudged_on < FROZEN_LONG_EVERY:
+    if _within(today, frozen_nudged_on, FROZEN_LONG_EVERY):
         return None
     return _frozen_long(lots, today)
 

@@ -1,9 +1,10 @@
 """Household reminders at each member's chosen times."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from msgspec import Struct
 from sqlalchemy import and_, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,6 +33,20 @@ from speis.notifications.digest import (
 )
 from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
+
+
+class _Nudges(Struct, frozen=True):
+    unsure: date | None
+    frozen: date | None
+
+    def after(self, message: Digest, day: date) -> "_Nudges":
+        match message:
+            case Check():
+                return _Nudges(day, self.frozen)
+            case FrozenLong():
+                return _Nudges(self.unsure, day)
+            case Expiring():
+                return self
 
 
 def reminder_url(message: Digest, household_id: UUID) -> str:
@@ -96,12 +111,12 @@ async def _claim_due_reminders(
     if not slots or is_paused(user.reminders_paused_until, local.date()):
         return []
     messages = await digests(db, membership, user, zone, slots, now)
+    nudges = _Nudges(membership.unsure_nudged_on, membership.frozen_nudged_on)
     for slot, message in messages:
         membership.last_digest_slot = slot
-        if isinstance(message, Check):
-            membership.unsure_nudged_on = slot.date()
-        if isinstance(message, FrozenLong):
-            membership.frozen_nudged_on = slot.date()
+        nudges = nudges.after(message, slot.date())
+    membership.unsure_nudged_on = nudges.unsure
+    membership.frozen_nudged_on = nudges.frozen
     return messages
 
 
@@ -174,24 +189,20 @@ async def digests(
         last_confirm.astimezone(zone).date() if last_confirm is not None else None
     )
     messages = []
-    unsure_nudged_on = membership.unsure_nudged_on
-    frozen_nudged_on = membership.frozen_nudged_on
+    nudges = _Nudges(membership.unsure_nudged_on, membership.frozen_nudged_on)
     for slot in slots:
         message = digest(
             lots,
             slot.date(),
-            unsure_nudged_on,
+            nudges.unsure,
             household_checked_on,
             include_expiry=membership.reminds_of_expiry(user),
             include_check=membership.notify_check,
-            frozen_nudged_on=frozen_nudged_on,
+            frozen_nudged_on=nudges.frozen,
         )
         if message is None:
             continue
-        if isinstance(message, Check):
-            unsure_nudged_on = slot.date()
-        if isinstance(message, FrozenLong):
-            frozen_nudged_on = slot.date()
+        nudges = nudges.after(message, slot.date())
         messages.append((slot, message))
     return messages
 

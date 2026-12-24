@@ -1,6 +1,8 @@
 """The words of a push. The phone shows them without running Speis, so the server writes them,
 in the recipient's language."""
 
+from collections.abc import Mapping
+
 from msgspec import Struct
 
 from speis.domain import Locale
@@ -48,8 +50,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         ),
         "expiring.today": "{first} expires today.",
         "expiring.tomorrow": "{first} expires tomorrow.",
-        "expiring.more_one": "Plus 1 more.",
-        "expiring.more_other": "Plus {more} more.",
+        "more_one": "Plus 1 more.",
+        "more_other": "Plus {more} more.",
         "check.title": "Fridge check",
         "check.body_one": "Is {first} still there? 1 item to check.",
         "check.body_other": "Is {first} still there? {count} items to check.",
@@ -78,8 +80,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         ),
         "expiring.today": "{first} läuft heute ab.",
         "expiring.tomorrow": "{first} läuft morgen ab.",
-        "expiring.more_one": "Dazu noch 1 Sache.",
-        "expiring.more_other": "Dazu noch {more} Sachen.",
+        "more_one": "Dazu noch 1 Sache.",
+        "more_other": "Dazu noch {more} Sachen.",
         "check.title": "Kühlschrank-Check",
         "check.body_one": "Ist {first} noch da? 1 Sache kurz prüfen.",
         "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
@@ -106,6 +108,10 @@ def _plural(count: int) -> str:
     return "one" if count == 1 else "other"
 
 
+def _more(texts: Mapping[str, str], more: int) -> str:
+    return texts[f"more_{_plural(more)}"].format(more=more)
+
+
 def render(message: Message, locale: Locale) -> tuple[str, str]:
     """The title and body of a push."""
     texts = TEXTS[locale]
@@ -118,18 +124,15 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
                 title, key = texts["expiring.title"], f"expiring.{first_due}"
             body = texts[key].format(first=first)
             if more := count - 1:
-                body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
+                body = f"{body} {_more(texts, more)}"
             return title, body
         case Check(count=count, first=first):
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
             return texts["check.title"], body
         case FrozenLong(count=count, first=first, months=months):
             body = texts["frozen.body"].format(first=first, months=months)
-            if more := count - 1:
-                return texts["frozen.title"], (
-                    body + " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
-                )
-            return texts["frozen.title"], body + " " + texts["frozen.alone"]
+            tail = _more(texts, more) if (more := count - 1) else texts["frozen.alone"]
+            return texts["frozen.title"], f"{body} {tail}"
         case ReceiptArrived(automatic=True, store=store, items=items):
             if locale == "de":
                 return "Speis", f"{store} · {items} Artikel automatisch hinzugefügt"
