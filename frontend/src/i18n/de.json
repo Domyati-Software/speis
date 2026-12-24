@@ -133,6 +133,8 @@
     "rescued_one": "Diese Woche {{count}} Sache gerettet.",
     "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
     "more": "+ {{count}} mehr",
+    "basket_one": "{{count}} Sache wartet im Korb",
+    "basket_other": "{{count}} Sachen warten im Korb",
     "groups": {
       "today": "Heute & überfällig",
       "next3": "Nächste 3 Tage",

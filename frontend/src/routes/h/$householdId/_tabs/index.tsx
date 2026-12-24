@@ -6,6 +6,7 @@ import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
+import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstRun } from "../../../../ui/FirstRun";
@@ -167,6 +168,7 @@ function EatSoon() {
         )}
       </header>
 
+      <BasketCard householdId={householdId} />
       {stock.isPending ? (
         <SkeletonList count={5} />
       ) : empty ? (
