@@ -169,27 +169,28 @@ function CheckRunner({
   const restock = useRestockActions(householdId);
   const lotName = useLotName();
 
-  const initialRef = useRef<RunRecord | null>(null);
-  if (!initialRef.current) {
-    const saved = getRun(sessionKey);
-    if (saved && saved.session.finishedAt === null && saved.session.slots.length > 0) {
-      initialRef.current = saved;
-    } else {
-      const queue = smartQueue(
+  const newRun = (): RunRecord => ({
+    session: createCheckSession(
+      smartQueue(
         stock,
         foods,
         household.locations,
         today,
         checkScope,
         skippedLotIds(householdId, today),
-      );
-      const created: RunRecord = {
-        session: createCheckSession(
-          queue,
-          stock.map((item) => item.id),
-        ),
-        pendingReversal: false,
-      };
+      ),
+      stock.map((item) => item.id),
+    ),
+    pendingReversal: false,
+  });
+
+  const initialRef = useRef<RunRecord | null>(null);
+  if (!initialRef.current) {
+    const saved = getRun(sessionKey);
+    if (saved && saved.session.finishedAt === null && saved.session.slots.length > 0) {
+      initialRef.current = saved;
+    } else {
+      const created = newRun();
       runStore.set(sessionKey, created);
       initialRef.current = created;
     }
@@ -202,6 +203,17 @@ function CheckRunner({
   const snapshot = useCallback(() => getRun(sessionKey), [sessionKey]);
   const record = useSyncExternalStore(subscribe, snapshot) ?? initialRef.current;
   const { session, pendingReversal } = record;
+
+  // A run with nothing to check is a guess from the copy of the stock the phone held when the
+  // check opened. After a tap on a reminder that copy can be days old, so stock that arrives
+  // later starts the run.
+  const empty = session.slots.length === 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only new stock can fill an empty run
+  useEffect(() => {
+    if (!empty) return;
+    const fresh = newRun();
+    if (fresh.session.slots.length > 0) setRun(sessionKey, fresh);
+  }, [empty, stock, foods]);
 
   const [countedSheet, setCountedSheet] = useState<CountedSheetBasis | null>(null);
   const closingRef = useRef(false);
