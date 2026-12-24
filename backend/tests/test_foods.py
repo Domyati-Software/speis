@@ -129,7 +129,7 @@ async def test_custom_categories_are_reusable_and_scoped_to_the_household(
         "de": "Für Gäste",
         "en": "Für Gäste",
     }
-    assert next(food for food in body["foods"] if food["key"] == "cake")["category"] == "cake"
+    assert next(food for food in body["foods"] if food["key"] == "cake")["category"] == "bread"
     assert next(f for f in body["foods"] if f["id"] == food["id"])["category"] == key
     assert key not in {category["key"] for category in (await catalog(ben.client))["categories"]}
     assert (await ben.send(food))[0]["status"] == "rejected"
@@ -145,7 +145,7 @@ async def test_custom_category_and_food_validation_rejects_bad_entries(
         command("create_category", id=MILK, name="Squatted"),
         command("create_food", name="Ghost", category="unknown_key", location_kind="pantry"),
         command("create_food", name="Ghost", category=MILK, location_kind="pantry"),
-        command("create_food", name="Bad\x00Food", category="pantry", location_kind="pantry"),
+        command("create_food", name="Bad\x00Food", category="baking", location_kind="pantry"),
     ]
 
     results = await anna.send(*bad_commands)
@@ -159,7 +159,7 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
     make_user: MakeUser,
 ) -> None:
     anna = await Home.of(await make_user("Anna"))
-    cake = command("create_food", name="Erdbeerkuchen", category="cake", location_kind="pantry")
+    cake = command("create_food", name="Erdbeerkuchen", category="bread", location_kind="pantry")
     salami = command(
         "create_food",
         name="Trüffelsalami",
@@ -172,7 +172,7 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
     body = await catalog(anna.client)
     by_id = {food["id"]: food for food in body["foods"]}
     assert by_id[cake["id"]]["predictions"][anna.pantry]["built_in"] == 3
-    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 4
+    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 5
     assert by_id[salami["id"]]["predictions"][anna.fridge]["built_in"] == 7
 
 
@@ -519,7 +519,7 @@ async def test_custom_spices_get_a_spice_icon_and_households_can_set_food_icons(
     bad_icon = command(
         "create_food",
         name="Unsinn",
-        category="pantry",
+        category="baking",
         location_kind="pantry",
         icon="not-an-icon",
     )

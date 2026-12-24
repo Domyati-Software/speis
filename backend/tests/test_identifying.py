@@ -376,11 +376,11 @@ async def test_a_model_without_its_key_is_not_asked(
     ],
 )
 def test_only_a_plain_name_becomes_a_food_every_household_sees(name: str, kept: bool) -> None:
-    text = json.dumps({"l": [f"1|new|cake|{name}"]})
+    text = json.dumps({"l": [f"1|new|ready_meals|{name}"]})
 
     found = parse_answer(text, [NOTHING], load_catalog())
 
-    assert found == ({NOTHING: NewFoodAnswer("cake", name)} if kept else {})
+    assert found == ({NOTHING: NewFoodAnswer("ready_meals", name)} if kept else {})
 
 
 # A rule of ours names the grapes.

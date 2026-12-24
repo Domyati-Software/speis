@@ -270,7 +270,6 @@ EXTRA_NONFOOD_BRANDS = (
 CATEGORY_BRAND_KINDS: dict[str, str] = {
     "drinks": "brand_as_food",
     "sweets": "brand_as_food",
-    "snacks": "brand_as_food",
     "spices": "single_category",
     "coffee_tea": "single_category",
     "plant_protein": "single_category",

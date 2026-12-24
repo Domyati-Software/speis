@@ -116,6 +116,18 @@ def food_icon(key: str | None, category: Category | None = None) -> str | None:
     return None
 
 
+RETIRED_CATEGORIES: dict[str, Category] = {
+    "mushrooms": "vegetables",
+    "cake": "bread",
+    "frozen_produce": "frozen",
+    "ice_cream": "frozen",
+    "soups": "ready_meals",
+    "mixes": "sauces",
+    "pantry": "baking",
+    "snacks": "sweets",
+}
+
+
 @cache
 def built_in_categories() -> dict[str, CatalogCategory]:
     return {category.key: category for category in load_catalog().categories}

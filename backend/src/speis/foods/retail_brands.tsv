@@ -32,6 +32,7 @@ Bronchibon	brand_as_food		sweets
 BubbleGo	brand_as_food		drinks
 Böhme	brand_as_food		sweets
 Cadbury	brand_as_food		sweets
+Candies World	brand_as_food		sweets
 Capri-Sonne	brand_as_food		drinks
 Carstens	brand_as_food		sweets
 Casali	brand_as_food		sweets
@@ -39,6 +40,7 @@ Cavendish & Harvey	brand_as_food		sweets
 Chateau	brand_as_food		sweets
 Choceur	brand_as_food		sweets
 Choco Bella	brand_as_food		sweets
+Choviva	brand_as_food		sweets
 Christinen	brand_as_food		drinks
 Coca-Cola Company	brand_as_food		drinks
 Confiserie Mellinia	brand_as_food		sweets
@@ -47,17 +49,20 @@ Crazy Wolf	brand_as_food		drinks
 Dallmann's	brand_as_food		sweets
 Darguner Brauerei	brand_as_food		drinks
 Das exquisite	brand_as_food		sweets
+De rit	brand_as_food		sweets
 Divino Thüngersheim	brand_as_food		drinks
 Dontodent	brand_as_food		sweets
+Douceur	brand_as_food		sweets
 Duplo	brand_as_food		sweets
 Durstlöscher	brand_as_food		drinks
 Em-eukal	brand_as_food		sweets
 Emotionali	brand_as_food		sweets
 Erasmi	brand_as_food		sweets
 Farm Brothers	brand_as_food		sweets
-Ferdinand Wolff	brand_as_food		snacks
+Ferdinand Wolff	brand_as_food		sweets
+Ferrero	brand_as_food		sweets
 Fever-Tree	brand_as_food		drinks
-Fiore Mio	brand_as_food		snacks
+Fiore Mio	brand_as_food		sweets
 Fisherman's Friend	brand_as_food		sweets
 Flirt	brand_as_food		drinks
 Fonti di Crodo	brand_as_food		drinks
@@ -73,11 +78,15 @@ fritz-spritz	brand_as_food		drinks
 Frucht Stern	brand_as_food		drinks
 Fruchtstern	brand_as_food		drinks
 Ganic	brand_as_food		drinks
+Georg Goess	brand_as_food		sweets
 Gerolsteiner	brand_as_food		drinks
 Getränke Coca-Cola	brand_as_food		drinks
 Giotto	brand_as_food		sweets
+Goldora	brand_as_food		sweets
 Grabower	brand_as_food		sweets
 Granini	brand_as_food		drinks
+Griesson	brand_as_food		sweets
+Griesson - de Beukelaer	brand_as_food		sweets
 Grisbì	brand_as_food		sweets
 Gumlink	brand_as_food		sweets
 HaferHerz	brand_as_food		sweets
@@ -93,7 +102,7 @@ Hohes C	brand_as_food		drinks
 Holy	brand_as_food		drinks
 HPF Getränke	brand_as_food		drinks
 Husumer Mineralbrunnen	brand_as_food		drinks
-IBU	brand_as_food		snacks
+IBU	brand_as_food		sweets
 Ileburger	brand_as_food		drinks
 Ivorell	brand_as_food		drinks
 J. D. Gross	brand_as_food		sweets
@@ -107,12 +116,12 @@ Kit Kat	brand_as_food		sweets
 Kloster Kitchen	brand_as_food		drinks
 Klosterkitchen	brand_as_food		drinks
 Knoppers	brand_as_food		sweets
-Konditorei Wild	brand_as_food		snacks
+Konditorei Wild	brand_as_food		sweets
 KRÜGER YOU	brand_as_food		drinks
 Kumpf	brand_as_food		drinks
 Küchle	brand_as_food		sweets
 Le Sirop de Monin	brand_as_food		drinks
-Lebküchnerei Woitinek	brand_as_food		snacks
+Lebküchnerei Woitinek	brand_as_food		sweets
 LEMONAID	brand_as_food		drinks
 Lichtenauer	brand_as_food		drinks
 Light Live	brand_as_food		drinks
@@ -126,6 +135,7 @@ Lütauer	brand_as_food		drinks
 M&M's	brand_as_food		sweets
 Machado	brand_as_food		sweets
 Magnus	brand_as_food		drinks
+Mamba	brand_as_food		sweets
 Manner	brand_as_food		sweets
 MAOAM	brand_as_food		sweets
 Mars Incorporated	brand_as_food		sweets
@@ -133,6 +143,7 @@ MARS NORGE AS	brand_as_food		sweets
 Mars Wrigley	brand_as_food		sweets
 Mathieu Teisseire	brand_as_food		drinks
 Matilde Vicenzi	brand_as_food		sweets
+McVities	brand_as_food		sweets
 MEG Weißenfels	brand_as_food		drinks
 Mentos	brand_as_food		sweets
 Mivolis dm	brand_as_food		sweets
@@ -160,7 +171,7 @@ Paulberger	brand_as_food		drinks
 PEZ International	brand_as_food		sweets
 Pfanner	brand_as_food		drinks
 Piasten	brand_as_food		sweets
-Praum & Sommer	brand_as_food		snacks
+Praum & Sommer	brand_as_food		sweets
 PRIME	brand_as_food		drinks
 Pulmoll	brand_as_food		sweets
 Punica	brand_as_food		drinks
@@ -177,8 +188,9 @@ riha WeserGold	brand_as_food		drinks
 Rio d'Oro	brand_as_food		drinks
 River	brand_as_food		drinks
 Rockstar Energy	brand_as_food		drinks
+Roland	brand_as_food		sweets
 Rotbäckchen	brand_as_food		drinks
-Safari	brand_as_food		snacks
+Safari	brand_as_food		sweets
 Samcros	brand_as_food		sweets
 San Pellegrino	brand_as_food		drinks
 Sanpellegrino	brand_as_food		drinks
@@ -193,6 +205,7 @@ Skittles	brand_as_food		sweets
 Sodapop	brand_as_food		drinks
 Sonniger	brand_as_food		drinks
 Sportness DM	brand_as_food		sweets
+SPORTYFEEL	brand_as_food		sweets
 SQZD	brand_as_food		drinks
 Stardrink	brand_as_food		drinks
 Steinmeier	brand_as_food		drinks
@@ -203,6 +216,7 @@ Stormy	brand_as_food		sweets
 Strandgut	brand_as_food		drinks
 Sugarland	brand_as_food		sweets
 Sun Rice	brand_as_food		sweets
+Sun Snacks	brand_as_food		sweets
 Sunlife	brand_as_food		drinks
 surf	brand_as_food		drinks
 Sweet Corner	brand_as_food		sweets
@@ -242,18 +256,21 @@ Volvic	brand_as_food		drinks
 Volvic Aro	brand_as_food		drinks
 Vöslauer	brand_as_food		drinks
 waterdrop	brand_as_food		drinks
+WellMix	brand_as_food		sweets
 Weltbrauerei	brand_as_food		drinks
+Werther's Original	brand_as_food		sweets
 Wesergold	brand_as_food		drinks
 WICK	brand_as_food		sweets
 Wiebold	brand_as_food		sweets
 WiesGart	brand_as_food		drinks
 WIHA	brand_as_food		sweets
-Witte Spezialitäten	brand_as_food		snacks
+Wintertraum	brand_as_food		sweets
+Witte Spezialitäten	brand_as_food		sweets
 Wittenseer	brand_as_food		drinks
 Wolfra	brand_as_food		drinks
 Woogie	brand_as_food		sweets
 Wrigley's	brand_as_food		sweets
-XOX Snack	brand_as_food		snacks
+XOX Snack	brand_as_food		sweets
 Yogurette	brand_as_food		sweets
 Yokai	brand_as_food		drinks
 1001 Delights	multi_food		
@@ -639,7 +656,6 @@ Camposol	multi_food
 Camus	multi_food		
 Canadian Club	multi_food		
 Canaima	multi_food		
-Candies World	multi_food		
 Cantine di Dolianova	multi_food		
 Cantine Scrimaglio	multi_food		
 Cantine Settesoli	multi_food		
@@ -694,7 +710,6 @@ Choco'la	multi_food
 Chocomel	multi_food		
 Chocóla	multi_food		
 Cholula	multi_food		
-Choviva	multi_food		
 Choya	multi_food		
 Christians Grød	multi_food		
 Chupa Chups	multi_food		
@@ -785,7 +800,6 @@ Daylicious	multi_food
 DCM	multi_food		
 De Cecco	multi_food		
 De Kuyper	multi_food		
-De rit	multi_food		
 DE-VAU-GE	multi_food		
 DE-VAU-GE Gesundkostwerk	multi_food		
 Dean's	multi_food		
@@ -854,7 +868,6 @@ Doppio Passo	multi_food
 Dornfelder	multi_food		
 DOS MAS	multi_food		
 Double Q	multi_food		
-Douceur	multi_food		
 Dovgan	multi_food		
 Dr. Ana	multi_food		
 Dr. C. Soldan	multi_food		
@@ -1003,7 +1016,6 @@ Femeg	multi_food
 Ferdi Fuchs	multi_food		
 Ferdinand's	multi_food		
 Fernet Branca	multi_food		
-Ferrero	multi_food		
 Ferrero Rocher	multi_food		
 Ferrero Technical Services Srl	multi_food		
 fertiggerichte	multi_food		
@@ -1133,7 +1145,6 @@ Genuss pur	multi_food
 Genuss Welt	multi_food		
 GenussGut	multi_food		
 Genusswelt	multi_food		
-Georg Goess	multi_food		
 Gepa	multi_food		
 Gerstacker	multi_food		
 Gesund	multi_food		
@@ -1175,7 +1186,6 @@ Golden Sun	multi_food
 Golden Toast	multi_food		
 Goldessa	multi_food		
 Goldmännchen-Tee	multi_food		
-Goldora	multi_food		
 Goldsteig	multi_food		
 Golßener	multi_food		
 Golßener Lebensmittel	multi_food		
@@ -1207,8 +1217,6 @@ Greenland	multi_food
 Greenyard Fresh	multi_food		
 Greisinger	multi_food		
 Greizer	multi_food		
-Griesson	multi_food		
-Griesson - de Beukelaer	multi_food		
 Griffin's	multi_food		
 Grill & fun	multi_food		
 Grill Meister	multi_food		
@@ -1726,7 +1734,6 @@ Malteserkreuz	multi_food
 Maltesers	multi_food		
 Mama	multi_food		
 Mama Mancini	multi_food		
-Mamba	multi_food		
 Mamone	multi_food		
 Mang	multi_food		
 Mangaroca	multi_food		
@@ -1772,7 +1779,6 @@ Mazzetti	multi_food
 Maître Jean Pierre	multi_food		
 Mc Intyre	multi_food		
 McEnnedy	multi_food		
-McVities	multi_food		
 Meal Quick	multi_food		
 Meandros	multi_food		
 Medinet	multi_food		
@@ -2217,7 +2223,6 @@ Rocket Balls	multi_food
 Rocky Mountain	multi_food		
 Roi De Trefle	multi_food		
 Roku Gin	multi_food		
-Roland	multi_food		
 Rolffes	multi_food		
 Rolnik	multi_food		
 Romanza Amaretto	multi_food		
@@ -2404,7 +2409,6 @@ Spinelli	multi_food
 Spongebob	multi_food		
 Spooning Cookie Dough	multi_food		
 Sportness	multi_food		
-SPORTYFEEL	multi_food		
 Spreequell	multi_food		
 Spreewald	multi_food		
 Spreewald-Feldmann	multi_food		
@@ -2452,7 +2456,6 @@ Suchard	multi_food
 suchard express	multi_food		
 Sucofin	multi_food		
 Sun Lolly	multi_food		
-Sun Snacks	multi_food		
 SunSan	multi_food		
 Suntat	multi_food		
 Suntory	multi_food		
@@ -2682,10 +2685,8 @@ Weingut Robert Weil	multi_food
 Weingärtner Brackenheim	multi_food		
 Weinkeller Flein-Talheim	multi_food		
 Weinzierl Grüner Veltliner	multi_food		
-WellMix	multi_food		
 Weltgold	multi_food		
 Wernsing Feinkost	multi_food		
-Werther's Original	multi_food		
 Werz	multi_food		
 Wesa Feinkost	multi_food		
 Westfalenland	multi_food		
@@ -2712,7 +2713,6 @@ Wingert Foods	multi_food
 Winiary	multi_food		
 Winsenia	multi_food		
 Winston	multi_food		
-Wintertraum	multi_food		
 Winzer Krems	multi_food		
 Winzerkeller Auggener Schäf eG	multi_food		
 Winzerkeller Sommerach	multi_food		
@@ -2744,6 +2744,7 @@ Yakult	multi_food
 Yeni Raki	multi_food		
 YES	multi_food		
 yfood	multi_food		
+Yopro	multi_food		
 Yuki & Love	multi_food		
 Yum Yum	multi_food		
 YumYum	multi_food		

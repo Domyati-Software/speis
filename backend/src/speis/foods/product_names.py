@@ -83,9 +83,26 @@ def _names() -> dict[tuple[str, ...], UUID | None]:
     return index
 
 
+# Fine-grained semantic kinds the matcher reasons about independently of user-facing shelf merges.
+_MATCHER_KINDS: dict[Category, str] = {
+    "mushrooms": "mushrooms truffles",
+    "cake": "croissants cake brownie donuts krapfen pancakes",
+    "frozen_produce": (
+        "frozen_vegetables frozen_peas buttered_vegetables"
+        " frozen_spinach frozen_berries frozen_herbs"
+    ),
+    "mixes": "mashed_potatoes stock_cubes sauce_mix salad_dressing_mix",
+    "ice_cream": "ice_cream",
+    "soups": "soup semolina_dumplings marrow_dumplings soup_garnish broth stew",
+    "pantry": "breadcrumbs protein_powder",
+    "snacks": "crisps tortilla_chips pretzel_sticks crackers peanut_puffs popcorn",
+}
+
+
 @cache
 def _food_categories() -> dict[UUID, Category]:
-    return {food.id: food.category for food in load_catalog().foods} | _KIND_SHELVES
+    kinds = {food: kind for kind, keys in _MATCHER_KINDS.items() for food in _ids(keys)}
+    return {food.id: food.category for food in load_catalog().foods} | kinds | _KIND_SHELVES
 
 
 class Brand(msgspec.Struct, frozen=True, forbid_unknown_fields=True):

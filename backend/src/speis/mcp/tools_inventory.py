@@ -21,7 +21,7 @@ from speis.domain import (
     NormalizesVariant,
     Variant,
 )
-from speis.foods.catalog import built_in_categories
+from speis.foods.catalog import RETIRED_CATEGORIES, built_in_categories
 from speis.foods.locations import load_category_default_locations, resolve_default_location
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.households.service import lock_household
@@ -59,8 +59,8 @@ class CreateFoodInput(Struct, forbid_unknown_fields=True, kw_only=True):
             Category,
             Meta(
                 description=(
-                    "Built-in category key/name (e.g. 'dairy', 'pantry', 'snacks') or a "
-                    "custom category name (created automatically if new). Defaults to 'pantry'."
+                    "Built-in category key/name (e.g. 'dairy', 'baking', 'sweets') or a "
+                    "custom category name (created automatically if new). Defaults to 'baking'."
                 )
             ),
         ]
@@ -237,8 +237,8 @@ class InventoryItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, 
             Meta(
                 description=(
                     "Optional category key or name used when creating a custom "
-                    "food (e.g. 'dairy', 'pantry', 'Cheese', or a new custom "
-                    "category name). Defaults to 'pantry'."
+                    "food (e.g. 'dairy', 'baking', 'Cheese', or a new custom "
+                    "category name). Defaults to 'baking'."
                 )
             ),
         ]
@@ -261,6 +261,8 @@ class _CategoryPlanner:
         for key, cat in built_in_categories().items():
             for alias in (key, cat.name.de, cat.name.en):
                 self._builtin[fold_text(alias)] = key
+        for old, target in RETIRED_CATEGORIES.items():
+            self._builtin.setdefault(fold_text(old), target)
         self._by_key: dict[str, str] = {cat.key: cat.key for cat in existing}
         self._by_name: dict[str, str] = {fold_text(cat.name): cat.key for cat in existing}
 

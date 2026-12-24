@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodCategory, FoodHabit, Household, Location
 from speis.domain import NormalizesVariant, Variant
-from speis.foods.catalog import built_in_categories
+from speis.foods.catalog import RETIRED_CATEGORIES, built_in_categories
 from speis.foods.product_names import brand_food
 from speis.foods.product_text import fold
 from speis.foods.routes import SEARCH_LIMIT, household_foods, household_locations
@@ -25,7 +25,7 @@ from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry
 
 MAX_BATCH_ADD = 300
-DEFAULT_CATEGORY_KEY = "pantry"
+DEFAULT_CATEGORY_KEY = "baking"
 
 
 class FoodLotTargetInput(NormalizesVariant, Struct, forbid_unknown_fields=True, kw_only=True):
@@ -208,6 +208,8 @@ async def resolve_category(
         return None, None
 
     folded = fold_text(cleaned)
+    if (retired := RETIRED_CATEGORIES.get(folded)) is not None:
+        return retired, None
     builtins = built_in_categories()
     for key, cat in builtins.items():
         if folded in (fold_text(key), fold_text(cat.name.de), fold_text(cat.name.en)):
