@@ -7,12 +7,12 @@ import type { Command } from "../data/speis";
 import { haptic } from "./haptics";
 import { Icon } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import { displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
+import { agoLabel, displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
 import { tracksWholePacks, wholePackLabel } from "./packQuantities";
 import {
   Avatar,
   ExpiryStack,
-  LevelBars,
+  LevelLabel,
   Tile,
   useLanguage,
   useLotKind,
@@ -104,9 +104,14 @@ function StockMeta({ item }: { item: StockItem }) {
       {item.counted ? (
         <span className="font-extrabold text-ink">{countLabel(t, item)}</span>
       ) : (
-        <LevelBars level={item.level} />
+        <LevelLabel level={item.level} />
       )}
-      {item.openedOn ? (
+      {item.frozenOn ? (
+        <span className="inline-flex min-w-0 items-center gap-[3px]">
+          <Icon name="snow" size={12} />
+          {t("stock.frozenWhen", { when: agoLabel(item.frozenOn, today, t, language) })}
+        </span>
+      ) : item.openedOn ? (
         <span className="inline-flex min-w-0 items-center gap-[3px]">
           <Icon name="opened" size={12} />
           {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}
@@ -133,16 +138,19 @@ export function StockIdentity({ item }: { item: StockItem }) {
         variant={item.variant}
         tile={item.tile}
         homemade={item.homemade}
+        count={showsTimes(item) && !wholePacks ? item.units : undefined}
+        spokenCount={false}
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1 font-extrabold">
           <span className="min-w-0 break-words hyphens-auto text-base leading-snug">
             {name(item, variety ? null : item.variant)}
           </span>
-          {(wholePacks || showsTimes(item)) && (
+          {showsTimes(item) && !wholePacks && <span className="sr-only">, ×{item.units}</span>}
+          {wholePacks && (
             <span className="inline-flex shrink-0 items-center gap-0.5 text-sm text-brand-ink">
-              {wholePacks && <Icon name="pack" size={13} />}
-              {wholePacks ? wholePackLabel(item) : `×${item.units}`}
+              <Icon name="pack" size={13} />
+              {wholePackLabel(item)}
             </span>
           )}
         </span>
@@ -238,7 +246,7 @@ export function StockCard({
           aria-label={`${primary} · ${name}`}
           aria-describedby={metaId}
           title={primary}
-          className="pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-1 text-sm font-bold text-brand-ink active:bg-chip pointer-hover:bg-chip"
+          className="pressable action-text min-w-11 shrink-0"
         >
           {expired ? primary : <Icon name={isDrink(item) ? "drink" : "utensils"} size={22} />}
         </button>

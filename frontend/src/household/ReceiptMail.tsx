@@ -50,7 +50,7 @@ function ForwardingRequest({
         {t("household.receiptMail.forwarding.asks", { service, email: request.requester })}
       </p>
       {request.code && (
-        <p className="m-0 text-[13px] font-semibold text-ink-2">
+        <p className="m-0 text-note font-semibold text-ink-2">
           {t("household.receiptMail.forwarding.code", { service, code: request.code })}
         </p>
       )}
@@ -260,7 +260,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
       <div className="overflow-hidden rounded-3xl border border-line bg-card">
         <div className="flex flex-col gap-2.5 px-3.5 py-3">
           <span>
-            <span className="block text-[13px] font-bold text-ink-2">
+            <span className="block text-note font-bold text-ink-2">
               {t("household.receiptMail.address")}
             </span>
             <span className="block break-all text-lg font-extrabold">{address}</span>
@@ -303,7 +303,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
               <span className="mt-0.5 flex shrink-0">
                 <StoreLogo store={store} />
               </span>
-              <span className="min-w-0 flex-1 text-[13px] font-semibold">
+              <span className="min-w-0 flex-1 text-note font-semibold">
                 {t(`household.receiptMail.guide.${store.key}`)}
               </span>
             </li>

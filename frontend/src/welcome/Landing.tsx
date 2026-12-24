@@ -1,4 +1,4 @@
-import { type PointerEvent, useRef, useState } from "react";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptStores, STORES } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
@@ -10,7 +10,7 @@ import { IntelligenceDemo, ReceiptGuide } from "./IntelligenceDemo";
 import { KitchenDemo, ShoppingDemo } from "./KitchenDemo";
 import { PublicLayout } from "./PublicLayout";
 import { useDemoList } from "./useDemoList";
-import { useSeen } from "./useSeen";
+import { lively, useAway, useSeen } from "./useSeen";
 
 import "./illustrations.css";
 import "./Landing.css";
@@ -77,13 +77,48 @@ function Stamp() {
   );
 }
 
-/** Tells the hero's stickers where the mouse is, as a share of the hero from -0.5 to 0.5. */
-function lean(event: PointerEvent<HTMLElement>) {
-  if (event.pointerType !== "mouse") return;
-  const hero = event.currentTarget;
-  const { left, top, width, height } = hero.getBoundingClientRect();
-  hero.style.setProperty("--lean-x", ((event.clientX - left) / width - 0.5).toFixed(3));
-  hero.style.setProperty("--lean-y", ((event.clientY - top) / height - 0.5).toFixed(3));
+/**
+ * Lets the hero's stickers lean away from a mouse, each by its own depth, eased here one frame at a
+ * time. A variable on the hero would restyle the whole demo and recompute every sticker's
+ * animations, and a CSS transition would start anew on each sticker with every move.
+ */
+function useLean() {
+  const lean = useRef({ frame: 0, x: 0, y: 0, toX: 0, toY: 0 });
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(lean.current.frame);
+      lean.current.frame = 0;
+    },
+    [],
+  );
+  return (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType !== "mouse") return;
+    const hero = event.currentTarget;
+    const { left, top, width, height } = hero.getBoundingClientRect();
+    const now = lean.current;
+    now.toX = (event.clientX - left) / width - 0.5;
+    now.toY = (event.clientY - top) / height - 0.5;
+    if (now.frame || !lively()) return;
+    const stickers = [...hero.querySelectorAll<HTMLElement>(".hero-stickers .sticker")].map(
+      (sticker) =>
+        [sticker, Number(getComputedStyle(sticker).getPropertyValue("--depth"))] as const,
+    );
+    let last = performance.now();
+    const step = (time: number) => {
+      // By time, not by frame: the same pace on a 60 Hz and a 120 Hz screen.
+      const share = 1 - Math.exp(-Math.min(time - last, 50) / 110);
+      last = time;
+      const x = now.toX - now.x;
+      const y = now.toY - now.y;
+      now.x += x * share;
+      now.y += y * share;
+      for (const [sticker, depth] of stickers) {
+        sticker.style.translate = `${(now.x * depth).toFixed(1)}px ${(now.y * depth).toFixed(1)}px`;
+      }
+      now.frame = Math.abs(x) + Math.abs(y) > 0.004 ? requestAnimationFrame(step) : 0;
+    };
+    now.frame = requestAnimationFrame(step);
+  };
 }
 
 function Questions() {
@@ -111,7 +146,12 @@ export function Landing() {
   const { list, pack, toggleMilk, toggleParmesan, question, ask } = useDemoList();
   const { t } = useTranslation();
   const main = useRef<HTMLElement>(null);
-  useSeen(main, ".store-line, .story-step, .site-cta");
+  const lean = useLean();
+  useSeen(
+    main,
+    ".store-line, .effort h2, .effort-card, .swap-title, .swap, .kitchen-story h2, .story-step, .site-faq, .site-cta",
+  );
+  useAway(main, ".pantry-hero, .tapes, .effort-card, .swaps, .site-cta");
   return (
     <PublicLayout path="/">
       <main id="main" ref={main}>

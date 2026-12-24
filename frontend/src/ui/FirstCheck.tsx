@@ -115,7 +115,7 @@ export function FirstCheck({
               type="button"
               disabled={busy}
               onClick={cancel}
-              className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+              className="pressable action-text disabled:opacity-50"
             >
               {t("firstCheck.cancel")}
             </button>

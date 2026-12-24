@@ -67,7 +67,7 @@ function Invite() {
       ) : preview.data ? (
         <>
           <div className="flex flex-col gap-1.5">
-            <p className="m-0 text-[15px] font-bold text-ink-2">{t("invite.title")}</p>
+            <p className="m-0 text-control font-bold text-ink-2">{t("invite.title")}</p>
             <h1 className="page-title">{preview.data.household_name}</h1>
             <p className="m-0 text-base text-ink-2">
               {preview.data.already_member
@@ -110,7 +110,7 @@ function Invite() {
       <Link
         to={fromSetup ? "/welcome" : "/"}
         search={fromSetup ? { step: "household" } : {}}
-        className="min-h-11 py-2 font-extrabold text-brand-ink"
+        className="pressable action-text py-2 -mx-2"
       >
         {t("invite.home")}
       </Link>

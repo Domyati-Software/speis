@@ -1,9 +1,19 @@
+import type { TFunction } from "i18next";
 import { useSyncExternalStore } from "react";
 import { lotId } from "../data/apply";
 import type { ImportedEbon } from "../data/speis";
 import { smartQueue } from "../ui/drift";
-import type { FoodChoice, IsoDate, StockItem } from "../ui/model";
+import {
+  type FoodChoice,
+  type IsoDate,
+  type Language,
+  type StockItem,
+  toIsoDate,
+} from "../ui/model";
 import { type Bought, MAX_QUESTIONS, replacedLots } from "./overlap";
+
+export const MIN_CUSTOM_AHEAD_MS = 5 * 60 * 1000;
+export const MAX_CUSTOM_AHEAD_MS = 7 * 24 * 60 * 60 * 1000;
 
 type Shop = { bought: Bought[]; day: IsoDate };
 
@@ -132,4 +142,43 @@ export function nextReminderClock(digestTimes: readonly string[], now: Date): st
   const clock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const sorted = [...digestTimes].sort();
   return sorted.find((time) => time > clock) ?? sorted[0] ?? null;
+}
+
+/** Formats a quick-preset delay in minutes, such as "In 30 Min. erinnern" or "In 2 Std. erinnern". */
+export function formatQuickDelay(minutes: number, t: TFunction): string {
+  if (minutes < 60) return t("afterShop.inMinutes", { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (rest === 0) return t("afterShop.inHours", { count: hours });
+  return t("afterShop.inHoursMinutes", { hours, minutes: rest });
+}
+
+/** Formats a booked reminder timestamp: clock time today, short day + clock time on a later day. */
+export function formatBookedAt(
+  iso: string,
+  today: IsoDate,
+  language: Language,
+  t: TFunction,
+): string {
+  const at = new Date(iso);
+  const time = at.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+  if (toIsoDate(at) === today) return t("afterShop.booked", { time });
+  const day = at.toLocaleDateString(language, { weekday: "short", day: "numeric", month: "short" });
+  return t("afterShop.bookedDay", { day, time });
+}
+
+/** Formats a local `Date` as a `datetime-local` input value (`YYYY-MM-DDTHH:MM`). */
+export function toDatetimeLocal(at: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}T${pad(at.getHours())}:${pad(at.getMinutes())}`;
+}
+
+/** Parses a `datetime-local` value and ensures it falls within `[+5 min, +7 days]` from `now`. */
+export function parseCustomReminderTime(value: string, now: Date): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const ahead = parsed.getTime() - now.getTime();
+  if (ahead < MIN_CUSTOM_AHEAD_MS || ahead > MAX_CUSTOM_AHEAD_MS) return null;
+  return parsed;
 }

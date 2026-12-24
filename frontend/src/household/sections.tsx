@@ -128,13 +128,13 @@ function HubLink({
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold [overflow-wrap:anywhere]">{t(title)}</span>
         {summary && (
-          <span className="block line-clamp-2 text-[13px] font-semibold text-ink-2 [overflow-wrap:anywhere]">
+          <span className="block line-clamp-2 text-note font-semibold text-ink-2 [overflow-wrap:anywhere]">
             {summary}
           </span>
         )}
       </span>
       {count !== undefined && (
-        <span className="rounded-full bg-chip px-2.5 py-1 text-[13px] font-extrabold text-ink-3 tabular-nums">
+        <span className="rounded-full bg-chip px-2.5 py-1 text-note font-extrabold text-ink-3 tabular-nums">
           {count}
         </span>
       )}

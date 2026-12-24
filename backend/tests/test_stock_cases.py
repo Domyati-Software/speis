@@ -25,12 +25,14 @@ def as_set(lots: list[Lot]) -> list[bytes]:
 def test_shared_stock_case(case: dict[str, Any]) -> None:
     command: Any = msgspec.convert(case["command"], LotCommand)
     actor = UUID(SUITE["actors"][case.get("actor", "anna")])
+    target = case["command"].get("to_location_id", case["command"].get("location_id"))
 
     outcome = apply(
         [lot(fields) for fields in case["stock"]],
         command,
         actor,
         needs_review=case.get("needs_review", False),
+        into_freezer=target in SUITE["freezers"],
     )
 
     assert as_set(outcome.stock) == as_set([lot(fields) for fields in case["expected"]])

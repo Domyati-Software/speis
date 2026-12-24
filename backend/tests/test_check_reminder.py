@@ -6,9 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import Response
-from sqlalchemy import update
 
-from speis.db.models import Membership
 from speis.domain import LocationKind
 from speis.households.check_reminder import next_reminder_time
 from speis.notifications.digest import Check, DigestLot, requested_check
@@ -149,13 +147,27 @@ async def test_cancelling_takes_the_reminder_back(anna: Home) -> None:
     assert await remind_at(anna) is None
 
 
+@pytest.mark.parametrize("ahead", [timedelta(days=3), timedelta(days=6, hours=23)])
+async def test_a_member_can_book_a_reminder_up_to_seven_days_ahead(
+    anna: Home, ahead: timedelta
+) -> None:
+    await signed_up(anna)
+    at = now() + ahead
+
+    response = await ask(anna, at=at.isoformat())
+
+    assert response.status_code == 200
+    assert await remind_at(anna) == at
+
+
 @pytest.mark.parametrize(
     "body",
     [
         pytest.param(lambda: {}, id="no-time"),
         pytest.param(lambda: {"at": (now() - timedelta(minutes=1)).isoformat()}, id="past"),
         pytest.param(
-            lambda: {"at": (now() + timedelta(hours=25)).isoformat()}, id="more-than-a-day"
+            lambda: {"at": (now() + timedelta(days=7, minutes=1)).isoformat()},
+            id="more-than-seven-days",
         ),
         pytest.param(
             lambda: {"at": (now() + timedelta(hours=1)).isoformat(), "next_reminder": True},
@@ -167,7 +179,9 @@ async def test_cancelling_takes_the_reminder_back(anna: Home) -> None:
         ),
     ],
 )
-async def test_a_time_that_is_not_within_the_next_day_is_refused(anna: Home, body: Any) -> None:
+async def test_a_time_that_is_not_within_the_next_seven_days_is_refused(
+    anna: Home, body: Any
+) -> None:
     await signed_up(anna)
 
     refused = await ask(anna, **body())
@@ -182,32 +196,13 @@ async def test_without_a_phone_there_is_nothing_to_book(anna: Home) -> None:
     assert (refused.status_code, refused.json()["detail"]) == (400, "check_reminder_no_phone")
 
 
-@pytest.mark.parametrize(
-    ("switch_off", "code"),
-    [
-        pytest.param(
-            lambda home: home.client.patch(
-                f"/api/households/{home.id}/membership", json={"notify_check": False}
-            ),
-            "check_reminder_muted",
-            id="fridge-checks-off",
-        ),
-        pytest.param(
-            lambda home: home.client.put("/api/me", json={"pause_reminders": True}),
-            "check_reminder_paused",
-            id="reminders-paused",
-        ),
-    ],
-)
-async def test_a_member_who_gets_no_fridge_checks_cannot_book_one(
-    anna: Home, switch_off: Any, code: str
-) -> None:
+async def test_a_member_whose_reminders_are_paused_cannot_book_one(anna: Home) -> None:
     await signed_up(anna)
-    assert (await switch_off(anna)).is_success
+    assert (await anna.client.put("/api/me", json={"pause_reminders": True})).is_success
 
     refused = await ask(anna, next_reminder=True)
 
-    assert (refused.status_code, refused.json()["detail"]) == (409, code)
+    assert (refused.status_code, refused.json()["detail"]) == (409, "check_reminder_paused")
 
 
 async def test_the_reminder_goes_out_once_at_its_time(
@@ -338,7 +333,21 @@ async def test_a_reminder_three_hours_late_is_dropped(
     assert await remind_at(anna) is None
 
 
-async def test_turning_fridge_checks_off_takes_the_reminder_back(
+async def test_a_member_with_weekly_fridge_checks_off_can_still_book_and_receive_one(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await english(make_user)
+    muted = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"notify_check": False}
+    )
+    assert muted.status_code == 200
+    at = await booked(anna)
+
+    assert await send_requested_checks(sessions, at, pushes) == 1
+    assert len(pushes.sent) == 1
+
+
+async def test_turning_weekly_fridge_checks_off_keeps_a_booked_reminder(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush
 ) -> None:
     anna = await english(make_user)
@@ -348,18 +357,41 @@ async def test_turning_fridge_checks_off_takes_the_reminder_back(
         f"/api/households/{anna.id}/membership", json={"notify_check": False}
     )
 
-    assert muted.json()["households"][0]["check_remind_at"] is None
-    assert await send_requested_checks(sessions, at, pushes) == 0
+    assert muted.status_code == 200
+    assert await remind_at(anna) == at
+    assert await send_requested_checks(sessions, at, pushes) == 1
+    assert len(pushes.sent) == 1
 
 
-async def test_a_member_whose_fridge_checks_are_off_is_never_reminded(
-    make_user: MakeUser, sessions: Sessions, pushes: FakePush
-) -> None:
-    anna = await english(make_user)
-    at = await booked(anna)
-    # Off without the switch, which would have taken the reminder back.
-    async with sessions() as db, db.begin():
-        await db.execute(update(Membership).values(notify_check=False))
+async def test_after_shop_preferences_default_and_update(anna: Home) -> None:
+    initial = (await anna.client.get("/api/me")).json()["households"][0]
+    assert initial["show_after_shop"] is True
+    assert initial["check_reminder_delay_minutes"] == 60
 
-    assert await send_requested_checks(sessions, at, pushes) == 0
-    assert pushes.sent == []
+    updated = await anna.client.patch(
+        f"/api/households/{anna.id}/membership",
+        json={"show_after_shop": False, "check_reminder_delay_minutes": 120},
+    )
+    assert updated.status_code == 200
+    saved = updated.json()["households"][0]
+    assert saved["show_after_shop"] is False
+    assert saved["check_reminder_delay_minutes"] == 120
+
+
+@pytest.mark.parametrize(
+    ("minutes", "status"),
+    [
+        pytest.param(15, 200, id="min-bound"),
+        pytest.param(1440, 200, id="max-bound"),
+        pytest.param(14, 400, id="below-min"),
+        pytest.param(1441, 400, id="above-max"),
+    ],
+)
+async def test_check_reminder_delay_minutes_bounds(anna: Home, minutes: int, status: int) -> None:
+    response = await anna.client.patch(
+        f"/api/households/{anna.id}/membership",
+        json={"check_reminder_delay_minutes": minutes},
+    )
+    assert response.status_code == status
+    if status == 200:
+        assert response.json()["households"][0]["check_reminder_delay_minutes"] == minutes

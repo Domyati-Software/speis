@@ -65,7 +65,7 @@ export function HomeIconPicker({
             }`}
           >
             <HomeIconBadge icon={icon} size={compact ? "sm" : "md"} active={selected} />
-            <span className="w-full truncate text-[11px] font-bold leading-tight">
+            <span className="w-full truncate text-micro font-bold leading-tight">
               {t(`household.icons.${icon}`)}
             </span>
           </button>

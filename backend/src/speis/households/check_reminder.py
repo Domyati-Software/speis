@@ -20,12 +20,12 @@ from speis.households.routes import Me, build_me
 from speis.households.service import lock_member_household, preferences_resource
 from speis.notifications.nudges import is_paused
 
-# A reminder is for today's shop, so it is at most a day away.
-MAX_AHEAD = timedelta(hours=24)
+# A one-shot reminder can be scheduled up to a week ahead.
+MAX_AHEAD = timedelta(days=7)
 
 
 class CheckReminder(Struct, frozen=True):
-    """When to remind: `at`, an instant with its offset within the next 24 hours, or
+    """When to remind: `at`, an instant with its offset within the next 7 days, or
     `next_reminder` for the caller's next daily reminder time. Exactly one of them."""
 
     at: datetime | None = None
@@ -53,11 +53,9 @@ async def book(
         raise ClientException("check_reminder_time")
     if data.at is not None and (data.at.tzinfo is None or not now < data.at <= now + MAX_AHEAD):
         raise ClientException("check_reminder_time")
-    # Read after the lock, so a mute or pause that committed first counts.
+    # Read after the lock, so a pause that committed first counts.
     user = await db.get_one(User, user_id, populate_existing=True)
     local = now.astimezone(ZoneInfo(household.timezone))
-    if not membership.notify_check:
-        raise ClientException("check_reminder_muted", status_code=409)
     if is_paused(user.reminders_paused_until, local.date()):
         raise ClientException("check_reminder_paused", status_code=409)
     if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):
@@ -91,9 +89,9 @@ class CheckReminderController(Controller):
     ) -> Me:
         """Sets the one time to remind the caller of a fridge check, replacing an earlier one.
         The push goes out within a quarter hour after it, and not at all once nothing is left to
-        check. 400 `check_reminder_time` for a time that is past or more than a day away, 400
+        check. 400 `check_reminder_time` for a time that is past or more than 7 days away, 400
         `check_reminder_no_phone` while no browser receives the caller's pushes, 409
-        `check_reminder_muted` or `check_reminder_paused` while they get no fridge checks."""
+        `check_reminder_paused` while reminders are paused."""
         now = datetime.now().astimezone()
         await book(db_session, request.user.id, household_id, data, now)
         return await build_me(db_session, request.user)

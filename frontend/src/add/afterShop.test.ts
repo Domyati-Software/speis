@@ -1,12 +1,17 @@
+import type { TFunction } from "i18next";
 import { afterEach, describe, expect, it } from "vitest";
 import { foodChoice, stockItem } from "../test/fixtures";
 import type { FoodChoice, StockItem } from "../ui/model";
 import {
   afterShop,
   forgetShop,
+  formatBookedAt,
+  formatQuickDelay,
   nextReminderClock,
+  parseCustomReminderTime,
   rememberImports,
   rememberShop,
+  toDatetimeLocal,
   todaysShop,
 } from "./afterShop";
 import type { Bought } from "./overlap";
@@ -161,5 +166,47 @@ describe("what a receipt added", () => {
     rememberImports("auto", [ebon], today);
 
     expect(todaysShop("auto", today)).toBeNull();
+  });
+});
+
+const fakeT = ((key: string, params?: Record<string, unknown>) =>
+  `${key}:${JSON.stringify(params ?? {})}`) as unknown as TFunction;
+
+describe("formatQuickDelay", () => {
+  it.each([
+    [30, 'afterShop.inMinutes:{"count":30}'],
+    [60, 'afterShop.inHours:{"count":1}'],
+    [120, 'afterShop.inHours:{"count":2}'],
+    [90, 'afterShop.inHoursMinutes:{"hours":1,"minutes":30}'],
+  ])("formats %d minutes", (minutes, expected) => {
+    expect(formatQuickDelay(minutes, fakeT)).toBe(expected);
+  });
+});
+
+describe("formatBookedAt", () => {
+  it("uses clock-only format when booked for today", () => {
+    const out = formatBookedAt("2026-12-18T19:30:00", today, "de", fakeT);
+    expect(out).toMatch(/^afterShop\.booked:\{"time":"19:30"\}$/);
+  });
+
+  it("includes short day when booked for a later day", () => {
+    const out = formatBookedAt("2026-12-20T09:15:00", today, "en", fakeT);
+    expect(out).toContain("afterShop.bookedDay:");
+    expect(out).toContain("09:15");
+  });
+});
+
+describe("parseCustomReminderTime", () => {
+  it("accepts times between +5 min and +7 days and rejects outside bounds", () => {
+    const valid = toDatetimeLocal(new Date(now.getTime() + 2 * 60 * 60 * 1000));
+    const sevenDays = toDatetimeLocal(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000));
+    const tooSoon = toDatetimeLocal(new Date(now.getTime() + 4 * 60 * 1000));
+    const tooFar = toDatetimeLocal(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000 + 60_000));
+
+    expect(parseCustomReminderTime(valid, now)).not.toBeNull();
+    expect(parseCustomReminderTime(sevenDays, now)).not.toBeNull();
+    expect(parseCustomReminderTime(tooSoon, now)).toBeNull();
+    expect(parseCustomReminderTime(tooFar, now)).toBeNull();
+    expect(parseCustomReminderTime("", now)).toBeNull();
   });
 });

@@ -75,6 +75,8 @@ export function toMe(me: ApiMe): Me {
       notifyExpiry: h.notify_expiry,
       notifyCheck: h.notify_check,
       checkRemindAt: h.check_remind_at ?? null,
+      showAfterShop: h.show_after_shop,
+      checkReminderDelayMinutes: h.check_reminder_delay_minutes,
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,
@@ -119,6 +121,8 @@ export function toHousehold(
     },
     lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
+    weekStreak: stats?.week_streak ?? 0,
+    weekKept: stats?.week_kept ?? false,
     totalAdded: stats ? stats.total_added : null,
     impactThisMonth: {
       savedCents: stats?.rescued_cents_this_month ?? 0,
@@ -138,14 +142,15 @@ function memberOf(household: Household, userId: string | null | undefined): Memb
   return household.members.find((m) => m.id === userId) ?? null;
 }
 
+/** Who did something, to name them. */
 function memberRef(household: Household, userId: string | null): MemberRef | null {
   const member = memberOf(household, userId);
   return member ? { name: member.name, initial: member.initial, hue: member.hue } : null;
 }
 
-/** Who put a food there. Left out for someone living alone: every row would carry the same
- * initial, which says nothing. */
-function adder(household: Household, userId: string | null): MemberRef | null {
+/** Who did something, for the avatar beside a row. Nobody for someone living alone: every row
+ * would carry the same initial, which says nothing. */
+function avatarOf(household: Household, userId: string | null): MemberRef | null {
   return household.members.length > 1 ? memberRef(household, userId) : null;
 }
 
@@ -441,6 +446,7 @@ export function toStockItems(
         expiresOn: lot.expires_on,
         dateKind: lot.date_kind,
         openedOn: lot.opened_on,
+        frozenOn: lot.frozen_on ?? null,
         needsReview: lot.needs_review,
         estimated: lot.estimated,
         homemade: food.homemade,
@@ -454,7 +460,7 @@ export function toStockItems(
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
-        addedBy: adder(household, lot.added_by),
+        addedBy: avatarOf(household, lot.added_by),
         confirmedOn: localDate(lot.last_confirmed_at),
         confirmedAt: lot.last_confirmed_at,
         source: lot.barcode
@@ -596,7 +602,7 @@ export function toShopping(
       text: entry.text,
       units: entry.quantity,
       source: entry.auto ? "auto" : "manual",
-      addedBy: adder(household, entry.added_by),
+      addedBy: avatarOf(household, entry.added_by),
       checked: entry.checked_at !== null,
       claimedBy: memberOf(household, entry.claimed_by),
     };
@@ -640,7 +646,7 @@ export function toHistory(events: readonly ApiEvent[], household: Household): Hi
         id: event.id,
         kind,
         on: localDate(event.occurred_at),
-        by: memberRef(household, event.user_id),
+        by: avatarOf(household, event.user_id),
         location: household.locations.find((l) => l.id === locationId)?.name ?? "",
         level: event.command.type === "set_level" ? event.command.level : null,
       },
