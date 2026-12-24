@@ -334,7 +334,7 @@ export function editDraft(draft: Draft, edit: DraftEdit, context: UnpackContext)
 const MAX_PACK_SIZE = 99;
 
 /** The lot an added row went into. */
-function entryLot(entry: SessionEntry): LotKey {
+export function entryLot(entry: SessionEntry): LotKey {
   return {
     food_id: entry.food.id,
     location_id: entry.location.id,

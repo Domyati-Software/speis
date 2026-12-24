@@ -32,7 +32,13 @@ from speis.foods.catalog import (
     load_catalog,
 )
 from speis.foods.locations import default_location, load_category_default_locations
-from speis.foods.predict import ShelfLifeLayers, cadence_days, resolve, shelf_life_layers
+from speis.foods.predict import (
+    ShelfLifeLayers,
+    cadence_days,
+    opened_days,
+    resolve,
+    shelf_life_layers,
+)
 from speis.foods.product_names import brand_food
 from speis.foods.terms import search_foods
 
@@ -47,6 +53,8 @@ class CategoryOut(Struct):
     icon: str | None
     """An icon name, for a tile that stands for the whole category."""
     shelf_life_days: ShelfLife
+    opened_days: int | None
+    """How long a custom food of this category keeps once opened, where one answer fits."""
     date_kind: DateKind
     location_kind: StockKind
 
@@ -67,6 +75,8 @@ class FoodOut(Struct):
     location_kind: LocationKind
     shelf_life_days: ShelfLife
     opened_days: int | None
+    """How long it keeps once opened: what the household's typed dates say, else the food's own
+    days, else, for a custom food, its category's. With None, opening keeps the package date."""
     date_kind: DateKind
     add_count: int
     min_quantity: int
@@ -116,7 +126,7 @@ def food_out(
         category=food.category,
         location_kind=food.location_kind,
         shelf_life_days=ShelfLife(**food.shelf_life_days),
-        opened_days=food.opened_days,
+        opened_days=opened_days(food, habit),
         date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
         min_quantity=stock_minimum(food, habit),
@@ -217,6 +227,7 @@ class FoodsController(Controller):
                     tile=c.tile,
                     icon=c.icon,
                     shelf_life_days=c.shelf_life_days,
+                    opened_days=c.opened_days,
                     date_kind=c.date_kind,
                     location_kind=c.location,
                 )
@@ -229,6 +240,7 @@ class FoodsController(Controller):
                     tile="grey",
                     icon=None,
                     shelf_life_days=ShelfLife(),
+                    opened_days=None,
                     date_kind="best_before",
                     location_kind="pantry",
                 )

@@ -6,6 +6,7 @@ import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
+import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstRun } from "../../../../ui/FirstRun";
@@ -21,6 +22,7 @@ import {
   type StockItem,
   type UrgencyGroup,
 } from "../../../../ui/model";
+import { listMotion } from "../../../../ui/motion";
 import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
 import { ReminderCard } from "../../../../ui/ReminderCard";
 import { offersCheck } from "../../../../ui/reminderCardState";
@@ -126,7 +128,7 @@ function EatSoon() {
   const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
   return (
-    <div className="tab-page">
+    <div ref={listMotion} className="tab-page">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -167,6 +169,7 @@ function EatSoon() {
         )}
       </header>
 
+      <BasketCard householdId={householdId} />
       {stock.isPending ? (
         <SkeletonList count={5} />
       ) : empty ? (
@@ -230,8 +233,9 @@ function Groups({
     return (
       <section key={group} className="stock-section">
         <SectionTitle
+          count={items.length}
           aside={
-            hidden > 0 ? (
+            hidden > 0 && (
               <Link
                 to="/h/$householdId/inventory"
                 params={{ householdId }}
@@ -239,10 +243,6 @@ function Groups({
               >
                 {t("home.more", { count: hidden })}
               </Link>
-            ) : (
-              <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
-                {items.length}
-              </span>
             )
           }
         >

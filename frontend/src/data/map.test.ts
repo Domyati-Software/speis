@@ -70,6 +70,7 @@ const catalog: ApiCatalog = {
       tile: "blue",
       icon: "milk",
       shelf_life_days: { fridge: 7 },
+      opened_days: 3,
       date_kind: "best_before",
       location_kind: "fridge",
     },
@@ -79,6 +80,7 @@ const catalog: ApiCatalog = {
       tile: "red",
       icon: "jar",
       shelf_life_days: { fridge: 30, pantry: 90 },
+      opened_days: 21,
       date_kind: "best_before",
       location_kind: "fridge",
     },
@@ -372,6 +374,15 @@ describe("toStockItems", () => {
       confirmedOn: "2026-12-03",
       addedBy: { name: "Anna", initial: "A" },
     });
+  });
+
+  it("does not say who added a lot where one person lives alone", () => {
+    const alone = toHousehold(
+      { ...detail, members: detail.members.filter((member) => member.user_id === ANNA) },
+      undefined,
+      ANNA,
+    );
+    expect(toStockItems([lot], foods, alone)[0]?.addedBy).toBeNull();
   });
 
   it("gives two lots of one food in two places different ids", () => {
@@ -848,6 +859,22 @@ describe("toFood", () => {
     );
     expect(pending.tile).toBe("grey");
     expect(pending.kindDays).toEqual({});
+    expect(pending.openedDays).toBeNull();
+  });
+
+  it("keeps as long once opened as its category says, before the server has seen it", () => {
+    const pending = toPendingFood(
+      {
+        type: "create_food",
+        id: "f2",
+        occurred_at: "2026-12-04T18:00:00+01:00",
+        name: "Hofmilch",
+        category: "dairy",
+        location_kind: "fridge",
+      },
+      toCategories(catalog, []),
+    );
+    expect(pending.openedDays).toBe(3);
   });
 });
 

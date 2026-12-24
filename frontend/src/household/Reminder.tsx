@@ -78,7 +78,7 @@ function ConfirmMute({
   const title = t("flows.reminder.muteTitle", { name });
   return (
     <Sheet label={title} onClose={onClose} surface="card">
-      <h2 className="m-0 break-words text-xl font-extrabold">{title}</h2>
+      <h2 className="sheet-title">{title}</h2>
       <p className="m-0 text-sm font-semibold text-ink-2">{t("flows.reminder.muteBody")}</p>
       <Checkbox
         checked={confirmed}

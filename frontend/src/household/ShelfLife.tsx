@@ -40,7 +40,7 @@ export function ShelfLifeRow({
   const categoryName = useCategoryName(householdId);
   const { food, prediction } = shelfLife;
   return (
-    <li className="border-divider border-t first:border-t-0">
+    <li data-motion className="border-divider border-t first:border-t-0">
       <button
         type="button"
         onClick={onOpen}
