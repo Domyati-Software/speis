@@ -5,6 +5,7 @@ export type CloseOverlay = (() => void) | (() => boolean);
 type Entry = {
   id: number;
   close: () => boolean;
+  history: boolean;
 };
 
 const MARKER = "__speisOverlay";
@@ -13,6 +14,10 @@ let nextId = 1;
 let historyGuarded = false;
 let ignoringPop = false;
 let cleanupScheduled = false;
+
+function hasHistoryEntry(): boolean {
+  return stack.some((entry) => entry.history);
+}
 
 function hasMarker(state: unknown): boolean {
   return typeof state === "object" && state !== null && MARKER in state;
@@ -37,7 +42,7 @@ function scheduleGuardCleanup() {
   cleanupScheduled = true;
   queueMicrotask(() => {
     cleanupScheduled = false;
-    if (stack.length > 0 || !historyGuarded) return;
+    if (hasHistoryEntry() || !historyGuarded) return;
     historyGuarded = false;
     if (hasMarker(window.history.state)) {
       ignoringPop = true;
@@ -62,11 +67,14 @@ function onPopState() {
   if (!historyGuarded) return;
   historyGuarded = false;
   const top = stack[stack.length - 1];
-  if (!top) return;
+  if (!top?.history) {
+    if (hasHistoryEntry()) pushGuard();
+    return;
+  }
   // Remove before closing so its unmount does not trigger history.back().
   stack.pop();
   if (!top.close()) stack.push(top);
-  if (stack.length > 0) pushGuard();
+  if (hasHistoryEntry()) pushGuard();
 }
 
 let listening = false;
@@ -81,9 +89,15 @@ function ensureListeners() {
  * Registers a modal sheet or full-screen overlay in the shared LIFO stack.
  * Only the topmost overlay closes on Escape or browser Back, so stacked overlays
  * unwind one at a time instead of closing together or leaving the route.
+ * Pass `history: false` when a route blocker already owns browser Back.
  * Return false to keep the overlay open when the user cancels dismissal.
  */
-export function useOverlay(onClose: CloseOverlay, active = true) {
+export function useOverlay(
+  onClose: CloseOverlay,
+  options: boolean | { active?: boolean; history?: boolean } = true,
+) {
+  const active = typeof options === "boolean" ? options : (options.active ?? true);
+  const history = typeof options === "boolean" ? true : (options.history ?? true);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
 
@@ -93,13 +107,14 @@ export function useOverlay(onClose: CloseOverlay, active = true) {
     const entry: Entry = {
       id: nextId++,
       close: () => closeRef.current() !== false,
+      history,
     };
     stack.push(entry);
-    pushGuard();
+    if (history) pushGuard();
     return () => {
       const idx = stack.indexOf(entry);
       if (idx !== -1) stack.splice(idx, 1);
-      if (stack.length === 0) scheduleGuardCleanup();
+      if (history && !hasHistoryEntry()) scheduleGuardCleanup();
     };
-  }, [active]);
+  }, [active, history]);
 }

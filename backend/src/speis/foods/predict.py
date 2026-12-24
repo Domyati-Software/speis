@@ -7,7 +7,7 @@ from typing import Literal
 from msgspec import Struct
 
 from speis.db.models import Food, FoodHabit, Location
-from speis.foods.catalog import catalog_shelf_life
+from speis.foods.catalog import built_in_categories, catalog_shelf_life
 
 REMEMBERED_SHELF_LIVES = 5
 REMEMBERED_ADD_DAYS = 9
@@ -53,6 +53,19 @@ def resolve(layers: ShelfLifeLayers) -> Prediction | None:
     if layers.built_in is not None:
         return Prediction(days=layers.built_in, source="built_in")
     return None
+
+
+def opened_days(food: Food, habit: FoodHabit | None) -> int | None:
+    """How long the food keeps once opened: the lower median of the dates the household typed
+    for opened lots, else the food's own days, else, for a custom food, its category's. With
+    None, opening keeps the package date. A catalog food without days has none on purpose:
+    butter and eggs sit in a category where milk keeps three days."""
+    if habit and habit.recent_opened_days:
+        return median_low(habit.recent_opened_days)
+    if food.opened_days is not None or food.key is not None:
+        return food.opened_days
+    category = built_in_categories().get(food.category)
+    return category.opened_days if category else None
 
 
 def remember_shelf_lives(recent: Sequence[int], days: Sequence[int]) -> list[int]:

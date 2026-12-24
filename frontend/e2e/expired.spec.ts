@@ -73,6 +73,10 @@ test("guessed expiry can be replaced with the real date from the package", async
 
   const sheet = page.getByRole("dialog", { name: "Datum vorbei" });
   await expect(sheet.getByText("~ Geschätztes Datum")).toBeVisible();
+  // Three answers and one quiet link: the corrections stay folded away until asked for.
+  await expect(sheet.getByRole("button", { name: /MHD eintragen/ })).toBeHidden();
+  await expect(sheet.getByRole("button", { name: /zu verbrauchen bis/ })).toBeHidden();
+  await sheet.getByRole("button", { name: "Steht auf der Packung etwas anderes?" }).click();
   await sheet.getByRole("button", { name: /MHD eintragen/ }).click();
 
   const dateSheet = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
@@ -106,6 +110,11 @@ test("guessed best-before can be corrected to use-by for the household", async (
   await page.reload();
 
   const sheet = page.getByRole("dialog", { name: "Datum vorbei" });
+  await sheet.getByRole("button", { name: "Steht auf der Packung etwas anderes?" }).click();
+  for (const button of await sheet.getByRole("button").all()) {
+    const label = (await button.textContent()) ?? "";
+    expect((await button.boundingBox())?.height, label).toBeGreaterThanOrEqual(44);
+  }
   await sheet.getByRole("button", { name: /zu verbrauchen bis/ }).click();
   await expect(page.getByText(/Gemerkt: Joghurt ist/)).toBeVisible();
   await expect(sheet.getByText("Verbrauchsdatum prüfen")).toBeVisible();

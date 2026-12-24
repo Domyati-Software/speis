@@ -82,6 +82,7 @@ async def test_the_catalog_describes_every_built_in_food(make_user: MakeUser) ->
         "tile": "blue",
         "icon": "milk",
         "shelf_life_days": {"fridge": 7, "freezer": 60, "pantry": 30},
+        "opened_days": 3,
         "date_kind": "best_before",
         "location_kind": "fridge",
     }
