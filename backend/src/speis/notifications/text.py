@@ -36,7 +36,16 @@ class FirstCheckDue(Struct, frozen=True, tag=True):
     food: str
 
 
-Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue
+class CheckWithExpiry(Struct, frozen=True, tag=True):
+    """A requested fridge check combined with an expiry reminder due at the same time."""
+
+    check: Check
+    expiring: Expiring
+
+
+Message = (
+    Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue | CheckWithExpiry
+)
 
 TEXTS: dict[Locale, dict[str, str]] = {
     "en": {
@@ -53,6 +62,7 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.title": "Fridge check",
         "check.body_one": "Is {first} still there? 1 item to check.",
         "check.body_other": "Is {first} still there? {count} items to check.",
+        "check.also": "Also: is {first} still there?",
         "receipt.title": "New receipt",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
         "receipt.body_other": "A {store} receipt is here, {items} items. Review it?",
@@ -80,6 +90,7 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.title": "Kühlschrank-Check",
         "check.body_one": "Ist {first} noch da? 1 Sache kurz prüfen.",
         "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
+        "check.also": "Und: Ist {first} noch da?",
         "receipt.title": "Neuer Kassenbon",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
         "receipt.body_other": "Ein {store}-Bon ist da, {items} Artikel. Jetzt durchgehen?",
@@ -136,3 +147,6 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             return texts["trip.title"], texts["trip.body"].format(shopper=shopper)
         case FirstCheckDue(food=food):
             return texts["first_check.title"].format(food=food), texts["first_check.body"]
+        case CheckWithExpiry(check=check, expiring=expiring):
+            title, body = render(expiring, locale)
+            return title, body + " " + texts["check.also"].format(first=check.first)

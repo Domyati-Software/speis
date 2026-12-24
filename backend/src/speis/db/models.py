@@ -209,6 +209,9 @@ class Membership(Base):
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+    # When to send the fridge check reminder this member asked for. Cleared when it is claimed or
+    # cancelled.
+    check_remind_at: Mapped[datetime | None]
     shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod

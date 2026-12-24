@@ -11,6 +11,7 @@ from litestar import Litestar
 from speis.notifications.due_checks import send_due_checks
 from speis.notifications.push import PushSender, Sessions
 from speis.notifications.reminders import send_due_reminders
+from speis.notifications.requested_checks import send_requested_checks
 
 logger = logging.getLogger(__name__)
 
@@ -18,9 +19,11 @@ CHECK_SECONDS = 15 * 60
 
 
 async def send_due(sessionmaker: Sessions, now: datetime, push: PushSender) -> int:
-    """Sends the reminders due at `now`, then the booked checks, and answers how many."""
+    """Sends what is due at `now` and answers how many. The fridge checks members asked for go
+    first, so one that is due with a reminder takes the reminder into its own push."""
+    requested = await send_requested_checks(sessionmaker, now, push)
     reminders = await send_due_reminders(sessionmaker, now, push)
-    return reminders + await send_due_checks(sessionmaker, now, push)
+    return requested + reminders + await send_due_checks(sessionmaker, now, push)
 
 
 def send_every_quarter_hour(

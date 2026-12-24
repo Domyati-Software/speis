@@ -273,6 +273,7 @@ memberships (
   notify_trips boolean not null default true,   -- hears when another member goes shopping
   last_digest_slot timestamp,             -- latest scheduled reminder claimed in household time
   unsure_nudged_on date,                -- last fridge check reminder in household time
+  check_remind_at timestamptz,          -- the fridge check reminder the member asked for, until it is claimed
   joined_at timestamptz not null default now(),
   primary key (user_id, household_id)
 )
@@ -582,6 +583,8 @@ GET  /api/households/{id}/stock                      all lots, shopping entries 
 PUT  /api/households/{id}/shopping/trip              start your shopping trip, or extend it to two hours from now
 DELETE /api/households/{id}/shopping/trip            end your shopping trip
 PATCH /api/households/{id}/membership                your own settings for the household: notify_trips, notify_expiry, notify_check, icon
+POST /api/households/{id}/check-reminder             ask for one fridge check reminder: {at} within 7 days, or {next_reminder: true}
+DELETE /api/households/{id}/check-reminder           take that reminder back
 GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
 GET  /api/households/{id}/barcodes                   all aliases, for the offline cache
@@ -1322,6 +1325,7 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 - `GET /me` returns the effective `notify_expiry`, `notify_check`, and `notify_trips` flags for each household. `PATCH /households/{id}/membership` updates any of those flags (and `icon`) independently and returns the updated `Me`.
 - Expiry reminders (`notify_expiry`) follow the main household unless the member changes the switch; returning the switch to its default clears the override. Fridge check reminders (`notify_check`) default to `true` for new memberships (while existing rows at migration preserved their prior effective expiry opt-in) and are toggled independently of `notify_expiry`.
 - Both scheduled reminder types share `users.digest_times` in each household's time zone, and the sender claims each scheduled time under a row lock before sending the push. When both are enabled, expiry takes priority over a fridge check for that slot; turning off `notify_expiry` while keeping `notify_check` on still delivers fridge check pushes on the user's schedule, and turning off `notify_check` suppresses fridge checks without affecting expiry pushes.
+- **Requested fridge check.** A member can ask for one fridge check reminder at any time within the next 7 days (or at their next daily reminder time). `POST /households/{id}/check-reminder` stores it in `memberships.check_remind_at` and returns the updated `Me`, whose household entry carries `check_remind_at`. A later request replaces the earlier one. Because the member asked for it explicitly, it works even when automatic weekly fridge checks (`notify_check`) are turned off, and turning `notify_check` off does not clear an already-booked reminder. Booking is refused with `check_reminder_paused` while all reminders are paused and with `check_reminder_no_phone` while no browser receives their pushes. `notifications/requested_checks.py` runs in the reminder loop before the scheduled reminders. It clears the column under the membership row lock before it pushes, so a crash loses the push and never repeats it. It then sends nothing when the reminder is three hours late, when the member is paused or without a phone, or when the smart fridge check would no longer ask about a lot with drift of 1 or more, for example because someone checked in the meantime. `smart_queue` in `stock/drift.py` mirrors the smart scope of `selectQueue` in `drift.ts`, and `shared/drift-cases.json` holds its cases for both sides. A sent reminder stamps `unsure_nudged_on`, so the weekly fridge check waits its week. When a scheduled expiry reminder is due for the member in the same run, both arrive as one push: the expiry text, then "Also: is Milk still there?", under the slot's tag, and `last_digest_slot` is claimed so the scheduled reminder does not follow. The push opens `/h/{id}/check`.
 
 ## Configuration
 

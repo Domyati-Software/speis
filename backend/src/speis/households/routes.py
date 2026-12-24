@@ -46,6 +46,7 @@ from speis.households.service import (
     lock_household,
     lock_member_household,
     pick_unused_home_icon,
+    preferences_resource,
     remove_membership,
     reorder_household_locations,
     update_household_location,
@@ -75,6 +76,8 @@ class HouseholdSummary(Struct):
     member_count: int
     owner_count: int
     can_personalize: bool
+    check_remind_at: datetime | None
+    """When the fridge check reminder they asked for goes out, if one is set."""
 
 
 ClockTime = Annotated[
@@ -237,6 +240,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             member_count,
             owner_count,
             Membership.can_personalize(),
+            Membership.check_remind_at,
         )
         .join(Membership, Membership.household_id == Household.id)
         .join(User, User.id == Membership.user_id)
@@ -607,7 +611,7 @@ class HouseholdController(Controller):
             db_session,
             membership.household_id,
             membership.user_id,
-            resource=f"preferences:{membership.user_id}",
+            resource=preferences_resource(membership.user_id),
         )
         values: dict[str, Any] = to_builtins(data)
         if not values:
