@@ -565,12 +565,9 @@ export function applyCommand(
       : command.type === "move" || command.type === "freeze"
         ? command.to_location_id
         : null;
-  const { stock: lots, units } = apply(
-    stock.lots,
-    command,
-    context.actor,
+  const { stock: lots, units } = apply(stock.lots, command, context.actor, {
     needsReview,
-    (key) => {
+    capacity: (key) => {
       const facts = context.foods.get(key.food_id);
       if (!facts || facts.packSize !== null) return undefined;
       return (
@@ -579,8 +576,8 @@ export function applyCommand(
         undefined
       );
     },
-    target !== null && (context.freezers?.has(target) ?? false),
-  );
+    intoFreezer: target !== null && (context.freezers?.has(target) ?? false),
+  });
   if (units === 0) return stock;
   const entries = shopping(stock, command, context.actor);
 
