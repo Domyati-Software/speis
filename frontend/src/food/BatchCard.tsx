@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setLevelCommand, takeOutBottleCommands } from "../data/commands";
 import { useCommands } from "../data/queries";
+import { haptic } from "../ui/haptics";
 import { Icon } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
 import {
@@ -78,6 +79,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
     setInlineAction(null);
     if (wholePack) {
       const commands = takeOutBottleCommands(lot, action, count);
+      if (commands.length === 0) return;
+      haptic("confirm");
       if (commands.length === 1 && commands[0]) {
         undoable(
           commands[0],
@@ -180,7 +183,10 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
                 key={level}
                 type="button"
                 aria-pressed={on}
-                onClick={() => send(setLevelCommand(lot, level))}
+                onClick={() => {
+                  haptic();
+                  send(setLevelCommand(lot, level));
+                }}
                 className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
               >
                 <LevelBars level={level} />

@@ -206,9 +206,13 @@ test("two tabs keep both edits until their original account returns", async ({ p
   );
   await other.close();
 
+  const origin = new URL(page.url()).origin;
   const switchTo = async (account: string) => {
+    // An open page notices the new account and leaves for the login page by itself, which can cut
+    // off the navigation below. So the page is put away before the account changes.
+    await page.goto("about:blank");
     const response = await page.request.post("/api/auth/dev-login", {
-      headers: { origin: new URL(page.url()).origin },
+      headers: { origin },
       data: { name: account },
     });
     expect(response.ok()).toBe(true);

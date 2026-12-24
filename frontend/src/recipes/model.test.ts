@@ -6,6 +6,7 @@ import {
   cookCommands,
   defaultChoice,
   dinnerIdea,
+  draftChanged,
   firstBatches,
   ingredientChoices,
   kitchenIngredients,
@@ -283,5 +284,26 @@ describe("cooking", () => {
     });
     expect(again).toHaveLength(1);
     expect(again[0]).toMatchObject({ food_id: created.id, expires_on: "2026-12-08", units: 1 });
+  });
+
+  it("detects when any editable recipe field differs from its starting draft", () => {
+    const base = {
+      name: "Bolognese",
+      servings: 2,
+      steps: "Köcheln lassen.",
+      ingredients: [{ foodId: "mince", amount: "500 g", staple: false }],
+    };
+    const asRecipe: Recipe = { id: "r1", ...base };
+    expect(draftChanged({ ...base }, asRecipe)).toBe(false);
+    expect(draftChanged({ ...base, name: "Ragu" }, asRecipe)).toBe(true);
+    expect(draftChanged({ ...base, servings: 4 }, asRecipe)).toBe(true);
+    expect(draftChanged({ ...base, steps: "" }, asRecipe)).toBe(true);
+    expect(
+      draftChanged(
+        { ...base, ingredients: [{ foodId: "mince", amount: "600 g", staple: false }] },
+        asRecipe,
+      ),
+    ).toBe(true);
+    expect(draftChanged({ ...base, ingredients: [] }, asRecipe)).toBe(true);
   });
 });

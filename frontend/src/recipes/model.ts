@@ -28,6 +28,25 @@ export type Recipe = {
 
 export type RecipeDraft = Omit<Recipe, "id">;
 
+/** True when any editable field of a recipe differs from its starting draft. */
+export function draftChanged(draft: RecipeDraft, initial: RecipeDraft): boolean {
+  return (
+    draft.name !== initial.name ||
+    draft.servings !== initial.servings ||
+    draft.steps !== initial.steps ||
+    draft.ingredients.length !== initial.ingredients.length ||
+    draft.ingredients.some((item, index) => {
+      const other = initial.ingredients[index];
+      return (
+        !other ||
+        item.foodId !== other.foodId ||
+        item.amount !== other.amount ||
+        item.staple !== other.staple
+      );
+    })
+  );
+}
+
 function fromSave(command: SaveRecipe): Recipe {
   return {
     id: command.recipe_id,

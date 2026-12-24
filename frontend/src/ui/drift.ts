@@ -41,6 +41,8 @@ export type DriftIndex = {
 
 export const SMART_CHECK_LIMIT = 10;
 export const SKIP_SNOOZE_DAYS = 3;
+/** A lot added this recently is the same shop, not an older one a new purchase replaces. */
+export const REBUY_MIN_GAP_DAYS = 2;
 
 const DEFAULT_HORIZON_DAYS = 21;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -178,17 +180,30 @@ export function buildDriftIndex(stock: readonly StockItem[]): DriftIndex {
   return { countedByFood, newestAddedByFood, newestAddedByVariant };
 }
 
+/** A newer purchase puts this lot in doubt: it is opened, not full, or down to its last pieces. */
+export function isVulnerable(item: StockItem): boolean {
+  return item.openedOn !== null || item.level !== "full" || (item.counted && item.units <= 2);
+}
+
+/** A purchase of `variant` is more of this lot: only a food that goes by its variety tells them apart. */
+export function sameVariety(item: StockItem, variant: string | null): boolean {
+  return !item.needsVariant || normalizeVariantKey(item.variant) === normalizeVariantKey(variant);
+}
+
+/** Days this lot is expected to stay as it was last seen. */
+export function lotHorizon(item: StockItem, food: FoodChoice | undefined): number {
+  return horizonDetails(item, food).horizon;
+}
+
 function reboughtOn(item: StockItem, index: DriftIndex): IsoDate | null {
-  const vulnerable =
-    item.openedOn !== null || item.level !== "full" || (item.counted && item.units <= 2);
-  if (!vulnerable) return null;
+  if (!isVulnerable(item)) return null;
 
   const latest = item.needsVariant
     ? index.newestAddedByVariant.get(variantGroupKey(item.foodId, item.variant))
     : index.newestAddedByFood.get(item.foodId);
   if (!latest) return null;
   if (latest <= item.confirmedOn) return null;
-  if (daysBetween(item.addedOn, latest) < 2) return null;
+  if (daysBetween(item.addedOn, latest) < REBUY_MIN_GAP_DAYS) return null;
   return latest;
 }
 
