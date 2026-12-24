@@ -275,7 +275,7 @@ def test_a_freezer_reminder_holds_the_fridge_check_for_a_week(
 def test_expiring_food_and_the_fridge_check_come_before_the_freezer() -> None:
     frozen = lot("Brot", frozen_days_ago=200)
 
-    assert isinstance(digest([frozen, lot("Milch", expires_in=1)], TODAY, None), Expiring)
+    assert isinstance(digest([frozen, lot("Milch", expires_in=0)], TODAY, None), Expiring)
     assert isinstance(digest([frozen, *unsure_lots(3)], TODAY, None), Check)
     assert digest([frozen], TODAY, None, include_check=False) is None
 
