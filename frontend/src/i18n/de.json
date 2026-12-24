@@ -1227,11 +1227,9 @@
       "useByEstimatedExplain": "Steht auf der Packung ein abgelaufenes „zu verbrauchen bis“, bitte wegwerfen — gefährliche Keime sieht und riecht man nicht.",
       "stillFine": "Noch gut",
       "stillFineHint": "in 2 Tagen nochmal prüfen",
-      "stillFineShortHint": "in 2 Tagen prüfen",
       "setBestBefore": "MHD eintragen",
-      "realDateHint": "von der Packung",
-      "realDateLongHint": "Datum von der Packung übernehmen",
       "changeDate": "Datum ändern",
+      "fix": "Steht auf der Packung etwas anderes?",
       "position": "{{position}} von {{count}} zu klären",
       "later": "Später fragen",
       "checkAgain": "{{name}}: wir fragen in 2 Tagen nochmal"
