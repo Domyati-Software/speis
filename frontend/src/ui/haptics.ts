@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from "./motion";
+
 /** `tap` answers a touch that changed something small. `confirm` marks an action that is done. */
 export type Haptic = "tap" | "confirm";
 
@@ -9,7 +11,7 @@ const MILLISECONDS: Record<Haptic, number> = { tap: 10, confirm: 15 };
  */
 export function haptic(kind: Haptic = "tap") {
   try {
-    if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (prefersReducedMotion()) return;
     globalThis.navigator?.vibrate?.(MILLISECONDS[kind]);
   } catch {
     // A browser that refuses to vibrate changes nothing.

@@ -9,12 +9,17 @@ const SETTLED_MS = 700;
 /** A filter that swaps the whole list is not a row arriving. */
 const MOST_ENTERING = 4;
 
+/** True where the person asked their device for less motion. */
+export function prefersReducedMotion() {
+  return Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
 /** True where the person asked for less motion, and where the browser cannot animate at all. */
 export function stillMotion() {
   return (
     typeof matchMedia !== "function" ||
     typeof Element.prototype.animate !== "function" ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
+    prefersReducedMotion()
   );
 }
 

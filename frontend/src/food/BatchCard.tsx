@@ -78,6 +78,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
     setInlineAction(null);
     if (wholePack) {
       const commands = takeOutBottleCommands(lot, action, count);
+      if (commands.length === 0) return;
+      haptic("confirm");
       if (commands.length === 1 && commands[0]) {
         undoable(
           commands[0],
