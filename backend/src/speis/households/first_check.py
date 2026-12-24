@@ -118,6 +118,7 @@ async def _options(
         ],
         today,
         days[-1],
+        warning_days=membership.expiry_warning_days,
     )
     if not lots:
         return None

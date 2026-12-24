@@ -28,6 +28,7 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
             "icon": "cottage",
             "role": "owner",
             "notify_expiry": True,
+            "expiry_warning_days": [2, 0, -1],
             "notify_check": True,
             "notify_trips": True,
             "member_count": 1,

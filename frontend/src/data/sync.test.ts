@@ -46,6 +46,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      expiry_warning_days: [2, 0, -1],
       notify_check: true,
       can_personalize: false,
     })),
@@ -115,8 +116,13 @@ describe("restoring a saved profile", () => {
       remindersPausedUntil: null,
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true, notifyCheck: true },
-        { ...households[1], notifyExpiry: false, notifyCheck: false },
+        { ...households[0], notifyExpiry: true, expiryWarningDays: [2, 0, -1], notifyCheck: true },
+        {
+          ...households[1],
+          notifyExpiry: false,
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: false,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -136,8 +142,8 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
       households: [
-        { ...households[0], notifyCheck: false },
-        { ...households[1], notifyCheck: true },
+        { ...households[0], expiryWarningDays: [2, 0, -1], notifyCheck: false },
+        { ...households[1], expiryWarningDays: [2, 0, -1], notifyCheck: true },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -147,7 +153,15 @@ describe("restoring a saved profile", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
+      households: [
+        {
+          isMain: false,
+          notifyExpiry: true,
+          expiryWarningDays: [7, 2, 0],
+          notifyCheck: false,
+          notifyTrips: true,
+        },
+      ],
       pushDevices: 1,
       closedPrompts: [],
       remindersPausedUntil: null,

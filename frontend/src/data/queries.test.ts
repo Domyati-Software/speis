@@ -27,6 +27,7 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
         role: "owner",
         icon: "cottage",
         notify_expiry: expiry,
+        expiry_warning_days: [2, 0, -1],
         notify_check: check,
         notify_trips: trips,
         can_personalize: false,

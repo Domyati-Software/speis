@@ -1385,6 +1385,7 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
+            expiry_warning_days: number[];
             notify_check: boolean;
             notify_trips: boolean;
             member_count: number;
@@ -1771,6 +1772,15 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            /**
+             * @description Days relative to expiry date when reminders fire (-1 = day after, 0 = on date, 1..30 = days before).
+             * @example [
+             *       2,
+             *       0,
+             *       -1
+             *     ]
+             */
+            expiry_warning_days?: number[];
             notify_check?: boolean;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };

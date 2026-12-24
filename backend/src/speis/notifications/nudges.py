@@ -7,7 +7,7 @@ from typing import Literal
 
 from speis.db.models import Membership, Nudge, User
 from speis.domain import LocationKind, NudgeState
-from speis.notifications.digest import due
+from speis.notifications.digest import DEFAULT_WARNING_DAYS, due
 from speis.stock.apply import LotKey
 
 # The joining day is day 1. The offer stays for days 1 to 3, and the check goes out on days 4 to 7.
@@ -65,13 +65,16 @@ def check_times(digest_times: Sequence[time]) -> list[time]:
 
 
 def lots_to_check(
-    lots: Sequence[tuple[LotKey, LocationKind]], today: date, last_day: date
+    lots: Sequence[tuple[LotKey, LocationKind]],
+    today: date,
+    last_day: date,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
 ) -> list[LotKey]:
     """Lots dated today or later outside the freezer, the soonest first: food already past its
     date is not worth a check. None while the expiry reminder names a lot on a day from today to
     `last_day`: that push brings the household back without a check."""
     days = [today + timedelta(days=n) for n in range((last_day - today).days + 1)]
-    if any(due(key.expires_on, day) for key, _ in lots for day in days):
+    if any(due(key.expires_on, day, warning_days) for key, _ in lots for day in days):
         return []
     dated = [
         key

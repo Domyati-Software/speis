@@ -50,6 +50,7 @@ from speis.households.service import (
     reorder_household_locations,
     update_household_location,
 )
+from speis.notifications.digest import MAX_WARNING_DAY, MIN_WARNING_DAY
 from speis.notifications.nudges import is_paused
 
 # "Pause 2 weeks" keeps reminders off for today and this long after it.
@@ -70,6 +71,7 @@ class HouseholdSummary(Struct):
     icon: HomeIcon
     role: Role
     notify_expiry: bool
+    expiry_warning_days: list[int]
     notify_check: bool
     notify_trips: bool
     member_count: int
@@ -184,11 +186,26 @@ class LocationOrder(Struct):
     location_ids: list[UUID]
 
 
+WarningDay = Annotated[int, Meta(ge=MIN_WARNING_DAY, le=MAX_WARNING_DAY)]
+ExpiryWarningDays = Annotated[
+    list[WarningDay],
+    Meta(
+        min_length=1,
+        description=(
+            "Days relative to expiry date when reminders fire"
+            " (-1 = day after, 0 = on date, 1..30 = days before)."
+        ),
+        examples=[[2, 0, -1]],
+    ),
+]
+
+
 class MembershipUpdate(Struct):
     """The caller's own settings for this household."""
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
+    expiry_warning_days: ExpiryWarningDays | UnsetType = UNSET
     notify_check: bool | UnsetType = UNSET
     icon: HomeIcon | UnsetType = UNSET
 
@@ -232,6 +249,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.icon,
             Membership.role,
             Membership.expiry_reminders_enabled(),
+            Membership.expiry_warning_days,
             Membership.notify_check,
             Membership.notify_trips,
             member_count,
@@ -620,6 +638,8 @@ class HouseholdController(Controller):
             await cancel_on_mute(
                 db_session, user.id, membership.household_id, datetime.now().astimezone()
             )
+        if "expiry_warning_days" in values:
+            values["expiry_warning_days"] = sorted(set(values["expiry_warning_days"]), reverse=True)
         if "notify_expiry" in values:
             # Choosing the default clears the override, so it follows future moves.
             statement = statement.where(User.id == Membership.user_id)

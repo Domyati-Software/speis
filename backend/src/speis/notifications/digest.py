@@ -43,29 +43,41 @@ class DigestLot(Struct, frozen=True):
     min_quantity: int = 0
 
 
-# Where a lot stands on the three days the reminder names it: two days before its date, while a
-# meal can still be planned around it, the date itself, and the day after. The day before is
-# silent, so a lot is named three times and not four. Earlier and later days are silent too, so
-# the reminder for a lot ends; an older overdue lot is left to the in-app ExpiredPrompt.
-Due = Literal["yesterday", "today", "in_two_days"]
-_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 2: "in_two_days"}
+# Default reminder days relative to a lot's date: two days before, the date itself, and the day
+# after. Members can pick any non-empty subset in [-1, 30]; days outside their selection stay
+# silent, and older overdue lots are left to the in-app ExpiredPrompt.
+DEFAULT_WARNING_DAYS: tuple[int, ...] = (2, 0, -1)
+MIN_WARNING_DAY = -1
+MAX_WARNING_DAY = 30
+Due = Literal["yesterday", "today", "tomorrow", "in_two_days", "in_days"]
+_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 1: "tomorrow", 2: "in_two_days"}
 
 
-def due(expires_on: date | None, today: date) -> Due | None:
+def due(
+    expires_on: date | None,
+    today: date,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
+) -> Due | None:
     """When a lot's date is or was, if the reminder names the lot today."""
     if expires_on is None:
         return None
-    return _DUE_IN_DAYS.get((expires_on - today).days)
+    delta = (expires_on - today).days
+    if delta not in warning_days:
+        return None
+    if delta in _DUE_IN_DAYS:
+        return _DUE_IN_DAYS[delta]
+    return "in_days" if delta >= 3 else None
 
 
 class Expiring(Struct, frozen=True, tag=True):
-    """Lots the reminder names today. `first` is the most urgent, `first_due` its day and
-    `first_kind` the kind of its date."""
+    """Lots the reminder names today. `first` is the most urgent, `first_due` its day,
+    `first_kind` the kind of its date, and `first_days` the count for `in_days`."""
 
     count: int
     first: str
     first_due: Due
     first_kind: DateKind
+    first_days: int | None = None
 
 
 class Check(Struct, frozen=True, tag=True):
@@ -82,14 +94,25 @@ def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
     return lot.date_kind != "use_by", lot.expires_on
 
 
-def _expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
+def _expiring(
+    lots: Sequence[DigestLot],
+    today: date,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
+) -> Expiring | None:
     named: list[tuple[Due, DigestLot]] = [
-        (when, lot) for lot in lots if (when := due(lot.expires_on, today)) is not None
+        (when, lot)
+        for lot in lots
+        if (when := due(lot.expires_on, today, warning_days)) is not None
     ]
     if not named:
         return None
     first_due, first = min(named, key=lambda pair: _urgency(pair[1]))
-    return Expiring(len(named), first.name, first_due, first.date_kind)
+    first_days = (
+        (first.expires_on - today).days
+        if first_due == "in_days" and first.expires_on is not None
+        else None
+    )
+    return Expiring(len(named), first.name, first_due, first.date_kind, first_days)
 
 
 def digest(
@@ -100,9 +123,10 @@ def digest(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
 ) -> Digest | None:
     """The most important thing to say today, or None for a day with nothing to say."""
-    if include_expiry and (expiring := _expiring(lots, today)):
+    if include_expiry and (expiring := _expiring(lots, today, warning_days)):
         return expiring
     if not include_check:
         return None

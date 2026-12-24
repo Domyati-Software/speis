@@ -47,7 +47,9 @@ TEXTS: dict[Locale, dict[str, str]] = {
             "{first} passed its use-by date yesterday. Please do not eat it anymore."
         ),
         "expiring.today": "{first} expires today.",
+        "expiring.tomorrow": "{first} expires tomorrow.",
         "expiring.in_two_days": "{first} expires in 2 days.",
+        "expiring.in_days": "{first} expires in {days} days.",
         "expiring.more_one": "Plus 1 more.",
         "expiring.more_other": "Plus {more} more.",
         "check.title": "Fridge check",
@@ -74,7 +76,9 @@ TEXTS: dict[Locale, dict[str, str]] = {
             "{first} ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen."
         ),
         "expiring.today": "{first} läuft heute ab.",
+        "expiring.tomorrow": "{first} läuft morgen ab.",
         "expiring.in_two_days": "{first} läuft übermorgen ab.",
+        "expiring.in_days": "{first} läuft in {days} Tagen ab.",
         "expiring.more_one": "Dazu noch 1 Sache.",
         "expiring.more_other": "Dazu noch {more} Sachen.",
         "check.title": "Kühlschrank-Check",
@@ -104,13 +108,19 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
     """The title and body of a push."""
     texts = TEXTS[locale]
     match message:
-        case Expiring(count=count, first=first, first_due=first_due, first_kind=first_kind):
+        case Expiring(
+            count=count,
+            first=first,
+            first_due=first_due,
+            first_kind=first_kind,
+            first_days=first_days,
+        ):
             # Past a use-by date the food is unsafe, so there is nothing left to check.
             if first_due == "yesterday" and first_kind == "use_by":
                 title, key = texts["expiring.title_use_by"], "expiring.yesterday_use_by"
             else:
                 title, key = texts["expiring.title"], f"expiring.{first_due}"
-            body = texts[key].format(first=first)
+            body = texts[key].format(first=first, days=first_days)
             if more := count - 1:
                 body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
             return title, body

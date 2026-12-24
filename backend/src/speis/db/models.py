@@ -16,6 +16,7 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
+    SmallInteger,
     Text,
     Time,
     UniqueConstraint,
@@ -192,6 +193,10 @@ class Membership(Base):
             f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
             name="icon",
         ),
+        CheckConstraint(
+            "cardinality(expiry_warning_days) > 0",
+            name="expiry_warning_days_nonempty",
+        ),
     )
 
     user_id: Mapped[UUID] = mapped_column(
@@ -204,6 +209,10 @@ class Membership(Base):
     icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
+    expiry_warning_days: Mapped[list[int]] = mapped_column(
+        ARRAY(SmallInteger()),
+        server_default="{2,0,-1}",
+    )
     notify_check: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())

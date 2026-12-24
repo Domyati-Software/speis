@@ -136,3 +136,41 @@ test("toggling fridge check independently updates schedule, hub summary, and per
   await expect(check).toBeChecked();
   await expect(timeBtn).toBeVisible();
 });
+
+test("configuring expiry warning days persists across reload", async ({ page }) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+
+  const twoDays = page.getByRole("button", { name: "2 Tage vorher", exact: true });
+  const sevenDays = page.getByRole("button", { name: "7 Tage vorher", exact: true });
+  const onDay = page.getByRole("button", { name: "Am Ablauftag", exact: true });
+  const dayAfter = page.getByRole("button", { name: "Tag danach", exact: true });
+
+  await expect(twoDays).toHaveAttribute("aria-pressed", "true");
+  await expect(onDay).toHaveAttribute("aria-pressed", "true");
+  await expect(dayAfter).toHaveAttribute("aria-pressed", "true");
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "false");
+
+  await sevenDays.click();
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "true");
+
+  await dayAfter.click();
+  await expect(dayAfter).toHaveAttribute("aria-pressed", "false");
+
+  // Add a custom warning day (5 days before).
+  await page.getByRole("button", { name: "Eigene Tage" }).click();
+  const sheet = page.getByRole("dialog", { name: "Eigene Tage" });
+  await sheet.getByLabel("Tage vorher (1–30)").fill("5");
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(sheet).toBeHidden();
+
+  const customFive = page.getByRole("button", { name: "5 Tage vorher entfernen" });
+  await expect(customFive).toHaveAttribute("aria-pressed", "true");
+
+  await page.reload();
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "true");
+  await expect(twoDays).toHaveAttribute("aria-pressed", "true");
+  await expect(onDay).toHaveAttribute("aria-pressed", "true");
+  await expect(dayAfter).toHaveAttribute("aria-pressed", "false");
+  await expect(customFive).toHaveAttribute("aria-pressed", "true");
+});
