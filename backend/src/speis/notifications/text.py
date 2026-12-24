@@ -14,6 +14,7 @@ class ReceiptArrived(Struct, frozen=True, tag=True):
     count: int
     store: str | None
     items: int
+    automatic: bool = False
 
 
 class ForwardingRequested(Struct, frozen=True, tag=True):
@@ -116,6 +117,11 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
         case Check(count=count, first=first):
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
             return texts["check.title"], body
+        case ReceiptArrived(automatic=True, store=store, items=items):
+            if locale == "de":
+                return "Speis", f"{store} · {items} Artikel automatisch hinzugefügt"
+            noun = "item" if items == 1 else "items"
+            return "Speis", f"{store} · {items} {noun} added automatically"
         case ReceiptArrived(count=1, store=None, items=items):
             body = texts[f"receipt.generic_{_plural(items)}"].format(items=items)
             return texts["receipt.title"], body

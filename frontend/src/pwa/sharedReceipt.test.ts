@@ -1,15 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { Route as Add } from "../routes/h/$householdId/add";
+import { Route as Open } from "../routes/open.$target";
+import { Route as Welcome } from "../routes/welcome";
 import {
-  extractSharedFiles,
-  MAX_SHARED_FILES,
+  clearShare,
+  loadShare,
+  retainShare,
   SHARED_TTL_MS,
   type SharedReceiptStore,
-  saveSharedReceiptFiles,
-  takeSharedReceiptFiles,
+  saveShare,
+  sharedBatch,
+  sharedReviewDestination,
 } from "./sharedReceipt";
 
 function memoryStore(): SharedReceiptStore {
-  const map = new Map<string, unknown>();
+  const map = new Map<string, Parameters<SharedReceiptStore["set"]>[1]>();
   return {
     get: async (key) => map.get(key),
     set: async (key, value) => {
@@ -18,58 +23,77 @@ function memoryStore(): SharedReceiptStore {
     del: async (key) => {
       map.delete(key);
     },
+    keys: async () => [...map.keys()],
   };
 }
 
-describe("extractSharedFiles", () => {
-  it("keeps non-empty files from the files field, drops empty files and strings, and caps the count", () => {
-    const form = new FormData();
-    form.append("files", "plain-text");
-    form.append("files", new File([], "empty.pdf", { type: "application/pdf" }));
-    const first = new File(["pdf-bytes"], "ebon.pdf", { type: "application/pdf" });
-    const second = new File(["img-bytes"], "photo.jpg", { type: "image/jpeg" });
-    const third = new File(["img-bytes-2"], "photo2.jpg", { type: "image/jpeg" });
-    form.append("files", first);
-    form.append("files", second);
-    form.append("files", third);
-    form.append("other", new File(["ignored"], "other.pdf", { type: "application/pdf" }));
-
-    expect(extractSharedFiles(form, 2)).toEqual([first, second]);
-  });
-
-  it("uses MAX_SHARED_FILES as the default cap", () => {
-    const form = new FormData();
-    for (let i = 0; i < MAX_SHARED_FILES + 5; i++) {
-      form.append("files", new File([`f-${i}`], `img-${i}.jpg`, { type: "image/jpeg" }));
-    }
-
-    expect(extractSharedFiles(form)).toHaveLength(MAX_SHARED_FILES);
-  });
+const image = (n: number) => new File([String(n)], `${n}.png`, { type: "image/png" });
+const pdf = new File(["receipt"], "receipt.pdf", { type: "application/pdf" });
+afterEach(() => {
+  vi.useRealTimers();
 });
 
-describe("saveSharedReceiptFiles and takeSharedReceiptFiles", () => {
-  it("returns saved files once and deletes them on consumption", async () => {
-    const store = memoryStore();
-    const file = new File(["pdf-bytes"], "ebon.pdf", { type: "application/pdf" });
+it("carries numeric shared=1 and the ID through Open, onboarding and Add", () => {
+  for (const route of [Open, Welcome, Add]) {
+    const validate = route.options.validateSearch;
+    if (typeof validate !== "function") throw new Error("Missing route validator");
+    expect(validate({ shared: 1, shareId: "abc" })).toEqual({
+      shared: true,
+      shareId: "abc",
+    });
+    expect(validate({ shared: 0, shareId: "abc" })).toEqual({});
+  }
+});
 
-    await saveSharedReceiptFiles([file], { now: 1_000, store });
+it("keeps shares independent across sign-in, repeated reads and explicit cleanup", async () => {
+  vi.useFakeTimers();
+  const db = memoryStore();
+  const a = await saveShare([pdf], db);
+  const b = await saveShare([image(1)], db);
+  expect(a).not.toBe(b);
+  vi.advanceTimersByTime(SHARED_TTL_MS + 1);
+  expect(await loadShare(a, db)).toEqual([pdf]);
+  expect(await loadShare(a, db)).toEqual([pdf]);
+  await clearShare(a, db);
+  expect(await loadShare(a, db)).toBeUndefined();
+  expect((await loadShare(b, db))?.[0]?.name).toBe("1.png");
+});
 
-    expect(await takeSharedReceiptFiles({ now: 2_000, store })).toEqual([file]);
-    expect(await takeSharedReceiptFiles({ now: 2_000, store })).toEqual([]);
-  });
+it("retains failures for ten minutes from failure and sweeps abandoned retries", async () => {
+  vi.useFakeTimers();
+  const db = memoryStore();
+  const id = await saveShare([pdf], db);
+  vi.advanceTimersByTime(60000);
+  await retainShare(id, [pdf], db);
+  vi.advanceTimersByTime(SHARED_TTL_MS - 1);
+  expect(await loadShare(id, db)).toEqual([pdf]);
+  vi.advanceTimersByTime(1);
+  await saveShare([image(1)], db);
+  expect(await db.keys()).toHaveLength(1);
+  expect(await loadShare(id, db)).toBeUndefined();
+});
 
-  it("returns an empty array when stored files have expired past SHARED_TTL_MS", async () => {
-    const store = memoryStore();
-    const file = new File(["pdf-bytes"], "ebon.pdf", { type: "application/pdf" });
+it("accepts eight ordered screenshots, never a truncated or mixed batch", () => {
+  const files = Array.from({ length: 8 }, (_, i) => image(8 - i));
+  expect(sharedBatch(files)).toEqual({ kind: "gallery", files });
+  for (const n of [9, 21])
+    expect(sharedBatch(Array.from({ length: n }, (_, i) => image(i)))).toBeNull();
+  for (const batch of [[], [pdf, pdf], [pdf, image(1)], [new File([], "empty.pdf")]])
+    expect(sharedBatch(batch)).toBeNull();
+});
 
-    await saveSharedReceiptFiles([file], { now: 10_000, store });
+it("enforces PDF and combined screenshot byte limits", () => {
+  const mib = 1024 * 1024;
+  const file = (bytes: number, name: string) => new File([new Uint8Array(bytes)], name);
+  expect(sharedBatch([file(2 * mib, "a.pdf")])?.kind).toBe("pdf");
+  expect(sharedBatch([file(2 * mib + 1, "a.pdf")])).toBeNull();
+  const large = file(8 * mib, "a.png");
+  expect(sharedBatch([large, large])?.kind).toBe("gallery");
+  expect(sharedBatch([large, large, image(1)])).toBeNull();
+});
 
-    expect(await takeSharedReceiptFiles({ now: 10_000 + SHARED_TTL_MS + 1, store })).toEqual([]);
-  });
-
-  it("returns an empty array when nothing is stored", async () => {
-    const store = memoryStore();
-
-    expect(await takeSharedReceiptFiles({ now: 1_000, store })).toEqual([]);
-  });
+it("only bypasses review after the server confirms the waiting receipt", () => {
+  expect(sharedReviewDestination({ waitingId: null }, true)).toBe("review");
+  expect(sharedReviewDestination({ waitingId: "saved" }, false)).toBe("review");
+  expect(sharedReviewDestination({ waitingId: "saved" }, true)).toBe("waiting");
 });

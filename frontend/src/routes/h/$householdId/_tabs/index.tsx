@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
@@ -186,6 +187,7 @@ function EatSoon() {
         }
       />
 
+      <EbonImports key={householdId} householdId={householdId} />
       {stock.data && <Reminders householdId={householdId} stock={stock.data} />}
 
       <MonthlyRecap

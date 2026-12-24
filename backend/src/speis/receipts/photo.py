@@ -43,6 +43,7 @@ OCR_LIMITER = anyio.CapacityLimiter(1)
 _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 
 _engine: Any = None
+_tuned_session_options: Any = None
 
 
 class NotAnImage(Exception):
@@ -399,20 +400,34 @@ def ocr(image: Image.Image) -> Read:
     return Read(list(zip(result.txts, result.boxes, strict=True)), median(result.scores))
 
 
+def _tune_session_options(ort_session_cls: Any, onnxruntime: Any) -> None:
+    global _tuned_session_options
+    session_options = ort_session_cls._init_sess_opts
+    if session_options is _tuned_session_options:
+        return
+
+    def tuned_session_options(cfg: Any) -> Any:
+        options = session_options(cfg)
+        options.enable_mem_pattern = False
+        options.execution_mode = onnxruntime.ExecutionMode.ORT_SEQUENTIAL
+        options.inter_op_num_threads = 1
+        options.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        # Two 1x1 Conv nodes in PP-OCRv6_det_small trigger x86 subnormal assists after GELU.
+        options.add_session_config_entry("session.set_denormal_as_zero", "1")
+        return options
+
+    _tuned_session_options = tuned_session_options
+    ort_session_cls._init_sess_opts = staticmethod(tuned_session_options)
+
+
 def load_engine() -> Any:
+    import onnxruntime
     from rapidocr import RapidOCR
     from rapidocr.inference_engine.onnxruntime.main import OrtInferSession
 
     # ONNX keeps a memory plan for each image size it has seen, about 100 MB for each turn
-    # of a sideways photo. RapidOCR has no setting for it.
-    session_options = OrtInferSession._init_sess_opts
-
-    def without_memory_pattern(cfg: Any) -> Any:
-        options = session_options(cfg)
-        options.enable_mem_pattern = False
-        return options
-
-    OrtInferSession._init_sess_opts = staticmethod(without_memory_pattern)
+    # of a sideways photo. RapidOCR has no setting for it or for the CPU tuning below.
+    _tune_session_options(OrtInferSession, onnxruntime)
     # ONNX scales to about 4 threads on a receipt. Left to take every core, its threads
     # contend: on 22 cores a photo read about 20% slower than on 4.
     return RapidOCR(

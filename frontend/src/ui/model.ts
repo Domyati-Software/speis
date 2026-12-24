@@ -102,6 +102,7 @@ export type Household = {
   impactLastMonth?: MonthImpact;
   /** A member's mail has reached the receipt address, so receipts by email are set up. */
   getsReceiptMail: boolean;
+  autoAddEbons: boolean;
 };
 
 /** A generic food the user can add: from the frequent grid, search, a scan, or the shopping list. */
@@ -363,8 +364,12 @@ export type ScanResult =
   | MatchedScan
   | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
+export type ReviewEdits = components["schemas"]["ReviewEdits"];
+
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
+  edits?: ReviewEdits;
+  editedFood?: FoodChoice;
   /** The alias key, null for a line that is never linked, such as a category of counter goods. */
   text: string | null;
   name: string;

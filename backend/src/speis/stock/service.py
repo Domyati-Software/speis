@@ -10,6 +10,7 @@ from sqlalchemy import delete, exists, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from speis.barcodes.rules import is_valid_barcode
 from speis.db.models import (
@@ -923,3 +924,35 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         await db.flush()
         await rebuild_recent_add_days(db, ctx, event.food_id)
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)
+
+
+async def can_undo_adds(db: AsyncSession, household_id: UUID, ids: list[UUID]) -> bool:
+    """Check a batch against active writers outside it. Undo rechecks under lock."""
+    if not ids:
+        return False
+    later = aliased(EventRow)
+    keys = func.speis_undo_keys
+    overlap = keys(later.household_id, later.food_id, later.payload).bool_op("&&")(
+        keys(EventRow.household_id, EventRow.food_id, EventRow.payload)
+    )
+    blocked = exists().where(
+        later.household_id == household_id,
+        later.seq > EventRow.seq,
+        later.id.not_in(ids),
+        later.kind != "undo",
+        later.undone_by.is_(None),
+        overlap,
+    )
+    eligible = await db.scalar(
+        select(func.count())
+        .select_from(EventRow)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.id.in_(ids),
+            EventRow.kind == "add",
+            EventRow.undone_by.is_(None),
+            ~EventRow.payload.has_key("merged_snapshot"),
+            ~blocked,
+        )
+    )
+    return eligible == len(ids)

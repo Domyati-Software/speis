@@ -119,6 +119,46 @@ export function createApiData(
           bodySerializer: () => upload(images, "receipt.jpg"),
         }),
       ),
+    autoAdd: (id, enabled) =>
+      ok(
+        api.PATCH("/api/households/{household_id}/auto-add-ebons", {
+          ...household(id),
+          body: { auto_add_ebons: enabled },
+        }),
+      ),
+    imports: (id) => ok(api.GET("/api/households/{household_id}/ebon-imports", household(id))),
+    reviewImport: (id, batch) =>
+      ok(
+        api.GET("/api/households/{household_id}/ebon-imports/{import_id}/review", {
+          params: { path: { household_id: id, import_id: batch } },
+        }),
+      ),
+    correctImport: async (id, batch, commands) => {
+      if (
+        !commands.every(
+          (command) =>
+            command.type === "add" ||
+            command.type === "link_receipt_text" ||
+            command.type === "link_barcode" ||
+            command.type === "create_food" ||
+            command.type === "create_category",
+        )
+      )
+        throw new Error("Unexpected receipt correction command");
+      await ok(
+        api.POST("/api/households/{household_id}/ebon-imports/{import_id}/correct", {
+          params: { path: { household_id: id, import_id: batch } },
+          body: { commands },
+        }),
+      );
+    },
+    changeImport: async (id, batch, action) => {
+      await ok(
+        api.POST(`/api/households/{household_id}/ebon-imports/{import_id}/${action}`, {
+          params: { path: { household_id: id, import_id: batch } },
+        }),
+      );
+    },
     async receiptAddress(id) {
       const { data, response } = await api.GET(
         "/api/households/{household_id}/receipt-address",
@@ -206,6 +246,13 @@ export function createApiData(
     },
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
+    moveWaitingReceipt: (id, receiptId, destinationId, lines) =>
+      ok(
+        api.POST("/api/households/{household_id}/receipts/waiting/{receipt_id}/move", {
+          params: { path: { household_id: id, receipt_id: receiptId } },
+          body: { destination_id: destinationId, lines },
+        }),
+      ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {

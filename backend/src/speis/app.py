@@ -47,6 +47,7 @@ from speis.mcp.tokens import McpTokensController
 from speis.notifications.push import PushSender, WebPush
 from speis.notifications.routes import PushSubscriptionController, push_key
 from speis.notifications.schedule import send_every_quarter_hour
+from speis.receipts.automatic import ImportsController
 from speis.receipts.collect import Collector, collector_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
@@ -154,6 +155,7 @@ def create_app(
             ShoppingTripController,
             BarcodesController,
             ReceiptsController,
+            ImportsController,
             ReceiptAddressController,
             ReceiptShortcutController,
             ForwardingConfirmationController,

@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from math import ceil
 from typing import Annotated, Any, Literal
@@ -37,6 +37,7 @@ from speis.db.models import (
     User,
     WaitingReceipt,
 )
+from speis.domain import DateKind, LocationKind, LocationName, Variant
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -108,6 +109,22 @@ class NotFood(Struct, tag="not_food"):
     """The household marked this line as not food."""
 
 
+class ReviewEdits(Struct, omit_defaults=True):
+    """Only explicit choices travel. The destination still matches the printed line itself."""
+
+    choice: Literal["food", "not_food", "needs_food"] | None = None
+    food_id: UUID | None = None
+    checked: bool | None = None
+    units_changed: bool = False
+    variant: Variant | None = None
+    pack_size: Annotated[int, Meta(ge=1, le=99)] | None = None
+    location_kind: LocationKind | None = None
+    location_name: LocationName | None = None
+    date_kind: DateKind | None = None
+    expires_on: date | None = None
+    barcode: Annotated[str, Meta(max_length=32)] | None = None
+
+
 class ReceiptItem(Struct):
     """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
     a category of counter goods, can have a suggestion but never a saved link."""
@@ -117,6 +134,7 @@ class ReceiptItem(Struct):
     units: int
     match: Resolution | NotFood
     unit_price_cents: int | None = None
+    edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
 
 
 class RecentAdd(Struct):
@@ -215,6 +233,12 @@ class ParkReceiptLine(Struct, frozen=True):
     name: PrintedName
     units: Units
     unit_price_cents: UnitPriceCents | None = None
+    edits: ReviewEdits | None = None
+
+
+class MoveReceipt(Struct):
+    destination_id: UUID
+    lines: list[ParkReceiptLine] | None = None
 
 
 class ParkReceipt(Struct):
@@ -364,6 +388,9 @@ async def _open(db: AsyncSession, waiting: WaitingReceipt) -> Receipt:
     saved count."""
     parsed = msgspec.convert({"lines": waiting.lines, "missing": waiting.missing}, ParsedReceipt)
     receipt = await match_receipt(db, waiting.household_id, parsed, waiting.store)
+    for item, line in zip(receipt.items, waiting.lines, strict=True):
+        if line.get("edits") is not None:
+            item.edits = msgspec.convert(line["edits"], ReviewEdits)
     receipt.capture_id = waiting.capture_id
     receipt.waiting_id = waiting.id
     return receipt
@@ -641,6 +668,45 @@ class ReceiptsController(Controller):
         log_step("opened", household_id, receipt_id, lines=len(waiting.lines))
         return await _open(db_session, waiting)
 
+    @post("/waiting/{receipt_id:uuid}/move", status_code=200)
+    async def move_waiting(
+        self,
+        household_id: FromPath[UUID],
+        receipt_id: FromPath[UUID],
+        data: JSONBody[MoveReceipt],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> WaitingReceiptSummary:
+        """Transfer the original lines. Opening them uses the destination's current aliases."""
+        if household_id == data.destination_id:
+            raise ClientException("same_household", status_code=422)
+        # Both directions acquire locks in the same order, including Undo.
+        for home in sorted((household_id, data.destination_id)):
+            await lock_member_household(db_session, home, membership.user_id)
+        row = await db_session.scalar(
+            select(WaitingReceipt)
+            .where(WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id)
+            .with_for_update()
+        )
+        if row is None:
+            raise NotFoundException()
+        if data.lines is not None:
+            # Preserve the original order and parser metadata (including fallback search names).
+            if len(data.lines) != len(row.lines) or any(
+                (line.text, line.name) != (saved["text"], saved["name"])
+                for line, saved in zip(data.lines, row.lines, strict=True)
+            ):
+                raise ClientException("receipt_changed", status_code=409)
+            row.lines = [
+                {**saved, **msgspec.to_builtins(line)}
+                for line, saved in zip(data.lines, row.lines, strict=True)
+            ]
+        row.household_id = data.destination_id
+        # A capture belongs to the original household and cannot receive another home's edits.
+        row.capture_id = None
+        await db_session.flush()
+        return summary(row)
+
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(
         self,
@@ -688,6 +754,35 @@ async def _match_candidate(
             suggested_variant=hints.suggested_variant,
         )
     return None
+
+
+async def recent_adds(db: AsyncSession, household_id: UUID, food_ids: set[UUID]) -> list[RecentAdd]:
+    # Lot timestamps lose earlier additions when identical lots merge.
+    recent = await db.execute(
+        select(
+            EventRow.food_id,
+            EventRow.payload["command"]["variant"].astext,
+            EventRow.units,
+            EventRow.payload["command"]["pack_size"].as_integer(),
+            EventRow.occurred_at,
+            User.display_name,
+        )
+        .join(User, User.id == EventRow.user_id)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "add",
+            EventRow.food_id.in_(food_ids),
+            EventRow.undone_by.is_(None),
+            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
+        )
+        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
+    )
+    return [
+        # Receipt quantities count packs. Stock events can count individual pieces.
+        RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
+        for food_id, variant, units, pack, at, name in recent
+        if food_id is not None
+    ]
 
 
 async def match_receipt(
@@ -739,35 +834,9 @@ async def match_receipt(
             food_ids.add(item.match.food_id)
         elif isinstance(item.match, Suggested):
             food_ids.update(item.match.food_ids)
-    # Lot timestamps lose earlier additions when identical lots merge.
-    recent = await db.execute(
-        select(
-            EventRow.food_id,
-            EventRow.payload["command"]["variant"].astext,
-            EventRow.units,
-            EventRow.payload["command"]["pack_size"].as_integer(),
-            EventRow.occurred_at,
-            User.display_name,
-        )
-        .join(User, User.id == EventRow.user_id)
-        .where(
-            EventRow.household_id == household_id,
-            EventRow.kind == "add",
-            EventRow.food_id.in_(food_ids),
-            EventRow.undone_by.is_(None),
-            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
-        )
-        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
-    )
     return Receipt(
         items=items,
-        recent_adds=[
-            # Receipt quantities count packs. Stock events can count individual pieces.
-            RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
-            for food_id, variant, units, pack, at, name in recent
-            if food_id is not None
-        ]
-        or None,
+        recent_adds=await recent_adds(db, household_id, food_ids) or None,
         missing=parsed.missing,
         store=store,
     )

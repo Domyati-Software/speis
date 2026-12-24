@@ -948,6 +948,86 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/auto-add-ebons": {
+            "patch": {
+                "summary": "AutoAdd",
+                "operationId": "ApiHouseholdsHouseholdIdAutoAddEbonsAutoAdd",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AutoAddSetting"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HouseholdDetail"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/locations/{location_id}": {
             "delete": {
                 "summary": "DeleteLocation",
@@ -3278,6 +3358,96 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/receipts/waiting/{receipt_id}/move": {
+            "post": {
+                "summary": "MoveWaiting",
+                "operationId": "ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdMoveMoveWaiting",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "receipt_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/MoveReceipt"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/WaitingReceiptSummary"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/receipts/waiting/{receipt_id}": {
             "get": {
                 "summary": "OpenWaiting",
@@ -3722,6 +3892,391 @@
                     },
                     "required": true
                 },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/ebon-imports/{import_id}/correct": {
+            "post": {
+                "summary": "Correct",
+                "operationId": "ApiHouseholdsHouseholdIdEbonImportsImportIdCorrectCorrect",
+                "parameters": [
+                    {
+                        "name": "import_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Correction"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/ebon-imports/{import_id}/dismiss": {
+            "post": {
+                "summary": "Dismiss",
+                "operationId": "ApiHouseholdsHouseholdIdEbonImportsImportIdDismissDismiss",
+                "parameters": [
+                    {
+                        "name": "import_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Request fulfilled, nothing follows",
+                        "headers": {}
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/ebon-imports": {
+            "get": {
+                "summary": "Recent",
+                "operationId": "ApiHouseholdsHouseholdIdEbonImportsRecent",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/ImportedEbon"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/ebon-imports/{import_id}/review": {
+            "get": {
+                "summary": "Review",
+                "operationId": "ApiHouseholdsHouseholdIdEbonImportsImportIdReviewReview",
+                "parameters": [
+                    {
+                        "name": "import_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/Add"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
+        "/api/households/{household_id}/ebon-imports/{import_id}/undo": {
+            "post": {
+                "summary": "Undo",
+                "operationId": "ApiHouseholdsHouseholdIdEbonImportsImportIdUndoUndo",
+                "parameters": [
+                    {
+                        "name": "import_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    },
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
                 "responses": {
                     "204": {
                         "description": "Request fulfilled, nothing follows",
@@ -5118,6 +5673,18 @@
                 ],
                 "title": "AnalyticsEnabled"
             },
+            "AutoAddSetting": {
+                "properties": {
+                    "auto_add_ebons": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "auto_add_ebons"
+                ],
+                "title": "AutoAddSetting"
+            },
             "AvoidDuplicate": {
                 "properties": {
                     "id": {
@@ -5451,6 +6018,38 @@
                     "type"
                 ],
                 "title": "Confirm"
+            },
+            "Correction": {
+                "properties": {
+                    "commands": {
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/Add"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/LinkReceiptText"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/LinkBarcode"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CreateFood"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CreateCategory"
+                                }
+                            ]
+                        },
+                        "type": "array",
+                        "maxItems": 500
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "commands"
+                ],
+                "title": "Correction"
             },
             "CreateCategory": {
                 "properties": {
@@ -6466,12 +7065,16 @@
                             }
                         ]
                     },
+                    "auto_add_ebons": {
+                        "type": "boolean"
+                    },
                     "needs_invite": {
                         "type": "boolean"
                     }
                 },
                 "type": "object",
                 "required": [
+                    "auto_add_ebons",
                     "id",
                     "locations",
                     "members",
@@ -6829,6 +7432,114 @@
                     "wasted_cents"
                 ],
                 "title": "ImpactWastedFood"
+            },
+            "ImportedEbon": {
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "store": {
+                        "type": "string"
+                    },
+                    "store_key": {
+                        "type": "string"
+                    },
+                    "received_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "deadline": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/ImportedItem"
+                        },
+                        "type": "array"
+                    },
+                    "count": {
+                        "type": "integer"
+                    },
+                    "seen": {
+                        "type": "boolean"
+                    },
+                    "undone": {
+                        "type": "boolean"
+                    },
+                    "can_undo": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "can_undo",
+                    "count",
+                    "deadline",
+                    "id",
+                    "items",
+                    "received_at",
+                    "seen",
+                    "store",
+                    "store_key",
+                    "undone"
+                ],
+                "title": "ImportedEbon"
+            },
+            "ImportedItem": {
+                "properties": {
+                    "event_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "food_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "location_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "units": {
+                        "type": "integer"
+                    },
+                    "expires_on": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "event_id",
+                    "expires_on",
+                    "food_id",
+                    "location_id",
+                    "name",
+                    "units",
+                    "variant"
+                ],
+                "title": "ImportedItem"
             },
             "Ingredient": {
                 "properties": {
@@ -8041,6 +8752,32 @@
                 ],
                 "title": "Move"
             },
+            "MoveReceipt": {
+                "properties": {
+                    "destination_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "lines": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "$ref": "#/components/schemas/ParkReceiptLine"
+                                },
+                                "type": "array"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "destination_id"
+                ],
+                "title": "MoveReceipt"
+            },
             "Names": {
                 "properties": {
                     "de": {
@@ -8359,6 +9096,61 @@
                 ],
                 "title": "Open"
             },
+            "ParkReceiptLine": {
+                "properties": {
+                    "text": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 80,
+                        "minLength": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "minLength": 1
+                    },
+                    "units": {
+                        "type": "integer",
+                        "maximum": 999.0,
+                        "minimum": 1.0
+                    },
+                    "unit_price_cents": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 100000,
+                        "minimum": 1
+                    },
+                    "edits": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ReviewEdits"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "name",
+                    "text",
+                    "units"
+                ],
+                "title": "ParkReceiptLine"
+            },
             "PhotoUpload": {
                 "properties": {
                     "file": {
@@ -8573,6 +9365,13 @@
                             },
                             {
                                 "type": "null"
+                            }
+                        ]
+                    },
+                    "edits": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ReviewEdits"
                             }
                         ]
                     }
@@ -8808,6 +9607,131 @@
                     "type"
                 ],
                 "title": "RenameFood"
+            },
+            "ReviewEdits": {
+                "properties": {
+                    "choice": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "food",
+                            "not_food",
+                            "needs_food",
+                            null
+                        ]
+                    },
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "checked": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "units_changed": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40
+                    },
+                    "pack_size": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maximum": 99,
+                        "minimum": 1
+                    },
+                    "location_kind": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "fridge",
+                            "freezer",
+                            "pantry",
+                            "other",
+                            null
+                        ]
+                    },
+                    "location_name": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 40,
+                        "minLength": 1
+                    },
+                    "date_kind": {
+                        "type": [
+                            "null",
+                            "string"
+                        ],
+                        "enum": [
+                            "use_by",
+                            "best_before",
+                            null
+                        ]
+                    },
+                    "expires_on": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "barcode": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "maxLength": 32
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "ReviewEdits"
             },
             "ReviewIn": {
                 "properties": {
