@@ -234,11 +234,12 @@ def build_drift_index(stock: Sequence[DriftLot]) -> DriftIndex:
     )
 
 
+def _is_vulnerable(lot: DriftLot) -> bool:
+    return lot.opened_on is not None or lot.level != "full" or (lot.counted and lot.units <= 2)
+
+
 def _rebought_on(lot: DriftLot, index: DriftIndex) -> date | None:
-    vulnerable = (
-        lot.opened_on is not None or lot.level != "full" or (lot.counted and lot.units <= 2)
-    )
-    if not vulnerable:
+    if not _is_vulnerable(lot):
         return None
     latest = (
         index.newest_added_by_variant.get(_variant_group_key(lot.food_id, lot.variant))
@@ -347,3 +348,27 @@ def smart_queue(entries: Sequence[DriftEntry], today: date) -> list[DriftEntry]:
     asked = [entry for entry in entries if needs_check(entry, today)]
     asked.sort(key=lambda entry: (-entry.assessment.drift, entry.lot.confirmed_on, entry.lot.id))
     return asked[:SMART_CHECK_LIMIT]
+
+
+# A lot added this recently is the same shop, not the one a new purchase replaces.
+REPLACED_AFTER_DAYS = 2
+# Food that keeps longer than this is stocked up on, so buying more says nothing about it.
+PERISHABLE_DAYS = 21
+
+
+def replaced_by(entry: DriftEntry, variant: str | None, today: date) -> bool:
+    """Whether buying the lot's food again, as `variant`, probably replaced the lot: an older one
+    that was opened, not full or down to its last pieces, keeps a few weeks at most, and that
+    nobody saw today. A lot the purchase merged into was seen today. `replaces` in the app's
+    `overlap.ts` is the same rule."""
+    lot = entry.lot
+    same_variety = not lot.needs_variant or _variant_group_key(
+        lot.food_id, lot.variant
+    ) == _variant_group_key(lot.food_id, variant)
+    return (
+        same_variety
+        and _is_vulnerable(lot)
+        and lot.confirmed_on < today
+        and (today - lot.added_on).days >= REPLACED_AFTER_DAYS
+        and entry.assessment.horizon <= PERISHABLE_DAYS
+    )

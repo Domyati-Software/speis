@@ -20,6 +20,7 @@ from speis.db.models import (
     pack_size,
     stock_minimum,
 )
+from speis.domain import Locale
 from speis.foods.predict import cadence_days, resolve, shelf_life_layers
 from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
 from speis.notifications.nudges import is_paused
@@ -99,10 +100,10 @@ async def _claim_due_reminders(
 
 
 async def household_lots(
-    db: AsyncSession, membership: Membership, user: User, zone: ZoneInfo
+    db: AsyncSession, household_id: UUID, locale: Locale, zone: ZoneInfo
 ) -> list[DigestLot]:
-    """The household's lots as a reminder to `user` sees them, by the food's name."""
-    food_name = Food.name_de if user.locale == "de" else Food.name_en
+    """The household's lots as a reminder in `locale` sees them, by the food's name."""
+    food_name = Food.name_de if locale == "de" else Food.name_en
     rows = await db.execute(
         select(LotRow, Food, Location, FoodHabit)
         .join(Food, Food.id == LotRow.food_id)
@@ -114,7 +115,7 @@ async def household_lots(
                 FoodHabit.household_id == LotRow.household_id,
             ),
         )
-        .where(LotRow.household_id == membership.household_id)
+        .where(LotRow.household_id == household_id)
         .order_by(food_name)
     )
     lots: list[DigestLot] = []
@@ -124,7 +125,7 @@ async def household_lots(
         counted = (food.key is None and food.category == "leftovers") or p_size is not None
         lots.append(
             DigestLot(
-                name=food.name_de if user.locale == "de" else food.name_en,
+                name=food.name_de if locale == "de" else food.name_en,
                 expires_on=lot_row.expires_on,
                 date_kind=lot_row.date_kind,
                 confirmed_on=lot_row.last_confirmed_at.astimezone(zone).date(),
@@ -162,7 +163,7 @@ async def digests(
     """What each slot's reminder says, leaving out slots with nothing to say. `lots` are the
     household's, for a caller that read them already."""
     if lots is None:
-        lots = await household_lots(db, membership, user, zone)
+        lots = await household_lots(db, membership.household_id, user.locale, zone)
     last_confirm = await db.scalar(
         select(func.max(EventRow.occurred_at)).where(
             EventRow.household_id == membership.household_id,

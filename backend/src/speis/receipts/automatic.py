@@ -28,6 +28,9 @@ from speis.db.models import (
 from speis.foods.locations import load_category_default_locations, resolve_default_location
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.households.service import lock_member_household
+from speis.notifications.digest import replaced_lot
+from speis.notifications.reminders import household_lots
+from speis.notifications.text import FoodName
 from speis.receipts.collect import ModelOnlyReceipt
 from speis.receipts.routes import recent_adds
 from speis.receipts.stores import STORE_NAMES, StoreReceipt
@@ -70,6 +73,15 @@ class ImportedEbon(msgspec.Struct):
     can_undo: bool
 
 
+class Arrival(msgspec.Struct, frozen=True):
+    """A receipt that arrived by mail: the units it added on its own, 0 while it waits for
+    review, and the food an older lot of which those purchases probably replaced."""
+
+    receipt_id: UUID
+    units: int
+    replaced: FoodName | None = None
+
+
 async def receive_ebon(
     db: AsyncSession,
     home: Household,
@@ -77,8 +89,8 @@ async def receive_ebon(
     capture_id: UUID | None,
     upload: bytes,
     user_id: UUID,
-) -> tuple[UUID, int] | None:
-    """Return the new receipt ID and units added. A duplicate has no arrival."""
+) -> Arrival | None:
+    """What a receipt new to the household brought. A duplicate has no arrival."""
     # A manual take removed its waiting row and may just have taught us all aliases.
     if home.auto_add_ebons and await db.scalar(
         select(EventRow.id).where(
@@ -108,13 +120,17 @@ async def receive_ebon(
     ):
         await db.delete(row)
         return None
-    count = await _auto_add(db, home, row, receipt, user_id)
-    return row.id, count
+    items = await _auto_add(db, home, row, receipt, user_id)
+    return Arrival(
+        row.id,
+        sum(item.units for item in items),
+        await _replaced(db, home, items) if items else None,
+    )
 
 
 async def _auto_add(
     db: AsyncSession, home: Household, row: WaitingReceipt, receipt: StoreReceipt, user_id: UUID
-) -> int:
+) -> list[ImportedItem]:
     if (
         not home.auto_add_ebons
         or isinstance(receipt, ModelOnlyReceipt)
@@ -122,7 +138,7 @@ async def _auto_add(
         or receipt.store not in STORE_NAMES
         or not row.upload_digest
     ):
-        return 0
+        return []
     # The interactive matcher also returns known for suggestions left unchanged.
     # Only explicit choices (including explicit non-food choices) authorize automation.
     choices = await db.execute(
@@ -137,7 +153,7 @@ async def _auto_add(
     )
     confirmed = {alias.text: (alias.variant, food, habit) for alias, food, habit in choices}
     if any(line.text is None or line.text not in confirmed for line in receipt.lines):
-        return 0
+        return []
     locations = list(
         await db.scalars(
             select(Location).where(Location.household_id == home.id).order_by(Location.sort_order)
@@ -155,7 +171,7 @@ async def _auto_add(
         if food is None:
             continue
         if food.needs_variant and not variant:
-            return 0
+            return []
         location_id = resolve_default_location(
             food.category,
             food.location_kind,
@@ -172,7 +188,7 @@ async def _auto_add(
             or not 1 <= units <= MAX_UNITS
             or (price is not None and not 1 <= price <= MAX_UNIT_PRICE_CENTS)
         ):
-            return 0
+            return []
         prediction = resolve(shelf_life_layers(food, habit, location))
         expiry = today + timedelta(days=prediction.days) if prediction else None
         add = Add(
@@ -192,18 +208,18 @@ async def _auto_add(
         adds.append(add)
         items.append(ImportedItem(add.id, food.id, location.id, line.name, units, expiry, variant))
     if not adds:
-        return 0
+        return []
     # Let the normal receipt review reconcile partial and full matches with recent stock.
     choices_added = {(add.food_id, add.variant) for add in adds}
     recent = await recent_adds(db, home.id, {add.food_id for add in adds})
     if any((item.food_id, item.variant) in choices_added for item in recent):
-        return 0
+        return []
     # A rejected command must leave even the successfully applied lines waiting.
     savepoint = await db.begin_nested()
     results = await run_commands(db, home.id, user_id, adds)
     if any(result.status != "applied" for result in results):
         await savepoint.rollback()
-        return 0
+        return []
     db.add(
         EbonImport(
             id=row.id,
@@ -218,7 +234,24 @@ async def _auto_add(
     )
     await db.delete(row)
     await savepoint.commit()
-    return sum(item.units for item in items)
+    return items
+
+
+async def _replaced(
+    db: AsyncSession, home: Household, items: list[ImportedItem]
+) -> FoodName | None:
+    """The food the push asks about: an older lot of it was open or nearly empty, so one of
+    these purchases probably replaced it."""
+    zone = ZoneInfo(home.timezone)
+    old = replaced_lot(
+        await household_lots(db, home.id, "de", zone),
+        [(str(item.food_id), item.variant) for item in items],
+        datetime.now(UTC).astimezone(zone).date(),
+    )
+    if old is None:
+        return None
+    food = await db.get_one(Food, UUID(old.food_id))
+    return FoodName(de=food.name_de, en=food.name_en)
 
 
 def _recent(home: UUID):

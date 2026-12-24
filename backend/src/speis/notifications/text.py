@@ -7,14 +7,23 @@ from speis.domain import Locale
 from speis.notifications.digest import Check, Digest, Expiring
 
 
+class FoodName(Struct, frozen=True):
+    """A food's name in both languages, for one message that goes to every member."""
+
+    de: str
+    en: str
+
+
 class ReceiptArrived(Struct, frozen=True, tag=True):
     """A mail brought `count` receipts to wait for review. `store` and `items` describe the
-    first: the store's display name (or None when unknown) and its item lines."""
+    first: the store's display name (or None when unknown) and its item lines. An automatic
+    receipt names in `replaced` the food an older lot of which it probably replaced."""
 
     count: int
     store: str | None
     items: int
     automatic: bool = False
+    replaced: FoodName | None = None
 
 
 class ForwardingRequested(Struct, frozen=True, tag=True):
@@ -65,6 +74,7 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_other": "Is {first} still there? {count} items to check.",
         "check.also": "Also: is {first} still there?",
         "receipt.title": "New receipt",
+        "receipt.replaced": "Still have the {name} from before?",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
         "receipt.body_other": "A {store} receipt is here, {items} items. Review it?",
         "receipt.generic_one": "A receipt is here, 1 item. Review it?",
@@ -93,6 +103,7 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
         "check.also": "Und: Ist {first} noch da?",
         "receipt.title": "Neuer Kassenbon",
+        "receipt.replaced": "Noch {name} von vorher da?",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
         "receipt.body_other": "Ein {store}-Bon ist da, {items} Artikel. Jetzt durchgehen?",
         "receipt.generic_one": "Ein Kassenbon ist da, 1 Artikel. Jetzt durchgehen?",
@@ -129,11 +140,16 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
         case Check(count=count, first=first):
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
             return texts["check.title"], body
-        case ReceiptArrived(automatic=True, store=store, items=items):
+        case ReceiptArrived(automatic=True, store=store, items=items, replaced=replaced):
             if locale == "de":
-                return "Speis", f"{store} · {items} Artikel automatisch hinzugefügt"
-            noun = "item" if items == 1 else "items"
-            return "Speis", f"{store} · {items} {noun} added automatically"
+                body = f"{store} · {items} Artikel automatisch hinzugefügt"
+            else:
+                noun = "item" if items == 1 else "items"
+                body = f"{store} · {items} {noun} added automatically"
+            if replaced is not None:
+                name = replaced.de if locale == "de" else replaced.en
+                body += ". " + texts["receipt.replaced"].format(name=name)
+            return "Speis", body
         case ReceiptArrived(count=1, store=None, items=items):
             body = texts[f"receipt.generic_{_plural(items)}"].format(items=items)
             return texts["receipt.title"], body

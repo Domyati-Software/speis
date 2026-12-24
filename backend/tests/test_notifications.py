@@ -18,6 +18,7 @@ from speis.notifications.reminders import send_due_reminders
 from speis.notifications.text import (
     TEXTS,
     CheckRequested,
+    FoodName,
     ForwardingRequested,
     Message,
     ReceiptArrived,
@@ -320,6 +321,16 @@ def test_both_languages_have_the_same_texts() -> None:
             ),
         ),
         (Expiring(1, "Hack", "tomorrow", "use_by"), "de", ("Bald essen", "Hack läuft morgen ab.")),
+        (
+            ReceiptArrived(1, "REWE", 3, automatic=True, replaced=FoodName("Milch", "Milk")),
+            "de",
+            ("Speis", "REWE · 3 Artikel automatisch hinzugefügt. Noch Milch von vorher da?"),
+        ),
+        (
+            ReceiptArrived(1, "REWE", 3, automatic=True, replaced=FoodName("Milch", "Milk")),
+            "en",
+            ("Speis", "REWE · 3 items added automatically. Still have the Milk from before?"),
+        ),
         (
             ReceiptArrived(count=1, store=None, items=1),
             "en",

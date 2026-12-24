@@ -7,7 +7,14 @@ from typing import Literal
 from msgspec import Struct
 
 from speis.domain import DateKind, Level, LocationKind
-from speis.stock.drift import DriftEntry, DriftFood, DriftLot, assess_stock, smart_queue
+from speis.stock.drift import (
+    DriftEntry,
+    DriftFood,
+    DriftLot,
+    assess_stock,
+    replaced_by,
+    smart_queue,
+)
 
 # Legacy fallback threshold retained for MCP stock search.
 UNSURE_AFTER = timedelta(days=21)
@@ -126,6 +133,36 @@ def assessed(lots: Sequence[DigestLot], today: date) -> list[tuple[DigestLot, Dr
                 min_quantity=lot.min_quantity,
             )
     return list(zip(lots, assess_stock(drift_lots, foods_by_id, today), strict=True))
+
+
+_EMPTIEST_FIRST: dict[Level, int] = {"low": 0, "half": 1, "full": 2}
+
+
+def replaced_lot(
+    lots: Sequence[DigestLot], bought: Sequence[tuple[str, str | None]], today: date
+) -> DigestLot | None:
+    """The older lot to ask about after purchases nobody unpacked by hand. `bought` holds each
+    purchase's food id and variant. The first purchase that probably replaced a lot decides, and
+    of its lots the one likeliest gone: opened before sealed, then the emptiest, then the oldest.
+    The app asks about the same lot first."""
+    pairs = assessed(lots, today)
+    for food_id, variant in bought:
+        old = [
+            lot
+            for lot, entry in pairs
+            if lot.food_id == food_id and replaced_by(entry, variant, today)
+        ]
+        if old:
+            return min(
+                old,
+                key=lambda lot: (
+                    lot.opened_on is None,
+                    _EMPTIEST_FIRST[lot.level],
+                    lot.added_on or lot.confirmed_on,
+                    lot.name,
+                ),
+            )
+    return None
 
 
 def requested_check(lots: Sequence[DigestLot], today: date) -> Check | None:

@@ -1,7 +1,9 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from msgspec import structs
 
+from speis.notifications.digest import DigestLot, replaced_lot
 from tests.conftest import FakePush, MakeUser
 from tests.stock_helpers import MILK, Home, command, join, receipt_pdf, signed_up
 from tests.test_receipt_mail import (
@@ -90,6 +92,80 @@ async def test_auto_ebon_dismissal_is_personal_and_push_is_localized(
     await deliver(anna.client, raw, address)
     assert not await anna.lots()
     assert not await waiting(anna)
+
+
+TODAY = date(2026, 12, 18)
+
+
+def stocked(
+    name: str, food: str = "milk", *, added_days_ago: int = 6, **fields: object
+) -> DigestLot:
+    """A half-full lot added a while ago, which is the kind a new purchase replaces."""
+    lot = DigestLot(
+        name=name,
+        expires_on=None,
+        date_kind="best_before",
+        confirmed_on=TODAY - timedelta(days=5),
+        food_id=food,
+        level="half",
+        added_on=TODAY - timedelta(days=added_days_ago),
+        predicted_days=10,
+    )
+    return structs.replace(lot, **fields)
+
+
+@pytest.mark.parametrize(
+    ("lots", "expected"),
+    [
+        pytest.param(
+            [stocked("half"), stocked("opened", opened_on=TODAY - timedelta(days=5))],
+            "opened",
+            id="opened-before-sealed",
+        ),
+        pytest.param([stocked("half"), stocked("low", level="low")], "low", id="emptiest"),
+        pytest.param([stocked("newer"), stocked("older", added_days_ago=9)], "older", id="oldest"),
+        pytest.param([stocked("full", level="full")], None, id="a-full-sealed-lot-is-not-asked"),
+        pytest.param([stocked("juice", "juice")], None, id="another-food-is-not-asked"),
+    ],
+)
+def test_an_automatic_purchase_asks_about_the_lot_likeliest_gone(
+    lots: list[DigestLot], expected: str | None
+) -> None:
+    old = replaced_lot(lots, [("milk", None)], TODAY)
+
+    assert (old.name if old else None) == expected
+
+
+def test_the_first_purchase_on_the_receipt_that_replaced_a_lot_decides() -> None:
+    lots = [stocked("Butter", "butter"), stocked("Milch", "milk", level="low")]
+
+    old = replaced_lot(lots, [("salt", None), ("butter", None), ("milk", None)], TODAY)
+
+    assert old is not None and old.name == "Butter"
+
+
+async def test_auto_ebon_push_asks_about_the_older_lot_it_replaced(
+    anna: Home, make_user: MakeUser, pushes: FakePush
+) -> None:
+    ben = await join(anna, await make_user("Ben", locale="en"))
+    address = await enable_auto(anna)
+    await signed_up(anna)
+    await signed_up(ben)
+    now = datetime.now(UTC)
+    await anna.send(
+        anna.add(MILK, expires_on=None, occurred_at=(now - timedelta(days=4)).isoformat()),
+        {
+            **command("set_level", lot=anna.key(expires_on=None), level="low"),
+            "occurred_at": (now - timedelta(days=3)).isoformat(),
+        },
+    )
+
+    await deliver(anna.client, receipt_mail(("milk.pdf", receipt_pdf("MILCH  1,19 B"))), address)
+
+    assert {push.body for _, push in pushes.sent} == {
+        "REWE · 1 Artikel automatisch hinzugefügt. Noch Milch von vorher da?",
+        "REWE · 1 item added automatically. Still have the Fresh milk from before?",
+    }
 
 
 async def test_auto_ebon_does_not_repeat_a_manually_taken_receipt(anna: Home) -> None:

@@ -666,9 +666,8 @@ async def _take_mail(
         arrival = await receive_ebon(db_session, home, receipt, capture_id, upload, owner_ids[0])
         if arrival is None:
             continue
-        receipt_id, count = arrival
         arrived.append(receipt)
-        if not count:
+        if not arrival.units:
             waiting.append(receipt)
         elif push:
             if recipients is None:
@@ -680,9 +679,15 @@ async def _take_mail(
             added.append(
                 Notice(
                     recipients,
-                    ReceiptArrived(1, STORE_NAMES[receipt.store], count, automatic=True),
+                    ReceiptArrived(
+                        1,
+                        STORE_NAMES[receipt.store],
+                        arrival.units,
+                        automatic=True,
+                        replaced=arrival.replaced,
+                    ),
                     f"/h/{household_id}/",
-                    f"ebon:{receipt_id}",
+                    f"ebon:{arrival.receipt_id}",
                 )
             )
     if not parsed:

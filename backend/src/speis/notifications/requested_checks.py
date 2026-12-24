@@ -75,7 +75,7 @@ async def _claim(
         return "paused"
     if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):
         return "no_phone"
-    lots = await household_lots(db, membership, user, zone)
+    lots = await household_lots(db, membership.household_id, user.locale, zone)
     check = requested_check(lots, local.date())
     if check is None:
         return "checked"
