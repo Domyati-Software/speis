@@ -1,10 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { useFoods, useRemembered } from "../../../../data/queries";
 import { ShortcutPreview } from "../../../../household/ShortcutPreview";
 import { isAppleDevice } from "../../../../pwa/install";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
+import { learnedCounts } from "../../../../ui/model";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/intelligence")({
   component: IntelligencePage,
@@ -24,6 +26,10 @@ function IntelligencePage() {
   const { householdId } = Route.useParams();
   const { t } = useTranslation();
   const showAppleShortcut = typeof navigator !== "undefined" && isAppleDevice(navigator);
+  const remembered = useRemembered(householdId);
+  const foods = useFoods(householdId).data;
+  // What this household has taught Speis so far. Until it is loaded the cards stay as they are.
+  const learned = remembered && foods ? learnedCounts(remembered, foods) : null;
   return (
     <div className="tab-page mx-auto max-w-5xl pb-8">
       <header className="flex items-start gap-2.5 sm:gap-3.5">
@@ -170,9 +176,15 @@ function IntelligencePage() {
                 >
                   <Icon name={icon} size={25} />
                 </span>
-                <div>
-                  <h3 className="mt-0 mb-1 text-[15px] font-extrabold">
+                <div className="min-w-0 flex-1">
+                  <h3 className="mt-0 mb-1 flex items-center justify-between gap-2 text-[15px] font-extrabold">
                     {t(`intelligence.memories.${key}.title`)}
+                    {learned && learned[key] > 0 && (
+                      <span className="shrink-0 rounded-full bg-chip px-2.5 py-0.5 text-[13px] text-ink-3 tabular-nums">
+                        {learned[key]}
+                        <span className="sr-only"> {t("intelligence.memories.known")}</span>
+                      </span>
+                    )}
                   </h3>
                   <p className="m-0 text-xs leading-relaxed text-ink-2">
                     {t(`intelligence.memories.${key}.body`)}

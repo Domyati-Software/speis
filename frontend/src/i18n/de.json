@@ -2118,6 +2118,7 @@
       "cta": "iPhone-Kurzbefehl einrichten"
     },
     "memories": {
+      "known": "gemerkt",
       "barcodes": {
         "title": "Barcodes",
         "body": "Ein vertrautes Produkt, beim nächsten Scan wiedererkannt."

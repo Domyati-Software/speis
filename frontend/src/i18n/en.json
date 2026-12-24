@@ -2118,6 +2118,7 @@
       "cta": "Set up iPhone shortcut"
     },
     "memories": {
+      "known": "remembered",
       "barcodes": {
         "title": "Barcodes",
         "body": "A familiar product, recognised on the next scan."
