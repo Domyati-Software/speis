@@ -10,6 +10,7 @@ from sqlalchemy import delete, exists, func, insert, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from speis.barcodes.rules import is_valid_barcode
 from speis.db.models import (
@@ -19,6 +20,7 @@ from speis.db.models import (
     FoodHabit,
     FoodTerm,
     Location,
+    stock_minimum,
 )
 from speis.domain import EventSource
 from speis.foods.catalog import (
@@ -90,7 +92,7 @@ from speis.stock.impact import (
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
 from speis.stock.packs import lot_capacities, set_pack_size, validate_bottle_removal
-from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
+from speis.stock.shopping import fulfil_shopping, remove_auto, replace_entries, restock, shopping
 from speis.stock.state import (
     Context,
     HabitBefore,
@@ -276,12 +278,16 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case SetMinQuantity():
             food = await require_food(db, ctx, command.food_id)
             habit = await locked_habit(db, ctx, food.id)
-            previous = habit.min_quantity if habit else 1
+            previous = stock_minimum(food, habit)
+            if (command.remove_auto or food.category == "leftovers") and command.min_quantity:
+                raise Rejected("invalid_entry")
             await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
             return Record(
                 food_id=food.id,
                 habit=HabitBefore(min_quantity=previous),
-                shopping=await restock(db, ctx, food, command.occurred_at),
+                shopping=await remove_auto(db, ctx, food.id)
+                if command.remove_auto
+                else await restock(db, ctx, food, command.occurred_at),
             )
         case CheckStock():
             return await _check_stock(db, ctx, command)
@@ -433,7 +439,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 if isinstance(command, UseUp | Discard)
                 else None,
             )
-        if isinstance(command, UseUp | Discard | Gone | SetLevel):
+        if isinstance(command, UseUp):
             record.shopping = await restock(db, ctx, food, command.occurred_at)
     for key, old_price in record.prices:
         if key not in after:
@@ -474,7 +480,9 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
     record = Record(food_id=food.id, lots=[(key, before[key]) for key in keys])
     if command.minimum:
         habit = await locked_habit(db, ctx, food.id)
-        previous = habit.min_quantity if habit else 1
+        previous = stock_minimum(food, habit)
+        if food.category == "leftovers" and command.minimum.quantity:
+            raise Rejected("invalid_entry")
         if previous != command.minimum.previous:
             raise Rejected("stock_changed")
         record.habit = HabitBefore(min_quantity=previous)
@@ -505,7 +513,7 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
             food,
             command.occurred_at,
             purchase,
-            check_minimum=bool(command.minimum or any(edit.removed for edit in command.edits)),
+            check_minimum=bool(command.minimum or any(edit.eaten for edit in command.edits)),
         )
     for detail in (command.expiry, command.pack):
         if detail is None:
@@ -922,3 +930,35 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         await db.flush()
         await rebuild_recent_add_days(db, ctx, event.food_id)
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)
+
+
+async def can_undo_adds(db: AsyncSession, household_id: UUID, ids: list[UUID]) -> bool:
+    """Check a batch against active writers outside it. Undo rechecks under lock."""
+    if not ids:
+        return False
+    later = aliased(EventRow)
+    keys = func.speis_undo_keys
+    overlap = keys(later.household_id, later.food_id, later.payload).bool_op("&&")(
+        keys(EventRow.household_id, EventRow.food_id, EventRow.payload)
+    )
+    blocked = exists().where(
+        later.household_id == household_id,
+        later.seq > EventRow.seq,
+        later.id.not_in(ids),
+        later.kind != "undo",
+        later.undone_by.is_(None),
+        overlap,
+    )
+    eligible = await db.scalar(
+        select(func.count())
+        .select_from(EventRow)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.id.in_(ids),
+            EventRow.kind == "add",
+            EventRow.undone_by.is_(None),
+            ~EventRow.payload.has_key("merged_snapshot"),
+            ~blocked,
+        )
+    )
+    return eligible == len(ids)

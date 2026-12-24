@@ -31,10 +31,17 @@ a capture without one, since a model can invent a row and a member can add the w
 
 Captures of one household with byte-identical complete images are one receipt: the others are
 `duplicate` of the one kept, the reviewed one, else the first received. Captures that only read
-the same rows are `possible_duplicate`, keep their other findings, and a person compares them.
+the same rows, but for a few misread letters, are `possible_duplicate`, keep their findings about
+rows, and a person compares them.
 `--distinct <capture> <other>` reads nothing: it records in the ledger beside the captures that
 two captures a person compared are different purchases, so they are no longer reported as
 possible duplicates of each other.
+
+Nobody confirmed the foods of a capture without a review or a checked receipt, so each of its rows
+is `unchecked`, with what matching suggests, unless it has a finding about its rows. A person
+compares the rows and suggestions in `triage.tsv` with the photo. `--checked <capture>` then
+records them in the ledger as right. It refuses suggestions `triage.tsv` does not show, and a row
+is `unchecked` again only when its name or its suggestion changes.
 
 A folder with images or a review but no `record.json` for a day is `incomplete`. With $R2_BUCKET
 set, a capture the receipts bucket no longer has is `expired`, after the bucket was listed.
@@ -50,7 +57,8 @@ import sys
 import time
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Hashable, Set
+from collections.abc import Callable, Set
+from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Literal, NamedTuple, get_args
 from uuid import UUID
@@ -66,6 +74,7 @@ from scripts.captures import (
     PDF_FILE,
     AwsCli,
     Bucket,
+    Entry,
     Ledger,
     Refused,
     Roots,
@@ -92,7 +101,7 @@ from scripts.extended_receipt import (
     expected_rows,
 )
 from scripts.extended_receipt import labels as checked_labels
-from scripts.receipt_benchmark import score
+from scripts.receipt_benchmark import SIMILAR, comparable, score
 from speis.barcodes.resolution import Suggested, Unknown
 from speis.cli import run_sync_foods
 from speis.foods.catalog import load_catalog
@@ -119,12 +128,13 @@ from speis.receipts.stores import (
 )
 from tests.database import local_database
 
+DETAILS = "triage.tsv"
 # Matching as a new household sees it: no saved links.
 NEW_HOUSEHOLD = UUID(int=0)
 
 type Kind = Literal[
     "duplicate",  # the images of a capture kept, byte for byte: the detail names it
-    "possible_duplicate",  # the same rows as a capture kept: a person compares the photos
+    "possible_duplicate",  # nearly the rows of a capture kept: a person compares the photos
     "incomplete",  # images or a review, but no record.json, for a day
     "expired",  # the receipts bucket no longer has it
     "unreadable",  # neither today's OCR nor any model read lines
@@ -138,6 +148,7 @@ type Kind = Literal[
     "custom_food",  # added with a food the catalog lacks
     "units",  # the member kept other units than today's read gives
     "unaligned",  # today's read has no row of the reviewed text, so matching took its name
+    "unchecked",  # no review: the detail is the food matching suggests, or `none`
 ]
 
 
@@ -182,17 +193,41 @@ class Pulled(Struct, frozen=True):
     images: str | None  # sha256 over every image record.json counts, None when one is missing
 
 
-def rows_read(capture: Pulled) -> Hashable | None:
-    """The multiset of rows (name, units, unit price) of today's read, else the reference
-    model's. None below 2 rows, so one-line receipts never count as the same. No store: two
-    models may name different stores for one receipt, and a person compares the photos anyway."""
+def same_images(one: Pulled, other: Pulled) -> bool:
+    return one.images is not None and one.images == other.images
+
+
+def rows_read(capture: Pulled) -> list[ReceiptLine]:
+    """The rows of today's read, else the reference model's."""
     model = capture.model
     receipt = capture.today.receipt or (model.receipt if model else None)
-    if receipt is None or len(receipt.lines) < 2:
-        return None
-    return frozenset(
-        Counter((row.name, row.units, row.unit_price_cents) for row in receipt.lines).items()
-    )
+    return receipt.lines if receipt else []
+
+
+def likeness(one: ReceiptLine, other: ReceiptLine) -> float:
+    """How alike the names of two rows are, 0 when their units or prices differ. OCR misreads a
+    letter or loses a price between two photos of one row."""
+    prices = {one.unit_price_cents, other.unit_price_cents} - {None}
+    if one.units != other.units or len(prices) > 1:
+        return 0
+    return SequenceMatcher(None, comparable(one.name), comparable(other.name)).ratio()
+
+
+def same_rows(one: Pulled, other: Pulled) -> bool:
+    """Whether both read the same rows, in any order, since a member can upload screenshots in
+    another one. Never below 2 rows, so one-line receipts do not count as the same. The store does
+    not matter: two models may name different stores for one receipt, and a person compares the
+    photos anyway."""
+    rows, others = rows_read(one), rows_read(other)
+    if not len(rows) == len(others) >= 2:
+        return False
+    left = list(others)
+    for row in rows:
+        best = max(left, key=lambda other: likeness(row, other))
+        if likeness(row, best) < SIMILAR:
+            return False
+        left.remove(best)
+    return True
 
 
 def store_of(capture: Pulled) -> str:
@@ -239,6 +274,9 @@ def read_finding(capture: Pulled, store: str) -> Problem | None:
     if today.receipt and today.receipt.store != store:
         return Problem(kind, f"read as {today.receipt.store}")
     if model is None:
+        # Some parsers compare the rows with the receipt's own total or item count.
+        if today.receipt and today.receipt.missing:
+            return Problem(kind, "no model read, OCR read less than the receipt's total")
         return None
     assert model.receipt
     rows = model.receipt.lines
@@ -414,15 +452,35 @@ async def review_findings(
     return found
 
 
+async def unchecked_findings(
+    db: AsyncSession,
+    today: StoreReceipt,
+    store: str,
+    foods: dict[UUID, str],
+    checked: dict[str, str],
+) -> list[Problem]:
+    """What matching suggests for each row, but for the suggestions a person `checked`."""
+    receipt = await match_receipt(db, NEW_HOUSEHOLD, ParsedReceipt(today.lines), store)
+    found = []
+    for line, item in zip(today.lines, receipt.items, strict=True):
+        first = item.match.food_ids[0] if isinstance(item.match, Suggested) else None
+        suggested = foods.get(first, str(first)) if first else "none"
+        if checked.get(line.name) != suggested:
+            found.append(Problem("unchecked", suggested, line.name))
+    return found
+
+
 class TriageRun(Struct, frozen=True):
     """What triage knows before it compares each capture: the captures each duplicates, the
-    checked receipts, the labels of receipts not yet checked, and each catalog food's key."""
+    checked receipts, the labels of receipts not yet checked, each catalog food's key, and the
+    suggestions a person checked, by row name."""
 
     dropped: dict[str, str]
     possible: dict[str, str]
     truths: dict[str, Truth]
     labels: dict[str, dict[str, str]]
     foods: dict[UUID, str]
+    checked: dict[str, dict[str, str]]
 
     def store(self, capture: Pulled) -> str:
         truth = self.truths.get(capture.name)
@@ -450,6 +508,9 @@ async def problems(db: AsyncSession, capture: Pulled, store: str, run: TriageRun
         found += await review_findings(
             db, capture.review, capture.today.receipt, matched, run.foods, labels
         )
+    elif not found and capture.today.receipt:
+        checked = run.checked.get(capture.name, {})
+        found += await unchecked_findings(db, capture.today.receipt, store, run.foods, checked)
     return found
 
 
@@ -503,22 +564,21 @@ def incomplete(folders: dict[str, Path], now: float) -> list[str]:
 
 def grouped(
     pulled: list[Pulled],
-    identity: Callable[[Pulled], Hashable | None],
+    alike: Callable[[Pulled, Pulled], bool],
     apart: Set[frozenset[str]] = frozenset(),
 ) -> dict[str, str]:
-    """Each capture of one household that shares an `identity` with one before it, mapped to the
-    first of those a person did not tell `apart` from it. The reviewed captures come first,
-    then the first received, so a group without pairs told apart maps to the one it keeps."""
-    groups: dict[tuple[UUID, Hashable], list[Pulled]] = {}
-    for capture in sorted(pulled, key=lambda c: (c.review is None, c.capture.received_at, c.name)):
-        if (value := identity(capture)) is not None:
-            groups.setdefault((capture.capture.household_id, value), []).append(capture)
+    """Each capture that is `alike` one of its household before it, mapped to the first of those a
+    person did not tell `apart` from it. The reviewed captures come first, then the first
+    received."""
+    households: dict[UUID, list[Pulled]] = {}
     found = {}
-    for group in groups.values():
-        for index, capture in enumerate(group):
-            like = (o for o in group[:index] if frozenset((capture.name, o.name)) not in apart)
-            if (of := next(like, None)) is not None:
-                found[capture.name] = of.name
+    for capture in sorted(pulled, key=lambda c: (c.review is None, c.capture.received_at, c.name)):
+        before = households.setdefault(capture.capture.household_id, [])
+        for other in before:
+            if frozenset((capture.name, other.name)) not in apart and alike(capture, other):
+                found[capture.name] = other.name
+                break
+        before.append(capture)
     return found
 
 
@@ -555,12 +615,13 @@ async def triage(
     readable = {name: path for name, path in live.items() if name in here}
     pulled = await asyncio.to_thread(read_captures, readable, ocr=ocr)
     ledger = read_ledger(folder)
-    dropped = grouped(pulled, lambda capture: capture.images)
+    dropped = grouped(pulled, same_images)
     kept = [capture for capture in pulled if capture.name not in dropped]
-    possible = grouped(kept, rows_read, {frozenset(pair) for pair in ledger.apart})
+    possible = grouped(kept, same_rows, {frozenset(pair) for pair in ledger.apart})
     truths, labels = promoted(ledger, Roots(folder, eval_set or eval_root()))
     foods = {food.id: food.key for food in load_catalog().foods}
-    run = TriageRun(dropped, possible, truths, labels, foods)
+    checked = {key: entry.checked for key, entry in ledger.captures.items()}
+    run = TriageRun(dropped, possible, truths, labels, foods, checked)
     engine = create_async_engine(database_url)
     try:
         async with AsyncSession(engine) as db:
@@ -592,15 +653,15 @@ def summary(result: Triage) -> str:
     return f"{result.checked} captures checked\n{sizes}"
 
 
+def detail_line(finding: Finding) -> str:
+    row = [finding.kind, finding.store, finding.capture, finding.row or "", finding.detail]
+    return "\t".join(map(escaped, row))
+
+
 def write_details(findings: list[Finding], path: Path) -> None:
     """One tab-separated line per finding, in the summary's order, readable only by this user:
     kind, store, capture, row, detail, each escaped."""
-    _, ordered_findings = ordered(findings)
-    rows = (
-        [finding.kind, finding.store, finding.capture, finding.row or "", finding.detail]
-        for finding in ordered_findings
-    )
-    write_private(path, "".join("\t".join(map(escaped, row)) + "\n" for row in rows))
+    write_private(path, "".join(detail_line(finding) + "\n" for finding in ordered(findings)[1]))
 
 
 def key_lines(findings: list[Finding], kind: Kind | None, store: str | None) -> list[str]:
@@ -654,6 +715,24 @@ def tell_apart(pair: list[Path], *, captures: Path, eval_set: Path) -> list[str]
     return keys
 
 
+def check_off(findings: list[Finding], capture: str, captures: Path) -> int:
+    """Record in the ledger that a person found the suggestions of `capture`'s `unchecked`
+    `findings` right. Returns how many. Refuses one that `triage.tsv` does not show, since the
+    person compared the suggestions there."""
+    unchecked = [f for f in findings if f.capture == capture and f.kind == "unchecked"]
+    if not unchecked:
+        raise Refused("the capture has no unchecked rows")
+    details = captures / DETAILS
+    shown = set(details.read_text().splitlines()) if details.exists() else set()
+    if not {detail_line(finding) for finding in unchecked} <= shown:
+        raise Refused(f"{DETAILS} does not show today's suggestions: run --details and compare")
+    ledger = read_ledger(captures)
+    checked = ledger.captures.setdefault(capture, Entry()).checked
+    checked.update({finding.row: finding.detail for finding in unchecked if finding.row})
+    write_ledger(captures, ledger)
+    return len(unchecked)
+
+
 def main() -> None:
     args = argparse.ArgumentParser(description="Print what today's code gets wrong on captures")
     args.add_argument("folder", type=Path, nargs="?", default=captures_root())
@@ -674,14 +753,22 @@ def main() -> None:
         help="record that two possible duplicates are different purchases, and read nothing",
     )
     args.add_argument(
+        "--checked",
+        type=Path,
+        metavar="CAPTURE",
+        help="record that today's suggestions for this capture's unchecked rows are right",
+    )
+    args.add_argument(
         "--check",
         type=Path,
         metavar="GROUP",
         help="fail unless no capture GROUP names has a finding",
     )
     options = args.parse_args()
+    if options.checked and (options.keys or options.check or options.details):
+        args.error("--checked takes no other option than --ocr")
     if options.distinct:
-        if options.keys or options.check or options.details or options.ocr:
+        if options.keys or options.check or options.details or options.ocr or options.checked:
             args.error("--distinct reads nothing: give it alone")
         try:
             pair = tell_apart(options.distinct, captures=options.folder, eval_set=eval_root())
@@ -689,6 +776,12 @@ def main() -> None:
             sys.exit(f"Not told apart: {refused}")
         print(f"{pair[0]} and {pair[1]}: different purchases")
         return
+    key = None
+    if options.checked:
+        try:
+            key = capture_key(options.checked, roots(options.folder, eval_root()).captures)
+        except Refused as refused:
+            sys.exit(f"Not checked: {refused}")
     listed = bucket_listing(AwsCli())
     with local_database() as url:
         config = Config(Path(__file__).parents[1] / "alembic.ini")
@@ -697,6 +790,13 @@ def main() -> None:
         command.upgrade(config, "head")
         asyncio.run(run_sync_foods(url))
         result = asyncio.run(triage(options.folder, url, ocr=options.ocr, listed=listed))
+    if key:
+        try:
+            count = check_off(result.findings, key, options.folder)
+        except Refused as refused:
+            sys.exit(f"Not checked: {refused}")
+        print(f"{key}: {count} suggestions checked")
+        return
     if options.keys:
         for line in key_lines(result.findings, options.kind, options.store):
             print(line)
@@ -711,7 +811,7 @@ def main() -> None:
         return
     print(summary(result), end="")
     if options.details:
-        details = options.folder / "triage.tsv"
+        details = options.folder / DETAILS
         write_details(result.findings, details)
         print(f"Findings in {details}")
 

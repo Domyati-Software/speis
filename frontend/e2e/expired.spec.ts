@@ -38,7 +38,7 @@ test("food past its date asks what happened, one item at a time", async ({ page 
   await expect(undo).toBeVisible();
   await expect
     .poll(async () => {
-      const toast = await undo.locator("..").boundingBox();
+      const toast = await page.getByRole("status").filter({ has: undo }).boundingBox();
       const dialog = await sheet.boundingBox();
       return !!toast && !!dialog && toast.y + toast.height <= dialog.y;
     })
@@ -167,6 +167,9 @@ test("ask me later keeps the prompt away for the rest of the day", async ({ page
   await page.reload();
   await expect(page.getByText("Joghurt", { exact: true })).toBeVisible();
   await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "Aufessen · Joghurt" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Prüfen · Joghurt" }).click();
+  await expect(sheet).toBeVisible();
 });
 
 test("the next purchase remembers the last date kind chosen for that food", async ({ page }) => {

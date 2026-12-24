@@ -37,7 +37,17 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
 
   const eaten = page.getByRole("button", { name: "Gegessen" });
   await eaten.click();
-  await expect(page.getByText("Sahne gegessen, steht jetzt auf der Einkaufsliste")).toBeVisible();
+  await expect(page.getByText("Sahne zur Einkaufsliste hinzugefügt")).toBeVisible();
+  await expect(page.getByText("3 im Haus")).toBeVisible();
+  const status = page.getByRole("status").filter({ hasText: "Sahne zur Einkaufsliste" });
+  const stop = status.getByRole("button", { name: "Nicht nachkaufen" });
+  await stop.focus();
+  await page.waitForTimeout(5100);
+  await stop.click();
+  await expect(page.getByText("Automatisches Nachkaufen für Sahne deaktiviert")).toBeVisible();
+  await expect(keep.getByText("0", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(keep.getByText("4", { exact: true })).toBeVisible();
   await expect(page.getByText("3 im Haus")).toBeVisible();
   await eaten.click();
   await expect(page.getByText("Sahne gegessen", { exact: true })).toBeVisible();
@@ -55,4 +65,6 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
     .toMatchObject({
       shopping: [{ food_id: cream, quantity: 2, auto: true }],
     });
+  await expect(page.getByRole("button", { name: "Nicht nachkaufen" })).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/shopping-restock.png` });
 });

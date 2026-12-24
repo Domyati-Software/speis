@@ -102,6 +102,7 @@ export type Household = {
   impactLastMonth?: MonthImpact;
   /** A member's mail has reached the receipt address, so receipts by email are set up. */
   getsReceiptMail: boolean;
+  autoAddEbons: boolean;
 };
 
 /** A generic food the user can add: from the frequent grid, search, a scan, or the shopping list. */
@@ -184,8 +185,28 @@ export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null 
   return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
 }
 
-export function isLiquid(item: { category: Category }): boolean {
+// Milk drinks share their catalog categories with foods such as yogurt and cooking cream.
+const MILK_DRINKS = new Set([
+  "milk",
+  "uht_milk",
+  "buttermilk",
+  "kefir",
+  "milk_drink",
+  "protein_drink",
+  "plant_drink",
+  "oat_milk",
+  "soy_milk",
+  "almond_milk",
+  "coconut_drink",
+  "rice_milk",
+]);
+
+export function usesBottleUnits(item: { category: Category }): boolean {
   return item.category === "drinks" || item.category === "alcohol";
+}
+
+export function isDrink(item: Pick<StockItem, "category" | "foodKey">): boolean {
+  return usesBottleUnits(item) || (item.foodKey != null && MILK_DRINKS.has(item.foodKey));
 }
 
 export function variantPackSize(
@@ -346,8 +367,12 @@ export type ScanResult =
   | MatchedScan
   | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
+export type ReviewEdits = components["schemas"]["ReviewEdits"];
+
 /** `text` is the key a line is linked by, `name` what the receipt printed. */
 export type ReceiptItem = {
+  edits?: ReviewEdits;
+  editedFood?: FoodChoice;
   /** The alias key, null for a line that is never linked, such as a category of counter goods. */
   text: string | null;
   name: string;
@@ -372,6 +397,7 @@ export type Missing =
 /** `store` is the parser that read it: rewe, aldi, ... `captureId` is the photo's capture when
  * receipt collection kept it, which takes the review once the receipt is added. */
 export type Receipt = {
+  recentAdds?: components["schemas"]["RecentAdd"][];
   items: ReceiptItem[];
   missing: Missing | null;
   store: string;
@@ -631,8 +657,6 @@ export function expiryBadge(
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
 
-export const URGENCY_GROUPS: readonly UrgencyGroup[] = ["today", "next3", "week", "later"];
-
 export function urgencyGroup(expiresOn: IsoDate | null, today: IsoDate): UrgencyGroup {
   if (expiresOn === null) return "later";
   const days = daysBetween(today, expiresOn);
@@ -878,10 +902,14 @@ export function splitQuantity(text: string): { quantity: number; name: string } 
 /** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
 export const GONE_AFTER_DAYS = 7;
 
+export function isExpired(item: DatedItem, today: IsoDate): boolean {
+  return item.expiresOn !== null && item.expiresOn < today;
+}
+
 /** Lots past their date, oldest first. */
 export function expiredItems(items: readonly StockItem[], today: IsoDate): StockItem[] {
   return items
-    .filter((item) => item.expiresOn !== null && item.expiresOn < today)
+    .filter((item) => isExpired(item, today))
     .sort((a, b) => (a.expiresOn ?? "").localeCompare(b.expiresOn ?? ""));
 }
 

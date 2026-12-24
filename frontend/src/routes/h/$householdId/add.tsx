@@ -7,6 +7,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import {
+  type RefObject,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -19,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { LeaveSheet, UnpackHeader } from "../../../add/AddPage";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
+import { FailedReceiptMail } from "../../../add/FailedReceiptMail";
 import {
   FoodGrid,
   FoodGridSkeleton,
@@ -32,7 +34,9 @@ import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
 import { ReceiptReviewScreen } from "../../../add/ReceiptReviewScreen";
 import { ReceiptScanner } from "../../../add/ReceiptScanner";
+import type { ReceiptReview } from "../../../add/receipt";
 import { classifyReceiptFiles } from "../../../add/receiptFiles";
+import { SharedReceiptIntake } from "../../../add/SharedReceiptIntake";
 import { SessionList, ShoppingChoices, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
@@ -47,6 +51,7 @@ import {
 import { useCamera } from "../../../add/useCamera";
 import { useFileDrop } from "../../../add/useFileDrop";
 import { useReceiptImport } from "../../../add/useReceiptImport";
+import { type PreviousReview, useReceiptMoves } from "../../../add/useReceiptMoves";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
@@ -54,13 +59,14 @@ import {
   useCommands,
   useFoods,
   useHousehold,
+  useMailFailures,
   useResolveBarcode,
   useShopping,
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
 import type { Command } from "../../../data/speis";
-import { takeSharedReceiptFiles } from "../../../pwa/sharedReceipt";
+import { type ShareSearch, shareSearch } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
 import {
   type Category,
@@ -86,7 +92,7 @@ declare module "@tanstack/react-router" {
 }
 
 /** `receipt` opens a receipt that arrived by email; `basket` pre-loads checked shopping items; `shared` consumes files handed off by the PWA share target. */
-type AddSearch = { receipt?: string; basket?: boolean; shared?: boolean };
+type AddSearch = ShareSearch & { receipt?: string; basket?: boolean };
 
 const isFlag = (value: unknown) => value === true || value === "true" || value === "1";
 
@@ -95,12 +101,14 @@ export const Route = createFileRoute("/h/$householdId/add")({
   validateSearch: (search: Record<string, unknown>): AddSearch => ({
     ...(typeof search.receipt === "string" ? { receipt: search.receipt } : {}),
     ...(isFlag(search.basket) ? { basket: true } : {}),
-    ...(isFlag(search.shared) ? { shared: true } : {}),
+    ...shareSearch(search),
   }),
 });
 
 /** Only mount the add tools once the entry is safe for reload and overlay history. */
 function AddRoute() {
+  const { householdId } = Route.useParams();
+  const previousReview = useRef<PreviousReview | null>(null);
   const shortcut = useLocation({ select: (location) => location.state.addMode });
   const [mode, setMode] = useState<AddMode | "default" | null>(shortcut ? null : "default");
 
@@ -117,7 +125,9 @@ function AddRoute() {
     }
   }, [mode, shortcut]);
 
-  return mode === null ? null : <Unpack mode={mode} />;
+  return mode === null ? null : (
+    <Unpack key={householdId} mode={mode} previousReview={previousReview} />
+  );
 }
 
 type Search = {
@@ -138,7 +148,7 @@ type Overlay =
       shoppingItem?: ShoppingItem;
     }
   /** `key` starts the review afresh for each receipt opened. */
-  | { kind: "review"; read: Receipt; key: string }
+  | { kind: "review"; read: Receipt; key: string; original?: ReceiptReview }
   | { kind: "scan"; initialFile?: File }
   | ({ kind: "search" } & Search)
   | { kind: "session" }
@@ -148,10 +158,16 @@ type Overlay =
   /** Creating a new food from "Nicht das?" on a remembered scan. */
   | { kind: "fixNew"; id: string; name: string };
 
-function Unpack({ mode }: { mode: AddMode | "default" }) {
+function Unpack({
+  mode,
+  previousReview,
+}: {
+  mode: AddMode | "default";
+  previousReview: RefObject<PreviousReview | null>;
+}) {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const { receipt: receiptToOpen, basket, shared } = Route.useSearch();
+  const { receipt: receiptToOpen, basket, shared, shareId = "" } = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
   const canGoBack = useCanGoBack();
@@ -166,6 +182,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const trip = useTrips(householdId);
   const { send, undo: undoCommand } = useCommands(householdId);
   const resolve = useResolveBarcode(householdId);
+  const mail = useMailFailures(householdId);
   const waiting = useWaitingReceipts(householdId).data ?? [];
 
   const [state, setState] = useState(initialUnpack);
@@ -198,6 +215,7 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const scanningReceipt = overlay?.kind === "scan";
   const covered = reviewing || scanningReceipt;
   const hasStaged = () => stateRef.current.session.some((entry) => entry.staged && !entry.undone);
+  const moves = useReceiptMoves(householdId, previousReview, () => setOverlay(null), hasStaged());
   const blocker = useBlocker({
     // A receipt review asks its own question about leaving.
     disabled: reviewing || !hasStaged(),
@@ -205,7 +223,10 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     shouldBlockFn: ({ current, next }) => current.pathname !== next.pathname,
   });
   const modalOpen =
-    blocker.status === "blocked" || overlay !== null || state.sheet.kind === "unknown";
+    !!moves.sheet ||
+    blocker.status === "blocked" ||
+    overlay !== null ||
+    state.sheet.kind === "unknown";
   const newProduct =
     state.sheet.kind === "unknown"
       ? {
@@ -401,21 +422,23 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     importReceipt,
     parkPhoto,
   } = useReceiptImport(householdId, (read) => {
-    if (context) setOverlay({ kind: "review", read, key: newId() });
+    if (context)
+      setOverlay({ kind: "review", read, key: newId(), original: moves.onRead(read.waitingId) });
   });
 
-  const handleReceiptFiles = (files: File[]) => {
+  const handleReceiptFiles = async (files: File[], recovery = false) => {
     const picked = classifyReceiptFiles(files);
     if (!picked) return;
-    if (picked.kind === "pdf") {
-      void importReceipt({ kind: "pdf", file: picked.file });
-    } else if (picked.kind === "photo") {
-      setOverlay({ kind: "scan", initialFile: picked.file });
-    } else if (picked.kind === "photos") {
-      void importReceipt({ kind: "gallery", files: picked.files });
-    } else {
+    if (picked.kind === "invalid") {
       toast({ tone: "error", message: t("add.receipt.errors.unsupported_file") });
+      return;
     }
+    if (picked.kind === "pdf") return importReceipt(picked);
+    if (picked.kind === "photo" && !recovery) {
+      setOverlay({ kind: "scan", initialFile: picked.file });
+      return;
+    }
+    return importReceipt({ kind: "gallery", files });
   };
 
   const draggingFile = useFileDrop(!modalOpen && !importing, handleReceiptFiles);
@@ -430,25 +453,20 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
   const openFromMail = useEffectEvent(openWaiting);
   const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (!receiptToOpen || !context || opened.current === receiptToOpen) return;
+    if (shared || !receiptToOpen || !context || opened.current === receiptToOpen) return;
     opened.current = receiptToOpen;
     void openFromMail(receiptToOpen);
     void navigate({ search: {}, replace: true });
-  }, [receiptToOpen, context, navigate]);
+  }, [shared, receiptToOpen, context, navigate]);
 
-  const openShared = useEffectEvent(handleReceiptFiles);
-  const consumedShared = useRef(false);
-  useEffect(() => {
-    if (!shared || !context || consumedShared.current) return;
-    consumedShared.current = true;
-    void navigate({ search: {}, replace: true });
-    void takeSharedReceiptFiles().then((files) => {
-      if (files.length > 0) openShared(files);
-    });
-  }, [shared, context, navigate]);
+  const discardReview = () => {
+    moves.clearUndo();
+    setOverlay(null);
+  };
 
   const addReceipt = (entries: SessionEntry[], commands: Command[]) => {
     send(...commands);
+    moves.clearUndo();
     step({ type: "added", entries });
     setOverlay(null);
     if (!hasStaged()) saveAndLeave();
@@ -541,22 +559,38 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
     (draft?.shoppingItem !== null && draft?.food.id === food.id) ||
     (shopping ?? []).some((item) => item.foodId === food.id && !item.checked);
 
+  if (shared && !reviewing && context) {
+    return (
+      <SharedReceiptIntake
+        key={shareId + householdId}
+        id={shareId}
+        householdId={householdId}
+        show={(read) => setOverlay({ kind: "review", read, key: newId() })}
+      />
+    );
+  }
+
   if (reviewing && context) {
     return (
-      <ReceiptReviewScreen
-        key={overlay.key}
-        read={overlay.read}
-        context={context}
-        householdId={householdId}
-        resolveBarcode={(code) => {
-          // Don't scan the same package again when the receipt closes.
-          setScanning(false);
-          return resolve(code);
-        }}
-        hasStaged={hasStaged}
-        onAdd={addReceipt}
-        onClose={() => setOverlay(null)}
-      />
+      <>
+        <ReceiptReviewScreen
+          moves={moves}
+          original={overlay.original}
+          key={overlay.key}
+          read={overlay.read}
+          context={context}
+          householdId={householdId}
+          resolveBarcode={(code) => {
+            // Don't scan the same package again when the receipt closes.
+            setScanning(false);
+            return resolve(code);
+          }}
+          hasStaged={hasStaged}
+          onAdd={addReceipt}
+          onClose={discardReview}
+        />
+        {moves.sheet}
+      </>
     );
   }
 
@@ -568,14 +602,22 @@ function Unpack({ mode }: { mode: AddMode | "default" }) {
           : "bg-panel text-brand-ink lg:border lg:border-line lg:bg-canvas lg:text-ink"
       }`}
     >
+      {moves.sheet}
       {blocker.status === "blocked" && (
         <LeaveSheet onKeep={blocker.reset} onDiscard={blocker.proceed} />
       )}
       <SyncStatus inline />
-      {waiting.length > 0 && !draft && (
+      {(waiting.length > 0 || mail.failures.length > 0) && !draft && (
         <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
+          <FailedReceiptMail
+            mail={mail}
+            onImport={(files) => handleReceiptFiles(files, true)}
+            focusPicker={focusReceiptInput}
+            busy={importing}
+          />
           <WaitingReceipts
             householdId={householdId}
+            onMove={moves.home ? (id) => moves.open({ id }) : undefined}
             onReview={(receipt) => void openWaiting(receipt.id)}
           />
         </div>

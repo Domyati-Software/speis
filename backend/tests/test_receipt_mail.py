@@ -1,4 +1,5 @@
 import re
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
@@ -128,6 +129,28 @@ async def test_a_forwarded_ebon_waits_for_review(anna: Home, client: AsyncTestCl
     assert response.status_code == 204
     [receipt] = await waiting(anna)
     assert (receipt["store"], receipt["lines"]) == ("rewe", 18)
+
+
+async def test_moving_a_forwarded_ebon_does_not_redirect_future_mail(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    address = await receipt_address(anna)
+    await deliver(client, receipt_mail(("eBon.pdf", EDEKA_SHORT)), address)
+    [receipt] = await waiting(anna)
+    destination = (await anna.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    moved = await anna.client.post(
+        f"/api/households/{anna.id}/receipts/waiting/{receipt['id']}/move",
+        json={"destination_id": destination},
+    )
+    assert moved.json() == receipt
+    assert await waiting(anna) == []
+    opened = await anna.client.get(
+        f"/api/households/{destination}/receipts/waiting/{receipt['id']}"
+    )
+    assert opened.json()["missing"] == {"type": "amount_missing", "cents": 399}
+    await deliver(client, receipt_mail(("next.pdf", REWE_EBON)), address)
+    [next_receipt] = await waiting(anna)
+    assert next_receipt["store"] == "rewe"
 
 
 async def test_a_mail_the_database_could_not_keep_is_refused_so_the_sender_retries(
@@ -375,6 +398,47 @@ async def test_reviewing_a_waiting_receipt_reads_like_an_upload_now(
     )
     assert uploaded.json() == opened.json()
     assert len(await waiting(anna)) == 1
+
+
+async def test_only_verified_member_failures_are_visible(
+    anna: Home, client: AsyncTestClient
+) -> None:
+    address = await receipt_address(anna)
+    url = f"/api/households/{anna.id}/receipts/failures"
+    for raw in [
+        receipt_mail(authentication=[]),
+        receipt_mail(sender="eve@example.com"),
+        receipt_mail(),
+        receipt_mail(("bad.pdf", b"broken")),
+    ]:
+        assert (await deliver(client, raw, address)).status_code == 204
+    failures = (await anna.client.get(url)).json()
+    assert [row["reason"] for row in failures] == ["unreadable", "no_pdf"]
+    assert set(failures[0]) == {"id", "received_at", "reason"}
+    assert (await anna.client.delete(f"{url}/{failures[0]['id']}")).status_code == 204
+    assert (await anna.client.get(url)).json() == failures[1:]
+
+
+async def test_recent_adds_across_members(
+    anna: Home, client: AsyncTestClient, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    now = datetime.now(UTC)
+    await anna.send(
+        command("link_receipt_text", text="MILCH", food_id=MILK),
+        anna.add(occurred_at=(now - timedelta(hours=25)).isoformat()),
+    )
+    recent = ben.add(units=2, occurred_at=now.isoformat())
+    await ben.send(recent)
+    await deliver(client, receipt_mail(("bon.pdf", TWO_ITEMS)), await receipt_address(anna))
+    [row] = await waiting(anna)
+    url = f"/api/households/{anna.id}/receipts/waiting/{row['id']}"
+    direct = (await anna.read_receipt(TWO_ITEMS)).json()
+    assert {**direct, "waiting_id": row["id"]} == (await anna.client.get(url)).json()
+    [add] = direct["recent_adds"]
+    assert (add["food_id"], add["units"], add["added_by"]) == (MILK, 2, "Ben")
+    await ben.send(command("undo", event_id=recent["id"]))
+    assert not (await anna.client.get(url)).json().get("recent_adds")
 
 
 async def test_a_waiting_receipt_keeps_what_it_misses(anna: Home, client: AsyncTestClient) -> None:
@@ -991,12 +1055,26 @@ async def test_emailed_unknown_store_pdf_waits_as_other_with_generic_push(
     ]
 
 
+async def test_failed_email_never_queues_a_capture(anna: Home, settings: Settings) -> None:
+    bucket = FakeBucket()
+    collector = Collector(bucket)
+    address = await receipt_address(anna)
+    async with AsyncTestClient(
+        app=create_app(settings, collector=collector), base_url=PUBLIC_URL
+    ) as worker:
+        result = await deliver(worker, receipt_mail(("blank.pdf", text_pdf())), address)
+        assert result.status_code == 204
+    assert bucket.objects == {}
+    assert not await waiting(anna)
+
+
 async def test_emailed_pdf_uses_collector_stores_capture_and_returns_capture_id(
     anna: Home, settings: Settings
 ) -> None:
     """With collection on, emailed PDFs fall back to models, store `receipt.pdf` + `record.json`
     with `kind='email'`, save `capture_id` on `WaitingReceipt`, and skip non-PDF attachments."""
-    address = await receipt_address(anna)
+    address = await enable_auto(anna)
+    await anna.send(command("link_receipt_text", text="BANANEN", food_id=MILK))
     bucket = FakeBucket()
     scanned = text_pdf()
     seen: list[bytes] = []
@@ -1068,3 +1146,13 @@ async def test_emailed_pdf_with_redact_receipts_uses_local_parser_without_models
     opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{item['id']}")
     assert opened.status_code == 200
     assert opened.json()["capture_id"] is None
+
+
+async def enable_auto(anna: Home) -> str:
+    path = f"/api/households/{anna.id}"
+    assert (await anna.client.get(path)).json()["auto_add_ebons"] is False
+    response = await anna.client.patch(path + "/auto-add-ebons", json={"auto_add_ebons": True})
+    assert response.status_code == 200, response.text
+    assert (await anna.client.get(path)).json()["auto_add_ebons"] is True
+    await anna.send(command("link_receipt_text", text="MILCH", food_id=MILK))
+    return await receipt_address(anna)

@@ -129,6 +129,7 @@ export function toHousehold(
     },
     needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,
+    autoAddEbons: detail.auto_add_ebons,
   };
 }
 
@@ -255,7 +256,7 @@ export function toPendingFood(
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
-    minQuantity: 1,
+    minQuantity: command.category === "leftovers" ? 0 : 1,
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
@@ -271,7 +272,8 @@ export function toPendingFood(
 export type FoodFacts = Pick<
   FoodChoice,
   "minQuantity" | "packSize" | "defaultPackSize" | "variantPackSizes" | "predictions"
->;
+> &
+  Partial<Pick<FoodChoice, "category">>;
 
 /** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
 function withLayers(
@@ -699,19 +701,26 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, store, capture_id, waiting_id }: ApiReceipt,
+  { items, missing, store, capture_id, waiting_id, recent_adds }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match, unit_price_cents }): ReceiptItem => {
+    items: items.map(({ text, name, units, match, unit_price_cents, edits }): ReceiptItem => {
       const offered = {
         kind: match.type,
         foodId: offeredFoodId(match),
         variant: match.type === "known" ? match.variant || null : null,
         units,
       };
-      const row = { text, name, units, offered, unitPriceCents: unit_price_cents ?? null };
+      const row = {
+        text,
+        name,
+        units,
+        offered,
+        unitPriceCents: unit_price_cents ?? null,
+        ...(edits && { edits, editedFood: edits.food_id ? foods.get(edits.food_id) : undefined }),
+      };
       const linked = links.findLast((link) => link.text === text);
       if (linked) {
         if (linked.food_id === null) return { ...row, match: { kind: "not_food" } };
@@ -729,6 +738,7 @@ export function toReceipt(
     }),
     missing,
     store,
+    ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,
     waitingId: waiting_id ?? null,
   };

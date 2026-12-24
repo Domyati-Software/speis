@@ -16,11 +16,12 @@ import msgspec
 import pytest
 
 from scripts import triage_captures
-from scripts.captures import Entry, Ledger, Promotion, sha256, write_ledger
+from scripts.captures import Entry, Ledger, Promotion, Refused, read_ledger, sha256, write_ledger
 from scripts.triage_captures import (
     Finding,
     Kind,
     Triage,
+    check_off,
     key_lines,
     of_group,
     summary,
@@ -462,9 +463,10 @@ async def test_captures_told_apart_are_no_possible_duplicates_of_each_other(
     tell_apart([captures / second, captures / first], captures=captures, eval_set=eval_set)
 
     detail = f"reads the rows of {first}"
-    assert await findings(captures, eval_set=eval_set) == Counter(
-        [Finding(third, "rewe", "possible_duplicate", None, detail, first)]
-    )
+    found = await findings(captures, eval_set=eval_set)
+    assert [finding for finding in found if finding.kind == "possible_duplicate"] == [
+        Finding(third, "rewe", "possible_duplicate", None, detail, first)
+    ]
 
 
 def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
@@ -484,11 +486,11 @@ def test_the_check_of_a_group_takes_the_first_key_of_each_line() -> None:
 
 async def test_households_never_share_a_receipt(tmp_path: Path, settings: Settings) -> None:
     read = [model(EBON, "rewe")]
-    first = capture(tmp_path, text("rewe-ebon"), read, pages=[b"photo"])
-    other = capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), pages=[b"photo"])
+    capture(tmp_path, text("rewe-ebon"), read, pages=[b"photo"])
+    capture(tmp_path, text("rewe-ebon"), read, household=uuid4(), pages=[b"photo"])
 
     result = await triage(tmp_path, settings.database_url)
-    assert result == Triage([], checked=2, here=frozenset({first, other}))
+    assert {finding.kind for finding in result.findings} == {"unchecked"}
 
 
 async def test_one_line_receipts_read_alike_are_not_duplicates(
@@ -515,6 +517,111 @@ async def test_a_different_unit_count_is_another_receipt(
     assert [finding.kind for finding in result.findings] == ["rows_missed", "rows_missed"]
 
 
+SHOPPED = [
+    ReceiptLine("ZQX KEKSSTANGERL", "ZQX KEKSSTANGERL", 2, 129),
+    ReceiptLine("ZQX REIS OEL", "ZQX REIS OEL", 1, 249),
+]
+
+
+@pytest.mark.parametrize(
+    ("change", "kinds"),
+    [
+        ({"name": "ZQX KEKSSTANGERI"}, 1),
+        ({"unit_price_cents": None}, 1),
+        ({"unit_price_cents": 139}, 0),
+        ({"units": 3}, 0),
+        ({"name": "ZQX APFELSAFT"}, 0),
+    ],
+    ids=["misread letter", "lost price", "other price", "other units", "other product"],
+)
+async def test_two_photos_of_one_receipt_may_differ_by_a_misread(
+    change: dict[str, Any], kinds: int, tmp_path: Path, settings: Settings
+) -> None:
+    again = [msgspec.structs.replace(SHOPPED[0], **change), SHOPPED[1]]
+    for read, page in ((SHOPPED, b"one"), (again, b"two")):
+        capture(tmp_path, "", [model(read, "rewe")], GEMINI, pages=[page])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert [f.kind for f in result.findings].count("possible_duplicate") == kinds
+
+
+async def test_screenshots_in_another_order_are_a_possible_duplicate(
+    tmp_path: Path, settings: Settings
+) -> None:
+    for read, page in ((SHOPPED, b"one"), (SHOPPED[::-1], b"two")):
+        capture(tmp_path, "", [model(read, "rewe")], GEMINI, pages=[page])
+
+    result = await triage(tmp_path, settings.database_url)
+
+    assert [f.kind for f in result.findings].count("possible_duplicate") == 1
+
+
+async def test_ocr_alone_that_lost_rows_is_rows_missed(tmp_path: Path, findings: Findings) -> None:
+    """Without a model read, only the receipt's own total shows that a row is gone."""
+    lines = text("dm-ebon").splitlines()
+    cut = "\n".join(line for line in lines if "AXE Deo Spr" not in line)
+    name = capture(tmp_path, cut, [], kind="pdf")
+
+    detail = "no model read, OCR read less than the receipt's total"
+    assert await findings(tmp_path) == Counter([Finding(name, "dm", "rows_missed", None, detail)])
+
+
+async def test_a_suggestion_nobody_reviewed_is_unchecked_until_a_person_checks_it(
+    tmp_path: Path, settings: Settings
+) -> None:
+    """A checked row comes back only when matching suggests another food for it."""
+    bought = rows("dm-ebon")
+    name = capture(tmp_path, text("dm-ebon"), [model(bought, "dm")], kind="pdf")
+
+    before = (await triage(tmp_path, settings.database_url)).findings
+    assert {finding.kind for finding in before} == {"unchecked"}
+    suggested = {str(finding.row): finding.detail for finding in before}
+    assert suggested.keys() == {row.name for row in bought}
+    assert suggested["POWERBAR 40% PROT.RGL CHOCO40G"] == "protein_bar"
+    assert suggested["AXE DEO SPR. FF MARSHM"] == "none"
+
+    with pytest.raises(Refused, match="does not show"):
+        check_off(before, name, tmp_path)
+    write_details(before, tmp_path / "triage.tsv")
+    assert check_off(before, name, tmp_path) == len(suggested)
+    assert (await triage(tmp_path, settings.database_url)).findings == []
+
+    entry = Entry(checked={**suggested, "POWERBAR 40% PROT.RGL CHOCO40G": "muesli"})
+    write_ledger(tmp_path, Ledger(captures={name: entry}))
+    assert (await triage(tmp_path, settings.database_url)).findings == [
+        Finding(name, "dm", "unchecked", "POWERBAR 40% PROT.RGL CHOCO40G", "protein_bar")
+    ]
+
+
+def test_checking_a_capture_off_leaves_every_other_finding(tmp_path: Path) -> None:
+    name, other = (f"{HOUSEHOLD}/{uuid4()}" for _ in range(2))
+    findings = [
+        Finding(name, "rewe", "unchecked", "ZQX REIS", "rice"),
+        Finding(name, "rewe", "units", "ZQX KEKS", "reads 1, kept 2"),
+        Finding(other, "rewe", "unchecked", "ZQX EIS", "ice_cream"),
+    ]
+    write_details(findings, tmp_path / "triage.tsv")
+
+    assert check_off(findings, name, tmp_path) == 1
+    assert read_ledger(tmp_path) == Ledger(captures={name: Entry(checked={"ZQX REIS": "rice"})})
+
+
+async def test_the_photo_kept_lists_the_suggestions_of_both(
+    tmp_path: Path, settings: Settings
+) -> None:
+    read = [model(EBON, "rewe")]
+    first, second = (
+        capture(tmp_path, text("rewe-ebon"), read, received_at=at, pages=[page])
+        for at, page in ((EARLIER, b"one"), (LATER, b"two"))
+    )
+
+    result = await triage(tmp_path, settings.database_url)
+
+    kinds = {(finding.capture, finding.kind) for finding in result.findings}
+    assert kinds == {(first, "unchecked"), (second, "possible_duplicate")}
+
+
 @pytest.mark.ocr
 async def test_ocr_reads_the_images_again(tmp_path: Path, settings: Settings) -> None:
     """Stored OCR text that read nothing no longer counts once OCR reads the image."""
@@ -526,7 +633,7 @@ async def test_ocr_reads_the_images_again(tmp_path: Path, settings: Settings) ->
     again = await triage(tmp_path, settings.database_url, ocr=True)
 
     assert [finding.kind for finding in stored.findings] == ["rows_missed"]
-    assert again.findings == []
+    assert {finding.kind for finding in again.findings} == {"unchecked"}
 
 
 async def test_a_chosen_capture_without_its_record_is_not_checked(
@@ -623,10 +730,10 @@ async def test_pdf_captures_hash_receipt_pdf_and_use_pdf_read(
 
     result = await findings(tmp_path, ocr=True)
 
-    assert result == Counter(
-        [Finding(duplicate, "rewe", "duplicate", None, f"of {second}", second)]
-    )
-    assert first != second
+    assert [finding for finding in result if finding.kind != "unchecked"] == [
+        Finding(duplicate, "rewe", "duplicate", None, f"of {second}", second)
+    ]
+    assert {f.capture for f in result if f.kind == "unchecked"} == {first, second}
 
 
 async def test_pdf_capture_with_missed_wolt_rows_is_rows_missed_not_photo_parser_missing(

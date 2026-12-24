@@ -49,7 +49,12 @@ type FoodPlaced = Placed & { line: FoodLine };
  * How the review ends: its button, and the button that goes ahead while a line still needs a food.
  * Without one, the review adds the checked lines to the stock.
  */
-export type ReceiptFinish = { label: string; anyway: string; icon: IconName };
+export type ReceiptFinish = {
+  correction?: { disabled: boolean; locked: boolean; message: string };
+  label: string;
+  anyway: string;
+  icon: IconName;
+};
 
 export type GuidePickerProps = {
   onPick: (choice: Omit<Extract<ReceiptEvent, { type: "pick" }>, "type" | "index">) => void;
@@ -96,6 +101,7 @@ export function ReceiptList({
   onAdd,
   onClose,
   onLater,
+  onMove,
   guide,
   finish,
 }: {
@@ -110,6 +116,7 @@ export function ReceiptList({
   onClose: CloseOverlay;
   /** Closes a receipt the server keeps waiting, so the member reviews it another time. */
   onLater?: () => void;
+  onMove?: { name: string; open: () => void };
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
     title: string;
@@ -159,6 +166,9 @@ export function ReceiptList({
   const lookup = step?.kind === "pick" ? step : undefined;
   const targetIsFood = target && rows[target.index]?.line.kind === "food";
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
+  const already = foods.filter(({ line }) => line.recent?.full);
+  const remaining = foods.filter(({ line }) => !line.recent?.full);
+  const done = already.length > 0 && !remaining.length && !needsFood.length && !count;
   const edited = foods.find(({ index }) => index === editing);
   const picked = picker && rows[picker.index];
   const covered = picker !== null || creating !== null || edited !== undefined || confirming;
@@ -167,6 +177,9 @@ export function ReceiptList({
     anyway: t("add.receipt.addAnyway", { count }),
     icon: "plus",
   };
+
+  const correction = ending.correction;
+  const empty = count === 0 && !correction && !done;
 
   const closePicker = () => {
     setRetry(false);
@@ -224,6 +237,21 @@ export function ReceiptList({
     });
   };
 
+  const renderFood = ({ row, line, index }: FoodPlaced) => (
+    <FoodRow
+      key={index}
+      name={row.name}
+      line={line}
+      highlight={target?.index === index}
+      inactive={!!correction?.locked || !!overview || (!!target && target.index !== index)}
+      onToggle={() => onChange({ type: "toggle", index })}
+      onOpen={() => setEditing(index)}
+      onPickOther={
+        line.suggested || correction || (!finish && !guide) ? () => openPicker(index) : undefined
+      }
+    />
+  );
+
   return (
     <section aria-label={t("add.receipt.title")} className="unpack-page z-50 bg-canvas text-ink">
       {target && (
@@ -261,13 +289,25 @@ export function ReceiptList({
             type="button"
             onClick={onLater}
             aria-describedby={laterHint}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink"
+            className="pressable ml-auto inline-flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink"
           >
             <Icon name="clock" size={16} />
             {t("add.receipt.later")}
           </button>
         )}
       </header>
+      {onMove && (
+        <button
+          type="button"
+          disabled={covered}
+          onClick={onMove.open}
+          className="pressable mx-4 mb-2 flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-card px-3 text-sm font-bold"
+        >
+          <span className="min-w-0 flex-1 truncate text-left">{onMove.name}</span>
+          <span className="font-extrabold text-brand-ink">{t("add.waiting.move")}</span>
+          <Icon name="chevronRight" size={16} className="text-brand-ink" />
+        </button>
+      )}
 
       <div
         inert={covered}
@@ -299,7 +339,12 @@ export function ReceiptList({
         )}
         {needsFood.length > 0 && !guide && (
           <p className="m-0 text-sm font-semibold text-ink-2">
-            {t("add.receipt.open", { count: needsFood.length })}
+            {t(
+              needsFood.some(({ row }) => row.line.kind === "needs_food" && row.line.unavailable)
+                ? "add.receipt.reviewHere"
+                : "add.receipt.open",
+              { count: needsFood.length },
+            )}
           </p>
         )}
         {needsFood.length > 0 && (
@@ -389,22 +434,15 @@ export function ReceiptList({
           </Group>
         )}
 
-        {foods.length > 0 && (
+        {remaining.length > 0 && (
           <Group title={t("add.receipt.food")} tip={targetIsFood ? target : undefined}>
-            {foods.map(({ row, line, index }) => (
-              <FoodRow
-                key={index}
-                name={row.name}
-                line={line}
-                highlight={target?.index === index}
-                inactive={!!overview || (!!target && target.index !== index)}
-                onToggle={() => onChange({ type: "toggle", index })}
-                onOpen={() => setEditing(index)}
-                onPickOther={
-                  line.suggested || (!finish && !guide) ? () => openPicker(index) : undefined
-                }
-              />
-            ))}
+            {remaining.map(renderFood)}
+          </Group>
+        )}
+
+        {already.length > 0 && (
+          <Group collapsible title={t("add.receipt.already", { count: already.length })}>
+            {already.map(renderFood)}
           </Group>
         )}
 
@@ -433,6 +471,11 @@ export function ReceiptList({
           inert={covered}
           className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]"
         >
+          {correction && (
+            <p role="status" className="mb-2 text-sm font-bold text-ink-2">
+              {correction.message}
+            </p>
+          )}
           {overview ? (
             <PrimaryButton size="lg" onClick={() => setGuidePhase("active")}>
               {overview.start}
@@ -442,10 +485,10 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={count === 0}
+              disabled={correction?.disabled || empty}
             >
               <span className="tabular-nums">
-                {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+                {done ? t("common.done") : empty ? t("add.receipt.nothingChecked") : ending.label}
               </span>
             </PrimaryButton>
           )}
@@ -738,7 +781,12 @@ function FoodRow({
   const hint = printedHint(variant, printed);
   const full = hint ? `${label} · ${hint}` : label;
   const text = suggested ? "break-words" : "truncate";
-  const dimmed = checked ? "" : "opacity-55";
+  const description = useId();
+  const recent = line.recent;
+  const minutes = recent
+    ? Math.max(1, Math.floor((Date.now() - Date.parse(recent.at)) / 60000))
+    : 0;
+  const dimmed = checked || recent ? "" : "opacity-55";
   return (
     <li
       inert={inactive}
@@ -747,6 +795,7 @@ function FoodRow({
       <div className="contents" inert={highlight}>
         <Checkbox
           checked={checked}
+          describedBy={recent ? description : undefined}
           onChange={onToggle}
           label={full}
           className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
@@ -770,6 +819,22 @@ function FoodRow({
               <span className={`min-w-0 font-bold leading-snug ${text}`}>{label}</span>
               {variantMissing(draft.food, variant) && <VariantMissing />}
             </span>
+            {recent && (
+              <span
+                id={description}
+                className="block break-words text-[13px] font-semibold text-ink-2"
+              >
+                {recent.full
+                  ? t("add.receipt.recent", {
+                      name: recent.by,
+                      when:
+                        minutes >= 60
+                          ? t("add.receipt.hours", { count: Math.floor(minutes / 60) })
+                          : t("add.receipt.minutes", { count: minutes }),
+                    })
+                  : t("add.receipt.partial", { count: recent.units })}
+              </span>
+            )}
             {hint && (
               <span className="block break-words text-xs font-semibold text-ink-2">{hint}</span>
             )}

@@ -71,7 +71,7 @@ The store is the chain the receipt's header names (`backend/scripts/chains.py`),
 | Kind | What it means |
 | --- | --- |
 | `duplicate` | Byte-identical complete images or `receipt.pdf` of the capture kept, in the same household. Nothing is wrong with the code. |
-| `possible_duplicate` | The same rows (name, units, unit price), at least 2, as an earlier capture of the household, but other images, whatever store the models named. Its other findings stay. A person decides. A pair told apart with `--distinct` is not reported again. |
+| `possible_duplicate` | The same rows (similar names, equal units, no differing unit prices), at least 2, as an earlier capture of the household, but other images, whatever store the models named. So a letter OCR misread hides no repeat photo. Its findings about rows stay. A person decides. A pair told apart with `--distinct` is not reported again. |
 | `incomplete` | Images or a review but no `record.json` for a day: the upload stopped. |
 | `expired` | The receipts bucket no longer has it. Only reported when `R2_BUCKET` is set and the bucket was listed. |
 | `unreadable` | Neither OCR nor a model read any lines. |
@@ -85,12 +85,13 @@ The store is the chain the receipt's header names (`backend/scripts/chains.py`),
 | `custom_food` | The member added a food the catalog lacks. Once the capture is promoted, triage compares today's first suggestion with the row's label in the draft or approved `labels.tsv`, and the finding clears when they match. |
 | `units` | The member kept other units than today's read of the same row gives. |
 | `unaligned` | Today's read has no row of the reviewed line's text. |
+| `unchecked` | Nobody reviewed the capture, and it has no finding about its rows, so nobody confirmed what matching suggests. One finding per row, with the suggested catalog key or `none`. Without this kind a wrong suggestion there would go unseen. A capture with a `possible_duplicate` finding leaves them to the capture kept. |
 
 **The review is guidance, never the truth.** A member may tap the first suggestion without reading it, pick a food that is close enough, skip rows, or keep wrong units. The kinds from `wrong_first` to `unaligned` say only that the member and today's code disagree. Either may be wrong. Before you change matching or the catalog for one of them, decide from the photo what the row is. When the member was wrong, today's code is right: change nothing, and label the row per the photo.
 
 ## 4. Identify every store group and spawn one agent per group
 
-From the triage output, list every distinct `store` that has actionable findings (`new_chain`, `photo_parser_missing`, `generic_miss`, `rows_missed`, `units`, `unaligned`, `unreadable`, `wrong_first`, `missed_food`, `false_food`, `custom_food`, or `possible_duplicate`). Handle coordinator-only housekeeping (`duplicate`, `expired`, `incomplete`) directly as below.
+From the triage output, list every distinct `store` that has actionable findings (`new_chain`, `photo_parser_missing`, `generic_miss`, `rows_missed`, `units`, `unaligned`, `unreadable`, `wrong_first`, `missed_food`, `false_food`, `custom_food`, `unchecked`, or `possible_duplicate`). Handle coordinator-only housekeeping (`duplicate`, `expired`, `incomplete`) directly as below.
 
 For each store with findings, write its capture keys to its own file `$captures/group-<store>.txt` (never one shared `group.txt`, since the next triage rewrites `triage.tsv` and sibling agents must not collide):
 
@@ -108,7 +109,7 @@ For each store with findings, write its capture keys to its own file `$captures/
 1. Its store name and its key file path `"$captures/group-<store>.txt"`.
 2. The privacy rules (never copy any capture image, OCR text, item name, price, or review into the repo, tests, commits, or PR; use invented item names and prices in tests).
 3. Instructions to inspect its store's captures in `$captures`, search the web one row at a time (`<chain> "<printed name>"`), build ground truth per add-receipt step 2, fix the store's parser/matching/catalog, add invented-text regression tests, run the store's tests + linters + `pyright`, run independent review, and open a PR (or report that no code change is needed, e.g. when the member's review was wrong).
-4. **Do not let parallel workers write `ledger.json` concurrently.** `promote_capture`, `approve_capture`, and `forget_capture` all update `$captures/ledger.json`, so workers stop before promotion/deletion (or return their verified ground-truth rows and labels) and the coordinator runs steps 5 to 9 serially per store as workers finish.
+4. **Do not let parallel workers write `ledger.json` concurrently.** `promote_capture`, `approve_capture`, `forget_capture`, and triage's `--checked` and `--distinct` all update `$captures/ledger.json`, so workers stop before promotion/deletion (or return their verified ground-truth rows and labels) and the coordinator runs steps 5 to 9 serially per store as workers finish.
 
 Batch several captures of one store into that store's single branch and PR. Look at each capture's images where they are, in `$captures`, to build ground truth per add-receipt step 2. The review and the model reads are hints, never ground truth: a member can add the wrong food, and a model can invent a row.
 
@@ -123,6 +124,7 @@ Batch several captures of one store into that store's single branch and PR. Look
 | `unreadable` | Fix OCR in `backend/src/speis/receipts/photo.py` with a synthetic receipt drawn in a test, else forget the capture as unlearnable. |
 | `wrong_first`, `missed_food`, `false_food` | Once the photo shows that the member was right, fix matching per add-receipt step 6, with invented row names. |
 | `custom_food` | Once the photo and a web search show that the row is a food the catalog lacks, a catalog gap: add the food to `backend/src/speis/foods/foods.yaml`, or a synonym to an existing one, with a regression case in `backend/tests/test_receipt_matching.py`. Prefer a new food or tag over a new category. |
+| `unchecked` | First compare the rows and units with the photo: one that is missing or wrong takes the `rows_missed` route. Then compare each row's suggestion in `triage.tsv`, and search the web for names it leaves open. Fix a wrong one as `wrong_first`, `missed_food` or `false_food`, and promote the capture. When every suggestion is right, record that with `--checked`, as below, and take its key out of the group file, since steps 5 and 9 promote and forget every key there. |
 | `duplicate` | Forget it with `--duplicate-of`, as below. Nothing is promoted. |
 | `possible_duplicate` | Never forget it on the finding alone. Open both captures' images side by side. Only when they show the same paper receipt, forget the later one as unlearnable, as below. Otherwise it is another purchase: record that with `--distinct`, as below, and work its other findings. |
 | `incomplete`, `expired` | Nothing to learn. Remove the local copy with `--local-only` once the bucket no longer has it, as below. |
@@ -149,6 +151,12 @@ When the photos show two different purchases, record it. It deletes nothing, and
 
 ```sh
 uv run python -m scripts.triage_captures --distinct "$captures/$key" "$captures/$kept"
+```
+
+When every suggestion of an unreviewed capture is right, record it. It deletes nothing, and a row comes back only when its name or its suggestion changes. It refuses suggestions that `triage.tsv` does not show, so run `--details` on the same checkout first, and give both `--ocr` or neither. Never record a capture whose rows you did not compare:
+
+```sh
+uv run python -m scripts.triage_captures --checked "$captures/$key"
 ```
 
 Local leftovers go from this machine alone, once the bucket no longer has them:

@@ -82,7 +82,7 @@ export function ExpiredPrompt({
   );
 }
 
-function ExpiredSheet({
+export function ExpiredSheet({
   householdId,
   item,
   position,

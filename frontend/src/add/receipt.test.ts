@@ -2,54 +2,30 @@ import { describe, expect, it } from "vitest";
 import { variantFrom } from "../data/apply";
 import { createFoodCommand } from "../data/commands";
 import { toPendingFood, toReceipt } from "../data/map";
-import { foodChoice } from "../test/fixtures";
+import {
+  bagLine,
+  context,
+  cream,
+  creamLine,
+  food,
+  locations,
+  milk,
+  milkLine,
+  review,
+  water,
+  waterLine,
+} from "../test/receipt";
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
   printedHint,
-  type ReceiptEvent,
   type ReceiptReview,
   receipt,
   receiptReview,
   reviewedLines,
 } from "./receipt";
 import { type UnpackState, unpack } from "./unpack";
-
-const locations: Location[] = [
-  { id: "fridge", name: "Kühlschrank", kind: "fridge" },
-  { id: "pantry", name: "Vorrat", kind: "pantry" },
-];
-
-function food(id: string, locationKind: FoodChoice["locationKind"] = "fridge"): FoodChoice {
-  return foodChoice(id, {
-    locationKind,
-    predictions: { fridge: { fixed: null, learned: null, built_in: 7 } },
-  });
-}
-
-const milk = food("milk");
-const cream = food("cream");
-const water = food("water", "pantry");
-
-function context() {
-  let counter = 0;
-  return {
-    locations,
-    today: "2026-12-04",
-    newId: () => `cmd-${++counter}`,
-    now: () => "2026-12-04T18:00:00+01:00",
-  };
-}
-
-function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
-  const ctx = context();
-  const start = receiptReview(
-    { items, missing: null, store: "rewe", captureId: null, waitingId: null },
-    ctx,
-  );
-  return events.reduce((state, event) => receipt(state, event, ctx), start);
-}
 
 /** The commands Add sends, as short strings. */
 function added(state: ReceiptReview): string[] {
@@ -61,35 +37,6 @@ function added(state: ReceiptReview): string[] {
         : c.type,
   );
 }
-
-const milkLine: ReceiptItem = {
-  text: "H-MILCH",
-  name: "H-MILCH",
-  units: 2,
-  offered: { kind: "known", foodId: milk.id, variant: "H-MILCH", units: 2 },
-  match: { kind: "known", food: milk, variant: "H-MILCH" },
-};
-const creamLine: ReceiptItem = {
-  text: "SAHNE",
-  name: "SAHNE",
-  units: 1,
-  offered: { kind: "suggested", foodId: cream.id, variant: null, units: 1 },
-  match: { kind: "suggested", food: cream, variant: null },
-};
-const waterLine: ReceiptItem = {
-  text: "NATURELLE",
-  name: "NATURELLE",
-  units: 2,
-  offered: { kind: "unknown", foodId: null, variant: null, units: 2 },
-  match: { kind: "unknown" },
-};
-const bagLine: ReceiptItem = {
-  text: "TRAGETASCHE",
-  name: "TRAGETASCHE",
-  units: 1,
-  offered: { kind: "not_food", foodId: null, variant: null, units: 1 },
-  match: { kind: "not_food" },
-};
 
 describe("receipt review list", () => {
   it("reuses a saved or queued food only for the same name and category", () => {
@@ -261,6 +208,7 @@ describe("receipt review list", () => {
     const state = review([bagLine], [{ type: "is_food", index: 0 }]);
 
     expect(state.rows[0]).toEqual({
+      edits: { choice: "needs_food" },
       text: "TRAGETASCHE",
       name: "TRAGETASCHE",
       units: 1,

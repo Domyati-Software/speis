@@ -9,6 +9,7 @@ import {
   type ExpiryBadge,
   expiryBadge,
   type IsoDate,
+  isExpired,
   type Language,
   type Level,
   lotName,
@@ -230,48 +231,44 @@ export function ExpiryStack({
   layout = "detail",
 }: {
   item: DatedItem;
-  layout?: "detail" | "card" | "inline" | "row";
+  layout?: "detail" | "row";
 }) {
-  const { t, i18n } = useTranslation();
-  const badge = useBadge()(item);
-  // Keep the abbreviation together with its duration. Past dates retain their full caption.
-  if (
-    layout !== "detail" &&
-    i18n.language === "de" &&
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const badge = expiryBadge(item, today, t, language);
+  const row = layout === "row";
+  // Keep the German abbreviation next to the duration. Past dates retain their full caption.
+  const short =
+    row &&
+    language === "de" &&
     item.dateKind === "best_before" &&
     item.expiresOn &&
     !item.estimated &&
-    !badge.check
-  ) {
-    return (
-      <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-        <span
-          aria-hidden="true"
-          title={t("badge.bestBeforeLong")}
-          className="text-xs font-semibold text-ink-2"
-        >
-          {t("badge.bestBeforeShort")}
-        </span>
-        <span className="sr-only">{t("badge.bestBeforeLong")}</span>
-        <Pill badge={badge} />
-      </span>
-    );
-  }
+    !badge.check;
+  const caption =
+    row && item.dateKind === "use_by" && item.expiresOn && !isExpired(item, today)
+      ? t("badge.useBy")
+      : badge.caption;
+  const placement = row
+    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]"
+    : "flex-col items-end gap-[3px]";
   return (
     <span
-      className={
-        layout === "row"
-          ? "flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
-          : layout === "inline"
-            ? "flex flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5"
-            : "flex shrink-0 flex-col items-end gap-[3px]"
-      }
+      className={`flex shrink-0 ${placement} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
     >
-      {badge.caption && (
-        <span
-          className={`text-xs font-semibold leading-tight text-ink-2 ${layout === "row" ? "" : "max-w-[104px] text-right"}`}
-        >
-          {badge.caption}
+      {caption && (
+        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
+          {short ? (
+            <>
+              <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
+                {t("badge.bestBeforeShort")}
+              </span>
+              <span className="sr-only">{t("badge.bestBeforeLong")}</span>
+            </>
+          ) : (
+            caption
+          )}
         </span>
       )}
       <Pill badge={badge} />
@@ -496,6 +493,7 @@ export function PrimaryButton({
 
 /** A checkbox drawn as a box with a tick, in a label that holds `children` and the focus ring. */
 export function Checkbox({
+  describedBy,
   checked,
   onChange,
   label,
@@ -504,6 +502,7 @@ export function Checkbox({
 }: {
   checked: boolean;
   onChange: () => void;
+  describedBy?: string;
   /** For a checkbox without visible text. */
   label?: string;
   className: string;
@@ -523,6 +522,7 @@ export function Checkbox({
           checked={checked}
           onChange={onChange}
           aria-label={label}
+          aria-describedby={describedBy}
           className="absolute inset-0 m-0 cursor-pointer opacity-0"
         />
       </span>
@@ -544,6 +544,7 @@ export function Spinner({ className = "size-4" }: { className?: string }) {
 /** A setting that is on or off, as a card with a title and a line under it. */
 export function SwitchRow({
   busy = false,
+  locked = false,
   title,
   line,
   checked,
@@ -553,6 +554,7 @@ export function SwitchRow({
   line: string;
   checked: boolean;
   busy?: boolean;
+  locked?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -565,18 +567,19 @@ export function SwitchRow({
         type="checkbox"
         role="switch"
         disabled={busy}
+        aria-disabled={locked || busy}
         aria-busy={busy}
         aria-checked={checked}
         checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
+        onChange={(event) => !locked && onChange(event.target.checked)}
         className="sr-only"
       />
       <span
         aria-hidden="true"
-        className={`relative ${busy ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
+        className={`relative ${busy || locked ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 motion-reduce:duration-0 ${checked ? "bg-brand" : "bg-bar-off"}`}
       >
         <span
-          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${checked ? "left-[23px]" : "left-[3px]"}`}
+          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm left-[3px] transition-transform duration-150 motion-reduce:duration-0 ${checked ? "translate-x-5" : ""}`}
         />
       </span>
     </label>

@@ -96,6 +96,7 @@ const detail: ApiHousehold = {
   name: "Zuhause",
   timezone: "Europe/Berlin",
   receipt_mail_at: null,
+  auto_add_ebons: false,
   needs_invite: false,
   role: "owner",
   locations: [
@@ -133,6 +134,12 @@ const household = toHousehold(
 const foods = new Map(toFoods(catalog).map((f) => [f.id, f]));
 
 describe("toHousehold", () => {
+  it("uses the confirmed household auto-add preference", () => {
+    expect(household.autoAddEbons).toBe(false);
+    expect(toHousehold({ ...detail, auto_add_ebons: true }, undefined, BEN).autoAddEbons).toBe(
+      true,
+    );
+  });
   it("orders members by joining and locations by sort order, and marks you", () => {
     expect(household.members.map((m) => [m.name, m.initial, m.hue, m.isYou])).toEqual([
       ["Anna", "A", "blue", false],

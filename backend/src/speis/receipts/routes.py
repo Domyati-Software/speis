@@ -1,9 +1,9 @@
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from functools import partial
-from math import inf
+from math import ceil, inf
 from typing import Annotated, Any, Literal, NamedTuple
 from uuid import UUID
 
@@ -22,13 +22,22 @@ from litestar.exceptions import (
 )
 from litestar.params import Body, FromPath, FromQuery, JSONBody, SkipValidation
 from msgspec import Meta, Struct
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.analytics import Analytics, capture_receipt_imported
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
-from speis.db.models import Membership, ReceiptAlias, User, WaitingReceipt
+from speis.db.models import (
+    EventRow,
+    FailedReceiptMail,
+    Membership,
+    ReceiptAlias,
+    User,
+    WaitingReceipt,
+)
+from speis.domain import DateKind, LocationKind, LocationName, Variant
 from speis.foods.catalog import built_in_food_id, catalog_food_ids
 from speis.foods.product_names import receipt_match, ruled_out
 from speis.foods.terms import search_foods
@@ -77,6 +86,7 @@ from speis.receipts.zugferd import parse_zugferd_attachments
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
 from speis.stock.commands import ReceiptText, StoreKey
 
+KEEP_WAITING = timedelta(days=14)
 MAX_BYTES = 2 * 1024 * 1024
 # Counts from when a worker process begins the read. A normal receipt takes milliseconds.
 READ_SECONDS = 10
@@ -110,6 +120,22 @@ class NotFood(Struct, tag="not_food"):
     """The household marked this line as not food."""
 
 
+class ReviewEdits(Struct, omit_defaults=True):
+    """Only explicit choices travel. The destination still matches the printed line itself."""
+
+    choice: Literal["food", "not_food", "needs_food"] | None = None
+    food_id: UUID | None = None
+    checked: bool | None = None
+    units_changed: bool = False
+    variant: Variant | None = None
+    pack_size: Annotated[int, Meta(ge=1, le=99)] | None = None
+    location_kind: LocationKind | None = None
+    location_name: LocationName | None = None
+    date_kind: DateKind | None = None
+    expires_on: date | None = None
+    barcode: Annotated[str, Meta(max_length=32)] | None = None
+
+
 class ReceiptItem(Struct):
     """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
     a category of counter goods, can have a suggestion but never a saved link."""
@@ -119,6 +145,21 @@ class ReceiptItem(Struct):
     units: int
     match: Resolution | NotFood
     unit_price_cents: int | None = None
+    edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
+
+
+class RecentAdd(Struct):
+    food_id: UUID
+    variant: str | None
+    units: int
+    added_at: datetime
+    added_by: str
+
+
+class MailFailure(Struct):
+    id: UUID
+    reason: str
+    received_at: datetime
 
 
 class Receipt(Struct):
@@ -130,6 +171,7 @@ class Receipt(Struct):
     store: str
     # The photo's capture when receipt collection kept it: send the review there once added.
     capture_id: UUID | None = None
+    recent_adds: list[RecentAdd] | None = None
     # The waiting receipt it is saved as. Adding it takes it off the list with `take_receipt`.
     waiting_id: UUID | None = None
 
@@ -202,6 +244,12 @@ class ParkReceiptLine(Struct, frozen=True):
     name: PrintedName
     units: Units
     unit_price_cents: UnitPriceCents | None = None
+    edits: ReviewEdits | None = None
+
+
+class MoveReceipt(Struct):
+    destination_id: UUID
+    lines: list[ParkReceiptLine] | None = None
 
 
 class ParkReceipt(Struct):
@@ -357,10 +405,13 @@ async def _open(
     saved count."""
     parsed = msgspec.convert({"lines": waiting.lines, "missing": waiting.missing}, ParsedReceipt)
     # Matching may commit, which expires `waiting`.
-    capture_id, waiting_id = waiting.capture_id, waiting.id
+    capture_id, waiting_id, waiting_lines = waiting.capture_id, waiting.id, list(waiting.lines)
     receipt = await match_receipt(
         db, waiting.household_id, parsed, waiting.store, identifier, deadline=deadline
     )
+    for item, line in zip(receipt.items, waiting_lines, strict=True):
+        if line.get("edits") is not None:
+            item.edits = msgspec.convert(line["edits"], ReviewEdits)
     receipt.capture_id = capture_id
     receipt.waiting_id = waiting_id
     return receipt
@@ -535,6 +586,34 @@ class ReceiptsController(Controller):
         )
         return [ReceiptLink(*row) for row in rows]
 
+    @get("/failures")
+    async def failures(
+        self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
+    ) -> list[MailFailure]:
+        rows = await db_session.scalars(
+            select(FailedReceiptMail)
+            .where(
+                FailedReceiptMail.household_id == household_id,
+                FailedReceiptMail.received_at > func.now() - KEEP_WAITING,
+            )
+            .order_by(FailedReceiptMail.received_at.desc(), FailedReceiptMail.id)
+        )
+        return [MailFailure(row.id, row.reason, row.received_at) for row in rows]
+
+    @delete("/failures/{failure_id:uuid}", status_code=204)
+    async def dismiss_failure(
+        self,
+        household_id: FromPath[UUID],
+        failure_id: FromPath[UUID],
+        db_session: NamedDependency[AsyncSession],
+    ) -> None:
+        await db_session.execute(
+            sql_delete(FailedReceiptMail).where(
+                FailedReceiptMail.household_id == household_id,
+                FailedReceiptMail.id == failure_id,
+            )
+        )
+
     @get("/waiting")
     async def waiting(
         self, household_id: FromPath[UUID], db_session: NamedDependency[AsyncSession]
@@ -624,6 +703,45 @@ class ReceiptsController(Controller):
         log_step("opened", household_id, receipt_id, lines=len(waiting.lines))
         return await _open(db_session, waiting, identifier)
 
+    @post("/waiting/{receipt_id:uuid}/move", status_code=200)
+    async def move_waiting(
+        self,
+        household_id: FromPath[UUID],
+        receipt_id: FromPath[UUID],
+        data: JSONBody[MoveReceipt],
+        membership: NamedDependency[Membership],
+        db_session: NamedDependency[AsyncSession],
+    ) -> WaitingReceiptSummary:
+        """Transfer the original lines. Opening them uses the destination's current aliases."""
+        if household_id == data.destination_id:
+            raise ClientException("same_household", status_code=422)
+        # Both directions acquire locks in the same order, including Undo.
+        for home in sorted((household_id, data.destination_id)):
+            await lock_member_household(db_session, home, membership.user_id)
+        row = await db_session.scalar(
+            select(WaitingReceipt)
+            .where(WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id)
+            .with_for_update()
+        )
+        if row is None:
+            raise NotFoundException()
+        if data.lines is not None:
+            # Preserve the original order and parser metadata (including fallback search names).
+            if len(data.lines) != len(row.lines) or any(
+                (line.text, line.name) != (saved["text"], saved["name"])
+                for line, saved in zip(data.lines, row.lines, strict=True)
+            ):
+                raise ClientException("receipt_changed", status_code=409)
+            row.lines = [
+                {**saved, **msgspec.to_builtins(line)}
+                for line, saved in zip(data.lines, row.lines, strict=True)
+            ]
+        row.household_id = data.destination_id
+        # A capture belongs to the original household and cannot receive another home's edits.
+        row.capture_id = None
+        await db_session.flush()
+        return summary(row)
+
     @delete("/waiting/{receipt_id:uuid}", status_code=204)
     async def throw_away(
         self,
@@ -705,6 +823,35 @@ def _identified_match(
             )
 
 
+async def recent_adds(db: AsyncSession, household_id: UUID, food_ids: set[UUID]) -> list[RecentAdd]:
+    # Lot timestamps lose earlier additions when identical lots merge.
+    recent = await db.execute(
+        select(
+            EventRow.food_id,
+            EventRow.payload["command"]["variant"].astext,
+            EventRow.units,
+            EventRow.payload["command"]["pack_size"].as_integer(),
+            EventRow.occurred_at,
+            User.display_name,
+        )
+        .join(User, User.id == EventRow.user_id)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "add",
+            EventRow.food_id.in_(food_ids),
+            EventRow.undone_by.is_(None),
+            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
+        )
+        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
+    )
+    return [
+        # Receipt quantities count packs. Stock events can count individual pieces.
+        RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
+        for food_id, variant, units, pack, at, name in recent
+        if food_id is not None
+    ]
+
+
 async def match_receipt(
     db: AsyncSession,
     household_id: UUID,
@@ -776,17 +923,25 @@ async def match_receipt(
                 if isinstance(search_name := by_text[text].search_name, str):
                     excluded |= ruled_out(search_name, store)
                 matches[text] = _identified_match(answer, own, excluded)
+    items = [
+        ReceiptItem(
+            text=line.text,
+            name=line.name,
+            units=line.units,
+            match=_counter_match(store, line.name) if line.text is None else matches[line.text],
+            unit_price_cents=line.unit_price_cents,
+        )
+        for line in parsed.lines
+    ]
+    food_ids: set[UUID] = set()
+    for item in items:
+        if isinstance(item.match, Known):
+            food_ids.add(item.match.food_id)
+        elif isinstance(item.match, Suggested):
+            food_ids.update(item.match.food_ids)
     return Receipt(
-        items=[
-            ReceiptItem(
-                text=line.text,
-                name=line.name,
-                units=line.units,
-                match=_counter_match(store, line.name) if line.text is None else matches[line.text],
-                unit_price_cents=line.unit_price_cents,
-            )
-            for line in parsed.lines
-        ],
+        items=items,
+        recent_adds=await recent_adds(db, household_id, food_ids) or None,
         missing=parsed.missing,
         store=store,
     )

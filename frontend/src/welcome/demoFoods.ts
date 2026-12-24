@@ -25,7 +25,7 @@ export function useDemoFoods(scan: Scan) {
   const correctedDays = scan?.days ?? products.milk.dates[0];
 
   function food(id: keyof typeof products) {
-    const { icon, tile, estimate } = products[id];
+    const { icon, tile, estimate, cents } = products[id];
     const matched = learned === id;
     const days = matched ? correctedDays : estimate;
     const left = days - daysSinceShop;
@@ -34,6 +34,8 @@ export function useDemoFoods(scan: Scan) {
       icon,
       tile,
       estimate,
+      cents,
+      highlighted: "dates" in products[id] && (!scan || scan.product === id),
       matched,
       days,
       name: t(`landing.demo.${id}`),
@@ -47,8 +49,11 @@ export function useDemoFoods(scan: Scan) {
   const tomatoes = food("tomatoes");
   const spinach = food("spinach");
   const pasta = { icon: "pasta", name: t("landing.kitchen.pasta"), remaining: "" } as const;
+  const firstShop = [milk, food("eggs"), tomatoes];
+  const receipt = [...firstShop, spinach];
   return {
-    receipt: [milk, food("eggs"), tomatoes, spinach],
+    sample: scan?.days ? receipt : firstShop,
+    receipt,
     milkTimeLeft: milk.remaining,
     ingredients: [tomatoes, spinach, pasta],
   };

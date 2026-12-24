@@ -1,4 +1,28 @@
 {
+  "ebon": {
+    "title": "Auto-add known eBons",
+    "help": "For everyone in this household. Verified eBons go straight into stock when Speis recognizes every line. Otherwise the receipt waits for review.",
+    "saved": "Saved",
+    "failed": "Couldn’t save. Try again.",
+    "recent": "Recent imports",
+    "added_one": "{{store}} · {{count}} item added automatically",
+    "added_other": "{{store}} · {{count}} items added automatically",
+    "multiple": "{{count}} eBons added",
+    "view": "View items",
+    "more": "Show more",
+    "dismiss": "Dismiss",
+    "undoing": "Undoing…",
+    "undone": "Import undone",
+    "changed": "Items changed. Check them individually.",
+    "until": "Undo until {{deadline}}",
+    "retry": "Couldn’t update. Try again.",
+    "save": "Save changes",
+    "discard": "Discard changes?",
+    "unchanged": "Your stock will stay as it is.",
+    "updated": "Receipt updated",
+    "saving": "Saving…",
+    "hint": "Uncheck an item to remove it from stock."
+  },
   "common": {
     "add": "Add",
     "undo": "Undo",
@@ -34,6 +58,10 @@
     "pieceCount_other": "{{count}} pieces"
   },
   "actions": {
+    "eat": "Eat",
+    "drink": "Drink",
+    "discard": "Throw away",
+    "markOpen": "Mark as opened",
     "gone": "Not sure",
     "eaten": "Eaten",
     "drunk": "Drunk",
@@ -51,8 +79,7 @@
       "freeze": "{{name}} frozen",
       "open": "{{name}} opened",
       "move": "{{name}}: now in {{place}}"
-    },
-    "onList": "{{done}}, now on the shopping list"
+    }
   },
   "move": {
     "title": "Where does {{name}} go?",
@@ -358,6 +385,9 @@
     "fixed": "{{name}}: set to {{duration}}"
   },
   "shopping": {
+    "stop": "Don’t restock",
+    "off": "Automatic restocking off for {{name}}",
+    "restocked": "{{name}} added to Shopping",
     "emptyTitle": "Your list is empty",
     "autoEntry": "{{name}} added automatically",
     "title": "Shopping",
@@ -371,8 +401,17 @@
     "onList": "On the list · +{{more}}",
     "inBasket": "In the basket · back on the list",
     "empty": "Add what you need above. When you run out of a staple, it appears here automatically.",
+    "group": "Group by aisle",
+    "order": "Aisle order",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "other": "Other",
+    "disconnected": "Offline",
+    "liveAdded": "{{name}} added",
+    "changes_one": "{{count}} change",
+    "changes_other": "{{count}} changes",
+    "basket": "In basket · {{count}}",
     "toBuy": "To buy · {{count}}",
-    "basket": "In the basket · {{count}}",
     "basketProgress": "{{count}} of {{total}} in basket",
     "unpackHint": "Goes into stock when you unpack",
     "unpackNow": "Unpack now",
@@ -542,13 +581,17 @@
       "add": "Add a place",
       "addButton": "Add",
       "nameLabel": "Name of the place",
-      "namePlaceholder": "e.g. Cellar",
-      "kindLabel": "What kind of place?",
+      "kindLabel": "How do you store food here?",
       "kind": {
         "fridge": "Cold",
         "freezer": "Frozen",
         "pantry": "Pantry",
         "other": "Other"
+      },
+      "storageOption": {
+        "fridge": "Refrigerated",
+        "freezer": "Frozen",
+        "pantry": "Room temperature"
       },
       "rename": "Rename {{name}}",
       "up": "Move {{name}} up",
@@ -595,7 +638,7 @@
     },
     "receiptMail": {
       "title": "Receipts by email",
-      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. The receipt then waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. By default, the receipt waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
       "forwarding": {
         "asks": "{{service}} asks before {{email}} forwards mail here.",
         "confirm": "Confirm in {{service}}",
@@ -604,7 +647,7 @@
       },
       "gmail": {
         "title": "Set up Gmail",
-        "intro": "Let Gmail forward your eBons from {{email}} here automatically. They then wait on Eat soon until someone reviews them. Mail from other addresses is dropped unless you add them below.",
+        "intro": "Let Gmail forward your eBons from {{email}} here automatically. By default, they wait on Eat soon until someone reviews them. Mail from other addresses is dropped unless you add them below.",
         "add": "Add Speis as a forwarding address",
         "addHow": "Only on a computer, not in the Gmail app on a phone. Open “Forwarding and POP/IMAP”, click “Add a forwarding address”, paste the address above, then “Next” and “Proceed”.",
         "openSettings": "Open Gmail settings",
@@ -749,6 +792,12 @@
     },
     "addedOnClose": "{{name}} added",
     "receipt": {
+      "already": "Already added · {{count}}",
+      "recent": "Added {{when}} ago by {{name}}",
+      "hours": "{{count}}h",
+      "minutes": "{{count}}m",
+      "partial": "{{count}} already added",
+      "skip": "Receipts skip unpacked items.",
       "matches": "Top matches",
       "likely": "Likely",
       "clues": {
@@ -777,15 +826,18 @@
       "readingPhotos_one": "Reading the photo…",
       "readingPhotos_other": "Reading {{count}} images…",
       "savingLater": "Saving receipt for later…",
-      "steps": {
-        "smooth": "Smoothing out the paper receipt…",
-        "decode": "Decoding cryptic store abbreviations…",
-        "intelligence": "Your Speis Intelligence is analyzing the receipt…",
-        "prices": "Checking prices and pack counts…",
-        "filter": "Filtering out deposits and shopping bags…",
-        "places": "Sorting fridge, pantry, and freezer spots…",
-        "fresh": "Estimating how long everything stays fresh…",
-        "list": "Checking against your shopping list…"
+      "shared": {
+        "title": "Shared receipt",
+        "chooseHome": "Which household?",
+        "invalid": "Choose one PDF or up to eight images",
+        "unavailable": "Receipt unavailable",
+        "offline": "Offline",
+        "unreadable": "Couldn’t read this receipt",
+        "manual": "Add manually",
+        "retry": "Try again",
+        "chooseFile": "Choose file",
+        "saving": "Saving…",
+        "queued": "Save when reading finishes"
       },
       "empty": "No food found on this receipt.",
       "title": "Receipt",
@@ -823,6 +875,8 @@
       "added_one": "{{count}} item added",
       "added_other": "{{count}} items added",
       "nothingChecked": "Nothing checked",
+      "reviewHere_one": "{{count}} item needs review in this household.",
+      "reviewHere_other": "{{count}} items need review in this household.",
       "open_one": "Speis doesn’t know {{count}} line yet. Tap it to pick a food, or mark it “Not food”.",
       "open_other": "Speis doesn’t know {{count}} lines yet. Tap one to pick a food, or mark it “Not food”.",
       "skipTitle_one": "{{count}} line without a food",
@@ -878,6 +932,10 @@
     },
     "perPack": "Per pack",
     "waiting": {
+      "noPdf": "No PDF attached",
+      "unreadable": "Couldn’t read receipt",
+      "choose": "Choose PDF or photo",
+      "dismiss": "Dismiss",
       "label": "Receipts waiting for review",
       "count_one": "{{count}} receipt waiting",
       "count_other": "{{count}} receipts waiting",
@@ -889,6 +947,11 @@
       "items_one": "{{count}} item",
       "items_other": "{{count}} items",
       "review": "Review",
+      "move": "Move",
+      "moveTitle": "Move to which household?",
+      "moveHint": "Your edits move with the receipt. You can choose replacements for unavailable foods.",
+      "moved": "Receipt moved to {{name}}",
+      "movedBack": "Receipt moved back",
       "throwAway": "Throw away",
       "thrownAway": "Receipt thrown away",
       "saved": "Receipt saved for later",
@@ -932,6 +995,7 @@
   },
   "badge": {
     "bestBeforeShort": "best before",
+    "useBy": "Use by",
     "bestBeforeLong": "best before",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
@@ -1579,10 +1643,16 @@
     }
   },
   "takeOut": {
-    "eaten": "How many did you eat?",
-    "drunk": "How many did you drink?",
-    "discarded": "How many went in the bin?",
-    "left": "{{count}} at home",
+    "packs": {
+      "eaten": "How many packs to use up?",
+      "discarded": "How many packs to throw away?"
+    },
+    "menu": "More actions",
+    "eaten": "How many to use up?",
+    "discarded": "How many to throw away?",
+    "remaining_zero": "None left",
+    "remaining_other": "{{count}} left",
+    "remaining_one": "{{count}} left",
     "all": "All {{count}}",
     "pack": "−{{count}}",
     "packLabel": "Remove pack of {{count}}"
@@ -1657,7 +1727,23 @@
       "lightMode": "Switch to light mode",
       "darkMode": "Switch to dark mode"
     },
+    "trust": {
+      "title": "Your data at Speis",
+      "photos": "Receipt photos",
+      "photosBody": "Speis reads uploaded photos on its server. AI services may also process them. When receipt collection is enabled, Speis saves photos for training.",
+      "iphone": "iPhone",
+      "iphoneBody": "Choose “On-Device” in Apple Shortcuts to have Apple Intelligence read the photo locally.",
+      "cookies": "Cookies",
+      "cookiesBody": "One essential session cookie keeps you signed in. No advertising or third-party tracking cookies.",
+      "account": "Account",
+      "accountBody": "Delete your account in Settings with a final confirmation.",
+      "link": "Privacy"
+    },
     "hero": {
+      "sampleTitle": "Sample eBon",
+      "sampleRead": "Try sample receipt",
+      "sampleReset": "Show receipt",
+      "sampleResult": "Sample · {{count}} items in stock",
       "title": "A pantry app that",
       "accent": "learns from you.",
       "subtitle": "Speis Intelligence learns the shorthand on your receipts and how long groceries keep in your kitchen.",
@@ -1668,7 +1754,6 @@
       "autoAdded": "Added automatically"
     },
     "demo": {
-      "market": "Fresh Market",
       "total": "Total",
       "step": "Demo {{step}} / 3",
       "confirm": "Confirm a product on your receipt",
@@ -2046,7 +2131,6 @@
     "still": "Thanks! {{name}} is still here.",
     "less": "Thanks! There is less {{name}} now.",
     "gone": "{{name}} is gone.",
-    "listed": "{{name}} is on the list",
     "missing": "{{name}} is no longer at home.",
     "expired": "This check is no longer here."
   }

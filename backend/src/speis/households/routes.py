@@ -153,12 +153,17 @@ class HouseholdDetail(Struct):
     members: list[Member]
     # When a member's mail first reached the receipt address. Null until then.
     receipt_mail_at: datetime | None
+    auto_add_ebons: bool
     needs_invite: bool
 
 
 class NewHousehold(Struct):
     name: HouseholdName
     icon: HomeIcon | None = None
+
+
+class AutoAddSetting(Struct):
+    auto_add_ebons: bool
 
 
 class HouseholdUpdate(Struct):
@@ -316,6 +321,7 @@ async def household_detail(db: AsyncSession, household_id: UUID, role: Role) -> 
         members=people,
         needs_invite=needs_invite,
         receipt_mail_at=household.receipt_mail_at,
+        auto_add_ebons=household.auto_add_ebons,
     )
 
 
@@ -573,6 +579,20 @@ class HouseholdController(Controller):
         household.name = _name(data.name)
         await db_session.flush()
         return await household_detail(db_session, household_id, actor.role)
+
+    @patch("/auto-add-ebons")
+    async def auto_add(
+        self,
+        membership: NamedDependency[Membership],
+        data: JSONBody[AutoAddSetting],
+        db_session: NamedDependency[AsyncSession],
+    ) -> HouseholdDetail:
+        household, actor = await lock_member_household(
+            db_session, membership.household_id, membership.user_id
+        )
+        household.auto_add_ebons = data.auto_add_ebons
+        await db_session.flush()
+        return await household_detail(db_session, household.id, actor.role)
 
     @patch("/membership")
     async def update_membership(

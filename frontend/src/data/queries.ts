@@ -136,7 +136,7 @@ export function useHousehold(householdId: string) {
 }
 
 /** The commands for this household the server does not have yet. */
-function usePending(householdId: string): Command[] {
+export function usePending(householdId: string): Command[] {
   const { sync } = useSpeis();
   const entries = useSyncExternalStore(sync.subscribe, sync.entries);
   return useMemo(
@@ -238,6 +238,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
     (catalog?.foods ?? []).map((f) => [
       f.id,
       {
+        category: f.category,
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
         defaultPackSize: f.default_pack_size ?? f.pack_size ?? null,
@@ -291,15 +292,14 @@ export function useShopping(householdId: string) {
 }
 
 /** How often a screen that follows a running trip asks for the list again. */
-const TRIP_REFETCH_MS = 15_000;
+const TRIP_REFETCH_MS = 10_000;
 
 /**
  * The members at the store and your own trip. Starting or ending one needs the network.
  *
- * With `live`, while any trip runs, the list is fetched again every 15 seconds while the screen
+ * With `live`, while any trip runs, the list is fetched again every 10 seconds while the screen
  * is visible and whenever the app comes back to the front, so what the others add or claim shows
- * on the shopper's phone, and the household is fetched again on mount. This stands in for live
- * updates (#20) until they push changes.
+ * on the shopper's phone, and the household is fetched again on mount.
  */
 export function useTrips(householdId: string, { live = false }: { live?: boolean } = {}) {
   const speis = useSpeis();
@@ -615,6 +615,23 @@ export function useReadReceipt(householdId: string) {
   );
 }
 
+export function useMailFailures(householdId: string) {
+  const data = useData();
+  const client = useQueryClient();
+  const queryKey = ["mailFailures", householdId] as const;
+  const { data: failures = [] } = useQuery({
+    queryKey,
+    queryFn: () => data.mailFailures(householdId),
+    refetchOnMount: "always",
+  });
+  async function dismiss(id: string) {
+    await data.dismissFailure(householdId, id);
+    await client.cancelQueries({ queryKey });
+    client.setQueryData<typeof failures>(queryKey, (rows) => rows?.filter((row) => row.id !== id));
+  }
+  return { failures, dismiss };
+}
+
 /** The receipts waiting to be added or thrown away. One added in a command still in the
  * outbox is gone already, offline too. */
 export function useWaitingReceipts(householdId: string) {
@@ -837,6 +854,7 @@ export function useHouseholdAdmin(householdId: string) {
         if (before) queryClient.setQueryData(key, change(before));
         return () => queryClient.setQueryData(key, before);
       },
+      autoAdd: (enabled: boolean) => data.autoAdd(householdId, enabled).then(store),
       rename: (name: string) => data.renameHousehold(householdId, name).then(store),
       setRole: (userId: string, role: Role) =>
         data.setMemberRole(householdId, userId, role).then(store),

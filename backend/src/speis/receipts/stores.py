@@ -33,6 +33,7 @@ from speis.receipts.rewe import (
 from speis.receipts.rossmann import parse_rossmann
 from speis.receipts.shopware import parse_shopware
 from speis.receipts.spar import parse_spar
+from speis.receipts.store_names import STORE_NAMES as STORE_NAMES
 from speis.receipts.till_photo import WordBox
 from speis.receipts.wolt import parse_wolt
 
@@ -84,32 +85,6 @@ def _parse_other_upload(text: str) -> ParsedReceipt:
 
 UPLOAD_PARSERS: Parsers = {**PARSERS, OTHER: _parse_other_upload}
 PHOTO_PARSERS: Parsers = {**PHOTO_CHAIN_PARSERS, OTHER: parse_generic}
-
-# The names people know the stores by, as `storeName` in the frontend shows them. Only a model
-# reads the receipts of a store that neither PARSERS nor PHOTO_PARSERS names, and names them by
-# these keys.
-STORE_NAMES: Mapping[str, str] = {
-    "kaufland": "Kaufland",
-    "rewe": "REWE",
-    "nahkauf": "Nahkauf",
-    "edeka": "EDEKA",
-    "wolt": "Wolt Market",
-    "flink": "Flink",
-    "aldi": "Aldi",
-    "hofer": "HOFER",
-    "billa": "BILLA",
-    "lidl": "Lidl",
-    "spar": "SPAR",
-    "netto": "Netto",
-    "dm": "dm",
-    "penny": "PENNY",
-    "norma": "NORMA",
-    "globus": "Globus",
-    "tegut": "tegut",
-    "alnatura": "Alnatura",
-    "rossmann": "Rossmann",
-    "mueller": "Müller",
-}
 
 
 class StoreReceipt(ParsedReceipt, frozen=True, kw_only=True):

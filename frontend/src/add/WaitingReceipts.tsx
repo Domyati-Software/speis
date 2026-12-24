@@ -37,9 +37,11 @@ function saveFolded(householdId: string, folded: boolean) {
 export function WaitingReceipts({
   householdId,
   onReview,
+  onMove,
 }: {
   householdId: string;
   onReview: (receipt: WaitingReceipt) => void;
+  onMove?: (id: string) => void;
 }) {
   const receipts = useWaitingReceipts(householdId).data ?? [];
   const { t } = useTranslation();
@@ -125,6 +127,15 @@ export function WaitingReceipts({
                     <Icon name="eye" size={16} />
                     {t("add.waiting.review")}
                   </button>
+                  {onMove && (
+                    <button
+                      type="button"
+                      className="pressable min-h-11 px-2 text-sm font-extrabold text-brand-ink"
+                      onClick={() => onMove(receipt.id)}
+                    >
+                      {t("add.waiting.move")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => void discard(receipt.id)}

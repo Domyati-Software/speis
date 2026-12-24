@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { asGmail, receiptPdf, signIn } from "./support";
+import { asGmail, foodId, receiptPdf, sendCommands, signIn } from "./support";
 
 /** A forwarded eBon mail as Cloudflare Email Routing hands it on: its results field first. */
 function ebonMail(from: string, ...items: string[]): string {
@@ -57,6 +57,35 @@ async function forwardFrom(
   });
   expect(response.status()).toBe(204);
 }
+
+test("a failed forward offers recovery even with no waiting receipts", async ({ page }) => {
+  const id = await signIn(page);
+  await forward(page, id, "PFAND 0,25 EURO  0,25 B *");
+  await page.goto(`/h/${id}/add`);
+  const retry = page.getByRole("button", { name: "PDF oder Foto auswählen" });
+  await expect(page.getByText(/Bon nicht lesbar/)).toBeVisible();
+  const choose = async () => {
+    const picker = page.waitForEvent("filechooser");
+    await retry.click();
+    return picker;
+  };
+  await (await choose()).setFiles({
+    name: "broken.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("broken"),
+  });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(retry).toBeEnabled();
+  await (await choose()).setFiles({
+    name: "bon.pdf",
+    mimeType: "application/pdf",
+    buffer: receiptPdf("SCHLAGSAHNE   0,99 B"),
+  });
+  await expect(page.getByRole("button", { name: "1 hinzufügen" })).toBeVisible();
+  await expect
+    .poll(async () => (await page.request.get(`/api/households/${id}/receipts/failures`)).json())
+    .toEqual([]);
+});
 
 test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ page }) => {
   const householdId = await signIn(page);
@@ -249,4 +278,64 @@ test("an eBon from a member's other mailbox arrives once they add it", async ({ 
   await page.goto(`/h/${householdId}/settings/receipt-mail`);
   await page.getByRole("button", { name: "anna@web.de entfernen" }).click();
   await expect(page.getByText("anna@web.de", { exact: true })).toBeHidden();
+});
+
+test("opt in, inspect, correct and undo an automatic eBon from Receipt Mail after departure", async ({
+  page,
+}) => {
+  // Includes a real 12-second visibility window and two full receipt editor visits.
+  test.setTimeout(90_000);
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    { type: "link_receipt_text", text: "MILCH", food_id: await foodId(page, id, "Milch") },
+  ]);
+  await openReceiptMail(page, id);
+  const toggle = page.getByRole("switch", { name: "Bekannte eBons automatisch hinzufügen" });
+  await expect(toggle).not.toBeChecked();
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  await expect(toggle).toBeFocused();
+  await forward(page, id, "MILCH     1,89 B");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto(`/h/${id}`);
+  const summary = "REWE · 1 Artikel automatisch hinzugefügt";
+  const entry = page.getByRole("article").filter({ hasText: summary });
+  await expect(entry).toBeVisible();
+  const view = entry.getByRole("button", { name: "Artikel ansehen" });
+  await view.click();
+  const review = page.getByRole("region", { name: "Kassenbon" });
+  await expect(review.getByText("Milch", { exact: true })).toBeVisible();
+  const save = review.getByRole("button", { name: "Änderungen speichern" });
+  await expect(save).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(view).toBeFocused();
+  await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(320);
+  const seen = page.waitForResponse(
+    (response) => response.url().endsWith("/dismiss") && response.status() === 204,
+    { timeout: 20000 },
+  );
+  await view.blur();
+  await entry.scrollIntoViewIfNeeded();
+  await seen;
+  await expect(entry).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(entry).toHaveCount(0);
+  await openReceiptMail(page, id);
+  await expect(toggle).toBeChecked();
+  await expect(entry.getByText(/Rückgängig bis/)).toBeVisible();
+  await view.click();
+  await review.getByText("Milch", { exact: true }).click();
+  await page.getByRole("button", { name: "Eins mehr", exact: true }).click();
+  await page.getByRole("button", { name: "Fertig", exact: true }).click();
+  await save.click();
+  const corrected = page
+    .getByRole("article")
+    .filter({ hasText: "REWE · 2 Artikel automatisch hinzugefügt" });
+  await expect(corrected).toBeVisible();
+  const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
+  expect((await stock()).lots).toMatchObject([{ units: 2 }]);
+  await corrected.getByRole("button", { name: "Rückgängig", exact: true }).click();
+  await expect(page.getByRole("article").getByText(/Import rückgängig gemacht/)).toBeVisible();
+  expect((await stock()).lots).toEqual([]);
 });

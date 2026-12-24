@@ -337,7 +337,10 @@ export function deleteFoodCommand(foodId: string, replacementId?: string): Delet
   };
 }
 
-export function setMinQuantityCommand(foodId: string, minQuantity: number): Command {
+export function setMinQuantityCommand(
+  foodId: string,
+  minQuantity: number,
+): Extract<Command, { type: "set_min_quantity" }> {
   return { type: "set_min_quantity", ...stamp(), food_id: foodId, min_quantity: minQuantity };
 }
 

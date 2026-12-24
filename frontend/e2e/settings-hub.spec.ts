@@ -162,3 +162,36 @@ test("narrow settings and Unpack keep their choices legible", async ({ page }) =
     expect(overflow).toEqual([]);
   }
 });
+
+test("a spice cupboard defaults to room temperature and the storage type can be changed", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/settings/locations`);
+  await page.getByRole("button", { name: "Ort hinzufügen" }).click();
+  const field = page.getByRole("textbox", { name: "Name des Orts" });
+  await field.fill("Gewürze");
+  const storage = page.getByRole("group", { name: "Wie lagerst du Lebensmittel hier?" });
+  await expect(storage.getByRole("radio")).toHaveCount(3);
+  await expect(storage.getByRole("radio", { name: "Gekühlt", exact: true })).toBeVisible();
+  await expect(storage.getByRole("radio", { name: "Ungekühlt", exact: true })).toBeChecked();
+  const frozen = storage.getByRole("radio", { name: "Tiefgekühlt", exact: true });
+  await frozen.check();
+  await field.fill("Gefriertruhe");
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await expect(page.getByText("Gefriertruhe", { exact: true })).toBeVisible();
+});
+
+test("an existing place of kind other can still be renamed", async ({ page }) => {
+  const id = await signIn(page);
+  await addLocation(page, id, "Keller");
+  await page.goto(`/h/${id}/settings/locations`);
+  await expect(page.getByText("Keller", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Ändern", exact: true }).click();
+  await page.getByRole("button", { name: "Keller umbenennen" }).click();
+  await page.getByRole("textbox", { name: "Name des Orts" }).fill("Weinkeller");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Weinkeller umbenennen" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Weinkeller", { exact: true })).toBeVisible();
+});

@@ -1,4 +1,28 @@
 {
+  "ebon": {
+    "title": "Bekannte eBons automatisch hinzufügen",
+    "help": "Für alle im Haushalt. Geprüfte eBons landen direkt im Vorrat, wenn Speis jede Zeile erkennt. Sonst wartet der Bon auf eure Prüfung.",
+    "saved": "Gespeichert",
+    "failed": "Speichern fehlgeschlagen. Erneut versuchen.",
+    "recent": "Letzte Importe",
+    "added_one": "{{store}} · {{count}} Artikel automatisch hinzugefügt",
+    "added_other": "{{store}} · {{count}} Artikel automatisch hinzugefügt",
+    "multiple": "{{count}} eBons hinzugefügt",
+    "view": "Artikel ansehen",
+    "more": "Mehr anzeigen",
+    "dismiss": "Ausblenden",
+    "undoing": "Wird rückgängig gemacht …",
+    "undone": "Import rückgängig gemacht",
+    "changed": "Artikel wurden geändert. Bitte einzeln prüfen.",
+    "until": "Rückgängig bis {{deadline}}",
+    "retry": "Aktualisierung fehlgeschlagen. Erneut versuchen.",
+    "save": "Änderungen speichern",
+    "discard": "Änderungen verwerfen?",
+    "unchanged": "Dein Vorrat bleibt unverändert.",
+    "updated": "Kassenbon aktualisiert",
+    "saving": "Wird gespeichert …",
+    "hint": "Entferne das Häkchen, um einen Artikel aus dem Vorrat zu nehmen."
+  },
   "common": {
     "add": "Hinzufügen",
     "undo": "Rückgängig",
@@ -34,6 +58,10 @@
     "pieceCount_other": "{{count}} Stück"
   },
   "actions": {
+    "eat": "Aufessen",
+    "drink": "Trinken",
+    "discard": "Wegwerfen",
+    "markOpen": "Als geöffnet markieren",
     "gone": "Weiß nicht",
     "eaten": "Gegessen",
     "drunk": "Getrunken",
@@ -51,8 +79,7 @@
       "freeze": "{{name}} eingefroren",
       "open": "{{name}} geöffnet",
       "move": "{{name}}: jetzt {{place}}"
-    },
-    "onList": "{{done}}, steht jetzt auf der Einkaufsliste"
+    }
   },
   "move": {
     "title": "Wohin mit {{name}}?",
@@ -358,6 +385,9 @@
     "fixed": "{{name}}: {{duration}} festgelegt"
   },
   "shopping": {
+    "stop": "Nicht nachkaufen",
+    "off": "Automatisches Nachkaufen für {{name}} deaktiviert",
+    "restocked": "{{name}} zur Einkaufsliste hinzugefügt",
     "emptyTitle": "Deine Liste ist leer",
     "autoEntry": "{{name}} von selbst hinzugefügt",
     "title": "Einkaufen",
@@ -372,6 +402,15 @@
     "inBasket": "Im Korb · zurück auf die Liste",
     "empty": "Schreib auf, was du brauchst. Was zu Hause ausgeht, kommt automatisch dazu.",
     "toBuy": "Noch offen · {{count}}",
+    "group": "Nach Kategorie",
+    "order": "Reihenfolge",
+    "up": "{{name}} nach oben",
+    "down": "{{name}} nach unten",
+    "other": "Sonstiges",
+    "disconnected": "Offline",
+    "liveAdded": "{{name}} hinzugefügt",
+    "changes_one": "{{count}} Änderung",
+    "changes_other": "{{count}} Änderungen",
     "basket": "Im Korb · {{count}}",
     "basketProgress": "{{count}} von {{total}} im Korb",
     "unpackHint": "Kommt beim Auspacken in den Vorrat",
@@ -542,13 +581,17 @@
       "add": "Ort hinzufügen",
       "addButton": "Hinzufügen",
       "nameLabel": "Name des Orts",
-      "namePlaceholder": "z. B. Keller",
-      "kindLabel": "Was für ein Ort?",
+      "kindLabel": "Wie lagerst du Lebensmittel hier?",
       "kind": {
         "fridge": "Kühlt",
         "freezer": "Friert",
         "pantry": "Vorrat",
         "other": "Anderes"
+      },
+      "storageOption": {
+        "fridge": "Gekühlt",
+        "freezer": "Tiefgekühlt",
+        "pantry": "Ungekühlt"
       },
       "rename": "{{name}} umbenennen",
       "up": "{{name}} nach oben",
@@ -595,7 +638,7 @@
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",
-      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, oder von einem Postfach, das du unten hinzufügst, an diese Adresse weiter. Gmail, Outlook und Yahoo können sie auch automatisch weiterleiten. Der Kassenbon wartet dann unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
+      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, oder von einem Postfach, das du unten hinzufügst, an diese Adresse weiter. Gmail, Outlook und Yahoo können sie auch automatisch weiterleiten. Der Kassenbon wartet standardmäßig unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
       "forwarding": {
         "asks": "{{service}} fragt, bevor {{email}} Mails hierher weiterleitet.",
         "confirm": "In {{service}} bestätigen",
@@ -604,7 +647,7 @@
       },
       "gmail": {
         "title": "Gmail einrichten",
-        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten dann unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an, außer du fügst sie unten hinzu.",
+        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten standardmäßig unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an, außer du fügst sie unten hinzu.",
         "add": "Speis als Weiterleitungsadresse hinzufügen",
         "addHow": "Geht nur am Computer, nicht in der Gmail-App auf dem Handy. Öffne „Weiterleitung und POP/IMAP“, klicke auf „Weiterleitungsadresse hinzufügen“, füge die Adresse oben ein, dann „Weiter“ und „Fortfahren“.",
         "openSettings": "Gmail-Einstellungen öffnen",
@@ -749,6 +792,12 @@
     },
     "addedOnClose": "{{name}} hinzugefügt",
     "receipt": {
+      "already": "Schon hinzugefügt · {{count}}",
+      "recent": "Vor {{when}} von {{name}} hinzugefügt",
+      "hours": "{{count}} Std.",
+      "minutes": "{{count}} Min.",
+      "partial": "{{count}} schon hinzugefügt",
+      "skip": "Bons überspringen bereits ausgepackte Artikel.",
       "matches": "Beste Treffer",
       "likely": "Passend",
       "clues": {
@@ -777,15 +826,18 @@
       "readingPhotos_one": "Foto wird gelesen …",
       "readingPhotos_other": "{{count}} Bilder werden gelesen …",
       "savingLater": "Kassenbon wird für später gespeichert …",
-      "steps": {
-        "smooth": "Kassenbon wird glattgestrichen …",
-        "decode": "Kryptische Abkürzungen werden entziffert …",
-        "intelligence": "Deine Speis Intelligence wertet den Bon aus …",
-        "prices": "Preise und Mengen werden zusammengerechnet …",
-        "filter": "Pfand und Tragetaschen werden aussortiert …",
-        "places": "Kühlschrank, Vorrat und Tiefkühler werden sortiert …",
-        "fresh": "Haltbarkeiten werden geschätzt …",
-        "list": "Einkaufsliste wird abgeglichen …"
+      "shared": {
+        "title": "Geteilter Bon",
+        "chooseHome": "Für welchen Haushalt?",
+        "invalid": "Bitte ein PDF oder bis zu acht Bilder auswählen",
+        "unavailable": "Bon nicht verfügbar",
+        "offline": "Offline",
+        "unreadable": "Kassenbon nicht lesbar",
+        "manual": "Manuell hinzufügen",
+        "retry": "Erneut versuchen",
+        "chooseFile": "Datei auswählen",
+        "saving": "Wird gespeichert …",
+        "queued": "Nach dem Lesen speichern"
       },
       "empty": "Auf diesem Kassenbon steht nichts zu essen.",
       "title": "Kassenbon",
@@ -823,6 +875,8 @@
       "added_one": "{{count}} Teil dazu",
       "added_other": "{{count}} Teile dazu",
       "nothingChecked": "Nichts ausgewählt",
+      "reviewHere_one": "{{count}} Artikel muss in diesem Haushalt geprüft werden.",
+      "reviewHere_other": "{{count}} Artikel müssen in diesem Haushalt geprüft werden.",
       "open_one": "{{count}} Zeile kennt Speis noch nicht. Tipp sie an und wähl ein Lebensmittel, oder markier sie als „Kein Lebensmittel“.",
       "open_other": "{{count}} Zeilen kennt Speis noch nicht. Tipp eine an und wähl ein Lebensmittel, oder markier sie als „Kein Lebensmittel“.",
       "skipTitle_one": "{{count}} Zeile ohne Lebensmittel",
@@ -878,6 +932,10 @@
     },
     "perPack": "Pro Packung",
     "waiting": {
+      "noPdf": "Kein PDF angehängt",
+      "unreadable": "Bon nicht lesbar",
+      "choose": "PDF oder Foto auswählen",
+      "dismiss": "Ausblenden",
       "label": "Kassenbons zum Ansehen",
       "count_one": "{{count}} Kassenbon wartet",
       "count_other": "{{count}} Kassenbons warten",
@@ -889,6 +947,11 @@
       "items_one": "{{count}} Artikel",
       "items_other": "{{count}} Artikel",
       "review": "Ansehen",
+      "move": "Verschieben",
+      "moveTitle": "In welchen Haushalt verschieben?",
+      "moveHint": "Deine Änderungen bleiben erhalten. Fehlende Lebensmittel kannst du im neuen Haushalt zuordnen.",
+      "moved": "Bon nach „{{name}}“ verschoben",
+      "movedBack": "Bon zurückverschoben",
       "throwAway": "Wegwerfen",
       "thrownAway": "Kassenbon weggeworfen",
       "saved": "Kassenbon für später gespeichert",
@@ -932,6 +995,7 @@
   },
   "badge": {
     "bestBeforeShort": "MHD",
+    "useBy": "Verbrauchsdatum",
     "bestBeforeLong": "mindestens haltbar bis",
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
@@ -1579,10 +1643,16 @@
     }
   },
   "takeOut": {
-    "eaten": "Wie viele gegessen?",
-    "drunk": "Wie viele getrunken?",
-    "discarded": "Wie viele weggeworfen?",
-    "left": "{{count}} im Haus",
+    "packs": {
+      "eaten": "Wie viele Packungen?",
+      "discarded": "Wie viele Packungen wegwerfen?"
+    },
+    "menu": "Weitere Aktionen",
+    "eaten": "Wie viele davon?",
+    "discarded": "Wie viele wegwerfen?",
+    "remaining_zero": "Keine übrig",
+    "remaining_other": "{{count}} übrig",
+    "remaining_one": "{{count}} übrig",
     "all": "Alle {{count}}",
     "pack": "−{{count}}",
     "packLabel": "Packung mit {{count}} entfernen"
@@ -1657,7 +1727,23 @@
       "lightMode": "Hellen Modus aktivieren",
       "darkMode": "Dunklen Modus aktivieren"
     },
+    "trust": {
+      "title": "Deine Daten bei Speis",
+      "photos": "Bonfotos",
+      "photosBody": "Speis liest hochgeladene Fotos auf dem eigenen Server. Auch KI-Dienste können die Fotos verarbeiten. Bei aktivierter Bonsammlung speichert Speis die Fotos für das Training.",
+      "iphone": "iPhone",
+      "iphoneBody": "Wähle im Apple-Kurzbefehl „Auf dem Gerät“, damit Apple Intelligence das Foto lokal liest.",
+      "cookies": "Cookies",
+      "cookiesBody": "Ein notwendiges Sitzungscookie hält dich angemeldet. Keine Werbe- oder Tracking-Cookies von Drittanbietern.",
+      "account": "Konto",
+      "accountBody": "In den Einstellungen kannst du dein Konto selbst löschen. Du bestätigst zum Schluss.",
+      "link": "Datenschutz"
+    },
     "hero": {
+      "sampleTitle": "Beispiel-eBon",
+      "sampleRead": "Beispielbon einlesen",
+      "sampleReset": "Bon ansehen",
+      "sampleResult": "Beispiel · {{count}} Artikel im Vorrat",
       "title": "Die Vorrats-App,",
       "accent": "die von euch lernt.",
       "subtitle": "Speis Intelligence lernt eure Bonkürzel und schätzt mit euren Angaben, wie lange Lebensmittel bei euch halten.",
@@ -1668,7 +1754,6 @@
       "autoAdded": "Automatisch ergänzt"
     },
     "demo": {
-      "market": "Frischemarkt",
       "total": "Summe",
       "step": "Demo {{step}} / 3",
       "confirm": "Bestätige einen Artikel vom Bon",
@@ -2046,7 +2131,6 @@
     "still": "Danke! {{name}} ist noch da.",
     "less": "Danke! {{name}} ist weniger geworden.",
     "gone": "{{name}} ist weg.",
-    "listed": "{{name}} steht auf der Liste",
     "missing": "{{name}} ist nicht mehr im Vorrat.",
     "expired": "Dieser Check ist nicht mehr da."
   }
