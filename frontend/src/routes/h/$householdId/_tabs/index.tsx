@@ -9,6 +9,7 @@ import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstCheck } from "../../../../ui/FirstCheck";
+import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
@@ -27,6 +28,7 @@ import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../u
 import { ReminderCard } from "../../../../ui/ReminderCard";
 import { offersCheck } from "../../../../ui/reminderCardState";
 import { useStockList } from "../../../../ui/StockList";
+import { WeekStreak } from "../../../../ui/WeekStreak";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: EatSoon,
@@ -137,6 +139,7 @@ function EatSoon() {
               <span className="sm:hidden">{formatDate(today, language, "short")}</span>
               <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
             </time>
+            <WeekStreak household={household} />
           </div>
           {stock.isPending ? (
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
@@ -169,6 +172,7 @@ function EatSoon() {
         )}
       </header>
 
+      <FirstReceiptRecap householdId={householdId} />
       <BasketCard householdId={householdId} />
       {stock.isPending ? (
         <SkeletonList count={5} />

@@ -192,3 +192,34 @@ test("a fixed shelf life is listed as set by you, and forgetting it leaves what 
   await forget.click();
   await expect(row).toBeHidden();
 });
+
+test("Intelligence counts what the household has taught Speis", async ({ page }) => {
+  const householdId = await signIn(page);
+  const card = (title: string) => page.getByRole("listitem").filter({ hasText: title });
+
+  // A new household has taught nothing yet, so the cards carry no numbers.
+  await page.goto(`/h/${householdId}/intelligence`);
+  await expect(card("Wo was hingehört")).toBeVisible();
+  await expect(page.getByText("gemerkt")).toHaveCount(0);
+
+  const location = await fridge(page, householdId);
+  const add = async (name: string) => ({
+    type: "add",
+    food_id: await foodId(page, householdId, name),
+    location_id: location,
+    expires_on: day(5),
+    date_kind: "best_before",
+    units: 1,
+  });
+  const butter = await add("Butter");
+  await sendCommands(page, householdId, [
+    butter,
+    await add("Paprika"),
+    { type: "link_barcode", barcode: "4006040000013", food_id: butter.food_id },
+  ]);
+  await page.reload();
+
+  await expect(card("Barcodes")).toContainText("1 gemerkt");
+  await expect(card("Wo was hingehört")).toContainText("2 gemerkt");
+  await expect(card("Bon-Zeilen")).not.toContainText("gemerkt");
+});

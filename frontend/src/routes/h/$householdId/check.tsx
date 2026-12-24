@@ -97,6 +97,31 @@ function deleteRun(sessionKey: string) {
   notifyRun(sessionKey);
 }
 
+function buildRun(
+  stock: readonly StockItem[],
+  foods: ReadonlyMap<string, FoodChoice>,
+  locations: Household["locations"],
+  today: IsoDate,
+  checkScope: CheckScope,
+  householdId: string,
+): RunRecord {
+  const queue = smartQueue(
+    stock,
+    foods,
+    locations,
+    today,
+    checkScope,
+    skippedLotIds(householdId, today),
+  );
+  return {
+    session: createCheckSession(
+      queue,
+      stock.map((item) => item.id),
+    ),
+    pendingReversal: false,
+  };
+}
+
 function FridgeCheck() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -170,27 +195,18 @@ function CheckRunner({
   const restock = useRestockActions(householdId);
   const lotName = useLotName();
 
+  const createRun = useCallback(
+    () => buildRun(stock, foods, household.locations, today, checkScope, householdId),
+    [stock, foods, household.locations, today, checkScope, householdId],
+  );
+
   const initialRef = useRef<RunRecord | null>(null);
   if (!initialRef.current) {
     const saved = getRun(sessionKey);
     if (saved && saved.session.finishedAt === null && saved.session.slots.length > 0) {
       initialRef.current = saved;
     } else {
-      const queue = smartQueue(
-        stock,
-        foods,
-        household.locations,
-        today,
-        checkScope,
-        skippedLotIds(householdId, today),
-      );
-      const created: RunRecord = {
-        session: createCheckSession(
-          queue,
-          stock.map((item) => item.id),
-        ),
-        pendingReversal: false,
-      };
+      const created = createRun();
       runStore.set(sessionKey, created);
       initialRef.current = created;
     }
@@ -206,6 +222,16 @@ function CheckRunner({
 
   const [countedSheet, setCountedSheet] = useState<CountedSheetBasis | null>(null);
   const closingRef = useRef(false);
+
+  // A run with nothing to check is a guess from the copy of the stock the phone held when the
+  // check opened. After a tap on a reminder that copy can be days old, so stock that arrives
+  // later starts the run.
+  const empty = session.slots.length === 0;
+  useEffect(() => {
+    if (!empty || closingRef.current) return;
+    const fresh = createRun();
+    if (fresh.session.slots.length > 0) setRun(sessionKey, fresh);
+  }, [empty, createRun, sessionKey]);
 
   const updateSession = (next: CheckSession) => {
     setRun(sessionKey, { session: next, pendingReversal: false });
