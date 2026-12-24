@@ -5,8 +5,9 @@ import { localDate } from "../../../../data/map";
 import { useFoods, useHousehold, useImpact } from "../../../../data/queries";
 import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney, formatWastedMoney } from "../../../../ui/impactFormat";
+import { formatMoney, formatMonthName, formatWastedMoney } from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
+import { listMotion } from "../../../../ui/motion";
 import {
   Avatar,
   SectionTitle,
@@ -60,9 +61,7 @@ function ImpactPage() {
   const members = useHousehold(householdId).data?.members ?? [];
 
   const monthName = (date: IsoDate, style: "short" | "long") =>
-    new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(
-      new Date(`${date}T00:00:00Z`),
-    );
+    formatMonthName(date, language, style);
   const food = (id: string | null) => foods.find((f) => f.id === id);
 
   const tally = impact?.tally;
@@ -88,7 +87,7 @@ function ImpactPage() {
     : 100;
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
-    <div className="tab-page tab-page-narrow">
+    <div ref={listMotion} className="tab-page tab-page-narrow">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -299,11 +298,7 @@ function ImpactPage() {
             </section>
           )}
 
-          <Spending
-            householdId={householdId}
-            months={impact.spending ?? []}
-            currency={impact.currency}
-          />
+          <Spending householdId={householdId} months={impact.spending} currency={impact.currency} />
 
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">

@@ -7269,6 +7269,7 @@
                     "range",
                     "rescued_cents",
                     "rescued_items",
+                    "spending",
                     "tally",
                     "top_wasted",
                     "wasted_cents"

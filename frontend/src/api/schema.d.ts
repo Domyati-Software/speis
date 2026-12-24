@@ -1419,7 +1419,7 @@ export interface components {
             biggest_saves: components["schemas"]["ImpactSave"][];
             top_wasted: components["schemas"]["ImpactWastedFood"][];
             entries: components["schemas"]["ImpactWasteEntry"][];
-            spending?: components["schemas"]["SpendingMonth"][];
+            spending: components["schemas"]["SpendingMonth"][];
         };
         /** ImpactSave */
         ImpactSave: {

@@ -13,7 +13,7 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import FromPath, JSONBody, QueryParameter
 from msgspec import Meta, Struct
-from sqlalchemy import Date, Select, and_, func, select
+from sqlalchemy import ColumnElement, Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -185,7 +185,7 @@ class ImpactReport(Struct):
     biggest_saves: list[ImpactSave]
     top_wasted: list[ImpactWastedFood]
     entries: list[ImpactWasteEntry]
-    spending: list[SpendingMonth] = msgspec.field(default_factory=list)
+    spending: list[SpendingMonth]
 
 
 async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
@@ -282,7 +282,12 @@ async def load_events(
 
 
 async def _spending(
-    db: AsyncSession, household: Household, months: list[date], start: datetime, end: datetime
+    db: AsyncSession,
+    household_id: UUID,
+    local_month: ColumnElement[date],
+    months: list[date],
+    start: datetime,
+    end: datetime,
 ) -> list[SpendingMonth]:
     """What the household paid per month and food category, from the prices its receipts
     printed. An add without a receipt price has no price to count, and an undone add was not
@@ -290,14 +295,11 @@ async def _spending(
     command = EventRow.payload["command"]
     price = command["unit_price_cents"].as_integer()
     pack = func.coalesce(command["pack_size"].as_integer(), 1)
-    local_month = sql_cast(
-        func.date_trunc("month", func.timezone(household.timezone, EventRow.occurred_at)), Date
-    )
     rows = await db.execute(
         select(local_month, Food.category, func.sum(price * ((EventRow.units + pack - 1) // pack)))
         .outerjoin(Food, Food.id == EventRow.food_id)
         .where(
-            EventRow.household_id == household.id,
+            EventRow.household_id == household_id,
             EventRow.kind == "add",
             EventRow.undone_by.is_(None),
             EventRow.occurred_at >= start,
@@ -515,7 +517,9 @@ async def load_impact(
         biggest_saves=biggest_saves,
         top_wasted=top_wasted,
         entries=waste_entries[:50],
-        spending=await _spending(db, household, trend_months, at(trend_months[0]), at(range_end)),
+        spending=await _spending(
+            db, household_id, local_month, trend_months, at(trend_months[0]), at(range_end)
+        ),
     )
 
 
