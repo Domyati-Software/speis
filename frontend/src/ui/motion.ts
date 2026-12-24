@@ -90,17 +90,18 @@ function leave(ghost: HTMLElement, frames: Keyframe[], duration: number, easing:
 let activeSheet: HTMLElement | null = null;
 
 /** A closing sheet leaves the way it came: down on a phone, fading in the middle of a wide screen.
- * One sheet replacing another fades where it stands, so the two do not cross. */
+ * One sheet replacing another fades where it stands, so the two do not cross. `host` is the element
+ * the sheet is rendered into, and the copy that plays the way out goes there too. */
 export function useSheetExit(
   panel: RefObject<HTMLElement | null>,
   backdrop: RefObject<HTMLElement | null>,
+  host: HTMLElement | null,
 ) {
   useLayoutEffect(() => {
     const sheet = panel.current;
     const shade = backdrop.current;
-    if (!sheet || !shade) return;
+    if (!sheet || !shade || !host) return;
     activeSheet = sheet;
-    const host = sheet.closest<HTMLElement>("dialog") ?? document.body;
     return () => {
       // An automated browser looks for a text the instant a sheet closes and would find it twice,
       // once on the page and once on the copy. So the copy is for people only.
@@ -132,7 +133,7 @@ export function useSheetExit(
         }
       });
     };
-  }, [panel, backdrop]);
+  }, [panel, backdrop, host]);
 }
 
 type Place = { x: number; y: number };
