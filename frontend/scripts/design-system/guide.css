@@ -352,13 +352,16 @@
   border-radius: 50%;
   background: var(--brand);
   margin-inline-start: calc(var(--at) * (100% - 20px));
-  transition: margin-inline-start 260ms var(--ease-spring);
+  transition: margin-inline-start var(--pop) var(--ease-spring);
 }
 .curve-dot.curve-out {
-  transition: margin-inline-start 220ms var(--ease-out);
+  transition: margin-inline-start var(--dialog-in) var(--ease-out);
 }
 .curve-dot.curve-sheet {
-  transition: margin-inline-start 340ms var(--ease-sheet);
+  transition: margin-inline-start var(--sheet-in) var(--ease-sheet);
+}
+.curve-dot.curve-in {
+  transition: margin-inline-start 240ms var(--ease-in);
 }
 @media (prefers-reduced-motion: reduce) {
   .curve-dot {

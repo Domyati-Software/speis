@@ -381,6 +381,7 @@ lots (
   level text not null check (level in ('full', 'half', 'low')),   -- of the opened unit
   date_kind text not null check (date_kind in ('use_by', 'best_before')),
   opened_on date,                        -- one unit is open since this day
+  frozen_on date,                        -- in a freezer since this day; null anywhere else
   needs_review boolean not null default false,
   estimated boolean not null default false,   -- the date is a prediction, shown with "~"
   added_by uuid references users,
@@ -556,7 +557,7 @@ Two phones can send commands that were written against an older stock. Individua
 
 - `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records `units: 0`.
 - A command for a lot that no longer exists is applied as a no-op and recorded as an event.
-- `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
+- `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, the earlier day in the freezer, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
 
 Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Undo rejects a stale snapshot with `stock_changed` if a later active edit touched the same lot, price, shopping entry or link.
 
@@ -582,7 +583,7 @@ GET  /api/households/{id}/stock                      all lots, shopping entries 
 PUT  /api/households/{id}/shopping/trip              start your shopping trip, or extend it to two hours from now
 DELETE /api/households/{id}/shopping/trip            end your shopping trip
 PATCH /api/households/{id}/membership                your own settings for the household: notify_trips, notify_expiry, notify_check, icon
-POST /api/households/{id}/check-reminder             ask for one fridge check reminder: {at} within 24 hours, or {next_reminder: true}
+POST /api/households/{id}/check-reminder             ask for one fridge check reminder: {at} within 7 days, or {next_reminder: true}
 DELETE /api/households/{id}/check-reminder           take that reminder back
 GET  /api/households/{id}/foods                      categories, foods with habits and predictions, the add grid
 GET  /api/households/{id}/foods/search?q=            trigram search over food_terms
@@ -613,10 +614,13 @@ GET  /api/health
 
 - `rescued_this_week`: units used up this week from lots whose date was at most three days after the day they were used up, overdue lots included.
 - `this_month` and `last_month`: units `eaten` (`use_up`), `frozen` (`freeze`), and `thrown_away` (`discard`).
+- `week_streak`: the weeks in the household's streak, and `week_kept`: whether the running week is one of them. A week is active when it holds an event that says something about the food in the kitchen (`KITCHEN_KINDS` in `stock/streak.py`: adding, removing, moving, freezing, opening, dating and confirming; not lists, recipes or names). `week_streak()` walks back from the running week, counts active weeks and stops at two quiet weeks in a row. The running week is never a quiet one, because it can still be kept.
 
 Undone events do not count.
 
-`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
+`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count. The impact report's `top_wasted` adds `early_location_id`: the place most of those lots were kept, when at least half of them were thrown away before their date or had none (`spoiled_early_in` in `stock/routes.py`). The phone offers `set_shelf_life` there with `days - 1`, unless the household fixed the days or the shelf life is that short already (`shorterShelfLife` in `ui/wasteFix.ts`).
+
+`GET /impact` serves the food report. Its `spending` holds one entry for each of the same six months, oldest first, whatever `range` asks for: the month's `cents` and its `categories`, largest first. It sums the `add` events that carry a receipt's `unit_price_cents`, counted in the month they were added on the household's clock, under the category the food has today. The price is per pack, so an add of ten eggs with `pack_size` 10 counts once. An add without a price is left out, since nobody said what it cost, and so is an undone add. `category` is null for a food that was deleted since. It reads `events` only, so it needs no table and no migration.
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
@@ -1204,7 +1208,7 @@ type ReceiptReview = {
 /login
 /invite/$code                    preview a household, sign in if needed, and join
 /h/$householdId/                 use soon list, Cook tonight card, gear to the household
-/h/$householdId/inventory        stock by place; its search field opens Do I have
+/h/$householdId/inventory        stock by place; its search field opens Do I have; ?place=<id> opens it on one place
 /h/$householdId/inventory/have?q=          Do I have: answer, recent questions, kinds of food
 /h/$householdId/inventory/have/$category   every lot of one kind, soonest first
 /h/$householdId/recipes          recipes that use what expires soon, then all recipes
@@ -1216,6 +1220,7 @@ type ReceiptReview = {
 /h/$householdId/shopping         shopping list
 /h/$householdId/settings         household: members and invites, places, your households, reminder times, leave
 /h/$householdId/waste            waste log: this or last month, what gets thrown away most
+/h/$householdId/check            fridge check; ?unsure=true only unsure lots, ?scope=all the whole fridge, ?location=<id> one place
 /welcome?step=                   first sign-in: household, Home Screen, reminder times
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
@@ -1294,6 +1299,16 @@ A member’s iPhone shortcut posts structured receipt JSON to `POST /api/inbound
 - **Pure parsing.** `parse_shortcut_receipt()` in `receipts/shortcut.py` unwraps RTF (`text/rtf` from Apple Shortcuts' **Use Model** file output) and optional Markdown code fences, accepts both the readable dictionary format (`is_receipt`, `store`, `lines`, optional `total`) and the compact model format, normalizes store aliases, skips negative prices, keeps zero prices as unpriced items, filters deposits and empties via `bought()`, and delegates store-specific key and name rules to `model_read.answered_receipt()`. An optional `english` (or `search_name` / `translation`) field is stored on `ReceiptLine.search_name` as a catalog-matching fallback while keeping the original printed text as the display name and alias key. When `total` is provided and every line has a valid price, a positive shortfall becomes `AmountMissing`.
 - **Storage and push.** Accepted receipts are inserted into `waiting_receipts` and push household members via `ReceiptArrived` in a `BackgroundTask` after the database transaction commits.
 
+### Freezer age
+
+- `lots` has `frozen_on: date | None`. It is not part of `LotKey`.
+- `add` into a freezer sets it to today. `freeze` and `move` into a freezer set it to today, and between two freezers they keep it. `move` out of a freezer clears it. `set_expiry`, `set_variant` and `open` keep it. A merge keeps the earlier one.
+- `apply` does not know the places. Its caller passes `into_freezer` (`intoFreezer` on the phone): the place an `add`, `move` or `freeze` puts food in is a freezer. The server reads the place's kind. The phone reads the household's places from its cache, and until it has them it leaves the day to the server.
+- These rules are cases in `shared/stock-cases.json`, whose `freezers` lists the freezers, so `apply.py` and `apply.ts` change together.
+- The migration sets `frozen_on` to the local day of `added_at` for lots that are already in a freezer.
+- An undo restores the lot as its event stored it. An event from before this column has no day, so the lot comes back without one and shows its date alone.
+- `shelfOrder` in `ui/model.ts` sorts a shelf whose lots are all in a freezer by the oldest `frozen_on`, lots without a day last, and every other shelf by name.
+
 ### Shopping trips
 
 How [the design's Shopping trips](design.md#shopping-trips) are built. The routes live in `stock/trips.py`.
@@ -1310,7 +1325,7 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 - `GET /me` returns the effective `notify_expiry`, `notify_check`, and `notify_trips` flags for each household. `PATCH /households/{id}/membership` updates any of those flags (and `icon`) independently and returns the updated `Me`.
 - Expiry reminders (`notify_expiry`) follow the main household unless the member changes the switch; returning the switch to its default clears the override. Fridge check reminders (`notify_check`) default to `true` for new memberships (while existing rows at migration preserved their prior effective expiry opt-in) and are toggled independently of `notify_expiry`.
 - Both scheduled reminder types share `users.digest_times` in each household's time zone, and the sender claims each scheduled time under a row lock before sending the push. When both are enabled, expiry takes priority over a fridge check for that slot; turning off `notify_expiry` while keeping `notify_check` on still delivers fridge check pushes on the user's schedule, and turning off `notify_check` suppresses fridge checks without affecting expiry pushes.
-- **Requested fridge check.** After a shop a member can ask for one fridge check reminder at a time they choose. `POST /households/{id}/check-reminder` stores it in `memberships.check_remind_at` and returns the updated `Me`, whose household entry carries `check_remind_at`. A later request replaces the earlier one. It is not a new push category: it is a fridge check, so `notify_check` controls it. Booking is refused with `check_reminder_muted` or `check_reminder_paused` while the member gets no fridge checks and with `check_reminder_no_phone` while no browser receives their pushes. Turning `notify_check` off clears the column. `notifications/requested_checks.py` runs in the reminder loop before the scheduled reminders. It clears the column under the membership row lock before it pushes, so a crash loses the push and never repeats it. It then sends nothing when the reminder is three hours late, when the member is muted, paused or without a phone, or when the smart fridge check would no longer ask about a lot with drift of 1 or more, for example because someone checked in the meantime. `smart_queue` in `stock/drift.py` mirrors the smart scope of `selectQueue` in `drift.ts`, and `shared/drift-cases.json` holds its cases for both sides. A sent reminder stamps `unsure_nudged_on`, so the weekly fridge check waits its week. When a scheduled reminder is due for the member in the same run, both arrive as one push: the expiry text, then "Also: is Milk still there?", under the slot's tag, and `last_digest_slot` is claimed so the scheduled reminder does not follow. The push opens `/h/{id}/check`. On the phone, `add/afterShop.ts` decides what the card after a receipt shows. It offers the check only when a lot outside its own questions has drift of 1 or more, the same test the sender applies, so a reminder that can be booked is one that would be sent. What the receipt added is kept in memory per household for the day and never stored.
+- **Requested fridge check.** A member can ask for one fridge check reminder at any time within the next 7 days (or at their next daily reminder time). `POST /households/{id}/check-reminder` stores it in `memberships.check_remind_at` and returns the updated `Me`, whose household entry carries `check_remind_at`. A later request replaces the earlier one. Because the member asked for it explicitly, it works even when automatic weekly fridge checks (`notify_check`) are turned off, and turning `notify_check` off does not clear an already-booked reminder. Booking is refused with `check_reminder_paused` while all reminders are paused and with `check_reminder_no_phone` while no browser receives their pushes. `notifications/requested_checks.py` runs in the reminder loop before the scheduled reminders. It clears the column under the membership row lock before it pushes, so a crash loses the push and never repeats it. It then sends nothing when the reminder is three hours late, when the member is paused or without a phone, or when the smart fridge check would no longer ask about a lot with drift of 1 or more, for example because someone checked in the meantime. `smart_queue` in `stock/drift.py` mirrors the smart scope of `selectQueue` in `drift.ts`, and `shared/drift-cases.json` holds its cases for both sides. A sent reminder stamps `unsure_nudged_on`, so the weekly fridge check waits its week. When a scheduled expiry reminder is due for the member in the same run, both arrive as one push: the expiry text, then "Also: is Milk still there?", under the slot's tag, and `last_digest_slot` is claimed so the scheduled reminder does not follow. The push opens `/h/{id}/check`. On the phone, `add/afterShop.ts` decides what the card after a receipt shows. It offers the check only when a lot outside its own questions has drift of 1 or more, the same test the sender applies, so a reminder that can be booked is one that would be sent. What the receipt added is kept in memory per household for the day and never stored.
 - **Bought again, from an automatic eBon.** `receive_ebon` returns an `Arrival` whose `replaced` names the food an older lot of which the purchases probably replaced, by `replaced_by` in `stock/drift.py`. That is the rule of `replaces` in the app's `overlap.ts`, and the `bought again:` cases in `shared/drift-cases.json` run against both, so the push never asks what the card on Eat soon does not show. `ReceiptArrived.replaced` carries the name in both languages, as one message goes to every member.
 
 ## Configuration

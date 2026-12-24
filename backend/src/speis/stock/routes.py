@@ -1,5 +1,5 @@
 import hashlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
 from statistics import median_low
@@ -13,17 +13,18 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import FromPath, JSONBody, QueryParameter
 from msgspec import Meta, Struct
-from sqlalchemy import Date, Select, and_, func, select
+from sqlalchemy import ColumnElement, Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import EventImpact, EventRow, Household, User
+from speis.db.models import EventImpact, EventRow, Food, Household, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
 from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry, StoredState, stored_state
 from speis.stock.storage import load_lots, load_shopping
+from speis.stock.streak import KITCHEN_KINDS, week_streak
 from speis.stock.trips import Trip, running_trips
 
 MAX_COMMANDS = 500
@@ -74,6 +75,9 @@ class Stats(Struct):
     currency: str = "EUR"
     rescued_cents_this_month: int = 0
     rescued_cents_last_month: int = 0
+    # Weeks in the household's streak, and whether the week that is running is already one.
+    week_streak: int = 0
+    week_kept: bool = False
 
 
 class WasteEntry(Struct):
@@ -139,6 +143,9 @@ class ImpactWastedFood(Struct):
     days: int
     wasted_cents: int
     exact: bool = False
+    early_location_id: UUID | None = None
+    """Set when at least half of the lots were thrown away before their date, or had none: the
+    place most of them were kept. The date came too late there, so a shorter shelf life helps."""
 
 
 class ImpactWasteEntry(Struct):
@@ -152,8 +159,25 @@ class ImpactWasteEntry(Struct):
     exact: bool = False
 
 
+class SpendingCategory(Struct):
+    """What a household paid for one food category. `category` is None for food that was
+    deleted since."""
+
+    category: str | None
+    cents: int
+
+
+class SpendingMonth(Struct):
+    """What a household paid for food it added in a month, by category, largest first."""
+
+    month: date
+    cents: int
+    categories: list[SpendingCategory]
+
+
 class ImpactReport(Struct):
-    """Household food value analytics for a timeframe (`month`, `3m`, `year`)."""
+    """Household food value analytics for a timeframe (`month`, `3m`, `year`). `spending` covers
+    the months of `months`, whatever the timeframe."""
 
     range: ImpactRange
     month: date
@@ -168,6 +192,7 @@ class ImpactReport(Struct):
     biggest_saves: list[ImpactSave]
     top_wasted: list[ImpactWastedFood]
     entries: list[ImpactWasteEntry]
+    spending: list[SpendingMonth]
 
 
 async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
@@ -214,12 +239,32 @@ def _add_months(month: date, months: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
+def _discarded_lots(rows: list[tuple[datetime, StoredState]]) -> list[tuple[datetime, Lot]]:
+    return [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+
+
 def _waste_tip(rows: list[tuple[datetime, StoredState]]) -> tuple[Literal["opened", "days"], int]:
-    before = [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+    before = _discarded_lots(rows)
     opened = sum(1 for _, lot in before if lot.opened_on is not None)
     ages = [max(0, (at - lot.added_at).days) for at, lot in before]
     usual = median_low(ages) if ages else 0
     return ("opened" if before and opened * 2 >= len(before) else "days"), usual
+
+
+def spoiled_early_in(rows: list[tuple[datetime, StoredState]], zone: ZoneInfo) -> UUID | None:
+    """The place most of these thrown-away lots were kept, when at least half of them were thrown
+    away before their date or had no date. None when most were thrown away on or after their
+    date: the household was warned in time, and an earlier date would only add waste."""
+    before = _discarded_lots(rows)
+    early = sum(
+        1
+        for at, lot in before
+        if lot.expires_on is None or at.astimezone(zone).date() < lot.expires_on
+    )
+    if not before or early * 2 < len(before):
+        return None
+    places = Counter(lot.location_id for _, lot in before)
+    return min(places, key=lambda place: (-places[place], str(place)))
 
 
 async def load_events(
@@ -261,6 +306,46 @@ async def load_events(
         ],
         next_before=rows[-1].id if len(rows) == limit else None,
     )
+
+
+async def _spending(
+    db: AsyncSession,
+    household_id: UUID,
+    local_month: ColumnElement[date],
+    months: list[date],
+    start: datetime,
+    end: datetime,
+) -> list[SpendingMonth]:
+    """What the household paid per month and food category, from the prices its receipts
+    printed. An add without a receipt price has no price to count, and an undone add was not
+    bought. The price is per pack, and `units` counts pieces when the add names a pack size."""
+    command = EventRow.payload["command"]
+    price = command["unit_price_cents"].as_integer()
+    pack = func.coalesce(command["pack_size"].as_integer(), 1)
+    rows = await db.execute(
+        select(local_month, Food.category, func.sum(price * ((EventRow.units + pack - 1) // pack)))
+        .outerjoin(Food, Food.id == EventRow.food_id)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "add",
+            EventRow.undone_by.is_(None),
+            EventRow.occurred_at >= start,
+            EventRow.occurred_at < end,
+            price.is_not(None),
+        )
+        .group_by(local_month, Food.category)
+    )
+    by_month: dict[date, list[SpendingCategory]] = defaultdict(list)
+    for month, category, cents in rows.all():
+        by_month[month].append(SpendingCategory(category=category, cents=int(cents)))
+    return [
+        SpendingMonth(
+            month=month,
+            cents=sum(entry.cents for entry in by_month[month]),
+            categories=sorted(by_month[month], key=lambda e: (-e.cents, e.category or "")),
+        )
+        for month in months
+    ]
 
 
 async def load_impact(
@@ -433,13 +518,15 @@ async def load_impact(
     )
     top_wasted: list[ImpactWastedFood] = []
     for fid, frows in ranked_wasted[:WASTE_TOP_FOODS]:
-        tip, days = _waste_tip([(at_dt, st) for at_dt, st, _, _ in frows])
+        thrown = [(at_dt, st) for at_dt, st, _, _ in frows]
+        tip, days = _waste_tip(thrown)
         top_wasted.append(
             ImpactWastedFood(
                 food_id=fid,
                 times=len(frows),
                 tip=tip,
                 days=days,
+                early_location_id=spoiled_early_in(thrown, zone),
                 wasted_cents=sum(x[2] for x in frows),
                 exact=bool(frows) and all(x[3] for x in frows),
             )
@@ -459,6 +546,9 @@ async def load_impact(
         biggest_saves=biggest_saves,
         top_wasted=top_wasted,
         entries=waste_entries[:50],
+        spending=await _spending(
+            db, household_id, local_month, trend_months, at(trend_months[0]), at(range_end)
+        ),
     )
 
 
@@ -492,6 +582,20 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
                 EventRow.kind == "add",
                 EventRow.undone_by.is_(None),
             )
+        )
+    )
+    week = sql_cast(
+        func.date_trunc("week", func.timezone(household.timezone, EventRow.occurred_at)), Date
+    )
+    active_weeks = set(
+        await db.scalars(
+            select(week)
+            .where(
+                EventRow.household_id == household_id,
+                EventRow.kind.in_(KITCHEN_KINDS),
+                EventRow.undone_by.is_(None),
+            )
+            .distinct()
         )
     )
     this_month = _month_start(today)
@@ -532,6 +636,8 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
         currency=currency,
         rescued_cents_this_month=saved_this_cents,
         rescued_cents_last_month=saved_last_cents,
+        week_streak=week_streak(active_weeks, week_start),
+        week_kept=week_start in active_weeks,
     )
 
 

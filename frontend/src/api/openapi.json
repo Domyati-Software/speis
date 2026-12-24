@@ -7327,12 +7327,21 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "show_after_shop": {
+                        "type": "boolean"
+                    },
+                    "check_reminder_delay_minutes": {
+                        "type": "integer",
+                        "maximum": 1440.0,
+                        "minimum": 15.0
                     }
                 },
                 "type": "object",
                 "required": [
                     "can_personalize",
                     "check_remind_at",
+                    "check_reminder_delay_minutes",
                     "icon",
                     "id",
                     "member_count",
@@ -7341,7 +7350,8 @@
                     "notify_expiry",
                     "notify_trips",
                     "owner_count",
-                    "role"
+                    "role",
+                    "show_after_shop"
                 ],
                 "title": "HouseholdSummary"
             },
@@ -7442,6 +7452,12 @@
                             "$ref": "#/components/schemas/ImpactWasteEntry"
                         },
                         "type": "array"
+                    },
+                    "spending": {
+                        "items": {
+                            "$ref": "#/components/schemas/SpendingMonth"
+                        },
+                        "type": "array"
                     }
                 },
                 "type": "object",
@@ -7456,6 +7472,7 @@
                     "range",
                     "rescued_cents",
                     "rescued_items",
+                    "spending",
                     "tally",
                     "top_wasted",
                     "wasted_cents"
@@ -7614,6 +7631,17 @@
                     "exact": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "early_location_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -8284,6 +8312,17 @@
                     "bottle_pack_size": {
                         "type": "integer",
                         "default": 1
+                    },
+                    "frozen_on": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -8855,6 +8894,22 @@
                                 "type": "boolean"
                             }
                         ]
+                    },
+                    "show_after_shop": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "check_reminder_delay_minutes": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 1440,
+                        "minimum": 15
                     },
                     "icon": {
                         "oneOf": [
@@ -11038,6 +11093,53 @@
                 ],
                 "title": "ShoppingSetVariant"
             },
+            "SpendingCategory": {
+                "properties": {
+                    "category": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cents": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "category",
+                    "cents"
+                ],
+                "title": "SpendingCategory"
+            },
+            "SpendingMonth": {
+                "properties": {
+                    "month": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "cents": {
+                        "type": "integer"
+                    },
+                    "categories": {
+                        "items": {
+                            "$ref": "#/components/schemas/SpendingCategory"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "categories",
+                    "cents",
+                    "month"
+                ],
+                "title": "SpendingMonth"
+            },
             "Stats": {
                 "properties": {
                     "rescued_this_week": {
@@ -11063,6 +11165,14 @@
                     "rescued_cents_last_month": {
                         "type": "integer",
                         "default": 0
+                    },
+                    "week_streak": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "week_kept": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object",

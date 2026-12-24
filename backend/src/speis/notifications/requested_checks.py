@@ -20,7 +20,7 @@ from speis.notifications.text import CheckWithExpiry
 
 logger = logging.getLogger(__name__)
 
-DropReason = Literal["missed", "muted", "paused", "no_phone", "checked"]
+DropReason = Literal["missed", "paused", "no_phone", "checked"]
 
 
 class RequestedCheck(Struct, frozen=True):
@@ -69,8 +69,6 @@ async def _claim(
     local = now.astimezone(zone)
     if now - asked_for >= WINDOW:
         return "missed"
-    if not membership.notify_check:
-        return "muted"
     if is_paused(user.reminders_paused_until, local.date()):
         return "paused"
     if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):

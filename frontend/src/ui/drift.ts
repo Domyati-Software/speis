@@ -29,7 +29,7 @@ export type DriftAssessment = {
   reason: DriftReason;
 };
 
-export type CheckScope = "smart" | "unsure" | "all";
+export type CheckScope = "smart" | "unsure" | "all" | { kind: "place"; locationId: string };
 export type SmartCheckEntry = { item: StockItem; assessment: DriftAssessment };
 
 /** Precomputed household stock facts so assessing every lot takes O(N) instead of O(N²). */
@@ -288,6 +288,13 @@ function groupByLocations(
   });
 }
 
+function byLongestUnseen(a: SmartCheckEntry, b: SmartCheckEntry): number {
+  if (a.item.confirmedOn !== b.item.confirmedOn) {
+    return a.item.confirmedOn < b.item.confirmedOn ? -1 : 1;
+  }
+  return a.item.id.localeCompare(b.item.id);
+}
+
 function isActionableForScope(
   entry: SmartCheckEntry,
   today: IsoDate,
@@ -297,6 +304,7 @@ function isActionableForScope(
   const { item, assessment } = entry;
   if (scope === "all") return item.location.kind === "fridge";
   if (item.confirmedOn === today || skippedIds?.has(item.id)) return false;
+  if (typeof scope === "object") return item.location.id === scope.locationId;
   if (scope === "unsure") return assessment.unsure;
   if (!assessment.eligible) return false;
   if (item.expiresOn !== null && item.expiresOn < today) return false;
@@ -311,11 +319,12 @@ export function countQueue(
   scope: CheckScope,
   skippedIds?: ReadonlySet<string>,
 ): number {
+  const capped = scope === "smart" || scope === "unsure";
   let count = 0;
   for (const entry of entries) {
     if (!isActionableForScope(entry, today, scope, skippedIds)) continue;
     count += 1;
-    if (scope !== "all" && count >= SMART_CHECK_LIMIT) return SMART_CHECK_LIMIT;
+    if (capped && count >= SMART_CHECK_LIMIT) return SMART_CHECK_LIMIT;
   }
   return count;
 }
@@ -328,16 +337,10 @@ export function selectQueue(
   scope: CheckScope,
   skippedIds?: ReadonlySet<string>,
 ): SmartCheckEntry[] {
-  if (scope === "all") {
+  if (scope === "all" || typeof scope === "object") {
     return entries
-      .filter(({ item }) => item.location.kind === "fridge")
-      .sort((a, b) =>
-        a.item.confirmedOn < b.item.confirmedOn
-          ? -1
-          : a.item.confirmedOn > b.item.confirmedOn
-            ? 1
-            : a.item.id.localeCompare(b.item.id),
-      );
+      .filter((entry) => isActionableForScope(entry, today, scope, skippedIds))
+      .sort(byLongestUnseen);
   }
 
   const selected = entries
@@ -354,6 +357,9 @@ export function selectQueue(
  * - `unsure`: up to 10 unsure lots across all locations, grouped by location order.
  * - `smart`: up to 10 eligible fridge lots (plus unsure non-freezer lots), excluding today's
  *   sightings, past-date lots, and snoozed lots. Never pads with low-drift filler lots.
+ * - `{ kind: "place", locationId }`: every lot in that place that nobody saw today and nobody
+ *   snoozed, the longest unseen first. Stopping halfway loses nothing: the next run starts with
+ *   the rest.
  */
 export function smartQueue(
   stock: readonly StockItem[],

@@ -26,7 +26,7 @@ export function InviteCode({ invite }: { invite: Invite }) {
   return (
     <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-3">
       <span className="min-w-[140px] flex-1">
-        <span className="block text-[13px] font-bold text-ink-2">{t("household.inviteCode")}</span>
+        <span className="block text-note font-bold text-ink-2">{t("household.inviteCode")}</span>
         <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
         <span className="block text-xs font-semibold text-ink-2">
           {t("household.inviteValid", { day })}

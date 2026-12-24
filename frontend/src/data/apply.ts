@@ -129,6 +129,7 @@ export function merge(existing: Lot, incoming: Lot): Lot {
   const second = first === incoming ? existing : incoming;
   const last = before(existing.last_confirmed_at, incoming.last_confirmed_at) ? incoming : existing;
   const opened = [existing.opened_on, incoming.opened_on].filter((d): d is string => d != null);
+  const frozen = [existing.frozen_on, incoming.frozen_on].filter((d): d is string => d != null);
   const size =
     (existing.bottle_pack_size ?? 1) > 1
       ? (existing.bottle_pack_size ?? 1)
@@ -156,6 +157,7 @@ export function merge(existing: Lot, incoming: Lot): Lot {
     last_confirmed_by: last.last_confirmed_by,
     barcode: first.barcode ?? second.barcode ?? null,
     receipt_text: first.receipt_text ?? second.receipt_text ?? null,
+    frozen_on: frozen.length ? (frozen.sort()[0] ?? null) : null,
   };
 }
 
@@ -233,6 +235,13 @@ function some(lot: Lot, units: number | null | undefined): number {
   return units == null ? lot.units : Math.min(units, lot.units);
 }
 
+export type ApplyOptions = {
+  needsReview?: boolean;
+  capacity?: (key: LotKey) => number | undefined;
+  /** The place an `add`, `move` or `freeze` puts food in is a freezer. */
+  intoFreezer?: boolean;
+};
+
 /**
  * The stock after `command`. Commands written against an older stock are clamped, never
  * refused, so phones that sync in any order end with the same stock.
@@ -241,8 +250,7 @@ export function apply(
   lots: readonly Lot[],
   command: LotCommand,
   actor: string,
-  needsReview = false,
-  capacity?: (key: LotKey) => number | undefined,
+  { needsReview = false, capacity, intoFreezer = false }: ApplyOptions = {},
 ): Outcome {
   const stock = new Stock(lots, capacity);
   const today = dayOf(command.occurred_at);
@@ -266,6 +274,7 @@ export function apply(
       last_confirmed_by: actor,
       barcode: command.barcode ?? null,
       receipt_text: command.receipt_text ?? null,
+      frozen_on: intoFreezer ? today : null,
     });
     return stock.done(units);
   }
@@ -363,7 +372,9 @@ export function apply(
           estimated: true,
         };
       }
-      stock.put({ ...taken, location_id: command.to_location_id });
+      // Between two freezers the food stays frozen. Thawed food follows its date again.
+      const frozenOn = intoFreezer ? (taken.frozen_on ?? today) : null;
+      stock.put({ ...taken, location_id: command.to_location_id, frozen_on: frozenOn });
       return stock.done(units);
     }
     case "set_expiry": {

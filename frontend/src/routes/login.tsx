@@ -83,7 +83,7 @@ function Login() {
               />
             </div>
             <div>
-              <h1 className="app-display m-0 text-[40px] leading-none lg:text-[56px] text-brand-ink">
+              <h1 className="app-display m-0 text-display-xl leading-none lg:text-6xl text-brand-ink">
                 Speis
               </h1>
               <p className="mx-auto mt-2 mb-0 max-w-[30ch] text-balance font-semibold text-ink-2">

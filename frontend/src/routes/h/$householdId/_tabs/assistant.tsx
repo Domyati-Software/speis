@@ -5,8 +5,8 @@ import { McpSettings } from "../../../../household/McpSettings";
 import { useCopy } from "../../../../household/parts";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { GroceryPhotoExample } from "../../../../ui/GroceryPhotoExample";
-import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
+import { Back, TabPage } from "../../../../ui/Page";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/assistant")({
   component: AssistantPage,
@@ -68,13 +68,9 @@ function AssistantPage() {
   const { t } = useTranslation();
   const copy = useCopy();
   return (
-    <div className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex items-center gap-2.5">
-        <BackHome
-          householdId={householdId}
-          fallback="/h/$householdId/intelligence"
-          label={t("common.back")}
-        />
+        <Back householdId={householdId} to="/h/$householdId/intelligence" />
         <h1 className="detail-title">{t("assistantPromo.cta")}</h1>
       </div>
       <section className="grid items-center gap-3 rounded-3xl bg-panel p-5 sm:grid-cols-2 sm:gap-x-8 sm:p-7">
@@ -82,7 +78,7 @@ function AssistantPage() {
           <Icon name="sparkle" size={15} className="text-amber-fill" />
           {t("assistantPage.kicker")}
         </span>
-        <h2 className="app-display m-0 max-w-xl text-[26px] text-brand-ink sm:text-[32px]">
+        <h2 className="app-display m-0 max-w-xl text-display text-brand-ink sm:text-display-lg">
           {t("assistantPromo.home.title")}
         </h2>
         <p className="m-0 max-w-xl text-sm font-semibold text-ink-2 sm:text-base">
@@ -129,7 +125,7 @@ function AssistantPage() {
                     type="button"
                     aria-label={t("assistantPage.copyLabel", { title: t(scenario.title) })}
                     onClick={() => void copy(t(scenario.prompt), t("assistantPage.copied"))}
-                    className="pressable -my-1 inline-flex min-h-11 items-center gap-1.5 self-end rounded-lg px-2 text-sm font-extrabold text-brand-ink hover:bg-brand-soft"
+                    className="pressable action-text -my-1 self-end hover:bg-brand-soft"
                   >
                     <Icon name="copy" size={16} />
                     {t("assistantPage.copy")}
@@ -140,6 +136,6 @@ function AssistantPage() {
           ))}
         </div>
       </section>
-    </div>
+    </TabPage>
   );
 }

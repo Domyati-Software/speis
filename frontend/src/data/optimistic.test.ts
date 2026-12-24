@@ -53,6 +53,25 @@ const add: Command = {
 const eat: Command = { type: "use_up", id: "c-eat", occurred_at: at, lot: key, units: 1 };
 
 describe("applyCommand", () => {
+  it("remembers the day food goes into one of the household's freezers", () => {
+    const freezers = new Set(["loc-freezer"]);
+    const move: Command = {
+      type: "move",
+      id: "c-move",
+      occurred_at: at,
+      lot: key,
+      to_location_id: "loc-freezer",
+    };
+    const days = (known: OptimisticContext) =>
+      applyCommand({ lots: [lot], shopping: [], trips: [] }, move, known).lots.map(
+        (each) => each.frozen_on,
+      );
+
+    expect(days({ ...context(), freezers })).toEqual(["2026-12-04"]);
+    // A phone that has not loaded the places yet leaves the day to the server.
+    expect(days(context())).toEqual([null]);
+  });
+
   it("only restocks consumed groceries", () => {
     const home = { lots: [lot], shopping: [], trips: [] };
     for (const type of ["discard", "gone"] as const)
