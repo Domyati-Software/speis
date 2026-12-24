@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useFoodMap } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { ShoppingItem, StockItem } from "../ui/model";
+import { listMotion } from "../ui/motion";
 import { SectionTitle, Tile, useLotKind, useLotName } from "../ui/parts";
 import { useExpiryLine, VariantMissing } from "./DraftForm";
 import { Sheet } from "./FoodSearch";
@@ -96,7 +97,7 @@ export function UnpackList({
       <SectionTitle count={live.length}>
         {t(allStaged ? "flows.add.fromBasket" : "flows.add.scanned")}
       </SectionTitle>
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+      <ul ref={listMotion} className="m-0 flex list-none flex-col gap-1.5 p-0">
         {live.map((entry) => {
           const foodName = lotName(entry.food, entry.variant);
           const meta = [lotKind(entry.food, entry.variant), ...line(entry), entry.location.name]
@@ -109,6 +110,7 @@ export function UnpackList({
           return (
             <li
               key={entry.id}
+              data-motion
               className={`rounded-[14px] border-[1.5px] bg-card ${isLatest ? "border-brand" : "border-transparent"}`}
             >
               <div className="flex min-h-14 items-center gap-1 pr-1.5">
