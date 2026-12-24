@@ -1,17 +1,22 @@
 import "../../src/index.css";
 import "./guide.css";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider, useTranslation } from "react-i18next";
+import { Sheet } from "../../src/add/FoodSearch";
 import { createI18n } from "../../src/i18n";
 import { RecipePot } from "../../src/recipes/RecipePot";
 import { Icon } from "../../src/ui/Icon";
 import { addDays, expiryBadge } from "../../src/ui/model";
+import { listMotion } from "../../src/ui/motion";
 import {
+  Checkbox,
   Choice,
+  EmptyState,
   LevelBars,
   Pill,
   PrimaryButton,
+  SectionTitle,
   Segmented,
   SwitchRow,
   Tile,
@@ -20,7 +25,7 @@ import {
 import { Stepper } from "../../src/ui/Stepper";
 
 const i18n = createI18n("en");
-const sections = ["Colour", "Typography", "Layout", "Components", "Patterns"] as const;
+const sections = ["Colour", "Typography", "Layout", "Components", "Patterns", "Motion"] as const;
 const palette = [
   ["canvas", "Canvas"],
   ["card", "Card"],
@@ -285,7 +290,45 @@ function Layout() {
             <div />
           </div>
           <strong>Desktop · from 1024 px</strong>
-          <p>Move tabs to the header. Place recipe details beside the ingredients.</p>
+          <p>
+            Move tabs to the header and keep them on a food or recipe page. Give the extra width to
+            a second column before a row gets stretched.
+          </p>
+        </article>
+      </div>
+      <h3 className="section-title">Page widths</h3>
+      <div className="frames">
+        <article>
+          <div className="frame width wide" aria-hidden="true">
+            <div />
+            <div />
+            <div />
+          </div>
+          <strong>Several columns</strong>
+          <p>
+            Eat soon, the inventory and the settings hub fill the frame with <code>tab-page</code>.
+          </p>
+        </article>
+        <article>
+          <div className="frame width narrow" aria-hidden="true">
+            <div />
+          </div>
+          <strong>One column</strong>
+          <p>
+            The shopping list and one settings section add <code>tab-page-narrow</code>, so a row
+            stays readable.
+          </p>
+        </article>
+        <article>
+          <div className="frame width detail" aria-hidden="true">
+            <div />
+            <div />
+          </div>
+          <strong>One food or recipe</strong>
+          <p>
+            <code>AppHeader</code> with <code>wideOnly</code>: a phone shows Back, a desktop keeps
+            the tabs and places the details beside the stock.
+          </p>
         </article>
       </div>
     </Section>
@@ -558,6 +601,25 @@ function Patterns() {
           Pair every colour with a date or status.
         </p>
       </div>
+      <h3 className="section-title">Rows, groups and sheets</h3>
+      <div className="guidance">
+        <p>
+          <strong>Group</strong> Put <code>SectionTitle</code> above a group and pass its{" "}
+          <code>count</code>. The chip sits right after the name on every page.
+        </p>
+        <p>
+          <strong>Row</strong> Food tile, name, then date or amount. The “…” at the end opens the
+          same menu wherever the food is listed. Tapping the row opens the food.
+        </p>
+        <p>
+          <strong>Sheet</strong> Use a sheet for a short decision that keeps the page in view. Give
+          it a <code>sheet-title</code>, three to five actions and the destructive one last, in red.
+        </p>
+        <p>
+          <strong>Main action</strong> One filled button per view. Everything else is soft, outlined
+          or a text link.
+        </p>
+      </div>
       <h3 className="section-title">When the list changes</h3>
       <div className="guidance">
         <p>
@@ -571,6 +633,202 @@ function Patterns() {
         <p>
           <strong>Error</strong> Say what failed beside the action. Keep the food or recipe draft in
           place so the person can retry.
+        </p>
+      </div>
+    </Section>
+  );
+}
+const curves = [
+  ["out", "--ease-out", "Things that arrive", "Page blocks, rows, a dialog · 220–380 ms"],
+  ["sheet", "--ease-sheet", "A sheet", "Rises from the bottom edge · 340 ms"],
+  ["spring", "--ease-spring", "A tap is confirmed", "Tick, tab icon, count chip · 260 ms"],
+] as const;
+function Motion() {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const de = language === "de";
+  const today = "2026-03-16";
+  const [gone, setGone] = useState<string[]>([]);
+  const [menu, setMenu] = useState<(typeof sampleFoods)[number]>();
+  const [ticked, setTicked] = useState(false);
+  const [units, setUnits] = useState(2);
+  const [played, setPlayed] = useState(false);
+  const left = sampleFoods.filter((food) => !gone.includes(food.icon));
+  const menuRow =
+    "pressable flex min-h-14 items-center gap-2.5 px-4 text-left font-extrabold pointer-hover:bg-chip";
+  const take = () => {
+    if (menu) setGone([...gone, menu.icon]);
+    setMenu(undefined);
+  };
+  return (
+    <Section
+      title="Motion"
+      description="Motion says what happened: where a sheet came from, that a tap was taken, where a row went. Nothing runs longer than about a third of a second and nothing blocks a tap."
+    >
+      <div className="guide-two">
+        <article className="demo guide-example">
+          <h3 className="section-title">A list that changes</h3>
+          <p>
+            Open the “…” of a row and eat the food. The sheet rises and leaves, the rows below glide
+            up and the count pops. Undo brings the row back.
+          </p>
+          <div className="motion-list" ref={listMotion}>
+            <SectionTitle
+              count={left.length}
+              aside={
+                gone.length > 0 && (
+                  <button
+                    type="button"
+                    className="pressable action-outline action-inline"
+                    onClick={() => setGone(gone.slice(0, -1))}
+                  >
+                    {t("common.undo")}
+                  </button>
+                )
+              }
+            >
+              {t("tabs.eatSoon")}
+            </SectionTitle>
+            {left.length > 0 ? (
+              <ul className="surface-group guide-list">
+                {left.map((food) => {
+                  const badge = expiryBadge(
+                    { expiresOn: addDays(today, food.days), dateKind: food.dateKind },
+                    today,
+                    t,
+                    language,
+                  );
+                  return (
+                    <li key={food.icon} data-motion>
+                      <Tile icon={food.icon} tile={food.tile} short={{ en: "", de: "" }} />
+                      <div>
+                        <strong>{food[language]}</strong>
+                        <small>{badge.caption}</small>
+                      </div>
+                      <Pill badge={badge} />
+                      <button
+                        type="button"
+                        className="pressable clear-demo rounded-full text-ink-2 pointer-hover:bg-chip"
+                        aria-label={`${food[language]} · ${de ? "Aktionen" : "Actions"}`}
+                        onClick={() => setMenu(food)}
+                      >
+                        <Icon name="more" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState
+                icon="fridgeCheck"
+                title={t("home.empty.title")}
+                body={t("home.empty.noDates")}
+              >
+                <button
+                  type="button"
+                  className="pressable action-secondary action-compact"
+                  onClick={() => setGone([])}
+                >
+                  {de ? "Zurücksetzen" : "Reset"}
+                </button>
+              </EmptyState>
+            )}
+          </div>
+          {menu && (
+            <Sheet label={menu[language]} onClose={() => setMenu(undefined)}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="sheet-title">{menu[language]}</h2>
+                <button
+                  type="button"
+                  className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
+                  aria-label={t("detail.close")}
+                  onClick={() => setMenu(undefined)}
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
+              <div className="flex flex-col divide-y divide-divider overflow-hidden rounded-2xl border border-line bg-card">
+                <button type="button" className={`${menuRow} text-brand-ink`} onClick={take}>
+                  <Icon name="check" size={20} />
+                  {t("actions.eat")}
+                </button>
+                <button
+                  type="button"
+                  className={`${menuRow} text-brand-ink`}
+                  onClick={() => setMenu(undefined)}
+                >
+                  <Icon name="box" size={20} />
+                  {t("actions.move")}
+                </button>
+                <button type="button" className={`${menuRow} text-danger-ink`} onClick={take}>
+                  <Icon name="bin" size={20} />
+                  {t("actions.discard")}
+                </button>
+              </div>
+            </Sheet>
+          )}
+        </article>
+        <article className="surface-group demo">
+          <h3 className="section-title">Three curves</h3>
+          <p>Each curve has one job. Play them at their real speed.</p>
+          <div className="curves">
+            {curves.map(([key, name, use, where]) => (
+              <div key={key}>
+                <div className="curve-track" aria-hidden="true">
+                  <span
+                    className={`curve-dot curve-${key}`}
+                    style={{ "--at": played ? 1 : 0 } as CSSProperties}
+                  />
+                </div>
+                <strong>{use}</strong>
+                <small>{where}</small>
+                <code>{name}</code>
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="pressable action-secondary action-compact"
+            onClick={() => setPlayed(!played)}
+          >
+            {played ? "Play back" : "Play"}
+          </button>
+          <h3 className="section-title">A tap is taken</h3>
+          <p>The control gives under the finger, then the result pops or ticks once.</p>
+          <div className="inline-demo">
+            <Checkbox
+              checked={ticked}
+              onChange={() => setTicked(!ticked)}
+              className="flex min-h-11 items-center gap-3 font-extrabold"
+            >
+              {t("actions.eaten")}
+            </Checkbox>
+            <div className="portion-pill">
+              <Stepper
+                value={units}
+                size="compact"
+                label={t("recipes.edit.portions")}
+                fewer={t("recipes.cook.fewer")}
+                more={t("recipes.cook.more")}
+                onChange={setUnits}
+              />
+            </div>
+          </div>
+        </article>
+      </div>
+      <div className="guidance">
+        <p>
+          <strong>Arrive, then rest</strong> Nothing keeps a transform after it has arrived. A
+          transformed block would hold on to the fixed bars inside it, so entrances fill backwards
+          only and a sheet renders on the body.
+        </p>
+        <p>
+          <strong>Only on change</strong> A count pops when its number changes, never when the page
+          opens. A page staggers its blocks once and later blocks appear at once.
+        </p>
+        <p>
+          <strong>Reduced motion</strong> Things fade instead of travel and rows change place at
+          once. Print and the PDF of this guide use the same rule.
         </p>
       </div>
     </Section>
@@ -641,6 +899,7 @@ function Guide() {
         <Layout />
         <Controls />
         <Patterns />
+        <Motion />
         <footer>Speis design system · Draft 01</footer>
       </main>
     </>

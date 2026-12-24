@@ -36,7 +36,7 @@ export function ReceiptBarcode({
   return (
     <Sheet label={title} onClose={onClose} surface="card">
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
-        <h2 className="m-0 text-xl font-extrabold">{title}</h2>
+        <h2 className="sheet-title">{title}</h2>
         <p className="m-0 break-words text-sm font-bold text-ink-2">
           {t("add.printedLine", { line })}
         </p>
