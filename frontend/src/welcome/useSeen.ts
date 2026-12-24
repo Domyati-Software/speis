@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 
 /** False without a browser, and for anyone who asked their device for less motion. */
-function lively() {
+export function lively() {
   return (
     typeof IntersectionObserver !== "undefined" &&
     typeof matchMedia === "function" &&
@@ -34,6 +34,27 @@ export function useSeen(root: RefObject<HTMLElement | null>, selector: string) {
       } else watcher.observe(target);
     }
     element.setAttribute("data-motion", "");
+    return () => watcher.disconnect();
+  }, [root, selector]);
+}
+
+/**
+ * Marks each match under the root with `data-away` while it is off screen, so CSS can pause the
+ * loops inside it. A loop nobody sees still costs battery, and every one that runs slows the rest.
+ */
+export function useAway(root: RefObject<HTMLElement | null>, selector: string) {
+  useEffect(() => {
+    const element = root.current;
+    if (!element || !lively()) return;
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting } of entries) {
+          target.toggleAttribute("data-away", !isIntersecting);
+        }
+      },
+      { rootMargin: "120px 0px" },
+    );
+    for (const target of element.querySelectorAll(selector)) watcher.observe(target);
     return () => watcher.disconnect();
   }, [root, selector]);
 }

@@ -2,9 +2,6 @@
    and neither does a printout. */
 @media screen and (prefers-reduced-motion: no-preference) {
   /* The hero arrives in order: label, headline, marker, text, buttons, stage, stamp. */
-  .pantry-hero::before {
-    animation: turn 140s linear infinite;
-  }
   .pantry-hero .site-kicker {
     animation: drop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
   }
@@ -43,9 +40,6 @@
     --way: alternate-reverse;
   }
   .hero-stickers .sticker {
-    translate: calc(var(--lean-x, 0) * var(--depth) * 1px)
-      calc(var(--lean-y, 0) * var(--depth) * 1px);
-    transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
     animation: land 0.7s var(--land-delay, 0s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
   }
   .hero-stickers .sticker:nth-child(2) {
@@ -91,7 +85,58 @@
     opacity: 0;
   }
 
-  /* The comparison: banners run, a scanner line grinds through the list, a flash stocks the shelf. */
+  /* Blocks further down come in once, when they scroll into view. Tied to the scrollbar instead,
+     each would stay a layer of its own for the whole visit. On a phone the demos just stand there:
+     lifting one onto its own layer and back costs more than the move is worth. */
+  :is(.effort-card, .site-faq)[data-seen=""],
+  .story-step[data-seen=""] > .story-copy {
+    animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+  }
+  :is(.effort h2, .swap-title, .kitchen-story h2)[data-seen=""] {
+    animation: swell 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+  }
+  :is(.effort h2, .swap-title, .kitchen-story h2, .site-cta)[data-seen=""] em {
+    animation: mark 0.7s 0.35s cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
+  }
+  .effort-fast[data-seen=""] {
+    animation-delay: 0.1s;
+  }
+  [data-motion] :is(.effort h2, .swap-title, .kitchen-story h2):not([data-seen]),
+  [data-motion] :is(.effort-card, .site-faq):not([data-seen]),
+  [data-motion] .story-step:not([data-seen]) > .story-copy {
+    opacity: 0;
+  }
+  [data-motion] .site-cta:not([data-seen]) h2 em {
+    background-size: 0 100%;
+  }
+  @media (min-width: 768px) {
+    [data-motion] .swap:not([data-seen]) {
+      opacity: 0;
+    }
+    .swap[data-seen=""] {
+      animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+    }
+    .swap[data-seen=""]:nth-child(3n + 2) {
+      animation-delay: 80ms;
+    }
+    .swap[data-seen=""]:nth-child(3n) {
+      animation-delay: 160ms;
+    }
+    [data-motion] .story-step:not([data-seen]) > :not(.story-copy) {
+      opacity: 0;
+    }
+    .story-step[data-seen=""]:nth-child(odd) > :first-child,
+    .story-step[data-seen=""]:nth-child(even) > :last-child {
+      animation: from-left 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+    }
+    .story-step[data-seen=""]:nth-child(odd) > :last-child,
+    .story-step[data-seen=""]:nth-child(even) > :first-child {
+      animation: from-right 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+    }
+  }
+
+  /* The comparison: banners run and a scanner line grinds through the list for good. The other
+     card is done after one flash that stocks its shelf. */
   .tape > div {
     animation: tape 38s linear infinite;
   }
@@ -114,10 +159,6 @@
   .effort-slow .effort-count {
     animation: tick 0.16s ease-out;
   }
-  .effort-shelf > * {
-    animation: stock 7s ease-out infinite backwards;
-    animation-delay: calc(var(--n) * 55ms);
-  }
   .effort-fast::after {
     content: "";
     position: absolute;
@@ -126,10 +167,16 @@
     background: #fff;
     opacity: 0;
     pointer-events: none;
-    animation: flash 7s linear infinite;
   }
-  .effort-fast .effort-count {
-    animation: thump 7s ease-out infinite;
+  .effort-fast[data-seen=""]::after {
+    animation: flash 0.6s 0.5s linear;
+  }
+  .effort-fast[data-seen=""] .effort-shelf > * {
+    animation: stock 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+    animation-delay: calc(0.6s + var(--n) * 55ms);
+  }
+  .effort-fast[data-seen=""] .effort-count {
+    animation: thump 0.6s 0.6s ease-out;
   }
   .swap-icon {
     animation: wiggle 7s ease-in-out infinite;
@@ -218,13 +265,21 @@
     }
   }
 
-  /* Tied to the scrollbar where the browser can do that. */
+  /* Tied to the scrollbar where the browser can do that. Only moves the graphics chip can do alone:
+     anything that needs repainting would keep the page busy on every scrolled frame. */
   @supports (animation-timeline: view()) {
     .site-landing .site-bar > div {
-      background-image: linear-gradient(var(--lime), var(--lime));
-      background-repeat: no-repeat;
-      background-position: left bottom;
-      background-size: 0 5px;
+      position: relative;
+    }
+    .site-landing .site-bar > div::after {
+      content: "";
+      position: absolute;
+      inset: auto 30px 0;
+      height: 4px;
+      border-radius: 4px 4px 0 0;
+      background: var(--lime);
+      transform-origin: left;
+      scale: 0 1;
       animation: progress linear both;
       animation-timeline: scroll(root);
     }
@@ -244,23 +299,6 @@
     .tape-forest {
       animation-direction: reverse;
     }
-    .site-landing :is(.effort h2, .kitchen-story h2, .swap-title, .site-cta h2) {
-      animation: swell linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 28%;
-    }
-    .site-landing :is(h2, .swap-title) em {
-      animation: mark linear both;
-      animation-timeline: view();
-      animation-range: entry 80% cover 40%;
-    }
-    .site-landing .story-step > *,
-    .effort-card,
-    .site-landing .site-faq details {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 42%;
-    }
     .site-landing .site-cta {
       animation: slab linear both;
       animation-timeline: view();
@@ -271,21 +309,25 @@
       animation-timeline: view();
       animation-range: entry 0% cover 60%;
     }
-    @media (min-width: 768px) {
-      .swap {
-        animation: rise linear both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 42%;
-      }
-      .site-landing .story-step:nth-child(odd) > :first-child,
-      .site-landing .story-step:nth-child(even) > :last-child {
-        animation-name: from-left;
-      }
-      .site-landing .story-step:nth-child(odd) > :last-child,
-      .site-landing .story-step:nth-child(even) > :first-child {
-        animation-name: from-right;
-      }
-    }
+  }
+
+  /* Loops stop while their section is off screen. Named one by one: a variable on the section
+     would restyle everything inside it each time the section comes and goes. */
+  .site-landing
+    [data-away]
+    :is(
+      .hero-stamp,
+      .pantry-art .pantry-slip,
+      .sticker-art,
+      .start-arrow,
+      .tape > div,
+      .effort-chores ol,
+      .swap-icon,
+      .swap-bots img,
+      .site-width > img
+    ),
+  .site-landing [data-away] .effort-chores::after {
+    animation-play-state: paused;
   }
 }
 
@@ -397,32 +439,19 @@
   }
 }
 @keyframes stock {
-  0% {
+  from {
     opacity: 0;
     scale: 0.2;
   }
-  6%,
-  100% {
-    opacity: 1;
-    scale: 1;
-  }
 }
 @keyframes flash {
-  0% {
+  12% {
     opacity: 0.85;
-  }
-  5%,
-  100% {
-    opacity: 0;
   }
 }
 @keyframes thump {
-  0% {
+  30% {
     scale: 1.22;
-  }
-  7%,
-  100% {
-    scale: 1;
   }
 }
 @keyframes wiggle {
@@ -490,7 +519,7 @@
 }
 @keyframes progress {
   to {
-    background-size: 100% 5px;
+    scale: 1 1;
   }
 }
 @keyframes swell {
