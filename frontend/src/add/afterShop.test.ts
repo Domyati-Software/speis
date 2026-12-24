@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { foodChoice, stockItem } from "../test/fixtures";
 import type { FoodChoice, StockItem } from "../ui/model";
-import { afterShop, nextReminderClock } from "./afterShop";
+import {
+  afterShop,
+  forgetShop,
+  nextReminderClock,
+  rememberImports,
+  rememberShop,
+  todaysShop,
+} from "./afterShop";
 import type { Bought } from "./overlap";
 
 const today = "2026-12-18";
@@ -114,5 +121,40 @@ describe("nextReminderClock", () => {
     [[], "2026-12-18T18:00:00", null],
   ])("after %j at %s is %s", (times, at, expected) => {
     expect(nextReminderClock(times, new Date(at))).toBe(expected);
+  });
+});
+
+describe("what a receipt added", () => {
+  const milkRow: Bought = { id: "milk-row", lot: newMilk.key };
+  const butterRow: Bought = { id: "butter-row", lot: oldButter.key };
+  const ebon = {
+    id: "ebon",
+    items: [{ event_id: "event", name: "Milch", units: 1, ...newMilk.key, variant: null }],
+  };
+
+  it("is kept for the day, and a second receipt joins the first", () => {
+    rememberShop("home", [milkRow], today);
+    rememberShop("home", [butterRow], today);
+
+    expect(todaysShop("home", today)).toEqual([butterRow, milkRow]);
+    expect(todaysShop("home", "2026-12-19")).toBeNull();
+    expect(todaysShop("other", today)).toBeNull();
+  });
+
+  it("starts over on a new day", () => {
+    rememberShop("home", [milkRow], today);
+    rememberShop("home", [butterRow], "2026-12-19");
+
+    expect(todaysShop("home", "2026-12-19")).toEqual([butterRow]);
+  });
+
+  it("offers an automatic receipt once, so a closed card stays closed", () => {
+    rememberImports("auto", [ebon], today);
+    expect(todaysShop("auto", today)).toEqual([{ id: "event", lot: newMilk.key }]);
+
+    forgetShop("auto");
+    rememberImports("auto", [ebon], today);
+
+    expect(todaysShop("auto", today)).toBeNull();
   });
 });

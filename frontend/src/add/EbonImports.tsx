@@ -5,8 +5,9 @@ import { ApiError } from "../data/api";
 import { keys, useData } from "../data/queries";
 import type { ImportedEbon } from "../data/speis";
 import { Icon } from "../ui/Icon";
-import { useLanguage } from "../ui/parts";
+import { useLanguage, useToday } from "../ui/parts";
 import { useOnline } from "../ui/useOnline";
+import { rememberImports } from "./afterShop";
 import { visibleTime } from "./visibleTime";
 
 const EbonReview = lazy(() => import("./EbonReview"));
@@ -27,6 +28,7 @@ export function EbonImports({ householdId, history = false }: Props) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [status, setStatus] = useState("");
   const list = useId();
+  const today = useToday();
   const root = useRef<HTMLDivElement>(null);
   const { data } = useQuery({
     queryKey: keys.imports(householdId),
@@ -55,9 +57,17 @@ export function EbonImports({ householdId, history = false }: Props) {
   });
   useEffect(() => {
     if (!data?.length) return;
-    if (!history) announce();
+    if (!history) {
+      announce();
+      // The card after a shop asks about the older lots these receipts replaced.
+      rememberImports(
+        householdId,
+        data.filter((row) => !row.seen && !row.undone),
+        today,
+      );
+    }
     void client.invalidateQueries({ queryKey: keys.stock(householdId) });
-  }, [client, data, householdId, history]);
+  }, [client, data, householdId, history, today]);
   const dismiss = (id: string) => {
     setHidden((old) => [...old, id]);
     requestAnimationFrame(() => {
