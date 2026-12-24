@@ -1,7 +1,7 @@
 import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BottomSheet, DangerButton } from "../add/AddPage";
+import { Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { creationCategories, creationCommands } from "../data/commands";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
@@ -11,7 +11,13 @@ import { PrimaryButton } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { useToast } from "../ui/toast";
 import { IngredientEditor, useIngredientSearch } from "./IngredientEditor";
-import { deleteRecipeCommand, type Recipe, type RecipeDraft, saveRecipeCommand } from "./model";
+import {
+  deleteRecipeCommand,
+  draftChanged,
+  type Recipe,
+  type RecipeDraft,
+  saveRecipeCommand,
+} from "./model";
 import { RoundButton } from "./parts";
 import { RecipePot } from "./RecipePot";
 
@@ -47,7 +53,7 @@ export function RecipeForm({
   const change = (patch: Partial<RecipeDraft>) => setDraft((d) => ({ ...d, ...patch }));
   // Saving and deleting leave on purpose. Anything else that leaves an edited recipe asks first.
   const settled = useRef(false);
-  const edited = query.trim() !== "" || JSON.stringify(draft) !== JSON.stringify(initial);
+  const edited = query.trim() !== "" || draftChanged(draft, initial);
   const blocker = useBlocker({
     disabled: !edited,
     withResolver: true,
@@ -111,7 +117,7 @@ export function RecipeForm({
     <>
       <form
         onSubmit={save}
-        className="relative mx-auto grid min-h-dvh max-w-xl auto-rows-min grid-cols-1 gap-6 bg-canvas px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[calc(108px+env(safe-area-inset-bottom))] sm:px-6 lg:max-w-[960px] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-x-10 lg:pt-8 lg:pb-12"
+        className="page-enter relative mx-auto grid min-h-dvh max-w-xl auto-rows-min grid-cols-1 gap-6 bg-canvas px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[calc(108px+env(safe-area-inset-bottom))] sm:px-6 lg:max-w-[960px] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-x-10 lg:pt-8 lg:pb-12"
       >
         <header className="-mb-5 flex min-h-20 items-center gap-2.5 lg:col-span-2 lg:mb-0 lg:gap-4">
           <RoundButton label={t("recipes.edit.cancel")} icon="close" onClick={leave} />
@@ -229,14 +235,34 @@ export function RecipeForm({
         />
       )}
       {blocker.status === "blocked" && (
-        <BottomSheet
-          title={t("recipes.edit.leave")}
-          body={t("recipes.edit.leaveBody")}
-          onCancel={blocker.reset}
-        >
-          <PrimaryButton onClick={blocker.reset}>{t("recipes.edit.keepEditing")}</PrimaryButton>
-          <DangerButton onClick={blocker.proceed}>{t("recipes.edit.discard")}</DangerButton>
-        </BottomSheet>
+        <Sheet label={t("recipes.edit.leave")} onClose={blocker.reset} history={false}>
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="sheet-title">{t("recipes.edit.leave")}</h2>
+              <p className="m-0 mt-1 text-[15px] font-semibold leading-snug text-ink-2">
+                {t("recipes.edit.leaveBody")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={blocker.reset}
+              aria-label={t("detail.close")}
+              className="pressable -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
+            >
+              <Icon name="close" size={20} />
+            </button>
+          </div>
+          <div className="flex flex-col gap-2 pt-2">
+            <PrimaryButton onClick={blocker.reset}>{t("recipes.edit.keepEditing")}</PrimaryButton>
+            <button
+              type="button"
+              onClick={blocker.proceed}
+              className="pressable action-compact inline-flex w-full items-center justify-center px-4 font-extrabold text-danger-ink"
+            >
+              {t("recipes.edit.discard")}
+            </button>
+          </div>
+        </Sheet>
       )}
     </>
   );

@@ -26,6 +26,7 @@ export function Sheet({
   surface = "canvas",
   above,
   guarded = false,
+  history = true,
 }: {
   label: string;
   onClose: CloseOverlay;
@@ -34,8 +35,9 @@ export function Sheet({
   surface?: "canvas" | "card";
   above?: ReactNode;
   guarded?: boolean;
+  history?: boolean;
 }) {
-  useOverlay(onClose);
+  useOverlay(onClose, { history });
   // Outside the page, so that no moving row or block can carry the sheet along. A modal dialog
   // puts everything outside itself out of reach, so a sheet opened from one has to stay inside it.
   const [host] = useState(() =>
@@ -104,7 +106,9 @@ export function Sheet({
       <button
         ref={backdropRef}
         type="button"
-        aria-label={label}
+        aria-label={guarded ? undefined : label}
+        aria-hidden={guarded || undefined}
+        disabled={guarded}
         tabIndex={-1}
         onClick={guarded ? undefined : onClose}
         className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
