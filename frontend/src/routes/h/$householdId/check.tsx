@@ -11,6 +11,7 @@ import {
   CheckShell,
   CountedLessSheet,
   FullCheckLink,
+  offersFullCheck,
 } from "../../../ui/CheckParts";
 import {
   type AnswerChoice,
@@ -34,11 +35,11 @@ import {
   snoozeLot,
   unsnoozeLot,
 } from "../../../ui/drift";
-import type { FoodChoice, Household, IsoDate, StockItem } from "../../../ui/model";
+import type { FoodChoice, Household, IsoDate, Location, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
 import { SheetToast, useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
 
-type CheckSearch = { unsure?: boolean; scope?: "all" };
+type CheckSearch = { unsure?: boolean; scope?: "all"; location?: string };
 
 type CountedSheetBasis = {
   id: string;
@@ -56,6 +57,9 @@ export const Route = createFileRoute("/h/$householdId/check")({
   validateSearch: (search: Record<string, unknown>): CheckSearch => ({
     ...(search.unsure === true || search.unsure === "true" ? { unsure: true } : {}),
     ...(search.scope === "all" ? { scope: "all" } : {}),
+    ...(typeof search.location === "string" && search.location
+      ? { location: search.location }
+      : {}),
   }),
   component: FridgeCheck,
 });
@@ -99,15 +103,26 @@ function deleteRun(sessionKey: string) {
 function FridgeCheck() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const { unsure = false, scope } = Route.useSearch();
-  const checkScope: CheckScope = scope === "all" ? "all" : unsure ? "unsure" : "smart";
+  const { unsure = false, scope, location } = Route.useSearch();
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const today = useToday();
   const stock = useStock(householdId);
   const foods = useFoodMap(householdId);
   const household = useHousehold(householdId).data;
-  const sessionKey = `${householdId}:${checkScope}`;
+  // A place that is gone, in an old link, gets the usual check.
+  const place = household?.locations.find((each) => each.id === location);
+  const checkScope: CheckScope = place
+    ? "place"
+    : scope === "all"
+      ? "all"
+      : unsure
+        ? "unsure"
+        : "smart";
+  const sessionKey = `${householdId}:${checkScope}${place ? `:${place.id}` : ""}`;
+  const title = place
+    ? t("check.placeTitle", { place: place.name })
+    : t(checkScope === "unsure" ? "check.unsureTitle" : "check.title");
 
   const navigateBack = () => {
     if (canGoBack) router.history.back();
@@ -116,13 +131,7 @@ function FridgeCheck() {
 
   if (!stock.data || !foods || !household) {
     return (
-      <CheckShell
-        title={t(checkScope === "unsure" ? "check.unsureTitle" : "check.title")}
-        progressLabel=""
-        done={0}
-        total={0}
-        onClose={navigateBack}
-      >
+      <CheckShell title={title} progressLabel="" done={0} total={0} onClose={navigateBack}>
         <div className="h-[440px] animate-skeleton rounded-[28px] bg-card" />
       </CheckShell>
     );
@@ -134,6 +143,8 @@ function FridgeCheck() {
       sessionKey={sessionKey}
       householdId={householdId}
       checkScope={checkScope}
+      place={place}
+      title={title}
       today={today}
       stock={stock.data}
       foods={foods}
@@ -147,6 +158,8 @@ function CheckRunner({
   sessionKey,
   householdId,
   checkScope,
+  place,
+  title,
   today,
   stock,
   foods,
@@ -156,6 +169,9 @@ function CheckRunner({
   sessionKey: string;
   householdId: string;
   checkScope: CheckScope;
+  /** The one place a `place` check is about. */
+  place?: Location;
+  title: string;
   today: IsoDate;
   stock: readonly StockItem[];
   foods: ReadonlyMap<string, FoodChoice>;
@@ -182,6 +198,7 @@ function CheckRunner({
         today,
         checkScope,
         skippedLotIds(householdId, today),
+        place?.id,
       );
       const created: RunRecord = {
         session: createCheckSession(
@@ -400,7 +417,7 @@ function CheckRunner({
 
   return (
     <CheckShell
-      title={t(checkScope === "unsure" ? "check.unsureTitle" : "check.title")}
+      title={title}
       progressLabel={current ? `${done + 1}/${total}` : total > 0 ? t("common.done") : ""}
       done={done}
       total={total}
@@ -450,6 +467,7 @@ function CheckRunner({
           householdId={householdId}
           session={session}
           scope={checkScope}
+          place={place?.name}
           added={added}
           onStepBack={onStepBack}
           onReclassify={reclassify}
@@ -458,9 +476,9 @@ function CheckRunner({
         <EmptyState
           icon="fridgeCheck"
           title={t("check.nothingTitle")}
-          body={t("check.nothingBody")}
+          body={place ? t("check.placeNothing", { place: place.name }) : t("check.nothingBody")}
         >
-          {checkScope !== "all" && <FullCheckLink householdId={householdId} />}
+          {offersFullCheck(checkScope) && <FullCheckLink householdId={householdId} />}
         </EmptyState>
       )}
     </CheckShell>
