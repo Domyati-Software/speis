@@ -16,6 +16,7 @@ import {
   groupByUrgency,
   isOnShoppingList,
   type Language,
+  type Location,
   learnedCounts,
   lotName,
   monthGrid,
@@ -26,6 +27,7 @@ import {
   type StockItem,
   searchFoods,
   shelfLifeLabel,
+  shelfOrder,
   shortLabel,
   splitQuantity,
   suggestFoods,
@@ -369,6 +371,55 @@ describe("agoLabel", () => {
   it("says weeks after two weeks and months after two months", () => {
     expect(agoLabel("2026-11-12", "2026-12-05", tEn, "en")).toBe("3 weeks ago");
     expect(agoLabel("2026-09-01", "2026-12-05", tDe, "de")).toBe("vor 3 Monaten");
+  });
+});
+
+describe("shelfOrder", () => {
+  const freezer: Location = { id: "freezer", name: "Gefrierfach", kind: "freezer" };
+  const row = (label: string, ...lots: Partial<StockItem>[]) => ({
+    label,
+    group: {
+      key: label,
+      foodId: label,
+      lots: lots.map((more, index) => stockItem(`${label}-${index}`, label, more)),
+    },
+  });
+  const labels = (rows: { label: string }[]) => rows.map((each) => each.label);
+
+  it("lists a freezer by how long food has been in, the longest first", () => {
+    const rows = [
+      row("Brot", { location: freezer, frozenOn: "2026-11-20" }),
+      row("Erbsen", { location: freezer, frozenOn: "2026-03-01" }),
+      row("Hack", { location: freezer, frozenOn: "2026-08-15" }),
+    ];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Erbsen", "Hack", "Brot"]);
+  });
+
+  it("goes by a food's oldest lot, and by name where the day is the same", () => {
+    const rows = [
+      row("Hack", { location: freezer, frozenOn: "2026-08-15" }),
+      row(
+        "Brot",
+        { location: freezer, frozenOn: "2026-11-20" },
+        { location: freezer, frozenOn: "2026-08-15" },
+      ),
+      row("Erbsen", { location: freezer, frozenOn: "2026-10-01" }),
+    ];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Brot", "Hack", "Erbsen"]);
+  });
+
+  it("puts lots nobody knows the day of last", () => {
+    const rows = [
+      row("Brot", { location: freezer }),
+      row("Hack", { location: freezer, frozenOn: "2026-08-15" }),
+    ];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Hack", "Brot"]);
+  });
+
+  it("keeps every other shelf in name order", () => {
+    const rows = [row("Milch"), row("Butter"), row("Erbsen", { location: freezer })];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Butter", "Erbsen", "Milch"]);
+    expect(labels(shelfOrder([row("Milch"), row("Äpfel")], "de"))).toEqual(["Äpfel", "Milch"]);
   });
 });
 

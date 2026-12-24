@@ -19,9 +19,11 @@ import {
   byFood,
   type FoodChoice,
   type FoodGroup,
+  frozenSince,
   type LocationKind,
   relativeDay,
   type StockItem,
+  shelfOrder,
 } from "../../../../ui/model";
 import { listMotion } from "../../../../ui/motion";
 import {
@@ -43,6 +45,9 @@ import { StockSheets } from "../../../../ui/StockList";
 import { StorageArt } from "../../../../ui/StorageArt";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
+  // `place` opens Inventory on one place, such as the freezer a reminder points at.
+  validateSearch: (search: Record<string, unknown>): { place?: string } =>
+    typeof search.place === "string" && search.place ? { place: search.place } : {},
   component: Inventory,
 });
 
@@ -62,7 +67,10 @@ function Inventory() {
   const today = useToday();
   const language = useLanguage();
   const filters = useRef<HTMLFieldSetElement>(null);
-  const [selection, setSelection] = useState(NO_FILTERS);
+  const { place: opensOn } = Route.useSearch();
+  const [selection, setSelection] = useState(() =>
+    opensOn ? { ...NO_FILTERS, location: { kind: "location" as const, id: opensOn } } : NO_FILTERS,
+  );
   const { query, category } = selection;
   // The id, so the sheet follows its live lot and closes when a sync removes it.
   const [acting, setActing] = useState<{ id: string; view: StockView } | null>(null);
@@ -267,18 +275,18 @@ function Inventory() {
                 <section key={section.key} data-motion className="stock-section min-w-0">
                   <SectionTitle count={section.items.length}>{section.title}</SectionTitle>
                   <div className="inventory-list overflow-clip surface-group">
-                    {byFood(section.items)
-                      .map((group) => ({ group, label: groupName(group) }))
-                      .sort((a, b) => a.label.localeCompare(b.label, language))
-                      .map(({ group }) => (
-                        <FoodCard
-                          key={group.key}
-                          group={group}
-                          householdId={householdId}
-                          unsureIds={unsureIds}
-                          onAct={(lot, view) => setActing({ id: lot.id, view })}
-                        />
-                      ))}
+                    {shelfOrder(
+                      byFood(section.items).map((group) => ({ group, label: groupName(group) })),
+                      language,
+                    ).map(({ group }) => (
+                      <FoodCard
+                        key={group.key}
+                        group={group}
+                        householdId={householdId}
+                        unsureIds={unsureIds}
+                        onAct={(lot, view) => setActing({ id: lot.id, view })}
+                      />
+                    ))}
                   </div>
                 </section>
               ))}
@@ -445,6 +453,19 @@ function LotActions({ lot, onAct }: { lot: StockItem; onAct: OnAct }) {
   );
 }
 
+/** "Frozen 4 months ago": in a freezer the age comes first, the estimated date second. */
+function FrozenSince({ day }: { day: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  return (
+    <span className="inline-flex items-center gap-1 font-bold text-ink">
+      <Icon name="snow" size={13} />
+      {t("stock.frozenWhen", { when: agoLabel(day, today, t, language) })}
+    </span>
+  );
+}
+
 function FoodCard({
   group,
   householdId,
@@ -472,6 +493,7 @@ function FoodCard({
   const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
   const kind = lotKind(first, first.variant);
+  const frozen = frozenSince(group.lots);
   const link = {
     to: "/h/$householdId/food/$foodId",
     params: { householdId, foodId: group.foodId },
@@ -509,26 +531,31 @@ function FoodCard({
                     when: agoLabel(first.confirmedOn, today, t, language),
                   })}
                 </>
-              ) : single ? (
+              ) : (
                 <>
-                  {kind && <span className="font-bold">{kind}</span>}
-                  {first.counted ? (
-                    countLabel(t, first)
-                  ) : (
+                  {frozen && <FrozenSince day={frozen} />}
+                  {single ? (
                     <>
-                      <LevelBars level={first.level} />
-                      {t(`level.${first.level}`)}
+                      {kind && <span className="font-bold">{kind}</span>}
+                      {first.counted ? (
+                        countLabel(t, first)
+                      ) : (
+                        <>
+                          <LevelBars level={first.level} />
+                          {t(`level.${first.level}`)}
+                        </>
+                      )}
                     </>
+                  ) : (
+                    [
+                      kind,
+                      first.counted ? countLabel(t, { ...first, units }) : null,
+                      t("inventory.batches", { count: group.lots.length }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
                   )}
                 </>
-              ) : (
-                [
-                  kind,
-                  first.counted ? countLabel(t, { ...first, units }) : null,
-                  t("inventory.batches", { count: group.lots.length }),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
               )}
             </span>
           </span>
@@ -579,9 +606,12 @@ function BatchRow({
   const badge = useBadge();
   const language = useLanguage();
   const today = useToday();
-  const state = lot.openedOn
-    ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
-    : t("stock.sealed");
+  // In a freezer, how long it has been in says more than whether it is open.
+  const state = lot.frozenOn
+    ? t("stock.frozenWhen", { when: agoLabel(lot.frozenOn, today, t, language) })
+    : lot.openedOn
+      ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
+      : t("stock.sealed");
   return (
     <div
       className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3`}
