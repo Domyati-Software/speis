@@ -2,16 +2,19 @@ import { type ReactNode, useState } from "react";
 import { Icon, type IconName } from "../ui/Icon";
 
 export function DisclosurePanel({
+  id,
   open,
   className = "",
   children,
 }: {
+  id?: string;
   open: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <div
+      id={id}
       aria-hidden={!open}
       inert={!open || undefined}
       className={`disclosure-panel ${open ? "is-open" : ""}`}
