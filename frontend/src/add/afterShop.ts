@@ -15,7 +15,9 @@ import { type Bought, MAX_QUESTIONS, replacedLots } from "./overlap";
 export const MIN_CUSTOM_AHEAD_MS = 5 * 60 * 1000;
 export const MAX_CUSTOM_AHEAD_MS = 7 * 24 * 60 * 60 * 1000;
 
-type Shop = { bought: Bought[]; day: IsoDate };
+export type Shop = { bought: Bought[]; importIds: readonly string[]; day: IsoDate };
+
+const EMPTY_IDS: ReadonlySet<string> = new Set();
 
 // What a receipt put into stock on this device, until the card about it is closed. A reload
 // forgets it, and so does the next day: the questions are for the moment of unpacking.
@@ -32,12 +34,22 @@ function subscribe(listener: () => void) {
 }
 
 /** Remembers what a receipt just added, so the card after it can ask about the older lots. */
-export function rememberShop(householdId: string, bought: Bought[], day: IsoDate) {
+export function rememberShop(
+  householdId: string,
+  bought: Bought[],
+  day: IsoDate,
+  importIds: readonly string[] = [],
+) {
   if (bought.length === 0) return;
   const earlier = shops.get(householdId);
   // A second receipt on the same day joins the first, the newest purchases first.
   const kept = earlier?.day === day ? earlier.bought : [];
-  shops.set(householdId, { bought: [...bought, ...kept], day });
+  const keptImports = earlier?.day === day ? earlier.importIds : [];
+  const mergedImports =
+    importIds.length === 0
+      ? keptImports
+      : [...importIds, ...keptImports.filter((id) => !importIds.includes(id))];
+  shops.set(householdId, { bought: [...bought, ...kept], importIds: mergedImports, day });
   changed();
 }
 
@@ -66,6 +78,7 @@ export function rememberImports(
       })),
     ),
     day,
+    fresh.map(({ id }) => id),
   );
 }
 
@@ -73,14 +86,43 @@ export function forgetShop(householdId: string) {
   if (shops.delete(householdId)) changed();
 }
 
+/** Today's remembered shop state (purchases and automatic import IDs), or null without one. */
+export function todaysShopState(householdId: string, today: IsoDate): Shop | null {
+  const shop = shops.get(householdId);
+  return shop?.day === today ? shop : null;
+}
+
 /** What today's receipts added in this household, or null without one. */
 export function todaysShop(householdId: string, today: IsoDate): Bought[] | null {
-  const shop = shops.get(householdId);
-  return shop?.day === today ? shop.bought : null;
+  return todaysShopState(householdId, today)?.bought ?? null;
+}
+
+export function useShopState(householdId: string, today: IsoDate): Shop | null {
+  return useSyncExternalStore(subscribe, () => todaysShopState(householdId, today));
 }
 
 export function useShop(householdId: string, today: IsoDate): Bought[] | null {
   return useSyncExternalStore(subscribe, () => todaysShop(householdId, today));
+}
+
+/**
+ * The fresh automatic import IDs currently hosted inside `AfterShopCard` so `EbonImports` does
+ * not render a duplicate banner for them while the card is actively asking questions or offering
+ * a fridge check.
+ */
+export function hostedImportIds(
+  shop: Shop | null,
+  view: AfterShop | null,
+  imports: readonly Pick<ImportedEbon, "id" | "seen" | "undone">[] | undefined,
+): ReadonlySet<string> {
+  if (!shop || shop.importIds.length === 0 || !view || !imports?.length) return EMPTY_IDS;
+  if (view.questions.length === 0 && view.check === 0) return EMPTY_IDS;
+  const inShop = new Set(shop.importIds);
+  const hosted = new Set<string>();
+  for (const row of imports) {
+    if (!row.seen && !row.undone && inShop.has(row.id)) hosted.add(row.id);
+  }
+  return hosted;
 }
 
 export type AfterShop = {

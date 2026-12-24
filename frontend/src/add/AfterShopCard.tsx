@@ -2,17 +2,13 @@ import { Link, useMatch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeCheckReminder } from "../data/checkReminder";
-import { useFoodMap, useMe, useStock } from "../data/queries";
 import { useServerChange } from "../household/parts";
-import { skippedLotIds } from "../ui/drift";
 import { Icon } from "../ui/Icon";
 import type { IsoDate } from "../ui/model";
 import { listMotion } from "../ui/motion";
 import { PrimaryButton, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
-import { useOnline } from "../ui/useOnline";
 import {
-  afterShop,
   forgetShop,
   formatBookedAt,
   formatQuickDelay,
@@ -21,10 +17,12 @@ import {
   nextReminderClock,
   parseCustomReminderTime,
   toDatetimeLocal,
-  useShop,
+  useShopState,
 } from "./afterShop";
+import { EbonImportList, useEbonImports } from "./EbonImports";
 import type { Bought } from "./overlap";
 import { ReplacementPrompt } from "./ReplacementPrompt";
+import { useAfterShopView } from "./useAfterShop";
 
 const MINUTE = 60 * 1000;
 const ACTION = "pressable action-inline";
@@ -37,14 +35,14 @@ const ACTION = "pressable action-inline";
  */
 export function AfterShopCard({ householdId }: { householdId: string }) {
   const today = useToday();
-  const shop = useShop(householdId, today);
+  const shop = useShopState(householdId, today);
   const onEatSoon = useMatch({
     from: "/h/$householdId/_tabs/",
     shouldThrow: false,
     select: () => true,
   });
   if (!shop && !onEatSoon) return null;
-  return <AfterShopCardBody householdId={householdId} today={today} shop={shop} />;
+  return <AfterShopCardBody householdId={householdId} today={today} />;
 }
 
 function defaultCustomTime(delayMinutes: number): string {
@@ -144,57 +142,41 @@ function PickReminderTimeSheet({
   );
 }
 
-function AfterShopCardBody({
-  householdId,
-  today,
-  shop,
-}: {
-  householdId: string;
-  today: IsoDate;
-  shop: Bought[] | null;
-}) {
+function AfterShopCardBody({ householdId, today }: { householdId: string; today: IsoDate }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const online = useOnline();
-  const me = useMe().data;
-  const household = me?.households.find((h) => h.id === householdId);
-  const stock = useStock(householdId).data;
-  const foods = useFoodMap(householdId);
+  const { me, household, activeShop, view, now } = useAfterShopView(householdId, today);
+  const { data: imports } = useEbonImports(householdId, {
+    enabled: Boolean(activeShop?.importIds.length),
+    refetchOnMount: false,
+  });
   const change = useChangeCheckReminder(householdId);
   const server = useServerChange();
   const [busy, setBusy] = useState(false);
   const [pickingTime, setPickingTime] = useState(false);
+  const activeBought = activeShop?.bought ?? null;
   const [questionPeak, setQuestionPeak] = useState<{ shop: Bought[] | null; count: number }>({
-    shop,
+    shop: activeBought,
     count: 0,
   });
 
-  const activeShop = household?.showAfterShop ? shop : null;
-  if (!me || !household || !stock || !foods) return null;
-
-  const now = new Date();
-  const view = afterShop({
-    shop: activeShop,
-    stock,
-    foods,
-    today,
-    now,
-    skipped: activeShop ? skippedLotIds(householdId, today) : new Set(),
-    remindAt: household.checkRemindAt,
-    reachable: online && me.pushDevices > 0 && me.remindersPausedUntil === null,
-  });
-  if (!view) return null;
+  if (!me || !household || !view) return null;
 
   const peakCount =
-    questionPeak.shop === activeShop
+    questionPeak.shop === activeBought
       ? Math.max(questionPeak.count, view.questions.length)
       : view.questions.length;
-  if (questionPeak.shop !== activeShop || questionPeak.count !== peakCount) {
-    setQuestionPeak({ shop: activeShop, count: peakCount });
+  if (questionPeak.shop !== activeBought || questionPeak.count !== peakCount) {
+    setQuestionPeak({ shop: activeBought, count: peakCount });
   }
 
   const currentQuestion = view.questions[0] ?? null;
   const stepIndex = Math.max(1, peakCount - view.questions.length + 1);
+  const canHostImports =
+    Boolean(activeShop?.importIds.length) && (view.questions.length > 0 || view.check > 0);
+  const hostedCandidates = canHostImports
+    ? (imports ?? []).filter((row) => activeShop?.importIds.includes(row.id) && !row.undone)
+    : [];
 
   const act = async (action: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
@@ -236,12 +218,15 @@ function AfterShopCardBody({
           </button>
         </div>
       )}
+      {hostedCandidates.length > 0 && (
+        <EbonImportList householdId={householdId} candidates={hostedCandidates} variant="inline" />
+      )}
       {currentQuestion && (
         <ReplacementPrompt
           key={currentQuestion.id}
           householdId={householdId}
           item={currentQuestion}
-          className="border-divider border-t pt-3"
+          className={hostedCandidates.length > 0 ? "" : "border-divider border-t pt-3"}
         />
       )}
       {view.check > 0 && (

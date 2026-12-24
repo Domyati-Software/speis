@@ -7,12 +7,14 @@ import {
   forgetShop,
   formatBookedAt,
   formatQuickDelay,
+  hostedImportIds,
   nextReminderClock,
   parseCustomReminderTime,
   rememberImports,
   rememberShop,
   toDatetimeLocal,
   todaysShop,
+  todaysShopState,
 } from "./afterShop";
 import type { Bought } from "./overlap";
 
@@ -161,11 +163,64 @@ describe("what a receipt added", () => {
   it("offers an automatic receipt once, so a closed card stays closed", () => {
     rememberImports("auto", [ebon], today);
     expect(todaysShop("auto", today)).toEqual([{ id: "event", lot: newMilk.key }]);
+    expect(todaysShopState("auto", today)?.importIds).toEqual(["ebon"]);
 
     forgetShop("auto");
     rememberImports("auto", [ebon], today);
 
     expect(todaysShop("auto", today)).toBeNull();
+  });
+
+  it("preserves automatic import IDs across same-day manual receipts", () => {
+    const secondEbon = {
+      id: "ebon-2",
+      items: [{ event_id: "event-2", name: "Milch", units: 1, ...newMilk.key, variant: null }],
+    };
+    rememberImports("home", [secondEbon], today);
+    rememberShop("home", [butterRow], today);
+
+    expect(todaysShopState("home", today)?.importIds).toEqual(["ebon-2"]);
+  });
+});
+
+describe("hostedImportIds", () => {
+  const shopState = {
+    bought: [{ id: "event", lot: newMilk.key }],
+    importIds: ["ebon-1", "ebon-2"],
+    day: today,
+  };
+  const imports = [
+    { id: "ebon-1", seen: false, undone: false },
+    { id: "ebon-2", seen: true, undone: false },
+    { id: "ebon-3", seen: false, undone: false },
+  ];
+
+  it("hosts fresh unseen and un-undone imports when the card has questions or a check", () => {
+    const withQuestion = { questions: [oldMilk], check: 0, canRemind: false, bookedAt: null };
+    const withCheck = { questions: [], check: 2, canRemind: true, bookedAt: null };
+
+    expect([...hostedImportIds(shopState, withQuestion, imports)]).toEqual(["ebon-1"]);
+    expect([...hostedImportIds(shopState, withCheck, imports)]).toEqual(["ebon-1"]);
+  });
+
+  it("hosts nothing when the card is hidden, disabled, or only shows a booked reminder", () => {
+    const bookedOnly = {
+      questions: [],
+      check: 0,
+      canRemind: false,
+      bookedAt: "2026-12-18T19:00:00",
+    };
+
+    expect(hostedImportIds(null, bookedOnly, imports).size).toBe(0);
+    expect(hostedImportIds(shopState, null, imports).size).toBe(0);
+    expect(hostedImportIds(shopState, bookedOnly, imports).size).toBe(0);
+    expect(
+      hostedImportIds(
+        shopState,
+        { questions: [oldMilk], check: 0, canRemind: false, bookedAt: null },
+        [{ id: "ebon-1", seen: false, undone: true }],
+      ).size,
+    ).toBe(0);
   });
 });
 
