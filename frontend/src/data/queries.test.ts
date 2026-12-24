@@ -31,6 +31,8 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
         notify_trips: trips,
         can_personalize: false,
         check_remind_at: null,
+        show_after_shop: true,
+        check_reminder_delay_minutes: 60,
       },
     ],
   };

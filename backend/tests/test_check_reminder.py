@@ -361,3 +361,37 @@ async def test_turning_weekly_fridge_checks_off_keeps_a_booked_reminder(
     assert await remind_at(anna) == at
     assert await send_requested_checks(sessions, at, pushes) == 1
     assert len(pushes.sent) == 1
+
+
+async def test_after_shop_preferences_default_and_update(anna: Home) -> None:
+    initial = (await anna.client.get("/api/me")).json()["households"][0]
+    assert initial["show_after_shop"] is True
+    assert initial["check_reminder_delay_minutes"] == 60
+
+    updated = await anna.client.patch(
+        f"/api/households/{anna.id}/membership",
+        json={"show_after_shop": False, "check_reminder_delay_minutes": 120},
+    )
+    assert updated.status_code == 200
+    saved = updated.json()["households"][0]
+    assert saved["show_after_shop"] is False
+    assert saved["check_reminder_delay_minutes"] == 120
+
+
+@pytest.mark.parametrize(
+    ("minutes", "status"),
+    [
+        pytest.param(15, 200, id="min-bound"),
+        pytest.param(1440, 200, id="max-bound"),
+        pytest.param(14, 400, id="below-min"),
+        pytest.param(1441, 400, id="above-max"),
+    ],
+)
+async def test_check_reminder_delay_minutes_bounds(anna: Home, minutes: int, status: int) -> None:
+    response = await anna.client.patch(
+        f"/api/households/{anna.id}/membership",
+        json={"check_reminder_delay_minutes": minutes},
+    )
+    assert response.status_code == status
+    if status == 200:
+        assert response.json()["households"][0]["check_reminder_delay_minutes"] == minutes

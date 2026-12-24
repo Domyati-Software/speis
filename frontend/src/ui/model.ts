@@ -62,6 +62,10 @@ export type HouseholdRef = {
   notifyCheck: boolean;
   /** When the fridge check reminder they asked for goes out, null when none is set. */
   checkRemindAt: string | null;
+  /** Whether to show the after-your-shop card once a receipt is added. */
+  showAfterShop: boolean;
+  /** Default quick-preset delay (in minutes) for one-shot fridge check reminders. */
+  checkReminderDelayMinutes: number;
 };
 
 export type Me = {

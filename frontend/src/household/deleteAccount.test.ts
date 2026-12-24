@@ -9,6 +9,8 @@ function household(overrides: Partial<HouseholdRef> & { id: string; name: string
     isMain: false,
     canPersonalize: false,
     checkRemindAt: null,
+    showAfterShop: true,
+    checkReminderDelayMinutes: 60,
     members: 1,
     owners: 1,
     notifyTrips: true,

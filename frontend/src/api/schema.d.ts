@@ -1415,6 +1415,8 @@ export interface components {
             owner_count: number;
             can_personalize: boolean;
             check_remind_at: string | null;
+            show_after_shop: boolean;
+            check_reminder_delay_minutes: number;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
@@ -1797,6 +1799,8 @@ export interface components {
             notify_trips?: boolean;
             notify_expiry?: boolean;
             notify_check?: boolean;
+            show_after_shop?: boolean;
+            check_reminder_delay_minutes?: number;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */
