@@ -56,7 +56,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_one": "Is {first} still there? 1 item to check.",
         "check.body_other": "Is {first} still there? {count} items to check.",
         "frozen.title": "From the freezer",
-        "frozen.body": "{first} has been frozen for {months} months.",
+        "frozen.body_one": "{first} has been frozen for 1 month.",
+        "frozen.body_other": "{first} has been frozen for {months} months.",
         "frozen.alone": "Eat it this week?",
         "receipt.title": "New receipt",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
@@ -86,7 +87,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_one": "Ist {first} noch da? 1 Sache kurz prüfen.",
         "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
         "frozen.title": "Aus dem Gefrierfach",
-        "frozen.body": "{first} ist seit {months} Monaten eingefroren.",
+        "frozen.body_one": "{first} ist seit 1 Monat eingefroren.",
+        "frozen.body_other": "{first} ist seit {months} Monaten eingefroren.",
         "frozen.alone": "Diese Woche essen?",
         "receipt.title": "Neuer Kassenbon",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
@@ -130,7 +132,7 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
             return texts["check.title"], body
         case FrozenLong(count=count, first=first, months=months):
-            body = texts["frozen.body"].format(first=first, months=months)
+            body = texts[f"frozen.body_{_plural(months)}"].format(first=first, months=months)
             tail = _more(texts, more) if (more := count - 1) else texts["frozen.alone"]
             return texts["frozen.title"], f"{body} {tail}"
         case ReceiptArrived(automatic=True, store=store, items=items):

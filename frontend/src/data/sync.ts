@@ -45,8 +45,16 @@ function householdOf(key: readonly unknown[]) {
 }
 
 /** A profile saved by an earlier version, before some of its fields existed. */
-type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> &
-  Partial<Pick<HouseholdRef, "notifyExpiry" | "notifyCheck">>;
+type CachedHousehold = Omit<
+  HouseholdRef,
+  "notifyExpiry" | "notifyCheck" | "notifyFreezer" | "freezerAfterMonths" | "freezerEveryDays"
+> &
+  Partial<
+    Pick<
+      HouseholdRef,
+      "notifyExpiry" | "notifyCheck" | "notifyFreezer" | "freezerAfterMonths" | "freezerEveryDays"
+    >
+  >;
 type CachedMe = Omit<
   Me,
   "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil" | "households"
@@ -68,7 +76,14 @@ function upgradeProfile({ digestTime, ...saved }: CachedMe): Me {
     ...saved,
     households: saved.households.map((h) => {
       const notifyExpiry = h.notifyExpiry ?? h.isMain;
-      return { ...h, notifyExpiry, notifyCheck: h.notifyCheck ?? notifyExpiry };
+      return {
+        ...h,
+        notifyExpiry,
+        notifyCheck: h.notifyCheck ?? notifyExpiry,
+        notifyFreezer: h.notifyFreezer ?? true,
+        freezerAfterMonths: h.freezerAfterMonths ?? 3,
+        freezerEveryDays: h.freezerEveryDays ?? 30,
+      };
     }),
   };
 }

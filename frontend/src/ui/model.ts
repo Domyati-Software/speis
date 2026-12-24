@@ -60,6 +60,9 @@ export type HouseholdRef = {
   notifyTrips: boolean;
   notifyExpiry: boolean;
   notifyCheck: boolean;
+  notifyFreezer: boolean;
+  freezerAfterMonths: number;
+  freezerEveryDays: number;
 };
 
 export type Me = {

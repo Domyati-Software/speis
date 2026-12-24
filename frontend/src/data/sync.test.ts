@@ -47,6 +47,9 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_trips: true,
       notify_expiry: true,
       notify_check: true,
+      notify_freezer: true,
+      freezer_after_months: 3,
+      freezer_every_days: 30,
       can_personalize: false,
     })),
   };
@@ -115,8 +118,22 @@ describe("restoring a saved profile", () => {
       remindersPausedUntil: null,
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true, notifyCheck: true },
-        { ...households[1], notifyExpiry: false, notifyCheck: false },
+        {
+          ...households[0],
+          notifyExpiry: true,
+          notifyCheck: true,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
+        {
+          ...households[1],
+          notifyExpiry: false,
+          notifyCheck: false,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -136,8 +153,20 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
       households: [
-        { ...households[0], notifyCheck: false },
-        { ...households[1], notifyCheck: true },
+        {
+          ...households[0],
+          notifyCheck: false,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
+        {
+          ...households[1],
+          notifyCheck: true,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -147,7 +176,17 @@ describe("restoring a saved profile", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
+      households: [
+        {
+          isMain: false,
+          notifyExpiry: true,
+          notifyCheck: false,
+          notifyFreezer: false,
+          freezerAfterMonths: 6,
+          freezerEveryDays: 14,
+          notifyTrips: true,
+        },
+      ],
       pushDevices: 1,
       closedPrompts: [],
       remindersPausedUntil: null,

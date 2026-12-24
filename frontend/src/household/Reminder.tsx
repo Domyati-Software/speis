@@ -8,6 +8,7 @@ import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { Sheet } from "../ui/Sheet";
+import { FreezerReminderSetting } from "./FreezerReminderSetting";
 import { useServerChange } from "./parts";
 
 const ROW = "m-0 px-3.5 py-2.5 text-note font-semibold text-ink-2";
@@ -150,7 +151,17 @@ export function Reminder({ householdId }: { householdId: string }) {
           checked={household.notifyCheck}
           onChange={(on) => act(() => updateMembership({ notify_check: on }))}
         />
-        {(household.notifyExpiry || household.notifyCheck) && (
+        <FreezerReminderSetting
+          householdName={household.name}
+          enabled={household.notifyFreezer}
+          afterMonths={household.freezerAfterMonths}
+          everyDays={household.freezerEveryDays}
+          disabled={busy}
+          onToggle={(on) => act(() => updateMembership({ notify_freezer: on }))}
+          onChangeMonths={(months) => act(() => updateMembership({ freezer_after_months: months }))}
+          onChangeDays={(days) => act(() => updateMembership({ freezer_every_days: days }))}
+        />
+        {(household.notifyExpiry || household.notifyCheck || household.notifyFreezer) && (
           <div className="overflow-hidden rounded-3xl border border-line bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">

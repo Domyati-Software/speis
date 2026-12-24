@@ -367,6 +367,15 @@ export function createMembershipSaver(
                       ...(changes.notify_check !== undefined
                         ? { notifyCheck: saved.notifyCheck }
                         : {}),
+                      ...(changes.notify_freezer !== undefined
+                        ? { notifyFreezer: saved.notifyFreezer }
+                        : {}),
+                      ...(changes.freezer_after_months !== undefined
+                        ? { freezerAfterMonths: saved.freezerAfterMonths }
+                        : {}),
+                      ...(changes.freezer_every_days !== undefined
+                        ? { freezerEveryDays: saved.freezerEveryDays }
+                        : {}),
                       ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
                     }
                   : h,

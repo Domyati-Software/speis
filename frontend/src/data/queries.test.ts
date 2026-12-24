@@ -5,7 +5,14 @@ import { toMe } from "./map";
 import { createMembershipSaver, keys } from "./queries";
 import type { ApiMe, SpeisData } from "./speis";
 
-function response(expiry: boolean, trips: boolean, check = true): ApiMe {
+function response(
+  expiry: boolean,
+  trips: boolean,
+  check = true,
+  freezer = true,
+  afterMonths = 3,
+  everyDays = 30,
+): ApiMe {
   return {
     id: "anna",
     display_name: "Anna",
@@ -28,6 +35,9 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
         icon: "cottage",
         notify_expiry: expiry,
         notify_check: check,
+        notify_freezer: freezer,
+        freezer_after_months: afterMonths,
+        freezer_every_days: everyDays,
         notify_trips: trips,
         can_personalize: false,
       },
@@ -114,4 +124,33 @@ it("merges independent notify_check updates without clobbering other switches", 
     households: [{ notifyExpiry: true, notifyCheck: false, notifyTrips: false }],
   });
   expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+});
+
+it("merges independent freezer reminder settings without clobbering other fields", async () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.me, toMe(response(true, true, true, true, 3, 30)));
+  const months = pendingResponse();
+  const days = pendingResponse();
+  const data = {
+    updateMembership: vi
+      .fn<SpeisData["updateMembership"]>()
+      .mockReturnValueOnce(months.promise)
+      .mockReturnValueOnce(days.promise),
+  };
+  const save = createMembershipSaver(data, client, "home");
+  const a = save({ freezer_after_months: 6 });
+  const b = save({ freezer_every_days: 14, notify_freezer: false });
+  days.resolve(response(true, true, true, false, 3, 14));
+  await b;
+  months.resolve(response(true, true, true, true, 6, 30));
+  await a;
+  expect(client.getQueryData(keys.me)).toMatchObject({
+    households: [
+      {
+        notifyFreezer: false,
+        freezerAfterMonths: 6,
+        freezerEveryDays: 14,
+      },
+    ],
+  });
 });

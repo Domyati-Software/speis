@@ -71,6 +71,9 @@ class HouseholdSummary(Struct):
     role: Role
     notify_expiry: bool
     notify_check: bool
+    notify_freezer: bool
+    freezer_after_months: int
+    freezer_every_days: int
     notify_trips: bool
     member_count: int
     owner_count: int
@@ -184,12 +187,19 @@ class LocationOrder(Struct):
     location_ids: list[UUID]
 
 
+FreezerAfterMonths = Annotated[int, Meta(ge=1, le=24)]
+FreezerEveryDays = Annotated[int, Meta(ge=1, le=365)]
+
+
 class MembershipUpdate(Struct):
     """The caller's own settings for this household."""
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
     notify_check: bool | UnsetType = UNSET
+    notify_freezer: bool | UnsetType = UNSET
+    freezer_after_months: FreezerAfterMonths | UnsetType = UNSET
+    freezer_every_days: FreezerEveryDays | UnsetType = UNSET
     icon: HomeIcon | UnsetType = UNSET
 
 
@@ -233,6 +243,9 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.role,
             Membership.expiry_reminders_enabled(),
             Membership.notify_check,
+            Membership.notify_freezer,
+            Membership.freezer_after_months,
+            Membership.freezer_every_days,
             Membership.notify_trips,
             member_count,
             owner_count,

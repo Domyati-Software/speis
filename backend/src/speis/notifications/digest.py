@@ -158,11 +158,13 @@ def _check(lots: Sequence[DigestLot], today: date) -> Check | None:
     return None
 
 
-def _frozen_long(lots: Sequence[DigestLot], today: date) -> FrozenLong | None:
+def _frozen_long(
+    lots: Sequence[DigestLot], today: date, after: timedelta = FROZEN_LONG_AFTER
+) -> FrozenLong | None:
     old = [
         (lot.frozen_on, lot)
         for lot in lots
-        if lot.frozen_on is not None and today - lot.frozen_on > FROZEN_LONG_AFTER
+        if lot.frozen_on is not None and today - lot.frozen_on > after
     ]
     if not old:
         return None
@@ -183,31 +185,34 @@ def digest(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    include_freezer: bool = True,
+    freezer_after_months: int = 3,
+    freezer_every_days: int = 30,
     frozen_nudged_on: date | None = None,
 ) -> Digest | None:
     """The most important thing to say today, or None for a day with nothing to say. Food that
-    expires comes first. A look at old stock comes after it and at most once a week: the fridge
-    check, or at most once a month what has been in the freezer for long."""
+    expires comes first. A look at old stock comes after it: the fridge check (at most once a week),
+    or what has been in the freezer for long (at most every `freezer_every_days`)."""
     if include_expiry and (expiring := _expiring(lots, today)):
         return expiring
-    if not include_check:
+    if not include_check and not include_freezer:
         return None
 
     checked_lately = (
         household_checked_on is not None
         and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
     )
+    if checked_lately or _within(today, unsure_nudged_on, UNSURE_EVERY):
+        return None
     if (
-        _within(today, unsure_nudged_on, UNSURE_EVERY)
-        or _within(today, frozen_nudged_on, UNSURE_EVERY)
-        or checked_lately
+        include_check
+        and not _within(today, frozen_nudged_on, UNSURE_EVERY)
+        and (check := _check(lots, today))
     ):
-        return None
-    if check := _check(lots, today):
         return check
-    if _within(today, frozen_nudged_on, FROZEN_LONG_EVERY):
+    if not include_freezer or _within(today, frozen_nudged_on, timedelta(days=freezer_every_days)):
         return None
-    return _frozen_long(lots, today)
+    return _frozen_long(lots, today, timedelta(days=freezer_after_months * 30))
 
 
 def due_slots(

@@ -198,6 +198,9 @@ async def digests(
             household_checked_on,
             include_expiry=membership.reminds_of_expiry(user),
             include_check=membership.notify_check,
+            include_freezer=membership.notify_freezer,
+            freezer_after_months=membership.freezer_after_months,
+            freezer_every_days=membership.freezer_every_days,
             frozen_nudged_on=nudges.frozen,
         )
         if message is None:

@@ -1386,6 +1386,9 @@ export interface components {
             role: "owner" | "member";
             notify_expiry: boolean;
             notify_check: boolean;
+            notify_freezer: boolean;
+            freezer_after_months: number;
+            freezer_every_days: number;
             notify_trips: boolean;
             member_count: number;
             owner_count: number;
@@ -1772,6 +1775,9 @@ export interface components {
             notify_trips?: boolean;
             notify_expiry?: boolean;
             notify_check?: boolean;
+            notify_freezer?: boolean;
+            freezer_after_months?: number;
+            freezer_every_days?: number;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */

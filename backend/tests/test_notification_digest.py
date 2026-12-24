@@ -266,7 +266,59 @@ def test_expiring_food_and_the_fridge_check_come_before_the_freezer() -> None:
 
     assert isinstance(digest([frozen, lot("Milch", expires_in=0)], TODAY, None), Expiring)
     assert isinstance(digest([frozen, *unsure_lots(3)], TODAY, None), Check)
-    assert digest([frozen], TODAY, None, include_check=False) is None
+    assert isinstance(digest([frozen], TODAY, None, include_check=False), FrozenLong)
+    assert digest([frozen], TODAY, None, include_freezer=False) is None
+    assert (
+        digest(
+            [frozen],
+            TODAY,
+            TODAY - timedelta(days=6),
+            include_check=False,
+            include_freezer=True,
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("months", "frozen_days_ago", "expected"),
+    [
+        pytest.param(1, 30, None, id="one-month-exact-is-silent"),
+        pytest.param(1, 31, FrozenLong(1, "Brot", 1, "chest"), id="one-month-plus-a-day"),
+        pytest.param(6, 180, None, id="six-months-exact-is-silent"),
+        pytest.param(6, 181, FrozenLong(1, "Brot", 6, "chest"), id="six-months-plus-a-day"),
+    ],
+)
+def test_freezer_reminder_respects_custom_age_threshold(
+    months: int, frozen_days_ago: int, expected: Digest | None
+) -> None:
+    assert (
+        digest(
+            [lot("Brot", frozen_days_ago=frozen_days_ago)],
+            TODAY,
+            None,
+            freezer_after_months=months,
+        )
+        == expected
+    )
+
+
+@pytest.mark.parametrize(
+    ("every_days", "nudged_days_ago", "sends"),
+    [(14, 13, False), (14, 14, True), (3, 2, False), (3, 3, True)],
+)
+def test_freezer_reminder_respects_custom_repeat_cadence(
+    every_days: int, nudged_days_ago: int, sends: bool
+) -> None:
+    nudged_on = TODAY - timedelta(days=nudged_days_ago)
+    message = digest(
+        [lot("Brot", frozen_days_ago=200)],
+        TODAY,
+        None,
+        freezer_every_days=every_days,
+        frozen_nudged_on=nudged_on,
+    )
+    assert isinstance(message, FrozenLong) is sends
 
 
 def test_a_day_with_nothing_to_say_sends_nothing() -> None:
@@ -432,6 +484,11 @@ def test_both_languages_have_the_same_texts() -> None:
             ("Kühlschrank-Check", "Ist Milch noch da? 1 Sache kurz prüfen."),
         ),
         (
+            FrozenLong(1, "Bread", 1, "chest"),
+            "en",
+            ("From the freezer", "Bread has been frozen for 1 month. Eat it this week?"),
+        ),
+        (
             FrozenLong(1, "Bread", 4, "chest"),
             "en",
             ("From the freezer", "Bread has been frozen for 4 months. Eat it this week?"),
@@ -440,6 +497,11 @@ def test_both_languages_have_the_same_texts() -> None:
             FrozenLong(3, "Bread", 4, "chest"),
             "en",
             ("From the freezer", "Bread has been frozen for 4 months. Plus 2 more."),
+        ),
+        (
+            FrozenLong(1, "Brot", 1, "chest"),
+            "de",
+            ("Aus dem Gefrierfach", "Brot ist seit 1 Monat eingefroren. Diese Woche essen?"),
         ),
         (
             FrozenLong(1, "Brot", 4, "chest"),
