@@ -31,7 +31,7 @@ function IntelligencePage() {
   // What this household has taught Speis so far. Until it is loaded the cards stay as they are.
   const learned = remembered && foods ? learnedCounts(remembered, foods) : null;
   return (
-    <div className="tab-page mx-auto max-w-5xl pb-8">
+    <div className="tab-page pb-8">
       <header className="flex items-start gap-2.5 sm:gap-3.5">
         <BackHome householdId={householdId} />
         <div>
