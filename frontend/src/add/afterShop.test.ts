@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { foodChoice, stockItem } from "../test/fixtures";
 import type { FoodChoice, StockItem } from "../ui/model";
 import {
@@ -125,6 +125,11 @@ describe("nextReminderClock", () => {
 });
 
 describe("what a receipt added", () => {
+  afterEach(() => {
+    forgetShop("home");
+    forgetShop("auto");
+  });
+
   const milkRow: Bought = { id: "milk-row", lot: newMilk.key };
   const butterRow: Bought = { id: "butter-row", lot: oldButter.key };
   const ebon = {

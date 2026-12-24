@@ -232,6 +232,11 @@ async def lock_household(
     return household
 
 
+def preferences_resource(user_id: UUID) -> str:
+    """Notification preference writes and reminder bookings serialize on this."""
+    return f"preferences:{user_id}"
+
+
 async def lock_member_household(
     db: AsyncSession,
     household_id: UUID,

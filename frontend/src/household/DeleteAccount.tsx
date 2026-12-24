@@ -124,9 +124,7 @@ export function DeleteAccount() {
             setConfirming(false);
           }}
         >
-          <h2 className="m-0 font-display text-xl font-bold">
-            {t("household.deleteAccount.confirmTitle")}
-          </h2>
+          <h2 className="sheet-title">{t("household.deleteAccount.confirmTitle")}</h2>
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t("household.deleteAccount.confirmBody", { email: me.email })}
           </p>

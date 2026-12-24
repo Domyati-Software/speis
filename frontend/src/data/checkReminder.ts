@@ -15,10 +15,11 @@ export function useChangeCheckReminder(householdId: string) {
   const client = useQueryClient();
   return useMemo(() => {
     const save = async (request: Promise<ApiMe>) => {
-      const saved = toMe(await request).households.find((h) => h.id === householdId);
+      const me = toMe(await request);
+      const saved = me.households.find((h) => h.id === householdId);
       if (!saved) return;
       client.setQueryData<Me | null>(keys.me, (current) =>
-        current
+        current && current.id === me.id
           ? {
               ...current,
               households: current.households.map((h) =>
