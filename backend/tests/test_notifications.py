@@ -142,10 +142,39 @@ def test_an_old_overdue_lot_leaves_room_for_the_fridge_check() -> None:
     assert isinstance(digest([*unsure_lots(3), lot("Alt", expires_in=-2)], TODAY, None), Check)
 
 
-def test_expiring_beats_unsure() -> None:
+def test_a_due_fridge_check_rides_along_with_expiring_lots() -> None:
     assert digest([*unsure_lots(4), lot("Milch", expires_in=1)], TODAY, None) == Expiring(
-        1, "Milch", "tomorrow", "best_before"
+        1, "Milch", "tomorrow", "best_before", also="Old 0"
     )
+
+
+def test_the_fridge_check_that_rides_along_names_a_lot_the_warning_does_not() -> None:
+    salt = lot("Salz", expires_in=0, seen_days_ago=40)
+
+    assert digest([salt, *unsure_lots(2)], TODAY, None) == Expiring(
+        1, "Salz", "today", "best_before", also="Old 0"
+    )
+    assert digest([salt, lot("Brot", expires_in=0, seen_days_ago=30)], TODAY, None) == Expiring(
+        2, "Salz", "today", "best_before"
+    )
+
+
+@pytest.mark.parametrize(
+    ("unsure", "nudged_days_ago", "checked_days_ago"),
+    [
+        pytest.param(2, None, None, id="fewer-than-three-unsure"),
+        pytest.param(4, 6, None, id="nudged-this-week"),
+        pytest.param(4, None, 1, id="someone-checked-yesterday"),
+    ],
+)
+def test_a_fridge_check_that_is_not_due_does_not_ride_along(
+    unsure: int, nudged_days_ago: int | None, checked_days_ago: int | None
+) -> None:
+    nudged = None if nudged_days_ago is None else TODAY - timedelta(days=nudged_days_ago)
+    checked = None if checked_days_ago is None else TODAY - timedelta(days=checked_days_ago)
+    lots = [*unsure_lots(unsure), lot("Milch", expires_in=0)]
+
+    assert digest(lots, TODAY, nudged, checked) == Expiring(1, "Milch", "today", "best_before")
 
 
 def test_digest_respects_include_expiry_and_include_check_independently() -> None:
@@ -361,9 +390,23 @@ def test_both_languages_have_the_same_texts() -> None:
             ("Kühlschrank-Check", "Ist Milch noch da? 1 Sache kurz prüfen."),
         ),
         (
+            Expiring(2, "Joghurt", "today", "best_before", also="Milk"),
+            "en",
+            ("Eat soon", "Joghurt expires today. Plus 1 more. Also: is Milk still there?"),
+        ),
+        (
             CheckRequested(Check(count=4, first="Milk")),
             "en",
             ("Fridge check", "Is Milk still there? 4 items to check."),
+        ),
+        (
+            # The check they asked for is the one named, not the weekly one that was due too.
+            CheckRequested(
+                Check(count=2, first="Butter"),
+                Expiring(1, "Joghurt", "today", "best_before", also="Milk"),
+            ),
+            "en",
+            ("Eat soon", "Joghurt expires today. Also: is Butter still there?"),
         ),
         (
             CheckRequested(
@@ -666,6 +709,29 @@ async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
         )
     ]
     assert await digest_history(settings) == [(datetime(2026, 12, 31, 8), date(2026, 12, 31))]
+
+
+async def test_a_due_fridge_check_arrives_in_the_expiry_reminder_and_counts_as_the_weekly_one(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-04"),
+        anna.add(CREAM, expires_on="2027-01-05"),
+        anna.add(PUDDING, expires_on="2027-01-05"),
+        anna.add(SALT, expires_on="2026-12-31"),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    sent = await send_due_reminders(sessions, four_weeks_on, pushes)
+    next_day = await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes)
+
+    assert (sent, next_day) == (1, 1)
+    assert [(push.body, push.url) for _, push in pushes.sent] == [
+        ("Salt expires today. Also: is Fresh milk still there?", f"/h/{anna.id}"),
+        ("Salt passed its date yesterday. Still good or toss it?", f"/h/{anna.id}"),
+    ]
+    assert await digest_history(settings) == [(datetime(2027, 1, 1, 8), date(2026, 12, 31))]
 
 
 async def test_recent_confirm_by_another_member_cools_down_check_digest(
