@@ -1283,7 +1283,9 @@
       "times_other": "{{count}} times",
       "thisMonth": "This month",
       "nothing": "Nothing thrown away.",
-      "thrownAway": "thrown away"
+      "thrownAway": "thrown away",
+      "shorten_one": "Expect {{count}} day from now on",
+      "shorten_other": "Expect {{count}} days from now on"
     },
     "impact": {
       "title": "Food value and waste",

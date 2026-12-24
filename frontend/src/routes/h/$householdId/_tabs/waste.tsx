@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { setShelfLifeCommand } from "../../../../data/commands";
 import { localDate } from "../../../../data/map";
 import { useFoods, useHousehold, useImpact } from "../../../../data/queries";
-import { ROW } from "../../../../household/parts";
+import { ROW, SMALL_BUTTON } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney, formatWastedMoney } from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
@@ -14,7 +15,10 @@ import {
   Tile,
   useLanguage,
   useLotName,
+  useName,
 } from "../../../../ui/parts";
+import { useUndoable } from "../../../../ui/toast";
+import { shorterShelfLife } from "../../../../ui/wasteFix";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/waste")({
   component: ImpactPage,
@@ -56,7 +60,9 @@ function ImpactPage() {
   const [showMethod, setShowMethod] = useState(false);
   const impact = useImpact(householdId, range).data;
   const foods = useFoods(householdId).data ?? [];
-  const members = useHousehold(householdId).data?.members ?? [];
+  const household = useHousehold(householdId).data;
+  const members = household?.members ?? [];
+  const locations = household?.locations ?? [];
 
   const monthName = (date: IsoDate, style: "short" | "long") =>
     new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(
@@ -335,6 +341,12 @@ function ImpactPage() {
                     key={top.food_id}
                     householdId={householdId}
                     food={food(top.food_id)}
+                    below={
+                      <ShortenButton
+                        householdId={householdId}
+                        fix={shorterShelfLife(top, food(top.food_id), locations)}
+                      />
+                    }
                     detail={
                       top.tip === "opened"
                         ? t("flows.waste.tipOpened")
@@ -468,6 +480,7 @@ function FoodRow({
   units = 1,
   detail,
   aside,
+  below,
 }: {
   householdId: string;
   food: FoodChoice | undefined;
@@ -475,6 +488,8 @@ function FoodRow({
   units?: number;
   detail: string;
   aside: ReactNode;
+  /** An action for this food, under the row and outside its link. */
+  below?: ReactNode;
 }) {
   const lotName = useLotName();
   const label = food ? lotName(food, variant) : "?";
@@ -497,7 +512,7 @@ function FoodRow({
     </>
   );
   if (!food) return <div className={`${ROW} py-2`}>{content}</div>;
-  return (
+  const link = (
     <Link
       to="/h/$householdId/food/$foodId"
       params={{ householdId, foodId: food.id }}
@@ -505,6 +520,50 @@ function FoodRow({
     >
       {content}
     </Link>
+  );
+  if (!below) return link;
+  return (
+    <div className="border-divider border-t first:border-t-0">
+      {link}
+      {below}
+    </div>
+  );
+}
+
+/**
+ * One tap takes a day off the shelf life of a food the household keeps throwing away before its
+ * date, so the next pack is due before it spoils. The toast offers undo.
+ */
+function ShortenButton({
+  householdId,
+  fix,
+}: {
+  householdId: string;
+  fix: ReturnType<typeof shorterShelfLife>;
+}) {
+  const { t } = useTranslation();
+  const name = useName();
+  const undoable = useUndoable(householdId);
+  if (!fix) return null;
+  return (
+    <div className="px-3.5 pb-2.5 pl-[62px]">
+      <button
+        type="button"
+        className={SMALL_BUTTON}
+        onClick={() =>
+          undoable(
+            setShelfLifeCommand(fix, fix.days),
+            t("shelfLife.fixed", {
+              name: `${name(fix.food.names)} · ${fix.location.name}`,
+              duration: t("badge.days", { count: fix.days }),
+            }),
+          )
+        }
+      >
+        <Icon name="clock" size={16} />
+        {t("flows.waste.shorten", { count: fix.days })}
+      </button>
+    </div>
   );
 }
 
