@@ -178,10 +178,23 @@ export function buildDriftIndex(stock: readonly StockItem[]): DriftIndex {
   return { countedByFood, newestAddedByFood, newestAddedByVariant };
 }
 
+/** A newer purchase puts this lot in doubt: it is opened, not full, or down to its last pieces. */
+export function isVulnerable(item: StockItem): boolean {
+  return item.openedOn !== null || item.level !== "full" || (item.counted && item.units <= 2);
+}
+
+/** A purchase of `variant` is more of this lot: only a food that goes by its variety tells them apart. */
+export function sameVariety(item: StockItem, variant: string | null): boolean {
+  return !item.needsVariant || normalizeVariantKey(item.variant) === normalizeVariantKey(variant);
+}
+
+/** Days this lot is expected to stay as it was last seen. */
+export function lotHorizon(item: StockItem, food: FoodChoice | undefined): number {
+  return horizonDetails(item, food).horizon;
+}
+
 function reboughtOn(item: StockItem, index: DriftIndex): IsoDate | null {
-  const vulnerable =
-    item.openedOn !== null || item.level !== "full" || (item.counted && item.units <= 2);
-  if (!vulnerable) return null;
+  if (!isVulnerable(item)) return null;
 
   const latest = item.needsVariant
     ? index.newestAddedByVariant.get(variantGroupKey(item.foodId, item.variant))
