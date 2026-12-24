@@ -356,9 +356,7 @@ export function DraftForm({
         <EstimateCard draft={draft} category={category} onSetDate={onSetDate} />
 
         <div>
-          <div className="mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-            {t("add.where")}
-          </div>
+          <div className="mb-1.5 section-label">{t("add.where")}</div>
           <Segmented
             label={t("add.where")}
             size="lg"

@@ -1,10 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useDeleteAccount, useMe } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { Spinner } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { planAccountDeletion } from "./deleteAccount";
 import { useServerChange } from "./parts";
 
@@ -117,14 +117,14 @@ export function DeleteAccount() {
 
       {confirming && (
         <Sheet
-          label={t("household.deleteAccount.confirmTitle")}
+          title={t("household.deleteAccount.confirmTitle")}
+          tone="danger"
           surface="card"
           onClose={() => {
             if (pending) return false;
             setConfirming(false);
           }}
         >
-          <h2 className="sheet-title">{t("household.deleteAccount.confirmTitle")}</h2>
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t("household.deleteAccount.confirmBody", { email: me.email })}
           </p>

@@ -19,6 +19,7 @@ async function createHousehold(page: Page) {
 }
 
 test("the language chosen on the welcome screen is saved for the account", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await signUp(page);
   const english = page.getByRole("button", { name: "English", exact: true });
   await expect(page.getByRole("button", { name: "Deutsch" })).toHaveAttribute(

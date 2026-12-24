@@ -13,7 +13,8 @@ import {
 } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import { Tile, useName } from "../ui/parts";
-import { CreateRow, SearchField, Sheet } from "./FoodSearch";
+import { Sheet } from "../ui/Sheet";
+import { CreateRow, SearchField } from "./FoodSearch";
 
 type GroupKey = "custom" | "fresh" | "bakery" | "frozen" | "pantry" | "snacks" | "other";
 
@@ -203,8 +204,7 @@ export function CategoryPickerSheet({
 
   if (creating) {
     return (
-      <Sheet label={t("flows.manual.addCategory")} onClose={onClose}>
-        <h2 className="sheet-title mx-1">{t("flows.manual.addCategory")}</h2>
+      <Sheet title={t("flows.manual.addCategory")} onClose={onClose}>
         <NameForm
           label={t("flows.manual.categoryName")}
           placeholder={t("flows.manual.categoryName")}
@@ -276,7 +276,7 @@ export function CategoryPickerSheet({
           <div className="flex flex-col gap-3">
             {suggested.length > 0 && (
               <section>
-                <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                <h2 className="mx-1 mt-0 mb-1.5 section-label">
                   {t("flows.manual.suggestedGroup")}
                 </h2>
                 <ul className="m-0 list-none overflow-hidden rounded-2xl border-[1.5px] border-amber-line/60 bg-card p-0">
@@ -294,7 +294,7 @@ export function CategoryPickerSheet({
             )}
             {grouped.map((group) => (
               <section key={group.key}>
-                <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                <h2 className="mx-1 mt-0 mb-1.5 section-label">
                   {t(`flows.manual.categoryGroups.${group.key}`)}
                 </h2>
                 <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">

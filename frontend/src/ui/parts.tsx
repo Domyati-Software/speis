@@ -20,7 +20,7 @@ import {
   type TileHue,
   todayIso,
 } from "./model";
-import { useChanged } from "./motion";
+import { Replay } from "./Replay";
 
 export function useLanguage(): Language {
   const { i18n } = useTranslation();
@@ -136,7 +136,7 @@ export function Tile({
   homemade?: boolean;
   /** Quantity badge on the top-right corner when greater than 1. */
   count?: number;
-  /** Changing this replays the pop-in animation on the quantity badge. */
+  /** The quantity badge pops each time this changes. */
   bump?: number;
 }) {
   const { t } = useTranslation();
@@ -153,12 +153,13 @@ export function Tile({
         <span aria-hidden="true">{short[language] || short.de}</span>
       )}
       {count !== undefined && count > 1 && (
-        <span
-          key={bump}
-          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "animate-[toast-in_160ms_ease-out]" : ""}`}
+        <Replay
+          on={bump}
+          play="pop-in"
+          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"}`}
         >
           ×{count}
-        </span>
+        </Replay>
       )}
       {homemade && (
         <span
@@ -347,10 +348,14 @@ export function EmptyState({
 export function SectionTitle({
   children,
   count,
+  filter,
   aside,
 }: {
   children: ReactNode;
   count?: number;
+  /** What the rows were filtered by, where they can be. A count that differs because the filter
+   * does is not a row coming or going, and stays still. */
+  filter?: unknown;
   aside?: ReactNode;
 }) {
   return (
@@ -361,25 +366,26 @@ export function SectionTitle({
           <>
             {/* Read as "Fridge · 7", the chip being a number without words. */}
             <span className="sr-only"> · </span>
-            <CountChip count={count} />
+            <CountChip count={count} filter={filter} />
           </>
         )}
       </h2>
-      {aside && <span className="normal-case tracking-normal">{aside}</span>}
+      {aside}
     </div>
   );
 }
 
 /** How many rows a group holds, the same chip beside every group heading. */
-export function CountChip({ count }: { count: number }) {
-  const changed = useChanged(count);
+export function CountChip({ count, filter }: { count: number; filter?: unknown }) {
   return (
-    <span
-      key={count}
-      className={`inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-[13px] font-extrabold text-ink-2 tabular-nums ${changed ? "pop-in" : ""}`}
+    <Replay
+      on={count}
+      scope={filter}
+      play="pop-in"
+      className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-[13px] font-extrabold text-ink-2 tabular-nums"
     >
       {count}
-    </span>
+    </Replay>
   );
 }
 

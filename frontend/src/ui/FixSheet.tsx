@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FoodSearchPanel, type FoodSearchProps, Sheet } from "../add/FoodSearch";
+import { FoodSearchPanel, type FoodSearchProps } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, setFoodCommand } from "../data/commands";
@@ -10,6 +10,7 @@ import type { Command } from "../data/speis";
 import { Icon } from "./Icon";
 import type { FoodChoice, LinkKey, RememberedLink, StockItem } from "./model";
 import { useName } from "./parts";
+import { Sheet } from "./Sheet";
 import { useUndoable } from "./toast";
 
 /** The amber mark of a link Speis guessed and nobody checked. */

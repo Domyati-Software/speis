@@ -95,7 +95,7 @@ export function AppHeader({
       ref={header}
       className={`@container sticky top-0 z-40 max-lg:pointer-events-none lg:border-line lg:border-b lg:bg-card lg:pt-[env(safe-area-inset-top)] ${wideOnly ? "max-lg:hidden" : ""}`}
     >
-      <div className="mx-auto max-w-6xl lg:flex lg:min-h-20 lg:items-center lg:justify-between lg:gap-3 lg:px-8">
+      <div className="frame-wide lg:flex lg:min-h-20 lg:items-center lg:justify-between lg:gap-3 lg:px-8">
         <nav
           aria-label={t("tabs.label")}
           className="pointer-events-auto fixed inset-x-0 bottom-0 z-40 flex items-center border-line border-t bg-card px-1 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] @max-xs:grid @max-xs:grid-flow-col @max-xs:grid-cols-[1fr_auto_1fr] @max-xs:grid-rows-2 lg:static lg:gap-1 lg:border-0 lg:p-0 lg:[reading-flow:flex-visual]"

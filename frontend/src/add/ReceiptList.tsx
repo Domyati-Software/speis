@@ -27,8 +27,8 @@ import {
   useName,
 } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
+import { Sheet } from "../ui/Sheet";
 import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
-import { Sheet } from "./FoodSearch";
 import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
@@ -497,11 +497,10 @@ export function ReceiptList({
 
       {confirming && (
         <Sheet
-          label={t("add.receipt.skipTitle", { count: needsFood.length })}
+          title={t("add.receipt.skipTitle", { count: needsFood.length })}
           onClose={() => setConfirming(false)}
           surface="card"
         >
-          <h2 className="sheet-title">{t("add.receipt.skipTitle", { count: needsFood.length })}</h2>
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t("add.receipt.skipBody", { count: needsFood.length })}
           </p>

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { MAX_UNITS } from "../data/apply";
 import {
   checkStockCommand,
@@ -21,6 +20,7 @@ import {
 } from "../ui/packQuantities";
 import { ExpiryStack, PrimaryButton, useLotName } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
+import { Sheet } from "../ui/Sheet";
 import { SplitQuantities } from "../ui/SplitQuantities";
 import { Stepper } from "../ui/Stepper";
 import { countLabel, partName } from "../ui/StockCard";

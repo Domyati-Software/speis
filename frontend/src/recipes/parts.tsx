@@ -1,4 +1,3 @@
-import { useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useFoodMap, useRecipes, useStock } from "../data/queries";
@@ -83,26 +82,6 @@ export function HomeLine({ match }: { match: RecipeMatch }) {
             })}
       </span>
     </span>
-  );
-}
-
-export function BackToRecipes({ householdId }: { householdId: string }) {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
-  return (
-    <button
-      type="button"
-      aria-label={t("common.back")}
-      onClick={() =>
-        canGoBack
-          ? router.history.back()
-          : void router.navigate({ to: "/h/$householdId/recipes", params: { householdId } })
-      }
-      className="pressable nav-button"
-    >
-      <Icon name="back" size={20} />
-    </button>
   );
 }
 

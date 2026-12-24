@@ -7,6 +7,7 @@ import { groupByCategory, recentSearches, rememberSearch } from "../../../../hav
 import { HaveAnswer } from "../../../../have/HaveAnswer";
 import { Icon } from "../../../../ui/Icon";
 import { type StockItem, shortLabel, urgencyGroup } from "../../../../ui/model";
+import { TabPage } from "../../../../ui/Page";
 import {
   SectionTitle,
   SkeletonList,
@@ -40,7 +41,7 @@ function DoIHave() {
   const remember = () => result?.food && rememberSearch(householdId, result.food.id);
 
   return (
-    <div className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex items-center gap-2">
         <Link
           to="/h/$householdId/inventory"
@@ -105,7 +106,7 @@ function DoIHave() {
       ) : (
         <Browse householdId={householdId} stock={stock} onPick={search} />
       )}
-    </div>
+    </TabPage>
   );
 }
 

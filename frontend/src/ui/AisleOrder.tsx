@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { PrimaryButton } from "./parts";
+import { Sheet } from "./Sheet";
 
 export function AisleOrder({
   order,
@@ -24,8 +24,7 @@ export function AisleOrder({
         {t("shopping.order")}
       </button>
       {draft && (
-        <Sheet label={t("shopping.order")} onClose={() => setDraft(undefined)}>
-          <h2 className="sheet-title">{t("shopping.order")}</h2>
+        <Sheet title={t("shopping.order")} onClose={() => setDraft(undefined)}>
           <div className="overflow-y-auto overscroll-contain">
             {draft.map((key, index) => (
               <div key={key} className="flex items-center gap-1 border-b border-line p-1">

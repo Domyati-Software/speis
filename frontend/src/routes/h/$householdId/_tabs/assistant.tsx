@@ -5,8 +5,8 @@ import { McpSettings } from "../../../../household/McpSettings";
 import { useCopy } from "../../../../household/parts";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { GroceryPhotoExample } from "../../../../ui/GroceryPhotoExample";
-import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
+import { Back, TabPage } from "../../../../ui/Page";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/assistant")({
   component: AssistantPage,
@@ -68,13 +68,9 @@ function AssistantPage() {
   const { t } = useTranslation();
   const copy = useCopy();
   return (
-    <div className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex items-center gap-2.5">
-        <BackHome
-          householdId={householdId}
-          fallback="/h/$householdId/intelligence"
-          label={t("common.back")}
-        />
+        <Back householdId={householdId} to="/h/$householdId/intelligence" />
         <h1 className="detail-title">{t("assistantPromo.cta")}</h1>
       </div>
       <section className="grid items-center gap-3 rounded-3xl bg-panel p-5 sm:grid-cols-2 sm:gap-x-8 sm:p-7">
@@ -140,6 +136,6 @@ function AssistantPage() {
           ))}
         </div>
       </section>
-    </div>
+    </TabPage>
   );
 }

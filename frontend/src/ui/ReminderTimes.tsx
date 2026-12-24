@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { Icon } from "./Icon";
 import { PrimaryButton } from "./parts";
+import { Sheet } from "./Sheet";
 
 const REMINDER_PRESETS = [
   { key: "morning", time: "08:00" },

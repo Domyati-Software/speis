@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import type { TFunction } from "i18next";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import {
   type AnswerChoice,
   type AnswerEffect,
@@ -22,6 +21,7 @@ import {
   type StockItem,
 } from "./model";
 import { Avatar, LevelBars, Tile, useBadge, useLanguage, useLotName, useToday } from "./parts";
+import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import { countLabel, showsTimes } from "./StockCard";
 import { SheetToast } from "./toast";

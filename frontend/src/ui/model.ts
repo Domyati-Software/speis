@@ -255,6 +255,7 @@ export type StockItem = {
   predictions: Predictions;
   openedDays: number | null;
   addedOn: IsoDate;
+  /** For the avatar on the row. Null where nobody is recorded, and for someone living alone. */
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
   confirmedAt: string;
@@ -278,6 +279,7 @@ export type RememberedLink = LinkKey & {
   food: FoodChoice | null;
   variant: string | null;
   packSize: number | null;
+  /** Named in the row. Null when that person has left the household. */
   linkedBy: MemberRef | null;
   linkedAt: string;
   /** A member chose the food; false while it is what Speis guessed and someone kept. */
@@ -323,6 +325,7 @@ export type ShoppingItem = {
   text: string | null;
   units: number;
   source: "auto" | "manual";
+  /** For the avatar on the row. Null where nobody is recorded, and for someone living alone. */
   addedBy: MemberRef | null;
   checked: boolean;
   /** Who said they will get it on a shopping trip. Never set for an entry in the basket. */
@@ -469,6 +472,7 @@ export type HistoryEntry = {
   id: string;
   kind: HistoryKind;
   on: IsoDate;
+  /** For the avatar on the row. Null where nobody is recorded, and for someone living alone. */
   by: MemberRef | null;
   location: string;
   level: Level | null;

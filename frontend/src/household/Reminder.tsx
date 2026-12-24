@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useData, useMe, useStock, useUpdateMe, useUpdateMembership } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { FirstCheck } from "../ui/FirstCheck";
@@ -8,6 +7,7 @@ import { Icon } from "../ui/Icon";
 import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
+import { Sheet } from "../ui/Sheet";
 import { useServerChange } from "./parts";
 
 const ROW = "m-0 px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
@@ -77,8 +77,7 @@ function ConfirmMute({
   const [confirmed, setConfirmed] = useState(false);
   const title = t("flows.reminder.muteTitle", { name });
   return (
-    <Sheet label={title} onClose={onClose} surface="card">
-      <h2 className="sheet-title">{title}</h2>
+    <Sheet title={title} onClose={onClose} surface="card">
       <p className="m-0 text-sm font-semibold text-ink-2">{t("flows.reminder.muteBody")}</p>
       <Checkbox
         checked={confirmed}

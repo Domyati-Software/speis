@@ -24,10 +24,11 @@ The [guide](../frontend/scripts/design-system/guide.tsx) imports the app stylesh
 | --- | --- |
 | [System styles](../frontend/src/ui/system.css) | Theme colours, Tailwind colour names, measurements, type roles, surfaces, actions, navigation and fields |
 | [App base](../frontend/src/index.css) | Fonts, category tiles, focus defaults, press feedback, the motion keyframes and reduced motion |
-| [Motion](../frontend/src/ui/motion.ts) | The way out of a sheet and rows gliding to a new place |
-| [Household layout](../frontend/src/ui/household.css) | Header, tabs, the two page widths, responsive food lists and the unpack area |
+| [Motion](../frontend/src/ui/motion.ts) and [Replay](../frontend/src/ui/Replay.tsx) | Rows and blocks gliding to a new place, and a value that pops when it changes |
+| [Pages](../frontend/src/ui/Page.tsx) | `TabPage`, `DetailPage` and `Back`: the frame, the width and the entrance of every page |
+| [Household layout](../frontend/src/ui/household.css) | Header, tabs, the page frames, responsive food lists and the unpack area |
 | [App header](../frontend/src/ui/AppHeader.tsx) | The household bar and the tabs, on the tab pages and on a food or recipe page |
-| [Sheet](../frontend/src/add/FoodSearch.tsx) and [stock sheets](../frontend/src/ui/StockList.tsx) | The sheet itself, and the menu behind the “…” of a food row |
+| [Sheet](../frontend/src/ui/Sheet.tsx) and [stock sheets](../frontend/src/ui/StockList.tsx) | The sheet with its heading, Close button and way out, and the menu behind the “…” of a food row |
 | [Shared controls](../frontend/src/ui/parts.tsx) and [Stepper](../frontend/src/ui/Stepper.tsx) | Buttons, choices, quantities, switches, expiry badges and food tiles |
 | [Action icons](../frontend/src/ui/Icon.tsx) and [food illustration guide](food-icons.md) | Recognisable controls and ingredients |
 | [App shell](../frontend/src/routes/__root.tsx) and [manifest](../frontend/src/pwa/manifest.ts) | Browser chrome, startup background and install colours |
@@ -74,8 +75,8 @@ Use one page heading. Use `section-label` for short uppercase labels. Keep amoun
 - Start with a 4 px grid. Use 8 px between related rows, 12 px from tile to name, 16 px at phone edges and 24 px between form sections. Wide layouts can use 32 px insets.
 - Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Back and Close use circular targets.
 - On phones, stack sections and leave room for the bottom tabs or fixed action and the device safe area. At 768 px, `food-grid` can show two columns. At 1024 px, move tabs into the header and place ingredients beside recipe details. Keep reading and keyboard order coherent.
-- Give a page one of two widths. A page of several columns, such as Eat soon, the inventory or the settings hub, fills the frame with `tab-page`. A page of one column, such as the shopping list or one settings section, adds `tab-page-narrow`. Pick by the content, so the width stays the same from one tab to the next.
-- A page outside the tabs, such as one food or one recipe, shows `AppHeader` with `wideOnly`. From 1024 px it keeps the household bar and the tabs. A phone shows only Back. Use the extra width for a second column before you stretch a row.
+- Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Eat soon, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
+- A page outside the tabs, such as one food or one recipe, is a `DetailPage`. From 1024 px it keeps the household bar and the tabs. A phone shows only Back. A `wide` detail page lays its two children out as two columns from 1024 px: use the extra width for a second column before you stretch a row. A `narrow` one stays one column, for a page that is read from top to bottom, such as a recipe.
 
 ## Screens
 
@@ -83,9 +84,9 @@ Every screen is one of five kinds. Pick the kind first, because it decides the f
 
 | Kind | Screens | Frame |
 | --- | --- | --- |
-| Tab | Eat soon, Inventory, Recipes, Shopping | `tab-page`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
-| Page behind the header | Settings and its sections, the inventory catalog, Waste, “Speis remembers”, Assistant, Speis Intelligence | `tab-page`, with `tab-page-narrow` for one column. It keeps the header and starts with Back and a `detail-title`. |
-| Detail | One food, one recipe | `AppHeader` with `wideOnly`, Back, a `detail-title`, and a wider or two-column layout from 1024 px. |
+| Tab | Eat soon, Inventory, Recipes, Shopping | `TabPage`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
+| Page behind the header | Settings and its sections, the inventory catalog, Waste, “Speis remembers”, Assistant, Speis Intelligence | `TabPage` too. It keeps the header and starts with `Back` and its heading. |
+| Detail | One food, one recipe | `DetailPage` with `Back`. It renders the page's `main`, so the food or recipe heading inside it is not a second banner. Two columns from 1024 px when `wide`. |
 | Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
 | Sheet | The row menu, moving, quantities, pickers, confirmations | Over the page it belongs to. See below. |
 
@@ -95,10 +96,11 @@ A group of rows reads the same on every screen: `SectionTitle` with its count, t
 
 Use a sheet for a short decision that needs the page behind it for context. Use a focused task when there are several steps or a keyboard for more than one field.
 
-- Start with a `sheet-title` that names the food or asks the question. A sheet that discards food colours its title with `--danger-ink`.
-- Offer three to five actions in one bordered list. Order them by how often they are used and put the destructive one last, in red. An action that asks a follow-up question shows a chevron.
-- A sheet closes on Escape, on browser Back, on the backdrop and with a round Close button at the top right. Focus returns to the control that opened it.
-- A sheet rises from the bottom edge on a phone and sits in the middle from 640 px. Open a second sheet in place of the first; never stack two.
+- Pass `title`, which names the food or asks the question. `Sheet` draws it as the `sheet-title` heading, names the dialog after it and puts the round Close button beside it. Add `subtitle` for one quiet line under it. A sheet that discards food passes `tone="danger"`. Use `label` only for the few sheets with no visible heading, such as a search.
+- Offer three to five actions in one bordered list: `menu-list` with `pressable menu-row` buttons. Order them by how often they are used and put the destructive one last, with `data-tone="danger"`. An action that asks a follow-up question shows a chevron.
+- A sheet closes on Escape, on browser Back, on the backdrop and with the round Close button at the top right. Focus returns to the control that opened it.
+- A sheet rises from the bottom edge on a phone and sits in the middle from 640 px. Open a second sheet in place of the first; never stack two. Focus moves into the second sheet, and closing it returns focus to the control that opened the first.
+- A sheet opened inside a modal `<dialog>` has to render inside that dialog. The dialog provides itself through `SheetHost`.
 
 ### Empty lists
 
@@ -110,13 +112,14 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | --- | --- |
 | Main decision | `PrimaryButton` or `pressable action-primary` on a native button or link. Use a minimum height of 56 px. |
 | Alternate action | `action-secondary` for a soft fill or `action-outline` for a quiet alternative. Add `action-compact` for 48 px or `action-inline` for 44 px. |
-| Navigation | `nav-button` with an accessible Back or Close label. Use links for destinations and buttons for actions. |
+| Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
 | Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
-| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Keep `aside` for a link or a legend. |
-| Actions on one lot | The “…” button opens `StockSheets` with the menu, wherever the lot is listed: consume, mark as opened, move, discard. Right-click and long press go straight to moving. |
-| Sheet | `Sheet` with a `sheet-title` heading. Keep the display typeface for pages. |
+| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
+| Actions on one lot | The “…” button opens `StockSheets` with the menu, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
+| Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
+| Short uppercase label | `section-label`. |
 | Empty list | `EmptyState` with the first useful action inside it. |
 | Tick | `Checkbox`. Give it visible text, or a `label` when the row already names the food. |
 
@@ -128,34 +131,37 @@ The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs
 
 ## Motion
 
-Motion says what happened: where a sheet came from, that a tap was taken, where a row went. It never makes anyone wait, so nothing runs longer than about a third of a second and nothing blocks a tap.
+Motion says what happened: where a sheet came from, that a tap was taken, where a row went. It never makes anyone wait. No single movement runs longer than about a third of a second, the blocks of a page have all started within a fifth of a second, and nothing blocks a tap.
 
 | Moment | What moves |
 | --- | --- |
-| A page opens | Its blocks rise in one after the other. `tab-page` does this by itself. A page outside the tabs puts `page-enter` on the block that holds its content. |
+| A page opens | Its blocks rise in one after the other. `TabPage` and `DetailPage` do this by themselves. Once the blocks have arrived the page is settled, and a block that joins later rises at once. |
 | A sheet opens or closes | `Sheet` rises from the bottom edge on a phone and grows from the middle from 640 px. It leaves the same way. One sheet replacing another fades where it stands. |
-| A row arrives or leaves | The rows and blocks around it glide to their new place, and the new row grows in. Pass `listMotion` as the `ref` of the page and put `data-motion` on each group and row. |
+| A row arrives or leaves | The rows and blocks around it glide to their new place, and the new row grows in. Put `data-motion` on each group and row of a list; the page does the rest. Mark a sticky bar `data-motion="still"`. |
 | A tap is taken | `pressable` gives under the finger. A tab icon, a tick and a count chip pop with `pop-in`. A stepper's number ticks with `tick-in`. |
-| A count changes | `CountChip` pops only when its number changes, never when the page opens. Use `useChanged` for the same rule elsewhere. |
+| A value changes | `Replay` plays `pop-in` or `tick-in` on a value each time it changes, never when the page opens. `CountChip`, the stepper's number and the quantity badge on a tile use it. A `Checkbox` is the exception: its tick pops whenever a ticked box appears, because on the shopping list a ticked row is a new row. |
 
-Three curves cover everything: `--ease-out` for things that arrive, `--ease-sheet` for a sheet, and `--ease-spring` for the small things that confirm a tap. Do not use the spring on anything larger than an icon.
+Four curves cover everything: `--ease-out` for things that arrive, `--ease-sheet` for a sheet rising, `--ease-in` for a sheet leaving, and `--ease-spring` for the small things that confirm a tap. Do not use the spring on anything larger than the tiles of an empty state. The times that belong together are tokens beside the curves in the system styles: `--rise` and `--stagger` for a page, `--sheet-in` and `--dialog-in` for a sheet, `--pop` for a confirmed tap.
 
-An element must not keep a transform after it has arrived, because a transformed block holds on to the fixed bars inside it. So entrances fill backwards only, and `Sheet` renders on the body (or the open modal dialog). With reduced motion, things fade instead of travel, and rows change place at once.
+An element must not keep a transform after it has arrived, because a transformed block holds on to the fixed bars inside it. So entrances fill backwards only, and `Sheet` renders on the body. With reduced motion, things fade instead of travel, rows change place at once and a closed sheet is gone at once.
+
+A closing sheet has already been removed by React, so `Sheet` leaves a copy behind for the way out. The copy is inert and hidden from assistive technology, but its text is in the page for a quarter of a second. The end-to-end tests therefore run with reduced motion, and the [motion spec](../frontend/e2e/motion.spec.ts) asks for motion itself. Test a motion change there.
 
 ## Where the app does not follow this yet
 
 These are known gaps. Fix one when you touch the screen, and take it off this list in the same change.
 
-- Some sheets still close with “Cancel” or “Done” at the bottom, or “Cancel” at the top right, where the rule is the round Close button.
+- About half the sheets still write their own heading with `label` instead of passing `title`, so they have no round Close button. Some of these close with “Cancel” at the top right.
+- A sheet with a form keeps “Cancel” beside its main action at the bottom, in addition to the Close button.
+- The confirmation at the bottom of the Add screen is a native dialog of its own. It rises like a sheet and disappears at once.
 - Eat soon and the inventory draw the same food differently: the count, the level bars and the date label.
-- Back comes in three shapes, and empty states use three button styles.
+- Empty states use three button styles.
+- Eat soon and the inventory each build their own row around the shared menu.
 - The shopping row builds its own quantity control where `Stepper` belongs.
 - The focused tasks stay a phone-width column on a desktop.
 - The Speis Intelligence offer repeats on three tabs.
 - Many buttons and font sizes are written by hand where an `action-*` class or a type role exists.
 - A row that leaves a list disappears at once; only the rows around it move.
-- `Sheet` lives in the add screen's `FoodSearch.tsx`, although every screen uses it. It belongs in `ui/`.
-- `motion.ts` repeats the `--ease-out` curve of `system.css`, because a scripted animation cannot read a CSS variable by name. Change both together.
 
 ## Review a change
 
@@ -163,4 +169,4 @@ These are known gaps. Fix one when you touch the screen, and take it off this li
 2. Check both themes, visible keyboard focus, touch, reduced motion and the area above the on-screen keyboard. Verify empty, loading, populated, disabled and error states where applicable.
 3. Run `mise run check:frontend` and `mise run e2e design-system.spec.ts` from the repository root. Run the affected flow tests as well.
 4. Regenerate the guide after changing a shared role. Check its samples against the app and update the documented sizes or colours in the same change.
-5. After changing motion, open the guide's Motion section and try the list, the sheet and the three curves, once with reduced motion on.
+5. After changing motion, open the guide's Motion section and try the list, the sheet and the four curves, once with reduced motion on. Run `motion.spec.ts`.

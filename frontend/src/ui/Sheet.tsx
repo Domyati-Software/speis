@@ -1,0 +1,250 @@
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
+import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { Icon } from "./Icon";
+import { stillMotion } from "./motion";
+import { type CloseOverlay, useOverlay } from "./overlay";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** The modal dialog a sheet opens from. A modal dialog puts everything outside itself out of
+ * reach, so its sheets have to render inside it. Outside one, a sheet renders on the body, where
+ * no moving row or block can carry it along. */
+export const SheetHost = createContext<HTMLElement | null>(null);
+
+/** A sheet that is open, and where focus goes when it closes. */
+type Open = { panel: HTMLElement; returnTo: HTMLElement | null };
+const open: Open[] = [];
+/** Counts sheets as they open, to tell one sheet replacing another from a sheet that closes. */
+let opened = 0;
+
+type Named =
+  /** Shown as the heading, beside a round Close button. */
+  | { title: ReactNode; label?: never }
+  /** For the few sheets without a visible heading. */
+  | { label: string; title?: never };
+
+/** A sheet over the page. Closes on Escape, browser Back, the backdrop and its Close button. */
+export function Sheet({
+  title,
+  subtitle,
+  label,
+  tone,
+  onClose,
+  children,
+  tall = false,
+  surface = "canvas",
+  above,
+}: Named & {
+  /** One quiet line under the heading: what the sheet is about right now. */
+  subtitle?: ReactNode;
+  /** A sheet that throws food away says so with its heading. */
+  tone?: "danger";
+  onClose: CloseOverlay;
+  children: ReactNode;
+  tall?: boolean;
+  surface?: "canvas" | "card";
+  above?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  useOverlay(onClose);
+  const host = use(SheetHost) ?? (typeof document === "undefined" ? null : document.body);
+  const titleId = useId();
+  const wrapper = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  useSheetExit(wrapper);
+  const opener = useRef<HTMLElement | null | undefined>(undefined);
+  if (opener.current === undefined && typeof document !== "undefined") {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+
+  useEffect(() => {
+    const dialog = panel.current;
+    if (!dialog) return;
+    const self: Open = { panel: dialog, returnTo: opener.current ?? null };
+    open.push(self);
+    if (!dialog.contains(document.activeElement)) {
+      const target =
+        dialog.querySelector<HTMLElement>("[data-autofocus]") ??
+        [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+          (element) => !element.hasAttribute("data-sheet-close"),
+        ) ??
+        dialog;
+      // The sheet is still below the screen edge on its way in. Scrolling to it would jerk the page.
+      target.focus({ preventScroll: true });
+    }
+    return () => {
+      open.splice(open.indexOf(self), 1);
+      queueMicrotask(() => {
+        // Strict Mode replays this effect while the sheet is still open.
+        if (dialog.isConnected) return;
+        const top = open.at(-1);
+        // Another sheet took this one's place. Focus stays there, and that sheet gives it back
+        // to whatever opened this one.
+        if (top && !top.panel.contains(self.returnTo)) {
+          if (!top.returnTo?.isConnected) top.returnTo = self.returnTo;
+        } else if (self.returnTo?.isConnected) self.returnTo.focus();
+      });
+    };
+  }, []);
+
+  // The same sheet asking its next question: focus goes to the question, so it is read out.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const asked = useRef(title);
+  useEffect(() => {
+    if (asked.current === title) return;
+    asked.current = title;
+    heading.current?.focus();
+  }, [title]);
+
+  const trapTab = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab") return;
+    const dialog = panel.current;
+    if (!dialog) return;
+    const focusables = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (el) => el.offsetParent !== null,
+    );
+    if (focusables.length === 0) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first || !last) return;
+    if (event.shiftKey) {
+      if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  if (!host) return null;
+  return createPortal(
+    <div
+      ref={wrapper}
+      className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center"
+    >
+      <button
+        type="button"
+        aria-label={label}
+        aria-hidden={title === undefined ? undefined : true}
+        tabIndex={-1}
+        onClick={onClose}
+        className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
+      />
+      {above}
+      <section
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        aria-labelledby={title === undefined ? undefined : titleId}
+        tabIndex={-1}
+        onKeyDown={trapTab}
+        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+      >
+        <span
+          aria-hidden="true"
+          className={`w-10 shrink-0 self-center rounded-full sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
+        />
+        {title !== undefined && (
+          <header className="sheet-header">
+            <div className="min-w-0 self-center">
+              <h2
+                ref={heading}
+                id={titleId}
+                tabIndex={-1}
+                className="sheet-title outline-none"
+                data-tone={tone}
+              >
+                {title}
+              </h2>
+              {subtitle && <p className="sheet-subtitle">{subtitle}</p>}
+            </div>
+            <button
+              type="button"
+              data-sheet-close
+              className="pressable icon-button"
+              aria-label={t("common.close")}
+              onClick={onClose}
+            >
+              <Icon name="close" size={20} />
+            </button>
+          </header>
+        )}
+        {children}
+      </section>
+    </div>,
+    host,
+  );
+}
+
+/** A closing sheet leaves the way it came. React has removed it by then, so a copy that nobody can
+ * reach takes its place for the moment, and `index.css` plays the way out on `.sheet-leaving`.
+ * One sheet replacing another fades where it stands, so the two do not cross. */
+function useSheetExit(wrapper: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const live = wrapper.current;
+    const host = live?.parentElement;
+    if (!live || !host) return;
+    opened += 1;
+    return () => {
+      if (stillMotion()) return;
+      const copy = frozenCopy(live);
+      const before = opened;
+      queueMicrotask(() => {
+        // Strict Mode replays this effect while the sheet is still open.
+        if (live.isConnected) return;
+        if (opened !== before) copy.picture.dataset.swap = "";
+        copy.showIn(host);
+      });
+    };
+  }, [wrapper]);
+}
+
+/** A picture of an element as it stands: no role, no ids, no focus, no pointer. Shown, it removes
+ * itself when its way out has played. */
+function frozenCopy(element: HTMLElement) {
+  // Scroll offsets are not part of a clone, and only apply once it is in the document.
+  const scrolled = [...element.querySelectorAll("*")].map((node) => node.scrollTop);
+  const picture = element.cloneNode(true) as HTMLElement;
+  for (const node of picture.querySelectorAll("[id], [role]")) {
+    for (const name of ["id", "role", "aria-modal", "aria-label", "aria-labelledby"]) {
+      node.removeAttribute(name);
+    }
+  }
+  picture.setAttribute("aria-hidden", "true");
+  picture.inert = true;
+  picture.classList.add("sheet-leaving");
+  return {
+    picture,
+    showIn(host: HTMLElement) {
+      host.append(picture);
+      const nodes = picture.querySelectorAll("*");
+      scrolled.forEach((top, index) => {
+        const node = nodes[index];
+        if (top && node) node.scrollTop = top;
+      });
+      const remove = () => picture.remove();
+      const playing = picture.getAnimations({ subtree: true }).map((each) => each.finished);
+      Promise.allSettled(playing).then(remove);
+      // A tab in the background never finishes an animation.
+      setTimeout(remove, 600);
+    },
+  };
+}

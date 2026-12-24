@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { ExpiredSheet } from "./ExpiredPrompt";
 import { Icon } from "./Icon";
 import { MoveSheet } from "./MoveSheet";
 import { isExpired, type StockItem } from "./model";
 import { consumeIcon, packRemovalOptions, tracksWholePacks } from "./packQuantities";
 import { useToday } from "./parts";
+import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import {
   canOpen,
@@ -124,7 +124,8 @@ export function StockSheets({
   return sheet(view);
 }
 
-function StockActionSheet({
+/** The "…" of one lot: what it can do, and how many of it when that needs a number. */
+export function StockActionSheet({
   item,
   view,
   onClose,
@@ -140,31 +141,9 @@ function StockActionSheet({
   const { t } = useTranslation();
   const title =
     view !== "menu" && tracksWholePacks(item) ? t(`takeOut.packs.${view}`) : t(`takeOut.${view}`);
-  const heading = useRef<HTMLHeadingElement>(null);
-  // A count replaces the focused menu button while the same dialog stays open.
-  useEffect(() => {
-    if (view !== "menu") heading.current?.focus();
-  }, [view]);
   return (
-    <Sheet label={title} onClose={onClose}>
+    <Sheet title={title} tone={view === "discarded" ? "danger" : undefined} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto [&_button:focus-visible]:-outline-offset-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            ref={heading}
-            tabIndex={-1}
-            className={`sheet-title outline-none ${view === "discarded" ? "text-danger-ink" : ""}`}
-          >
-            {title}
-          </h2>
-          <button
-            type="button"
-            className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
-            aria-label={t("detail.close")}
-            onClick={onClose}
-          >
-            <Icon name="close" size={20} />
-          </button>
-        </div>
         <div className="flex items-center gap-2.5">
           <StockIdentity item={item} />
           {item.counted && <span className="text-sm font-bold">{countLabel(t, item)}</span>}
@@ -196,11 +175,10 @@ function MoreActions({
 }) {
   const { t } = useTranslation();
   const expired = isExpired(item, useToday());
-  const row =
-    "pressable flex min-h-14 items-center gap-2.5 px-4 text-left font-extrabold text-brand-ink pointer-hover:bg-chip";
+  const row = "pressable menu-row";
   const asks = <Icon name="chevronRight" className="ml-auto text-ink-2" size={17} />;
   return (
-    <div className="flex flex-col divide-y divide-divider overflow-hidden rounded-2xl border border-line bg-card">
+    <div className="menu-list">
       <button type="button" onClick={() => onSelect(expired ? "check" : "eaten")} className={row}>
         <Icon name={expired ? "fridgeCheck" : consumeIcon(item)} size={20} />
         {expired ? t("badge.check") : consumeLabel(t, item)}
@@ -220,7 +198,8 @@ function MoreActions({
       <button
         type="button"
         onClick={() => onSelect("discarded")}
-        className="pressable flex min-h-14 items-center gap-2.5 px-4 text-left font-extrabold text-danger-ink pointer-hover:bg-danger/5"
+        className={row}
+        data-tone="danger"
       >
         <Icon name="bin" size={20} />
         {t("actions.discard")}

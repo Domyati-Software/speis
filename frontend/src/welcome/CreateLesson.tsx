@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AddPage } from "../add/AddPage";
-import { CreateRow, Sheet } from "../add/FoodSearch";
+import { CreateRow } from "../add/FoodSearch";
 import type { GuidePickerProps } from "../add/ReceiptList";
 import { createFoodCommand } from "../data/commands";
 import { toPendingFood } from "../data/map";
@@ -9,6 +9,7 @@ import { useCategories } from "../data/queries";
 import { FixHeading } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { FoodIcon, PrimaryButton, useName } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import type { Sample } from "./demoReceipt";
 
 export function CreateLesson({

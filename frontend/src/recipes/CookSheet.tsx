@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { addDays, formatDayMonth, relativeDay, shortNames } from "../ui/model";
 import { Tile, useLanguage, useToday } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
 import { SheetToast, useToast } from "../ui/toast";
 import {
@@ -74,25 +74,12 @@ export function CookSheet({
   };
 
   return (
-    <Sheet label={t("recipes.cook.title")} onClose={onClose} above={<SheetToast />}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="sheet-title">{t("recipes.cook.title")}</h2>
-          {rows.length > 0 && (
-            <p className="m-0 mt-[3px] text-[13px] font-semibold text-ink-2">
-              {t("recipes.cook.hint")}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("recipes.cook.close")}
-          className="pressable -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-3"
-        >
-          <Icon name="close" size={20} />
-        </button>
-      </div>
+    <Sheet
+      title={t("recipes.cook.title")}
+      subtitle={rows.length > 0 && t("recipes.cook.hint")}
+      onClose={onClose}
+      above={<SheetToast />}
+    >
       <div className="-mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4">
         {rows.length === 0 ? (
           <p className="m-0 text-[15px] font-semibold text-ink-2">{t("recipes.cook.nothing")}</p>

@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import type { RemovalOutcome } from "../data/commands";
 import { useFoodMap, useStock } from "../data/queries";
 import { assessLot, buildDriftIndex } from "./drift";
@@ -17,6 +16,7 @@ import {
   useLotName,
   useToday,
 } from "./parts";
+import { Sheet } from "./Sheet";
 import { SplitQuantities } from "./SplitQuantities";
 import { Stepper } from "./Stepper";
 import { countLabel } from "./StockCard";
@@ -124,9 +124,9 @@ export function ShoppingStockSheet({
           </div>
           <button
             type="button"
-            aria-label={t("common.cancel")}
+            aria-label={t("common.close")}
             onClick={onClose}
-            className="pressable absolute top-0 right-0 flex size-11 items-center justify-center rounded-full text-ink-2"
+            className="pressable icon-button absolute top-0 right-0"
           >
             <Icon name="close" size={18} />
           </button>

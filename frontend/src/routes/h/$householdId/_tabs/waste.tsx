@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localDate } from "../../../../data/map";
@@ -7,6 +7,7 @@ import { ROW } from "../../../../household/parts";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney, formatWastedMoney } from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
+import { Back, TabPage } from "../../../../ui/Page";
 import {
   Avatar,
   SectionTitle,
@@ -15,6 +16,7 @@ import {
   useLanguage,
   useLotName,
 } from "../../../../ui/parts";
+import { Sheet } from "../../../../ui/Sheet";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/waste")({
   component: ImpactPage,
@@ -47,8 +49,6 @@ function streakDown(counts: readonly number[]): number {
 function ImpactPage() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
   const language = useLanguage();
 
   const [range, setRange] = useState<ImpactRange>("month");
@@ -87,21 +87,14 @@ function ImpactPage() {
     : 100;
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
-    <div className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            aria-label={t("flows.waste.back")}
-            onClick={() =>
-              canGoBack
-                ? router.history.back()
-                : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
-            }
-            className="pressable nav-button"
-          >
-            <Icon name="back" size={20} />
-          </button>
+          <Back
+            householdId={householdId}
+            to="/h/$householdId/settings"
+            label={t("flows.waste.back")}
+          />
           <h1 className="detail-title">{t("flows.impact.title")}</h1>
         </div>
         <fieldset
@@ -408,56 +401,40 @@ function ImpactPage() {
       )}
 
       {showMethod && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center p-3">
+        <Sheet
+          title={t("flows.impact.sheetTitle")}
+          subtitle={t("flows.impact.sheetIntro")}
+          surface="card"
+          onClose={() => setShowMethod(false)}
+        >
+          <div className="flex flex-col gap-2.5">
+            {(
+              [
+                ["rule1Title", "rule1Body"],
+                ["duplicateTitle", "duplicateBody"],
+                ["rule2Title", "rule2Body"],
+              ] as const
+            ).map(([titleKey, bodyKey]) => (
+              <div key={titleKey} className="rounded-2xl bg-canvas p-3">
+                <div className="text-xs font-extrabold text-brand-ink">
+                  {t(`flows.impact.${titleKey}`)}
+                </div>
+                <p className="mt-1 mb-0 text-xs font-semibold text-ink-2">
+                  {t(`flows.impact.${bodyKey}`)}
+                </p>
+              </div>
+            ))}
+          </div>
           <button
             type="button"
-            aria-label={t("flows.impact.sheetClose")}
             onClick={() => setShowMethod(false)}
-            className="sheet-backdrop fixed inset-0 border-0 bg-black/45 p-0"
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="impact-method-title"
-            className="card-reveal relative z-10 flex max-h-full w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-[26px] bg-card p-5 shadow-xl"
+            className="pressable action-primary action-compact w-full"
           >
-            <div>
-              <h2 id="impact-method-title" className="m-0 text-lg font-extrabold">
-                {t("flows.impact.sheetTitle")}
-              </h2>
-              <p className="mt-1 mb-0 text-xs font-semibold text-ink-2">
-                {t("flows.impact.sheetIntro")}
-              </p>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              {(
-                [
-                  ["rule1Title", "rule1Body"],
-                  ["duplicateTitle", "duplicateBody"],
-                  ["rule2Title", "rule2Body"],
-                ] as const
-              ).map(([titleKey, bodyKey]) => (
-                <div key={titleKey} className="rounded-2xl bg-canvas p-3">
-                  <div className="text-xs font-extrabold text-brand-ink">
-                    {t(`flows.impact.${titleKey}`)}
-                  </div>
-                  <p className="mt-1 mb-0 text-xs font-semibold text-ink-2">
-                    {t(`flows.impact.${bodyKey}`)}
-                  </p>
-                </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowMethod(false)}
-              className="pressable action-primary action-compact w-full"
-            >
-              {t("flows.impact.sheetClose")}
-            </button>
-          </div>
-        </div>
+            {t("flows.impact.sheetClose")}
+          </button>
+        </Sheet>
       )}
-    </div>
+    </TabPage>
   );
 }
 

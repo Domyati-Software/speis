@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { moveCommand } from "../data/commands";
 import { useHousehold } from "../data/queries";
 import { FixLotSheet, useSourceLine } from "./FixSheet";
 import { Icon } from "./Icon";
 import type { Location, StockItem } from "./model";
 import { useLotName, useToday } from "./parts";
+import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import { partName } from "./StockCard";
 import { useUndoable } from "./toast";
@@ -68,14 +68,8 @@ export function MoveSheet({
   const title = targets.length > 0 ? t("move.title", { name }) : name;
 
   return (
-    <Sheet label={title} onClose={onClose}>
+    <Sheet title={title} subtitle={t("move.now", { place: item.location.name })} onClose={onClose}>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
-        <div>
-          <h2 className="sheet-title">{title}</h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
-            {t("move.now", { place: item.location.name })}
-          </p>
-        </div>
         {targets.length > 0 && item.units > 1 && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
             <span className="text-base font-extrabold">{t("move.howMany")}</span>

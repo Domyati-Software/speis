@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VariantField, VariantMissing } from "../../../../add/DraftForm";
-import { Sheet } from "../../../../add/FoodSearch";
 import { useVariantChips } from "../../../../add/variants";
 import { normalizeVariant } from "../../../../data/apply";
 import {
@@ -45,6 +44,7 @@ import {
   useLotName,
   useName,
 } from "../../../../ui/parts";
+import { Sheet } from "../../../../ui/Sheet";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
 import { Tick } from "../../../../ui/Stepper";
 import { useUndoable } from "../../../../ui/toast";
@@ -177,6 +177,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
       {together && tripRunning && (
         <div
           data-live
+          data-motion="still"
           className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 h-11 bg-canvas lg:top-[calc(5rem+env(safe-area-inset-top))]"
         >
           <button
@@ -237,7 +238,10 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
       )}
       <AssistantPromo householdId={householdId} placement="shopping" />
       {basket.length > 0 && (
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-auto bg-canvas py-2 max-[320px]:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
+        <div
+          data-motion="still"
+          className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-auto bg-canvas py-2 max-[320px]:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-0"
+        >
           <Link
             to="/h/$householdId/add"
             params={{ householdId }}

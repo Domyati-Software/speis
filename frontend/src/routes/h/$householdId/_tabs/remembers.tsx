@@ -4,10 +4,9 @@ import { useTranslation } from "react-i18next";
 import { useFoodMap, useRemembered } from "../../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../../household/Remembered";
 import { ShelfLifeRow, ShelfLifeSheet } from "../../../../household/ShelfLife";
-import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { matchesQuery, type Remembered } from "../../../../ui/model";
-import { listMotion } from "../../../../ui/motion";
+import { Back, TabPage } from "../../../../ui/Page";
 import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
 
 type Kind = "all" | Remembered["kind"];
@@ -66,13 +65,9 @@ function Remembers() {
   const current = items?.find((item) => item.key === open);
 
   return (
-    <div ref={listMotion} className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex items-center gap-2.5">
-        <BackHome
-          householdId={householdId}
-          fallback="/h/$householdId/intelligence"
-          label={t("common.back")}
-        />
+        <Back householdId={householdId} to="/h/$householdId/intelligence" />
         <h1 className="detail-title flex-1">{t("remembers.title")}</h1>
       </div>
       <p className="mx-1 my-0 text-[15px] font-semibold text-ink-2">{t("remembers.lead")}</p>
@@ -143,7 +138,9 @@ function Remembers() {
                 aria-label={section.title}
                 className="flex flex-col gap-2"
               >
-                <SectionTitle count={section.rows.length}>{section.title}</SectionTitle>
+                <SectionTitle count={section.rows.length} filter={`${kind} ${query}`}>
+                  {section.title}
+                </SectionTitle>
                 <ul className="m-0 list-none overflow-hidden surface-group p-0">
                   {section.rows.map((item) =>
                     item.kind === "shelf_life" ? (
@@ -174,6 +171,6 @@ function Remembers() {
           <LinkSheet householdId={householdId} link={current.link} onClose={() => setOpen(null)} />
         )
       )}
-    </div>
+    </TabPage>
   );
 }

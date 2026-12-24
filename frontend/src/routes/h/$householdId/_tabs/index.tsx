@@ -21,7 +21,7 @@ import {
   type StockItem,
   type UrgencyGroup,
 } from "../../../../ui/model";
-import { listMotion } from "../../../../ui/motion";
+import { TabPage } from "../../../../ui/Page";
 import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
 import { ReminderCard } from "../../../../ui/ReminderCard";
 import { offersCheck } from "../../../../ui/reminderCardState";
@@ -127,7 +127,7 @@ function EatSoon() {
   const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
   return (
-    <div ref={listMotion} className="tab-page">
+    <TabPage width="wide">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -211,7 +211,7 @@ function EatSoon() {
         </Link>
       )}
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
-    </div>
+    </TabPage>
   );
 }
 

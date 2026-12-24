@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SearchField, Sheet } from "../add/FoodSearch";
+import { SearchField } from "../add/FoodSearch";
 import type { CategoryInfo } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
 import { FOOD_ICONS, type FoodIconName } from "./foodIcons.gen";
@@ -14,6 +14,7 @@ import {
   type TileHue,
 } from "./model";
 import { Tile, useLanguage } from "./parts";
+import { Sheet } from "./Sheet";
 
 const ALL_FOOD_ICONS = Object.keys(FOOD_ICONS) as FoodIconName[];
 
@@ -340,9 +341,7 @@ function IconGridSection({
 }) {
   return (
     <section>
-      <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-        {title}
-      </h2>
+      <h2 className="mx-1 mt-0 mb-1.5 section-label">{title}</h2>
       <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
         {choices.map((choice) => {
           const selected = choice.icon === value;

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { Icon, type IconName } from "./Icon";
@@ -15,6 +14,7 @@ import {
 } from "./model";
 import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "./parts";
 import { SetDateSheet } from "./SetDateSheet";
+import { Sheet } from "./Sheet";
 import { partName, useStockAction } from "./StockCard";
 import { SheetToast, useToast, useUndoable } from "./toast";
 
@@ -272,13 +272,16 @@ export function ExpiredSheet({
         )}
       </div>
       <div className="-mt-1 -mb-2.5 mx-1 flex items-center justify-between">
-        <span className="text-[13px] font-bold text-ink-2">
-          {t("flows.expired.position", { position, count: total })}
-        </span>
+        {/* One food asked about on its own is not the first of a queue. */}
+        {total > 1 && (
+          <span className="text-[13px] font-bold text-ink-2">
+            {t("flows.expired.position", { position, count: total })}
+          </span>
+        )}
         <button
           type="button"
           onClick={onLater}
-          className="pressable min-h-11 rounded-xl px-1 text-sm font-extrabold text-brand-ink"
+          className="pressable ml-auto min-h-11 rounded-xl px-1 text-sm font-extrabold text-brand-ink"
         >
           {t("flows.expired.later")}
         </button>

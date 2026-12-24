@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { forgetShelfLifeCommand, MAX_FIXED_DAYS, setShelfLifeCommand } from "../data/commands";
 import { useCategoryName, useHousehold } from "../data/queries";
 import type { Command } from "../data/speis";
@@ -15,6 +14,7 @@ import {
   shelfLivesOf,
 } from "../ui/model";
 import { PrimaryButton, Tile, useName } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
 import { useUndoable } from "../ui/toast";
 import { SheetButton } from "./Remembered";
@@ -104,7 +104,7 @@ export function ShelfLifeSheet({
     <Sheet label={label(shelfLife)} onClose={onClose}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="mx-1">
-          <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+          <span className="section-label">
             {t("remembers.kind.shelf_life")} · {location.name}
           </span>
           <h2 className="sheet-title mt-0.5">{name(food.names)}</h2>
@@ -112,9 +112,7 @@ export function ShelfLifeSheet({
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
           <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-              {t("remembers.keeps")}
-            </span>
+            <span className="section-label">{t("remembers.keeps")}</span>
             <span className="block text-xl font-extrabold">
               {shelfLifeLabel(prediction.days, prediction, t)}
             </span>

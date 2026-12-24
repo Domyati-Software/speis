@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { type MouseEvent, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useCategories,
@@ -13,7 +13,7 @@ import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import { HOLDABLE } from "../../../../ui/longPress";
+import { HOLDABLE, rightClick } from "../../../../ui/longPress";
 import {
   agoLabel,
   byFood,
@@ -23,7 +23,7 @@ import {
   relativeDay,
   type StockItem,
 } from "../../../../ui/model";
-import { listMotion } from "../../../../ui/motion";
+import { TabPage } from "../../../../ui/Page";
 import {
   Avatar,
   LevelBars,
@@ -105,7 +105,7 @@ function Inventory() {
   const activeCategory = categories.find((entry) => entry.key === category);
 
   return (
-    <div ref={listMotion} className="tab-page">
+    <TabPage width="wide">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title min-[375px]:text-[32px] sm:text-[38px]">
           {t("inventory.title")}
@@ -265,7 +265,9 @@ function Inventory() {
             <div className="inventory-shelves">
               {sections.map((section) => (
                 <section key={section.key} data-motion className="stock-section min-w-0">
-                  <SectionTitle count={section.items.length}>{section.title}</SectionTitle>
+                  <SectionTitle count={section.items.length} filter={`${category} ${query}`}>
+                    {section.title}
+                  </SectionTitle>
                   <div className="inventory-list overflow-clip surface-group">
                     {byFood(section.items)
                       .map((group) => ({ group, label: groupName(group) }))
@@ -295,7 +297,7 @@ function Inventory() {
           onView={(view) => setActing(view && { id: actingOn.id, view })}
         />
       )}
-    </div>
+    </TabPage>
   );
 }
 
@@ -421,12 +423,6 @@ function StorageFilter({
   );
 }
 
-function contextMenu(event: MouseEvent, open: () => void) {
-  event.preventDefault();
-  if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") return;
-  open();
-}
-
 type OnAct = (lot: StockItem, view: StockView) => void;
 
 function LotActions({ lot, onAct }: { lot: StockItem; onAct: OnAct }) {
@@ -438,7 +434,7 @@ function LotActions({ lot, onAct }: { lot: StockItem; onAct: OnAct }) {
       aria-label={t("actions.more", { name: lotName(lot, lot.variant) })}
       aria-haspopup="dialog"
       onClick={() => onAct(lot, "menu")}
-      className="inventory-action pressable"
+      className="pressable icon-button"
     >
       <Icon name="more" size={22} strokeWidth={3} />
     </button>
@@ -467,7 +463,7 @@ function FoodCard({
   const single = group.lots.length === 1;
 
   if (!first) return null;
-  const showActions = (event: MouseEvent) => contextMenu(event, () => onAct(first, "move"));
+  const showActions = rightClick(() => onAct(first, "move"));
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
   const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
@@ -548,7 +544,7 @@ function FoodCard({
             aria-expanded={expanded}
             aria-label={t(expanded ? "inventory.collapse" : "inventory.expand", { name: label })}
             onClick={() => setExpanded(!expanded)}
-            className="inventory-action pressable"
+            className="pressable icon-button"
           >
             <Icon name={expanded ? "chevronUp" : "chevronDown"} size={18} />
           </button>
@@ -587,7 +583,7 @@ function BatchRow({
       className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3`}
     >
       <Link
-        onContextMenu={(event) => contextMenu(event, () => onAct(lot, "move"))}
+        onContextMenu={rightClick(() => onAct(lot, "move"))}
         to="/h/$householdId/food/$foodId"
         params={{ householdId, foodId: lot.foodId }}
         className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-2 text-ink-3"

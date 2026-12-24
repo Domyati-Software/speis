@@ -178,8 +178,9 @@
   animation: card-reveal 200ms var(--ease-out);
 }
 
-/* A sheet rises from the bottom edge on a phone and grows from the middle on a wide screen.
-   `motion.ts` plays the way out, on a copy, because React has dropped the sheet by then. */
+/* A sheet rises from the bottom edge on a phone and grows from the middle on a wide screen, and
+   leaves the same way. React has dropped the sheet by then, so `Sheet` leaves a copy behind and
+   marks it `.sheet-leaving`. */
 @keyframes sheet-in {
   from {
     transform: translateY(100%);
@@ -193,18 +194,39 @@
   }
 }
 
-.sheet-backdrop,
-dialog.sheet-panel::backdrop {
-  animation: fade-in 220ms ease-out;
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
 }
 
-.sheet-panel {
-  animation: sheet-in 340ms var(--ease-sheet);
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.sheet-backdrop,
+dialog.sheet-rise::backdrop {
+  animation: fade-in var(--dialog-in) var(--ease-out);
+}
+
+/* Anchored to the bottom edge at every width. */
+.sheet-panel,
+.sheet-rise {
+  animation: sheet-in var(--sheet-in) var(--ease-sheet);
 }
 
 @media (width >= 40rem) {
   .sheet-panel {
-    animation: dialog-in 220ms var(--ease-out);
+    animation: dialog-in var(--dialog-in) var(--ease-out);
   }
 }
 
@@ -246,59 +268,39 @@ dialog.sheet-panel::backdrop {
 }
 
 /* Nothing here may keep its transform once it has arrived: a transformed block would hold on to
-   the fixed sheets and bars inside it. So every animation fills backwards only. */
+   the fixed bars inside it. So every animation fills backwards only. */
 @media (prefers-reduced-motion: no-preference) {
-  /* The blocks of a page arrive one after the other, top to bottom. */
-  .tab-page > *,
-  .page-enter > * {
-    animation: rise-in 380ms var(--ease-out) backwards;
+  /* The blocks of a page arrive one after the other, top to bottom. `pageMotion` marks the page
+     settled once they have, so a block that joins a standing page does not wait for a turn. */
+  :is(.tab-page, .page-enter) > * {
+    animation: rise-in var(--rise) var(--ease-out) backwards;
   }
-  .tab-page > :nth-child(2),
-  .page-enter > :nth-child(2) {
-    animation-delay: 45ms;
+  :is(.tab-page, .page-enter) > :nth-child(2) {
+    animation-delay: var(--stagger);
   }
-  .tab-page > :nth-child(3),
-  .page-enter > :nth-child(3) {
-    animation-delay: 90ms;
+  :is(.tab-page, .page-enter) > :nth-child(3) {
+    animation-delay: calc(var(--stagger) * 2);
   }
-  .tab-page > :nth-child(4),
-  .page-enter > :nth-child(4) {
-    animation-delay: 135ms;
+  :is(.tab-page, .page-enter) > :nth-child(4) {
+    animation-delay: calc(var(--stagger) * 3);
   }
-  .tab-page > :nth-child(5),
-  .page-enter > :nth-child(5) {
-    animation-delay: 180ms;
+  :is(.tab-page, .page-enter) > :nth-child(5) {
+    animation-delay: calc(var(--stagger) * 4);
   }
-  .tab-page > :nth-child(n + 6),
-  .page-enter > :nth-child(n + 6) {
-    animation-delay: 225ms;
+  :is(.tab-page, .page-enter) > :nth-child(n + 6) {
+    animation-delay: calc(var(--stagger) * 5);
   }
-  .tab-page[data-settled] > * {
+  :is(.tab-page, .page-enter)[data-settled] > * {
     animation-delay: 0ms;
   }
 
   /* The tab you land on answers with its icon. */
   [data-status="active"] > .tab-icon > svg {
-    animation: pop-in 360ms var(--ease-spring);
+    animation: pop-in var(--pop) var(--ease-spring);
   }
 
   .pop-in {
-    animation: pop-in 300ms var(--ease-spring);
-  }
-
-  /* Where a food is a card of its own and there is a pointer, the card rises to meet it. `translate`
-     leaves `transform` free for a card gliding to a new place. */
-  @media (hover: hover) and (pointer: fine) and (width >= 48rem) {
-    .food-row {
-      transition:
-        border-color 150ms ease,
-        box-shadow 200ms var(--ease-out),
-        translate 200ms var(--ease-out);
-    }
-    .food-row:hover {
-      translate: 0 -1px;
-      box-shadow: 0 8px 18px -10px rgb(25 46 36 / 0.28);
-    }
+    animation: pop-in var(--pop) var(--ease-spring);
   }
 
   .tick-in {
@@ -306,13 +308,57 @@ dialog.sheet-panel::backdrop {
   }
 
   .empty-art > :first-child {
-    animation: fan-left 520ms var(--ease-spring) 120ms backwards;
+    animation: fan-left var(--rise) var(--ease-spring) backwards;
   }
   .empty-art > :last-child {
-    animation: fan-right 520ms var(--ease-spring) 120ms backwards;
+    animation: fan-right var(--rise) var(--ease-spring) backwards;
   }
   .empty-art > :nth-child(2) {
-    animation: pop-in 420ms var(--ease-spring) backwards;
+    animation: pop-in var(--pop) var(--ease-spring) backwards;
+  }
+
+  /* The copy of a closed sheet is a picture: nothing inside it starts over, only the picture
+     as a whole leaves. Two classes, so that no rule above wins against "nothing starts over". */
+  .sheet-leaving.sheet-leaving * {
+    animation: none;
+  }
+  .sheet-leaving.sheet-leaving > .sheet-backdrop {
+    animation: fade-out var(--dialog-in) var(--ease-out) forwards;
+  }
+  .sheet-leaving.sheet-leaving > .sheet-panel {
+    animation: sheet-out 240ms var(--ease-in) forwards;
+  }
+  @media (width >= 40rem) {
+    .sheet-leaving.sheet-leaving > .sheet-panel {
+      animation: dialog-out 160ms var(--ease-in) forwards;
+    }
+  }
+  /* One sheet replaced by another: the new one brings its own backdrop. */
+  .sheet-leaving.sheet-leaving[data-swap] > .sheet-backdrop {
+    display: none;
+  }
+  .sheet-leaving.sheet-leaving[data-swap] > .sheet-panel {
+    animation: fade-out 140ms var(--ease-out) forwards;
+  }
+}
+
+/* Where a food is a card of its own and there is a pointer, the card rises to meet it. `translate`
+   leaves `transform` free for a press and for a card gliding to a new place. */
+@media (hover: hover) and (pointer: fine) and (width >= 48rem) {
+  .food-grid .food-row {
+    transition:
+      border-color 150ms ease,
+      box-shadow 200ms var(--ease-out),
+      translate 200ms var(--ease-out);
+  }
+  /* A shadow is dark in either theme, so this is the light theme's ink and not the token. */
+  .food-grid .food-row:hover {
+    box-shadow: 0 8px 18px -10px rgb(25 46 36 / 0.28);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .food-grid .food-row:hover {
+      translate: 0 -1px;
+    }
   }
 }
 

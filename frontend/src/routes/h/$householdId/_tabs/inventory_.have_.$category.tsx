@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useCategoryName, useStock } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
 import { byFood, relativeDay, type StockItem } from "../../../../ui/model";
+import { TabPage } from "../../../../ui/Page";
 import {
   LevelBars,
   Pill,
@@ -28,7 +29,7 @@ function CategoryView() {
   const groups = byFood(items).map((group) => group.lots);
 
   return (
-    <div className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex items-center gap-2.5">
         <Link
           to="/h/$householdId/inventory/have"
@@ -56,7 +57,7 @@ function CategoryView() {
       ) : (
         groups.map((lots) => <FoodGroup key={lots[0]?.id} householdId={householdId} lots={lots} />)
       )}
-    </div>
+    </TabPage>
   );
 }
 

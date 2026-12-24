@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { useFoodMap } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { ShoppingItem } from "../ui/model";
-import { SectionTitle, Tile, useLotKind, useLotName } from "../ui/parts";
+import { CountChip, SectionTitle, Tile, useLotKind, useLotName } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { useExpiryLine, VariantMissing } from "./DraftForm";
-import { Sheet } from "./FoodSearch";
 import { type SessionEntry, variantMissing } from "./unpack";
 
 export function ShoppingChoices({
@@ -21,11 +21,9 @@ export function ShoppingChoices({
   const foods = useFoodMap(householdId);
   return (
     <fieldset aria-label={title} className="m-0 min-w-0 border-0 p-0">
-      <div className="mx-1 mb-2 flex items-center justify-between font-extrabold">
+      <div className="mx-1 mb-2 flex items-center gap-2 font-extrabold">
         <span>{title}</span>
-        <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] tabular-nums">
-          {items.length}
-        </span>
+        <CountChip count={items.length} />
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {items.map((item) => {
@@ -182,17 +180,7 @@ export function SessionList({
   const lotName = useLotName();
   const line = useExpiryLine();
   return (
-    <Sheet label={t("flows.add.scanned")} onClose={onClose}>
-      <div className="flex items-center justify-between">
-        <h2 className="sheet-title">{t("flows.add.scanned")}</h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 rounded-xl px-2 font-extrabold text-brand-ink"
-        >
-          {t("common.done")}
-        </button>
-      </div>
+    <Sheet title={t("flows.add.scanned")} onClose={onClose}>
       <ul className="m-0 flex list-none flex-col overflow-y-auto rounded-2xl bg-card p-0">
         {[...entries].reverse().map((entry) => (
           <li

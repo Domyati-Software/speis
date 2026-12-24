@@ -166,11 +166,13 @@ test("keyboard users can reveal stock actions and return to the same item", asyn
   const toggle = page.getByRole("button", { name: "Aktionen für Milch" });
   await toggle.press("Enter");
   const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
-  await expect(menu.getByRole("button", { name: "Schließen" })).toBeFocused();
-  await page.keyboard.press("Tab");
+  // Focus starts on the first action. Close is one step back, and Tab stays inside the menu.
   await expect(menu.getByRole("button", { name: "Trinken" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(menu.getByRole("button", { name: "Als geöffnet markieren" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu.getByRole("button", { name: "Schließen" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
   await expect(menu).toBeHidden();

@@ -3,8 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ShortcutPreview } from "../../../../household/ShortcutPreview";
 import { isAppleDevice } from "../../../../pwa/install";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
-import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
+import { Back, TabPage } from "../../../../ui/Page";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/intelligence")({
   component: IntelligencePage,
@@ -25,9 +25,9 @@ function IntelligencePage() {
   const { t } = useTranslation();
   const showAppleShortcut = typeof navigator !== "undefined" && isAppleDevice(navigator);
   return (
-    <div className="tab-page pb-8">
+    <TabPage width="wide" className="pb-8">
       <header className="flex items-start gap-2.5 sm:gap-3.5">
-        <BackHome householdId={householdId} />
+        <Back householdId={householdId} to="/h/$householdId" label={t("recipes.backHome")} />
         <div>
           <h1 className="page-title mt-0.5 mb-2.5">{t("intelligence.title")}</h1>
           <p className="m-0 max-w-[600px] text-[13px] leading-relaxed text-ink-2 sm:text-[15px]">
@@ -187,6 +187,6 @@ function IntelligencePage() {
           </p>
         </section>
       </div>
-    </div>
+    </TabPage>
   );
 }

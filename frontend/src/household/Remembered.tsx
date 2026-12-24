@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, forgetLinkCommand, relinkCommand } from "../data/commands";
@@ -11,6 +10,7 @@ import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
 import { Tile, useLanguage, useLotName, useName, useToday, useVariantLabel } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { SheetToast, useUndoable } from "../ui/toast";
 import { VariantForm } from "../ui/VariantSheet";
 
@@ -226,7 +226,7 @@ export function LinkSheet({
     <Sheet label={what} onClose={onClose} above={<SheetToast />}>
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="mx-1">
-          <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+          <span className="section-label">
             {[kind, whereFrom(link)].filter(Boolean).join(" · ")}
           </span>
           <h2 className="sheet-title mt-0.5">{what}</h2>
@@ -234,9 +234,7 @@ export function LinkSheet({
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
           <LinkTile link={link} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-              {t("remembers.becomes")}
-            </span>
+            <span className="section-label">{t("remembers.becomes")}</span>
             <span className="mt-0.5 block text-xl font-extrabold leading-tight [overflow-wrap:anywhere]">
               {link.food ? lotName(link.food, link.variant) : t("remembers.notFood")}
             </span>

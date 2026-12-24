@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VariantField } from "../add/DraftForm";
-import { Sheet } from "../add/FoodSearch";
 import { useVariantChips } from "../add/variants";
 import { normalizeVariant } from "../data/apply";
 import { setVariantCommand } from "../data/commands";
 import { useFoodMap } from "../data/queries";
 import type { Names, StockItem } from "./model";
 import { PrimaryButton, useLotName, useName, useVariantLabel } from "./parts";
+import { Sheet } from "./Sheet";
 import { SheetToast, useUndoable } from "./toast";
 
 /** "Sorte ändern": gives a lot another variety, or none. A lot of that variety takes it in. */
@@ -67,7 +67,12 @@ export function VariantForm({
   const title = t("variant.title", { name: name(names) });
 
   return (
-    <Sheet label={title} onClose={onClose} above={<SheetToast />}>
+    <Sheet
+      title={title}
+      subtitle={t("variant.now", { variant: variantLabel(food, current) })}
+      onClose={onClose}
+      above={<SheetToast />}
+    >
       <form
         className="flex flex-col gap-[13px] overflow-y-auto"
         onSubmit={(event) => {
@@ -75,12 +80,6 @@ export function VariantForm({
           if (variant !== current) onSave(variant);
         }}
       >
-        <div>
-          <h2 className="sheet-title">{title}</h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2 [overflow-wrap:anywhere]">
-            {t("variant.now", { variant: variantLabel(food, current) })}
-          </p>
-        </div>
         <VariantField value={text} chips={chips} onChange={setText} />
         <PrimaryButton type="submit" icon="check" disabled={variant === current}>
           {t("variant.save")}

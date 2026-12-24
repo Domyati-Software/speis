@@ -4,6 +4,7 @@ import { dinnerIdea, type RecipeMatch, suggestions } from "../../../../recipes/m
 import { HomeLine, RecipeArt, SoonPills, useRecipeMatches } from "../../../../recipes/parts";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { Icon } from "../../../../ui/Icon";
+import { TabPage } from "../../../../ui/Page";
 import {
   EmptyState,
   PageTitle,
@@ -29,7 +30,7 @@ function Recipes() {
   ];
 
   return (
-    <div className="tab-page">
+    <TabPage width="wide">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{t("recipes.title")}</PageTitle>
         {matches && matches.length > 0 && (
@@ -95,7 +96,7 @@ function Recipes() {
         </>
       )}
       <AssistantPromo householdId={householdId} placement="recipes" />
-    </div>
+    </TabPage>
   );
 }
 

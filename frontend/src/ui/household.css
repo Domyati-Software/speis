@@ -9,13 +9,36 @@
     @apply max-lg:-translate-y-full;
   }
 
+  .frame-wide {
+    @apply mx-auto w-full max-w-(--frame-wide);
+  }
+
+  /* `TabPage` writes these. */
   .tab-page {
     @apply flex flex-col gap-4 px-4 pt-5 sm:gap-5 sm:pt-8;
   }
+  .tab-page[data-width="narrow"] {
+    @apply mx-auto w-full max-w-(--frame-narrow);
+  }
 
-  /* A page of one column reads at this width. Pages of several columns fill the frame. */
-  .tab-page-narrow {
-    @apply mx-auto w-full max-w-3xl;
+  /* `DetailPage` writes these. On a phone the page stands alone, at the width of a sheet. */
+  .detail-page {
+    --frame: var(--frame-narrow);
+    @apply mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))];
+    @apply lg:min-h-0 lg:max-w-(--frame) lg:px-8 lg:pt-8 lg:pb-12;
+  }
+  .detail-page[data-width="wide"] {
+    --frame: var(--frame-wide);
+  }
+  .detail-blocks {
+    @apply flex flex-col gap-4;
+  }
+  .detail-page[data-width="wide"] > .detail-blocks {
+    @apply lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8;
+  }
+  /* A bar fixed to the bottom of a detail page is as wide as the page. */
+  .detail-bar {
+    @apply fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl lg:max-w-(--frame);
   }
 
   .unpack-page {
@@ -124,10 +147,6 @@
 
   .inventory-link {
     @apply flex min-h-[76px] min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
-  }
-
-  .inventory-action {
-    @apply flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip;
   }
 
   .intelligence-notebook {

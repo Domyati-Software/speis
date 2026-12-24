@@ -1,12 +1,12 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useHousehold, useMe } from "../data/queries";
 import { HomeIconBadge } from "../ui/HomeIcon";
 import { Icon } from "../ui/Icon";
 import { DEFAULT_HOME_ICON, type HomeIcon } from "../ui/model";
 import { AvatarStack } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { NewHouseholdForm } from "./NewHouseholdForm";
 import { ROW, SMALL_BUTTON } from "./parts";
 

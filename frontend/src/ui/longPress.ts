@@ -63,3 +63,15 @@ export function useLongPress(onLongPress: (() => void) | null) {
     },
   };
 }
+
+/**
+ * For a row that is a link, where a held finger is a slow tap and has to stay one: only a right
+ * click or the menu key runs `open`. Use it as `onContextMenu`.
+ */
+export function rightClick(open: () => void) {
+  return (event: MouseEvent) => {
+    event.preventDefault();
+    if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") return;
+    open();
+  };
+}

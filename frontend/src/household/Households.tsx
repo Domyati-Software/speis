@@ -29,7 +29,7 @@ export function Households({ current }: { current: Household }) {
               <EditableHomeIcon
                 householdId={h.id}
                 icon={h.icon}
-                sheetTitle={h.name}
+                homeName={h.name}
                 ariaLabel={`${t("household.changeIcon")}: ${h.name}`}
                 active={here}
               />
