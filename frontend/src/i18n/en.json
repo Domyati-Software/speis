@@ -1613,7 +1613,11 @@
       "addFood": "Add {{name}}",
       "stepsPlaceholder": "How do you make it?",
       "optional": "Optional",
-      "saveNew": "Save recipe"
+      "saveNew": "Save recipe",
+      "leave": "Leave without saving?",
+      "leaveBody": "What you entered will be lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard"
     },
     "have": {
       "label": "Do I have",

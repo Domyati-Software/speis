@@ -11,7 +11,11 @@ import { receiptClues, receiptMatches } from "./lineSearch";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. */
+/**
+ * A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. With
+ * `guarded`, a tap on the backdrop keeps it open: a stray tap beside a sheet must not throw
+ * away what someone chose in it. Its own close button, Escape and Back still close it.
+ */
 export function Sheet({
   label,
   onClose,
@@ -19,6 +23,7 @@ export function Sheet({
   tall = false,
   surface = "canvas",
   above,
+  guarded = false,
 }: {
   label: string;
   onClose: CloseOverlay;
@@ -26,6 +31,7 @@ export function Sheet({
   tall?: boolean;
   surface?: "canvas" | "card";
   above?: ReactNode;
+  guarded?: boolean;
 }) {
   useOverlay(onClose);
   const dialogRef = useRef<HTMLElement>(null);
@@ -86,7 +92,7 @@ export function Sheet({
         type="button"
         aria-label={label}
         tabIndex={-1}
-        onClick={onClose}
+        onClick={guarded ? undefined : onClose}
         className={`absolute inset-0 animate-[fade-in_150ms_ease-out] ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
       {above}
