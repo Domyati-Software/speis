@@ -229,6 +229,54 @@ describe("smartQueue & countQueue", () => {
   });
 });
 
+describe("a check of one place", () => {
+  // The peas are the more doubtful lot, and the bread the one nobody saw for longer.
+  const peas = stockItem("peas", "peas", {
+    location: freezer,
+    confirmedOn: "2026-12-10",
+    needsReview: true,
+  });
+  const bread = stockItem("bread", "bread", { location: freezer, confirmedOn: "2026-12-09" });
+  const fish = stockItem("fish", "fish", { location: freezer, confirmedOn: today });
+  const ice = stockItem("ice", "ice", { location: freezer, confirmedOn: "2026-11-01" });
+  const milk = stockItem("milk", "milk", { confirmedOn: "2026-09-01" });
+  const frozenLots = Array.from({ length: 12 }, (_, index) =>
+    stockItem(`more-${index}`, `food-${index}`, { location: freezer, confirmedOn: "2026-12-12" }),
+  );
+  const stock = [peas, bread, fish, ice, milk, ...frozenLots];
+  const snoozed = new Set(["ice"]);
+
+  it("takes every lot there that nobody saw today or put off, the longest unseen first", () => {
+    const queue = smartQueue(
+      stock,
+      foodMap(),
+      locations,
+      today,
+      { kind: "place", locationId: freezer.id },
+      snoozed,
+    );
+
+    // A freezer never comes up in the usual check, and here it is not cut off after ten.
+    expect(queue.map((entry) => entry.item.id)).toEqual([
+      "bread",
+      "peas",
+      ...frozenLots.map((lot) => lot.id).sort(),
+    ]);
+    const usual = smartQueue(stock, foodMap(), locations, today, "smart", snoozed);
+    expect(usual.map((entry) => entry.item.id)).toEqual(["milk"]);
+  });
+
+  it("counts what its queue holds", () => {
+    const assessed = assessStock(stock, foodMap(), today);
+
+    expect(countQueue(assessed, today, { kind: "place", locationId: freezer.id }, snoozed)).toBe(
+      14,
+    );
+    expect(countQueue(assessed, today, { kind: "place", locationId: fridge.id }, snoozed)).toBe(1);
+    expect(countQueue(assessed, today, { kind: "place", locationId: "gone" }, snoozed)).toBe(0);
+  });
+});
+
 describe("3-day skip snooze", () => {
   const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
 

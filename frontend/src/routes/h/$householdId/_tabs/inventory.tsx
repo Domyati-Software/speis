@@ -105,6 +105,15 @@ function Inventory() {
     },
     selection,
   );
+  // With a place selected, the check is of that place: someone standing at the freezer checks
+  // the freezer. A place where everything was seen today keeps the usual check.
+  const place =
+    activeLocation.kind === "location"
+      ? household?.locations.find((location) => location.id === activeLocation.id)
+      : undefined;
+  const placeCount = place
+    ? countQueue(assessed, today, { kind: "place", locationId: place.id }, skipped)
+    : 0;
   const categories = categoryOptions.map(({ key, names, items }) => ({
     key,
     count: items.length,
@@ -118,7 +127,15 @@ function Inventory() {
         <h1 className="page-title min-[375px]:text-[32px] sm:text-[38px]">
           {t("inventory.title")}
         </h1>
-        <FridgeCheckLink householdId={householdId} count={smartCount} />
+        <FridgeCheckLink
+          householdId={householdId}
+          count={smartCount}
+          place={
+            place && placeCount > 0
+              ? { id: place.id, name: place.name, count: placeCount }
+              : undefined
+          }
+        />
       </header>
       {stock.data?.length === 0 ? (
         <>

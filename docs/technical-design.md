@@ -1215,6 +1215,7 @@ type ReceiptReview = {
 /h/$householdId/shopping         shopping list
 /h/$householdId/settings         household: members and invites, places, your households, reminder times, leave
 /h/$householdId/waste            waste log: this or last month, what gets thrown away most
+/h/$householdId/check            fridge check; ?unsure=true only unsure lots, ?scope=all the whole fridge, ?location=<id> one place
 /welcome?step=                   first sign-in: household, Home Screen, reminder times
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
