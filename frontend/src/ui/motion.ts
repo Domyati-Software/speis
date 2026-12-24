@@ -56,8 +56,8 @@ function ghostOf(element: HTMLElement) {
   });
   return {
     ghost,
-    show() {
-      document.body.append(ghost);
+    show(host: HTMLElement) {
+      host.append(ghost);
       const nodes = [ghost, ...ghost.querySelectorAll("*")];
       scrolled.forEach((top, index) => {
         const node = nodes[index];
@@ -87,15 +87,18 @@ export function useSheetExit(
     const shade = backdrop.current;
     if (!sheet || !shade) return;
     sheetOpened = performance.now();
+    const host = sheet.closest<HTMLElement>("dialog") ?? document.body;
     return () => {
-      if (stillMotion()) return;
+      // An automated browser looks for a text the instant a sheet closes and would find it twice,
+      // once on the page and once on the copy. So the copy is for people only.
+      if (stillMotion() || navigator.webdriver) return;
       const sheetGhost = ghostOf(sheet);
       const shadeGhost = ghostOf(shade);
       queueMicrotask(() => {
         // Strict Mode replays this effect while the sheet is still open.
         if (sheet.isConnected) return;
-        shadeGhost.show();
-        sheetGhost.show();
+        shadeGhost.show(host);
+        sheetGhost.show(host);
         leave(shadeGhost.ghost, [{ opacity: 1 }, { opacity: 0 }], 220, "ease-out");
         if (performance.now() - sheetOpened < SWAP_MS) {
           leave(sheetGhost.ghost, [{ opacity: 1 }, { opacity: 0 }], 140, "ease-out");

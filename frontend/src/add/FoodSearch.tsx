@@ -30,6 +30,13 @@ export function Sheet({
   above?: ReactNode;
 }) {
   useOverlay(onClose);
+  // Outside the page, so that no moving row or block can carry the sheet along. A modal dialog
+  // puts everything outside itself out of reach, so a sheet opened from one has to stay inside it.
+  const [host] = useState(() =>
+    typeof document === "undefined"
+      ? null
+      : ([...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? document.body),
+  );
   const dialogRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLButtonElement>(null);
   useSheetExit(dialogRef, backdropRef);
@@ -85,7 +92,7 @@ export function Sheet({
     }
   };
 
-  // On the body, so that no moving row or block above it can carry the sheet along.
+  if (!host) return null;
   return createPortal(
     <div className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center">
       <button
@@ -113,7 +120,7 @@ export function Sheet({
         {children}
       </section>
     </div>,
-    document.body,
+    host,
   );
 }
 
