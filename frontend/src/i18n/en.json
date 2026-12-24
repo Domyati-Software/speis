@@ -1215,11 +1215,9 @@
       "useByEstimatedExplain": "If the package shows a “use by” date that has passed, throw it out — harmful bacteria cannot be seen or smelled.",
       "stillFine": "Still fine",
       "stillFineHint": "check again in 2 days",
-      "stillFineShortHint": "check in 2 days",
       "setBestBefore": "Set best-before",
-      "realDateHint": "from the package",
-      "realDateLongHint": "use the date on the package",
       "changeDate": "Change date",
+      "fix": "Does the package say something else?",
       "position": "{{position}} of {{count}} to sort out",
       "later": "Ask me later",
       "checkAgain": "{{name}}: we ask again in 2 days"
