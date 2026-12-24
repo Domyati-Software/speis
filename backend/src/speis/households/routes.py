@@ -624,9 +624,6 @@ class HouseholdController(Controller):
             await cancel_on_mute(
                 db_session, user.id, membership.household_id, datetime.now().astimezone()
             )
-        if values.get("notify_check") is False:
-            # No fridge checks means none they asked for either.
-            values["check_remind_at"] = None
         if "notify_expiry" in values:
             # Choosing the default clears the override, so it follows future moves.
             statement = statement.where(User.id == Membership.user_id)
