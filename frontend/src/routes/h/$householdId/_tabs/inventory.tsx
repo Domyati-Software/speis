@@ -20,9 +20,11 @@ import {
   byFood,
   type FoodChoice,
   type FoodGroup,
+  frozenSince,
   type LocationKind,
   relativeDay,
   type StockItem,
+  shelfOrder,
 } from "../../../../ui/model";
 import {
   Avatar,
@@ -41,6 +43,9 @@ import { countLabel, showsTimes } from "../../../../ui/StockCard";
 import { StorageArt } from "../../../../ui/StorageArt";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
+  // `place` opens Inventory on one place, such as the freezer a reminder points at.
+  validateSearch: (search: Record<string, unknown>): { place?: string } =>
+    typeof search.place === "string" && search.place ? { place: search.place } : {},
   component: Inventory,
 });
 
@@ -60,7 +65,14 @@ function Inventory() {
   const today = useToday();
   const language = useLanguage();
   const filters = useRef<HTMLFieldSetElement>(null);
-  const [selection, setSelection] = useState(NO_FILTERS);
+  const { place } = Route.useSearch();
+  const [chosen, setSelection] = useState(() =>
+    place ? { ...NO_FILTERS, location: { kind: "location" as const, id: place } } : NO_FILTERS,
+  );
+  // A place that is gone, in an old link, shows everything.
+  const placeId = chosen.location.kind === "location" ? chosen.location.id : null;
+  const gone = placeId !== null && household && !household.locations.some((l) => l.id === placeId);
+  const selection = gone ? { ...chosen, location: NO_FILTERS.location } : chosen;
   const { query, category } = selection;
   const [moving, setMoving] = useState<StockItem | null>(null);
 
@@ -262,18 +274,18 @@ function Inventory() {
                 <section key={section.key} className="stock-section min-w-0">
                   <ShelfTitle name={section.title} count={section.items.length} />
                   <div className="inventory-list surface-group">
-                    {byFood(section.items)
-                      .map((group) => ({ group, label: groupName(group) }))
-                      .sort((a, b) => a.label.localeCompare(b.label, language))
-                      .map(({ group }) => (
-                        <FoodCard
-                          key={group.key}
-                          group={group}
-                          householdId={householdId}
-                          unsureIds={unsureIds}
-                          onMove={setMoving}
-                        />
-                      ))}
+                    {shelfOrder(
+                      byFood(section.items).map((group) => ({ group, label: groupName(group) })),
+                      language,
+                    ).map(({ group }) => (
+                      <FoodCard
+                        key={group.key}
+                        group={group}
+                        householdId={householdId}
+                        unsureIds={unsureIds}
+                        onMove={setMoving}
+                      />
+                    ))}
                   </div>
                 </section>
               ))}
@@ -442,6 +454,19 @@ function LotActions({ lot, onMove }: { lot: StockItem; onMove: (lot: StockItem) 
   );
 }
 
+/** "Frozen 4 months ago": in a freezer the age comes first, the estimated date second. */
+function FrozenSince({ day }: { day: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  return (
+    <span className="inline-flex items-center gap-1 font-bold text-ink">
+      <Icon name="snow" size={13} />
+      {t("stock.frozenWhen", { when: agoLabel(day, today, t, language) })}
+    </span>
+  );
+}
+
 function FoodCard({
   group,
   householdId,
@@ -469,6 +494,7 @@ function FoodCard({
   const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
   const kind = lotKind(first, first.variant);
+  const frozen = frozenSince(group.lots);
   const link = {
     to: "/h/$householdId/food/$foodId",
     params: { householdId, foodId: group.foodId },
@@ -508,6 +534,7 @@ function FoodCard({
                 </>
               ) : single ? (
                 <>
+                  {frozen && <FrozenSince day={frozen} />}
                   {kind && <span className="font-bold">{kind}</span>}
                   {first.counted ? (
                     countLabel(t, first)
@@ -519,13 +546,16 @@ function FoodCard({
                   )}
                 </>
               ) : (
-                [
-                  kind,
-                  first.counted ? countLabel(t, { ...first, units }) : null,
-                  t("inventory.batches", { count: group.lots.length }),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
+                <>
+                  {frozen && <FrozenSince day={frozen} />}
+                  {[
+                    kind,
+                    first.counted ? countLabel(t, { ...first, units }) : null,
+                    t("inventory.batches", { count: group.lots.length }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </>
               )}
             </span>
           </span>
@@ -576,9 +606,12 @@ function BatchRow({
   const badge = useBadge();
   const language = useLanguage();
   const today = useToday();
-  const state = lot.openedOn
-    ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
-    : t("stock.sealed");
+  // In a freezer, how long it has been in says more than whether it is open.
+  const state = lot.frozenOn
+    ? t("stock.frozenWhen", { when: agoLabel(lot.frozenOn, today, t, language) })
+    : lot.openedOn
+      ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
+      : t("stock.sealed");
   return (
     <div
       className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3`}

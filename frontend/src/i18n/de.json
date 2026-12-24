@@ -55,7 +55,8 @@
     "openedWhenCap": "Geöffnet {{when}}",
     "sealed": "Verschlossen",
     "pieceCount_one": "{{count}} Stück",
-    "pieceCount_other": "{{count}} Stück"
+    "pieceCount_other": "{{count}} Stück",
+    "frozenWhen": "Eingefroren {{when}}"
   },
   "actions": {
     "eat": "Aufessen",

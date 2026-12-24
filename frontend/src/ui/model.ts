@@ -244,6 +244,8 @@ export type StockItem = {
   expiresOn: IsoDate | null;
   dateKind: DateKind;
   openedOn: IsoDate | null;
+  /** The day it went into a freezer, and null anywhere else or where nobody knows. */
+  frozenOn: IsoDate | null;
   needsReview: boolean;
   /** Nobody typed the date: it is a prediction, shown with "~". */
   estimated: boolean;
@@ -543,6 +545,30 @@ export function relativeDay(
   if (days < 0 && days > -7) return t("relative.daysAgo", { count: -days });
   if (days > 0 && days < 7) return t("relative.inDays", { count: days });
   return formatDayMonth(date, language);
+}
+
+/** The day the oldest of these lots went into the freezer, or null when none remembers one. */
+export function frozenSince(lots: readonly Pick<StockItem, "frozenOn">[]): IsoDate | null {
+  const days = lots.flatMap((lot) => (lot.frozenOn ? [lot.frozenOn] : []));
+  return days.sort()[0] ?? null;
+}
+
+/**
+ * Food groups in the order a shelf lists them: by name, and in a freezer the longest frozen
+ * first. A freezer date is a rough guess, so what counts there is how long food has been in.
+ */
+export function shelfOrder<T extends { group: FoodGroup; label: string }>(
+  rows: readonly T[],
+  language: Language,
+): T[] {
+  const byName = (a: T, b: T) => a.label.localeCompare(b.label, language);
+  const inFreezer = rows.every(({ group }) =>
+    group.lots.every((lot) => lot.location.kind === "freezer"),
+  );
+  if (!inFreezer) return [...rows].sort(byName);
+  // Lots without a day sort last: nobody knows how long they have been in.
+  const since = (row: T) => frozenSince(row.group.lots) ?? "9999-12-31";
+  return [...rows].sort((a, b) => since(a).localeCompare(since(b)) || byName(a, b));
 }
 
 /** "3 weeks ago", "2 months ago": how long ago, rounded the way people say it. */

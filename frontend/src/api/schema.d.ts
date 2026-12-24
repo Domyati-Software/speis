@@ -1655,6 +1655,7 @@ export interface components {
             missing_bottles?: number;
             /** @default 1 */
             bottle_pack_size?: number;
+            frozen_on?: string | null;
         };
         /** LotEdit */
         LotEdit: {

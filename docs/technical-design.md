@@ -381,6 +381,7 @@ lots (
   level text not null check (level in ('full', 'half', 'low')),   -- of the opened unit
   date_kind text not null check (date_kind in ('use_by', 'best_before')),
   opened_on date,                        -- one unit is open since this day
+  frozen_on date,                        -- in a freezer since this day; null anywhere else
   needs_review boolean not null default false,
   estimated boolean not null default false,   -- the date is a prediction, shown with "~"
   added_by uuid references users,
@@ -556,7 +557,7 @@ Two phones can send commands that were written against an older stock. Individua
 
 - `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records `units: 0`.
 - A command for a lot that no longer exists is applied as a no-op and recorded as an event.
-- `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
+- `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, the earlier day in the freezer, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
 
 Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Undo rejects a stale snapshot with `stock_changed` if a later active edit touched the same lot, price, shopping entry or link.
 
@@ -1204,7 +1205,7 @@ type ReceiptReview = {
 /login
 /invite/$code                    preview a household, sign in if needed, and join
 /h/$householdId/                 use soon list, Cook tonight card, gear to the household
-/h/$householdId/inventory        stock by place; its search field opens Do I have
+/h/$householdId/inventory        stock by place; its search field opens Do I have; ?place=<id> opens it on one place
 /h/$householdId/inventory/have?q=          Do I have: answer, recent questions, kinds of food
 /h/$householdId/inventory/have/$category   every lot of one kind, soonest first
 /h/$householdId/recipes          recipes that use what expires soon, then all recipes
@@ -1293,6 +1294,16 @@ A member’s iPhone shortcut posts structured receipt JSON to `POST /api/inbound
 - **Localized responses.** Valid secrets receive JSON responses localized from `Accept-Language` (German when the primary tag starts with `de`, otherwise English): `201` with `{id, store, lines, message}`, `413` (`receipt_too_large`), `422` (`unreadable_receipt`), and `429` (`daily_limit_reached`). The `message` field lets the shortcut display a confirmation or error notification without extra logic.
 - **Pure parsing.** `parse_shortcut_receipt()` in `receipts/shortcut.py` unwraps RTF (`text/rtf` from Apple Shortcuts' **Use Model** file output) and optional Markdown code fences, accepts both the readable dictionary format (`is_receipt`, `store`, `lines`, optional `total`) and the compact model format, normalizes store aliases, skips negative prices, keeps zero prices as unpriced items, filters deposits and empties via `bought()`, and delegates store-specific key and name rules to `model_read.answered_receipt()`. An optional `english` (or `search_name` / `translation`) field is stored on `ReceiptLine.search_name` as a catalog-matching fallback while keeping the original printed text as the display name and alias key. When `total` is provided and every line has a valid price, a positive shortfall becomes `AmountMissing`.
 - **Storage and push.** Accepted receipts are inserted into `waiting_receipts` and push household members via `ReceiptArrived` in a `BackgroundTask` after the database transaction commits.
+
+### Freezer age
+
+- `lots` has `frozen_on: date | None`. It is not part of `LotKey`.
+- `add` into a freezer sets it to today. `freeze` and `move` into a freezer set it to today, and between two freezers they keep it. `move` out of a freezer clears it. `set_expiry`, `set_variant` and `open` keep it. A merge keeps the earlier one.
+- `apply` does not know the places. Its caller passes `into_freezer` (`intoFreezer` on the phone): the place an `add`, `move` or `freeze` puts food in is a freezer. The server reads the place's kind. The phone reads the household's places from its cache, and until it has them it leaves the day to the server.
+- These rules are cases in `shared/stock-cases.json`, whose `freezers` lists the freezers, so `apply.py` and `apply.ts` change together.
+- The migration sets `frozen_on` to the local day of `added_at` for lots that are already in a freezer.
+- An undo restores the lot as its event stored it. An event from before this column has no day, so the lot comes back without one and shows its date alone.
+- `shelfOrder` in `ui/model.ts` sorts a shelf whose lots are all in a freezer by the oldest `frozen_on`, lots without a day last, and every other shelf by name.
 
 ### Shopping trips
 

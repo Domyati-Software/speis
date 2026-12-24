@@ -55,7 +55,8 @@
     "openedWhenCap": "Opened {{when}}",
     "sealed": "Sealed",
     "pieceCount_one": "{{count}} piece",
-    "pieceCount_other": "{{count}} pieces"
+    "pieceCount_other": "{{count}} pieces",
+    "frozenWhen": "Frozen {{when}}"
   },
   "actions": {
     "eat": "Eat",

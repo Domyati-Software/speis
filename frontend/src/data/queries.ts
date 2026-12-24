@@ -233,6 +233,14 @@ export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice>
   return useFoodIndex(householdId).foods;
 }
 
+/** The household's freezers as the cache has them, for the stock rules on the phone. */
+function freezersOf(queryClient: QueryClient, householdId: string): ReadonlySet<string> {
+  const household = queryClient.getQueryData<Household>(keys.household(householdId));
+  return new Set(
+    household?.locations.filter((place) => place.kind === "freezer").map((place) => place.id),
+  );
+}
+
 function foodFacts(catalog: ApiCatalog | undefined) {
   return new Map<string, FoodFacts>(
     (catalog?.foods ?? []).map((f) => [
@@ -256,14 +264,16 @@ function useOptimisticStock(householdId: string) {
   const pending = usePending(householdId);
   const { foods, catalog } = useFoodIndex(householdId);
   const actor = useMe().data?.id ?? "";
+  const queryClient = useQueryClient();
   const stock = useMemo(() => {
     if (!server || !pending.length) return server;
     return applyAll(server, pending, {
       actor,
       foods: foodFacts(catalog),
       snapshots: speis.sync.snapshots,
+      freezers: freezersOf(queryClient, householdId),
     });
-  }, [server, pending, catalog, actor, speis.sync.snapshots]);
+  }, [server, pending, catalog, actor, speis.sync.snapshots, queryClient, householdId]);
   return { stock, foods };
 }
 
@@ -445,7 +455,12 @@ export function useCommands(householdId: string) {
         .filter((e) => e.householdId === householdId)
         .map((e) => e.command);
       const catalog = queryClient.getQueryData<ApiCatalog>(keys.foods(householdId));
-      const context = { actor, foods: foodFacts(catalog), snapshots: sync.snapshots };
+      const context = {
+        actor,
+        foods: foodFacts(catalog),
+        snapshots: sync.snapshots,
+        freezers: freezersOf(queryClient, householdId),
+      };
       sync.enqueue(householdId, prepareBatch(server, commands, context, pending));
     },
     [sync, householdId, queryClient, actor],

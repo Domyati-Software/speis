@@ -437,6 +437,7 @@ export function toStockItems(
         expiresOn: lot.expires_on,
         dateKind: lot.date_kind,
         openedOn: lot.opened_on,
+        frozenOn: lot.frozen_on ?? null,
         needsReview: lot.needs_review,
         estimated: lot.estimated,
         homemade: food.homemade,
