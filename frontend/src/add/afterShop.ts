@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { lotId } from "../data/apply";
+import type { ImportedEbon } from "../data/speis";
 import { smartQueue } from "../ui/drift";
 import type { FoodChoice, IsoDate, StockItem } from "../ui/model";
 import { type Bought, MAX_QUESTIONS, replacedLots } from "./overlap";
@@ -23,18 +24,52 @@ function subscribe(listener: () => void) {
 /** Remembers what a receipt just added, so the card after it can ask about the older lots. */
 export function rememberShop(householdId: string, bought: Bought[], day: IsoDate) {
   if (bought.length === 0) return;
-  shops.set(householdId, { bought, day });
+  const earlier = shops.get(householdId);
+  // A second receipt on the same day joins the first, the newest purchases first.
+  const kept = earlier?.day === day ? earlier.bought : [];
+  shops.set(householdId, { bought: [...bought, ...kept], day });
   changed();
+}
+
+// The automatic receipts this page has put on the card. Each is offered once, so a card that
+// was closed stays closed while the import still counts as new.
+const offered = new Set<string>();
+
+/**
+ * Remembers what receipts added on their own, while nobody had the app open. `imports` are the
+ * ones the member has not looked at yet.
+ */
+export function rememberImports(
+  householdId: string,
+  imports: readonly Pick<ImportedEbon, "id" | "items">[],
+  day: IsoDate,
+) {
+  const fresh = imports.filter(({ id }) => !offered.has(id));
+  for (const { id } of fresh) offered.add(id);
+  rememberShop(
+    householdId,
+    fresh.flatMap(({ items }) =>
+      items.map(({ event_id, food_id, location_id, expires_on, variant }) => ({
+        id: event_id,
+        lot: { food_id, location_id, expires_on, variant },
+      })),
+    ),
+    day,
+  );
 }
 
 export function forgetShop(householdId: string) {
   if (shops.delete(householdId)) changed();
 }
 
-/** What today's receipt added in this household, or null without one. */
-export function useShop(householdId: string, today: IsoDate): Bought[] | null {
-  const shop = useSyncExternalStore(subscribe, () => shops.get(householdId) ?? null);
+/** What today's receipts added in this household, or null without one. */
+export function todaysShop(householdId: string, today: IsoDate): Bought[] | null {
+  const shop = shops.get(householdId);
   return shop?.day === today ? shop.bought : null;
+}
+
+export function useShop(householdId: string, today: IsoDate): Bought[] | null {
+  return useSyncExternalStore(subscribe, () => todaysShop(householdId, today));
 }
 
 export type AfterShop = {
