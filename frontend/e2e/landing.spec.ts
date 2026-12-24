@@ -183,6 +183,24 @@ for (const { path, title, milk, stock, skip, savings, undo } of [
   });
 }
 
+test("the comparison counts one photo for a weekly shop and leads on to the examples", async ({
+  page,
+}) => {
+  await openHomepage(page, "/en");
+  const effort = page.getByRole("region", { name: "23 items. One photo." });
+  await expect(effort.getByRole("heading", { name: "Barcode by barcode" })).toBeVisible();
+  await expect(effort.getByText("23 scans")).toBeVisible();
+  await expect(effort.getByText("1 photo", { exact: true })).toBeVisible();
+  const cards = effort.getByRole("list").first().locator(":scope > li");
+  await expect(cards).toHaveCount(7);
+  await expect(cards.filter({ hasText: "Elsewhere" })).toHaveCount(5);
+  await expect(cards.last()).toContainText("When Speis isn’t the right pick");
+  await effort.getByRole("link", { name: "See an example chat" }).click();
+  await expect(page.getByRole("heading", { name: "What’s for dinner?" })).toBeInViewport();
+  await effort.getByRole("link", { name: /let e-receipts arrive by email/ }).click();
+  await expect(page.getByText(/Set up an email forwarding rule/)).toBeInViewport();
+});
+
 test("a link to email forwarding opens the right receipt instructions", async ({ page }) => {
   await page.goto("/en#receipt-mail");
   await expect(page.getByText("Forward by email")).toBeInViewport();
