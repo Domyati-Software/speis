@@ -29,12 +29,7 @@ import {
   InlineFoodSearch,
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
-import {
-  hideFirstReceiptRecap,
-  recapsFirstReceipt,
-  receiptRecap,
-  showFirstReceiptRecap,
-} from "../../../add/firstReceipt";
+import { recordFirstReceipt } from "../../../add/firstReceipt";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
@@ -60,7 +55,6 @@ import { useReceiptImport } from "../../../add/useReceiptImport";
 import { type PreviousReview, useReceiptMoves } from "../../../add/useReceiptMoves";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
-import { forgetFirstReceipt, rememberFirstReceipt } from "../../../data/device";
 import { codeTail } from "../../../data/map";
 import {
   useCommands,
@@ -344,9 +338,15 @@ function Unpack({
     if (message) toast({ message });
   };
 
-  const navigateAway = (options?: { ignoreBlocker: boolean }) => {
-    if (canGoBack) router.history.back(options);
-    else void router.navigate({ to: "/h/$householdId", params: { householdId }, ...options });
+  const navigateAway = (options?: { ignoreBlocker?: boolean; toEatSoon?: boolean }) => {
+    if (!options?.toEatSoon && canGoBack) router.history.back(options);
+    else
+      void router.navigate({
+        to: "/h/$householdId",
+        params: { householdId },
+        ...(options?.toEatSoon ? { replace: true } : {}),
+        ignoreBlocker: options?.ignoreBlocker,
+      });
   };
 
   /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. */
@@ -377,14 +377,7 @@ function Unpack({
     if (trip.mine && stateRef.current.session.some((e) => !e.undone && !e.staged)) {
       void trip.end().catch(() => undefined);
     }
-    if (toEatSoon) {
-      void router.navigate({
-        to: "/h/$householdId",
-        params: { householdId },
-        replace: true,
-        ignoreBlocker: true,
-      });
-    } else navigateAway({ ignoreBlocker: true });
+    navigateAway({ ignoreBlocker: true, toEatSoon });
   };
 
   const { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList } =
@@ -486,18 +479,16 @@ function Unpack({
     setOverlay(null);
     // A household's first receipt gets a recap of what it did, on Eat soon. Every later one
     // stays as it was.
-    const recapped = entries.length > 0 && recapsFirstReceipt(householdId, household?.totalAdded);
-    if (!hasStaged()) saveAndLeave(recapped);
+    const leaving = !hasStaged();
+    const undoRecap = leaving
+      ? recordFirstReceipt(householdId, entries, household?.totalAdded)
+      : null;
+    if (leaving) saveAndLeave(undoRecap !== null);
     if (entries.length === 0) return;
-    if (recapped) showFirstReceiptRecap(householdId, receiptRecap(entries));
-    rememberFirstReceipt(householdId);
     toast({
       message: t("add.receipt.added", { count: addedCount(entries) }),
       undo: () => {
-        if (recapped) {
-          hideFirstReceiptRecap();
-          forgetFirstReceipt(householdId);
-        }
+        undoRecap?.();
         for (const entry of [...entries].reverse()) undoEntry(entry);
         // The take goes last: undoing it puts a waiting receipt back.
         for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);

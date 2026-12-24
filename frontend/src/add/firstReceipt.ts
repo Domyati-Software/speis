@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { firstReceiptSeen } from "../data/device";
+import { firstReceiptSeen, forgetFirstReceipt, rememberFirstReceipt } from "../data/device";
 import type { IsoDate } from "../ui/model";
 import type { SessionEntry } from "./unpack";
 
@@ -17,22 +17,26 @@ export type ReceiptRecap = {
 
 /** What a receipt put into the kitchen, for the recap after a household's first one. */
 export function receiptRecap(entries: readonly SessionEntry[]): ReceiptRecap {
-  const added = entries.filter((entry) => !entry.undone && !entry.staged);
   const places = new Map<string, { id: string; name: string; count: number }>();
+  let count = 0;
   let first: ReceiptRecap["first"] = null;
-  for (const entry of added) {
-    const place = places.get(entry.location.id) ?? { ...entry.location, count: 0 };
-    places.set(entry.location.id, {
-      id: place.id,
-      name: place.name,
-      count: place.count + entry.units,
-    });
+  for (const entry of entries) {
+    if (entry.undone || entry.staged) continue;
+    count += entry.units;
+    const place = places.get(entry.location.id);
+    if (place) place.count += entry.units;
+    else
+      places.set(entry.location.id, {
+        id: entry.location.id,
+        name: entry.location.name,
+        count: entry.units,
+      });
     if (entry.expiresOn && (!first || entry.expiresOn < first.expiresOn)) {
       first = { entry, expiresOn: entry.expiresOn };
     }
   }
   return {
-    count: added.reduce((sum, entry) => sum + entry.units, 0),
+    count,
     places: [...places.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     first,
   };
@@ -68,8 +72,24 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function showFirstReceiptRecap(householdId: string, recap: ReceiptRecap) {
-  if (recap.count > 0) set({ householdId, recap });
+/**
+ * Stages the one-time recap for a household's first receipt and marks it seen on this device.
+ * Returns an undo callback that rolls both back, or null when this receipt does not recap.
+ */
+export function recordFirstReceipt(
+  householdId: string,
+  entries: readonly SessionEntry[],
+  totalAdded: number | null | undefined,
+): (() => void) | null {
+  if (!recapsFirstReceipt(householdId, totalAdded)) return null;
+  const recap = receiptRecap(entries);
+  if (recap.count === 0) return null;
+  rememberFirstReceipt(householdId);
+  set({ householdId, recap });
+  return () => {
+    if (pending?.householdId === householdId) set(null);
+    forgetFirstReceipt(householdId);
+  };
 }
 
 export function hideFirstReceiptRecap() {

@@ -30,8 +30,9 @@ export function FirstReceiptRecap({ householdId }: { householdId: string }) {
   const { first } = recap;
   return (
     <section
+      data-motion=""
       aria-labelledby={titleId}
-      className="relative mb-4 flex flex-col gap-2.5 rounded-3xl border border-green-line/25 bg-brand-soft px-4 pt-4 pb-3.5"
+      className="surface-feature relative flex flex-col gap-2.5 border border-green-line/25 px-4 pt-4 pb-3.5"
     >
       <button
         type="button"
@@ -41,14 +42,11 @@ export function FirstReceiptRecap({ householdId }: { householdId: string }) {
       >
         <Icon name="close" size={16} />
       </button>
-      <h2
-        id={titleId}
-        className="m-0 flex items-center gap-2 pr-9 text-[19px] font-extrabold leading-tight text-brand-ink"
-      >
-        <Icon name="check" size={20} strokeWidth={2.6} className="shrink-0" />
+      <h2 id={titleId} className="form-title m-0 flex items-center gap-2 pr-9">
+        <Icon name="check" size={20} strokeWidth={2.6} className="pop-in shrink-0" />
         {t("firstReceipt.title")}
       </h2>
-      <p className="m-0 text-[15px] text-ink-2">
+      <p className="m-0 text-base font-semibold text-ink-2">
         {t("firstReceipt.count", { count: recap.count })}
       </p>
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
@@ -63,14 +61,16 @@ export function FirstReceiptRecap({ householdId }: { householdId: string }) {
         ))}
       </ul>
       {first && (
-        <p className="m-0 text-[15px] font-bold text-ink">
+        <p className="m-0 text-base font-bold text-ink">
           {t("firstReceipt.first", {
             name: lotName(first.entry.food, first.entry.variant),
             when: relativeDay(first.expiresOn, today, t, language),
           })}
         </p>
       )}
-      <p className="m-0 text-sm leading-relaxed text-ink-2">{t("firstReceipt.body")}</p>
+      <p className="m-0 text-sm font-semibold leading-relaxed text-ink-2">
+        {t("firstReceipt.body")}
+      </p>
     </section>
   );
 }

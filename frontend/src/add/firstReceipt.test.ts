@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { rememberFirstReceipt } from "../data/device";
+import { firstReceiptSeen, rememberFirstReceipt } from "../data/device";
 import { foodChoice } from "../test/fixtures";
 import type { Location } from "../ui/model";
-import { recapsFirstReceipt, receiptRecap } from "./firstReceipt";
+import {
+  hideFirstReceiptRecap,
+  recapsFirstReceipt,
+  receiptRecap,
+  recordFirstReceipt,
+} from "./firstReceipt";
 import type { SessionEntry } from "./unpack";
 
 const fridge: Location = { id: "fridge", name: "Kühlschrank", kind: "fridge" };
@@ -71,6 +76,7 @@ describe("recapsFirstReceipt", () => {
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => stored.get(key) ?? null,
       setItem: (key: string, value: string) => stored.set(key, value),
+      removeItem: (key: string) => stored.delete(key),
     });
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -96,5 +102,38 @@ describe("recapsFirstReceipt", () => {
     vi.unstubAllGlobals();
 
     expect(recapsFirstReceipt("home", 0)).toBe(false);
+  });
+});
+
+describe("recordFirstReceipt", () => {
+  beforeEach(() => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => stored.get(key) ?? null,
+      setItem: (key: string, value: string) => stored.set(key, value),
+      removeItem: (key: string) => stored.delete(key),
+    });
+  });
+  afterEach(() => {
+    hideFirstReceiptRecap();
+    vi.unstubAllGlobals();
+  });
+
+  it("remembers the household and returns an undo callback that rolls both back", () => {
+    const undo = recordFirstReceipt("home", [entry("milk")], 0);
+
+    expect(undo).not.toBeNull();
+    expect(firstReceiptSeen("home")).toBe(true);
+    expect(recordFirstReceipt("home", [entry("milk")], 1)).toBeNull();
+
+    undo?.();
+    expect(firstReceiptSeen("home")).toBe(false);
+    expect(recapsFirstReceipt("home", 0)).toBe(true);
+  });
+
+  it("does not mark the household seen when totalAdded is unknown or no packs were added", () => {
+    expect(recordFirstReceipt("home", [entry("milk")], undefined)).toBeNull();
+    expect(recordFirstReceipt("home", [entry("milk", { staged: true })], 0)).toBeNull();
+    expect(firstReceiptSeen("home")).toBe(false);
   });
 });
