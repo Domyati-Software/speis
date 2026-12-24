@@ -37,8 +37,12 @@ function response(
         check_every_days: checkEveryDays,
         combine_check_with_expiry: combineCheckWithExpiry,
         notify_trips: trips,
+        notify_receipts: true,
+        receipt_push_silent: true,
         can_personalize: false,
         check_remind_at: null,
+        show_after_shop: true,
+        check_reminder_delay_minutes: 60,
       },
     ],
   };

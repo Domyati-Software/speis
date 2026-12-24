@@ -7314,6 +7314,12 @@
                     "notify_trips": {
                         "type": "boolean"
                     },
+                    "notify_receipts": {
+                        "type": "boolean"
+                    },
+                    "receipt_push_silent": {
+                        "type": "boolean"
+                    },
                     "member_count": {
                         "type": "integer"
                     },
@@ -7333,6 +7339,14 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "show_after_shop": {
+                        "type": "boolean"
+                    },
+                    "check_reminder_delay_minutes": {
+                        "type": "integer",
+                        "maximum": 1440.0,
+                        "minimum": 15.0
                     }
                 },
                 "type": "object",
@@ -7340,6 +7354,7 @@
                     "can_personalize",
                     "check_every_days",
                     "check_remind_at",
+                    "check_reminder_delay_minutes",
                     "combine_check_with_expiry",
                     "icon",
                     "id",
@@ -7347,9 +7362,12 @@
                     "name",
                     "notify_check",
                     "notify_expiry",
+                    "notify_receipts",
                     "notify_trips",
                     "owner_count",
-                    "role"
+                    "receipt_push_silent",
+                    "role",
+                    "show_after_shop"
                 ],
                 "title": "HouseholdSummary"
             },
@@ -8908,6 +8926,36 @@
                                 "type": "boolean"
                             }
                         ]
+                    },
+                    "notify_receipts": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "receipt_push_silent": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "show_after_shop": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "check_reminder_delay_minutes": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 1440,
+                        "minimum": 15
                     },
                     "icon": {
                         "oneOf": [

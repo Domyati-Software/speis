@@ -623,7 +623,11 @@
       "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen.",
       "too_many_mcp_tokens": "Einer der Haushalte hat schon 20 verbundene Assistenten. Trenne dort erst einen.",
       "first_check_taken": "Jemand anderes hat den Check schon gebucht.",
-      "first_check_no_phone": "Schalte erst Erinnerungen ein, dann klappt der Check."
+      "first_check_no_phone": "Schalte erst Erinnerungen ein, dann klappt der Check.",
+      "check_reminder_time": "Diese Uhrzeit geht nicht. Versuch es bitte nochmal.",
+      "check_reminder_no_phone": "Schalte erst Erinnerungen ein, dann klappt die Erinnerung.",
+      "check_reminder_muted": "Kühlschrank-Checks sind für diesen Haushalt aus.",
+      "check_reminder_paused": "Erinnerungen sind gerade pausiert."
     },
     "mcp": {
       "step1Title": "Speis-Link kopieren",
@@ -1550,7 +1554,23 @@
       "pause": "2 Wochen Pause",
       "pausedUntil": "Pausiert bis {{date}}",
       "pauseHint": "Keine Erinnerungen, kein Check und keine Einkaufs-Mitteilungen",
-      "resume": "Fortsetzen"
+      "resume": "Fortsetzen",
+      "afterShop": "Nach dem Einkauf",
+      "afterShopHint": "Nach einem Kassenbon nach älteren offenen Packungen und einem Check fragen.",
+      "afterShopDelay": "Schnell-Erinnerung nach",
+      "afterShopPresetMinutes": "{{count}} Min.",
+      "afterShopPresetHours_one": "{{count}} Std.",
+      "afterShopPresetHours_other": "{{count}} Std.",
+      "afterShopCustomLabel": "Eigene Minuten (15–1440)",
+      "afterShopCustomUnit": "Min.",
+      "afterShopCustomSave": "Speichern",
+      "afterShopCustomRange": "Bitte zwischen 15 und 1440 Minuten wählen.",
+      "receipts": "Kassenbon-Mitteilungen",
+      "receiptsHint": "Bei wartenden Kassenbons und automatisch übernommenen eBons benachrichtigen.",
+      "receiptAutoLabel": "Automatische eBons",
+      "receiptAutoSilent": "Stumm",
+      "receiptAutoSound": "Mit Ton",
+      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen."
     },
     "install": {
       "title": "Speis installieren",
@@ -2208,6 +2228,27 @@
         "body": "Eingetragene Daten helfen, künftige Schätzungen zu verbessern."
       }
     }
+  },
+  "afterShop": {
+    "label": "Nach dem Einkauf",
+    "check_one": "{{count}} Sache ist vielleicht schon weg.",
+    "check_other": "{{count}} Sachen sind vielleicht schon weg.",
+    "now": "Jetzt prüfen",
+    "inMinutes": "In {{count}} Min. erinnern",
+    "inHours_one": "In {{count}} Std. erinnern",
+    "inHours_other": "In {{count}} Std. erinnern",
+    "inHoursMinutes": "In {{hours}} Std. {{minutes}} Min. erinnern",
+    "pickTime": "Zeit wählen",
+    "pickTimeTitle": "Erinnerung wählen",
+    "pickTimeSubtitle": "Einmalige Erinnerung für den Kühlschrank-Check.",
+    "pickTimeCustomLabel": "Datum und Uhrzeit",
+    "pickTimeRange": "Wähle eine Zeit zwischen in 5 Min. und in 7 Tagen.",
+    "pickTimeSave": "Erinnerung setzen",
+    "atNext": "Um {{time}} erinnern",
+    "booked": "Check-Erinnerung um {{time}}",
+    "bookedDay": "Check-Erinnerung · {{day}}, {{time}}",
+    "cancel": "Absagen",
+    "close": "Schließen"
   },
   "firstCheck": {
     "stale": "Um {{time}} gibt es keine Erinnerung mehr. Wähle eine neue Uhrzeit:",

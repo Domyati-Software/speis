@@ -49,8 +49,12 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_check: true,
       check_every_days: 7,
       combine_check_with_expiry: true,
+      notify_receipts: true,
+      receipt_push_silent: true,
       can_personalize: false,
       check_remind_at: null,
+      show_after_shop: true,
+      check_reminder_delay_minutes: 60,
     })),
   };
 }

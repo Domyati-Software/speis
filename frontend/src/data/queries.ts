@@ -373,6 +373,18 @@ export function createMembershipSaver(
                       ...(changes.combine_check_with_expiry !== undefined
                         ? { combineCheckWithExpiry: saved.combineCheckWithExpiry }
                         : {}),
+                      ...(changes.notify_receipts !== undefined
+                        ? { notifyReceipts: saved.notifyReceipts }
+                        : {}),
+                      ...(changes.receipt_push_silent !== undefined
+                        ? { receiptPushSilent: saved.receiptPushSilent }
+                        : {}),
+                      ...(changes.show_after_shop !== undefined
+                        ? { showAfterShop: saved.showAfterShop }
+                        : {}),
+                      ...(changes.check_reminder_delay_minutes !== undefined
+                        ? { checkReminderDelayMinutes: saved.checkReminderDelayMinutes }
+                        : {}),
                       ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
                     }
                   : h,

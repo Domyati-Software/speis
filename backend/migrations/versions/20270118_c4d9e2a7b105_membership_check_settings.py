@@ -1,7 +1,7 @@
 """Let each member configure fridge-check cadence and expiry-day bundling.
 
 Revision ID: c4d9e2a7b105
-Revises: f6c2a8e1b739
+Revises: b5e8f1c3a247
 Create Date: 2027-01-18 09:00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c4d9e2a7b105"
-down_revision: str | Sequence[str] | None = "f6c2a8e1b739"
+down_revision: str | Sequence[str] | None = "b5e8f1c3a247"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

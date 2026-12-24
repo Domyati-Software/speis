@@ -194,6 +194,10 @@ class Membership(Base):
             name="icon",
         ),
         CheckConstraint("check_every_days between 1 and 60", name="check_every_days"),
+        CheckConstraint(
+            "check_reminder_delay_minutes between 15 and 1440",
+            name="check_reminder_delay_minutes",
+        ),
     )
 
     user_id: Mapped[UUID] = mapped_column(
@@ -210,12 +214,16 @@ class Membership(Base):
     check_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="7")
     combine_check_with_expiry: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
+    notify_receipts: Mapped[bool] = mapped_column(server_default="true")
+    receipt_push_silent: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
     # When to send the fridge check reminder this member asked for. Cleared when it is claimed or
     # cancelled.
     check_remind_at: Mapped[datetime | None]
+    show_after_shop: Mapped[bool] = mapped_column(server_default="true")
+    check_reminder_delay_minutes: Mapped[int] = mapped_column(SmallInteger(), server_default="60")
     shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod

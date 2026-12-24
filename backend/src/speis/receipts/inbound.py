@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Annotated, Literal, assert_never
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import anyio
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
@@ -23,7 +24,7 @@ from litestar.exceptions import (
 )
 from litestar.params import FromPath, HeaderParameter, JSONBody, SkipValidation
 from msgspec import Meta, Struct
-from sqlalchemy import ColumnElement, Select, func, select, update
+from sqlalchemy import ColumnElement, Select, func, or_, select, update
 from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +39,7 @@ from speis.db.models import (
     Household,
     Membership,
     ReceiptMailbox,
+    User,
     WaitingReceipt,
 )
 from speis.households.service import checked_actor, lock_member_household
@@ -445,11 +447,23 @@ async def _receipt_notice(
 ) -> Notice | None:
     if push is None:
         return None
-    everyone = await db.scalars(
-        select(Membership.user_id).where(Membership.household_id == household_id)
+    timezone = await db.scalar(select(Household.timezone).where(Household.id == household_id))
+    today = datetime.now(ZoneInfo(timezone or "Europe/Berlin")).date()
+    user_ids = list(
+        await db.scalars(
+            select(Membership.user_id)
+            .join(User, User.id == Membership.user_id)
+            .where(
+                Membership.household_id == household_id,
+                Membership.notify_receipts.is_(True),
+                or_(User.reminders_paused_until.is_(None), User.reminders_paused_until < today),
+            )
+        )
     )
+    if not user_ids:
+        return None
     return Notice(
-        user_ids=list(everyone),
+        user_ids=user_ids,
         message=ReceiptArrived(
             count=count, store=STORE_NAMES.get(first.store), items=len(first.lines)
         ),
@@ -661,30 +675,52 @@ async def _take_mail(
     waiting: list[StoreReceipt] = []
     added: list[Notice] = []
     home = await db_session.get_one(Household, household_id)
-    recipients: list[UUID] | None = None
+    recipients: dict[tuple[bool, bool], list[UUID]] | None = None
     for receipt, capture_id, upload in parsed:
         arrival = await receive_ebon(db_session, home, receipt, capture_id, upload, owner_ids[0])
         if arrival is None:
             continue
-        receipt_id, count = arrival
         arrived.append(receipt)
-        if not count:
+        if not arrival.units:
             waiting.append(receipt)
         elif push:
             if recipients is None:
-                recipients = list(
-                    await db_session.scalars(
-                        select(Membership.user_id).where(Membership.household_id == household_id)
+                today = datetime.now(ZoneInfo(home.timezone)).date()
+                rows = await db_session.execute(
+                    select(
+                        Membership.user_id,
+                        Membership.show_after_shop,
+                        Membership.receipt_push_silent,
+                    )
+                    .join(User, User.id == Membership.user_id)
+                    .where(
+                        Membership.household_id == household_id,
+                        Membership.notify_receipts.is_(True),
+                        or_(
+                            User.reminders_paused_until.is_(None),
+                            User.reminders_paused_until < today,
+                        ),
                     )
                 )
-            added.append(
-                Notice(
-                    recipients,
-                    ReceiptArrived(1, STORE_NAMES[receipt.store], count, automatic=True),
-                    f"/h/{household_id}/",
-                    f"ebon:{receipt_id}",
+                recipients = {}
+                for uid, show_after_shop, receipt_push_silent in rows:
+                    recipients.setdefault((show_after_shop, receipt_push_silent), []).append(uid)
+            for (show_after_shop, receipt_push_silent), user_ids in recipients.items():
+                added.append(
+                    Notice(
+                        user_ids,
+                        ReceiptArrived(
+                            1,
+                            STORE_NAMES[receipt.store],
+                            arrival.units,
+                            automatic=True,
+                            replaced=arrival.replaced if show_after_shop else None,
+                        ),
+                        f"/h/{household_id}/",
+                        f"ebon:{arrival.receipt_id}",
+                        silent=receipt_push_silent,
+                    )
                 )
-            )
     if not parsed:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",

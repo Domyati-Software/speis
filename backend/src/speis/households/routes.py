@@ -57,6 +57,7 @@ from speis.notifications.nudges import is_paused
 PAUSE = timedelta(days=13)
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
 CheckEveryDays = Annotated[int, Meta(ge=1, le=60)]
+CheckReminderDelayMinutes = Annotated[int, Meta(ge=15, le=1440)]
 
 
 def _name(value: str) -> str:
@@ -76,11 +77,17 @@ class HouseholdSummary(Struct):
     check_every_days: int
     combine_check_with_expiry: bool
     notify_trips: bool
+    notify_receipts: bool
+    receipt_push_silent: bool
     member_count: int
     owner_count: int
     can_personalize: bool
     check_remind_at: datetime | None
     """When the fridge check reminder they asked for goes out, if one is set."""
+    show_after_shop: bool
+    """Whether to show the after-your-shop card once a receipt is added."""
+    check_reminder_delay_minutes: CheckReminderDelayMinutes
+    """Default quick-preset delay (in minutes) for one-shot fridge check reminders."""
 
 
 ClockTime = Annotated[
@@ -198,6 +205,10 @@ class MembershipUpdate(Struct):
     notify_check: bool | UnsetType = UNSET
     check_every_days: CheckEveryDays | UnsetType = UNSET
     combine_check_with_expiry: bool | UnsetType = UNSET
+    notify_receipts: bool | UnsetType = UNSET
+    receipt_push_silent: bool | UnsetType = UNSET
+    show_after_shop: bool | UnsetType = UNSET
+    check_reminder_delay_minutes: CheckReminderDelayMinutes | UnsetType = UNSET
     icon: HomeIcon | UnsetType = UNSET
 
 
@@ -244,10 +255,14 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.check_every_days,
             Membership.combine_check_with_expiry,
             Membership.notify_trips,
+            Membership.notify_receipts,
+            Membership.receipt_push_silent,
             member_count,
             owner_count,
             Membership.can_personalize(),
             Membership.check_remind_at,
+            Membership.show_after_shop,
+            Membership.check_reminder_delay_minutes,
         )
         .join(Membership, Membership.household_id == Household.id)
         .join(User, User.id == Membership.user_id)
