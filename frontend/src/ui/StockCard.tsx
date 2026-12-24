@@ -4,6 +4,7 @@ import { type PointerEvent, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { openCommand, takeOutCommand } from "../data/commands";
 import type { Command } from "../data/speis";
+import { haptic } from "./haptics";
 import { Icon } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
 import { displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
@@ -86,6 +87,7 @@ export function useStockAction(householdId: string) {
     const label = units > 1 ? `${named} ×${units}` : named;
     const doneKey = action === "eaten" && isDrink(item) ? "drunk" : action;
     const done = t(`actions.done.${doneKey}`, { name: label });
+    haptic("confirm");
     undoable(command, done);
   };
 }
@@ -177,8 +179,10 @@ function useSwipeLeft(onSwipe: () => void) {
         from &&
         from.x - event.clientX >= 72 &&
         event.currentTarget.hasPointerCapture(event.pointerId)
-      )
+      ) {
+        haptic();
         onSwipe();
+      }
     },
     onPointerCancel() {
       start.current = null;
