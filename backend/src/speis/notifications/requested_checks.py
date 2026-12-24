@@ -7,16 +7,15 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from msgspec import Struct
+from msgspec import Struct, structs
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Household, Membership, PushSubscription, User
-from speis.notifications.digest import WINDOW, Check, due_slots, expiring, requested_check
+from speis.notifications.digest import WINDOW, Digest, due_slots, expiring, requested_check
 from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
 from speis.notifications.reminders import household_lots, slot_tag
-from speis.notifications.text import CheckWithExpiry
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +27,7 @@ class RequestedCheck(Struct, frozen=True):
 
     user_id: UUID
     household_id: UUID
-    message: Check | CheckWithExpiry
+    message: Digest
     tag: str
 
 
@@ -94,7 +93,10 @@ async def _claim(
     slot, expiry = due_expiring[-1]
     membership.last_digest_slot = slot
     return RequestedCheck(
-        user_id, household_id, CheckWithExpiry(check, expiry), slot_tag(household_id, slot)
+        user_id,
+        household_id,
+        structs.replace(expiry, also=check.first),
+        slot_tag(household_id, slot),
     )
 
 

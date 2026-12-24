@@ -193,6 +193,7 @@ class Membership(Base):
             f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
             name="icon",
         ),
+        CheckConstraint("check_every_days between 1 and 60", name="check_every_days"),
         CheckConstraint(
             "check_reminder_delay_minutes between 15 and 1440",
             name="check_reminder_delay_minutes",
@@ -210,6 +211,8 @@ class Membership(Base):
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
     notify_check: Mapped[bool] = mapped_column(server_default="true")
+    check_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="7")
+    combine_check_with_expiry: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     notify_receipts: Mapped[bool] = mapped_column(server_default="true")
     receipt_push_silent: Mapped[bool] = mapped_column(server_default="true")

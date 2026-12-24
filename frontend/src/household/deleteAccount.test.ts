@@ -16,6 +16,8 @@ function household(overrides: Partial<HouseholdRef> & { id: string; name: string
     notifyTrips: true,
     notifyExpiry: true,
     notifyCheck: true,
+    checkEveryDays: 7,
+    combineCheckWithExpiry: true,
     notifyReceipts: true,
     receiptPushSilent: true,
     ...overrides,

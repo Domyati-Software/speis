@@ -367,6 +367,12 @@ export function createMembershipSaver(
                       ...(changes.notify_check !== undefined
                         ? { notifyCheck: saved.notifyCheck }
                         : {}),
+                      ...(changes.check_every_days !== undefined
+                        ? { checkEveryDays: saved.checkEveryDays }
+                        : {}),
+                      ...(changes.combine_check_with_expiry !== undefined
+                        ? { combineCheckWithExpiry: saved.combineCheckWithExpiry }
+                        : {}),
                       ...(changes.notify_receipts !== undefined
                         ? { notifyReceipts: saved.notifyReceipts }
                         : {}),

@@ -56,6 +56,7 @@ from speis.notifications.nudges import is_paused
 # "Pause 2 weeks" keeps reminders off for today and this long after it.
 PAUSE = timedelta(days=13)
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
+CheckEveryDays = Annotated[int, Meta(ge=1, le=60)]
 CheckReminderDelayMinutes = Annotated[int, Meta(ge=15, le=1440)]
 
 
@@ -73,6 +74,8 @@ class HouseholdSummary(Struct):
     role: Role
     notify_expiry: bool
     notify_check: bool
+    check_every_days: int
+    combine_check_with_expiry: bool
     notify_trips: bool
     notify_receipts: bool
     receipt_push_silent: bool
@@ -200,6 +203,8 @@ class MembershipUpdate(Struct):
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
     notify_check: bool | UnsetType = UNSET
+    check_every_days: CheckEveryDays | UnsetType = UNSET
+    combine_check_with_expiry: bool | UnsetType = UNSET
     notify_receipts: bool | UnsetType = UNSET
     receipt_push_silent: bool | UnsetType = UNSET
     show_after_shop: bool | UnsetType = UNSET
@@ -247,6 +252,8 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.role,
             Membership.expiry_reminders_enabled(),
             Membership.notify_check,
+            Membership.check_every_days,
+            Membership.combine_check_with_expiry,
             Membership.notify_trips,
             Membership.notify_receipts,
             Membership.receipt_push_silent,

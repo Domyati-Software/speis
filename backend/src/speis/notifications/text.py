@@ -45,16 +45,7 @@ class FirstCheckDue(Struct, frozen=True, tag=True):
     food: str
 
 
-class CheckWithExpiry(Struct, frozen=True, tag=True):
-    """A requested fridge check combined with an expiry reminder due at the same time."""
-
-    check: Check
-    expiring: Expiring
-
-
-Message = (
-    Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue | CheckWithExpiry
-)
+Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue
 
 TEXTS: dict[Locale, dict[str, str]] = {
     "en": {
@@ -130,7 +121,9 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
     """The title and body of a push."""
     texts = TEXTS[locale]
     match message:
-        case Expiring(count=count, first=first, first_due=first_due, first_kind=first_kind):
+        case Expiring(
+            count=count, first=first, first_due=first_due, first_kind=first_kind, also=also
+        ):
             # Past a use-by date the food is unsafe, so there is nothing left to check.
             if first_due == "yesterday" and first_kind == "use_by":
                 title, key = texts["expiring.title_use_by"], "expiring.yesterday_use_by"
@@ -139,6 +132,8 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             body = texts[key].format(first=first)
             if more := count - 1:
                 body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
+            if also is not None:
+                body += " " + texts["check.also"].format(first=also)
             return title, body
         case Check(count=count, first=first):
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
@@ -163,6 +158,3 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             return texts["trip.title"], texts["trip.body"].format(shopper=shopper)
         case FirstCheckDue(food=food):
             return texts["first_check.title"].format(food=food), texts["first_check.body"]
-        case CheckWithExpiry(check=check, expiring=expiring):
-            title, body = render(expiring, locale)
-            return title, body + " " + texts["check.also"].format(first=check.first)
