@@ -8,6 +8,7 @@ import { CookTonight } from "../../../../recipes/CookTonight";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstCheck } from "../../../../ui/FirstCheck";
+import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
@@ -167,6 +168,7 @@ function EatSoon() {
         )}
       </header>
 
+      <FirstReceiptRecap householdId={householdId} />
       {stock.isPending ? (
         <SkeletonList count={5} />
       ) : empty ? (

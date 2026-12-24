@@ -2131,5 +2131,13 @@
     "gone": "{{name}} ist weg.",
     "missing": "{{name}} ist nicht mehr im Vorrat.",
     "expired": "Dieser Check ist nicht mehr da."
+  },
+  "firstReceipt": {
+    "title": "Dein erster Bon ist drin",
+    "count_one": "1 Teil ist jetzt im Vorrat.",
+    "count_other": "{{count}} Teile sind jetzt im Vorrat.",
+    "first": "Zuerst dran: {{name}}, {{when}}",
+    "body": "Auf „Bald essen“ steht immer oben, was zuerst weg muss.",
+    "dismiss": "Hinweis schließen"
   }
 }
