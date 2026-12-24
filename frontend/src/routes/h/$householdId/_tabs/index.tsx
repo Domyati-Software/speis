@@ -9,6 +9,7 @@ import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstCheck } from "../../../../ui/FirstCheck";
+import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
@@ -171,6 +172,7 @@ function EatSoon() {
         )}
       </header>
 
+      <FirstReceiptRecap householdId={householdId} />
       <BasketCard householdId={householdId} />
       {stock.isPending ? (
         <SkeletonList count={5} />

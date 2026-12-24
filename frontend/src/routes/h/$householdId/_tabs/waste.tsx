@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { setShelfLifeCommand } from "../../../../data/commands";
 import { localDate } from "../../../../data/map";
-import { useFoods, useHousehold, useImpact } from "../../../../data/queries";
-import { ROW } from "../../../../household/parts";
+import { useFoodMap, useHousehold, useImpact } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney, formatWastedMoney } from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
@@ -16,8 +16,11 @@ import {
   Tile,
   useLanguage,
   useLotName,
+  useName,
 } from "../../../../ui/parts";
 import { Sheet } from "../../../../ui/Sheet";
+import { useUndoable } from "../../../../ui/toast";
+import { type ShelfLifeFix, shorterShelfLife } from "../../../../ui/wasteFix";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/waste")({
   component: ImpactPage,
@@ -56,14 +59,16 @@ function ImpactPage() {
   const [selectedMonthIdx, setSelectedMonthIdx] = useState<number>(5);
   const [showMethod, setShowMethod] = useState(false);
   const impact = useImpact(householdId, range).data;
-  const foods = useFoods(householdId).data ?? [];
-  const members = useHousehold(householdId).data?.members ?? [];
+  const foods = useFoodMap(householdId);
+  const household = useHousehold(householdId).data;
+  const members = household?.members ?? [];
+  const locations = household?.locations ?? [];
 
   const monthName = (date: IsoDate, style: "short" | "long") =>
     new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(
       new Date(`${date}T00:00:00Z`),
     );
-  const food = (id: string | null) => foods.find((f) => f.id === id);
+  const food = (id: string | null) => (id ? foods?.get(id) : undefined);
 
   const tally = impact?.tally;
   const totalOutcomes = tally ? tally.eaten + tally.frozen + tally.thrown_away : 0;
@@ -240,7 +245,7 @@ function ImpactPage() {
                       type="button"
                       onClick={() => setSelectedMonthIdx(idx)}
                       aria-pressed={active}
-                      className="flex flex-col items-center gap-1.5 rounded-xl py-2 hover:bg-chip aria-pressed:bg-brand-soft"
+                      className="pressable flex flex-col items-center gap-1.5 rounded-xl py-2 hover:bg-chip aria-pressed:bg-brand-soft"
                     >
                       <span className="flex h-[82px] items-end gap-1">
                         <span
@@ -284,8 +289,10 @@ function ImpactPage() {
 
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>{t("flows.impact.biggestSaves")}</SectionTitle>
-              <div className="overflow-hidden rounded-2xl bg-card">
+              <SectionTitle count={impact.biggest_saves.length}>
+                {t("flows.impact.biggestSaves")}
+              </SectionTitle>
+              <div className="surface-group overflow-hidden">
                 {impact.biggest_saves.map((save) => (
                   <FoodRow
                     key={save.id}
@@ -312,43 +319,48 @@ function ImpactPage() {
 
           {impact.top_wasted.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>{t("flows.waste.top")}</SectionTitle>
-              <div className="overflow-hidden rounded-2xl bg-card">
-                {impact.top_wasted.map((top) => (
-                  <FoodRow
-                    key={top.food_id}
-                    householdId={householdId}
-                    food={food(top.food_id)}
-                    detail={
-                      top.tip === "opened"
-                        ? t("flows.waste.tipOpened")
-                        : t("flows.waste.tipDays", { count: top.days })
-                    }
-                    aside={
-                      <span className="shrink-0 text-right">
-                        {top.wasted_cents > 0 && (
-                          <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-danger-ink">
-                            {formatWastedMoney(
-                              top.wasted_cents,
-                              impact.currency,
-                              language,
-                              !top.exact,
-                            )}
+              <SectionTitle count={impact.top_wasted.length}>{t("flows.waste.top")}</SectionTitle>
+              <div className="surface-group overflow-hidden">
+                {impact.top_wasted.map((top) => {
+                  const item = food(top.food_id);
+                  const fix = shorterShelfLife(top, item, locations);
+                  return (
+                    <FoodRow
+                      key={top.food_id}
+                      householdId={householdId}
+                      food={item}
+                      below={fix && <ShortenButton householdId={householdId} fix={fix} />}
+                      detail={
+                        top.tip === "opened"
+                          ? t("flows.waste.tipOpened")
+                          : t("flows.waste.tipDays", { count: top.days })
+                      }
+                      aside={
+                        <span className="shrink-0 text-right">
+                          {top.wasted_cents > 0 && (
+                            <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-danger-ink">
+                              {formatWastedMoney(
+                                top.wasted_cents,
+                                impact.currency,
+                                language,
+                                !top.exact,
+                              )}
+                            </span>
+                          )}
+                          <span className="block whitespace-nowrap text-xs font-extrabold text-ink-3">
+                            {t("flows.waste.times", { count: top.times })}
                           </span>
-                        )}
-                        <span className="block whitespace-nowrap text-xs font-extrabold text-ink-3">
-                          {t("flows.waste.times", { count: top.times })}
                         </span>
-                      </span>
-                    }
-                  />
-                ))}
+                      }
+                    />
+                  );
+                })}
               </div>
             </section>
           )}
 
           <section className="flex flex-col gap-1.5">
-            <SectionTitle>
+            <SectionTitle count={impact.entries.length}>
               {range === "month" ? t("flows.waste.thisMonth") : t("flows.waste.title")}
             </SectionTitle>
             {impact.entries.length === 0 ? (
@@ -356,7 +368,7 @@ function ImpactPage() {
                 {t("flows.waste.nothing")}
               </p>
             ) : (
-              <div className="overflow-hidden rounded-2xl bg-card">
+              <div className="surface-group overflow-hidden">
                 {impact.entries.map((entry) => {
                   const member = members.find((m) => m.id === entry.user_id);
                   return (
@@ -398,7 +410,7 @@ function ImpactPage() {
           surface="card"
           onClose={() => setShowMethod(false)}
         >
-          <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2.5 overflow-y-auto">
             {(
               [
                 ["rule1Title", "rule1Body"],
@@ -407,22 +419,15 @@ function ImpactPage() {
               ] as const
             ).map(([titleKey, bodyKey]) => (
               <div key={titleKey} className="rounded-2xl bg-canvas p-3">
-                <div className="text-xs font-extrabold text-brand-ink">
+                <div className="text-note font-extrabold text-brand-ink">
                   {t(`flows.impact.${titleKey}`)}
                 </div>
-                <p className="mt-1 mb-0 text-xs font-semibold text-ink-2">
+                <p className="mt-1 mb-0 text-note font-semibold text-ink-2">
                   {t(`flows.impact.${bodyKey}`)}
                 </p>
               </div>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => setShowMethod(false)}
-            className="pressable action-primary action-compact w-full"
-          >
-            {t("flows.impact.sheetClose")}
-          </button>
         </Sheet>
       )}
     </TabPage>
@@ -436,6 +441,7 @@ function FoodRow({
   units = 1,
   detail,
   aside,
+  below,
 }: {
   householdId: string;
   food: FoodChoice | undefined;
@@ -443,6 +449,8 @@ function FoodRow({
   units?: number;
   detail: string;
   aside: ReactNode;
+  /** An action for this food, under the row and outside its link. */
+  below?: ReactNode;
 }) {
   const lotName = useLotName();
   const label = food ? lotName(food, variant) : "?";
@@ -464,15 +472,52 @@ function FoodRow({
       {aside}
     </>
   );
-  if (!food) return <div className={`${ROW} py-2`}>{content}</div>;
+  const rowClass = "flex min-h-14 items-center gap-3 px-3.5 py-2";
   return (
-    <Link
-      to="/h/$householdId/food/$foodId"
-      params={{ householdId, foodId: food.id }}
-      className={`pressable ${ROW} py-2 text-ink no-underline`}
-    >
-      {content}
-    </Link>
+    <div data-motion className="border-divider border-t first:border-t-0">
+      {food ? (
+        <Link
+          to="/h/$householdId/food/$foodId"
+          params={{ householdId, foodId: food.id }}
+          className={`pressable ${rowClass} text-ink no-underline`}
+        >
+          {content}
+        </Link>
+      ) : (
+        <div className={rowClass}>{content}</div>
+      )}
+      {below}
+    </div>
+  );
+}
+
+/**
+ * One tap takes a day off the shelf life of a food the household keeps throwing away before its
+ * date, so the next pack is due before it spoils. The toast offers undo.
+ */
+function ShortenButton({ householdId, fix }: { householdId: string; fix: ShelfLifeFix }) {
+  const { t } = useTranslation();
+  const name = useName();
+  const undoable = useUndoable(householdId);
+  return (
+    <div data-motion className="px-3.5 pb-2.5 pl-[62px]">
+      <button
+        type="button"
+        className="pressable action-secondary action-inline"
+        onClick={() =>
+          undoable(
+            setShelfLifeCommand(fix, fix.days),
+            t("shelfLife.fixed", {
+              name: `${name(fix.food.names)} · ${fix.location.name}`,
+              duration: t("badge.days", { count: fix.days }),
+            }),
+          )
+        }
+      >
+        <Icon name="clock" size={16} />
+        {t("flows.waste.shorten", { count: fix.days })}
+      </button>
+    </div>
   );
 }
 
