@@ -50,6 +50,7 @@ from speis.stock.apply import (
     UseUp,
     apply,
     learned_date_kind,
+    learned_opened_days,
     learned_shelf_life,
     touched_keys,
 )
@@ -730,6 +731,11 @@ async def _remember_correction(
         habit = await locked_habit(db, ctx, lot.food_id)
         recent = habit.recent_shelf_lives if habit else {}
         values["recent_shelf_lives"] = _learned(recent, lot.location_id, days)
+    elif (days := learned_opened_days(command, lot)) is not None:
+        habit = await locked_habit(db, ctx, lot.food_id)
+        values["recent_opened_days"] = remember_shelf_lives(
+            habit.recent_opened_days if habit else [], [days]
+        )
     await _upsert_habit(db, ctx, lot.food_id, **values)
 
 

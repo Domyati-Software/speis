@@ -337,6 +337,7 @@ food_habits (
   food_id uuid references foods on delete cascade,
   default_location_id uuid references locations on delete set null,
   recent_shelf_lives jsonb not null default '{}',   -- {location_id: [days, ...]}, last 5 per location
+  recent_opened_days jsonb not null default '[]',   -- days from opening to a typed date, last 5
   fixed_shelf_lives jsonb not null default '{}',    -- {location_id: days}, set by the household
   add_count int not null default 0,
   last_added_at timestamptz,
@@ -475,7 +476,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `discard` | `lot`, `units = 1` | Thrown away. Same rules as `use_up`. |
 | `gone` | `lot`, `units = 1` | Gone, and nobody said how. Same rules as `use_up`, but it counts neither as eaten nor as thrown away. The phone sends it for a use by lot a week past its date that nobody answered the "What happened?" prompt for, and the fridge check sends it for **Gone**. |
 | `set_level` | `lot`, `level` | `full`, `half`, or `low`. A level below full on a sealed lot opens it today. At `low`, the opened unit no longer counts toward the minimum, so the last one puts the food on the shopping list (see below). |
-| `open` | `lot`, `opened_expires_on = null` | Marks one unit opened today. If `opened_expires_on` is earlier than the lot's date, that unit splits off into its own lot with the earlier date. The phone computes it as today plus the food's `opened_days`. |
+| `open` | `lot`, `opened_expires_on = null` | Marks one unit opened today. If `opened_expires_on` is earlier than the lot's date, that unit splits off into its own lot with the earlier date. The phone computes it as today plus the `opened_days` that `GET /foods` gives for the food (see below). |
 | `freeze` | `lot`, `to_location_id`, `expires_on`, `units = null` | Moves units (all by default) to a freezer with a new estimated date and `best_before`. The phone takes the date from the food's `predictions` for that freezer. |
 | `move` | `lot`, `to_location_id`, `units = null` | Moves units (all by default). Moving part of a lot moves sealed units. |
 | `set_expiry` | `lot`, `expires_on`, `date_kind`, `estimated = false`, `units = null` | Moves the lot to the new key and clears `needs_review`. With `units`, only that many move, sealed units first like `move`, so two jars of one food can carry different dates. A date equal to the lot's own applies to the whole lot, since only the kind or the estimate changes. A typed date for a sealed lot is remembered as this food's shelf life in this place, so the next estimate learns from the correction. |
@@ -764,7 +765,9 @@ Adding has no date step. The phone puts the predicted date on every add and send
 
 Every `add` with a typed expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values. A typed `set_expiry` for a sealed lot appends `expires_on - added_on`, with `added_on` the day of the add in the time zone of the correction: a correction is remembered for that food in that place. A negative count teaches nothing. `learned_shelf_life` in `stock/apply.py` holds these rules, and the phone's `learnedShelfLife` mirrors them to say when Speis learned; `shared/stock-cases.json` keeps the two equal. Estimates teach nothing, so they cannot reinforce themselves.
 
-`GET /foods` also returns each category's `shelf_life_days` and `date_kind`. A custom food created offline estimates from them until the server has seen it.
+`GET /foods` also returns each category's `shelf_life_days`, `opened_days` and `date_kind`. A custom food created offline estimates from them until the server has seen it.
+
+**Once opened.** `opened_days` in `foods/predict.py` resolves how long a food keeps once opened, and `GET /foods` returns the result as the food's `opened_days`: the lower median of `habit.recent_opened_days`, else `food.opened_days`, else, for a custom food, its category's `opened_days` from `foods.yaml`, else `None`. A catalog food without days does not take its category's, as the catalog leaves them out on purpose for foods like butter. A typed `set_expiry` for a lot with `opened_on` appends `expires_on - opened_on` to `recent_opened_days` and keeps the last five; a negative count teaches nothing (`learned_opened_days` in `stock/apply.py`). Such a date never taught the sealed shelf life. The drift model reads the same resolved value.
 
 ## Barcode resolution
 

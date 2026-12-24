@@ -212,6 +212,7 @@ export function pendingCategory(
     tile: "grey",
     icon: null,
     shelf_life_days: {},
+    opened_days: null,
     date_kind: "best_before",
     location_kind: "pantry",
   };
@@ -240,9 +241,8 @@ export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> & {
-    icon?: FoodIconName | null;
-  })[] = [],
+  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> &
+    Partial<Pick<CategoryInfo, "icon" | "opened_days">>)[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
   const defaultIcon = defaultCustomFoodIcon(command.category, category?.icon);
@@ -259,7 +259,7 @@ export function toPendingFood(
     defaultLocationId: null,
     predictions: {},
     kindDays: category?.shelf_life_days ?? {},
-    openedDays: null,
+    openedDays: category?.opened_days ?? null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
     minQuantity: command.category === "leftovers" ? 0 : 1,
