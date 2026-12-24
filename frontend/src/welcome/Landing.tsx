@@ -2,13 +2,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptStores, STORES } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
-import { useLanguage } from "../ui/parts";
 import { Assistant, RecipeDemo } from "./DinnerDemo";
 import { type Scan, useDemoFoods } from "./demoFoods";
 import { IntelligenceDemo, ReceiptGuide } from "./IntelligenceDemo";
 import { KitchenDemo, ShoppingDemo } from "./KitchenDemo";
 import { PublicLayout } from "./PublicLayout";
-import { localizedPath } from "./publicPaths";
 import { useDemoList } from "./useDemoList";
 
 import "./illustrations.css";
@@ -49,34 +47,9 @@ function Questions() {
   );
 }
 
-function Privacy() {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  return (
-    <section className="site-privacy" aria-labelledby="privacy-title">
-      <div className="site-width">
-        <div>
-          <h2 id="privacy-title">{t("landing.trust.title")}</h2>
-          <a className="site-privacy-link" href={localizedPath("/datenschutz", language)}>
-            {t("landing.trust.link")}
-          </a>
-        </div>
-        <dl>
-          {(["photos", "iphone", "cookies", "account"] as const).map((key) => (
-            <div key={key}>
-              <dt>{t(`landing.trust.${key}`)}</dt>
-              <dd>{t(`landing.trust.${key}Body`)}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
-  );
-}
-
 export function Landing() {
   const [scan, setScan] = useState<Scan>(null);
-  const { sample, receipt, milkTimeLeft, ingredients } = useDemoFoods(scan);
+  const { receipt, milkTimeLeft, ingredients } = useDemoFoods(scan);
   const { list, pack, toggleMilk, toggleParmesan, question, ask } = useDemoList();
   const { t } = useTranslation();
   return (
@@ -95,7 +68,7 @@ export function Landing() {
               </a>
             </div>
           </div>
-          <IntelligenceDemo receipt={sample} scan={scan} setScan={setScan} />
+          <IntelligenceDemo scan={scan} setScan={setScan} />
         </section>
         <div className="store-line">
           <span>
@@ -128,7 +101,6 @@ export function Landing() {
           </ol>
         </section>
         <Questions />
-        <Privacy />
         <section className="site-cta">
           <div className="site-width">
             <div>

@@ -108,13 +108,6 @@ test("Speis Intelligence remembers each receipt match and uses the corrected dat
   await expect(fridge.getByRole("listitem").filter({ hasText: "Free-range eggs" })).toContainText(
     "15 days",
   );
-  const sample = page.getByRole("complementary", { name: "Sample eBon" });
-  await sample.getByRole("button", { name: "Try sample receipt" }).click();
-  const stock = page.getByRole("complementary", { name: "Fridge" });
-  await expect(stock.getByRole("status")).toHaveText("Sample · 4 items in stock");
-  await expect(stock.getByRole("listitem").filter({ hasText: "Free-range eggs" })).toContainText(
-    "15 days",
-  );
 });
 
 test("follow Saturday’s groceries from the receipt to Tuesday’s dinner", async ({ page }) => {
@@ -362,34 +355,5 @@ for (const language of ["de", "en"] as const) {
         else await expect(logo, `${store} by ${method}`).toHaveCount(0);
       }
     }
-  });
-}
-
-for (const language of ["de", "en"] as const) {
-  test(`the ${language} sample keeps keyboard focus and respects reduced motion`, async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await openHomepage(page, language === "de" ? "/" : "/en");
-    const sample = page.locator(".pantry-slip");
-    const toggle = sample.getByRole("button");
-    const read = language === "de" ? "Beispielbon einlesen" : "Try sample receipt";
-    await expect(toggle).toHaveAccessibleName(read);
-    await expect(toggle).toHaveAttribute("aria-controls", "sample-items");
-    await toggle.press("Enter");
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveAccessibleName(language === "de" ? "Bon ansehen" : "Show receipt");
-    await expect(sample.locator("[data-tile]")).toHaveCount(3);
-    await expect(sample.getByRole("status")).toHaveText(
-      language === "de" ? "Beispiel · 3 Artikel im Vorrat" : "Sample · 3 items in stock",
-    );
-    await expect(sample.locator(".expiry-label")).toHaveText(
-      language === "de" ? ["1 Tag", "18 Tage", "Heute"] : ["1 day", "18 days", "Today"],
-    );
-    await expect(sample.locator("li").first()).toHaveCSS("animation-name", "none");
-    await toggle.press("Space");
-    await expect(toggle).toBeFocused();
-    await expect(toggle).toHaveAccessibleName(read);
-    await expect(sample.locator("[data-tile]")).toHaveCount(0);
   });
 }
