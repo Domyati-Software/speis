@@ -88,7 +88,7 @@ function ImpactPage() {
     : 100;
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
-    <div className="tab-page mx-auto max-w-2xl">
+    <div className="tab-page tab-page-narrow">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <button
@@ -420,13 +420,13 @@ function ImpactPage() {
             type="button"
             aria-label={t("flows.impact.sheetClose")}
             onClick={() => setShowMethod(false)}
-            className="fixed inset-0 border-0 bg-black/45 p-0"
+            className="sheet-backdrop fixed inset-0 border-0 bg-black/45 p-0"
           />
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="impact-method-title"
-            className="relative z-10 flex max-h-full w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-[26px] bg-card p-5 shadow-xl"
+            className="card-reveal relative z-10 flex max-h-full w-full max-w-md flex-col gap-3.5 overflow-y-auto rounded-[26px] bg-card p-5 shadow-xl"
           >
             <div>
               <h2 id="impact-method-title" className="m-0 text-lg font-extrabold">
