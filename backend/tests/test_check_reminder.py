@@ -9,6 +9,7 @@ from httpx import Response
 from sqlalchemy import update
 
 from speis.db.models import Membership
+from speis.domain import LocationKind
 from speis.households.check_reminder import next_reminder_time
 from speis.notifications.digest import Check, DigestLot, requested_check
 from speis.notifications.push import Push, Sessions
@@ -22,13 +23,15 @@ BERLIN = ZoneInfo("Europe/Berlin")
 TODAY = date(2026, 12, 8)
 
 
-def lot(name: str, *, seen_days_ago: int, kind: str = "fridge", expires_in: int = 30) -> DigestLot:
+def lot(
+    name: str, *, seen_days_ago: int, kind: LocationKind = "fridge", expires_in: int = 30
+) -> DigestLot:
     return DigestLot(
         name=name,
         expires_on=TODAY + timedelta(days=expires_in),
         date_kind="best_before",
         confirmed_on=TODAY - timedelta(days=seen_days_ago),
-        location_kind=kind,  # pyright: ignore[reportArgumentType]
+        location_kind=kind,
         predicted_days=7,
     )
 

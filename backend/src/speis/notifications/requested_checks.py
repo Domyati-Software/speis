@@ -12,11 +12,11 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Household, Membership, PushSubscription, User
-from speis.notifications.digest import WINDOW, Expiring, due_slots, requested_check
+from speis.notifications.digest import WINDOW, Check, due_slots, expiring, requested_check
 from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
-from speis.notifications.reminders import digests, household_lots, slot_tag
-from speis.notifications.text import CheckRequested
+from speis.notifications.reminders import household_lots, slot_tag
+from speis.notifications.text import CheckWithExpiry
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ class RequestedCheck(Struct, frozen=True):
 
     user_id: UUID
     household_id: UUID
-    message: CheckRequested
+    message: Check | CheckWithExpiry
     tag: str
 
 
@@ -81,16 +81,22 @@ async def _claim(
         return "checked"
     # A fridge check went out: the weekly one waits its week again.
     membership.unsure_nudged_on = local.date()
-    slots = due_slots(local, user.digest_times, membership.last_digest_slot)
-    due = await digests(db, membership, user, zone, slots, now, lots)
-    if not due:
-        return RequestedCheck(user_id, household_id, CheckRequested(check), f"check:{household_id}")
+    due_expiring = (
+        [
+            (slot, message)
+            for slot in due_slots(local, user.digest_times, membership.last_digest_slot)
+            if (message := expiring(lots, slot.date())) is not None
+        ]
+        if membership.reminds_of_expiry(user)
+        else []
+    )
+    if not due_expiring:
+        return RequestedCheck(user_id, household_id, check, f"check:{household_id}")
     # This push covers the reminder time, so the ordinary reminder does not follow it.
-    slot, reminder = due[-1]
+    slot, expiry = due_expiring[-1]
     membership.last_digest_slot = slot
-    expiring = reminder if isinstance(reminder, Expiring) else None
     return RequestedCheck(
-        user_id, household_id, CheckRequested(check, expiring), slot_tag(household_id, slot)
+        user_id, household_id, CheckWithExpiry(check, expiry), slot_tag(household_id, slot)
     )
 
 

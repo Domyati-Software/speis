@@ -36,16 +36,15 @@ class FirstCheckDue(Struct, frozen=True, tag=True):
     food: str
 
 
-class CheckRequested(Struct, frozen=True, tag=True):
-    """The fridge check reminder a member asked for after a shop. `expiring` is the reminder
-    due at the same time, so both arrive as one push."""
+class CheckWithExpiry(Struct, frozen=True, tag=True):
+    """A requested fridge check combined with an expiry reminder due at the same time."""
 
     check: Check
-    expiring: Expiring | None = None
+    expiring: Expiring
 
 
 Message = (
-    Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue | CheckRequested
+    Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue | CheckWithExpiry
 )
 
 TEXTS: dict[Locale, dict[str, str]] = {
@@ -152,9 +151,6 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             return texts["trip.title"], texts["trip.body"].format(shopper=shopper)
         case FirstCheckDue(food=food):
             return texts["first_check.title"].format(food=food), texts["first_check.body"]
-        case CheckRequested(check=check, expiring=None):
-            return render(check, locale)
-        case CheckRequested(check=check, expiring=expiring):
-            assert expiring is not None
+        case CheckWithExpiry(check=check, expiring=expiring):
             # The check they asked for is the one that rides along.
             return render(structs.replace(expiring, also=check.first), locale)

@@ -24,7 +24,7 @@ from speis.db.models import PushSubscription, User
 from speis.domain import Locale
 from speis.notifications.digest import Check, Expiring
 from speis.notifications.text import (
-    CheckRequested,
+    CheckWithExpiry,
     FirstCheckDue,
     ForwardingRequested,
     Message,
@@ -144,11 +144,13 @@ def message_badge(message: Message) -> int | None:
     match message:
         case ReceiptArrived(automatic=True):
             return None
-        case Expiring(count=count) | ReceiptArrived(count=count):
+        case (
+            Expiring(count=count)
+            | ReceiptArrived(count=count)
+            | CheckWithExpiry(expiring=Expiring(count=count))
+        ):
             return count
-        case CheckRequested(expiring=Expiring(count=count)):
-            return count
-        case Check() | ForwardingRequested() | TripStarted() | FirstCheckDue() | CheckRequested():
+        case Check() | ForwardingRequested() | TripStarted() | FirstCheckDue():
             return None
 
 

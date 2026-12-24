@@ -84,7 +84,8 @@ def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
     return lot.date_kind != "use_by", lot.expires_on
 
 
-def _expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
+def expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
+    """The most urgent lot the reminder names today, if any."""
     named: list[tuple[Due, DigestLot]] = [
         (when, lot) for lot in lots if (when := due(lot.expires_on, today)) is not None
     ]
@@ -156,13 +157,13 @@ def digest(
 ) -> Digest | None:
     """What to say today, or None for a day with nothing to say. Expiring lots come first, and
     a fridge check that is due the same day rides along with them."""
-    expiring = _expiring(lots, today) if include_expiry else None
+    due_today = expiring(lots, today) if include_expiry else None
     unsure = _unsure(lots, today, unsure_nudged_on, household_checked_on) if include_check else []
-    if expiring is None:
+    if due_today is None:
         return Check(count=len(unsure), first=unsure[0].name) if unsure else None
     # The lots the warning names are asked about already.
     also = next((lot.name for lot in unsure if due(lot.expires_on, today) is None), None)
-    return structs.replace(expiring, also=also)
+    return structs.replace(due_today, also=also)
 
 
 def says_check(message: Digest) -> bool:

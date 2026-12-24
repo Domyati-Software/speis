@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import PushSubscription, User
 from speis.households.routes import Me, build_me
-from speis.households.service import lock_member_household
+from speis.households.service import lock_member_household, preferences_resource
 from speis.notifications.nudges import is_paused
 
 # A reminder is for today's shop, so it is at most a day away.
@@ -30,11 +30,6 @@ class CheckReminder(Struct, frozen=True):
 
     at: datetime | None = None
     next_reminder: bool = False
-
-
-def preferences(user_id: UUID) -> str:
-    """Booking and muting serialize on this, so a mute cannot miss a booking in progress."""
-    return f"preferences:{user_id}"
 
 
 def next_reminder_time(times: Sequence[time], now_local: datetime) -> datetime:
@@ -52,31 +47,30 @@ async def book(
     db: AsyncSession, user_id: UUID, household_id: UUID, data: CheckReminder, now: datetime
 ) -> None:
     household, membership = await lock_member_household(
-        db, household_id, user_id, resource=preferences(user_id)
+        db, household_id, user_id, resource=preferences_resource(user_id)
     )
+    if (data.at is None) == (not data.next_reminder):
+        raise ClientException("check_reminder_time")
+    if data.at is not None and (data.at.tzinfo is None or not now < data.at <= now + MAX_AHEAD):
+        raise ClientException("check_reminder_time")
     # Read after the lock, so a mute or pause that committed first counts.
     user = await db.get_one(User, user_id, populate_existing=True)
     local = now.astimezone(ZoneInfo(household.timezone))
-    if (data.at is None) == (not data.next_reminder):
-        raise ClientException("check_reminder_time")
     if not membership.notify_check:
         raise ClientException("check_reminder_muted", status_code=409)
     if is_paused(user.reminders_paused_until, local.date()):
         raise ClientException("check_reminder_paused", status_code=409)
     if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):
         raise ClientException("check_reminder_no_phone")
-    at = data.at
-    if at is None:
-        at = next_reminder_time(user.digest_times, local)
-    elif at.tzinfo is None or not now < at <= now + MAX_AHEAD:
-        raise ClientException("check_reminder_time")
-    membership.check_remind_at = at
+    membership.check_remind_at = (
+        data.at if data.at is not None else next_reminder_time(user.digest_times, local)
+    )
     await db.flush()
 
 
 async def cancel(db: AsyncSession, user_id: UUID, household_id: UUID) -> None:
     _, membership = await lock_member_household(
-        db, household_id, user_id, resource=preferences(user_id)
+        db, household_id, user_id, resource=preferences_resource(user_id)
     )
     membership.check_remind_at = None
     await db.flush()
