@@ -29,7 +29,7 @@ function HouseholdSettings() {
   };
 
   return (
-    <div className="tab-page @container mx-auto w-full max-w-4xl">
+    <div className="tab-page @container">
       <div className="flex items-center gap-2.5 @max-xs:flex-wrap @max-xs:justify-between @max-xs:gap-x-1 @max-xs:[&_h1]:order-last @max-xs:[&_h1]:w-full @max-xs:[&_form]:basis-full @max-xs:[&_form>div]:flex-col">
         <BackHome householdId={householdId} />
         {household ? (

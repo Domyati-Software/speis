@@ -501,9 +501,7 @@ export function ReceiptList({
           onClose={() => setConfirming(false)}
           surface="card"
         >
-          <h2 className="m-0 text-lg font-extrabold">
-            {t("add.receipt.skipTitle", { count: needsFood.length })}
-          </h2>
+          <h2 className="sheet-title">{t("add.receipt.skipTitle", { count: needsFood.length })}</h2>
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t("add.receipt.skipBody", { count: needsFood.length })}
           </p>
