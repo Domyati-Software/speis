@@ -1101,6 +1101,7 @@ export interface components {
             tile: "cream" | "green" | "peach" | "lilac" | "blue" | "red" | "butter" | "amber" | "grey" | "tin";
             icon: string | null;
             shelf_life_days: components["schemas"]["ShelfLife"];
+            opened_days: number | null;
             /** @enum {string} */
             date_kind: "use_by" | "best_before";
             /** @enum {string} */
@@ -2265,6 +2266,10 @@ export interface components {
             rescued_cents_this_month?: number;
             /** @default 0 */
             rescued_cents_last_month?: number;
+            /** @default 0 */
+            week_streak?: number;
+            /** @default false */
+            week_kept?: boolean;
         };
         /** Stock */
         Stock: {

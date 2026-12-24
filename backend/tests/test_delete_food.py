@@ -345,6 +345,30 @@ async def test_migration_keeps_a_label_when_the_catalog_food_has_only_estimates(
     assert (await foods(anna))[MILK]["date_kind"] == "use_by"
 
 
+async def test_migration_keeps_learned_opened_days_when_target_already_has_habits(
+    anna: Home,
+) -> None:
+    source = await custom(anna)
+    await anna.send(
+        anna.add(MILK, estimated=True),
+        anna.add(source, expires_on="2026-12-20", estimated=True),
+        command(
+            "open",
+            lot=anna.key(source, expires_on="2026-12-20"),
+            opened_expires_on="2026-12-07",
+        ),
+        command(
+            "set_expiry",
+            lot=anna.key(source, expires_on="2026-12-07"),
+            expires_on="2026-12-10",
+            date_kind="best_before",
+        ),
+        command("delete_food", food_id=source, replacement_id=MILK),
+    )
+
+    assert (await foods(anna))[MILK]["opened_days"] == 6
+
+
 async def test_duplicate_custom_foods_can_merge_within_household(
     anna: Home, make_user: MakeUser
 ) -> None:

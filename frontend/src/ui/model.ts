@@ -96,6 +96,10 @@ export type Household = {
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
   rescuedThisWeek: number;
+  /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
+  weekStreak: number;
+  /** The week that is running already counts. */
+  weekKept: boolean;
   /** Lifetime items added by this household, or null when stats could not be loaded. */
   totalAdded: number | null;
   impactThisMonth?: MonthImpact;
@@ -313,6 +317,34 @@ export type Remembered = { key: string; food: FoodChoice | null } & (
   | { kind: RememberedLink["source"]; link: RememberedLink }
   | { kind: "shelf_life"; shelfLife: ShelfLife }
 );
+
+/** How much the household has taught Speis, by the four kinds the Intelligence screen names. */
+export type LearnedCounts = {
+  barcodes: number;
+  receipts: number;
+  places: number;
+  shelfLives: number;
+};
+
+const REMEMBERED_KEY: Record<Remembered["kind"], Exclude<keyof LearnedCounts, "places">> = {
+  barcode: "barcodes",
+  receipt_line: "receipts",
+  shelf_life: "shelfLives",
+};
+
+/**
+ * Counts what Speis remembers. Every food has a place Speis would guess, so only the foods the
+ * household has put away itself count as places it knows.
+ */
+export function learnedCounts(
+  remembered: readonly Pick<Remembered, "kind">[],
+  foods: readonly Pick<FoodChoice, "addCount">[],
+): LearnedCounts {
+  const counts: LearnedCounts = { barcodes: 0, receipts: 0, places: 0, shelfLives: 0 };
+  for (const { kind } of remembered) counts[REMEMBERED_KEY[kind]] += 1;
+  for (const { addCount } of foods) if (addCount > 0) counts.places += 1;
+  return counts;
+}
 
 export type ShoppingItem = {
   id: string;

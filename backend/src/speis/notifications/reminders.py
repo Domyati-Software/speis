@@ -20,7 +20,7 @@ from speis.db.models import (
     pack_size,
     stock_minimum,
 )
-from speis.foods.predict import cadence_days, resolve, shelf_life_layers
+from speis.foods.predict import cadence_days, opened_days, resolve, shelf_life_layers
 from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
 from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
@@ -135,7 +135,7 @@ async def digests(
                 counted=counted,
                 estimated=lot_row.estimated,
                 opened_on=lot_row.opened_on,
-                opened_days=food.opened_days,
+                opened_days=opened_days(food, habit),
                 needs_review=lot_row.needs_review,
                 needs_variant=food.needs_variant,
                 variant=lot_row.variant,

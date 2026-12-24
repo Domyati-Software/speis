@@ -806,6 +806,8 @@ export function useHouseholdAdmin(householdId: string) {
               thisMonth: old.thisMonth,
               lastMonthDiscarded: old.lastMonthDiscarded,
               rescuedThisWeek: old.rescuedThisWeek,
+              weekStreak: old.weekStreak,
+              weekKept: old.weekKept,
               totalAdded: old.totalAdded,
               impactThisMonth: old.impactThisMonth,
               impactLastMonth: old.impactLastMonth,
