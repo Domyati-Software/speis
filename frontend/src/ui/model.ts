@@ -60,6 +60,8 @@ export type HouseholdRef = {
   notifyTrips: boolean;
   notifyExpiry: boolean;
   notifyCheck: boolean;
+  notifyReceipts: boolean;
+  receiptPushSilent: boolean;
   /** When the fridge check reminder they asked for goes out, null when none is set. */
   checkRemindAt: string | null;
   /** Whether to show the after-your-shop card once a receipt is added. */

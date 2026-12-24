@@ -12,6 +12,7 @@ from speis.stock.drift import (
     assess_stock,
     expected_counted_left,
     needs_check,
+    replaced_by,
 )
 
 FIXTURE = json.loads((Path(__file__).parents[2] / "shared" / "drift-cases.json").read_text())
@@ -69,6 +70,12 @@ def test_shared_drift_cases(case: dict[str, Any]) -> None:
 
     if "asked" in expected:
         assert needs_check(entry, today) is expected["asked"]
+
+    if "replaced" in expected:
+        assert (
+            replaced_by(entry.lot, foods.get(entry.lot.food_id), case["bought"]["variant"], today)
+            is expected["replaced"]
+        )
 
     if "expected_left" in expected:
         left = expected_counted_left(entry.lot, foods.get(entry.lot.food_id), today)

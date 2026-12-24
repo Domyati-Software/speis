@@ -29,6 +29,8 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
         notify_expiry: expiry,
         notify_check: check,
         notify_trips: trips,
+        notify_receipts: true,
+        receipt_push_silent: true,
         can_personalize: false,
         check_remind_at: null,
         show_after_shop: true,
