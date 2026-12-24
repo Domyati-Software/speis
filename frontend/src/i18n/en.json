@@ -28,6 +28,7 @@
     "undo": "Undo",
     "back": "Back",
     "clear": "Clear",
+    "close": "Close",
     "cancel": "Cancel",
     "done": "Done",
     "save": "Save"
@@ -1611,8 +1612,7 @@
       "more": "One portion more",
       "done": "Done cooking",
       "cooked": "{{name}} cooked",
-      "cookedShort": "Recipe cooked",
-      "close": "Close"
+      "cookedShort": "Recipe cooked"
     },
     "edit": {
       "titleNew": "New recipe",

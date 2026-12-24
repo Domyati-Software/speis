@@ -80,7 +80,7 @@ function CheckOne() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
+    <div className="mx-auto flex min-h-dvh max-w-(--frame-task) flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))]">
       <div className="flex items-center">
         <button
           type="button"
@@ -111,13 +111,8 @@ function Message({ text }: { text: string }) {
   const { householdId } = Route.useParams();
   return (
     <div className="flex flex-col items-center gap-4 rounded-[28px] bg-card p-6 text-center">
-      <p className="m-0 text-[17px] font-bold">{text}</p>
-      <Link
-        to="/h/$householdId"
-        params={{ householdId }}
-        replace
-        className="pressable flex min-h-12 items-center px-4 font-extrabold text-brand-ink no-underline"
-      >
+      <p className="m-0 text-lead font-bold">{text}</p>
+      <Link to="/h/$householdId" params={{ householdId }} replace className="pressable action-text">
         {t("flows.check.back")}
       </Link>
     </div>
@@ -159,7 +154,7 @@ function Ask({
           count={showsTimes(item) ? item.units : undefined}
         />
         <h1 className="detail-title">{t("firstCheck.title", { name })}</h1>
-        <p className="m-0 text-[15px] font-semibold text-ink-2">{t("firstCheck.hint")}</p>
+        <p className="m-0 text-control font-semibold text-ink-2">{t("firstCheck.hint")}</p>
         <span className="inline-flex items-center gap-2 text-sm font-bold text-ink-3">
           {item.counted ? countLabel(t, item) : <LevelBars level={item.level} large />}
           {item.location.name}
@@ -181,7 +176,8 @@ function Ask({
       <button
         type="button"
         onClick={onSkip}
-        className="pressable min-h-12 self-center px-3 text-[15px] font-extrabold text-ink-2"
+        data-tone="quiet"
+        className="pressable action-text self-center text-control"
       >
         {t("firstCheck.skip")}
       </button>
@@ -200,11 +196,7 @@ function Answered({ text, onUndo }: { text: string; onUndo?: () => void }) {
         {text}
       </p>
       {onUndo && (
-        <button
-          type="button"
-          onClick={onUndo}
-          className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink"
-        >
+        <button type="button" onClick={onUndo} className="pressable action-text">
           {t("common.undo")}
         </button>
       )}

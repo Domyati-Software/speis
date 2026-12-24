@@ -28,6 +28,7 @@
     "undo": "Rückgängig",
     "back": "Zurück",
     "clear": "Leeren",
+    "close": "Schließen",
     "cancel": "Abbrechen",
     "done": "Fertig",
     "save": "Speichern"
@@ -1611,8 +1612,7 @@
       "more": "Eine Portion mehr",
       "done": "Fertig gekocht",
       "cooked": "{{name}} gekocht",
-      "cookedShort": "Rezept gekocht",
-      "close": "Schließen"
+      "cookedShort": "Rezept gekocht"
     },
     "edit": {
       "titleNew": "Neues Rezept",

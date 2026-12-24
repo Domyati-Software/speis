@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useCategoryName, useStock } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
 import { byFood, relativeDay, type StockItem } from "../../../../ui/model";
+import { TabPage } from "../../../../ui/Page";
 import {
   LevelBars,
   Pill,
@@ -28,7 +29,7 @@ function CategoryView() {
   const groups = byFood(items).map((group) => group.lots);
 
   return (
-    <div className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex items-center gap-2.5">
         <Link
           to="/h/$householdId/inventory/have"
@@ -40,7 +41,7 @@ function CategoryView() {
         </Link>
         <div className="min-w-0">
           <h1 className="detail-title">{categoryName}</h1>
-          <div className="text-[13px] font-semibold text-ink-2">
+          <div className="text-note font-semibold text-ink-2">
             {t("recipes.have.categorySub", {
               items: t("recipes.have.items", { count: items.length }),
             })}
@@ -56,7 +57,7 @@ function CategoryView() {
       ) : (
         groups.map((lots) => <FoodGroup key={lots[0]?.id} householdId={householdId} lots={lots} />)
       )}
-    </div>
+    </TabPage>
   );
 }
 
@@ -111,7 +112,7 @@ function LotRow({ householdId, lot }: { householdId: string; lot: StockItem }) {
         {lot.location.name}
       </span>
       {!lot.counted && (lot.openedOn || lot.level !== "full") && <LevelBars level={lot.level} />}
-      <span className="min-w-16 flex-1 [overflow-wrap:anywhere] text-[13px] font-semibold text-ink-3">
+      <span className="min-w-16 flex-1 [overflow-wrap:anywhere] text-note font-semibold text-ink-3">
         {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
       </span>
       <Pill badge={badge(lot)} />

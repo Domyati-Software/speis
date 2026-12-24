@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
+// The phone stays silent for people who asked for less motion, which the other specs do: see
+// `playwright.config.ts`.
+test.use({ contextOptions: { reducedMotion: "no-preference" } });
+
 test("eating a food and ticking off shopping answer with a short buzz", async ({ page }) => {
   await page.addInitScript(() => {
     const buzzes: unknown[] = [];

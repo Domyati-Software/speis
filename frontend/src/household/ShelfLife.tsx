@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { forgetShelfLifeCommand, MAX_FIXED_DAYS, setShelfLifeCommand } from "../data/commands";
 import { useCategoryName, useHousehold } from "../data/queries";
 import type { Command } from "../data/speis";
@@ -15,6 +14,7 @@ import {
   shelfLivesOf,
 } from "../ui/model";
 import { PrimaryButton, Tile, useName } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
 import { useUndoable } from "../ui/toast";
 import { SheetButton } from "./Remembered";
@@ -51,7 +51,7 @@ export function ShelfLifeRow({
           <span className="block text-base font-extrabold [overflow-wrap:anywhere]">
             {label(shelfLife)}
           </span>
-          <span className="block text-[13px] font-semibold text-ink-2">
+          <span className="block text-note font-semibold text-ink-2">
             <b className="font-extrabold text-ink-3">
               {shelfLifeLabel(prediction.days, prediction, t)}
             </b>
@@ -101,24 +101,25 @@ export function ShelfLifeSheet({
     undoable(command, message);
   };
   return (
-    <Sheet label={label(shelfLife)} onClose={onClose}>
+    <Sheet
+      title={name(food.names)}
+      eyebrow={
+        <span className="section-label mb-0.5">
+          {t("remembers.kind.shelf_life")} · {location.name}
+        </span>
+      }
+      label={label(shelfLife)}
+      onClose={onClose}
+    >
       <div className="flex flex-col gap-3 overflow-y-auto">
-        <div className="mx-1">
-          <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-            {t("remembers.kind.shelf_life")} · {location.name}
-          </span>
-          <h2 className="sheet-title mt-0.5">{name(food.names)}</h2>
-        </div>
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
           <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-              {t("remembers.keeps")}
-            </span>
+            <span className="section-label">{t("remembers.keeps")}</span>
             <span className="block text-xl font-extrabold">
               {shelfLifeLabel(prediction.days, prediction, t)}
             </span>
-            <span className="block text-[13px] font-semibold text-ink-2">
+            <span className="block text-note font-semibold text-ink-2">
               {estimateReason(prediction, category, t)}
             </span>
           </span>
@@ -189,7 +190,7 @@ export function ShelfLifeSheet({
             <Link
               to="/h/$householdId/food/$foodId"
               params={{ householdId, foodId: food.id }}
-              className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2 text-base font-extrabold text-brand-ink no-underline"
+              className="pressable option-row text-brand-ink"
             >
               <Icon name="chevronRight" />
               <span className="min-w-0 flex-1">{t("remembers.toFood")}</span>
@@ -211,13 +212,6 @@ export function ShelfLifeSheet({
             </SheetButton>
           )}
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="-mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
       </div>
     </Sheet>
   );
@@ -257,7 +251,7 @@ export function KeepsFor({
   if (lines.length === 0) return null;
   return (
     <>
-      <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0 text-[13px] font-semibold text-ink-3">
+      <ul className="m-0 flex list-none flex-col overflow-hidden rounded-2xl bg-card p-0 text-note font-semibold text-ink-3">
         {lines.map((line) => (
           <li key={line.location.id} className="border-divider border-t first:border-t-0">
             <button

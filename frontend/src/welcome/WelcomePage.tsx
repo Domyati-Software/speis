@@ -23,14 +23,14 @@ export function Page({
   const settling = useContext(WelcomeSettlingContext);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-canvas px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] [@media(max-height:700px)]:gap-2 text-ink">
+    <main className="mx-auto flex min-h-dvh max-w-(--frame-task) flex-col gap-4 bg-canvas px-5 pt-[max(24px,env(safe-area-inset-top))] pb-[max(24px,env(safe-area-inset-bottom))] [@media(max-height:700px)]:gap-2 text-ink">
       {(onBack || headerAction) && (
         <div className="-mt-2 flex items-center justify-end gap-2">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="pressable mr-auto min-h-11 rounded-full border border-line bg-card px-4 text-sm font-extrabold text-brand-ink"
+              className="pressable action-outline action-inline mr-auto"
             >
               {t("common.back")}
             </button>
@@ -69,7 +69,7 @@ export function Heading({ title, body, icon }: { title: string; body: string; ic
     <div>
       <div className="flex items-center gap-3.5">
         {icon}
-        <h1 className="page-title flex-1 whitespace-pre-line [@media(max-height:700px)]:text-[24px] sm:text-[34px]">
+        <h1 className="page-title flex-1 whitespace-pre-line [@media(max-height:700px)]:text-2xl sm:text-display-lg">
           {title}
         </h1>
       </div>
@@ -77,7 +77,7 @@ export function Heading({ title, body, icon }: { title: string; body: string; ic
         <p
           // biome-ignore lint/suspicious/noArrayIndexKey: static translated paragraphs
           key={i}
-          className={`${i === 0 ? "mt-2.5" : "mt-2"} mb-0 text-[15px] leading-snug text-ink-2`}
+          className={`${i === 0 ? "mt-2.5" : "mt-2"} mb-0 text-control leading-snug text-ink-2`}
         >
           {line}
         </p>
@@ -88,11 +88,7 @@ export function Heading({ title, body, icon }: { title: string; body: string; ic
 
 export function Quiet({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex min-h-11 items-center self-center px-2 text-sm font-extrabold text-brand-ink"
-    >
+    <button type="button" onClick={onClick} className="pressable action-text self-center">
       {children}
     </button>
   );

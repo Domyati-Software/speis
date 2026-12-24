@@ -136,9 +136,7 @@ export function Spending({
               </ul>
             )}
           </div>
-          <p className="m-0 text-[13px] font-semibold text-ink-2">
-            {t("flows.impact.spendingNote")}
-          </p>
+          <p className="m-0 text-note font-semibold text-ink-2">{t("flows.impact.spendingNote")}</p>
         </>
       )}
     </section>

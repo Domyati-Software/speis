@@ -1,14 +1,13 @@
-import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../../../../add/FoodSearch";
 import { setShelfLifeCommand } from "../../../../data/commands";
 import { localDate } from "../../../../data/map";
 import { useFoodMap, useHousehold, useImpact } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney, formatMonthName, formatWastedMoney } from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
-import { listMotion } from "../../../../ui/motion";
+import { Back, TabPage } from "../../../../ui/Page";
 import {
   Avatar,
   SectionTitle,
@@ -19,6 +18,7 @@ import {
   useLotName,
   useName,
 } from "../../../../ui/parts";
+import { Sheet } from "../../../../ui/Sheet";
 import { Spending } from "../../../../ui/Spending";
 import { useUndoable } from "../../../../ui/toast";
 import { type ShelfLifeFix, shorterShelfLife } from "../../../../ui/wasteFix";
@@ -54,8 +54,6 @@ function streakDown(counts: readonly number[]): number {
 function ImpactPage() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
   const language = useLanguage();
 
   const [range, setRange] = useState<ImpactRange>("month");
@@ -94,33 +92,26 @@ function ImpactPage() {
     : 100;
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
-    <div ref={listMotion} className="tab-page tab-page-narrow">
+    <TabPage width="narrow">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            aria-label={t("flows.waste.back")}
-            onClick={() =>
-              canGoBack
-                ? router.history.back()
-                : void router.navigate({ to: "/h/$householdId/settings", params: { householdId } })
-            }
-            className="pressable nav-button"
-          >
-            <Icon name="back" size={20} />
-          </button>
+          <Back
+            householdId={householdId}
+            to="/h/$householdId/settings"
+            label={t("flows.waste.back")}
+          />
           <h1 className="detail-title">{t("flows.impact.title")}</h1>
         </div>
-        <div className="w-full sm:w-auto sm:min-w-[200px]">
+        <div className="w-full sm:w-auto sm:min-w-72">
           <Segmented
             label={t("flows.impact.rangeLabel")}
             value={range}
-            onChange={setRange}
             options={[
               { value: "month", label: t("flows.impact.rangeMonth") },
               { value: "3m", label: t("flows.impact.range3m") },
               { value: "year", label: t("flows.impact.rangeYear") },
             ]}
+            onChange={setRange}
           />
         </div>
       </div>
@@ -131,7 +122,7 @@ function ImpactPage() {
         <>
           <section className="flex flex-col gap-3 surface-report p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[12px] font-extrabold uppercase tracking-[0.04em] text-on-forest">
+              <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-on-forest">
                 {t("flows.impact.rescuedKicker")}
               </span>
               <button
@@ -146,7 +137,7 @@ function ImpactPage() {
             {impact.rescued_items > 0 ? (
               <>
                 <div>
-                  <div className="app-display text-[36px] tabular-nums sm:text-[42px]">
+                  <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
                     {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
                   </div>
                   <div className="mt-1 text-xs font-bold text-on-forest">
@@ -176,7 +167,7 @@ function ImpactPage() {
 
           <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-card p-4">
             <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
-            <span className="text-[20px] font-extrabold leading-tight">
+            <span className="text-xl font-extrabold leading-tight">
               {totalOutcomes > 0
                 ? t("flows.impact.usageHeadline", { pct: usagePct })
                 : t("flows.waste.headline", {
@@ -316,7 +307,7 @@ function ImpactPage() {
                         <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-brand-ink">
                           {formatMoney(save.value_cents, impact.currency, language, !save.exact)}
                         </span>
-                        <span className="block whitespace-nowrap text-[11px] font-bold text-ink-2">
+                        <span className="block whitespace-nowrap text-micro font-bold text-ink-2">
                           {save.exact ? t("flows.impact.exactTag") : t("flows.impact.estTag")}
                         </span>
                       </span>
@@ -415,49 +406,39 @@ function ImpactPage() {
 
       {showMethod && (
         <Sheet
+          title={t("flows.impact.sheetTitle")}
+          subtitle={t("flows.impact.sheetIntro")}
           surface="card"
-          label={t("flows.impact.sheetTitle")}
           onClose={() => setShowMethod(false)}
         >
-          <div className="flex flex-col gap-3.5 overflow-y-auto">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="sheet-title">{t("flows.impact.sheetTitle")}</h2>
-                <p className="mt-1 mb-0 text-[13px] font-semibold text-ink-2">
-                  {t("flows.impact.sheetIntro")}
+          <div className="flex flex-col gap-2.5 overflow-y-auto">
+            {(
+              [
+                ["rule1Title", "rule1Body"],
+                ["duplicateTitle", "duplicateBody"],
+                ["rule2Title", "rule2Body"],
+              ] as const
+            ).map(([titleKey, bodyKey]) => (
+              <div key={titleKey} className="rounded-2xl bg-canvas p-3">
+                <div className="text-note font-extrabold text-brand-ink">
+                  {t(`flows.impact.${titleKey}`)}
+                </div>
+                <p className="mt-1 mb-0 text-note font-semibold text-ink-2">
+                  {t(`flows.impact.${bodyKey}`)}
                 </p>
               </div>
-              <button
-                type="button"
-                aria-label={t("flows.impact.sheetClose")}
-                onClick={() => setShowMethod(false)}
-                className="pressable nav-button"
-              >
-                <Icon name="close" size={20} />
-              </button>
-            </div>
-            <div className="flex flex-col gap-2.5">
-              {(
-                [
-                  ["rule1Title", "rule1Body"],
-                  ["duplicateTitle", "duplicateBody"],
-                  ["rule2Title", "rule2Body"],
-                ] as const
-              ).map(([titleKey, bodyKey]) => (
-                <div key={titleKey} className="rounded-2xl bg-canvas p-3">
-                  <div className="text-[13px] font-extrabold text-brand-ink">
-                    {t(`flows.impact.${titleKey}`)}
-                  </div>
-                  <p className="mt-1 mb-0 text-[13px] font-semibold text-ink-2">
-                    {t(`flows.impact.${bodyKey}`)}
-                  </p>
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setShowMethod(false)}
+            className="pressable action-primary action-compact w-full"
+          >
+            {t("flows.impact.sheetClose")}
+          </button>
         </Sheet>
       )}
-    </div>
+    </TabPage>
   );
 }
 

@@ -39,7 +39,7 @@ export function FailedReceiptMail({
       <input hidden ref={input} disabled={busy} {...receiptFileProps(recover)} />
       {failures.map((failure, index) => (
         <article key={failure.id} className="rounded-2xl bg-card px-3.5 pt-3 pb-1">
-          <p className="m-0 text-[13px] font-semibold text-amber-ink">
+          <p className="m-0 text-note font-semibold text-amber-ink">
             {t(failure.reason === "no_pdf" ? "add.waiting.noPdf" : "add.waiting.unreadable")} ·{" "}
             <time dateTime={failure.received_at}>
               {new Date(failure.received_at).toLocaleString(language, {
@@ -53,7 +53,7 @@ export function FailedReceiptMail({
               type="button"
               data-recover=""
               disabled={busy}
-              className="pressable min-h-11 text-sm font-extrabold text-brand-ink"
+              className="pressable action-text -mx-2"
               onClick={(event) => choose(failure.id, event.currentTarget)}
             >
               {t("add.waiting.choose")}
@@ -61,7 +61,8 @@ export function FailedReceiptMail({
             <button
               type="button"
               disabled={busy}
-              className="pressable ml-auto min-h-11 text-sm font-extrabold text-ink-2"
+              data-tone="quiet"
+              className="pressable action-text ml-auto -mx-2"
               onClick={async () => {
                 if (!(await change(() => mail.dismiss(failure.id)))) return;
                 requestAnimationFrame(() => {

@@ -4,9 +4,9 @@ import { useFoods, useRemembered } from "../../../../data/queries";
 import { ShortcutPreview } from "../../../../household/ShortcutPreview";
 import { isAppleDevice } from "../../../../pwa/install";
 import { AssistantProviders } from "../../../../ui/AssistantProviders";
-import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { learnedCounts } from "../../../../ui/model";
+import { Back, TabPage } from "../../../../ui/Page";
 import { CountChip } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/intelligence")({
@@ -21,7 +21,7 @@ const MEMORIES = [
 ] as const;
 
 const EYEBROW =
-  "mb-3.5 mt-0 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.1em] text-brand-ink";
+  "mb-3.5 mt-0 flex items-center gap-2 text-micro font-extrabold uppercase tracking-[0.1em] text-brand-ink";
 
 function IntelligencePage() {
   const { householdId } = Route.useParams();
@@ -32,12 +32,12 @@ function IntelligencePage() {
   // What this household has taught Speis so far. Until it is loaded the cards stay as they are.
   const learned = remembered && foods ? learnedCounts(remembered, foods) : null;
   return (
-    <div className="tab-page pb-8">
+    <TabPage width="wide" className="pb-8">
       <header className="flex items-start gap-2.5 sm:gap-3.5">
-        <BackHome householdId={householdId} />
+        <Back householdId={householdId} to="/h/$householdId" label={t("recipes.backHome")} />
         <div>
           <h1 className="page-title mt-0.5 mb-2.5">{t("intelligence.title")}</h1>
-          <p className="m-0 max-w-[600px] text-[13px] leading-relaxed text-ink-2 sm:text-[15px]">
+          <p className="m-0 max-w-[600px] text-note leading-relaxed text-ink-2 sm:text-control">
             {t("intelligence.intro")}
           </p>
         </div>
@@ -45,7 +45,7 @@ function IntelligencePage() {
       <Link
         to="/h/$householdId/remembers"
         params={{ householdId }}
-        className="pressable inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-green-line/30 bg-card px-4 text-sm font-extrabold text-brand-ink no-underline"
+        className="pressable action-outline action-compact"
       >
         <Icon name="book" size={18} />
         {t("intelligence.remembersCta")}
@@ -63,7 +63,7 @@ function IntelligencePage() {
             </p>
             <h2
               id="connect-title"
-              className="app-display mt-0 mb-3.5 max-w-[340px] text-[27px] text-brand-ink sm:text-[clamp(2rem,3.5vw,2.7rem)]"
+              className="app-display mt-0 mb-3.5 max-w-[340px] text-display text-brand-ink sm:text-[clamp(2rem,3.5vw,2.7rem)]"
             >
               {t("assistantPromo.cta")}
             </h2>
@@ -94,13 +94,13 @@ function IntelligencePage() {
               <span>{t("intelligence.kitchenNote")}</span>
               <Icon name="leaf" size={24} className="ml-auto" />
             </div>
-            <p className="mt-3.5 mb-2.5 text-[11px] font-bold text-ink-2 sm:mt-5">
+            <p className="mt-3.5 mb-2.5 text-micro font-bold text-ink-2 sm:mt-5">
               {t("assistantPromo.exampleLabel")}
             </p>
             <blockquote className="app-display mt-0 mb-4 text-[clamp(1.5rem,2.5vw,1.9rem)] text-brand-ink sm:mb-6">
               {t("intelligence.examplePrompt")}
             </blockquote>
-            <div className="border-line border-t border-dashed pt-3.5 text-[11px] text-ink-2">
+            <div className="border-line border-t border-dashed pt-3.5 text-micro text-ink-2">
               <span>{t("intelligence.sharedContext")}</span>
               <ul className="mt-2 mb-0 flex list-none flex-wrap gap-x-3.5 gap-y-2 p-0 font-extrabold text-ink">
                 <li className="flex items-center gap-1.5">
@@ -131,7 +131,7 @@ function IntelligencePage() {
               </p>
               <h2
                 id="apple-shortcut-title"
-                className="app-display mt-0 mb-3 max-w-sm text-[27px] sm:text-[32px]"
+                className="app-display mt-0 mb-3 max-w-sm text-display sm:text-display-lg"
               >
                 {t("intelligence.appleShortcut.title")}
               </h2>
@@ -158,7 +158,7 @@ function IntelligencePage() {
               <Icon name="book" size={17} />
               {t("intelligence.rememberLabel")}
             </p>
-            <h2 id="memory-title" className="app-display mt-0 mb-3 text-[27px]">
+            <h2 id="memory-title" className="app-display mt-0 mb-3 text-display">
               {t("remembers.title")}
             </h2>
           </div>
@@ -178,7 +178,7 @@ function IntelligencePage() {
                   <Icon name={icon} size={25} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="mt-0 mb-1 flex items-center justify-between gap-2 text-[15px] font-extrabold">
+                  <h3 className="mt-0 mb-1 flex items-center justify-between gap-2 text-control font-extrabold">
                     {t(`intelligence.memories.${key}.title`)}
                     {learned && learned[key] > 0 && (
                       <CountChip count={learned[key]} label={t("intelligence.memories.known")} />
@@ -197,6 +197,6 @@ function IntelligencePage() {
           </p>
         </section>
       </div>
-    </div>
+    </TabPage>
   );
 }

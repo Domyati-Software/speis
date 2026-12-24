@@ -52,7 +52,7 @@ export function NewProductEstimate({
       <div className="flex items-start gap-3 px-3.5 py-3">
         <span className="min-w-0 flex-1">
           <span className="block text-xl font-extrabold leading-tight">{title}</span>
-          <span className="mt-0.5 block text-[13px] font-semibold leading-snug text-ink-2">
+          <span className="mt-0.5 block text-note font-semibold leading-snug text-ink-2">
             {body}
           </span>
         </span>

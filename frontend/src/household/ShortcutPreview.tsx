@@ -33,14 +33,14 @@ export function ShortcutPreview() {
         <div
           key={icon}
           data-tile={tile}
-          className="flex items-center gap-2 rounded-[14px] border border-line bg-card py-2 px-[10px] text-[13px] font-extrabold leading-tight text-ink shadow-[0_2px_4px_rgb(30_50_35/0.06)]"
+          className="flex items-center gap-2 rounded-[14px] border border-line bg-card py-2 px-[10px] text-note font-extrabold leading-tight text-ink shadow-[0_2px_4px_rgb(30_50_35/0.06)]"
         >
           <span className="grid size-[28px] shrink-0 place-items-center rounded-lg bg-[var(--tb)] text-[var(--tf)]">
             <Icon name={icon} size={18} />
           </span>
           <span className="[overflow-wrap:anywhere]">{label}</span>
           {value ? (
-            <span className="ml-auto shrink-0 whitespace-nowrap rounded-md bg-[var(--tb)] px-[7px] py-1 text-[11px] text-[var(--tf)]">
+            <span className="ml-auto shrink-0 whitespace-nowrap rounded-md bg-[var(--tb)] px-[7px] py-1 text-micro text-[var(--tf)]">
               {value}
             </span>
           ) : (
