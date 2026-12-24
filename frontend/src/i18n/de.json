@@ -134,6 +134,8 @@
     "rescued_one": "Diese Woche {{count}} Sache gerettet.",
     "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
     "more": "+ {{count}} mehr",
+    "basket_one": "{{count}} Sache wartet im Korb",
+    "basket_other": "{{count}} Sachen warten im Korb",
     "groups": {
       "today": "Heute & überfällig",
       "next3": "Nächste 3 Tage",
@@ -974,7 +976,15 @@
     },
     "scanBarcode": "Barcode",
     "showCamera": "Kamera zeigen",
-    "hideCamera": "Kamera ausblenden"
+    "hideCamera": "Kamera ausblenden",
+    "replaced": {
+      "ask": "Noch {{name}} vom {{date}} da?",
+      "askOpen": "Noch {{name}} vom {{date}} da? War schon offen.",
+      "still": "Noch da",
+      "usedUp": "Aufgebraucht",
+      "thrown": "Weggeworfen",
+      "kept": "{{name}} ist noch da"
+    }
   },
   "login": {
     "tagline": "Speis liest selbst unscharfe Bons und lernt aus deinen Korrekturen.",
@@ -1216,11 +1226,9 @@
       "useByEstimatedExplain": "Steht auf der Packung ein abgelaufenes „zu verbrauchen bis“, bitte wegwerfen — gefährliche Keime sieht und riecht man nicht.",
       "stillFine": "Noch gut",
       "stillFineHint": "in 2 Tagen nochmal prüfen",
-      "stillFineShortHint": "in 2 Tagen prüfen",
       "setBestBefore": "MHD eintragen",
-      "realDateHint": "von der Packung",
-      "realDateLongHint": "Datum von der Packung übernehmen",
       "changeDate": "Datum ändern",
+      "fix": "Steht auf der Packung etwas anderes?",
       "position": "{{position}} von {{count}} zu klären",
       "later": "Später fragen",
       "checkAgain": "{{name}}: wir fragen in 2 Tagen nochmal"

@@ -5,12 +5,17 @@ const LEAVE_MS = 180;
  * glides then. Dozens of rows in motion at once say nothing and cost a slow phone its frames. */
 const MOST_AT_ONCE = 4;
 
+/** True where the person asked their device for less motion. */
+export function prefersReducedMotion() {
+  return Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
 /** True where the person asked for less motion, and where the browser cannot animate at all. */
 export function stillMotion() {
   return (
     typeof matchMedia !== "function" ||
     typeof Element.prototype.animate !== "function" ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
+    prefersReducedMotion()
   );
 }
 

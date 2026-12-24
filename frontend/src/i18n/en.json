@@ -134,6 +134,8 @@
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",
     "more": "+ {{count}} more",
+    "basket_one": "{{count}} item is waiting in your basket",
+    "basket_other": "{{count}} items are waiting in your basket",
     "groups": {
       "today": "Today & overdue",
       "next3": "Next 3 days",
@@ -974,7 +976,15 @@
     },
     "scanBarcode": "Barcode",
     "showCamera": "Show the camera",
-    "hideCamera": "Hide the camera"
+    "hideCamera": "Hide the camera",
+    "replaced": {
+      "ask": "Still have the {{name}} from {{date}}?",
+      "askOpen": "Still have the open {{name}} from {{date}}?",
+      "still": "Still here",
+      "usedUp": "Used up",
+      "thrown": "Threw it out",
+      "kept": "{{name}} is still here"
+    }
   },
   "login": {
     "tagline": "Speis reads even blurry receipts and learns from your corrections.",
@@ -1216,11 +1226,9 @@
       "useByEstimatedExplain": "If the package shows a “use by” date that has passed, throw it out — harmful bacteria cannot be seen or smelled.",
       "stillFine": "Still fine",
       "stillFineHint": "check again in 2 days",
-      "stillFineShortHint": "check in 2 days",
       "setBestBefore": "Set best-before",
-      "realDateHint": "from the package",
-      "realDateLongHint": "use the date on the package",
       "changeDate": "Change date",
+      "fix": "Does the package say something else?",
       "position": "{{position}} of {{count}} to sort out",
       "later": "Ask me later",
       "checkAgain": "{{name}}: we ask again in 2 days"

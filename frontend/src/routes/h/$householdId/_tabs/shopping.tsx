@@ -27,6 +27,7 @@ import { AisleOrder } from "../../../../ui/AisleOrder";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { aisles, orderedKeys, readOrder, saveOrder } from "../../../../ui/aisles";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
+import { haptic } from "../../../../ui/haptics";
 import { Icon } from "../../../../ui/Icon";
 import { AnchoredShopping, useLiveChanges, useStableList } from "../../../../ui/LiveShopping";
 import type { FoodChoice, ShoppingItem } from "../../../../ui/model";
@@ -406,7 +407,9 @@ function Row({
   const setUnits = (units: number) => send(shoppingQuantityCommand(item, units));
   const toggleChecked = () => {
     send(shoppingCheckCommand(item, !item.checked));
-    if (!item.checked) onBasket();
+    if (item.checked) return;
+    haptic();
+    onBasket();
   };
   return (
     <div

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setLevelCommand, takeOutBottleCommands } from "../data/commands";
 import { useCommands } from "../data/queries";
+import { haptic } from "../ui/haptics";
 import { Icon } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
 import {
@@ -85,6 +86,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
     setInlineAction(null);
     if (wholePack) {
       const commands = takeOutBottleCommands(lot, action, count);
+      if (commands.length === 0) return;
+      haptic("confirm");
       if (commands.length === 1 && commands[0]) {
         undoable(
           commands[0],
@@ -190,7 +193,10 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
                   </>
                 ),
               }))}
-              onChange={(level) => send(setLevelCommand(lot, level))}
+              onChange={(level) => {
+                haptic();
+                send(setLevelCommand(lot, level));
+              }}
             />
           </div>
         </div>

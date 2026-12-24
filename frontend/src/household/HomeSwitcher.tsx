@@ -3,6 +3,7 @@ import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useMe } from "../data/queries";
 import { HomeIconBadge } from "../ui/HomeIcon";
+import { haptic } from "../ui/haptics";
 import { Icon } from "../ui/Icon";
 import { DEFAULT_HOME_ICON, type HomeIcon } from "../ui/model";
 import { AvatarStack } from "../ui/parts";
@@ -95,7 +96,7 @@ export function HomeBubble({ householdId }: { householdId: string }) {
       const nextId = nextHouseholdId(households, householdId, dy > 0 ? "next" : "prev");
       if (nextId) {
         suppressClickRef.current = true;
-        navigator.vibrate?.(10);
+        haptic();
         void router.navigate({ to: targetTabPath(location.pathname, nextId) });
         return;
       }

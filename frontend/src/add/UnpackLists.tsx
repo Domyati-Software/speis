@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next";
 import { useFoodMap } from "../data/queries";
 import { Icon } from "../ui/Icon";
-import type { ShoppingItem } from "../ui/model";
+import type { ShoppingItem, StockItem } from "../ui/model";
+import { listMotion } from "../ui/motion";
 import { CountChip, SectionTitle, Tile, useLotKind, useLotName } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { useExpiryLine, VariantMissing } from "./DraftForm";
+import { ReplacementPrompt } from "./ReplacementPrompt";
 import { type SessionEntry, variantMissing } from "./unpack";
 
 export function ShoppingChoices({
@@ -64,12 +66,17 @@ export function ShoppingChoices({
 }
 
 export function UnpackList({
+  householdId,
   entries,
+  replaced,
   onEdit,
   onNotThis,
   onRemove,
 }: {
+  householdId: string;
   entries: readonly SessionEntry[];
+  /** The older lot a row's purchase probably replaced, by the row's id. */
+  replaced: ReadonlyMap<string, StockItem>;
   onEdit: (entry: SessionEntry) => void;
   /** The newest row, when a remembered code added it unseen, offers "Nicht das?". */
   onNotThis: (entry: SessionEntry) => void;
@@ -88,7 +95,7 @@ export function UnpackList({
       <SectionTitle count={live.length}>
         {t(allStaged ? "flows.add.fromBasket" : "flows.add.scanned")}
       </SectionTitle>
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+      <ul ref={listMotion} className="m-0 flex list-none flex-col gap-1.5 p-0">
         {live.map((entry) => {
           const foodName = lotName(entry.food, entry.variant);
           const meta = [lotKind(entry.food, entry.variant), ...line(entry), entry.location.name]
@@ -97,68 +104,79 @@ export function UnpackList({
           const isLatest = entry.id === latest;
           const unnamed = variantMissing(entry.food, entry.variant);
           const fixable = isLatest && entry.remembered && !unnamed;
+          const older = replaced.get(entry.id);
           return (
             <li
               key={entry.id}
-              className={`flex min-h-14 items-center gap-1 rounded-[14px] border-[1.5px] bg-card pr-1.5 ${isLatest ? "border-brand" : "border-transparent"}`}
+              data-motion
+              className={`rounded-[14px] border-[1.5px] bg-card ${isLatest ? "border-brand" : "border-transparent"}`}
             >
-              <button
-                type="button"
-                onClick={() => onEdit(entry)}
-                className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 pr-1 pl-3 text-left"
-              >
-                <Tile
-                  short={entry.food.short}
-                  icon={entry.food.icon}
-                  variant={entry.variant}
-                  tile={entry.food.tile}
-                  size="md"
-                  homemade={entry.food.homemade}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 font-extrabold">
-                    <span className="truncate">{foodName}</span>
-                    {entry.units > 1 && (
-                      <span className="text-sm text-brand-ink">×{entry.units}</span>
-                    )}
-                  </span>
-                  <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
-                    <span className="min-w-0 truncate">{meta}</span>
-                    {/* Read after the details, as on the other rows; shown first, so it fits. */}
-                    {isLatest && !unnamed && (
-                      <span className="order-first inline-flex shrink-0 items-center gap-0.5 font-extrabold text-brand-ink">
-                        <Icon name="check" size={12} />
-                        {t("flows.add.justNow")} ·
-                      </span>
-                    )}
-                  </span>
-                </span>
-                {unnamed ? (
-                  <VariantMissing />
-                ) : !isLatest && entry.estimated ? (
-                  <span className="pressable action-text shrink-0 text-note -mx-2">
-                    {t("flows.setDate.setDate")}
-                  </span>
-                ) : null}
-              </button>
-              {fixable && (
+              <div className="flex min-h-14 items-center gap-1 pr-1.5">
                 <button
                   type="button"
-                  onClick={() => onNotThis(entry)}
-                  aria-label={t("fix.notThis", { food: lotName(entry.food, null) })}
-                  className="pressable action-secondary action-inline shrink-0"
+                  onClick={() => onEdit(entry)}
+                  className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 pr-1 pl-3 text-left"
                 >
-                  {t("add.notThis")}
+                  <Tile
+                    short={entry.food.short}
+                    icon={entry.food.icon}
+                    variant={entry.variant}
+                    tile={entry.food.tile}
+                    size="md"
+                    homemade={entry.food.homemade}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1 font-extrabold">
+                      <span className="truncate">{foodName}</span>
+                      {entry.units > 1 && (
+                        <span className="text-sm text-brand-ink">×{entry.units}</span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 flex min-w-0 gap-1 text-xs font-semibold text-ink-2">
+                      <span className="min-w-0 truncate">{meta}</span>
+                      {/* Read after the details, as on the other rows; shown first, so it fits. */}
+                      {isLatest && !unnamed && (
+                        <span className="order-first inline-flex shrink-0 items-center gap-0.5 font-extrabold text-brand-ink">
+                          <Icon name="check" size={12} />
+                          {t("flows.add.justNow")} ·
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  {unnamed ? (
+                    <VariantMissing />
+                  ) : !isLatest && entry.estimated ? (
+                    <span className="pressable action-text shrink-0 text-note -mx-2">
+                      {t("flows.setDate.setDate")}
+                    </span>
+                  ) : null}
                 </button>
+                {fixable && (
+                  <button
+                    type="button"
+                    onClick={() => onNotThis(entry)}
+                    aria-label={t("fix.notThis", { food: lotName(entry.food, null) })}
+                    className="pressable action-secondary action-inline shrink-0"
+                  >
+                    {t("add.notThis")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onRemove(entry)}
+                  aria-label={t("flows.add.removeEntry", { name: foodName })}
+                  className="pressable flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-3 hover:text-danger-ink"
+                >
+                  <Icon name="bin" size={18} />
+                </button>
+              </div>
+              {older && (
+                <ReplacementPrompt
+                  householdId={householdId}
+                  item={older}
+                  className="border-divider border-t px-3 pt-2.5 pb-3"
+                />
               )}
-              <button
-                type="button"
-                onClick={() => onRemove(entry)}
-                aria-label={t("flows.add.removeEntry", { name: foodName })}
-                className="pressable flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-3 hover:text-danger-ink"
-              >
-                <Icon name="bin" size={18} />
-              </button>
             </li>
           );
         })}

@@ -1,4 +1,5 @@
 import { type MouseEvent, type PointerEvent, useEffect, useRef } from "react";
+import { haptic } from "./haptics";
 
 const HOLD_MS = 500;
 /** How far a pointer may travel and still count as held. A swipe starts at the same distance. */
@@ -31,7 +32,7 @@ export function useLongPress(onLongPress: (() => void) | null) {
     cancel();
     fired.current = true;
     firedAt.current = Date.now();
-    navigator.vibrate?.(15);
+    haptic("confirm");
     onLongPress();
   };
 
