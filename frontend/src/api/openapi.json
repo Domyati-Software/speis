@@ -7614,6 +7614,17 @@
                     "exact": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "early_location_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",

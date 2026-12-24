@@ -2,7 +2,9 @@ import asyncio
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.config import Settings
@@ -340,3 +342,40 @@ async def test_concurrent_skips_only_save_once(anna: Home) -> None:
     report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
     assert report["rescued_items"] == 1
     assert report["rescued_cents"] == 115
+
+
+@pytest.mark.parametrize(
+    ("throws", "expected"),
+    [
+        pytest.param([("fridge", 3)], "fridge", id="before-its-date"),
+        pytest.param([("fridge", 0)], None, id="on-its-date"),
+        pytest.param([("fridge", -2)], None, id="after-its-date"),
+        pytest.param([("fridge", None)], "fridge", id="without-a-date"),
+        pytest.param([("fridge", 3), ("fridge", -1)], "fridge", id="half-of-them-early"),
+        pytest.param([("fridge", 3), ("fridge", -1), ("fridge", -2)], None, id="most-of-them-late"),
+        pytest.param(
+            [("pantry", 3), ("pantry", 4), ("fridge", 5)], "pantry", id="where-most-were-kept"
+        ),
+    ],
+)
+async def test_impact_says_where_a_food_was_thrown_away_before_its_date(
+    anna: Home, throws: list[tuple[str, int | None]], expected: str | None
+) -> None:
+    """Each throw is the place a pack was kept and the days it still had when thrown away."""
+    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    for place, days_left in throws:
+        lot = {
+            "location_id": getattr(anna, place),
+            "expires_on": days_left
+            if days_left is None
+            else (now + timedelta(days=days_left)).date().isoformat(),
+        }
+        await anna.send(
+            at(now - timedelta(days=4), anna.add(**lot)),
+            at(now, command("discard", lot=anna.key(**lot))),
+        )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+
+    [milk] = report["top_wasted"]
+    assert milk["early_location_id"] == (expected and getattr(anna, expected))
