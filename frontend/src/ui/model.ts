@@ -63,6 +63,9 @@ export type HouseholdRef = {
   notifyCheck: boolean;
   checkEveryDays: number;
   combineCheckWithExpiry: boolean;
+  notifyFreezer: boolean;
+  freezerAfterMonths: number;
+  freezerEveryDays: number;
   notifyReceipts: boolean;
   receiptPushSilent: boolean;
   /** When the fridge check reminder they asked for goes out, null when none is set. */

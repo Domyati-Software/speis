@@ -240,7 +240,9 @@ function ReminderRow({ household }: Props) {
       ? t(`household.hub.reminder${suffix}`, { time: me.digestTimes.join(", ") })
       : member.notifyCheck
         ? t(`household.hub.check${suffix}`, { time: me.digestTimes.join(", ") })
-        : t("household.hub.remindersOff"));
+        : member.notifyFreezer
+          ? t(`household.hub.freezer${suffix}`, { time: me.digestTimes.join(", ") })
+          : t("household.hub.remindersOff"));
   return <HubLink section="reminder" householdId={household.id} summary={summary} />;
 }
 

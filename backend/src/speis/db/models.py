@@ -202,6 +202,8 @@ class Membership(Base):
             "check_reminder_delay_minutes between 15 and 1440",
             name="check_reminder_delay_minutes",
         ),
+        CheckConstraint("freezer_after_months between 1 and 24", name="freezer_after_months"),
+        CheckConstraint("freezer_every_days between 1 and 365", name="freezer_every_days"),
     )
 
     user_id: Mapped[UUID] = mapped_column(
@@ -221,12 +223,16 @@ class Membership(Base):
     notify_check: Mapped[bool] = mapped_column(server_default="true")
     check_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="7")
     combine_check_with_expiry: Mapped[bool] = mapped_column(server_default="true")
+    notify_freezer: Mapped[bool] = mapped_column(server_default="true")
+    freezer_after_months: Mapped[int] = mapped_column(SmallInteger(), server_default="3")
+    freezer_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="30")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     notify_receipts: Mapped[bool] = mapped_column(server_default="true")
     receipt_push_silent: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+    frozen_nudged_on: Mapped[date | None]
     # When to send the fridge check reminder this member asked for. Cleared when it is claimed or
     # cancelled.
     check_remind_at: Mapped[datetime | None]
@@ -259,7 +265,7 @@ class Membership(Base):
 
     @classmethod
     def reminders_enabled(cls) -> ColumnElement[bool]:
-        return or_(cls.expiry_reminders_enabled(), cls.notify_check)
+        return or_(cls.expiry_reminders_enabled(), cls.notify_check, cls.notify_freezer)
 
 
 class ShoppingTrip(Base):

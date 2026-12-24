@@ -270,9 +270,13 @@ memberships (
   role text not null check (role in ('owner', 'member')),
   notify_expiry boolean,                -- null follows the main household
   notify_check boolean not null default true,   -- fridge check reminders for unsure items
+  notify_freezer boolean not null default true, -- freezer age reminders
+  freezer_after_months smallint not null default 3, -- months frozen before reminding (1..24)
+  freezer_every_days smallint not null default 30,  -- days between freezer reminders (1..365)
   notify_trips boolean not null default true,   -- hears when another member goes shopping
   last_digest_slot timestamp,             -- latest scheduled reminder claimed in household time
   unsure_nudged_on date,                -- last fridge check reminder in household time
+  frozen_nudged_on date,                -- last reminder of what has been frozen for long
   check_remind_at timestamptz,          -- the fridge check reminder the member asked for, until it is claimed
   joined_at timestamptz not null default now(),
   primary key (user_id, household_id)
@@ -1307,6 +1311,7 @@ A member’s iPhone shortcut posts structured receipt JSON to `POST /api/inbound
 - These rules are cases in `shared/stock-cases.json`, whose `freezers` lists the freezers, so `apply.py` and `apply.ts` change together.
 - The migration sets `frozen_on` to the local day of `added_at` for lots that are already in a freezer.
 - An undo restores the lot as its event stored it. An event from before this column has no day, so the lot comes back without one and shows its date alone.
+- The reminder names food that has been frozen for over `freezer_after_months * 30` days (`FrozenLong` in `notifications/digest.py`, default 3 months). It has its own switch (`memberships.notify_freezer`, default true) and repeat cadence (`memberships.freezer_every_days`, 1..365, default 30, tracked via `memberships.frozen_nudged_on`). It waits for a scheduled slot with nothing expiring, leaves a 7-day buffer after a fridge check, and never fires within two days of a check anyone did. It names the longest frozen food, counts each food once, and links to `…/inventory?place=<the freezer of that food>`.
 - `shelfOrder` in `ui/model.ts` sorts a shelf whose lots are all in a freezer by the oldest `frozen_on`, lots without a day last, and every other shelf by name.
 
 ### Shopping trips

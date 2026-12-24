@@ -376,6 +376,15 @@ export function createMembershipSaver(
                       ...(changes.combine_check_with_expiry !== undefined
                         ? { combineCheckWithExpiry: saved.combineCheckWithExpiry }
                         : {}),
+                      ...(changes.notify_freezer !== undefined
+                        ? { notifyFreezer: saved.notifyFreezer }
+                        : {}),
+                      ...(changes.freezer_after_months !== undefined
+                        ? { freezerAfterMonths: saved.freezerAfterMonths }
+                        : {}),
+                      ...(changes.freezer_every_days !== undefined
+                        ? { freezerEveryDays: saved.freezerEveryDays }
+                        : {}),
                       ...(changes.notify_receipts !== undefined
                         ? { notifyReceipts: saved.notifyReceipts }
                         : {}),

@@ -520,6 +520,7 @@ A date in the freezer is a rough guess, and frozen food rarely goes bad overnigh
 - Moving a lot out of the freezer forgets the day. Thawed food follows its normal date.
 - Moving between two freezers keeps the day.
 - `…/inventory?place=<place id>` opens Inventory on one place, so a reminder can point at the freezer.
+- **A reminder on your own schedule.** By default, when something has been frozen for over three months, the reminder says so at most once a month on a day with nothing more urgent: "Brot ist seit 4 Monaten eingefroren. Diese Woche essen?", and with more food "Dazu noch 2 Sachen." A tap opens that freezer, the longest frozen on top. It has its own switch under Settings › Reminders, along with how many months it waits (1–24, default 3) and how often it repeats in days (1–365, default 30), while still leaving a week's buffer after a fridge check.
 
 Food that was in a freezer before Speis remembered the day counts from the day it was added.
 

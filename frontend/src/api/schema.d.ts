@@ -1413,6 +1413,9 @@ export interface components {
             notify_check: boolean;
             check_every_days: number;
             combine_check_with_expiry: boolean;
+            notify_freezer: boolean;
+            freezer_after_months: number;
+            freezer_every_days: number;
             notify_trips: boolean;
             notify_receipts: boolean;
             receipt_push_silent: boolean;
@@ -1815,6 +1818,9 @@ export interface components {
             notify_check?: boolean;
             check_every_days?: number;
             combine_check_with_expiry?: boolean;
+            notify_freezer?: boolean;
+            freezer_after_months?: number;
+            freezer_every_days?: number;
             notify_receipts?: boolean;
             receipt_push_silent?: boolean;
             show_after_shop?: boolean;

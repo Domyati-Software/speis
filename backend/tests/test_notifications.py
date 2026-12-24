@@ -351,6 +351,69 @@ async def test_freezer_only_unsure_household_links_to_unsure_check(
     assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
 
 
+async def test_old_food_in_the_freezer_opens_that_freezer_at_most_monthly(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    frozen = {"location_id": anna.freezer, "occurred_at": "2026-08-01T10:00:00Z"}
+    await anna.send(anna.add(MILK, expires_on="2027-06-01", **frozen))
+    # Anna turns off fridge checks, keeping freezer reminders on.
+    await anna.client.patch(f"/api/households/{anna.id}/membership", json={"notify_check": False})
+    # Ben has the same freezer and turned freezer reminders off.
+    ben = await subscribed(await Home.of(await make_user("Ben", locale="en")), "https://x.test/b")
+    await ben.send(ben.add(MILK, expires_on="2027-06-01", **{**frozen, "location_id": ben.freezer}))
+    await ben.client.patch(f"/api/households/{ben.id}/membership", json={"notify_freezer": False})
+
+    sent = [
+        await send_due_reminders(sessions, MORNING + timedelta(days=days), pushes)
+        for days in (0, 1, 29, 30)
+    ]
+
+    assert sent == [1, 0, 0, 1]
+    assert pushes.sent[0] == (
+        ENDPOINT,
+        Push(
+            title="From the freezer",
+            body="Fresh milk has been frozen for 4 months. Eat it this week?",
+            url=f"/h/{anna.id}/inventory?place={anna.freezer}",
+            tag=f"digest:{anna.id}:2026-12-09T08:00",
+        ),
+    )
+    assert pushes.sent[1][1].body == "Fresh milk has been frozen for 5 months. Eat it this week?"
+
+
+async def test_custom_freezer_threshold_and_cadence_drive_reminders(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(
+            MILK,
+            expires_on="2027-06-01",
+            location_id=anna.freezer,
+            occurred_at="2026-11-01T10:00:00Z",
+        )
+    )
+    await anna.client.patch(
+        f"/api/households/{anna.id}/membership",
+        json={
+            "notify_expiry": False,
+            "notify_check": False,
+            "notify_freezer": True,
+            "freezer_after_months": 1,
+            "freezer_every_days": 14,
+        },
+    )
+
+    sent = [
+        await send_due_reminders(sessions, MORNING + timedelta(days=days), pushes)
+        for days in (0, 13, 14)
+    ]
+
+    assert sent == [1, 0, 1]
+    assert pushes.sent[0][1].body == "Fresh milk has been frozen for 1 month. Eat it this week?"
+
+
 async def test_ineffective_and_future_confirms_do_not_cool_down_check_digest(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush
 ) -> None:

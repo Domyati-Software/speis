@@ -7317,6 +7317,15 @@
                     "combine_check_with_expiry": {
                         "type": "boolean"
                     },
+                    "notify_freezer": {
+                        "type": "boolean"
+                    },
+                    "freezer_after_months": {
+                        "type": "integer"
+                    },
+                    "freezer_every_days": {
+                        "type": "integer"
+                    },
                     "notify_trips": {
                         "type": "boolean"
                     },
@@ -7363,12 +7372,15 @@
                     "check_reminder_delay_minutes",
                     "combine_check_with_expiry",
                     "expiry_warning_days",
+                    "freezer_after_months",
+                    "freezer_every_days",
                     "icon",
                     "id",
                     "member_count",
                     "name",
                     "notify_check",
                     "notify_expiry",
+                    "notify_freezer",
                     "notify_receipts",
                     "notify_trips",
                     "owner_count",
@@ -8952,6 +8964,31 @@
                                 "type": "boolean"
                             }
                         ]
+                    },
+                    "notify_freezer": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "freezer_after_months": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 24,
+                        "minimum": 1
+                    },
+                    "freezer_every_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 365,
+                        "minimum": 1
                     },
                     "notify_receipts": {
                         "oneOf": [

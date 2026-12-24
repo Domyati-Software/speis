@@ -11,6 +11,7 @@ import { Sheet } from "../ui/Sheet";
 import { AfterShopSetting } from "./AfterShopSetting";
 import { CheckReminderSetting } from "./CheckReminderSetting";
 import { ExpiryWarningDays } from "./ExpiryWarningDays";
+import { FreezerReminderSetting } from "./FreezerReminderSetting";
 import { useServerChange } from "./parts";
 import { ReceiptPushSetting } from "./ReceiptPushSetting";
 
@@ -185,7 +186,17 @@ export function Reminder({ householdId }: { householdId: string }) {
             }
           />
         )}
-        {(household.notifyExpiry || household.notifyCheck) && (
+        <FreezerReminderSetting
+          householdName={household.name}
+          enabled={household.notifyFreezer}
+          afterMonths={household.freezerAfterMonths}
+          everyDays={household.freezerEveryDays}
+          disabled={busy}
+          onToggle={(on) => act(() => updateMembership({ notify_freezer: on }))}
+          onChangeMonths={(months) => act(() => updateMembership({ freezer_after_months: months }))}
+          onChangeDays={(days) => act(() => updateMembership({ freezer_every_days: days }))}
+        />
+        {(household.notifyExpiry || household.notifyCheck || household.notifyFreezer) && (
           <div className="overflow-hidden rounded-3xl border border-line bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">

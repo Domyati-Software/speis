@@ -78,6 +78,9 @@ class HouseholdSummary(Struct):
     notify_check: bool
     check_every_days: int
     combine_check_with_expiry: bool
+    notify_freezer: bool
+    freezer_after_months: int
+    freezer_every_days: int
     notify_trips: bool
     notify_receipts: bool
     receipt_push_silent: bool
@@ -199,6 +202,8 @@ class LocationOrder(Struct):
     location_ids: list[UUID]
 
 
+FreezerAfterMonths = Annotated[int, Meta(ge=1, le=24)]
+FreezerEveryDays = Annotated[int, Meta(ge=1, le=365)]
 WarningDay = Annotated[int, Meta(ge=MIN_WARNING_DAY, le=MAX_WARNING_DAY)]
 ExpiryWarningDays = Annotated[
     list[WarningDay],
@@ -222,6 +227,9 @@ class MembershipUpdate(Struct):
     notify_check: bool | UnsetType = UNSET
     check_every_days: CheckEveryDays | UnsetType = UNSET
     combine_check_with_expiry: bool | UnsetType = UNSET
+    notify_freezer: bool | UnsetType = UNSET
+    freezer_after_months: FreezerAfterMonths | UnsetType = UNSET
+    freezer_every_days: FreezerEveryDays | UnsetType = UNSET
     notify_receipts: bool | UnsetType = UNSET
     receipt_push_silent: bool | UnsetType = UNSET
     show_after_shop: bool | UnsetType = UNSET
@@ -272,6 +280,9 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.notify_check,
             Membership.check_every_days,
             Membership.combine_check_with_expiry,
+            Membership.notify_freezer,
+            Membership.freezer_after_months,
+            Membership.freezer_every_days,
             Membership.notify_trips,
             Membership.notify_receipts,
             Membership.receipt_push_silent,

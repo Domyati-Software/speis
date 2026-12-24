@@ -14,6 +14,9 @@ UNSURE_AFTER = timedelta(days=21)
 MIN_UNSURE = 3
 UNSURE_EVERY = timedelta(days=7)
 HOUSEHOLD_CHECK_COOLDOWN = timedelta(days=2)
+# Frozen food keeps for months, so the reminder leaves it alone for three and then asks rarely.
+FROZEN_LONG_AFTER = timedelta(days=90)
+FROZEN_LONG_EVERY = timedelta(days=30)
 WINDOW = timedelta(hours=3)
 
 
@@ -41,6 +44,9 @@ class DigestLot(Struct, frozen=True):
     pack_size: int | None = None
     variant_pack_sizes: Mapping[str, int] = {}
     min_quantity: int = 0
+    location_id: str = ""
+    # The day the lot went into a freezer, and None anywhere else.
+    frozen_on: date | None = None
 
 
 # Default reminder days relative to a lot's date: two days before, the date itself, and the day
@@ -90,7 +96,17 @@ class Check(Struct, frozen=True, tag=True):
     first: str
 
 
-Digest = Expiring | Check
+class FrozenLong(Struct, frozen=True, tag=True):
+    """Foods that have been in a freezer for over three months. `first` is the longest frozen,
+    `months` how long, and `location_id` the freezer it is in."""
+
+    count: int
+    first: str
+    months: int
+    location_id: str
+
+
+Digest = Expiring | Check | FrozenLong
 
 
 def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
@@ -185,31 +201,49 @@ def slot_messages(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    include_freezer: bool = True,
     warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
     check_every: timedelta = UNSURE_EVERY,
     combine_check_with_expiry: bool = True,
+    freezer_after_months: int = 3,
+    freezer_every_days: int = 30,
+    frozen_nudged_on: date | None = None,
 ) -> list[Digest]:
     """What to say for one reminder slot: zero, one, or (when unbundled) two pushes. Expiring
     lots come first; a due fridge check either rides along in `Expiring.also` or follows as its
-    own `Check` push."""
+    own `Check` push. On a quiet day with neither, a freezer age reminder may fire."""
     due_today = expiring(lots, today, warning_days) if include_expiry else None
     unsure = (
         _unsure(lots, today, unsure_nudged_on, household_checked_on, check_every)
-        if include_check
+        if include_check and not _within(today, frozen_nudged_on, UNSURE_EVERY)
         else []
     )
-    if due_today is None:
-        return [Check(count=len(unsure), first=unsure[0].name)] if unsure else []
-    if not unsure:
-        return [due_today]
-    # The lots the warning names are asked about already.
-    other = next(
-        (lot.name for lot in unsure if due(lot.expires_on, today, warning_days) is None),
-        None,
+    if due_today is not None:
+        if not unsure:
+            return [due_today]
+        # The lots the warning names are asked about already.
+        other = next(
+            (lot.name for lot in unsure if due(lot.expires_on, today, warning_days) is None),
+            None,
+        )
+        if combine_check_with_expiry:
+            return [structs.replace(due_today, also=other)]
+        return [due_today, Check(count=len(unsure), first=other or unsure[0].name)]
+    if unsure:
+        return [Check(count=len(unsure), first=unsure[0].name)]
+    checked_lately = (
+        household_checked_on is not None
+        and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
     )
-    if combine_check_with_expiry:
-        return [structs.replace(due_today, also=other)]
-    return [due_today, Check(count=len(unsure), first=other or unsure[0].name)]
+    if (
+        not include_freezer
+        or checked_lately
+        or _within(today, unsure_nudged_on, UNSURE_EVERY)
+        or _within(today, frozen_nudged_on, timedelta(days=freezer_every_days))
+    ):
+        return []
+    frozen = _frozen_long(lots, today, timedelta(days=freezer_after_months * 30))
+    return [frozen] if frozen is not None else []
 
 
 def digest(
@@ -220,8 +254,12 @@ def digest(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    include_freezer: bool = True,
     warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
     check_every: timedelta = UNSURE_EVERY,
+    freezer_after_months: int = 3,
+    freezer_every_days: int = 30,
+    frozen_nudged_on: date | None = None,
 ) -> Digest | None:
     """What to say today when combined into at most one push, or None for a quiet day."""
     messages = slot_messages(
@@ -231,9 +269,13 @@ def digest(
         household_checked_on,
         include_expiry=include_expiry,
         include_check=include_check,
+        include_freezer=include_freezer,
         warning_days=warning_days,
         check_every=check_every,
         combine_check_with_expiry=True,
+        freezer_after_months=freezer_after_months,
+        freezer_every_days=freezer_every_days,
+        frozen_nudged_on=frozen_nudged_on,
     )
     return messages[0] if messages else None
 
@@ -241,7 +283,9 @@ def digest(
 def says_check(message: Digest) -> bool:
     """Whether the reminder asks for a fridge check, alone or along with expiring lots, so the
     next one waits its cadence."""
-    return isinstance(message, Check) or message.also is not None
+    return isinstance(message, Check) or (
+        isinstance(message, Expiring) and message.also is not None
+    )
 
 
 def _unsure(
@@ -267,6 +311,25 @@ def _unsure(
         return []
     unsure.sort(key=lambda pair: (-pair[1].drift, pair[0].confirmed_on, pair[0].name))
     return [lot for lot, _ in unsure]
+
+
+def _frozen_long(
+    lots: Sequence[DigestLot], today: date, after: timedelta = FROZEN_LONG_AFTER
+) -> FrozenLong | None:
+    old = [
+        (lot.frozen_on, lot)
+        for lot in lots
+        if lot.frozen_on is not None and today - lot.frozen_on > after
+    ]
+    if not old:
+        return None
+    since, first = min(old, key=lambda pair: (pair[0], pair[1].name))
+    foods = {lot.food_id or lot.name for _, lot in old}
+    return FrozenLong(len(foods), first.name, (today - since).days // 30, first.location_id)
+
+
+def _within(today: date, since: date | None, period: timedelta) -> bool:
+    return since is not None and today - since < period
 
 
 def due_slots(
