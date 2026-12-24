@@ -11085,6 +11085,14 @@
                     "rescued_cents_last_month": {
                         "type": "integer",
                         "default": 0
+                    },
+                    "week_streak": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "week_kept": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object",

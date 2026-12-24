@@ -98,6 +98,10 @@ export type Household = {
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
   rescuedThisWeek: number;
+  /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
+  weekStreak: number;
+  /** The week that is running already counts. */
+  weekKept: boolean;
   /** Lifetime items added by this household, or null when stats could not be loaded. */
   totalAdded: number | null;
   impactThisMonth?: MonthImpact;

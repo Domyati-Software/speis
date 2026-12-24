@@ -615,6 +615,7 @@ GET  /api/health
 
 - `rescued_this_week`: units used up this week from lots whose date was at most three days after the day they were used up, overdue lots included.
 - `this_month` and `last_month`: units `eaten` (`use_up`), `frozen` (`freeze`), and `thrown_away` (`discard`).
+- `week_streak`: the weeks in the household's streak, and `week_kept`: whether the running week is one of them. A week is active when it holds an event that says something about the food in the kitchen (`KITCHEN_KINDS` in `stock/streak.py`: adding, removing, moving, freezing, opening, dating and confirming; not lists, recipes or names). `week_streak()` walks back from the running week, counts active weeks and stops at two quiet weeks in a row. The running week is never a quiet one, because it can still be kept.
 
 Undone events do not count.
 

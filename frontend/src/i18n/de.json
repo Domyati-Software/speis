@@ -133,6 +133,10 @@
     "restCanWait": "Der Rest kann warten.",
     "rescued_one": "Diese Woche {{count}} Sache gerettet.",
     "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
+    "streak_one": "Serie: {{count}} Woche",
+    "streak_other": "Serie: {{count}} Wochen",
+    "streakKept": "Diese Woche zählt schon.",
+    "streakOpen": "Diese Woche zählt, sobald etwas ausgepackt, aufgebraucht oder geprüft wird.",
     "more": "+ {{count}} mehr",
     "basket_one": "{{count}} Sache wartet im Korb",
     "basket_other": "{{count}} Sachen warten im Korb",
@@ -489,6 +493,7 @@
     "stats": "{{eaten}} gegessen, {{frozen}} eingefroren, {{discarded}} weggeworfen",
     "fewerThrown_one": "{{count}} weniger weggeworfen als letzten Monat.",
     "fewerThrown_other": "{{count}} weniger weggeworfen als letzten Monat.",
+    "streakNote": "Eine ruhige Woche bricht sie nicht.",
     "members": "Mitglieder",
     "you": "du",
     "role": {
