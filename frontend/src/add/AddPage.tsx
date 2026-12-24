@@ -87,7 +87,7 @@ export function BottomSheet({
       }}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
-      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 w-full max-w-xl rounded-t-[28px] bg-canvas px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] text-ink shadow-2xl backdrop:bg-cam/60 motion-safe:animate-[toast-in_180ms_ease-out]"
+      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 w-full max-w-xl rounded-t-[28px] bg-canvas px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] text-ink shadow-2xl backdrop:bg-cam/60 sheet-panel"
     >
       <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-bar-off" />
       <h2

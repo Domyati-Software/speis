@@ -374,6 +374,15 @@ describe("toStockItems", () => {
     });
   });
 
+  it("does not say who added a lot where one person lives alone", () => {
+    const alone = toHousehold(
+      { ...detail, members: detail.members.filter((member) => member.user_id === ANNA) },
+      undefined,
+      ANNA,
+    );
+    expect(toStockItems([lot], foods, alone)[0]?.addedBy).toBeNull();
+  });
+
   it("gives two lots of one food in two places different ids", () => {
     const items = toStockItems([lot, { ...lot, location_id: FREEZER }], foods, household);
     expect(new Set(items.map((i) => i.id)).size).toBe(2);

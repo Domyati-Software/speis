@@ -1,5 +1,5 @@
 import { type LotKey, lotId } from "../data/apply";
-import { isVulnerable, lotHorizon, sameVariety } from "../ui/drift";
+import { isVulnerable, lotHorizon, REBUY_MIN_GAP_DAYS, sameVariety } from "../ui/drift";
 import {
   daysBetween,
   type FoodChoice,
@@ -7,9 +7,8 @@ import {
   type Level,
   type StockItem,
 } from "../ui/model";
+import { entryLot, type SessionEntry } from "./unpack";
 
-/** A lot added this recently is the same shop, not the one a new purchase replaces. */
-export const REPLACED_AFTER_DAYS = 2;
 /** Food that keeps longer than this is stocked up on, so buying more says nothing about it. */
 export const PERISHABLE_DAYS = 21;
 
@@ -36,7 +35,7 @@ export function replaces(
     sameVariety(lot, bought.variant ?? null) &&
     isVulnerable(lot) &&
     lot.confirmedOn < today &&
-    daysBetween(lot.addedOn, today) >= REPLACED_AFTER_DAYS &&
+    daysBetween(lot.addedOn, today) >= REBUY_MIN_GAP_DAYS &&
     lotHorizon(lot, food) <= PERISHABLE_DAYS
   );
 }
@@ -52,12 +51,10 @@ function likelierGone(a: StockItem, b: StockItem): number {
 }
 
 /** The purchases of an unpack that reached the stock, the newest first. */
-export function boughtRows(
-  entries: readonly { id: string; undone: boolean; staged?: boolean; lot: LotKey }[],
-): Bought[] {
+export function boughtRows(entries: readonly SessionEntry[]): Bought[] {
   return entries
     .filter((entry) => !entry.undone && !entry.staged)
-    .map(({ id, lot }) => ({ id, lot }))
+    .map((entry) => ({ id: entry.id, lot: entryLot(entry) }))
     .reverse();
 }
 
@@ -71,7 +68,7 @@ export function replacedLots(
   bought: readonly Bought[],
   foods: ReadonlyMap<string, FoodChoice>,
   today: IsoDate,
-  limit = Number.POSITIVE_INFINITY,
+  limit = MAX_QUESTIONS,
 ): Map<string, StockItem> {
   const asked = new Set<string>();
   const found = new Map<string, StockItem>();

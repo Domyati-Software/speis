@@ -25,7 +25,7 @@ export function AisleOrder({
       </button>
       {draft && (
         <Sheet label={t("shopping.order")} onClose={() => setDraft(undefined)}>
-          <h2 className="text-xl font-extrabold">{t("shopping.order")}</h2>
+          <h2 className="sheet-title">{t("shopping.order")}</h2>
           <div className="overflow-y-auto overscroll-contain">
             {draft.map((key, index) => (
               <div key={key} className="flex items-center gap-1 border-b border-line p-1">
