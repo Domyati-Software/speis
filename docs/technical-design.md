@@ -273,6 +273,7 @@ memberships (
   notify_trips boolean not null default true,   -- hears when another member goes shopping
   last_digest_slot timestamp,             -- latest scheduled reminder claimed in household time
   unsure_nudged_on date,                -- last fridge check reminder in household time
+  frozen_nudged_on date,                -- last reminder of what has been frozen for long
   joined_at timestamptz not null default now(),
   primary key (user_id, household_id)
 )
@@ -1297,6 +1298,7 @@ A member’s iPhone shortcut posts structured receipt JSON to `POST /api/inbound
 - These rules are cases in `shared/stock-cases.json`, whose `freezers` lists the freezers, so `apply.py` and `apply.ts` change together.
 - The migration sets `frozen_on` to the local day of `added_at` for lots that are already in a freezer.
 - An undo restores the lot as its event stored it. An event from before this column has no day, so the lot comes back without one and shows its date alone.
+- The reminder names food that has been frozen for over 90 days (`FrozenLong` in `notifications/digest.py`). It belongs to the fridge check reminders: `notify_check` switches it, it waits for the same slot with nothing more urgent, and a week has at most one of the two. It comes at most every 30 days (`memberships.frozen_nudged_on`) and never within two days of a check anyone did. It names the longest frozen food, counts each food once, and links to `…/inventory?place=<the freezer of that food>`.
 - `shelfOrder` in `ui/model.ts` sorts a shelf whose lots are all in a freezer by the oldest `frozen_on`, lots without a day last, and every other shelf by name.
 
 ### Shopping trips

@@ -14,6 +14,9 @@ UNSURE_AFTER = timedelta(days=21)
 MIN_UNSURE = 3
 UNSURE_EVERY = timedelta(days=7)
 HOUSEHOLD_CHECK_COOLDOWN = timedelta(days=2)
+# Frozen food keeps for months, so the reminder leaves it alone for three and then asks rarely.
+FROZEN_LONG_AFTER = timedelta(days=90)
+FROZEN_LONG_EVERY = timedelta(days=30)
 WINDOW = timedelta(hours=3)
 
 
@@ -41,6 +44,9 @@ class DigestLot(Struct, frozen=True):
     pack_size: int | None = None
     variant_pack_sizes: Mapping[str, int] = {}
     min_quantity: int = 0
+    location_id: str = ""
+    # The day the lot went into a freezer, and None anywhere else.
+    frozen_on: date | None = None
 
 
 # Where a lot stands on the three days the reminder names it: the day before its date, the date
@@ -74,7 +80,17 @@ class Check(Struct, frozen=True, tag=True):
     first: str
 
 
-Digest = Expiring | Check
+class FrozenLong(Struct, frozen=True, tag=True):
+    """Foods that have been in a freezer for over three months. `first` is the longest frozen,
+    `months` how long, and `location_id` the freezer it is in."""
+
+    count: int
+    first: str
+    months: int
+    location_id: str
+
+
+Digest = Expiring | Check | FrozenLong
 
 
 def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
@@ -91,29 +107,7 @@ def _expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
     return Expiring(len(named), first.name, first_due, first.date_kind)
 
 
-def digest(
-    lots: Sequence[DigestLot],
-    today: date,
-    unsure_nudged_on: date | None,
-    household_checked_on: date | None = None,
-    *,
-    include_expiry: bool = True,
-    include_check: bool = True,
-) -> Digest | None:
-    """The most important thing to say today, or None for a day with nothing to say."""
-    if include_expiry and (expiring := _expiring(lots, today)):
-        return expiring
-    if not include_check:
-        return None
-
-    nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
-    checked_lately = (
-        household_checked_on is not None
-        and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
-    )
-    if nudged_lately or checked_lately:
-        return None
-
+def _check(lots: Sequence[DigestLot], today: date) -> Check | None:
     drift_lots: list[DriftLot] = []
     foods_by_id: dict[str, DriftFood] = {}
     by_lot_id: dict[str, DigestLot] = {}
@@ -162,6 +156,52 @@ def digest(
         )
         return Check(count=len(unsure), first=top_lot.name)
     return None
+
+
+def _frozen_long(lots: Sequence[DigestLot], today: date) -> FrozenLong | None:
+    old = [
+        (lot.frozen_on, lot)
+        for lot in lots
+        if lot.frozen_on is not None and today - lot.frozen_on > FROZEN_LONG_AFTER
+    ]
+    if not old:
+        return None
+    since, first = min(old, key=lambda pair: (pair[0], pair[1].name))
+    foods = {lot.food_id or lot.name for _, lot in old}
+    return FrozenLong(len(foods), first.name, (today - since).days // 30, first.location_id)
+
+
+def digest(
+    lots: Sequence[DigestLot],
+    today: date,
+    unsure_nudged_on: date | None,
+    household_checked_on: date | None = None,
+    *,
+    include_expiry: bool = True,
+    include_check: bool = True,
+    frozen_nudged_on: date | None = None,
+) -> Digest | None:
+    """The most important thing to say today, or None for a day with nothing to say. Food that
+    expires comes first. A look at old stock comes after it and at most once a week: the fridge
+    check, or at most once a month what has been in the freezer for long."""
+    if include_expiry and (expiring := _expiring(lots, today)):
+        return expiring
+    if not include_check:
+        return None
+
+    nudges = [day for day in (unsure_nudged_on, frozen_nudged_on) if day is not None]
+    nudged_lately = bool(nudges) and today - max(nudges) < UNSURE_EVERY
+    checked_lately = (
+        household_checked_on is not None
+        and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
+    )
+    if nudged_lately or checked_lately:
+        return None
+    if check := _check(lots, today):
+        return check
+    if frozen_nudged_on is not None and today - frozen_nudged_on < FROZEN_LONG_EVERY:
+        return None
+    return _frozen_long(lots, today)
 
 
 def due_slots(
