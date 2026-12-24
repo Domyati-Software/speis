@@ -133,6 +133,8 @@
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",
     "more": "+ {{count}} more",
+    "basket_one": "{{count}} item is waiting in your basket",
+    "basket_other": "{{count}} items are waiting in your basket",
     "groups": {
       "today": "Today & overdue",
       "next3": "Next 3 days",
