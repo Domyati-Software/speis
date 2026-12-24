@@ -24,6 +24,7 @@ from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
 from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry, StoredState, stored_state
 from speis.stock.storage import load_lots, load_shopping
+from speis.stock.streak import KITCHEN_KINDS, week_streak
 from speis.stock.trips import Trip, running_trips
 
 MAX_COMMANDS = 500
@@ -74,6 +75,9 @@ class Stats(Struct):
     currency: str = "EUR"
     rescued_cents_this_month: int = 0
     rescued_cents_last_month: int = 0
+    # Weeks in the household's streak, and whether the week that is running is already one.
+    week_streak: int = 0
+    week_kept: bool = False
 
 
 class WasteEntry(Struct):
@@ -494,6 +498,20 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
             )
         )
     )
+    week = sql_cast(
+        func.date_trunc("week", func.timezone(household.timezone, EventRow.occurred_at)), Date
+    )
+    active_weeks = set(
+        await db.scalars(
+            select(week)
+            .where(
+                EventRow.household_id == household_id,
+                EventRow.kind.in_(KITCHEN_KINDS),
+                EventRow.undone_by.is_(None),
+            )
+            .distinct()
+        )
+    )
     this_month = _month_start(today)
     last_month = _month_start(this_month - timedelta(days=1))
 
@@ -532,6 +550,8 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
         currency=currency,
         rescued_cents_this_month=saved_this_cents,
         rescued_cents_last_month=saved_last_cents,
+        week_streak=week_streak(active_weeks, week_start),
+        week_kept=week_start in active_weeks,
     )
 
 

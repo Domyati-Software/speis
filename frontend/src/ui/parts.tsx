@@ -393,7 +393,16 @@ export function SectionTitle({
 }
 
 /** How many rows a group holds, the same chip beside every group heading. */
-export function CountChip({ count, filter }: { count: number; filter?: unknown }) {
+export function CountChip({
+  count,
+  filter,
+  label,
+}: {
+  count: number;
+  filter?: unknown;
+  /** What is counted, read out after the number where the heading does not say it. */
+  label?: string;
+}) {
   return (
     <Replay
       on={count}
@@ -402,6 +411,7 @@ export function CountChip({ count, filter }: { count: number; filter?: unknown }
       className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-note font-extrabold text-ink-2 tabular-nums"
     >
       {count}
+      {label && <span className="sr-only"> {label}</span>}
     </Replay>
   );
 }

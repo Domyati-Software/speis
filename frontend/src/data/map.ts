@@ -118,6 +118,8 @@ export function toHousehold(
     },
     lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
+    weekStreak: stats?.week_streak ?? 0,
+    weekKept: stats?.week_kept ?? false,
     totalAdded: stats ? stats.total_added : null,
     impactThisMonth: {
       savedCents: stats?.rescued_cents_this_month ?? 0,

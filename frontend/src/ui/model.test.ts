@@ -2,7 +2,7 @@ import i18next from "i18next";
 import { describe, expect, it } from "vitest";
 import de from "../i18n/de.json";
 import en from "../i18n/en.json";
-import { stockItem } from "../test/fixtures";
+import { foodChoice, stockItem } from "../test/fixtures";
 import {
   abandoned,
   addDays,
@@ -16,6 +16,7 @@ import {
   groupByUrgency,
   isOnShoppingList,
   type Language,
+  learnedCounts,
   lotName,
   monthGrid,
   parseInviteCode,
@@ -500,6 +501,31 @@ describe("Paprika vs Paprikapulver search", () => {
       "onion_powder",
     ]);
     expect(searchFoods(compoundCatalog, "Chili Pulver scharf", "de")[0]?.id).toBe("chili_powder");
+  });
+});
+
+describe("learnedCounts", () => {
+  it("counts each kind Speis remembers, and the foods the household has put away", () => {
+    const counts = learnedCounts(
+      [
+        { kind: "barcode" },
+        { kind: "barcode" },
+        { kind: "barcode" },
+        { kind: "receipt_line" },
+        { kind: "receipt_line" },
+        { kind: "shelf_life" },
+      ],
+      [
+        foodChoice("milk", { addCount: 7 }),
+        foodChoice("rice", { addCount: 1 }),
+        foodChoice("salt", { addCount: 2 }),
+        foodChoice("peas", { addCount: 1 }),
+        // Never bought. Speis only guesses where it would go.
+        foodChoice("kiwi", { addCount: 0, defaultLocationId: "fridge" }),
+      ],
+    );
+
+    expect(counts).toEqual({ barcodes: 3, receipts: 2, places: 4, shelfLives: 1 });
   });
 });
 
