@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
-import { Icon, type IconName } from "./Icon";
+import { DisclosurePanel } from "../food/Disclosure";
+import { Icon } from "./Icon";
 import {
   abandoned,
   addDays,
@@ -106,6 +107,7 @@ export function ExpiredSheet({
   const toast = useToast();
   const undoable = useUndoable(householdId);
   const [settingDate, setSettingDate] = useState(false);
+  const [fixing, setFixing] = useState(false);
   const foodName = lotName(item, item.variant);
   const useBy = item.dateKind === "use_by";
   const estimated = item.estimated;
@@ -159,8 +161,8 @@ export function ExpiredSheet({
 
   const kind = useBy ? "useBy" : "bestBefore";
   const message = estimated ? (`${kind}Estimated` as const) : kind;
-  const paired = estimated && !useBy;
   const editDate = () => setSettingDate(true);
+  const fixId = `${item.id}-fix`;
 
   return (
     <Sheet label={t("flows.expired.label")} onClose={onLater} above={<SheetToast />}>
@@ -193,6 +195,14 @@ export function ExpiredSheet({
             {t(`flows.expired.${message}`, { when })}
           </p>
         </div>
+        <button
+          type="button"
+          className="pressable -mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
+          aria-label={t("detail.close")}
+          onClick={onLater}
+        >
+          <Icon name="close" size={20} />
+        </button>
       </div>
       <div
         className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[13px] leading-snug ${
@@ -212,16 +222,6 @@ export function ExpiredSheet({
             {" — "}
             {t(`flows.expired.${message}Explain`)}
           </p>
-          {estimated && (
-            <button
-              type="button"
-              onClick={correctKind}
-              className={`pressable mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[12.5px] font-extrabold leading-snug ${useBy ? "border-line bg-card text-brand-ink" : "border-danger/35 bg-danger/12 text-danger-ink"}`}
-            >
-              <Icon name={useBy ? "eye" : "warn"} size={14} />
-              {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
-            </button>
-          )}
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -231,45 +231,64 @@ export function ExpiredSheet({
         <button
           type="button"
           onClick={() => answer("discarded")}
-          className="pressable flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-brand-ink"
+          className="pressable action-outline action-compact w-full gap-2.5 text-base text-ink"
         >
           <Icon name="bin" size={20} />
           {t("actions.discarded")}
         </button>
-        <div className={paired ? "grid grid-cols-2 gap-2" : "contents"}>
-          {estimated && (
-            <HintButton
-              icon="calendar"
-              label={t(
-                useBy ? "flows.setDate.setPackageDate.use_by" : "flows.expired.setBestBefore",
-              )}
-              hint={t(useBy ? "flows.expired.realDateLongHint" : "flows.expired.realDateHint")}
-              tone="brand"
-              compact={paired}
-              onClick={editDate}
-            />
-          )}
-          {!useBy && (
-            <HintButton
-              icon="eye"
-              label={t("flows.expired.stillFine")}
-              hint={t(paired ? "flows.expired.stillFineShortHint" : "flows.expired.stillFineHint")}
-              tone="amber"
-              compact={paired}
-              onClick={stillFine}
-            />
-          )}
-        </div>
-        {!estimated && (
+        {!useBy && (
           <button
             type="button"
-            onClick={editDate}
-            className="pressable -my-1 inline-flex min-h-10 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
+            onClick={stillFine}
+            className="pressable action-outline action-compact w-full flex-col gap-0 border-amber-line py-2 text-amber-ink"
           >
-            <Icon name="calendar" size={14} />
-            {t(useBy ? "flows.expired.correctDate" : "flows.expired.changeDate")}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Icon name="eye" size={18} />
+              {t("flows.expired.stillFine")}
+            </span>
+            <span className="text-[12.5px] font-semibold">{t("flows.expired.stillFineHint")}</span>
           </button>
         )}
+        <div className="flex flex-col">
+          <button
+            type="button"
+            onClick={estimated ? () => setFixing((open) => !open) : editDate}
+            aria-expanded={estimated ? fixing : undefined}
+            aria-controls={estimated ? fixId : undefined}
+            className="pressable -my-1 inline-flex min-h-11 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
+          >
+            <Icon name="calendar" size={14} />
+            {t(
+              estimated
+                ? "flows.expired.fix"
+                : useBy
+                  ? "flows.expired.correctDate"
+                  : "flows.expired.changeDate",
+            )}
+          </button>
+          {estimated && (
+            <DisclosurePanel id={fixId} open={fixing}>
+              <div className="flex flex-col gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={editDate}
+                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left text-ink-2"
+                >
+                  <Icon name="calendar" size={16} className="shrink-0" />
+                  {t(useBy ? "flows.expired.correctDate" : "flows.expired.setBestBefore")}
+                </button>
+                <button
+                  type="button"
+                  onClick={correctKind}
+                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left text-ink-2"
+                >
+                  <Icon name={useBy ? "eye" : "warn"} size={16} className="shrink-0" />
+                  {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
+                </button>
+              </div>
+            </DisclosurePanel>
+          )}
+        </div>
       </div>
       <div className="-mt-1 -mb-2.5 mx-1 flex items-center justify-between">
         <span className="text-[13px] font-bold text-ink-2">
@@ -284,55 +303,5 @@ export function ExpiredSheet({
         </button>
       </div>
     </Sheet>
-  );
-}
-
-function HintButton({
-  icon,
-  label,
-  hint,
-  tone,
-  compact,
-  onClick,
-}: {
-  icon: IconName;
-  label: string;
-  hint: string;
-  tone: "brand" | "amber";
-  compact: boolean;
-  onClick: () => void;
-}) {
-  const colors =
-    tone === "brand" ? "border-green-line/65 text-brand-ink" : "border-amber-line text-amber-ink";
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border-[1.5px] bg-card py-2 font-extrabold ${colors} ${
-        compact
-          ? "px-1.5 text-[13.5px] min-[360px]:px-2 min-[360px]:text-[15px]"
-          : "px-3 text-[15px]"
-      }`}
-    >
-      <span
-        className={`inline-flex items-center whitespace-nowrap ${
-          compact ? "gap-1 min-[360px]:gap-1.5" : "gap-1.5"
-        }`}
-      >
-        <Icon
-          name={icon}
-          size={compact ? 16 : 18}
-          className={compact ? "min-[360px]:size-[18px]" : ""}
-        />
-        {label}
-      </span>
-      <span
-        className={`font-semibold ${tone === "brand" ? "text-ink-2" : ""} ${
-          compact ? "text-[12px] min-[360px]:text-[12.5px]" : "text-[12.5px]"
-        }`}
-      >
-        {hint}
-      </span>
-    </button>
   );
 }
