@@ -371,7 +371,7 @@ export function SectionTitle({
 }
 
 /** How many rows a group holds, the same chip beside every group heading. */
-export function CountChip({ count }: { count: number }) {
+export function CountChip({ count, label }: { count: number; label?: string }) {
   const changed = useChanged(count);
   return (
     <span
@@ -379,6 +379,7 @@ export function CountChip({ count }: { count: number }) {
       className={`inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-[13px] font-extrabold text-ink-2 tabular-nums ${changed ? "pop-in" : ""}`}
     >
       {count}
+      {label && <span className="sr-only"> {label}</span>}
     </span>
   );
 }

@@ -20,7 +20,6 @@ import {
   lotName,
   monthGrid,
   parseInviteCode,
-  type Remembered,
   relativeDay,
   resolve,
   type ShoppingItem,
@@ -507,16 +506,14 @@ describe("Paprika vs Paprikapulver search", () => {
 
 describe("learnedCounts", () => {
   it("counts each kind Speis remembers, and the foods the household has put away", () => {
-    const row = (kind: Remembered["kind"], key: string) =>
-      ({ kind, key, food: null }) as unknown as Remembered;
     const counts = learnedCounts(
       [
-        row("barcode", "1"),
-        row("barcode", "2"),
-        row("barcode", "3"),
-        row("receipt_line", "4"),
-        row("receipt_line", "5"),
-        row("shelf_life", "6"),
+        { kind: "barcode" },
+        { kind: "barcode" },
+        { kind: "barcode" },
+        { kind: "receipt_line" },
+        { kind: "receipt_line" },
+        { kind: "shelf_life" },
       ],
       [
         foodChoice("milk", { addCount: 7 }),

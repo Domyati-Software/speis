@@ -7,6 +7,7 @@ import { AssistantProviders } from "../../../../ui/AssistantProviders";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { learnedCounts } from "../../../../ui/model";
+import { CountChip } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/intelligence")({
   component: IntelligencePage,
@@ -180,10 +181,7 @@ function IntelligencePage() {
                   <h3 className="mt-0 mb-1 flex items-center justify-between gap-2 text-[15px] font-extrabold">
                     {t(`intelligence.memories.${key}.title`)}
                     {learned && learned[key] > 0 && (
-                      <span className="shrink-0 rounded-full bg-chip px-2.5 py-0.5 text-[13px] text-ink-3 tabular-nums">
-                        {learned[key]}
-                        <span className="sr-only"> {t("intelligence.memories.known")}</span>
-                      </span>
+                      <CountChip count={learned[key]} label={t("intelligence.memories.known")} />
                     )}
                   </h3>
                   <p className="m-0 text-xs leading-relaxed text-ink-2">

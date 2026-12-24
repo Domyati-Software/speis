@@ -322,21 +322,24 @@ export type LearnedCounts = {
   shelfLives: number;
 };
 
+const REMEMBERED_KEY: Record<Remembered["kind"], Exclude<keyof LearnedCounts, "places">> = {
+  barcode: "barcodes",
+  receipt_line: "receipts",
+  shelf_life: "shelfLives",
+};
+
 /**
  * Counts what Speis remembers. Every food has a place Speis would guess, so only the foods the
  * household has put away itself count as places it knows.
  */
 export function learnedCounts(
-  remembered: readonly Remembered[],
-  foods: readonly FoodChoice[],
+  remembered: readonly Pick<Remembered, "kind">[],
+  foods: readonly Pick<FoodChoice, "addCount">[],
 ): LearnedCounts {
-  const of = (kind: Remembered["kind"]) => remembered.filter((row) => row.kind === kind).length;
-  return {
-    barcodes: of("barcode"),
-    receipts: of("receipt_line"),
-    places: foods.filter((food) => food.addCount > 0).length,
-    shelfLives: of("shelf_life"),
-  };
+  const counts: LearnedCounts = { barcodes: 0, receipts: 0, places: 0, shelfLives: 0 };
+  for (const { kind } of remembered) counts[REMEMBERED_KEY[kind]] += 1;
+  for (const { addCount } of foods) if (addCount > 0) counts.places += 1;
+  return counts;
 }
 
 export type ShoppingItem = {
