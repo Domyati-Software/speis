@@ -20,7 +20,10 @@ test("one tap shortens the shelf life of a food thrown away before its date", as
   const top = page.locator("section", { hasText: "Am häufigsten weggeworfen" });
   await expect(top.getByText("Meist 6 Tage nach dem Einkauf")).toBeVisible();
   const shorten = top.getByRole("button", { name: "Künftig mit 5 Tagen rechnen" });
-  expect((await shorten.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await expect(shorten).toBeVisible();
+  await expect
+    .poll(async () => (await shorten.boundingBox())?.height ?? 0)
+    .toBeGreaterThanOrEqual(44);
   await shorten.click();
 
   await expect(page.getByText("Joghurt · Kühlschrank: 5 Tage festgelegt")).toBeVisible();
