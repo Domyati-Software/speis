@@ -66,9 +66,7 @@ test("after a receipt, the card asks about the old cream and books a check remin
   await expect(question).toBeHidden();
 
   await card(page).getByRole("button", { name: "In 1 Std. erinnern" }).click();
-  await expect(
-    card(page).getByText(/^Check-Erinnerung um \d\d:\d\d$/),
-  ).toBeVisible();
+  await expect(card(page).getByText(/^Check-Erinnerung um \d\d:\d\d$/)).toBeVisible();
   await expect(card(page).getByRole("button", { name: "In 1 Std. erinnern" })).toBeHidden();
   await page.screenshot({ path: test.info().outputPath("after-shop-booked-de.png") });
 
