@@ -115,9 +115,7 @@ export function ShoppingStockSheet({
             </output>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 pr-7 text-balance text-[18px] font-extrabold leading-tight [overflow-wrap:anywhere]">
-              {title}
-            </h2>
+            <h2 className="sheet-title pr-7 text-balance">{title}</h2>
             {single && lots[0] ? (
               <LastUnit lot={lots[0]} showVariant={!variant} lastSeenDays={lastSeenDays(lots[0])} />
             ) : (
