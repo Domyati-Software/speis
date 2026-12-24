@@ -611,7 +611,11 @@
       "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another.",
       "too_many_mcp_tokens": "One of the households already has 20 connected assistants. Disconnect one there first.",
       "first_check_taken": "Someone else already booked the check.",
-      "first_check_no_phone": "Turn on reminders first, then book the check."
+      "first_check_no_phone": "Turn on reminders first, then book the check.",
+      "check_reminder_time": "That time does not work. Please try again.",
+      "check_reminder_no_phone": "Turn on reminders first, then ask for the reminder.",
+      "check_reminder_muted": "Fridge checks are off for this home.",
+      "check_reminder_paused": "Reminders are paused right now."
     },
     "mcp": {
       "step1Title": "Copy your Speis link",
@@ -2116,6 +2120,17 @@
         "body": "The dates you enter help improve future estimates."
       }
     }
+  },
+  "afterShop": {
+    "label": "After your shop",
+    "check_one": "{{count}} item may already be gone.",
+    "check_other": "{{count}} items may already be gone.",
+    "now": "Check now",
+    "inAnHour": "Remind me in 1 hour",
+    "atNext": "Remind me at {{time}}",
+    "booked": "Check reminder at {{time}}",
+    "cancel": "Cancel",
+    "close": "Close"
   },
   "firstCheck": {
     "stale": "There is no reminder at {{time}} any more. Choose a new time:",

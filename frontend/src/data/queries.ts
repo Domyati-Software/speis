@@ -357,8 +357,9 @@ export function createMembershipSaver(
                       ...(changes.notify_expiry !== undefined
                         ? { notifyExpiry: saved.notifyExpiry }
                         : {}),
+                      // Turning fridge checks off takes back a reminder they asked for.
                       ...(changes.notify_check !== undefined
-                        ? { notifyCheck: saved.notifyCheck }
+                        ? { notifyCheck: saved.notifyCheck, checkRemindAt: saved.checkRemindAt }
                         : {}),
                       ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
                     }
