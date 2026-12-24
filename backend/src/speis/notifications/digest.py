@@ -81,7 +81,8 @@ def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
     return lot.date_kind != "use_by", lot.expires_on
 
 
-def _expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
+def expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
+    """The most urgent lot the reminder names today, if any."""
     named: list[tuple[Due, DigestLot]] = [
         (when, lot) for lot in lots if (when := due(lot.expires_on, today)) is not None
     ]
@@ -149,8 +150,8 @@ def digest(
     include_check: bool = True,
 ) -> Digest | None:
     """The most important thing to say today, or None for a day with nothing to say."""
-    if include_expiry and (expiring := _expiring(lots, today)):
-        return expiring
+    if include_expiry and (due_today := expiring(lots, today)):
+        return due_today
     if not include_check:
         return None
 
