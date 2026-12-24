@@ -46,6 +46,11 @@ def lot(name: str, *, seen_days_ago: int, kind: str = "fridge", expires_in: int 
             Check(count=2, first="Milch"),
             id="counts-what-the-check-on-the-phone-asks",
         ),
+        pytest.param(
+            [lot("Milch", seen_days_ago=12, expires_in=0), lot("Butter", seen_days_ago=8)],
+            Check(count=2, first="Butter"),
+            id="names-a-lot-the-expiry-warning-does-not",
+        ),
         pytest.param([lot("Butter", seen_days_ago=5)], None, id="nothing-in-real-doubt"),
         pytest.param([lot("Milch", seen_days_ago=0)], None, id="seen-today"),
         pytest.param([lot("Milch", seen_days_ago=12, expires_in=-1)], None, id="past-its-date"),

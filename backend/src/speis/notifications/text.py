@@ -1,7 +1,7 @@
 """The words of a push. The phone shows them without running Speis, so the server writes them,
 in the recipient's language."""
 
-from msgspec import Struct
+from msgspec import Struct, structs
 
 from speis.domain import Locale
 from speis.notifications.digest import Check, Digest, Expiring
@@ -127,7 +127,9 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
     """The title and body of a push."""
     texts = TEXTS[locale]
     match message:
-        case Expiring(count=count, first=first, first_due=first_due, first_kind=first_kind):
+        case Expiring(
+            count=count, first=first, first_due=first_due, first_kind=first_kind, also=also
+        ):
             # Past a use-by date the food is unsafe, so there is nothing left to check.
             if first_due == "yesterday" and first_kind == "use_by":
                 title, key = texts["expiring.title_use_by"], "expiring.yesterday_use_by"
@@ -136,6 +138,8 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             body = texts[key].format(first=first)
             if more := count - 1:
                 body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
+            if also is not None:
+                body += " " + texts["check.also"].format(first=also)
             return title, body
         case Check(count=count, first=first):
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
@@ -168,5 +172,5 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             return render(check, locale)
         case CheckRequested(check=check, expiring=expiring):
             assert expiring is not None
-            title, body = render(expiring, locale)
-            return title, body + " " + texts["check.also"].format(first=check.first)
+            # The check they asked for is the one that rides along.
+            return render(structs.replace(expiring, also=check.first), locale)

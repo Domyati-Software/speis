@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date, datetime, time, timedelta
 from typing import Literal
 
-from msgspec import Struct
+from msgspec import Struct, structs
 
 from speis.domain import DateKind, Level, LocationKind
 from speis.stock.drift import (
@@ -72,6 +72,9 @@ class Expiring(Struct, frozen=True, tag=True):
     first: str
     first_due: Due
     first_kind: DateKind
+    also: str | None = None
+    """The lot most in doubt, when the weekly fridge check is due too. It then rides along in
+    this reminder and has no push of its own."""
 
 
 class Check(Struct, frozen=True, tag=True):
@@ -173,7 +176,10 @@ def requested_check(lots: Sequence[DigestLot], today: date) -> Check | None:
     queue = smart_queue([entry for _, entry in pairs], today)
     if not any(entry.assessment.drift >= 1.0 for entry in queue):
         return None
-    return Check(count=len(queue), first=by_entry[queue[0].lot.id].name)
+    asked = [by_entry[entry.lot.id] for entry in queue]
+    # A lot the expiry warning names today is asked about there, so another one is named here.
+    first = next((lot for lot in asked if due(lot.expires_on, today) is None), asked[0])
+    return Check(count=len(queue), first=first.name)
 
 
 def digest(
@@ -185,30 +191,45 @@ def digest(
     include_expiry: bool = True,
     include_check: bool = True,
 ) -> Digest | None:
-    """The most important thing to say today, or None for a day with nothing to say."""
-    if include_expiry and (expiring := _expiring(lots, today)):
-        return expiring
-    if not include_check:
-        return None
+    """What to say today, or None for a day with nothing to say. Expiring lots come first, and
+    a fridge check that is due the same day rides along with them."""
+    expiring = _expiring(lots, today) if include_expiry else None
+    unsure = _unsure(lots, today, unsure_nudged_on, household_checked_on) if include_check else []
+    if expiring is None:
+        return Check(count=len(unsure), first=unsure[0].name) if unsure else None
+    # The lots the warning names are asked about already.
+    also = next((lot.name for lot in unsure if due(lot.expires_on, today) is None), None)
+    return structs.replace(expiring, also=also)
 
+
+def says_check(message: Digest) -> bool:
+    """Whether the reminder asks for a fridge check, alone or along with expiring lots, so the
+    next one waits its week."""
+    return isinstance(message, Check) or message.also is not None
+
+
+def _unsure(
+    lots: Sequence[DigestLot],
+    today: date,
+    unsure_nudged_on: date | None,
+    household_checked_on: date | None,
+) -> list[DigestLot]:
+    """The lots a fridge check is due for, the most doubtful first. Empty while there are
+    fewer than three, or while the member or the household had a check lately."""
     nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
     checked_lately = (
         household_checked_on is not None
         and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
     )
     if nudged_lately or checked_lately:
-        return None
-
+        return []
     unsure = [
         (lot, entry.assessment) for lot, entry in assessed(lots, today) if entry.assessment.unsure
     ]
-    if len(unsure) >= MIN_UNSURE:
-        top_lot, _ = min(
-            unsure,
-            key=lambda pair: (-pair[1].drift, pair[0].confirmed_on, pair[0].name),
-        )
-        return Check(count=len(unsure), first=top_lot.name)
-    return None
+    if len(unsure) < MIN_UNSURE:
+        return []
+    unsure.sort(key=lambda pair: (-pair[1].drift, pair[0].confirmed_on, pair[0].name))
+    return [lot for lot, _ in unsure]
 
 
 def due_slots(

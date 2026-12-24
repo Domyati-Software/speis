@@ -22,7 +22,15 @@ from speis.db.models import (
 )
 from speis.domain import Locale
 from speis.foods.predict import cadence_days, resolve, shelf_life_layers
-from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
+from speis.notifications.digest import (
+    Check,
+    Digest,
+    DigestLot,
+    Expiring,
+    digest,
+    due_slots,
+    says_check,
+)
 from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
 
@@ -94,7 +102,7 @@ async def _claim_due_reminders(
     messages = await digests(db, membership, user, zone, slots, now)
     for slot, message in messages:
         membership.last_digest_slot = slot
-        if isinstance(message, Check):
+        if says_check(message):
             membership.unsure_nudged_on = slot.date()
     return messages
 
@@ -189,7 +197,7 @@ async def digests(
         )
         if message is None:
             continue
-        if isinstance(message, Check):
+        if says_check(message):
             unsure_nudged_on = slot.date()
         messages.append((slot, message))
     return messages
