@@ -132,6 +132,10 @@
     "restCanWait": "The rest can wait.",
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",
+    "streak_one": "Streak: {{count}} week",
+    "streak_other": "Streak: {{count}} weeks",
+    "streakKept": "This week already counts.",
+    "streakOpen": "This week counts as soon as something is unpacked, used up or checked.",
     "more": "+ {{count}} more",
     "basket_one": "{{count}} item is waiting in your basket",
     "basket_other": "{{count}} items are waiting in your basket",
@@ -485,6 +489,7 @@
     "stats": "{{eaten}} eaten, {{frozen}} frozen, {{discarded}} thrown away",
     "fewerThrown_one": "{{count}} fewer thrown away than last month.",
     "fewerThrown_other": "{{count}} fewer thrown away than last month.",
+    "streakNote": "One quiet week does not break it.",
     "members": "Members",
     "you": "you",
     "role": {

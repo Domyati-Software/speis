@@ -153,6 +153,8 @@ A catalog food without days has none on purpose. Butter and eggs sit in the cate
 
 Settings shows the current household’s monthly summary, followed by its members, places and receipt settings. On wider screens, device and account settings sit alongside the household settings. The member and place counts include everyone and every storage location in the current household.
 
+**The weekly streak.** Eat soon shows next to the date how many weeks in a row the household has kept its kitchen up to date: "Serie: 3 Wochen". A week counts when anyone in the household unpacks, uses up, throws away, moves, freezes or checks something. Nobody has to do anything extra for it, and there is nothing to switch on. The first week counts at once, so a new household starts at 1. One quiet week is forgiven, so a holiday or a shop every two weeks ends nothing. Two quiet weeks in a row end the streak, and it starts again at 1. The label is grey until the running week counts and green from then on. The monthly summary repeats it from the second week on. The streak never sends a notification.
+
 The food report shows how much was eaten, frozen and thrown away for the selected period. The chart includes written counts for each outcome. Selecting a month in the six-month chart highlights that month and updates the saved and wasted amounts below it.
 
 ## Recipes and "Do I have?"

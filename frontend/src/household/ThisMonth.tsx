@@ -72,6 +72,11 @@ export function ThisMonth({ household }: { household: Household }) {
           </div>
         </>
       )}
+      {household.weekStreak > 1 && (
+        <span className="text-sm font-semibold text-on-forest">
+          {t("home.streak", { count: household.weekStreak })}. {t("household.streakNote")}
+        </span>
+      )}
       {household.lastMonthDiscarded > stats.discarded && (
         <span className="text-sm font-semibold text-on-forest">
           {t("household.fewerThrown", { count: household.lastMonthDiscarded - stats.discarded })}
