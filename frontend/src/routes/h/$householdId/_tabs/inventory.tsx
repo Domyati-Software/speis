@@ -103,7 +103,9 @@ function Inventory() {
     activeLocation.kind === "location"
       ? household?.locations.find((location) => location.id === activeLocation.id)
       : undefined;
-  const placeCount = place ? countQueue(assessed, today, "place", skipped, place.id) : 0;
+  const placeCount = place
+    ? countQueue(assessed, today, { kind: "place", locationId: place.id }, skipped)
+    : 0;
   const categories = categoryOptions.map(({ key, names, items }) => ({
     key,
     count: items.length,
@@ -120,7 +122,11 @@ function Inventory() {
         <FridgeCheckLink
           householdId={householdId}
           count={smartCount}
-          place={place && placeCount > 0 ? { ...place, count: placeCount } : undefined}
+          place={
+            place && placeCount > 0
+              ? { id: place.id, name: place.name, count: placeCount }
+              : undefined
+          }
         />
       </header>
       {stock.data?.length === 0 ? (

@@ -10,7 +10,7 @@ import {
   type GoneLot,
   recap,
 } from "./checkSession";
-import { type CheckScope, countedRatePerDay, type DriftReason } from "./drift";
+import { countedRatePerDay, type DriftReason } from "./drift";
 import { Icon, type IconName } from "./Icon";
 import {
   type FoodChoice,
@@ -50,7 +50,7 @@ export function CheckShell({
     <>
       <div
         inert={inert}
-        className="check-shell mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas pt-[max(16px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(16px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] [@media(max-height:42rem)]:gap-1.5"
+        className="check-shell page-enter mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas pt-[max(16px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(16px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] [@media(max-height:42rem)]:gap-1.5"
       >
         <div className="flex items-center justify-between gap-2">
           <button
@@ -126,11 +126,6 @@ export function answerToastMessage(
   return t("check.lessCounted", { name: label, left });
 }
 
-/** The whole fridge is the next step after a short check, not after the fridge or one place. */
-export function offersFullCheck(scope: CheckScope): boolean {
-  return scope === "smart" || scope === "unsure";
-}
-
 export function FullCheckLink({
   householdId,
   compact = false,
@@ -144,11 +139,7 @@ export function FullCheckLink({
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ scope: "all" }}
-      className={
-        compact
-          ? secondaryAction
-          : "pressable mt-1 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 text-center text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft/70"
-      }
+      className={compact ? secondaryAction : "pressable action-secondary action-compact mt-1"}
     >
       <Icon name="fridgeCheck" size={18} />
       {t(compact ? "check.checkAllShort" : "check.checkAll")}
@@ -159,17 +150,16 @@ export function FullCheckLink({
 export function CheckDone({
   householdId,
   session,
-  scope,
-  place,
+  title,
+  showFullCheck,
   added,
   onStepBack,
   onReclassify,
 }: {
   householdId: string;
   session: CheckSession;
-  scope: CheckScope;
-  /** The name of the one place that was checked. */
-  place?: string;
+  title: string;
+  showFullCheck: boolean;
   added: number;
   onStepBack?: () => void;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
@@ -226,9 +216,7 @@ export function CheckDone({
         >
           <Icon name="check" size={36} strokeWidth={2.5} />
         </span>
-        <h2 className="detail-title">
-          {place ? t("check.placeDone", { place }) : t("check.doneTitle")}
-        </h2>
+        <h2 className="detail-title">{title}</h2>
         <p className="flex items-center gap-1.5 text-sm font-bold text-ink-2 tabular-nums">
           <Icon name="clock" size={16} />
           {took}
@@ -253,7 +241,7 @@ export function CheckDone({
       </div>
       {totals.gone.length > 0 && (
         <section className="mt-2 flex flex-col gap-2">
-          <h3 className="mx-1 text-base font-extrabold text-ink">
+          <h3 className="section-title mx-1">
             {t("flows.check.goneTitle", { count: totals.gone.length })}
           </h3>
           <div className="overflow-hidden surface-group shadow-xs">
@@ -317,12 +305,10 @@ export function CheckDone({
         >
           {t("flows.check.back")}
         </Link>
-        {(onStepBack || offersFullCheck(scope)) && (
+        {(onStepBack || showFullCheck) && (
           <div
             className={
-              onStepBack && offersFullCheck(scope)
-                ? "flex justify-between gap-2"
-                : "flex justify-center"
+              onStepBack && showFullCheck ? "flex justify-between gap-2" : "flex justify-center"
             }
           >
             {onStepBack && (
@@ -331,7 +317,7 @@ export function CheckDone({
                 {t("check.backToLast")}
               </button>
             )}
-            {offersFullCheck(scope) && <FullCheckLink householdId={householdId} compact />}
+            {showFullCheck && <FullCheckLink householdId={householdId} compact />}
           </div>
         )}
       </div>

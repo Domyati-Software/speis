@@ -3,7 +3,20 @@ import { useTranslation } from "react-i18next";
 import { useFoodMap, useStock } from "../data/queries";
 import { assessStock, countQueue, skippedLotIds } from "./drift";
 import { Icon } from "./Icon";
+import { useChanged } from "./motion";
 import { useToday } from "./parts";
+
+function CheckCount({ count }: { count: number }) {
+  const changed = useChanged(count);
+  return (
+    <span
+      key={count}
+      className={`-mr-1 ml-0.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[13px] text-white tabular-nums ${changed ? "pop-in" : ""}`}
+    >
+      {count}
+    </span>
+  );
+}
 
 export function FridgeCheckLink({
   householdId,
@@ -41,11 +54,7 @@ export function FridgeCheckLink({
     >
       <Icon name="fridgeCheck" size={18} className="shrink-0" />
       <span className="truncate">{title}</span>
-      {count > 0 && (
-        <span className="-mr-1 ml-0.5 inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-brand px-1.5 text-[13px] text-white tabular-nums">
-          {count}
-        </span>
-      )}
+      {count > 0 && <CheckCount count={count} />}
     </Link>
   );
 }

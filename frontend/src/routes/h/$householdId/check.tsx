@@ -1,4 +1,5 @@
 import { createFileRoute, useCanGoBack, useRouter } from "@tanstack/react-router";
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { takeOutCommand, undoCommand } from "../../../data/commands";
@@ -11,7 +12,6 @@ import {
   CheckShell,
   CountedLessSheet,
   FullCheckLink,
-  offersFullCheck,
 } from "../../../ui/CheckParts";
 import {
   type AnswerChoice,
@@ -40,6 +40,45 @@ import { EmptyState, useLotName, useToday } from "../../../ui/parts";
 import { SheetToast, useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean; scope?: "all"; location?: string };
+
+type CheckMode = {
+  scope: CheckScope;
+  sessionKey: string;
+  title: string;
+  doneTitle: string;
+  nothingBody: string;
+  showFullCheck: boolean;
+};
+
+function resolveCheckMode(
+  householdId: string,
+  search: CheckSearch,
+  locations: readonly Location[] | undefined,
+  t: TFunction,
+): CheckMode {
+  // A place that is gone, in an old link, gets the usual check.
+  const place = locations?.find((each) => each.id === search.location);
+  if (place) {
+    return {
+      scope: { kind: "place", locationId: place.id },
+      sessionKey: `${householdId}:place:${place.id}`,
+      title: t("check.placeTitle", { place: place.name }),
+      doneTitle: t("check.placeDone", { place: place.name }),
+      nothingBody: t("check.placeNothing", { place: place.name }),
+      showFullCheck: false,
+    };
+  }
+  const scope: Exclude<CheckScope, { kind: "place" }> =
+    search.scope === "all" ? "all" : search.unsure ? "unsure" : "smart";
+  return {
+    scope,
+    sessionKey: `${householdId}:${scope}`,
+    title: t(scope === "unsure" ? "check.unsureTitle" : "check.title"),
+    doneTitle: t("check.doneTitle"),
+    nothingBody: t("check.nothingBody"),
+    showFullCheck: scope !== "all",
+  };
+}
 
 type CountedSheetBasis = {
   id: string;
@@ -103,26 +142,14 @@ function deleteRun(sessionKey: string) {
 function FridgeCheck() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
-  const { unsure = false, scope, location } = Route.useSearch();
+  const search = Route.useSearch();
   const router = useRouter();
   const canGoBack = useCanGoBack();
   const today = useToday();
   const stock = useStock(householdId);
   const foods = useFoodMap(householdId);
   const household = useHousehold(householdId).data;
-  // A place that is gone, in an old link, gets the usual check.
-  const place = household?.locations.find((each) => each.id === location);
-  const checkScope: CheckScope = place
-    ? "place"
-    : scope === "all"
-      ? "all"
-      : unsure
-        ? "unsure"
-        : "smart";
-  const sessionKey = `${householdId}:${checkScope}${place ? `:${place.id}` : ""}`;
-  const title = place
-    ? t("check.placeTitle", { place: place.name })
-    : t(checkScope === "unsure" ? "check.unsureTitle" : "check.title");
+  const mode = resolveCheckMode(householdId, search, household?.locations, t);
 
   const navigateBack = () => {
     if (canGoBack) router.history.back();
@@ -131,7 +158,7 @@ function FridgeCheck() {
 
   if (!stock.data || !foods || !household) {
     return (
-      <CheckShell title={title} progressLabel="" done={0} total={0} onClose={navigateBack}>
+      <CheckShell title={mode.title} progressLabel="" done={0} total={0} onClose={navigateBack}>
         <div className="h-[440px] animate-skeleton rounded-[28px] bg-card" />
       </CheckShell>
     );
@@ -139,12 +166,9 @@ function FridgeCheck() {
 
   return (
     <CheckRunner
-      key={sessionKey}
-      sessionKey={sessionKey}
+      key={mode.sessionKey}
+      mode={mode}
       householdId={householdId}
-      checkScope={checkScope}
-      place={place}
-      title={title}
       today={today}
       stock={stock.data}
       foods={foods}
@@ -155,29 +179,23 @@ function FridgeCheck() {
 }
 
 function CheckRunner({
-  sessionKey,
+  mode,
   householdId,
-  checkScope,
-  place,
-  title,
   today,
   stock,
   foods,
   household,
   onNavigateBack,
 }: {
-  sessionKey: string;
+  mode: CheckMode;
   householdId: string;
-  checkScope: CheckScope;
-  /** The one place a `place` check is about. */
-  place?: Location;
-  title: string;
   today: IsoDate;
   stock: readonly StockItem[];
   foods: ReadonlyMap<string, FoodChoice>;
   household: Household;
   onNavigateBack: () => void;
 }) {
+  const { sessionKey } = mode;
   const { t } = useTranslation();
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
@@ -196,9 +214,8 @@ function CheckRunner({
         foods,
         household.locations,
         today,
-        checkScope,
+        mode.scope,
         skippedLotIds(householdId, today),
-        place?.id,
       );
       const created: RunRecord = {
         session: createCheckSession(
@@ -398,7 +415,7 @@ function CheckRunner({
   const announcement = current
     ? `${lotName(current.item, current.item.variant)}, ${done + 1} / ${total}`
     : total > 0
-      ? t("check.doneTitle")
+      ? mode.doneTitle
       : "";
 
   const onStepBack = session.history.length > 0 ? goBack : undefined;
@@ -417,7 +434,7 @@ function CheckRunner({
 
   return (
     <CheckShell
-      title={title}
+      title={mode.title}
       progressLabel={current ? `${done + 1}/${total}` : total > 0 ? t("common.done") : ""}
       done={done}
       total={total}
@@ -466,19 +483,15 @@ function CheckRunner({
         <CheckDone
           householdId={householdId}
           session={session}
-          scope={checkScope}
-          place={place?.name}
+          title={mode.doneTitle}
+          showFullCheck={mode.showFullCheck}
           added={added}
           onStepBack={onStepBack}
           onReclassify={reclassify}
         />
       ) : (
-        <EmptyState
-          icon="fridgeCheck"
-          title={t("check.nothingTitle")}
-          body={place ? t("check.placeNothing", { place: place.name }) : t("check.nothingBody")}
-        >
-          {offersFullCheck(checkScope) && <FullCheckLink householdId={householdId} />}
+        <EmptyState icon="fridgeCheck" title={t("check.nothingTitle")} body={mode.nothingBody}>
+          {mode.showFullCheck && <FullCheckLink householdId={householdId} />}
         </EmptyState>
       )}
     </CheckShell>

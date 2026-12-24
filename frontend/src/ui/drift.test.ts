@@ -247,7 +247,14 @@ describe("a check of one place", () => {
   const snoozed = new Set(["ice"]);
 
   it("takes every lot there that nobody saw today or put off, the longest unseen first", () => {
-    const queue = smartQueue(stock, foodMap(), locations, today, "place", snoozed, freezer.id);
+    const queue = smartQueue(
+      stock,
+      foodMap(),
+      locations,
+      today,
+      { kind: "place", locationId: freezer.id },
+      snoozed,
+    );
 
     // A freezer never comes up in the usual check, and here it is not cut off after ten.
     expect(queue.map((entry) => entry.item.id)).toEqual([
@@ -262,9 +269,11 @@ describe("a check of one place", () => {
   it("counts what its queue holds", () => {
     const assessed = assessStock(stock, foodMap(), today);
 
-    expect(countQueue(assessed, today, "place", snoozed, freezer.id)).toBe(14);
-    expect(countQueue(assessed, today, "place", snoozed, fridge.id)).toBe(1);
-    expect(countQueue(assessed, today, "place", snoozed, "gone")).toBe(0);
+    expect(countQueue(assessed, today, { kind: "place", locationId: freezer.id }, snoozed)).toBe(
+      14,
+    );
+    expect(countQueue(assessed, today, { kind: "place", locationId: fridge.id }, snoozed)).toBe(1);
+    expect(countQueue(assessed, today, { kind: "place", locationId: "gone" }, snoozed)).toBe(0);
   });
 });
 

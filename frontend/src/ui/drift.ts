@@ -29,7 +29,7 @@ export type DriftAssessment = {
   reason: DriftReason;
 };
 
-export type CheckScope = "smart" | "unsure" | "all" | "place";
+export type CheckScope = "smart" | "unsure" | "all" | { kind: "place"; locationId: string };
 export type SmartCheckEntry = { item: StockItem; assessment: DriftAssessment };
 
 /** Precomputed household stock facts so assessing every lot takes O(N) instead of O(N²). */
@@ -285,12 +285,11 @@ function isActionableForScope(
   today: IsoDate,
   scope: CheckScope,
   skippedIds?: ReadonlySet<string>,
-  placeId?: string,
 ): boolean {
   const { item, assessment } = entry;
   if (scope === "all") return item.location.kind === "fridge";
   if (item.confirmedOn === today || skippedIds?.has(item.id)) return false;
-  if (scope === "place") return item.location.id === placeId;
+  if (typeof scope === "object") return item.location.id === scope.locationId;
   if (scope === "unsure") return assessment.unsure;
   if (!assessment.eligible) return false;
   if (item.expiresOn !== null && item.expiresOn < today) return false;
@@ -304,12 +303,11 @@ export function countQueue(
   today: IsoDate,
   scope: CheckScope,
   skippedIds?: ReadonlySet<string>,
-  placeId?: string,
 ): number {
   const capped = scope === "smart" || scope === "unsure";
   let count = 0;
   for (const entry of entries) {
-    if (!isActionableForScope(entry, today, scope, skippedIds, placeId)) continue;
+    if (!isActionableForScope(entry, today, scope, skippedIds)) continue;
     count += 1;
     if (capped && count >= SMART_CHECK_LIMIT) return SMART_CHECK_LIMIT;
   }
@@ -323,11 +321,10 @@ export function selectQueue(
   today: IsoDate,
   scope: CheckScope,
   skippedIds?: ReadonlySet<string>,
-  placeId?: string,
 ): SmartCheckEntry[] {
-  if (scope === "all" || scope === "place") {
+  if (scope === "all" || typeof scope === "object") {
     return entries
-      .filter((entry) => isActionableForScope(entry, today, scope, skippedIds, placeId))
+      .filter((entry) => isActionableForScope(entry, today, scope, skippedIds))
       .sort(byLongestUnseen);
   }
 
@@ -345,8 +342,9 @@ export function selectQueue(
  * - `unsure`: up to 10 unsure lots across all locations, grouped by location order.
  * - `smart`: up to 10 eligible fridge lots (plus unsure non-freezer lots), excluding today's
  *   sightings, past-date lots, and snoozed lots. Never pads with low-drift filler lots.
- * - `place`: every lot in the place `placeId` that nobody saw today and nobody snoozed, the
- *   longest unseen first. Stopping halfway loses nothing: the next run starts with the rest.
+ * - `{ kind: "place", locationId }`: every lot in that place that nobody saw today and nobody
+ *   snoozed, the longest unseen first. Stopping halfway loses nothing: the next run starts with
+ *   the rest.
  */
 export function smartQueue(
   stock: readonly StockItem[],
@@ -355,16 +353,8 @@ export function smartQueue(
   today: IsoDate,
   scope: CheckScope,
   skippedIds?: ReadonlySet<string>,
-  placeId?: string,
 ): SmartCheckEntry[] {
-  return selectQueue(
-    assessStock(stock, foodsById, today),
-    locations,
-    today,
-    scope,
-    skippedIds,
-    placeId,
-  );
+  return selectQueue(assessStock(stock, foodsById, today), locations, today, scope, skippedIds);
 }
 
 function skipStorageKey(householdId: string): string {
