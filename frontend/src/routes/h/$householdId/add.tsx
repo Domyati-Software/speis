@@ -29,6 +29,7 @@ import {
   InlineFoodSearch,
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
+import { recordFirstReceipt } from "../../../add/firstReceipt";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { boughtRows, replacedLots } from "../../../add/overlap";
 import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
@@ -353,12 +354,19 @@ function Unpack({
     if (message) toast({ message });
   };
 
-  const navigateAway = (options?: { ignoreBlocker: boolean }) => {
-    if (canGoBack) router.history.back(options);
-    else void router.navigate({ to: "/h/$householdId", params: { householdId }, ...options });
+  const navigateAway = (options?: { ignoreBlocker?: boolean; toEatSoon?: boolean }) => {
+    if (!options?.toEatSoon && canGoBack) router.history.back(options);
+    else
+      void router.navigate({
+        to: "/h/$householdId",
+        params: { householdId },
+        ...(options?.toEatSoon ? { replace: true } : {}),
+        ignoreBlocker: options?.ignoreBlocker,
+      });
   };
 
-  const saveAndLeave = () => {
+  /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. */
+  const saveAndLeave = (toEatSoon = false) => {
     document.documentElement.style.removeProperty("--toast-offset");
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
@@ -385,7 +393,7 @@ function Unpack({
     if (trip.mine && stateRef.current.session.some((e) => !e.undone && !e.staged)) {
       void trip.end().catch(() => undefined);
     }
-    navigateAway({ ignoreBlocker: true });
+    navigateAway({ ignoreBlocker: true, toEatSoon });
   };
 
   const { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList } =
@@ -485,11 +493,18 @@ function Unpack({
     moves.clearUndo();
     step({ type: "added", entries });
     setOverlay(null);
-    if (!hasStaged()) saveAndLeave();
+    // A household's first receipt gets a recap of what it did, on Eat soon. Every later one
+    // stays as it was.
+    const leaving = !hasStaged();
+    const undoRecap = leaving
+      ? recordFirstReceipt(householdId, entries, household?.totalAdded)
+      : null;
+    if (leaving) saveAndLeave(undoRecap !== null);
     if (entries.length === 0) return;
     toast({
       message: t("add.receipt.added", { count: addedCount(entries) }),
       undo: () => {
+        undoRecap?.();
         for (const entry of [...entries].reverse()) undoEntry(entry);
         // The take goes last: undoing it puts a waiting receipt back.
         for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);
