@@ -67,9 +67,9 @@ export function ReceiptDock({
       </p>
       {compact ? (
         <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
-          {barcode(`${DOCK_QUIET} min-h-14 min-w-0 px-2.5 text-[15px]`)}
+          {barcode(`${DOCK_QUIET} min-h-14 min-w-0 px-2.5 text-control`)}
           {receiptButton(
-            `${DOCK_PRIMARY} min-h-14 min-w-0 px-3 text-[15px]`,
+            `${DOCK_PRIMARY} min-h-14 min-w-0 px-3 text-control`,
             t("add.receipt.importShort"),
           )}
         </div>
@@ -79,13 +79,13 @@ export function ReceiptDock({
             <ReceiptMailLink householdId={householdId} className="receipt-mail text-sm" />
           )}
           {receiptButton(
-            `${DOCK_PRIMARY} min-h-14 px-4 text-center text-[17px]`,
+            `${DOCK_PRIMARY} min-h-14 px-4 text-center text-lead`,
             t("add.receipt.import"),
           )}
           <div className="mx-auto flex w-full max-w-[24rem] justify-center py-1 [@media(max-height:36rem)]:hidden">
             <ReceiptStores stores={STORES} compact />
           </div>
-          {barcode(`${DOCK_QUIET} min-h-14 px-4 text-[15px]`)}
+          {barcode(`${DOCK_QUIET} min-h-14 px-4 text-control`)}
         </div>
       )}
     </div>
@@ -149,7 +149,7 @@ export function DesktopReceiptPanel({
           <p className="m-0 text-base font-extrabold text-ink">
             {dragging ? t("add.receipt.dropActive") : t("add.receipt.dropTitle")}
           </p>
-          <p className="m-0 text-[13px] font-semibold leading-snug text-ink-2">
+          <p className="m-0 text-note font-semibold leading-snug text-ink-2">
             {t("add.receipt.dropSubtitle")}
           </p>
         </div>
@@ -161,19 +161,19 @@ export function DesktopReceiptPanel({
           hint={hint}
           disabled={busy}
           onFiles={onFiles}
-          className={`${DOCK_PRIMARY} mt-1 min-h-11 px-5 text-[15px]`}
+          className={`${DOCK_PRIMARY} mt-1 min-h-11 px-5 text-control`}
         />
       </div>
       <div className="mx-auto flex w-full max-w-[24rem] justify-center py-0.5">
         <ReceiptStores stores={STORES} />
       </div>
-      {mailPrompt && <ReceiptMailLink householdId={householdId} className="text-[14px]" />}
+      {mailPrompt && <ReceiptMailLink householdId={householdId} className="text-sm" />}
       <div className="mt-auto grid grid-cols-2 gap-2 pt-2">
         <button
           type="button"
           aria-pressed={scanning}
           onClick={() => onScanning(!scanning)}
-          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] pointer-hover:border-brand/40`}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-sm pointer-hover:border-brand/40`}
         >
           <Icon name="scan" size={18} />
           <span className="truncate">{t("add.scanBarcode")}</span>
@@ -183,7 +183,7 @@ export function DesktopReceiptPanel({
           aria-describedby={hint}
           disabled={busy}
           onClick={onPhoto}
-          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-[14px] pointer-hover:border-brand/40`}
+          className={`${DOCK_QUIET} min-h-11 min-w-0 border border-line px-3 text-sm pointer-hover:border-brand/40`}
         >
           <Icon name="camera" size={18} />
           <span className="truncate">{t("add.receipt.camera")}</span>
@@ -206,7 +206,7 @@ function ReceiptMailLink({ householdId, className }: { householdId: string; clas
       <span className="min-w-0 flex-1 font-extrabold leading-snug">
         {t("add.receipt.mailTitle")}
       </span>
-      <span className="shrink-0 whitespace-nowrap text-[13px] font-bold">
+      <span className="shrink-0 whitespace-nowrap text-note font-bold">
         {t("add.receipt.mailSetUp")}
       </span>
       <Icon name="chevronRight" size={16} />

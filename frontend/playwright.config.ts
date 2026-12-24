@@ -32,6 +32,9 @@ export default defineConfig({
     hasTouch: true,
     locale: "de-DE",
     timezoneId: TIME_ZONE,
+    // A closing sheet leaves a copy of itself behind for a quarter of a second, and a locator
+    // would find its text twice. The specs about motion ask for it themselves.
+    contextOptions: { reducedMotion: "reduce" },
     trace: "retain-on-failure",
   },
   projects: [

@@ -612,10 +612,13 @@ GET  /api/health
 
 - `rescued_this_week`: units used up this week from lots whose date was at most three days after the day they were used up, overdue lots included.
 - `this_month` and `last_month`: units `eaten` (`use_up`), `frozen` (`freeze`), and `thrown_away` (`discard`).
+- `week_streak`: the weeks in the household's streak, and `week_kept`: whether the running week is one of them. A week is active when it holds an event that says something about the food in the kitchen (`KITCHEN_KINDS` in `stock/streak.py`: adding, removing, moving, freezing, opening, dating and confirming; not lists, recipes or names). `week_streak()` walks back from the running week, counts active weeks and stops at two quiet weeks in a row. The running week is never a quiet one, because it can still be kept.
 
 Undone events do not count.
 
-`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
+`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count. The impact report's `top_wasted` adds `early_location_id`: the place most of those lots were kept, when at least half of them were thrown away before their date or had none (`spoiled_early_in` in `stock/routes.py`). The phone offers `set_shelf_life` there with `days - 1`, unless the household fixed the days or the shelf life is that short already (`shorterShelfLife` in `ui/wasteFix.ts`).
+
+`GET /impact` serves the food report. Its `spending` holds one entry for each of the same six months, oldest first, whatever `range` asks for: the month's `cents` and its `categories`, largest first. It sums the `add` events that carry a receipt's `unit_price_cents`, counted in the month they were added on the household's clock, under the category the food has today. The price is per pack, so an add of ten eggs with `pack_size` 10 counts once. An add without a price is left out, since nobody said what it cost, and so is an undone add. `category` is null for a food that was deleted since. It reads `events` only, so it needs no table and no migration.
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
@@ -1215,6 +1218,7 @@ type ReceiptReview = {
 /h/$householdId/shopping         shopping list
 /h/$householdId/settings         household: members and invites, places, your households, reminder times, leave
 /h/$householdId/waste            waste log: this or last month, what gets thrown away most
+/h/$householdId/check            fridge check; ?unsure=true only unsure lots, ?scope=all the whole fridge, ?location=<id> one place
 /welcome?step=                   first sign-in: household, Home Screen, reminder times
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household

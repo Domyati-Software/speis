@@ -1,13 +1,13 @@
 import { Link, useLocation, useRouter } from "@tanstack/react-router";
 import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useHousehold, useMe } from "../data/queries";
 import { HomeIconBadge } from "../ui/HomeIcon";
 import { haptic } from "../ui/haptics";
 import { Icon } from "../ui/Icon";
 import { DEFAULT_HOME_ICON, type HomeIcon } from "../ui/model";
 import { AvatarStack } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { NewHouseholdForm } from "./NewHouseholdForm";
 import { ROW, SMALL_BUTTON } from "./parts";
 
@@ -193,13 +193,13 @@ export function HomeSwitcherSheet({
   const others = households.filter((h) => h.id !== householdId);
 
   return (
-    <Sheet label={t("household.switch")} onClose={onClose}>
+    <Sheet title={t("household.switch")} onClose={onClose}>
       <div className="flex max-h-[75dvh] flex-col gap-3 overflow-y-auto pb-1">
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5 ring-1 ring-line">
           <HomeIconBadge icon={currentIcon} size="lg" active />
           <div className="min-w-0 flex-1">
             <div className="truncate text-lg font-extrabold text-ink">{currentName}</div>
-            <div className="mt-0.5 flex items-center gap-2 text-[13px] font-semibold text-ink-2">
+            <div className="mt-0.5 flex items-center gap-2 text-note font-semibold text-ink-2">
               {household && household.members.length > 0 && (
                 <AvatarStack members={household.members.slice(0, 4)} />
               )}
@@ -227,7 +227,7 @@ export function HomeSwitcherSheet({
                 <HomeIconBadge icon={h.icon} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{h.name}</span>
-                  <span className="block text-[13px] font-semibold text-ink-2">
+                  <span className="block text-note font-semibold text-ink-2">
                     {[
                       h.isMain ? t("household.main") : null,
                       t("household.people", { count: h.members }),

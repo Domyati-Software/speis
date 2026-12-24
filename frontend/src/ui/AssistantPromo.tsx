@@ -15,8 +15,9 @@ function readDismissed(key: string): boolean {
   }
 }
 
-/** Prominent, dismissible feature card promoting Speis's Claude/ChatGPT/Gemini connection.
- * Hides automatically once the household connects an assistant or dismisses it. */
+/** The offer to connect Claude, ChatGPT or Gemini. Eat soon carries the whole card. The other tabs
+ * say it in one line, so the same offer does not take over three screens. It hides once the
+ * household connects an assistant or dismisses it. */
 export function AssistantPromo({
   householdId,
   placement,
@@ -42,6 +43,37 @@ export function AssistantPromo({
     }
   };
 
+  if (placement !== "home") {
+    return (
+      <section className="flex items-center gap-1 rounded-2xl border border-line bg-panel pr-1 text-brand-ink dark:bg-card">
+        <Link
+          to="/h/$householdId/assistant"
+          params={{ householdId }}
+          className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl py-2 pl-3.5 text-left text-sm font-extrabold text-brand-ink no-underline"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand text-amber-fill">
+            <Icon name="sparkle" size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-bold text-ink-2">{t("intelligence.title")}</span>
+            <span className="block leading-snug [overflow-wrap:anywhere]">
+              {t(`assistantPromo.${placement}.title`)}
+            </span>
+          </span>
+          <Icon name="chevronRight" size={18} className="shrink-0 text-ink-2" />
+        </Link>
+        <button
+          type="button"
+          aria-label={t("assistantPromo.dismiss")}
+          onClick={dismiss}
+          className="pressable icon-button"
+        >
+          <Icon name="close" size={18} />
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-panel p-4 text-brand-ink dark:bg-card">
       <div className="flex h-7 items-center justify-between gap-2">
@@ -53,7 +85,7 @@ export function AssistantPromo({
           type="button"
           aria-label={t("assistantPromo.dismiss")}
           onClick={dismiss}
-          className="pressable -mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2"
+          className="pressable icon-button -mr-2"
         >
           <Icon name="close" size={18} />
         </button>

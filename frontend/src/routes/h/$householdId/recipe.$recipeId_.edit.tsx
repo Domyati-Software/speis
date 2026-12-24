@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useRecipes } from "../../../data/queries";
-import { BackToRecipes } from "../../../recipes/parts";
 import { RecipeForm } from "../../../recipes/RecipeForm";
+import { Back } from "../../../ui/Page";
 import { SkeletonList } from "../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/recipe/$recipeId_/edit")({
@@ -15,7 +15,7 @@ function EditRecipe() {
   const recipes = useRecipes(householdId).data;
   if (!recipes) {
     return (
-      <div className="mx-auto max-w-xl px-4 pt-6">
+      <div className="mx-auto max-w-(--frame-task) px-4 pt-6">
         <SkeletonList count={4} />
       </div>
     );
@@ -23,8 +23,8 @@ function EditRecipe() {
   const recipe = recipes.find((r) => r.id === recipeId);
   if (!recipe) {
     return (
-      <div className="mx-auto max-w-xl px-4 pt-6">
-        <BackToRecipes householdId={householdId} />
+      <div className="mx-auto max-w-(--frame-task) px-4 pt-6">
+        <Back householdId={householdId} to="/h/$householdId/recipes" />
         <p role="status" className="mt-6 text-center font-semibold text-ink-2">
           {t("recipes.detail.gone")}
         </p>

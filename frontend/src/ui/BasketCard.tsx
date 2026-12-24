@@ -39,7 +39,7 @@ export function BasketCard({ householdId }: { householdId: string }) {
       </span>
       <span className="min-w-0 flex-1 tabular-nums">
         {t("home.basket", { count })}
-        <span className="block text-[13px] text-brand-ink">{t("shopping.unpackNow")}</span>
+        <span className="block text-note text-brand-ink">{t("shopping.unpackNow")}</span>
       </span>
       <Icon name="chevronRight" className="shrink-0 text-ink-2" />
     </Link>

@@ -198,7 +198,7 @@ test.describe("on a phone", () => {
     const sheet = page.getByRole("dialog", { name: "Kategorie auswählen" });
     await expect(sheet.getByRole("heading", { name: "Kategorie auswählen" })).toBeFocused();
     await expect(sheet.getByRole("heading", { name: "Passend" })).toBeVisible();
-    await sheet.getByRole("button", { name: "Abbrechen" }).click();
+    await sheet.getByRole("button", { name: "Schließen" }).click();
     await expect(sheet).toBeHidden();
     await expect(product.getByLabel("Kategorie", { exact: true })).toBeFocused();
 

@@ -96,7 +96,7 @@ function Circle({ kind }: { kind: "no" | "unsure" }) {
 function Heading({ title, sub, className }: { title: string; sub: string; className?: string }) {
   return (
     <div className="min-w-0">
-      <h1 className={`app-display text-[22px] min-[360px]:text-[26px] ${className ?? ""}`}>
+      <h1 className={`app-display text-title min-[360px]:text-display ${className ?? ""}`}>
         {title}
       </h1>
       <div className="text-sm font-semibold text-ink-2">{sub}</div>
@@ -156,7 +156,7 @@ function Yes({
           >
             <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
               <LocationChip name={lot.location.name} />
-              <span className="text-[15px] font-extrabold [overflow-wrap:anywhere]">
+              <span className="text-control font-extrabold [overflow-wrap:anywhere]">
                 {lot.variant && `${lot.variant} · `}
                 {lot.counted ? countLabel(t, lot) : t("recipes.have.left", { count: lot.units })}
                 {index === 0 && lots.length > 1 && ` · ${t("recipes.have.older")}`}
@@ -264,7 +264,7 @@ function Unsure({
           </button>
         </div>
       </section>
-      <p className="mx-1 my-0 text-[13px] font-semibold text-ink-2">{t("recipes.have.certain")}</p>
+      <p className="mx-1 my-0 text-note font-semibold text-ink-2">{t("recipes.have.certain")}</p>
     </>
   );
 }
@@ -339,20 +339,20 @@ function No({
       <Link
         {...foodLink(householdId, food.id)}
         onClick={onAct}
-        className="flex min-h-11 items-center justify-between gap-2 border-line border-t pt-1.5 text-[15px] font-extrabold text-brand-ink no-underline"
+        className="flex min-h-11 items-center justify-between gap-2 border-line border-t pt-1.5 text-control font-extrabold text-brand-ink no-underline"
       >
         <span>{t("detail.openFood")}</span>
         <Icon name="chevronRight" size={18} />
       </Link>
       {usedIn.length > 0 && (
-        <div className="flex min-h-11 flex-wrap items-center gap-x-2 border-line border-t pt-1.5 text-[15px] font-bold">
+        <div className="flex min-h-11 flex-wrap items-center gap-x-2 border-line border-t pt-1.5 text-control font-bold">
           <span>{t("recipes.have.usedIn")}</span>
           {usedIn.map((recipe) => (
             <Link
               key={recipe.id}
               to="/h/$householdId/recipe/$recipeId"
               params={{ householdId, recipeId: recipe.id }}
-              className="inline-flex min-h-11 items-center font-extrabold text-brand-ink no-underline"
+              className="pressable action-text -mx-2"
             >
               {recipe.name}
             </Link>

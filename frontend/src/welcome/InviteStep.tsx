@@ -132,7 +132,7 @@ export function InviteStep({
         </div>
       )}
       {create.isError && (
-        <p role="alert" className="m-0 text-[13px] font-semibold text-danger-ink">
+        <p role="alert" className="m-0 text-note font-semibold text-danger-ink">
           {t("household.inviteFailed")}
         </p>
       )}

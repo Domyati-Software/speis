@@ -7260,6 +7260,12 @@
                             "$ref": "#/components/schemas/ImpactWasteEntry"
                         },
                         "type": "array"
+                    },
+                    "spending": {
+                        "items": {
+                            "$ref": "#/components/schemas/SpendingMonth"
+                        },
+                        "type": "array"
                     }
                 },
                 "type": "object",
@@ -7274,6 +7280,7 @@
                     "range",
                     "rescued_cents",
                     "rescued_items",
+                    "spending",
                     "tally",
                     "top_wasted",
                     "wasted_cents"
@@ -7432,6 +7439,17 @@
                     "exact": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "early_location_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -10867,6 +10885,53 @@
                 ],
                 "title": "ShoppingSetVariant"
             },
+            "SpendingCategory": {
+                "properties": {
+                    "category": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cents": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "category",
+                    "cents"
+                ],
+                "title": "SpendingCategory"
+            },
+            "SpendingMonth": {
+                "properties": {
+                    "month": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "cents": {
+                        "type": "integer"
+                    },
+                    "categories": {
+                        "items": {
+                            "$ref": "#/components/schemas/SpendingCategory"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "categories",
+                    "cents",
+                    "month"
+                ],
+                "title": "SpendingMonth"
+            },
             "Stats": {
                 "properties": {
                     "rescued_this_week": {
@@ -10892,6 +10957,14 @@
                     "rescued_cents_last_month": {
                         "type": "integer",
                         "default": 0
+                    },
+                    "week_streak": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "week_kept": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object",

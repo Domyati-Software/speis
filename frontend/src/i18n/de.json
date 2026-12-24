@@ -28,6 +28,7 @@
     "undo": "Rückgängig",
     "back": "Zurück",
     "clear": "Leeren",
+    "close": "Schließen",
     "cancel": "Abbrechen",
     "done": "Fertig",
     "save": "Speichern"
@@ -133,6 +134,10 @@
     "restCanWait": "Der Rest kann warten.",
     "rescued_one": "Diese Woche {{count}} Sache gerettet.",
     "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
+    "streak_one": "Serie: {{count}} Woche",
+    "streak_other": "Serie: {{count}} Wochen",
+    "streakKept": "Diese Woche zählt schon.",
+    "streakOpen": "Diese Woche zählt, sobald etwas ausgepackt, aufgebraucht oder geprüft wird.",
     "more": "+ {{count}} mehr",
     "basket_one": "{{count}} Sache wartet im Korb",
     "basket_other": "{{count}} Sachen warten im Korb",
@@ -242,7 +247,10 @@
       "more": "Mehr übrig",
       "confirm": "Bestätigen",
       "noneLeft": "Keine mehr (Weg)"
-    }
+    },
+    "placeTitle": "{{place}} prüfen",
+    "placeNothing": "{{place}}: Heute ist hier schon alles geprüft.",
+    "placeDone": "{{place}} ist aktuell"
   },
   "detail": {
     "manage": "{{name}} verwalten",
@@ -486,6 +494,7 @@
     "stats": "{{eaten}} gegessen, {{frozen}} eingefroren, {{discarded}} weggeworfen",
     "fewerThrown_one": "{{count}} weniger weggeworfen als letzten Monat.",
     "fewerThrown_other": "{{count}} weniger weggeworfen als letzten Monat.",
+    "streakNote": "Eine ruhige Woche bricht sie nicht.",
     "members": "Mitglieder",
     "you": "du",
     "role": {
@@ -1292,7 +1301,9 @@
       "times_other": "{{count}}-mal",
       "thisMonth": "Dieser Monat",
       "nothing": "Nichts weggeworfen.",
-      "thrownAway": "weggeworfen"
+      "thrownAway": "weggeworfen",
+      "shorten_one": "Künftig mit {{count}} Tag rechnen",
+      "shorten_other": "Künftig mit {{count}} Tagen rechnen"
     },
     "impact": {
       "title": "Eure Bilanz",
@@ -1330,7 +1341,15 @@
       "duplicateBody": "Wenn ihr etwas von der Liste lasst, weil ihr noch genug zu Hause habt, zählt der Preis als Ersparnis. Speis zählt jede Sorte nur einmal pro Tag.",
       "rule2Title": "Woher kommen die Preise?",
       "rule2Body": "Speis nutzt den Bonpreis, wenn er vorliegt. Sonst schätzt Speis den Wert anhand früherer Einkäufe oder Referenzpreise.",
-      "sheetClose": "Verstanden"
+      "sheetClose": "Verstanden",
+      "spendingTitle": "Ausgaben nach Kategorie",
+      "spendingEmpty": "Fügt einen Kassenbon hinzu. Dann seht ihr hier, wofür euer Geld draufgeht.",
+      "spendingEmptyMonth": "Kein Kassenbon in diesem Monat.",
+      "spendingMonth": "{{month}}: {{amount}}",
+      "spendingOther": "Sonstiges",
+      "spendingMore_one": "{{count}} weitere Kategorie",
+      "spendingMore_other": "{{count}} weitere Kategorien",
+      "spendingNote": "Aus den Preisen eurer Kassenbons. Was ihr ohne Bon hinzufügt, zählt nicht mit."
     },
     "welcome": {
       "progress": "Schritt {{step}} von {{of}}",
@@ -1593,8 +1612,7 @@
       "more": "Eine Portion mehr",
       "done": "Fertig gekocht",
       "cooked": "{{name}} gekocht",
-      "cookedShort": "Rezept gekocht",
-      "close": "Schließen"
+      "cookedShort": "Rezept gekocht"
     },
     "edit": {
       "titleNew": "Neues Rezept",
@@ -2159,6 +2177,7 @@
       "cta": "iPhone-Kurzbefehl einrichten"
     },
     "memories": {
+      "known": "gemerkt",
       "barcodes": {
         "title": "Barcodes",
         "body": "Ein vertrautes Produkt, beim nächsten Scan wiedererkannt."
@@ -2199,5 +2218,13 @@
     "gone": "{{name}} ist weg.",
     "missing": "{{name}} ist nicht mehr im Vorrat.",
     "expired": "Dieser Check ist nicht mehr da."
+  },
+  "firstReceipt": {
+    "title": "Dein erster Bon ist drin",
+    "count_one": "1 Teil ist jetzt im Vorrat.",
+    "count_other": "{{count}} Teile sind jetzt im Vorrat.",
+    "first": "Zuerst dran: {{name}}, {{when}}",
+    "body": "Auf „Bald essen“ steht immer oben, was zuerst weg muss.",
+    "dismiss": "Hinweis schließen"
   }
 }

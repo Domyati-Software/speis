@@ -60,7 +60,7 @@ test("switching to a catalog product preserves stock during sync and after reloa
     },
   ]);
   await openWithFreshCatalog(page, `/h/${householdId}/food/${id}`);
-  await expect(page.getByRole("banner")).toContainText("3 im Haus");
+  await expect(page.getByRole("main").locator("header")).toContainText("3 im Haus");
   const migrate = page.getByRole("button", { name: "Zum Katalogprodukt wechseln" });
   await expect(migrate).toBeVisible();
   await migrate.click();
@@ -79,16 +79,16 @@ test("switching to a catalog product preserves stock during sync and after reloa
   try {
     await expect.poll(() => catalogIds(page, householdId)).not.toContain(id);
     await expect(confirm).toBeDisabled();
-    await expect(page.getByRole("banner")).toContainText("3 im Haus");
+    await expect(page.getByRole("main").locator("header")).toContainText("3 im Haus");
   } finally {
     release();
   }
   await expect(page).toHaveURL(`/h/${householdId}/food/${milk}`);
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect.poll(() => catalogIds(page, householdId)).not.toContain(id);
-  await expect(page.getByRole("banner")).toContainText("3 im Haus");
+  await expect(page.getByRole("main").locator("header")).toContainText("3 im Haus");
   await page.reload();
-  await expect(page.getByRole("banner")).toContainText("3 im Haus");
+  await expect(page.getByRole("main").locator("header")).toContainText("3 im Haus");
   await expect(page.getByRole("button", { name: "Eigenes Produkt löschen" })).toBeHidden();
   await expect(migrate).toBeHidden();
 });
@@ -131,6 +131,6 @@ test("a renamed product shows its new name after a stale switch attempt", async 
   await dialog.getByRole("button", { name: "Wechseln", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Das Produkt hat sich geändert");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(page.getByRole("banner")).toContainText("Alpencreme");
+  await expect(page.getByRole("main").locator("header")).toContainText("Alpencreme");
   await expect(migrate).toBeHidden();
 });

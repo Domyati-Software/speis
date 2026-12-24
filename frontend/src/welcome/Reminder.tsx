@@ -96,7 +96,7 @@ export function Reminder({
             <span>SPEIS</span>
             <span>{preview}</span>
           </span>
-          <span className="block text-[15px] font-extrabold">
+          <span className="block text-control font-extrabold">
             {t("flows.welcome.notify.exampleTitle")}
           </span>
           <span className="block text-sm text-ink-3">{t("flows.welcome.notify.exampleBody")}</span>

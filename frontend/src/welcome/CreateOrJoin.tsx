@@ -38,7 +38,7 @@ function HouseholdScene({ name, icon }: { name: string; icon: HomeIcon }) {
 }
 
 const fieldClass =
-  "h-[52px] w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-focus";
+  "h-[52px] w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-lead font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-focus";
 
 /** Use the household that came with the account, or join someone else's with a code. */
 export function CreateOrJoin({
@@ -98,7 +98,7 @@ export function CreateOrJoin({
       />
       <Heading title={t("flows.welcome.householdTitle")} body={t("flows.welcome.householdBody")} />
       <section className="flex flex-col gap-2">
-        <span className="mx-1 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+        <span className="mx-1 text-note font-extrabold uppercase tracking-[0.04em] text-ink-3">
           {t("household.pickIcon")}
         </span>
         <HomeIconPicker value={icon} onChange={setIcon} disabled={busy} compact />
@@ -113,7 +113,7 @@ export function CreateOrJoin({
       )}
       <div
         aria-hidden="true"
-        className="flex items-center gap-3 text-[13px] font-extrabold text-ink-2"
+        className="flex items-center gap-3 text-note font-extrabold text-ink-2"
       >
         <span className="h-px flex-1 bg-line" />
         {t("flows.welcome.or")}
@@ -125,7 +125,7 @@ export function CreateOrJoin({
       >
         <label
           htmlFor="welcome-code"
-          className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3"
+          className="text-note font-extrabold uppercase tracking-[0.04em] text-ink-3"
         >
           {t("flows.welcome.joinLabel")}
         </label>
@@ -137,7 +137,7 @@ export function CreateOrJoin({
             autoCapitalize="characters"
             autoComplete="off"
             onChange={(event) => setCode(event.target.value)}
-            className={`${fieldClass} flex-1 px-3 text-[15px] uppercase tracking-[0.04em] placeholder:normal-case placeholder:tracking-normal max-[340px]:px-2`}
+            className={`${fieldClass} flex-1 px-3 text-control uppercase tracking-[0.04em] placeholder:normal-case placeholder:tracking-normal max-[340px]:px-2`}
           />
           <button
             type="submit"
@@ -147,7 +147,7 @@ export function CreateOrJoin({
             {t("flows.welcome.join")}
           </button>
         </div>
-        <span className="text-[13px] font-semibold text-ink-2">{t("flows.welcome.joinHint")}</span>
+        <span className="text-note font-semibold text-ink-2">{t("flows.welcome.joinHint")}</span>
       </form>
       <AccountHint />
     </Page>

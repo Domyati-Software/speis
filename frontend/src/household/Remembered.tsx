@@ -1,6 +1,5 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { storeName } from "../add/ReceiptStores";
 import { creationCommands, forgetLinkCommand, relinkCommand } from "../data/commands";
@@ -11,6 +10,7 @@ import { FixSearchSheet, GuessMark, useLinkWords } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
 import { Tile, useLanguage, useLotName, useName, useToday, useVariantLabel } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { SheetToast, useUndoable } from "../ui/toast";
 import { VariantForm } from "../ui/VariantSheet";
 
@@ -69,7 +69,7 @@ export function LinkRow({ link, onOpen }: { link: RememberedLink; onOpen: () => 
           <span title={label} className="block truncate text-base font-extrabold">
             {label}
           </span>
-          <span className="flex min-w-0 items-start gap-1 text-[13px] font-semibold leading-snug text-ink-2">
+          <span className="flex min-w-0 items-start gap-1 text-note font-semibold leading-snug text-ink-2">
             {link.source === "barcode" && (
               <Icon name="barcode" size={14} className="mt-[2px] shrink-0" />
             )}
@@ -102,16 +102,12 @@ export function SheetButton({
   chevron?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="pressable hover-row flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left text-base font-extrabold"
-    >
+    <button type="button" onClick={onClick} className="pressable option-row">
       <Icon name={icon} className={`shrink-0 ${tone}`} />
       <span className={`min-w-0 flex-1 ${tone === "text-danger-ink" ? tone : ""}`}>
         <span className="block leading-snug [overflow-wrap:anywhere]">{children}</span>
         {hint && (
-          <span className="mt-0.5 block text-[13px] font-semibold leading-snug text-ink-2 [overflow-wrap:anywhere]">
+          <span className="mt-0.5 block text-note font-semibold leading-snug text-ink-2 [overflow-wrap:anywhere]">
             {hint}
           </span>
         )}
@@ -223,20 +219,21 @@ export function LinkSheet({
   });
 
   return (
-    <Sheet label={what} onClose={onClose} above={<SheetToast />}>
+    <Sheet
+      title={what}
+      eyebrow={
+        <span className="section-label mb-0.5">
+          {[kind, whereFrom(link)].filter(Boolean).join(" · ")}
+        </span>
+      }
+      onClose={onClose}
+      above={<SheetToast />}
+    >
       <div className="flex flex-col gap-3 overflow-y-auto">
-        <div className="mx-1">
-          <span className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-            {[kind, whereFrom(link)].filter(Boolean).join(" · ")}
-          </span>
-          <h2 className="sheet-title mt-0.5">{what}</h2>
-        </div>
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">
           <LinkTile link={link} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-              {t("remembers.becomes")}
-            </span>
+            <span className="section-label">{t("remembers.becomes")}</span>
             <span className="mt-0.5 block text-xl font-extrabold leading-tight [overflow-wrap:anywhere]">
               {link.food ? lotName(link.food, link.variant) : t("remembers.notFood")}
             </span>
@@ -297,13 +294,6 @@ export function LinkSheet({
             {t("remembers.forget")}
           </SheetButton>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="pressable -mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
       </div>
     </Sheet>
   );

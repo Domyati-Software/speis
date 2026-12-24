@@ -1,13 +1,13 @@
 import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { creationCategories, creationCommands } from "../data/commands";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice } from "../ui/model";
 import { PrimaryButton } from "../ui/parts";
+import { ConfirmSheet, DangerButton } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
 import { useToast } from "../ui/toast";
 import { IngredientEditor, useIngredientSearch } from "./IngredientEditor";
@@ -117,11 +117,11 @@ export function RecipeForm({
     <>
       <form
         onSubmit={save}
-        className="page-enter relative mx-auto grid min-h-dvh max-w-xl auto-rows-min grid-cols-1 gap-6 bg-canvas px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[calc(108px+env(safe-area-inset-bottom))] sm:px-6 lg:max-w-[960px] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-x-10 lg:pt-8 lg:pb-12"
+        className="page-enter relative mx-auto grid min-h-dvh max-w-(--frame-task) auto-rows-min grid-cols-1 gap-6 bg-canvas px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[calc(108px+env(safe-area-inset-bottom))] sm:px-6 lg:max-w-[960px] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-x-10 lg:pt-8 lg:pb-12"
       >
         <header className="-mb-5 flex min-h-20 items-center gap-2.5 lg:col-span-2 lg:mb-0 lg:gap-4">
           <RoundButton label={t("recipes.edit.cancel")} icon="close" onClick={leave} />
-          <h1 className="app-display text-[clamp(22px,7vw,32px)] text-brand-ink lg:text-[42px]">
+          <h1 className="app-display text-[clamp(22px,7vw,32px)] text-brand-ink lg:text-display-xl">
             {recipe ? t("recipes.edit.title") : t("recipes.edit.titleNew")}
           </h1>
           {recipe ? (
@@ -156,7 +156,7 @@ export function RecipeForm({
                   search.current?.focus();
                 }
               }}
-              className="block h-10 w-full bg-transparent text-[20px] min-[375px]:text-[22px] font-extrabold tracking-tight text-ink truncate focus:text-clip outline-none placeholder:font-semibold placeholder:text-ink-2/75"
+              className="block h-10 w-full bg-transparent text-xl min-[375px]:text-title font-extrabold tracking-tight text-ink truncate focus:text-clip outline-none placeholder:font-semibold placeholder:text-ink-2/75"
             />
           </label>
           <div className="flex min-h-[66px] items-center justify-between gap-1">
@@ -190,12 +190,10 @@ export function RecipeForm({
 
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-1">
-            <label htmlFor={stepsId} className="form-title max-[375px]:text-[19px]">
+            <label htmlFor={stepsId} className="form-title max-[375px]:text-xl">
               {t("recipes.edit.steps")}
             </label>
-            <span className="text-[13px] font-semibold text-ink-2">
-              {t("recipes.edit.optional")}
-            </span>
+            <span className="text-note font-semibold text-ink-2">{t("recipes.edit.optional")}</span>
           </div>
           <textarea
             id={stepsId}
@@ -208,7 +206,7 @@ export function RecipeForm({
           />
         </div>
 
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-xl bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] sm:px-6 lg:sticky lg:top-4 lg:bottom-4 lg:self-start lg:p-0">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-(--frame-task) bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] sm:px-6 lg:sticky lg:top-4 lg:bottom-4 lg:self-start lg:p-0">
           <button
             type="submit"
             disabled={!draft.name.trim()}
@@ -235,34 +233,15 @@ export function RecipeForm({
         />
       )}
       {blocker.status === "blocked" && (
-        <Sheet label={t("recipes.edit.leave")} onClose={blocker.reset} history={false}>
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="sheet-title">{t("recipes.edit.leave")}</h2>
-              <p className="m-0 mt-1 text-[15px] font-semibold leading-snug text-ink-2">
-                {t("recipes.edit.leaveBody")}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={blocker.reset}
-              aria-label={t("detail.close")}
-              className="pressable -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
-            >
-              <Icon name="close" size={20} />
-            </button>
-          </div>
-          <div className="flex flex-col gap-2 pt-2">
-            <PrimaryButton onClick={blocker.reset}>{t("recipes.edit.keepEditing")}</PrimaryButton>
-            <button
-              type="button"
-              onClick={blocker.proceed}
-              className="pressable action-compact inline-flex w-full items-center justify-center px-4 font-extrabold text-danger-ink"
-            >
-              {t("recipes.edit.discard")}
-            </button>
-          </div>
-        </Sheet>
+        <ConfirmSheet
+          title={t("recipes.edit.leave")}
+          subtitle={t("recipes.edit.leaveBody")}
+          onClose={blocker.reset}
+          history={false}
+        >
+          <PrimaryButton onClick={blocker.reset}>{t("recipes.edit.keepEditing")}</PrimaryButton>
+          <DangerButton onClick={blocker.proceed}>{t("recipes.edit.discard")}</DangerButton>
+        </ConfirmSheet>
       )}
     </>
   );
