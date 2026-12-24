@@ -1,9 +1,10 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
-import { Icon, type IconName } from "./Icon";
+import { DisclosurePanel } from "../food/Disclosure";
+import { Icon } from "./Icon";
 import {
   abandoned,
   addDays,
@@ -161,6 +162,7 @@ export function ExpiredSheet({
   const kind = useBy ? "useBy" : "bestBefore";
   const message = estimated ? (`${kind}Estimated` as const) : kind;
   const editDate = () => setSettingDate(true);
+  const fixId = `${item.id}-fix`;
 
   return (
     <Sheet label={t("flows.expired.label")} onClose={onLater} above={<SheetToast />}>
@@ -193,6 +195,14 @@ export function ExpiredSheet({
             {t(`flows.expired.${message}`, { when })}
           </p>
         </div>
+        <button
+          type="button"
+          className="pressable -mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
+          aria-label={t("detail.close")}
+          onClick={onLater}
+        >
+          <Icon name="close" size={20} />
+        </button>
       </div>
       <div
         className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[13px] leading-snug ${
@@ -221,43 +231,64 @@ export function ExpiredSheet({
         <button
           type="button"
           onClick={() => answer("discarded")}
-          className="pressable flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-ink"
+          className="pressable action-outline action-compact w-full gap-2.5 text-base text-ink"
         >
           <Icon name="bin" size={20} />
           {t("actions.discarded")}
         </button>
         {!useBy && (
-          <HintButton
-            icon="eye"
-            label={t("flows.expired.stillFine")}
-            hint={t("flows.expired.stillFineHint")}
+          <button
+            type="button"
             onClick={stillFine}
-          />
-        )}
-        {estimated ? (
-          <QuietButton
-            icon="calendar"
-            expanded={fixing}
-            controls={`${item.id}-fix`}
-            onClick={() => setFixing((open) => !open)}
+            className="pressable action-outline action-compact w-full flex-col gap-0 border-amber-line py-2 text-amber-ink"
           >
-            {t("flows.expired.fix")}
-          </QuietButton>
-        ) : (
-          <QuietButton icon="calendar" onClick={editDate}>
-            {t(useBy ? "flows.expired.correctDate" : "flows.expired.changeDate")}
-          </QuietButton>
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <Icon name="eye" size={18} />
+              {t("flows.expired.stillFine")}
+            </span>
+            <span className="text-[12.5px] font-semibold">{t("flows.expired.stillFineHint")}</span>
+          </button>
         )}
-        {estimated && fixing && (
-          <div id={`${item.id}-fix`} className="flex flex-col gap-2">
-            <FixButton icon="calendar" onClick={editDate}>
-              {t(useBy ? "flows.expired.correctDate" : "flows.expired.setBestBefore")}
-            </FixButton>
-            <FixButton icon={useBy ? "eye" : "warn"} onClick={correctKind}>
-              {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
-            </FixButton>
-          </div>
-        )}
+        <div className="flex flex-col">
+          <button
+            type="button"
+            onClick={estimated ? () => setFixing((open) => !open) : editDate}
+            aria-expanded={estimated ? fixing : undefined}
+            aria-controls={estimated ? fixId : undefined}
+            className="pressable -my-1 inline-flex min-h-11 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
+          >
+            <Icon name="calendar" size={14} />
+            {t(
+              estimated
+                ? "flows.expired.fix"
+                : useBy
+                  ? "flows.expired.correctDate"
+                  : "flows.expired.changeDate",
+            )}
+          </button>
+          {estimated && (
+            <DisclosurePanel id={fixId} open={fixing}>
+              <div className="flex flex-col gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={editDate}
+                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left text-ink-2"
+                >
+                  <Icon name="calendar" size={16} className="shrink-0" />
+                  {t(useBy ? "flows.expired.correctDate" : "flows.expired.setBestBefore")}
+                </button>
+                <button
+                  type="button"
+                  onClick={correctKind}
+                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left text-ink-2"
+                >
+                  <Icon name={useBy ? "eye" : "warn"} size={16} className="shrink-0" />
+                  {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
+                </button>
+              </div>
+            </DisclosurePanel>
+          )}
+        </div>
       </div>
       <div className="-mt-1 -mb-2.5 mx-1 flex items-center justify-between">
         <span className="text-[13px] font-bold text-ink-2">
@@ -272,81 +303,5 @@ export function ExpiredSheet({
         </button>
       </div>
     </Sheet>
-  );
-}
-
-/** A choice with a line under it that says what it does. */
-function HintButton({
-  icon,
-  label,
-  hint,
-  onClick,
-}: {
-  icon: IconName;
-  label: string;
-  hint: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="pressable flex min-h-[52px] flex-col items-center justify-center rounded-2xl border-[1.5px] border-amber-line bg-card px-3 py-2 text-[15px] font-extrabold text-amber-ink"
-    >
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-        <Icon name={icon} size={18} />
-        {label}
-      </span>
-      <span className="text-[12.5px] font-semibold">{hint}</span>
-    </button>
-  );
-}
-
-/** The one quiet way to the corrections, which most people never need. */
-function QuietButton({
-  icon,
-  expanded,
-  controls,
-  onClick,
-  children,
-}: {
-  icon: IconName;
-  expanded?: boolean;
-  controls?: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={expanded}
-      aria-controls={expanded ? controls : undefined}
-      className="pressable -my-1 inline-flex min-h-11 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
-    >
-      <Icon name={icon} size={14} />
-      {children}
-    </button>
-  );
-}
-
-function FixButton({
-  icon,
-  onClick,
-  children,
-}: {
-  icon: IconName;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="pressable flex min-h-11 items-center gap-2 rounded-2xl border-[1.5px] border-line bg-card px-3.5 py-2 text-left text-sm font-extrabold leading-snug text-ink-2"
-    >
-      <Icon name={icon} size={16} className="shrink-0" />
-      {children}
-    </button>
   );
 }
