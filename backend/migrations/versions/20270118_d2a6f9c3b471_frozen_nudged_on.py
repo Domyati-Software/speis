@@ -1,7 +1,7 @@
 """Remember the day a member was last told what has been in the freezer for long.
 
 Revision ID: d2a6f9c3b471
-Revises: c7e1b4f2a906
+Revises: d4f8e2a1b603
 """
 
 from collections.abc import Sequence
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d2a6f9c3b471"
-down_revision: str | None = "c7e1b4f2a906"
+down_revision: str | None = "d4f8e2a1b603"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

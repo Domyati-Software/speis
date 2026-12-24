@@ -18,6 +18,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { LeaveSheet, UnpackHeader } from "../../../add/AddPage";
+import { rememberShop } from "../../../add/afterShop";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
 import { FailedReceiptMail } from "../../../add/FailedReceiptMail";
@@ -492,6 +493,7 @@ function Unpack({
     send(...commands);
     moves.clearUndo();
     step({ type: "added", entries });
+    rememberShop(householdId, boughtRows(entries), today);
     setOverlay(null);
     // A household's first receipt gets a recap of what it did, on Eat soon. Every later one
     // stays as it was.

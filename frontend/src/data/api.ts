@@ -296,6 +296,15 @@ export function createApiData(
       ),
     cancelFirstCheck: (id) =>
       ok(api.DELETE("/api/households/{household_id}/first-check", household(id))),
+    bookCheckReminder: (id, when) =>
+      ok(
+        api.POST("/api/households/{household_id}/check-reminder", {
+          ...household(id),
+          body: when,
+        }),
+      ),
+    cancelCheckReminder: (id) =>
+      ok(api.DELETE("/api/households/{household_id}/check-reminder", household(id))),
     landFirstCheck: async (id, nudgeId) =>
       (
         await ok(

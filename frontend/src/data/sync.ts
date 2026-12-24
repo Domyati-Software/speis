@@ -47,12 +47,26 @@ function householdOf(key: readonly unknown[]) {
 /** A profile saved by an earlier version, before some of its fields existed. */
 type CachedHousehold = Omit<
   HouseholdRef,
-  "notifyExpiry" | "notifyCheck" | "notifyFreezer" | "freezerAfterMonths" | "freezerEveryDays"
+  | "notifyExpiry"
+  | "expiryWarningDays"
+  | "notifyCheck"
+  | "checkEveryDays"
+  | "combineCheckWithExpiry"
+  | "notifyFreezer"
+  | "freezerAfterMonths"
+  | "freezerEveryDays"
 > &
   Partial<
     Pick<
       HouseholdRef,
-      "notifyExpiry" | "notifyCheck" | "notifyFreezer" | "freezerAfterMonths" | "freezerEveryDays"
+      | "notifyExpiry"
+      | "expiryWarningDays"
+      | "notifyCheck"
+      | "checkEveryDays"
+      | "combineCheckWithExpiry"
+      | "notifyFreezer"
+      | "freezerAfterMonths"
+      | "freezerEveryDays"
     >
   >;
 type CachedMe = Omit<
@@ -79,7 +93,10 @@ function upgradeProfile({ digestTime, ...saved }: CachedMe): Me {
       return {
         ...h,
         notifyExpiry,
+        expiryWarningDays: h.expiryWarningDays ?? [2, 0, -1],
         notifyCheck: h.notifyCheck ?? notifyExpiry,
+        checkEveryDays: h.checkEveryDays ?? 7,
+        combineCheckWithExpiry: h.combineCheckWithExpiry ?? true,
         notifyFreezer: h.notifyFreezer ?? true,
         freezerAfterMonths: h.freezerAfterMonths ?? 3,
         freezerEveryDays: h.freezerEveryDays ?? 30,

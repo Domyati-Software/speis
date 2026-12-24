@@ -2038,6 +2038,154 @@
                 "deprecated": false
             }
         },
+        "/api/households/{household_id}/check-reminder": {
+            "post": {
+                "summary": "Book",
+                "operationId": "ApiHouseholdsHouseholdIdCheckReminderBook",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CheckReminder"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Me"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            },
+            "delete": {
+                "summary": "Cancel",
+                "operationId": "ApiHouseholdsHouseholdIdCheckReminderCancel",
+                "parameters": [
+                    {
+                        "name": "household_id",
+                        "in": "path",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true,
+                        "deprecated": false
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Request fulfilled, document follows",
+                        "headers": {},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Me"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Bad request syntax or unsupported method",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "status_code": {
+                                            "type": "integer"
+                                        },
+                                        "detail": {
+                                            "type": "string"
+                                        },
+                                        "extra": {
+                                            "additionalProperties": {},
+                                            "type": [
+                                                "null",
+                                                "object",
+                                                "array"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object",
+                                    "required": [
+                                        "detail",
+                                        "status_code"
+                                    ],
+                                    "description": "Validation Exception",
+                                    "examples": [
+                                        {
+                                            "status_code": 400,
+                                            "detail": "Bad Request",
+                                            "extra": {}
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "deprecated": false
+            }
+        },
         "/api/households/{household_id}/foods": {
             "get": {
                 "summary": "Catalog",
@@ -5859,6 +6007,28 @@
                 ],
                 "title": "CheckOptions"
             },
+            "CheckReminder": {
+                "properties": {
+                    "at": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "next_reminder": {
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object",
+                "required": [],
+                "title": "CheckReminder"
+            },
             "CheckStock": {
                 "properties": {
                     "id": {
@@ -7132,7 +7302,19 @@
                     "notify_expiry": {
                         "type": "boolean"
                     },
+                    "expiry_warning_days": {
+                        "items": {
+                            "type": "integer"
+                        },
+                        "type": "array"
+                    },
                     "notify_check": {
+                        "type": "boolean"
+                    },
+                    "check_every_days": {
+                        "type": "integer"
+                    },
+                    "combine_check_with_expiry": {
                         "type": "boolean"
                     },
                     "notify_freezer": {
@@ -7147,6 +7329,12 @@
                     "notify_trips": {
                         "type": "boolean"
                     },
+                    "notify_receipts": {
+                        "type": "boolean"
+                    },
+                    "receipt_push_silent": {
+                        "type": "boolean"
+                    },
                     "member_count": {
                         "type": "integer"
                     },
@@ -7155,11 +7343,35 @@
                     },
                     "can_personalize": {
                         "type": "boolean"
+                    },
+                    "check_remind_at": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "show_after_shop": {
+                        "type": "boolean"
+                    },
+                    "check_reminder_delay_minutes": {
+                        "type": "integer",
+                        "maximum": 1440.0,
+                        "minimum": 15.0
                     }
                 },
                 "type": "object",
                 "required": [
                     "can_personalize",
+                    "check_every_days",
+                    "check_remind_at",
+                    "check_reminder_delay_minutes",
+                    "combine_check_with_expiry",
+                    "expiry_warning_days",
                     "freezer_after_months",
                     "freezer_every_days",
                     "icon",
@@ -7169,9 +7381,12 @@
                     "notify_check",
                     "notify_expiry",
                     "notify_freezer",
+                    "notify_receipts",
                     "notify_trips",
                     "owner_count",
-                    "role"
+                    "receipt_push_silent",
+                    "role",
+                    "show_after_shop"
                 ],
                 "title": "HouseholdSummary"
             },
@@ -8708,7 +8923,42 @@
                             }
                         ]
                     },
+                    "expiry_warning_days": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "type": "integer"
+                                },
+                                "type": "array"
+                            }
+                        ],
+                        "minItems": 1,
+                        "description": "Days relative to expiry date when reminders fire (-1 = day after, 0 = on date, 1..30 = days before).",
+                        "examples": [
+                            [
+                                2,
+                                0,
+                                -1
+                            ]
+                        ]
+                    },
                     "notify_check": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "check_every_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 60,
+                        "minimum": 1
+                    },
+                    "combine_check_with_expiry": {
                         "oneOf": [
                             {
                                 "type": "boolean"
@@ -8739,6 +8989,36 @@
                         ],
                         "maximum": 365,
                         "minimum": 1
+                    },
+                    "notify_receipts": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "receipt_push_silent": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "show_after_shop": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "check_reminder_delay_minutes": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 1440,
+                        "minimum": 15
                     },
                     "icon": {
                         "oneOf": [

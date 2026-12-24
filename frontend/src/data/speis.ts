@@ -113,6 +113,9 @@ export interface SpeisData {
   firstCheck(householdId: string): Promise<ApiFirstCheck>;
   bookFirstCheck(householdId: string, booking: ApiBooking): Promise<ApiFirstCheck>;
   cancelFirstCheck(householdId: string): Promise<ApiFirstCheck>;
+  /** Asks for one fridge check reminder, or takes it back. Each needs the network. */
+  bookCheckReminder(householdId: string, when: Schemas["CheckReminder"]): Promise<ApiMe>;
+  cancelCheckReminder(householdId: string): Promise<ApiMe>;
   /** Records that the check's push was opened, and answers the lot it asks about. */
   landFirstCheck(householdId: string, nudgeId: string): Promise<ApiLotKey>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;

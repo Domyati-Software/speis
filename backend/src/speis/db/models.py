@@ -193,6 +193,15 @@ class Membership(Base):
             f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
             name="icon",
         ),
+        CheckConstraint(
+            "cardinality(expiry_warning_days) > 0",
+            name="expiry_warning_days_nonempty",
+        ),
+        CheckConstraint("check_every_days between 1 and 60", name="check_every_days"),
+        CheckConstraint(
+            "check_reminder_delay_minutes between 15 and 1440",
+            name="check_reminder_delay_minutes",
+        ),
         CheckConstraint("freezer_after_months between 1 and 24", name="freezer_after_months"),
         CheckConstraint("freezer_every_days between 1 and 365", name="freezer_every_days"),
     )
@@ -207,15 +216,28 @@ class Membership(Base):
     icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
+    expiry_warning_days: Mapped[list[int]] = mapped_column(
+        ARRAY(SmallInteger()),
+        server_default="{2,0,-1}",
+    )
     notify_check: Mapped[bool] = mapped_column(server_default="true")
+    check_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="7")
+    combine_check_with_expiry: Mapped[bool] = mapped_column(server_default="true")
     notify_freezer: Mapped[bool] = mapped_column(server_default="true")
     freezer_after_months: Mapped[int] = mapped_column(SmallInteger(), server_default="3")
     freezer_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="30")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
+    notify_receipts: Mapped[bool] = mapped_column(server_default="true")
+    receipt_push_silent: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
     frozen_nudged_on: Mapped[date | None]
+    # When to send the fridge check reminder this member asked for. Cleared when it is claimed or
+    # cancelled.
+    check_remind_at: Mapped[datetime | None]
+    show_after_shop: Mapped[bool] = mapped_column(server_default="true")
+    check_reminder_delay_minutes: Mapped[int] = mapped_column(SmallInteger(), server_default="60")
     shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod

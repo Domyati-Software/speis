@@ -364,8 +364,17 @@ export function createMembershipSaver(
                       ...(changes.notify_expiry !== undefined
                         ? { notifyExpiry: saved.notifyExpiry }
                         : {}),
+                      ...(changes.expiry_warning_days !== undefined
+                        ? { expiryWarningDays: saved.expiryWarningDays }
+                        : {}),
                       ...(changes.notify_check !== undefined
                         ? { notifyCheck: saved.notifyCheck }
+                        : {}),
+                      ...(changes.check_every_days !== undefined
+                        ? { checkEveryDays: saved.checkEveryDays }
+                        : {}),
+                      ...(changes.combine_check_with_expiry !== undefined
+                        ? { combineCheckWithExpiry: saved.combineCheckWithExpiry }
                         : {}),
                       ...(changes.notify_freezer !== undefined
                         ? { notifyFreezer: saved.notifyFreezer }
@@ -375,6 +384,18 @@ export function createMembershipSaver(
                         : {}),
                       ...(changes.freezer_every_days !== undefined
                         ? { freezerEveryDays: saved.freezerEveryDays }
+                        : {}),
+                      ...(changes.notify_receipts !== undefined
+                        ? { notifyReceipts: saved.notifyReceipts }
+                        : {}),
+                      ...(changes.receipt_push_silent !== undefined
+                        ? { receiptPushSilent: saved.receiptPushSilent }
+                        : {}),
+                      ...(changes.show_after_shop !== undefined
+                        ? { showAfterShop: saved.showAfterShop }
+                        : {}),
+                      ...(changes.check_reminder_delay_minutes !== undefined
+                        ? { checkReminderDelayMinutes: saved.checkReminderDelayMinutes }
                         : {}),
                       ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
                     }

@@ -403,6 +403,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/check-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book */
+        post: operations["ApiHouseholdsHouseholdIdCheckReminderBook"];
+        /** Cancel */
+        delete: operations["ApiHouseholdsHouseholdIdCheckReminderCancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/foods": {
         parameters: {
             query?: never;
@@ -1113,6 +1131,12 @@ export interface components {
             days: string[];
             times: string[];
         };
+        /** CheckReminder */
+        CheckReminder: {
+            at?: string | null;
+            /** @default false */
+            next_reminder?: boolean;
+        };
         /** CheckStock */
         CheckStock: {
             /** Format: uuid */
@@ -1385,14 +1409,22 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
+            expiry_warning_days: number[];
             notify_check: boolean;
+            check_every_days: number;
+            combine_check_with_expiry: boolean;
             notify_freezer: boolean;
             freezer_after_months: number;
             freezer_every_days: number;
             notify_trips: boolean;
+            notify_receipts: boolean;
+            receipt_push_silent: boolean;
             member_count: number;
             owner_count: number;
             can_personalize: boolean;
+            check_remind_at: string | null;
+            show_after_shop: boolean;
+            check_reminder_delay_minutes: number;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
@@ -1774,10 +1806,25 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            /**
+             * @description Days relative to expiry date when reminders fire (-1 = day after, 0 = on date, 1..30 = days before).
+             * @example [
+             *       2,
+             *       0,
+             *       -1
+             *     ]
+             */
+            expiry_warning_days?: number[];
             notify_check?: boolean;
+            check_every_days?: number;
+            combine_check_with_expiry?: boolean;
             notify_freezer?: boolean;
             freezer_after_months?: number;
             freezer_every_days?: number;
+            notify_receipts?: boolean;
+            receipt_push_silent?: boolean;
+            show_after_shop?: boolean;
+            check_reminder_delay_minutes?: number;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */
@@ -3496,6 +3543,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Landing"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdCheckReminderBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckReminder"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdCheckReminderCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
                 };
             };
             /** @description Bad request syntax or unsupported method */

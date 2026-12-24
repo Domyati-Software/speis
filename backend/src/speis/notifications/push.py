@@ -136,6 +136,8 @@ class Push(Struct, frozen=True):
     # When the push stops being worth showing. It goes out with no more time than is left, and
     # the service worker drops it if it arrives later.
     deadline: datetime | None = None
+    # Explicit silence preference for the service worker; None lets it use its default.
+    silent: bool | None = None
 
 
 def message_badge(message: Message) -> int | None:
@@ -150,14 +152,27 @@ def message_badge(message: Message) -> int | None:
 
 
 def message_push(
-    message: Message, url: str, tag: str, deadline: datetime | None = None
+    message: Message,
+    url: str,
+    tag: str,
+    deadline: datetime | None = None,
+    *,
+    silent: bool | None = None,
 ) -> Callable[[Locale], Push]:
     """The push that says `message` in a recipient's language."""
 
     def push(locale: Locale) -> Push:
         title, body = render(message, locale)
         badge = message_badge(message)
-        return Push(title=title, body=body, url=url, tag=tag, badge=badge, deadline=deadline)
+        return Push(
+            title=title,
+            body=body,
+            url=url,
+            tag=tag,
+            badge=badge,
+            deadline=deadline,
+            silent=silent,
+        )
 
     return push
 
@@ -240,13 +255,17 @@ class Notice(Struct, frozen=True):
     message: Message
     url: str
     tag: str
+    silent: bool | None = None
 
 
 async def push_quietly(sessions: Sessions, notice: Notice, sender: PushSender) -> None:
     """Sends a notice from a background task, where a failed push must not fail anything."""
     try:
         await push_to_users(
-            sessions, notice.user_ids, message_push(notice.message, notice.url, notice.tag), sender
+            sessions,
+            notice.user_ids,
+            message_push(notice.message, notice.url, notice.tag, silent=notice.silent),
+            sender,
         )
     except Exception as error:
         logger.error("Sending a push failed (%s)", type(error).__name__)

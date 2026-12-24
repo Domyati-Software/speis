@@ -1,5 +1,5 @@
 import asyncio
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -18,6 +18,12 @@ from tests.stock_helpers import CREAM, MILK, PUDDING, SALT, Home, join
 from tests.stock_helpers import command as stock_command
 
 BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def at(day: date, hour: int, minute: int = 0, second: int = 0) -> datetime:
+    return datetime.combine(day, time(hour, minute, second), tzinfo=BERLIN)
+
+
 ENDPOINT = "https://fcm.googleapis.com/fcm/send/phone-1"
 
 
@@ -185,11 +191,11 @@ async def digest_history(settings: Settings) -> list[tuple[datetime | None, date
 MORNING = datetime(2026, 12, 9, 8, 30, tzinfo=BERLIN)
 
 
-async def test_a_lot_expiring_tomorrow_brings_one_reminder_that_day(
+async def test_a_lot_expiring_in_two_days_brings_one_reminder_that_day(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
 ) -> None:
     anna = await subscribed(await Home.of(await make_user("Anna")))
-    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-11"))
 
     first = await send_due_reminders(sessions, MORNING, pushes)
     again = await send_due_reminders(sessions, MORNING + timedelta(minutes=15), pushes)
@@ -200,7 +206,7 @@ async def test_a_lot_expiring_tomorrow_brings_one_reminder_that_day(
             ENDPOINT,
             Push(
                 title="Bald essen",
-                body="Milch läuft morgen ab.",
+                body="Milch läuft übermorgen ab.",
                 url=f"/h/{anna.id}",
                 tag=f"digest:{anna.id}:2026-12-09T08:00",
                 badge=1,
@@ -245,7 +251,7 @@ async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
     anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
     await anna.client.put("/api/me", json={"digest_times": ["08:00", "08:05"]})
     await anna.send(
-        anna.add(MILK, expires_on="2027-01-03"),
+        anna.add(MILK, expires_on="2027-01-04"),
         anna.add(CREAM, expires_on="2027-01-05"),
         anna.add(PUDDING, expires_on="2027-01-05"),
     )
@@ -269,6 +275,29 @@ async def test_lots_nobody_has_seen_open_the_fridge_check_at_most_weekly(
     assert await digest_history(settings) == [(datetime(2026, 12, 31, 8), date(2026, 12, 31))]
 
 
+async def test_a_due_fridge_check_arrives_in_the_expiry_reminder_and_counts_as_the_weekly_one(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-04"),
+        anna.add(CREAM, expires_on="2027-01-05"),
+        anna.add(PUDDING, expires_on="2027-01-05"),
+        anna.add(SALT, expires_on="2026-12-31"),
+    )
+    four_weeks_on = MORNING + timedelta(days=22)
+
+    sent = await send_due_reminders(sessions, four_weeks_on, pushes)
+    next_day = await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes)
+
+    assert (sent, next_day) == (1, 1)
+    assert [(push.body, push.url) for _, push in pushes.sent] == [
+        ("Salt expires today. Also: is Fresh milk still there?", f"/h/{anna.id}"),
+        ("Salt passed its date yesterday. Still good or toss it?", f"/h/{anna.id}"),
+    ]
+    assert await digest_history(settings) == [(datetime(2027, 1, 1, 8), date(2026, 12, 31))]
+
+
 async def test_recent_confirm_by_another_member_cools_down_check_digest(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush
 ) -> None:
@@ -276,7 +305,7 @@ async def test_recent_confirm_by_another_member_cools_down_check_digest(
     ben = await join(anna, await make_user("Ben", locale="en"))
     later = "2027-01-05"
     await anna.send(
-        anna.add(MILK, expires_on="2027-01-03"),
+        anna.add(MILK, expires_on="2027-01-04"),
         anna.add(CREAM, expires_on=later),
         anna.add(PUDDING, expires_on=later),
         anna.add(SALT, expires_on="2027-03-01"),
@@ -391,7 +420,7 @@ async def test_ineffective_and_future_confirms_do_not_cool_down_check_digest(
     anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
     later = "2027-01-05"
     await anna.send(
-        anna.add(MILK, expires_on="2027-01-03"),
+        anna.add(MILK, expires_on="2027-01-04"),
         anna.add(CREAM, expires_on=later),
         anna.add(PUDDING, expires_on=later),
         anna.add(SALT, expires_on="2027-03-01"),
@@ -423,7 +452,7 @@ async def test_outside_the_three_hours_after_the_time_nothing_is_sent(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush
 ) -> None:
     anna = await subscribed(await Home.of(await make_user("Anna")))
-    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-11"))
 
     early = await send_due_reminders(sessions, MORNING - timedelta(minutes=31), pushes)
     late = await send_due_reminders(sessions, MORNING + timedelta(hours=2, minutes=30), pushes)
@@ -437,7 +466,7 @@ async def test_a_phone_the_push_service_forgot_is_dropped(
 ) -> None:
     other = "https://fcm.googleapis.com/fcm/send/phone-2"
     anna = await subscribed(await subscribed(await Home.of(await make_user("Anna"))), other)
-    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-11"))
     pushes.answers[ENDPOINT] = "gone"
 
     await send_due_reminders(sessions, MORNING, pushes)
@@ -450,7 +479,7 @@ async def test_a_member_without_a_phone_signed_up_gets_nothing(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
 ) -> None:
     anna = await Home.of(await make_user("Anna"))
-    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-11"))
 
     assert await send_due_reminders(sessions, MORNING, pushes) == 0
     assert await digest_history(settings) == [(None, None)]
@@ -542,8 +571,8 @@ async def test_reminders_follow_the_main_household_after_joining_another(
     anna = await subscribed(await Home.of(await make_user("Anna")))
     ben = await Home.of(await make_user("Ben"))
     joined = await join(ben, anna.client)
-    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
-    await ben.send(ben.add(CREAM, expires_on="2026-12-10"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-11"))
+    await ben.send(ben.add(CREAM, expires_on="2026-12-11"))
 
     assert await send_due_reminders(sessions, MORNING, pushes) == 1
     assert [(endpoint, push.url) for endpoint, push in pushes.sent] == [(ENDPOINT, f"/h/{anna.id}")]
@@ -555,7 +584,7 @@ async def test_reminders_follow_the_main_household_after_joining_another(
         joined.id: True,
     }
 
-    assert await send_due_reminders(sessions, MORNING + timedelta(days=1), pushes) == 1
+    assert await send_due_reminders(sessions, MORNING + timedelta(days=2), pushes) == 1
     assert [(endpoint, push.url) for endpoint, push in pushes.sent[1:]] == [
         (ENDPOINT, f"/h/{joined.id}")
     ]
@@ -568,8 +597,8 @@ async def test_expiry_overrides_are_per_household_and_reopt_in_restores_the_defa
     created = await main.client.post("/api/households", json={"name": "Cabin"})
     assert created.status_code == 201
     cabin = await Home.of(main.client, created.json()["id"])
-    await main.send(main.add(MILK, expires_on="2026-12-10"))
-    await cabin.send(cabin.add(CREAM, expires_on="2026-12-10"))
+    await main.send(main.add(MILK, expires_on="2026-12-11"))
+    await cabin.send(cabin.add(CREAM, expires_on="2026-12-11"))
 
     async def patch_membership(home: Home, **settings: bool) -> dict[str, tuple[bool, bool]]:
         response = await home.client.patch(f"/api/households/{home.id}/membership", json=settings)
@@ -608,7 +637,7 @@ async def test_expiry_overrides_are_per_household_and_reopt_in_restores_the_defa
     assert (
         await main.client.put("/api/me", json={"main_household_id": cabin.id})
     ).status_code == 200
-    assert await send_due_reminders(sessions, MORNING + timedelta(days=1), pushes) == 1
+    assert await send_due_reminders(sessions, MORNING + timedelta(days=2), pushes) == 1
     assert [push.url for _, push in pushes.sent[2:]] == [f"/h/{cabin.id}"]
 
 
@@ -623,7 +652,7 @@ async def test_workers_claim_every_due_time_once(
     )
     assert enabled.status_code == 200
     await anna.client.put("/api/me", json={"digest_times": ["08:29", "08:30", "17:00"]})
-    await anna.send(anna.add(MILK, expires_on="2026-12-10"))
+    await anna.send(anna.add(MILK, expires_on="2026-12-11"))
 
     counts = await asyncio.gather(
         *(send_due_reminders(sessions, MORNING, pushes) for _ in range(2))
@@ -680,3 +709,105 @@ async def test_notify_check_and_notify_expiry_control_reminders_independently(
     )
     assert res.status_code == 200
     assert await send_due_reminders(sessions, four_weeks_on, pushes) == 0
+
+
+async def test_expiry_warning_days_default_custom_and_validation(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna")))
+    me = (await anna.client.get("/api/me")).json()
+    assert me["households"][0]["expiry_warning_days"] == [2, 0, -1]
+
+    # Deduplicates and sorts descending.
+    updated = await anna.client.patch(
+        f"/api/households/{anna.id}/membership",
+        json={"expiry_warning_days": [1, 7, 1, -1]},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["households"][0]["expiry_warning_days"] == [7, 1, -1]
+
+    # Validation rejects empty and out-of-range values.
+    for bad in ([], [-2], [31]):
+        rejected = await anna.client.patch(
+            f"/api/households/{anna.id}/membership",
+            json={"expiry_warning_days": bad},
+        )
+        assert rejected.status_code == 400
+
+    # Reminder uses the member's custom days (7 days before 2026-12-16 is 2026-12-09).
+    await anna.send(anna.add(MILK, expires_on="2026-12-16"))
+    assert await send_due_reminders(sessions, MORNING, pushes) == 1
+    assert [push.body for _, push in pushes.sent] == ["Milch läuft in 7 Tagen ab."]
+
+
+@pytest.mark.parametrize("bad_days", [0, -1, 61])
+async def test_check_every_days_rejects_out_of_range_values(anna: Home, bad_days: int) -> None:
+    res = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"check_every_days": bad_days}
+    )
+    assert res.status_code == 400
+
+
+async def test_custom_check_every_days_controls_cadence(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on=None),
+        anna.add(CREAM, expires_on=None),
+        anna.add(PUDDING, expires_on=None),
+    )
+    updated = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"check_every_days": 3}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["households"][0]["check_every_days"] == 3
+
+    start = MORNING + timedelta(days=22)
+    assert await send_due_reminders(sessions, start, pushes) == 1
+    assert await send_due_reminders(sessions, start + timedelta(days=2), pushes) == 0
+    assert await send_due_reminders(sessions, start + timedelta(days=3), pushes) == 1
+
+    slower = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"check_every_days": 14}
+    )
+    assert slower.status_code == 200
+    assert await send_due_reminders(sessions, start + timedelta(days=10), pushes) == 0
+    assert await send_due_reminders(sessions, start + timedelta(days=17), pushes) == 1
+
+
+async def test_unbundled_fridge_check_sends_two_pushes_with_distinct_tags(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-04"),
+        anna.add(CREAM, expires_on="2027-01-05"),
+        anna.add(PUDDING, expires_on="2027-01-05"),
+        anna.add(SALT, expires_on="2026-12-31"),
+    )
+    updated = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"combine_check_with_expiry": False}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["households"][0]["combine_check_with_expiry"] is False
+
+    four_weeks_on = MORNING + timedelta(days=22)
+    sent = await send_due_reminders(sessions, four_weeks_on, pushes)
+    next_day = await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes)
+
+    assert (sent, next_day) == (2, 1)
+    assert [(push.body, push.url, push.tag) for _, push in pushes.sent] == [
+        ("Salt expires today.", f"/h/{anna.id}", f"reminder:{anna.id}"),
+        (
+            "Is Fresh milk still there? 4 items to check.",
+            f"/h/{anna.id}/check?unsure=true",
+            f"check:{anna.id}",
+        ),
+        (
+            "Salt passed its date yesterday. Still good or toss it?",
+            f"/h/{anna.id}",
+            f"digest:{anna.id}:2027-01-01T08:00",
+        ),
+    ]
+    assert await digest_history(settings) == [(datetime(2027, 1, 1, 8), date(2026, 12, 31))]
