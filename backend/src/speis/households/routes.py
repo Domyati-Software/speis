@@ -74,6 +74,8 @@ class HouseholdSummary(Struct):
     notify_expiry: bool
     notify_check: bool
     notify_trips: bool
+    notify_receipts: bool
+    receipt_push_silent: bool
     member_count: int
     owner_count: int
     can_personalize: bool
@@ -198,6 +200,8 @@ class MembershipUpdate(Struct):
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
     notify_check: bool | UnsetType = UNSET
+    notify_receipts: bool | UnsetType = UNSET
+    receipt_push_silent: bool | UnsetType = UNSET
     show_after_shop: bool | UnsetType = UNSET
     check_reminder_delay_minutes: CheckReminderDelayMinutes | UnsetType = UNSET
     icon: HomeIcon | UnsetType = UNSET
@@ -244,6 +248,8 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.expiry_reminders_enabled(),
             Membership.notify_check,
             Membership.notify_trips,
+            Membership.notify_receipts,
+            Membership.receipt_push_silent,
             member_count,
             owner_count,
             Membership.can_personalize(),

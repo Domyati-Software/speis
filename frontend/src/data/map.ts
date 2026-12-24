@@ -74,6 +74,8 @@ export function toMe(me: ApiMe): Me {
       notifyTrips: h.notify_trips,
       notifyExpiry: h.notify_expiry,
       notifyCheck: h.notify_check,
+      notifyReceipts: h.notify_receipts ?? true,
+      receiptPushSilent: h.receipt_push_silent ?? true,
       checkRemindAt: h.check_remind_at ?? null,
       showAfterShop: h.show_after_shop,
       checkReminderDelayMinutes: h.check_reminder_delay_minutes,

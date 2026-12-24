@@ -28,7 +28,7 @@ from speis.db.models import (
     variant_pack_size,
 )
 from speis.foods.locations import load_category_default_locations, resolve_default_location
-from speis.foods.predict import cadence_days, resolve, shelf_life_layers
+from speis.foods.predict import cadence_days, opened_days, resolve, shelf_life_layers
 from speis.households.service import lock_member_household
 from speis.notifications.text import LocalizedName
 from speis.receipts.collect import ModelOnlyReceipt
@@ -289,7 +289,7 @@ async def _replaced(
                 expires_on=lot_row.expires_on,
                 estimated=lot_row.estimated,
                 opened_on=lot_row.opened_on,
-                opened_days=food.opened_days,
+                opened_days=opened_days(food, habit),
                 needs_variant=food.needs_variant,
                 variant=lot_row.variant,
                 predicted_days=prediction.days if prediction is not None else None,

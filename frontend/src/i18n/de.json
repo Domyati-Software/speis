@@ -1551,7 +1551,13 @@
       "afterShopCustomLabel": "Eigene Minuten (15–1440)",
       "afterShopCustomUnit": "Min.",
       "afterShopCustomSave": "Speichern",
-      "afterShopCustomRange": "Bitte zwischen 15 und 1440 Minuten wählen."
+      "afterShopCustomRange": "Bitte zwischen 15 und 1440 Minuten wählen.",
+      "receipts": "Kassenbon-Mitteilungen",
+      "receiptsHint": "Bei wartenden Kassenbons und automatisch übernommenen eBons benachrichtigen.",
+      "receiptAutoLabel": "Automatische eBons",
+      "receiptAutoSilent": "Stumm",
+      "receiptAutoSound": "Mit Ton",
+      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen."
     },
     "install": {
       "title": "Speis installieren",

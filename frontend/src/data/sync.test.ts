@@ -47,6 +47,8 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_trips: true,
       notify_expiry: true,
       notify_check: true,
+      notify_receipts: true,
+      receipt_push_silent: true,
       can_personalize: false,
       check_remind_at: null,
       show_after_shop: true,

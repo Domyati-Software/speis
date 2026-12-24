@@ -7308,6 +7308,12 @@
                     "notify_trips": {
                         "type": "boolean"
                     },
+                    "notify_receipts": {
+                        "type": "boolean"
+                    },
+                    "receipt_push_silent": {
+                        "type": "boolean"
+                    },
                     "member_count": {
                         "type": "integer"
                     },
@@ -7348,8 +7354,10 @@
                     "name",
                     "notify_check",
                     "notify_expiry",
+                    "notify_receipts",
                     "notify_trips",
                     "owner_count",
+                    "receipt_push_silent",
                     "role",
                     "show_after_shop"
                 ],
@@ -8889,6 +8897,20 @@
                         ]
                     },
                     "notify_check": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "notify_receipts": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "receipt_push_silent": {
                         "oneOf": [
                             {
                                 "type": "boolean"

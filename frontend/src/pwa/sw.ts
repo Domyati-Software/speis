@@ -10,7 +10,7 @@ import { NavigationRoute, registerRoute } from "workbox-routing";
 
 import { publicLanguage } from "../welcome/publicPaths";
 import { applyAppBadge } from "./badge";
-import { arrivedLate, type Push } from "./pushPayload";
+import { arrivedLate, isSilent, type Push } from "./pushPayload";
 import { refetchFailed } from "./refetch";
 import { saveShare, sharedBatch } from "./sharedReceipt";
 
@@ -59,7 +59,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(push.title, {
       body: push.body,
       tag: push.tag,
-      silent: push.tag.startsWith("ebon:") || undefined,
+      silent: isSilent(push),
       data: { url: push.url },
       icon: "/pwa-192x192.png",
       badge: "/pwa-192x192.png",

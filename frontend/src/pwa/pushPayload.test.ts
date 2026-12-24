@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrivedLate, type Push } from "./pushPayload";
+import { arrivedLate, isSilent, type Push } from "./pushPayload";
 
 const check: Push = {
   title: "Noch Skyr da?",
@@ -20,5 +20,18 @@ describe("a push with a deadline", () => {
   it("always shows a push without one", () => {
     expect(arrivedLate({ ...check, deadline: null }, Date.parse("2030-01-01"))).toBe(false);
     expect(arrivedLate({ ...check, deadline: undefined })).toBe(false);
+  });
+});
+
+describe("silent push preference", () => {
+  it("honors an explicit server flag over the tag fallback", () => {
+    expect(isSilent({ ...check, tag: "ebon:1", silent: false })).toBe(false);
+    expect(isSilent({ ...check, tag: "receipt:1", silent: true })).toBe(true);
+  });
+
+  it("falls back to silent only for ebon tags when silent is omitted or null", () => {
+    expect(isSilent({ ...check, tag: "ebon:1", silent: null })).toBe(true);
+    expect(isSilent({ ...check, tag: "ebon:1", silent: undefined })).toBe(true);
+    expect(isSilent({ ...check, tag: "receipt:1", silent: null })).toBeUndefined();
   });
 });

@@ -1411,6 +1411,8 @@ export interface components {
             notify_expiry: boolean;
             notify_check: boolean;
             notify_trips: boolean;
+            notify_receipts: boolean;
+            receipt_push_silent: boolean;
             member_count: number;
             owner_count: number;
             can_personalize: boolean;
@@ -1799,6 +1801,8 @@ export interface components {
             notify_trips?: boolean;
             notify_expiry?: boolean;
             notify_check?: boolean;
+            notify_receipts?: boolean;
+            receipt_push_silent?: boolean;
             show_after_shop?: boolean;
             check_reminder_delay_minutes?: number;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";

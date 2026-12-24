@@ -1551,7 +1551,13 @@
       "afterShopCustomLabel": "Custom minutes (15–1440)",
       "afterShopCustomUnit": "min",
       "afterShopCustomSave": "Save",
-      "afterShopCustomRange": "Choose between 15 and 1440 minutes."
+      "afterShopCustomRange": "Choose between 15 and 1440 minutes.",
+      "receipts": "Receipt notifications",
+      "receiptsHint": "Notify when receipts wait for review or eBons are added automatically.",
+      "receiptAutoLabel": "Automatic eBons",
+      "receiptAutoSilent": "Silent",
+      "receiptAutoSound": "With sound",
+      "receiptAutoHint": "Choose whether automatically added eBons arrive silently or with sound."
     },
     "install": {
       "title": "Install Speis",
