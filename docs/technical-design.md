@@ -614,6 +614,8 @@ Undone events do not count.
 
 `GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
 
+`GET /impact` serves the food report. Its `spending` holds one entry for each of the same six months, oldest first, whatever `range` asks for: the month's `cents` and its `categories`, largest first. It sums the `add` events that carry a receipt's `unit_price_cents`, counted in the month they were added on the household's clock, under the category the food has today. The price is per pack, so an add of ten eggs with `pack_size` 10 counts once. An add without a price is left out, since nobody said what it cost, and so is an undone add. `category` is null for a food that was deleted since. It reads `events` only, so it needs no table and no migration.
+
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
 ## Households

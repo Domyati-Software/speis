@@ -15,6 +15,7 @@ import {
   useLanguage,
   useLotName,
 } from "../../../../ui/parts";
+import { Spending } from "../../../../ui/Spending";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/waste")({
   component: ImpactPage,
@@ -297,6 +298,12 @@ function ImpactPage() {
               )}
             </section>
           )}
+
+          <Spending
+            householdId={householdId}
+            months={impact.spending ?? []}
+            currency={impact.currency}
+          />
 
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">

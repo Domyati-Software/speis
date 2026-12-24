@@ -1,7 +1,8 @@
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
@@ -10,7 +11,7 @@ from speis.db.models import FoodReferencePrice, HouseholdImpactSettings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.rewe import parse_rewe
-from tests.stock_helpers import CREAM, MILK, NOW, Home, command
+from tests.stock_helpers import CREAM, MILK, NOW, SALT, Home, command
 
 EGGS = str(built_in_food_id("eggs"))
 
@@ -340,3 +341,65 @@ async def test_concurrent_skips_only_save_once(anna: Home) -> None:
     report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
     assert report["rescued_items"] == 1
     assert report["rescued_cents"] == 115
+
+
+BANANAS = str(built_in_food_id("bananas"))
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def month_start(months_ago: int = 0) -> datetime:
+    """Midnight on the first of a month, on the household's clock."""
+    day = datetime.now(BERLIN).date().replace(day=1)
+    for _ in range(months_ago):
+        day = (day - timedelta(days=1)).replace(day=1)
+    return datetime.combine(day, time(), BERLIN)
+
+
+async def spending(home: Home, period: str = "month") -> list[dict[str, Any]]:
+    report = await home.get_json(f"impact?range={period}")
+    return report["spending"]
+
+
+async def test_spending_sums_receipt_prices_by_month_and_category(anna: Home) -> None:
+    now = datetime.now(BERLIN)
+    undone = at(now, anna.add(CREAM, expires_on="2027-01-01", unit_price_cents=500))
+    await anna.send(
+        at(now, anna.add(MILK, units=2, unit_price_cents=189)),
+        at(now, anna.add(BANANAS, expires_on=None, unit_price_cents=129)),
+        # Ten eggs are one pack, and the receipt prints the pack's price.
+        at(now, anna.add(EGGS, units=10, pack_size=10, unit_price_cents=349)),
+        # Typed in by hand: nobody said what it cost.
+        at(now, anna.add(SALT, expires_on=None)),
+        undone,
+        at(now, command("undo", event_id=undone["id"])),
+        at(month_start() - timedelta(days=1), anna.add(MILK, expires_on="2026-11-30"))
+        | {"unit_price_cents": 99},
+    )
+
+    months = await spending(anna)
+
+    assert [entry["month"] for entry in months] == sorted(entry["month"] for entry in months)
+    assert len(months) == 6
+    assert months[-1] == {
+        "month": month_start().date().isoformat(),
+        "cents": 2 * 189 + 349 + 129,
+        "categories": [
+            {"category": "dairy", "cents": 2 * 189 + 349},
+            {"category": "fruit", "cents": 129},
+        ],
+    }
+    assert months[-2]["cents"] == 99
+    assert months[-3] == {"month": months[-3]["month"], "cents": 0, "categories": []}
+    # The months shown do not depend on the timeframe of the rest of the report.
+    assert await spending(anna, "year") == months
+
+
+async def test_spending_counts_a_month_on_the_household_clock(anna: Home) -> None:
+    # Half past midnight on the first in Berlin is still the month before in UTC.
+    await anna.send(
+        at(month_start(1) + timedelta(minutes=30), anna.add(MILK, unit_price_cents=189))
+    )
+
+    months = await spending(anna)
+
+    assert [entry["cents"] for entry in months[-3:]] == [0, 189, 0]

@@ -7249,6 +7249,12 @@
                             "$ref": "#/components/schemas/ImpactWasteEntry"
                         },
                         "type": "array"
+                    },
+                    "spending": {
+                        "items": {
+                            "$ref": "#/components/schemas/SpendingMonth"
+                        },
+                        "type": "array"
                     }
                 },
                 "type": "object",
@@ -10844,6 +10850,53 @@
                     "type"
                 ],
                 "title": "ShoppingSetVariant"
+            },
+            "SpendingCategory": {
+                "properties": {
+                    "category": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cents": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "category",
+                    "cents"
+                ],
+                "title": "SpendingCategory"
+            },
+            "SpendingMonth": {
+                "properties": {
+                    "month": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "cents": {
+                        "type": "integer"
+                    },
+                    "categories": {
+                        "items": {
+                            "$ref": "#/components/schemas/SpendingCategory"
+                        },
+                        "type": "array"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "categories",
+                    "cents",
+                    "month"
+                ],
+                "title": "SpendingMonth"
             },
             "Stats": {
                 "properties": {
