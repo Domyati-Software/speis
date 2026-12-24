@@ -2265,6 +2265,10 @@ export interface components {
             rescued_cents_this_month?: number;
             /** @default 0 */
             rescued_cents_last_month?: number;
+            /** @default 0 */
+            week_streak?: number;
+            /** @default false */
+            week_kept?: boolean;
         };
         /** Stock */
         Stock: {
