@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 from msgspec import structs
 
-from speis.notifications.digest import DigestLot, replaced_lot
+from speis.stock.drift import DriftLot, first_replaced_food
 from tests.conftest import FakePush, MakeUser
 from tests.stock_helpers import MILK, Home, command, join, receipt_pdf, signed_up
 from tests.test_receipt_mail import (
@@ -98,50 +98,48 @@ TODAY = date(2026, 12, 18)
 
 
 def stocked(
-    name: str, food: str = "milk", *, added_days_ago: int = 6, **fields: object
-) -> DigestLot:
+    lot_id: str, food: str = "milk", *, added_days_ago: int = 6, **fields: object
+) -> DriftLot:
     """A half-full lot added a while ago, which is the kind a new purchase replaces."""
-    lot = DigestLot(
-        name=name,
-        expires_on=None,
-        date_kind="best_before",
-        confirmed_on=TODAY - timedelta(days=5),
+    lot = DriftLot(
+        id=lot_id,
         food_id=food,
-        level="half",
+        location_kind="fridge",
+        confirmed_on=TODAY - timedelta(days=5),
         added_on=TODAY - timedelta(days=added_days_ago),
+        level="half",
         predicted_days=10,
     )
     return structs.replace(lot, **fields)
 
 
 @pytest.mark.parametrize(
-    ("lots", "expected"),
+    ("lots", "bought", "expected"),
     [
         pytest.param(
-            [stocked("half"), stocked("opened", opened_on=TODAY - timedelta(days=5))],
-            "opened",
-            id="opened-before-sealed",
+            [stocked("butter-old", "butter"), stocked("milk-old", "milk", level="low")],
+            [("salt", None), ("butter", None), ("milk", None)],
+            "butter",
+            id="first-matching-purchase-wins",
         ),
-        pytest.param([stocked("half"), stocked("low", level="low")], "low", id="emptiest"),
-        pytest.param([stocked("newer"), stocked("older", added_days_ago=9)], "older", id="oldest"),
-        pytest.param([stocked("full", level="full")], None, id="a-full-sealed-lot-is-not-asked"),
-        pytest.param([stocked("juice", "juice")], None, id="another-food-is-not-asked"),
+        pytest.param(
+            [stocked("full", level="full")],
+            [("milk", None)],
+            None,
+            id="a-full-sealed-lot-is-not-asked",
+        ),
+        pytest.param(
+            [stocked("juice-old", "juice")],
+            [("milk", None)],
+            None,
+            id="another-food-is-not-asked",
+        ),
     ],
 )
-def test_an_automatic_purchase_asks_about_the_lot_likeliest_gone(
-    lots: list[DigestLot], expected: str | None
+def test_first_replaced_food_picks_the_first_purchase_that_replaced_a_lot(
+    lots: list[DriftLot], bought: list[tuple[str, str | None]], expected: str | None
 ) -> None:
-    old = replaced_lot(lots, [("milk", None)], TODAY)
-
-    assert (old.name if old else None) == expected
-
-
-def test_the_first_purchase_on_the_receipt_that_replaced_a_lot_decides() -> None:
-    lots = [stocked("Butter", "butter"), stocked("Milch", "milk", level="low")]
-
-    old = replaced_lot(lots, [("salt", None), ("butter", None), ("milk", None)], TODAY)
-
-    assert old is not None and old.name == "Butter"
+    assert first_replaced_food(lots, {}, bought, TODAY) == expected
 
 
 async def test_auto_ebon_push_asks_about_the_older_lot_it_replaced(

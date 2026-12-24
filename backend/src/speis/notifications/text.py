@@ -7,7 +7,7 @@ from speis.domain import Locale
 from speis.notifications.digest import Check, Digest, Expiring
 
 
-class FoodName(Struct, frozen=True):
+class LocalizedName(Struct, frozen=True):
     """A food's name in both languages, for one message that goes to every member."""
 
     de: str
@@ -23,7 +23,7 @@ class ReceiptArrived(Struct, frozen=True, tag=True):
     store: str | None
     items: int
     automatic: bool = False
-    replaced: FoodName | None = None
+    replaced: LocalizedName | None = None
 
 
 class ForwardingRequested(Struct, frozen=True, tag=True):
@@ -73,6 +73,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_other": "Is {first} still there? {count} items to check.",
         "check.also": "Also: is {first} still there?",
         "receipt.title": "New receipt",
+        "receipt.auto_one": "{store} · 1 item added automatically",
+        "receipt.auto_other": "{store} · {items} items added automatically",
         "receipt.replaced": "Still have the {name} from before?",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
         "receipt.body_other": "A {store} receipt is here, {items} items. Review it?",
@@ -102,6 +104,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
         "check.also": "Und: Ist {first} noch da?",
         "receipt.title": "Neuer Kassenbon",
+        "receipt.auto_one": "{store} · 1 Artikel automatisch hinzugefügt",
+        "receipt.auto_other": "{store} · {items} Artikel automatisch hinzugefügt",
         "receipt.replaced": "Noch {name} von vorher da?",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
         "receipt.body_other": "Ein {store}-Bon ist da, {items} Artikel. Jetzt durchgehen?",
@@ -140,11 +144,7 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
             return texts["check.title"], body
         case ReceiptArrived(automatic=True, store=store, items=items, replaced=replaced):
-            if locale == "de":
-                body = f"{store} · {items} Artikel automatisch hinzugefügt"
-            else:
-                noun = "item" if items == 1 else "items"
-                body = f"{store} · {items} {noun} added automatically"
+            body = texts[f"receipt.auto_{_plural(items)}"].format(store=store, items=items)
             if replaced is not None:
                 name = replaced.de if locale == "de" else replaced.en
                 body += ". " + texts["receipt.replaced"].format(name=name)

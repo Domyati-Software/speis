@@ -72,7 +72,10 @@ def test_shared_drift_cases(case: dict[str, Any]) -> None:
         assert needs_check(entry, today) is expected["asked"]
 
     if "replaced" in expected:
-        assert replaced_by(entry, case["bought"]["variant"], today) is expected["replaced"]
+        assert (
+            replaced_by(entry.lot, foods.get(entry.lot.food_id), case["bought"]["variant"], today)
+            is expected["replaced"]
+        )
 
     if "expected_left" in expected:
         left = expected_counted_left(entry.lot, foods.get(entry.lot.food_id), today)

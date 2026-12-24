@@ -10,7 +10,7 @@ from litestar import Controller, get, post
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
 from litestar.params import FromPath, JSONBody
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import (
@@ -20,17 +20,17 @@ from speis.db.models import (
     FoodHabit,
     Household,
     Location,
+    LotRow,
     Membership,
     ReceiptAlias,
     WaitingReceipt,
+    pack_size,
     variant_pack_size,
 )
 from speis.foods.locations import load_category_default_locations, resolve_default_location
-from speis.foods.predict import resolve, shelf_life_layers
+from speis.foods.predict import cadence_days, resolve, shelf_life_layers
 from speis.households.service import lock_member_household
-from speis.notifications.digest import replaced_lot
-from speis.notifications.reminders import household_lots
-from speis.notifications.text import FoodName
+from speis.notifications.text import LocalizedName
 from speis.receipts.collect import ModelOnlyReceipt
 from speis.receipts.routes import recent_adds
 from speis.receipts.stores import STORE_NAMES, StoreReceipt
@@ -44,6 +44,7 @@ from speis.stock.commands import (
     LinkReceiptText,
     Undo,
 )
+from speis.stock.drift import DriftFood, DriftLot, first_replaced_food
 from speis.stock.routes import MAX_COMMANDS
 from speis.stock.service import can_undo_adds, run_commands
 
@@ -79,7 +80,7 @@ class Arrival(msgspec.Struct, frozen=True):
 
     receipt_id: UUID
     units: int
-    replaced: FoodName | None = None
+    replaced: LocalizedName | None = None
 
 
 async def receive_ebon(
@@ -120,16 +121,25 @@ async def receive_ebon(
     ):
         await db.delete(row)
         return None
-    items = await _auto_add(db, home, row, receipt, user_id)
+    zone = ZoneInfo(home.timezone)
+    now = datetime.now(UTC)
+    today = now.astimezone(zone).date()
+    items = await _auto_add(db, home, row, receipt, user_id, now, today)
     return Arrival(
         row.id,
         sum(item.units for item in items),
-        await _replaced(db, home, items) if items else None,
+        await _replaced(db, home, items, zone, today) if items else None,
     )
 
 
 async def _auto_add(
-    db: AsyncSession, home: Household, row: WaitingReceipt, receipt: StoreReceipt, user_id: UUID
+    db: AsyncSession,
+    home: Household,
+    row: WaitingReceipt,
+    receipt: StoreReceipt,
+    user_id: UUID,
+    now: datetime,
+    today: date,
 ) -> list[ImportedItem]:
     if (
         not home.auto_add_ebons
@@ -160,8 +170,6 @@ async def _auto_add(
         )
     )
     defaults = await load_category_default_locations(db, home.id, locations)
-    now = datetime.now(UTC)
-    today = now.astimezone(ZoneInfo(home.timezone)).date()
     adds: list[Add] = []
     items: list[ImportedItem] = []
     by_id = {location.id: location for location in locations}
@@ -238,20 +246,70 @@ async def _auto_add(
 
 
 async def _replaced(
-    db: AsyncSession, home: Household, items: list[ImportedItem]
-) -> FoodName | None:
+    db: AsyncSession,
+    home: Household,
+    items: list[ImportedItem],
+    zone: ZoneInfo,
+    today: date,
+) -> LocalizedName | None:
     """The food the push asks about: an older lot of it was open or nearly empty, so one of
     these purchases probably replaced it."""
-    zone = ZoneInfo(home.timezone)
-    old = replaced_lot(
-        await household_lots(db, home.id, "de", zone),
-        [(str(item.food_id), item.variant) for item in items],
-        datetime.now(UTC).astimezone(zone).date(),
+    bought_ids = {item.food_id for item in items}
+    rows = await db.execute(
+        select(LotRow, Food, Location, FoodHabit)
+        .join(Food, Food.id == LotRow.food_id)
+        .join(Location, Location.id == LotRow.location_id)
+        .outerjoin(
+            FoodHabit,
+            and_(
+                FoodHabit.food_id == LotRow.food_id,
+                FoodHabit.household_id == LotRow.household_id,
+            ),
+        )
+        .where(LotRow.household_id == home.id, LotRow.food_id.in_(bought_ids))
     )
-    if old is None:
-        return None
-    food = await db.get_one(Food, UUID(old.food_id))
-    return FoodName(de=food.name_de, en=food.name_en)
+    drift_lots: list[DriftLot] = []
+    drift_foods: dict[str, DriftFood] = {}
+    food_names: dict[str, LocalizedName] = {}
+    for index, (lot_row, food, location, habit) in enumerate(rows):
+        food_id = str(lot_row.food_id)
+        prediction = resolve(shelf_life_layers(food, habit, location))
+        p_size = pack_size(food, habit)
+        counted = (food.key is None and food.category == "leftovers") or p_size is not None
+        drift_lots.append(
+            DriftLot(
+                id=str(index),
+                food_id=food_id,
+                location_kind=location.kind,
+                confirmed_on=lot_row.last_confirmed_at.astimezone(zone).date(),
+                added_on=lot_row.added_at.astimezone(zone).date(),
+                level=lot_row.level,
+                units=lot_row.units,
+                counted=counted,
+                expires_on=lot_row.expires_on,
+                estimated=lot_row.estimated,
+                opened_on=lot_row.opened_on,
+                opened_days=food.opened_days,
+                needs_variant=food.needs_variant,
+                variant=lot_row.variant,
+                predicted_days=prediction.days if prediction is not None else None,
+            )
+        )
+        if food_id not in drift_foods:
+            drift_foods[food_id] = DriftFood(
+                id=food_id,
+                cadence_days=cadence_days(habit.recent_add_days) if habit is not None else None,
+                pack_size=p_size,
+                variant_pack_sizes=habit.variant_pack_sizes if habit is not None else {},
+            )
+            food_names[food_id] = LocalizedName(de=food.name_de, en=food.name_en)
+    matched = first_replaced_food(
+        drift_lots,
+        drift_foods,
+        [(str(item.food_id), item.variant) for item in items],
+        today,
+    )
+    return food_names[matched] if matched is not None else None
 
 
 def _recent(home: UUID):

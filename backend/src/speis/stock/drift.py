@@ -10,6 +10,10 @@ from speis.domain import Level, LocationKind
 from speis.stock.shopping import counted_units, shortfall
 
 DEFAULT_HORIZON_DAYS = 21
+# A lot added this recently is the same shop, not an older one a new purchase replaces.
+REBUY_MIN_GAP_DAYS = 2
+# Food that keeps longer than this is stocked up on, so buying more says nothing about it.
+PERISHABLE_DAYS = 21
 
 LEVEL_FACTOR: dict[Level, float] = {"full": 1.0, "half": 0.7, "low": 0.4}
 
@@ -209,6 +213,11 @@ def _horizon_details(lot: DriftLot, food: DriftFood | None) -> tuple[float, int 
     return _clamp(scaled, min_days, max_days), opened_term, expiry_binding, cadence_binding
 
 
+def lot_horizon(lot: DriftLot, food: DriftFood | None) -> float:
+    """Expected shelf-life horizon in days for one lot, mirroring `lotHorizon` in `drift.ts`."""
+    return _horizon_details(lot, food)[0]
+
+
 def build_drift_index(stock: Sequence[DriftLot]) -> DriftIndex:
     """Precomputes per-food counted unit totals and newest addition dates in a single O(N) pass."""
     counted_by_food: dict[str, int] = {}
@@ -246,7 +255,11 @@ def _rebought_on(lot: DriftLot, index: DriftIndex) -> date | None:
         if lot.needs_variant
         else index.newest_added_by_food.get(lot.food_id)
     )
-    if latest is None or latest <= lot.confirmed_on or (latest - lot.added_on).days < 2:
+    if (
+        latest is None
+        or latest <= lot.confirmed_on
+        or (latest - lot.added_on).days < REBUY_MIN_GAP_DAYS
+    ):
         return None
     return latest
 
@@ -350,18 +363,11 @@ def smart_queue(entries: Sequence[DriftEntry], today: date) -> list[DriftEntry]:
     return asked[:SMART_CHECK_LIMIT]
 
 
-# A lot added this recently is the same shop, not the one a new purchase replaces.
-REPLACED_AFTER_DAYS = 2
-# Food that keeps longer than this is stocked up on, so buying more says nothing about it.
-PERISHABLE_DAYS = 21
-
-
-def replaced_by(entry: DriftEntry, variant: str | None, today: date) -> bool:
+def replaced_by(lot: DriftLot, food: DriftFood | None, variant: str | None, today: date) -> bool:
     """Whether buying the lot's food again, as `variant`, probably replaced the lot: an older one
     that was opened, not full or down to its last pieces, keeps a few weeks at most, and that
     nobody saw today. A lot the purchase merged into was seen today. `replaces` in the app's
     `overlap.ts` is the same rule."""
-    lot = entry.lot
     same_variety = not lot.needs_variant or _variant_group_key(
         lot.food_id, lot.variant
     ) == _variant_group_key(lot.food_id, variant)
@@ -369,6 +375,23 @@ def replaced_by(entry: DriftEntry, variant: str | None, today: date) -> bool:
         same_variety
         and _is_vulnerable(lot)
         and lot.confirmed_on < today
-        and (today - lot.added_on).days >= REPLACED_AFTER_DAYS
-        and entry.assessment.horizon <= PERISHABLE_DAYS
+        and (today - lot.added_on).days >= REBUY_MIN_GAP_DAYS
+        and lot_horizon(lot, food) <= PERISHABLE_DAYS
     )
+
+
+def first_replaced_food(
+    lots: Sequence[DriftLot],
+    foods: Mapping[str, DriftFood],
+    bought: Sequence[tuple[str, str | None]],
+    today: date,
+) -> str | None:
+    """The food id of the first purchase in `bought` that probably replaced an older lot."""
+    by_food: dict[str, list[DriftLot]] = {}
+    for lot in lots:
+        by_food.setdefault(lot.food_id, []).append(lot)
+    for food_id, variant in bought:
+        food = foods.get(food_id)
+        if any(replaced_by(lot, food, variant, today) for lot in by_food.get(food_id, ())):
+            return food_id
+    return None
