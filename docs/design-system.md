@@ -117,7 +117,7 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
-| Actions on one lot | The “…” button opens `StockSheets` with the menu, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
+| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
 | Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
 | Short uppercase label | `section-label`. |
 | Empty list | `EmptyState` with the first useful action inside it. |
@@ -156,7 +156,6 @@ These are known gaps. Fix one when you touch the screen, and take it off this li
 - The confirmation at the bottom of the Add screen is a native dialog of its own. It rises like a sheet and disappears at once.
 - Eat soon and the inventory draw the same food differently: the count, the level bars and the date label.
 - Empty states use three button styles.
-- Eat soon and the inventory each build their own row around the shared menu.
 - The shopping row builds its own quantity control where `Stepper` belongs.
 - The focused tasks stay a phone-width column on a desktop.
 - The Speis Intelligence offer repeats on three tabs.

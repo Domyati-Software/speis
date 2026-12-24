@@ -38,8 +38,8 @@ import {
   useName,
   useToday,
 } from "../../../../ui/parts";
-import { countLabel, type StockView, showsTimes, useStockAction } from "../../../../ui/StockCard";
-import { StockSheets } from "../../../../ui/StockList";
+import { countLabel, type StockView, showsTimes } from "../../../../ui/StockCard";
+import { useLotSheets } from "../../../../ui/StockList";
 import { StorageArt } from "../../../../ui/StorageArt";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
@@ -64,12 +64,8 @@ function Inventory() {
   const filters = useRef<HTMLFieldSetElement>(null);
   const [selection, setSelection] = useState(NO_FILTERS);
   const { query, category } = selection;
-  // The id, so the sheet follows its live lot and closes when a sync removes it.
-  const [acting, setActing] = useState<{ id: string; view: StockView } | null>(null);
-  const act = useStockAction(householdId);
-
   const items = stock.data ?? [];
-  const actingOn = acting && items.find((item) => item.id === acting.id);
+  const lots = useLotSheets(householdId, items);
   const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
   const skipped = skippedLotIds(householdId, today);
   const unsureIds = new Set(
@@ -278,7 +274,7 @@ function Inventory() {
                           group={group}
                           householdId={householdId}
                           unsureIds={unsureIds}
-                          onAct={(lot, view) => setActing({ id: lot.id, view })}
+                          onAct={lots.open}
                         />
                       ))}
                   </div>
@@ -288,15 +284,7 @@ function Inventory() {
           )}
         </>
       )}
-      {actingOn && acting && (
-        <StockSheets
-          householdId={householdId}
-          item={actingOn}
-          view={acting.view}
-          act={act}
-          onView={(view) => setActing(view && { id: actingOn.id, view })}
-        />
-      )}
+      {lots.sheets}
     </TabPage>
   );
 }

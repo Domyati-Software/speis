@@ -223,7 +223,7 @@ function Groups({
   groups: Record<UrgencyGroup, StockItem[]>;
 }) {
   const { t } = useTranslation();
-  const stockList = useStockList(householdId);
+  const stock = useStockList(householdId, Object.values(groups).flat());
   const section = (group: UrgencyGroup) => {
     const items = groups[group];
     if (items.length === 0) return null;
@@ -246,7 +246,7 @@ function Groups({
         >
           {t(`home.groups.${group}`)}
         </SectionTitle>
-        {stockList(items.slice(0, SHOWN[group]))}
+        {stock.list(items.slice(0, SHOWN[group]))}
       </section>
     );
   };
@@ -257,6 +257,7 @@ function Groups({
       <CookTonight householdId={householdId} />
       {section("week")}
       {section("later")}
+      {stock.sheets}
     </>
   );
 }
@@ -264,7 +265,7 @@ function Groups({
 function NothingUrgent({ householdId, later }: { householdId: string; later: StockItem[] }) {
   const { t } = useTranslation();
   const today = useToday();
-  const stockList = useStockList(householdId);
+  const stock = useStockList(householdId, later);
   const soonest = later[0]?.expiresOn;
   const days = soonest ? daysBetween(today, soonest) : null;
   return (
@@ -281,7 +282,8 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
       {later.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <SectionTitle>{t("home.empty.comingUp")}</SectionTitle>
-          {stockList(later.slice(0, 3))}
+          {stock.list(later.slice(0, 3))}
+          {stock.sheets}
         </section>
       )}
       <Link

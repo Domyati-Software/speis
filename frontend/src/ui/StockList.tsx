@@ -20,80 +20,76 @@ import {
   useStockAction,
 } from "./StockCard";
 
-/** Share a single set of stock, shopping and undo subscriptions across the date groups. */
-export function useStockList(householdId: string) {
+type Act = ReturnType<typeof useStockAction>;
+
+/**
+ * The sheets that act on the lots of one page: the menu, how many to take out, where to move a lot
+ * and what became of it after its date. Every list of stock uses this, so "…" means one thing.
+ * `open(lot, view)` shows one, and `sheets` goes anywhere on the page, once. The open lot is found
+ * by its id among `items`, so a sheet follows its live lot and closes when a sync removes it.
+ */
+export function useLotSheets(householdId: string, items: readonly StockItem[]) {
   const act = useStockAction(householdId);
-  return (items: readonly StockItem[]) => (
+  const [shown, setShown] = useState<{ id: string; view: StockView } | null>(null);
+  const item = shown && items.find((each) => each.id === shown.id);
+  const open = (lot: StockItem, view: StockView) => {
+    // One piece goes out at once; more than one first asks how many.
+    if ((view === "eaten" || view === "discarded") && lot.units === 1) {
+      setShown(null);
+      act(lot, view, 1);
+    } else setShown({ id: lot.id, view });
+  };
+  const sheets = item && shown && (
+    <LotSheets
+      householdId={householdId}
+      item={item}
+      view={shown.view}
+      act={act}
+      onSelect={(view) => open(item, view)}
+      onClose={() => setShown(null)}
+    />
+  );
+  return { open, sheets };
+}
+
+/** The cards of Eat soon. `list` draws some of `items`, once for each date group; `sheets` goes
+ * on the page once. */
+export function useStockList(householdId: string, items: readonly StockItem[]) {
+  const lots = useLotSheets(householdId, items);
+  const list = (shown: readonly StockItem[]) => (
     <div className="food-grid max-md:gap-0 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:border-line">
-      {items.map((item) => (
-        <StockEntry key={item.id} item={item} householdId={householdId} act={act} />
+      {shown.map((item) => (
+        <StockCard
+          key={item.id}
+          householdId={householdId}
+          item={item}
+          onSelect={(view) => lots.open(item, view)}
+        />
       ))}
     </div>
   );
+  return { list, sheets: lots.sheets };
 }
 
-type Act = ReturnType<typeof useStockAction>;
-
-/** One piece goes out at once; more than one first asks how many. */
-function selectView(
-  item: StockItem,
-  action: StockView,
-  act: Act,
-  setView: (view: StockView | null) => void,
-) {
-  if ((action === "eaten" || action === "discarded") && item.units === 1) {
-    setView(null);
-    act(item, action, 1);
-  } else setView(action);
-}
-
-// Keep the sheet with its live lot. A sync that removes the lot also dismisses the sheet.
-function StockEntry({
-  item,
-  householdId,
-  act,
-}: {
-  item: StockItem;
-  householdId: string;
-  act: Act;
-}) {
-  const [view, setView] = useState<StockView | null>(null);
-  return (
-    <>
-      <StockCard
-        householdId={householdId}
-        item={item}
-        onSelect={(action) => selectView(item, action, act, setView)}
-      />
-      <StockSheets householdId={householdId} item={item} view={view} act={act} onView={setView} />
-    </>
-  );
-}
-
-/**
- * The sheets that act on one lot: its menu, how many to take out, where to move it and what became
- * of it after its date. Every list of stock opens the same ones, so "…" means one thing.
- */
-export function StockSheets({
+function LotSheets({
   householdId,
   item,
   view,
   act,
-  onView,
+  onSelect: select,
+  onClose: close,
 }: {
   householdId: string;
   item: StockItem;
-  view: StockView | null;
+  view: StockView;
   act: Act;
-  onView: (view: StockView | null) => void;
+  onSelect: (view: StockView) => void;
+  onClose: () => void;
 }) {
-  if (!view) return null;
-  const close = () => onView(null);
   const commit = (action: StockAction, units = 1) => {
     close();
     act(item, action, units);
   };
-  const select = (action: StockView) => selectView(item, action, act, onView);
   function sheet(view: StockView) {
     switch (view) {
       case "move":
