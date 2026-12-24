@@ -8091,6 +8091,17 @@
                     "bottle_pack_size": {
                         "type": "integer",
                         "default": 1
+                    },
+                    "frozen_on": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",

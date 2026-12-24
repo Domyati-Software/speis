@@ -61,6 +61,8 @@ export type OptimisticContext = {
   actor: string;
   foods: ReadonlyMap<string, FoodFacts>;
   snapshots: ReadonlyMap<string, Snapshot>;
+  /** The ids of the household's freezers. Food that goes into one remembers the day. */
+  freezers?: ReadonlySet<string>;
 };
 
 const LOT_COMMANDS = new Set<Command["type"]>([
@@ -557,15 +559,28 @@ export function applyCommand(
     command.type === "add" &&
     command.expires_on === null &&
     context.foods.get(command.food_id)?.predictions[command.location_id] === undefined;
-  const { stock: lots, units } = apply(stock.lots, command, context.actor, needsReview, (key) => {
-    const facts = context.foods.get(key.food_id);
-    if (!facts || facts.packSize !== null) return undefined;
-    return (
-      (key.variant ? facts.variantPackSizes?.[key.variant] : undefined) ??
-      facts.defaultPackSize ??
-      undefined
-    );
-  });
+  const target =
+    command.type === "add"
+      ? command.location_id
+      : command.type === "move" || command.type === "freeze"
+        ? command.to_location_id
+        : null;
+  const { stock: lots, units } = apply(
+    stock.lots,
+    command,
+    context.actor,
+    needsReview,
+    (key) => {
+      const facts = context.foods.get(key.food_id);
+      if (!facts || facts.packSize !== null) return undefined;
+      return (
+        (key.variant ? facts.variantPackSizes?.[key.variant] : undefined) ??
+        facts.defaultPackSize ??
+        undefined
+      );
+    },
+    target !== null && (context.freezers?.has(target) ?? false),
+  );
   if (units === 0) return stock;
   const entries = shopping(stock, command, context.actor);
 

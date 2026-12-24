@@ -6,7 +6,7 @@ import { openCommand, takeOutCommand } from "../data/commands";
 import type { Command } from "../data/speis";
 import { Icon } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
-import { displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
+import { agoLabel, displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
 import { tracksWholePacks, wholePackLabel } from "./packQuantities";
 import {
   Avatar,
@@ -104,7 +104,12 @@ function StockMeta({ item }: { item: StockItem }) {
       ) : (
         <LevelBars level={item.level} />
       )}
-      {item.openedOn ? (
+      {item.frozenOn ? (
+        <span className="inline-flex min-w-0 items-center gap-[3px]">
+          <Icon name="snow" size={12} />
+          {t("stock.frozenWhen", { when: agoLabel(item.frozenOn, today, t, language) })}
+        </span>
+      ) : item.openedOn ? (
         <span className="inline-flex min-w-0 items-center gap-[3px]">
           <Icon name="opened" size={12} />
           {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}

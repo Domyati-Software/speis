@@ -344,6 +344,7 @@ async def _replace_lots(
 
 async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> Record:
     needs_review = False
+    into_freezer = False
     match command:
         case Add():
             # The units arrived whatever the code says, so a code no link could use is dropped.
@@ -355,12 +356,14 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 )
             food = await require_food(db, ctx, command.food_id)
             location = await _require_location(db, ctx, command.location_id)
+            into_freezer = location.kind == "freezer"
             habit = await locked_habit(db, ctx, command.food_id)
             if command.expires_on is None:
                 needs_review = resolve(shelf_life_layers(food, habit, location)) is None
             await _remember_add(db, ctx, command, habit)
         case Move() | Freeze():
-            await _require_location(db, ctx, command.to_location_id)
+            location = await _require_location(db, ctx, command.to_location_id)
+            into_freezer = location.kind == "freezer"
         case SetFood() if command.food_id is not None:
             await require_food(db, ctx, command.food_id)
         case _:
@@ -376,6 +379,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
         ctx.user_id,
         needs_review=needs_review,
         capacities=capacities,
+        into_freezer=into_freezer,
     )
     if not isinstance(command, Add) and command.lot not in before:
         # Even a no-op event references a food. Reject stale custom IDs before the FK write.

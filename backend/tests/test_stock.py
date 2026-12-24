@@ -56,8 +56,34 @@ async def test_an_add_shows_in_the_stock(anna: Home) -> None:
             "receipt_text": None,
             "missing_bottles": 0,
             "bottle_pack_size": 1,
+            "frozen_on": None,
         }
     ]
+
+
+@pytest.mark.parametrize("way_in", ["add", "freeze", "move"])
+async def test_food_that_goes_into_a_freezer_remembers_the_day(anna: Home, way_in: str) -> None:
+    if way_in == "add":
+        await anna.send(anna.add(location_id=anna.freezer))
+    else:
+        new_date = {"expires_on": "2027-03-01"} if way_in == "freeze" else {}
+        await anna.send(anna.add())
+        await anna.send(command(way_in, lot=anna.key(), to_location_id=anna.freezer, **new_date))
+
+    [lot] = await anna.lots()
+
+    assert (lot["location_id"], lot["frozen_on"]) == (anna.freezer, "2026-12-04")
+
+
+async def test_food_taken_out_of_the_freezer_forgets_the_day(anna: Home) -> None:
+    await anna.send(anna.add(location_id=anna.freezer))
+
+    await anna.send(
+        command("move", lot=anna.key(location_id=anna.freezer), to_location_id=anna.fridge)
+    )
+
+    [lot] = await anna.lots()
+    assert (lot["location_id"], lot["frozen_on"]) == (anna.fridge, None)
 
 
 Scenario = Callable[[Home], Awaitable[dict[str, Any]]]

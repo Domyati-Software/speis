@@ -488,6 +488,18 @@ An iPhone with Apple Intelligence can read a paper receipt through Apple’s Sho
 - **Replacing a link.** **New link** gives you five seconds to undo the change. Only your previous link stops working. Other members’ links and the household receipt email address stay the same. Leaving the household revokes your link.
 - **Same review flow.** Accepted receipts land on Eat soon as waiting receipts for review, send a push notification to household members, and return a localized confirmation message that the shortcut can show as an iOS notification.
 
+### Freezer age
+
+A date in the freezer is a rough guess, and frozen food rarely goes bad overnight. What matters is how long it has been in there. Every lot in a freezer therefore remembers the day it went in: when it was added to a freezer, or frozen or moved into one. Nobody has to enter it.
+
+- In a freezer, a card shows the age first, "Frozen 4 months ago", and the estimated date second.
+- Inventory sorts a freezer by that day, the longest frozen first, so what should be eaten next is on top. Every other place stays in name order.
+- Moving a lot out of the freezer forgets the day. Thawed food follows its normal date.
+- Moving between two freezers keeps the day.
+- `…/inventory?place=<place id>` opens Inventory on one place, so a reminder can point at the freezer.
+
+Food that was in a freezer before Speis remembered the day counts from the day it was added.
+
 ### Shopping trips
 
 "I'm at the store, do we need anything?" is a phone call that happens in every household. Speis can do it without the call.
