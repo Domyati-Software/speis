@@ -3,7 +3,7 @@
 Lots already in a freezer count from the day they were added, the closest day known.
 
 Revision ID: c7e1b4f2a906
-Revises: e5b1d7c94a26
+Revises: a9d3f5c1e208
 Create Date: 2027-01-17 15:00:00
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c7e1b4f2a906"
-down_revision: str | Sequence[str] | None = "e5b1d7c94a26"
+down_revision: str | Sequence[str] | None = "a9d3f5c1e208"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
