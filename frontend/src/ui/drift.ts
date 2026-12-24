@@ -41,6 +41,8 @@ export type DriftIndex = {
 
 export const SMART_CHECK_LIMIT = 10;
 export const SKIP_SNOOZE_DAYS = 3;
+/** A lot added this recently is the same shop, not an older one a new purchase replaces. */
+export const REBUY_MIN_GAP_DAYS = 2;
 
 const DEFAULT_HORIZON_DAYS = 21;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -201,7 +203,7 @@ function reboughtOn(item: StockItem, index: DriftIndex): IsoDate | null {
     : index.newestAddedByFood.get(item.foodId);
   if (!latest) return null;
   if (latest <= item.confirmedOn) return null;
-  if (daysBetween(item.addedOn, latest) < 2) return null;
+  if (daysBetween(item.addedOn, latest) < REBUY_MIN_GAP_DAYS) return null;
   return latest;
 }
 

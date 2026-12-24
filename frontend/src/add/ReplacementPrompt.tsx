@@ -42,7 +42,7 @@ export function ReplacementPrompt({
   };
 
   return (
-    <fieldset className={`m-0 flex min-w-0 flex-col gap-2 border-0 p-0 ${className}`}>
+    <fieldset data-motion className={`m-0 flex min-w-0 flex-col gap-2 border-0 p-0 ${className}`}>
       <legend className="float-left mb-2 w-full p-0 text-sm font-bold text-ink">{question}</legend>
       <div className="flex flex-wrap gap-2">
         <button
@@ -62,7 +62,7 @@ export function ReplacementPrompt({
         <button
           type="button"
           onClick={() => answer("discarded")}
-          className={`${ANSWER} action-outline`}
+          className={`${ANSWER} action-outline text-danger-ink`}
         >
           {t("add.replaced.thrown")}
         </button>

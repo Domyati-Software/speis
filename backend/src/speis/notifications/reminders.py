@@ -157,12 +157,9 @@ async def digests(
     zone: ZoneInfo,
     slots: list[datetime],
     now: datetime,
-    lots: list[DigestLot] | None = None,
 ) -> list[tuple[datetime, Digest]]:
-    """What each slot's reminder says, leaving out slots with nothing to say. `lots` are the
-    household's, for a caller that read them already."""
-    if lots is None:
-        lots = await household_lots(db, membership, user, zone)
+    """What each slot's reminder says, leaving out slots with nothing to say."""
+    lots = await household_lots(db, membership, user, zone)
     last_confirm = await db.scalar(
         select(func.max(EventRow.occurred_at)).where(
             EventRow.household_id == membership.household_id,

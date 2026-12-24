@@ -110,12 +110,12 @@ export function afterShop({
   reachable: boolean;
 }): AfterShop | null {
   const bookedAt = remindAt !== null && new Date(remindAt) > now ? remindAt : null;
+  const bookedOnly = bookedAt ? { questions: [], check: 0, canRemind: false, bookedAt } : null;
+  if (!shop?.length) return bookedOnly;
   // A receipt that was undone has nothing left to ask about.
   const inStock = new Set(stock.map((item) => lotId(item.key)));
-  const bought = (shop ?? []).filter(({ lot }) => inStock.has(lotId(lot)));
-  if (bought.length === 0) {
-    return bookedAt ? { questions: [], check: 0, canRemind: false, bookedAt } : null;
-  }
+  const bought = shop.filter(({ lot }) => inStock.has(lotId(lot)));
+  if (bought.length === 0) return bookedOnly;
   const questions = [...replacedLots(stock, bought, foods, today, MAX_QUESTIONS).values()];
   const asked = new Set(questions.map((item) => item.id));
   const rest = smartQueue(stock, foods, [], today, "smart", skipped).filter(

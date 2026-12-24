@@ -31,7 +31,7 @@ import {
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
-import { boughtRows, MAX_QUESTIONS, replacedLots } from "../../../add/overlap";
+import { boughtRows, replacedLots } from "../../../add/overlap";
 import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
 import { ReceiptReviewScreen } from "../../../add/ReceiptReviewScreen";
@@ -42,7 +42,6 @@ import { SharedReceiptIntake } from "../../../add/SharedReceiptIntake";
 import { SessionList, ShoppingChoices, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
-  entryLot,
   initialUnpack,
   isRepeat,
   type SessionEntry,
@@ -81,6 +80,7 @@ import {
   predictionAt,
   type Receipt,
   type ShoppingItem,
+  type StockItem,
   UNEXPLAINED,
 } from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
@@ -100,6 +100,7 @@ declare module "@tanstack/react-router" {
 type AddSearch = ShareSearch & { receipt?: string; basket?: boolean };
 
 const isFlag = (value: unknown) => value === true || value === "true" || value === "1";
+const EMPTY_REPLACED: ReadonlyMap<string, StockItem> = new Map();
 
 export const Route = createFileRoute("/h/$householdId/add")({
   component: AddRoute,
@@ -250,17 +251,11 @@ function Unpack({
   modalRef.current = modalOpen;
 
   // Buying a food again asks about the older one of it, once the purchase is in the stock.
-  const replaced = useMemo(
+  const replaced = useMemo<ReadonlyMap<string, StockItem>>(
     () =>
       stock && foodMap
-        ? replacedLots(
-            stock,
-            boughtRows(state.session.map((entry) => ({ ...entry, lot: entryLot(entry) }))),
-            foodMap,
-            today,
-            MAX_QUESTIONS,
-          )
-        : new Map<string, never>(),
+        ? replacedLots(stock, boughtRows(state.session), foodMap, today)
+        : EMPTY_REPLACED,
     [stock, foodMap, state.session, today],
   );
 
@@ -490,7 +485,7 @@ function Unpack({
     send(...commands);
     moves.clearUndo();
     step({ type: "added", entries });
-    rememberShop(householdId, boughtRows(entries.map((e) => ({ ...e, lot: entryLot(e) }))), today);
+    rememberShop(householdId, boughtRows(entries), today);
     setOverlay(null);
     if (!hasStaged()) saveAndLeave();
     if (entries.length === 0) return;

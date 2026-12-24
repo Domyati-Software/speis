@@ -226,11 +226,7 @@ export function CategoryPickerSheet({
   return (
     <Sheet label={t("flows.manual.chooseCategory")} onClose={onClose} tall>
       <div className="flex items-center justify-between gap-2">
-        <h2
-          ref={heading}
-          tabIndex={-1}
-          className="m-0 min-w-0 text-xl font-extrabold leading-tight outline-none"
-        >
+        <h2 ref={heading} tabIndex={-1} className="sheet-title outline-none">
           {t("flows.manual.chooseCategory")}
         </h2>
         <button

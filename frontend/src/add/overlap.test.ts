@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { foodChoice, stockItem } from "../test/fixtures";
 import type { FoodChoice, Location, StockItem } from "../ui/model";
 import { type Bought, boughtRows, replacedLots, replaces } from "./overlap";
+import type { SessionEntry } from "./unpack";
 
 const today = "2026-12-18";
 const pantry: Location = { id: "loc-pantry", name: "Vorrat", kind: "pantry" };
@@ -128,14 +129,33 @@ describe("replacedLots", () => {
 });
 
 describe("boughtRows", () => {
+  const entry = (id: string, more: Partial<SessionEntry> = {}): SessionEntry => ({
+    id,
+    commands: [],
+    food: milk,
+    variant: null,
+    location: bought().location,
+    barcode: null,
+    receiptText: null,
+    remembered: false,
+    expiresOn: "2026-12-25",
+    dateKind: "best_before",
+    estimated: false,
+    units: 1,
+    packSize: null,
+    fromList: false,
+    undone: false,
+    ...more,
+  });
+
   it("keeps what reached the stock, the newest first", () => {
     const lot = bought().key;
     expect(
       boughtRows([
-        { id: "first", undone: false, lot },
-        { id: "undone", undone: true, lot },
-        { id: "staged", undone: false, staged: true, lot },
-        { id: "last", undone: false, lot },
+        entry("first"),
+        entry("undone", { undone: true }),
+        entry("staged", { staged: true }),
+        entry("last"),
       ]),
     ).toEqual([
       { id: "last", lot },
