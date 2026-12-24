@@ -428,6 +428,13 @@ function ImpactPage() {
               </div>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={() => setShowMethod(false)}
+            className="pressable action-primary action-compact w-full"
+          >
+            {t("flows.impact.sheetClose")}
+          </button>
         </Sheet>
       )}
     </TabPage>
