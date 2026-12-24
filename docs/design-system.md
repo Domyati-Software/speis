@@ -2,6 +2,14 @@
 
 Speis helps a household decide what to eat, what to buy and what to put away. Let people recognise the food first, read the date or quantity next and reach the most useful action with one hand.
 
+## What we aim for
+
+1. Food first. A row leads with the illustration and the name, then the date or the amount, then one way to act.
+2. One way to do each thing. The same control opens the same menu on every page, and a heading looks the same above every group.
+3. One main action. A view has one filled button. Everything else is soft, outlined or a text link.
+4. One hand on a phone, both columns on a desk. Tabs and the main action stay within thumb reach, and a wide screen gets a second column before a row gets stretched.
+5. The app answers. A tap gives under the finger, a row glides to its new place, and nothing makes anyone wait.
+
 ## Open the interactive guide
 
 From the repository root, run `cd frontend && pnpm design-system`. Open `dist/Speis-Design-System.html` at the repository root. The file works offline. Toggle light and dark themes, switch the example controls between English and German, copy colours, try a recipe form or filter the stock list. Example changes stay in that page.
@@ -14,10 +22,14 @@ The [guide](../frontend/scripts/design-system/guide.tsx) imports the app stylesh
 
 | Source | Owns |
 | --- | --- |
-| [System styles](../frontend/src/ui/system.css) | Theme colours, Tailwind colour names, measurements, type roles, surfaces, actions, navigation and fields |
-| [App base](../frontend/src/index.css) | Fonts, category tiles, focus defaults, press feedback and reduced motion |
-| [Household layout](../frontend/src/ui/household.css) | Header, tabs, responsive food lists and the unpack area |
-| [Shared controls](../frontend/src/ui/parts.tsx) and [Stepper](../frontend/src/ui/Stepper.tsx) | Buttons, choices, quantities, switches, expiry badges and food tiles |
+| [System styles](../frontend/src/ui/system.css) | Theme colours, Tailwind colour names, measurements, the type steps and roles, surfaces, actions, navigation and fields |
+| [App base](../frontend/src/index.css) | Fonts, category tiles, focus defaults, press feedback, the motion keyframes and reduced motion |
+| [Motion](../frontend/src/ui/motion.ts) and [Replay](../frontend/src/ui/Replay.tsx) | Rows and blocks gliding to a new place, and a value that pops when it changes |
+| [Pages](../frontend/src/ui/Page.tsx) | `TabPage`, `DetailPage` and `Back`: the frame, the width and the entrance of every page |
+| [Household layout](../frontend/src/ui/household.css) | Header, tabs, the page frames, responsive food lists and the unpack area |
+| [App header](../frontend/src/ui/AppHeader.tsx) | The household bar and the tabs, on the tab pages and on a food or recipe page |
+| [Sheet](../frontend/src/ui/Sheet.tsx) and [stock sheets](../frontend/src/ui/StockList.tsx) | The sheet with its heading, Close button and way out, and the menu behind the “…” of a food row |
+| [Shared controls](../frontend/src/ui/parts.tsx) and [Stepper](../frontend/src/ui/Stepper.tsx) | Buttons, choices, quantities, switches, expiry badges, level labels and food tiles |
 | [Action icons](../frontend/src/ui/Icon.tsx) and [food illustration guide](food-icons.md) | Recognisable controls and ingredients |
 | [App shell](../frontend/src/routes/__root.tsx) and [manifest](../frontend/src/pwa/manifest.ts) | Browser chrome, startup background and install colours |
 
@@ -58,11 +70,69 @@ Use sentence case. Write the action as a verb and name the object when the surro
 | Body and standard inputs | Nunito 600 | 16 px | 16 px |
 | Short labels and secondary details | Nunito 600–800 | 13 px | 13 px |
 
+Every size is a named step. Tailwind's own steps cover most text (`text-xs` 12, `text-sm` 14, `text-base` 16, `text-lg` 18, `text-xl` 20, `text-2xl` 24). The system styles add the steps between them:
+
+| Step | Size | For |
+| --- | --- | --- |
+| `text-micro` | 11 px | A count on a tile, a tag |
+| `text-note` | 13 px | A caption under a name, a short label |
+| `text-control` | 15 px | The words on a compact action |
+| `text-lead` | 17 px | The words on a main action, a name that leads a card |
+| `text-title` | 22 px | A heading inside a card or a form |
+| `text-display`, `-lg`, `-xl` | 26, 34, 40 px | A display heading or a large figure |
+
+Do not write a size in square brackets on a screen. A [test](../frontend/src/ui/system.test.ts) fails when one appears. If a size is missing, add a step or a type role to the system styles.
+
 Use one page heading. Use `section-label` for short uppercase labels. Keep amounts aligned with tabular numerals. Let a recipe name or an illustrated welcome heading take more space when it is the focus of the task.
 
 - Start with a 4 px grid. Use 8 px between related rows, 12 px from tile to name, 16 px at phone edges and 24 px between form sections. Wide layouts can use 32 px insets.
 - Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Back and Close use circular targets.
 - On phones, stack sections and leave room for the bottom tabs or fixed action and the device safe area. At 768 px, `food-grid` can show two columns. At 1024 px, move tabs into the header and place ingredients beside recipe details. Keep reading and keyboard order coherent.
+- Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Eat soon, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
+- A focused task is one centred column of `--frame-task` at every width. That is deliberate: a task that is done step by step reads better as a column than spread across a desktop. Add or scan is the exception, with the receipt beside the food search from 1024 px.
+- A page outside the tabs, such as one food or one recipe, is a `DetailPage`. From 1024 px it keeps the household bar and the tabs. A phone shows only Back. A `wide` detail page lays its two children out as two columns from 1024 px: use the extra width for a second column before you stretch a row. A `narrow` one stays one column, for a page that is read from top to bottom, such as a recipe.
+
+## Screens
+
+Every screen is one of five kinds. Pick the kind first, because it decides the frame, the way back and where the main action sits.
+
+| Kind | Screens | Frame |
+| --- | --- | --- |
+| Tab | Eat soon, Inventory, Recipes, Shopping | `TabPage`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
+| Page behind the header | Settings and its sections, the inventory catalog, Waste, “Speis remembers”, Assistant, Speis Intelligence | `TabPage` too. It keeps the header and starts with `Back` and its heading. |
+| Detail | One food, one recipe | `DetailPage` with `Back`. It renders the page's `main`, so the food or recipe heading inside it is not a second banner. Two columns from 1024 px when `wide`. |
+| Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
+| Sheet | The row menu, moving, quantities, pickers, confirmations | Over the page it belongs to. See below. |
+
+A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
+
+A lot is drawn the same way wherever it is listed:
+
+- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name.
+- How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
+- The date is `ExpiryStack` with `layout="row"`: the badge, with what kind of date it is beside or under it.
+
+The offer to connect an AI assistant is a whole card on Eat soon only. Recipes and the shopping list say it in one line (`AssistantPromo`), and dismissing either hides both.
+
+### Sheets
+
+Use a sheet for a short decision that needs the page behind it for context. Use a focused task when there are several steps or a keyboard for more than one field.
+
+- Every sheet has the same head, and `Sheet` draws it: pass `title`, which names the food or asks the question. It becomes the `sheet-title` heading, names the dialog and gets the round Close button beside it. Add `subtitle` for one quiet line under it, `lead` for the tile of the food the sheet is about, and `eyebrow` for a short label or tag above the heading. A sheet that discards food passes `tone="danger"`. Do not write a heading inside a sheet. Pass `label` only where the heading changes while the sheet is open and the dialog should keep one name.
+- The Close button is the way out. Do not add “Cancel” or “Done” under the main action. A sheet keeps a second, worded way out only when leaving is itself a choice with a consequence, such as “Keep the estimate” or “Keep unpacking” before something is thrown away.
+- A question asked before something is lost is a sheet too, `ConfirmSheet`: the question as `title`, what happens as `subtitle`, then the safe choice as the main action and the destructive one under it.
+- Offer a few destinations or follow-up steps as `option-row` buttons: an icon, what it does and a chevron where it leads on.
+- Offer three to five actions in one bordered list: `menu-list` with `pressable menu-row` buttons. Order them by how often they are used and put the destructive one last, with `data-tone="danger"`. An action that asks a follow-up question shows a chevron.
+- A sheet closes on Escape, on browser Back, on the backdrop and with the round Close button at the top right. Focus returns to the control that opened it.
+- Focus starts on the first control of a sheet. Pass `focus="title"` where that control is a search field on a phone, so the keyboard does not cover the list before anyone has read it.
+- A question asked while the router holds a navigation, such as the one before leaving the Add screen or an unsaved recipe, passes `history={false}`: Back has just been pressed and belongs to the router, so the sheet must not take it for itself. Escape still closes it.
+- A sheet in which someone has chosen something passes `guarded`, so a stray tap beside it does not throw the choice away. Its Close button, Escape and Back still close it.
+- A sheet rises from the bottom edge on a phone and sits in the middle from 640 px. Open a second sheet in place of the first; never stack two. Focus moves into the second sheet, and closing it returns focus to the control that opened the first.
+- A sheet opened inside a modal `<dialog>` has to render inside that dialog. The dialog provides itself through `SheetHost`.
+
+### Empty lists
+
+Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and the first useful action as `action-secondary action-compact`. An empty search result is different. Keep the query visible, say that nothing matched and offer to clear it.
 
 ## Controls and states
 
@@ -70,10 +140,18 @@ Use one page heading. Use `section-label` for short uppercase labels. Keep amoun
 | --- | --- |
 | Main decision | `PrimaryButton` or `pressable action-primary` on a native button or link. Use a minimum height of 56 px. |
 | Alternate action | `action-secondary` for a soft fill or `action-outline` for a quiet alternative. Add `action-compact` for 48 px or `action-inline` for 44 px. |
-| Navigation | `nav-button` with an accessible Back or Close label. Use links for destinations and buttons for actions. |
+| Quiet action | `action-text`: words only, with the 44 px target. It is green by default. Say what else it is with `data-tone`, as on `action-outline`, a menu row and a sheet's heading: `quiet` for a way out that matters less, `danger` for one that removes something. Do not colour an action with a text colour class. |
+| One of several steps in a sheet | `option-row`. |
+| Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
 | Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
+| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
+| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
+| Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
+| Short uppercase label | `section-label`. |
+| Empty list | `EmptyState` with the first useful action inside it. |
+| Tick | `Checkbox`. Give it visible text, or a `label` when the row already names the food. |
 
 Give each field a label independent of its placeholder. Aim for 44 px touch targets. Keyboard focus must remain visible above fixed controls. Use the wrapper's focus ring for a compound field. Use native disabled states, announce successful saves and keep entered values after a failed request. Respect reduced motion and reserve hover feedback for devices with a fine pointer.
 
@@ -81,9 +159,43 @@ The [recipe editor](../frontend/src/recipes/RecipeForm.tsx) shows how the pieces
 
 The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row.
 
+## Motion
+
+Motion says what happened: where a sheet came from, that a tap was taken, where a row went. It never makes anyone wait. No single movement runs longer than about a third of a second, the blocks of a page have all started within a fifth of a second, and nothing blocks a tap.
+
+| Moment | What moves |
+| --- | --- |
+| A page opens | Its blocks rise in one after the other. `TabPage` and `DetailPage` do this by themselves. Once the blocks have arrived the page is settled, and a block that joins later rises at once. |
+| A sheet opens or closes | `Sheet` rises from the bottom edge on a phone and grows from the middle from 640 px. It leaves the same way. One sheet replacing another fades where it stands. |
+| A row arrives or leaves | The rows and blocks around it glide to their new place. The new row grows in, and the one that left fades where it stood. Put `data-motion` on each group and row of a list; the page does the rest. Mark a sticky bar `data-motion="still"`. |
+| A tap is taken | `pressable` gives under the finger. A tab icon, a tick and a count chip pop with `pop-in`. A stepper's number ticks with `tick-in`. |
+| A value changes | `Replay` plays `pop-in` or `tick-in` on a value each time it changes, never when the page opens. `CountChip`, the stepper's number and the quantity badge on a tile use it. A `Checkbox` is the exception: its tick pops whenever a ticked box appears, because on the shopping list a ticked row is a new row. |
+
+Four curves cover everything: `--ease-out` for things that arrive, `--ease-sheet` for a sheet rising, `--ease-in` for a sheet leaving, and `--ease-spring` for the small things that confirm a tap. Do not use the spring on anything larger than the tiles of an empty state. The times that belong together are tokens beside the curves in the system styles: `--rise` and `--stagger` for a page, `--sheet-in` and `--dialog-in` for a sheet, `--pop` for a confirmed tap.
+
+An element must not keep a transform after it has arrived, because a transformed block holds on to the fixed bars inside it. So entrances fill backwards only, and `Sheet` renders on the body. With reduced motion, things fade instead of travel, rows change place at once and a closed sheet is gone at once.
+
+A closing sheet has already been removed by React, so `Sheet` leaves a copy behind for the way out, and so does a row that leaves a list. The copy is inert and hidden from assistive technology, but its text is in the page for a quarter of a second. The end-to-end tests therefore run with reduced motion, and the [motion spec](../frontend/e2e/motion.spec.ts) asks for motion itself. Test a motion change there.
+
+## Speed
+
+A household with a full pantry has a few hundred lots, and most phones are slower than the one on your desk. Check a list with 300 rows and the CPU slowed four times (Chrome's Performance panel). On that setup the inventory opens in about 1.6 s, a key in its search is on screen in about 100 ms, and switching the place takes about 50 ms. A change that makes one of these clearly worse needs a reason.
+
+- A field answers at once; the list follows. Where typing filters a list, filter on `useDeferredValue` of the text, as the [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) does.
+- A row that did not change is not drawn again. Wrap the row of a long list in `memo` and hand it the same objects and functions from one render to the next: group the data in `useMemo`, not in the JSX.
+- A row off screen costs nothing. The rows of the inventory have `content-visibility: auto` with their usual height as `contain-intrinsic-size`. Such a row paints nothing outside its box, so its focus ring is drawn inside it.
+- Motion moves `transform` and `opacity` only, never a size or a position that lays the page out again.
+- When more than four rows come or go at once, such as after a filter, nothing glides, grows or fades. Dozens of rows in motion say nothing and cost a slow phone its frames.
+
+## Where the app does not follow this yet
+
+Nothing is listed right now. When you find a screen that breaks a rule above and cannot fix it in the same change, write it down here, and take it off again in the change that fixes it.
+
 ## Review a change
 
 1. Check English and German on 320 px and 390 px phones, a tablet and a wide desktop. Try a long food name, a large count and a long translated action.
 2. Check both themes, visible keyboard focus, touch, reduced motion and the area above the on-screen keyboard. Verify empty, loading, populated, disabled and error states where applicable.
 3. Run `mise run check:frontend` and `mise run e2e design-system.spec.ts` from the repository root. Run the affected flow tests as well.
 4. Regenerate the guide after changing a shared role. Check its samples against the app and update the documented sizes or colours in the same change.
+5. After changing motion, open the guide's Motion section and try the list, the sheet and the four curves, once with reduced motion on. Run `motion.spec.ts`.
+6. After changing a long list or how the page moves, try it with 300 rows and a slowed CPU, as described under Speed.

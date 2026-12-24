@@ -1,7 +1,6 @@
-import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../../../add/FoodSearch";
 import {
   type DeleteFoodCommand,
   deleteFoodCommand,
@@ -32,7 +31,9 @@ import {
   type TileHue,
 } from "../../../ui/model";
 import { NameForm } from "../../../ui/NameForm";
+import { Back, DetailPage } from "../../../ui/Page";
 import { SectionTitle, SkeletonList, Tile, useName } from "../../../ui/parts";
+import { Sheet } from "../../../ui/Sheet";
 import { countLabel } from "../../../ui/StockCard";
 import { useUndoable } from "../../../ui/toast";
 
@@ -68,8 +69,6 @@ type Removal = {
 function FoodDetail() {
   const { t } = useTranslation();
   const { householdId, foodId } = Route.useParams();
-  const router = useRouter();
-  const canGoBack = useCanGoBack();
   const [removal, setRemoval] = useState<Removal | null>(null);
   const name = useName();
   const categoryName = useCategoryName(householdId);
@@ -88,26 +87,15 @@ function FoodDetail() {
   const units = lots.reduce((sum, lot) => sum + lot.units, 0);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))]">
-      <div>
-        <button
-          type="button"
-          aria-label={t("common.back")}
-          onClick={() =>
-            canGoBack
-              ? router.history.back()
-              : void router.navigate({ to: "/h/$householdId/inventory", params: { householdId } })
-          }
-          className="pressable nav-button"
-        >
-          <Icon name="back" size={20} />
-        </button>
-      </div>
-
+    <DetailPage
+      householdId={householdId}
+      width="wide"
+      back={<Back householdId={householdId} to="/h/$householdId/inventory" />}
+    >
       {!names && (stock.isPending || !foods.data) ? (
         <SkeletonList count={3} />
       ) : !names ? (
-        <div className="mt-6 flex flex-col items-center gap-3 text-center">
+        <div className="mt-6 flex flex-col items-center gap-3 text-center lg:col-span-full">
           <p className="m-0 font-semibold text-ink-2">{t("detail.gone")}</p>
           <Link
             to="/h/$householdId/inventory"
@@ -119,83 +107,87 @@ function FoodDetail() {
         </div>
       ) : (
         <>
-          <FoodHeader
-            householdId={householdId}
-            food={food}
-            names={names}
-            short={food?.short ?? first?.short ?? shortNames(names.de)}
-            icon={food?.icon ?? first?.icon ?? null}
-            variant={lots.every((lot) => lot.variant === first?.variant) ? first?.variant : null}
-            tile={food?.tile ?? first?.tile ?? "grey"}
-            homemade={food?.homemade ?? first?.homemade ?? false}
-            subtitle={`${categoryName(food?.category ?? first?.category ?? "pantry")} · ${
-              units > 0
-                ? (food ? isCounted(food) : first?.counted)
-                  ? countLabel(t, {
-                      counted: true,
-                      units,
-                      homemade: food?.homemade ?? first?.homemade ?? false,
-                    })
-                  : t("detail.inStock", { count: units })
-                : t("detail.noneLeft")
-            }`}
-          />
-          {food?.custom && mergeTarget && (
-            <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-3">
-              <Tile short={mergeTarget.short} icon={mergeTarget.icon} tile={mergeTarget.tile} />
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-ink">
-                  {t(mergeCopy.banner, { name: name(mergeTarget.names) })}
-                </p>
-                <button
-                  type="button"
-                  className="pressable min-h-11 text-left font-extrabold text-brand-ink underline"
-                  onClick={() =>
-                    setRemoval({
-                      command: deleteFoodCommand(food.id, mergeTarget.id),
-                      title: t(mergeCopy.title, { name: name(mergeTarget.names) }),
-                      bodyKey: mergeCopy.body,
-                      confirmKey: mergeCopy.confirm,
-                    })
-                  }
-                >
-                  {t(mergeCopy.action)}
-                </button>
+          <div className="flex min-w-0 flex-col gap-4">
+            <FoodHeader
+              householdId={householdId}
+              food={food}
+              names={names}
+              short={food?.short ?? first?.short ?? shortNames(names.de)}
+              icon={food?.icon ?? first?.icon ?? null}
+              variant={lots.every((lot) => lot.variant === first?.variant) ? first?.variant : null}
+              tile={food?.tile ?? first?.tile ?? "grey"}
+              homemade={food?.homemade ?? first?.homemade ?? false}
+              subtitle={`${categoryName(food?.category ?? first?.category ?? "pantry")} · ${
+                units > 0
+                  ? (food ? isCounted(food) : first?.counted)
+                    ? countLabel(t, {
+                        counted: true,
+                        units,
+                        homemade: food?.homemade ?? first?.homemade ?? false,
+                      })
+                    : t("detail.inStock", { count: units })
+                  : t("detail.noneLeft")
+              }`}
+            />
+            {food?.custom && mergeTarget && (
+              <div className="flex items-center gap-3 rounded-2xl bg-brand-soft p-3">
+                <Tile short={mergeTarget.short} icon={mergeTarget.icon} tile={mergeTarget.tile} />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-ink">
+                    {t(mergeCopy.banner, { name: name(mergeTarget.names) })}
+                  </p>
+                  <button
+                    type="button"
+                    className="pressable min-h-11 text-left font-extrabold text-brand-ink underline"
+                    onClick={() =>
+                      setRemoval({
+                        command: deleteFoodCommand(food.id, mergeTarget.id),
+                        title: t(mergeCopy.title, { name: name(mergeTarget.names) }),
+                        bodyKey: mergeCopy.body,
+                        confirmKey: mergeCopy.confirm,
+                      })
+                    }
+                  >
+                    {t(mergeCopy.action)}
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-
-          {lots.length > 1 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
-          {lots.map((lot) => (
-            <Batch key={lot.id} lot={lot} householdId={householdId} />
-          ))}
-
-          <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
-
-          <div className="flex flex-col divide-y divide-divider surface-group">
-            {food && (
-              <ProductSettings
-                householdId={householdId}
-                food={food}
-                lots={lots}
-                onDelete={() =>
-                  setRemoval({
-                    command: deleteFoodCommand(food.id),
-                    title: t("detail.deleteTitle", { name: name(food.names) }),
-                    bodyKey: "detail.deleteBody",
-                    confirmKey: "detail.deleteConfirm",
-                  })
-                }
-              />
             )}
 
-            <RecognizedBy householdId={householdId} foodId={foodId} />
-            <History householdId={householdId} foodId={foodId} />
+            {lots.length > 1 && <SectionTitle>{t("detail.batches")}</SectionTitle>}
+            {lots.map((lot) => (
+              <Batch key={lot.id} lot={lot} householdId={householdId} />
+            ))}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <OnTheList householdId={householdId} foodId={foodId} name={name(names)} />
+
+            <div className="flex flex-col divide-y divide-divider surface-group">
+              {food && (
+                <ProductSettings
+                  householdId={householdId}
+                  food={food}
+                  lots={lots}
+                  onDelete={() =>
+                    setRemoval({
+                      command: deleteFoodCommand(food.id),
+                      title: t("detail.deleteTitle", { name: name(food.names) }),
+                      bodyKey: "detail.deleteBody",
+                      confirmKey: "detail.deleteConfirm",
+                    })
+                  }
+                />
+              )}
+
+              <RecognizedBy householdId={householdId} foodId={foodId} />
+              <History householdId={householdId} foodId={foodId} />
+            </div>
           </div>
         </>
       )}
       {removal && <ConfirmFoodRemoval {...removal} onClose={() => setRemoval(null)} />}
-    </div>
+    </DetailPage>
   );
 }
 
@@ -255,12 +247,11 @@ function ConfirmFoodRemoval({
   };
   return (
     <Sheet
-      label={title}
+      title={title}
       onClose={() => {
         if (!remove.isPending) onClose();
       }}
     >
-      <h2 className="text-lg font-extrabold">{title}</h2>
       {!refresh && <p className="text-sm font-semibold text-ink-2">{t(bodyKey)}</p>}
       {(remove.isError || remove.data) && (
         <p role="alert" className="text-sm font-bold text-danger-ink">

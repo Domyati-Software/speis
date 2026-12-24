@@ -43,10 +43,7 @@ export async function asGmail(page: Page) {
 
 /** Sends commands as the signed-in person, the way the app's outbox does. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
-  const occurred_at = Temporal.Now.zonedDateTimeISO().toString({
-    timeZoneName: "never",
-    smallestUnit: "millisecond",
-  });
+  const occurred_at = daysAgo(0);
   const results = await page.evaluate(
     async ({ householdId, commands }) => {
       const response = await fetch(`/api/households/${householdId}/commands`, {
@@ -72,6 +69,14 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
     },
     { householdId, name },
   );
+}
+
+/** This time of day `days` ago, with the local offset as the app sends it: the server reads the
+ * day from it. */
+export function daysAgo(days: number): string {
+  return Temporal.Now.zonedDateTimeISO()
+    .subtract({ days })
+    .toString({ timeZoneName: "never", smallestUnit: "millisecond" });
 }
 
 /** The date `offset` days from today in the given zone (local by default), as YYYY-MM-DD. */

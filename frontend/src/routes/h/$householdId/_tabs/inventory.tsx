@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { type MouseEvent, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useCategories,
@@ -13,21 +13,26 @@ import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import { HOLDABLE } from "../../../../ui/longPress";
-import { MoveSheet } from "../../../../ui/MoveSheet";
+import { HOLDABLE, rightClick } from "../../../../ui/longPress";
 import {
   agoLabel,
   byFood,
   type FoodChoice,
   type FoodGroup,
+  frozenSince,
   type LocationKind,
   relativeDay,
   type StockItem,
+  shelfOrder,
 } from "../../../../ui/model";
+import { TabPage } from "../../../../ui/Page";
 import {
   Avatar,
+  ExpiryStack,
   LevelBars,
+  LevelLabel,
   Pill,
+  SectionTitle,
   SkeletonList,
   Tile,
   useBadge,
@@ -37,14 +42,21 @@ import {
   useName,
   useToday,
 } from "../../../../ui/parts";
-import { countLabel, showsTimes } from "../../../../ui/StockCard";
+import { countLabel, type StockView, showsTimes } from "../../../../ui/StockCard";
+import { useLotSheets } from "../../../../ui/StockList";
 import { StorageArt } from "../../../../ui/StorageArt";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
+  // `place` opens Inventory on one place, such as the freezer a reminder points at.
+  validateSearch: (search: Record<string, unknown>): { place?: string } =>
+    typeof search.place === "string" && search.place ? { place: search.place } : {},
   component: Inventory,
 });
 
 const EMPTY_FOODS = new Map<string, FoodChoice>();
+
+/** One empty list for every render, so nothing that depends on it runs again while data loads. */
+const NONE: never[] = [];
 
 function Inventory() {
   const { t } = useTranslation();
@@ -52,7 +64,7 @@ function Inventory() {
   const navigate = Route.useNavigate();
   const lotName = useLotName();
   const name = useName();
-  const catalogCategories = useCategories(householdId) ?? [];
+  const catalogCategories = useCategories(householdId) ?? NONE;
   const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
@@ -60,15 +72,24 @@ function Inventory() {
   const today = useToday();
   const language = useLanguage();
   const filters = useRef<HTMLFieldSetElement>(null);
-  const [selection, setSelection] = useState(NO_FILTERS);
+  const { place: opensOn } = Route.useSearch();
+  const [selection, setSelection] = useState(() =>
+    opensOn ? { ...NO_FILTERS, location: { kind: "location" as const, id: opensOn } } : NO_FILTERS,
+  );
   const { query, category } = selection;
-  const [moving, setMoving] = useState<StockItem | null>(null);
-
-  const items = stock.data ?? [];
+  // The field answers each key at once. The list follows when there is time, and a row that the
+  // filter left alone is not drawn again, so a long inventory stays quick to type in.
+  const shown = useDeferredValue(selection);
+  const items = stock.data ?? NONE;
+  const locations = household?.locations ?? NONE;
+  const fallbackCategory = t("inventory.categoryLabel");
+  const lots = useLotSheets(householdId, items);
   const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
   const skipped = skippedLotIds(householdId, today);
-  const unsureIds = new Set(
-    assessed.filter(({ assessment }) => assessment.unsure).map(({ item }) => item.id),
+  const unsureIds = useMemo(
+    () =>
+      new Set(assessed.filter(({ assessment }) => assessment.unsure).map(({ item }) => item.id)),
+    [assessed],
   );
   const actionableUnsureCount = countQueue(assessed, today, "unsure", skipped);
   const smartCount = countQueue(assessed, today, "smart", skipped);
@@ -81,17 +102,35 @@ function Inventory() {
     shelves,
     sections,
     resultCount,
-  } = browseInventory(
-    {
-      items,
-      foods: foodsById,
-      locations: household?.locations ?? [],
-      categories: catalogCategories,
-      fallbackCategory: t("inventory.categoryLabel"),
-      language,
-    },
-    selection,
+  } = useMemo(
+    () =>
+      browseInventory(
+        {
+          items,
+          foods: foodsById,
+          locations,
+          categories: catalogCategories,
+          fallbackCategory,
+          language,
+        },
+        shown,
+      ),
+    [items, foodsById, locations, catalogCategories, fallbackCategory, language, shown],
   );
+  // The same group object for the same lots, so a row whose food did not change is not drawn again.
+  const shelved = useMemo(
+    () => sections.map((section) => ({ section, groups: byFood(section.items) })),
+    [sections],
+  );
+  // With a place selected, the check is of that place: someone standing at the freezer checks
+  // the freezer. A place where everything was seen today keeps the usual check.
+  const place =
+    activeLocation.kind === "location"
+      ? household?.locations.find((location) => location.id === activeLocation.id)
+      : undefined;
+  const placeCount = place
+    ? countQueue(assessed, today, { kind: "place", locationId: place.id }, skipped)
+    : 0;
   const categories = categoryOptions.map(({ key, names, items }) => ({
     key,
     count: items.length,
@@ -100,12 +139,18 @@ function Inventory() {
   const activeCategory = categories.find((entry) => entry.key === category);
 
   return (
-    <div className="tab-page">
+    <TabPage width="wide">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="page-title min-[375px]:text-[32px] sm:text-[38px]">
-          {t("inventory.title")}
-        </h1>
-        <FridgeCheckLink householdId={householdId} count={smartCount} />
+        <h1 className="page-title">{t("inventory.title")}</h1>
+        <FridgeCheckLink
+          householdId={householdId}
+          count={smartCount}
+          place={
+            place && placeCount > 0
+              ? { id: place.id, name: place.name, count: placeCount }
+              : undefined
+          }
+        />
       </header>
       {stock.data?.length === 0 ? (
         <>
@@ -113,7 +158,7 @@ function Inventory() {
           <FirstRun householdId={householdId} as="h2" />
           {outOfStock.length > 0 && (
             <section className="flex flex-col gap-2">
-              <ShelfTitle name={t("inventory.outOfStock")} count={outOfStock.length} />
+              <SectionTitle count={outOfStock.length}>{t("inventory.outOfStock")}</SectionTitle>
               <OutOfStockGrid foods={outOfStock} householdId={householdId} />
             </section>
           )}
@@ -223,7 +268,7 @@ function Inventory() {
                   filters.current?.scrollTo({ left: 0 });
                   setSelection(NO_FILTERS);
                 }}
-                className="pressable flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl font-extrabold text-brand-ink"
+                className="pressable action-text shrink-0 -mx-2"
               >
                 <Icon name="close" size={16} />
                 {t("inventory.clearFilters")}
@@ -258,22 +303,27 @@ function Inventory() {
             <OutOfStockGrid foods={emptyMatches} householdId={householdId} />
           ) : (
             <div className="inventory-shelves">
-              {sections.map((section) => (
-                <section key={section.key} className="stock-section min-w-0">
-                  <ShelfTitle name={section.title} count={section.items.length} />
-                  <div className="inventory-list surface-group">
-                    {byFood(section.items)
-                      .map((group) => ({ group, label: groupName(group) }))
-                      .sort((a, b) => a.label.localeCompare(b.label, language))
-                      .map(({ group }) => (
-                        <FoodCard
-                          key={group.key}
-                          group={group}
-                          householdId={householdId}
-                          unsureIds={unsureIds}
-                          onMove={setMoving}
-                        />
-                      ))}
+              {shelved.map(({ section, groups }) => (
+                <section key={section.key} data-motion className="stock-section min-w-0">
+                  <SectionTitle
+                    count={section.items.length}
+                    filter={`${shown.category} ${shown.query}`}
+                  >
+                    {section.title}
+                  </SectionTitle>
+                  <div className="inventory-list overflow-clip surface-group">
+                    {shelfOrder(
+                      groups.map((group) => ({ group, label: groupName(group) })),
+                      language,
+                    ).map(({ group }) => (
+                      <FoodCard
+                        key={group.key}
+                        group={group}
+                        householdId={householdId}
+                        unsureIds={unsureIds}
+                        onAct={lots.open}
+                      />
+                    ))}
                   </div>
                 </section>
               ))}
@@ -281,10 +331,8 @@ function Inventory() {
           )}
         </>
       )}
-      {moving && (
-        <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
-      )}
-    </div>
+      {lots.sheets}
+    </TabPage>
   );
 }
 
@@ -363,10 +411,10 @@ function UnsureCard({ householdId, count }: { householdId: string; count: number
       className="pressable flex items-center gap-3 rounded-2xl border border-green-line/20 bg-brand-soft px-3.5 py-3 text-brand-ink no-underline pointer-hover:border-green-line"
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-balance text-[15px] font-extrabold leading-snug tabular-nums">
+        <span className="block text-balance text-control font-extrabold leading-snug tabular-nums">
           {t("flows.unsure.title", { count })}
         </span>
-        <span className="mt-1 block text-balance text-[13px] font-semibold leading-snug text-ink-3 tabular-nums">
+        <span className="mt-1 block text-balance text-note font-semibold leading-snug text-ink-3 tabular-nums">
           {t("flows.unsure.body")}
         </span>
       </span>
@@ -410,72 +458,71 @@ function StorageFilter({
   );
 }
 
-function ShelfTitle({ name, count }: { name: string; count: number }) {
-  return (
-    <div className="mx-1 flex items-center gap-2">
-      <h2 className="section-title text-lg [overflow-wrap:anywhere] sm:text-xl">{name}</h2>
-      <span className="rounded-full bg-chip px-2 py-0.5 text-[13px] font-extrabold text-ink-2 tabular-nums">
-        {count}
-      </span>
-    </div>
-  );
-}
+type OnAct = (lot: StockItem, view: StockView) => void;
 
-function contextMenu(event: MouseEvent, open: () => void) {
-  event.preventDefault();
-  if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") return;
-  open();
-}
-
-function LotActions({ lot, onMove }: { lot: StockItem; onMove: (lot: StockItem) => void }) {
+function LotActions({ lot, onAct }: { lot: StockItem; onAct: OnAct }) {
   const { t } = useTranslation();
   const lotName = useLotName();
   return (
     <button
       type="button"
       aria-label={t("actions.more", { name: lotName(lot, lot.variant) })}
-      onClick={() => onMove(lot)}
-      className="inventory-action pressable"
+      aria-haspopup="dialog"
+      onClick={() => onAct(lot, "menu")}
+      className="pressable icon-button"
     >
       <Icon name="more" size={22} strokeWidth={3} />
     </button>
   );
 }
 
-function FoodCard({
+/** "Frozen 4 months ago": in a freezer the age comes first, the estimated date second. */
+function FrozenSince({ day }: { day: string }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  return (
+    <span className="inline-flex items-center gap-1 font-bold text-ink">
+      <Icon name="snow" size={13} />
+      {t("stock.frozenWhen", { when: agoLabel(day, today, t, language) })}
+    </span>
+  );
+}
+
+const FoodCard = memo(function FoodCard({
   group,
   householdId,
   unsureIds,
-  onMove,
+  onAct,
 }: {
   group: FoodGroup;
   householdId: string;
   unsureIds: ReadonlySet<string>;
-  onMove: (lot: StockItem) => void;
+  onAct: OnAct;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const lotName = useLotName();
   const lotKind = useLotKind();
-  const badge = useBadge();
   const today = useToday();
   const [expanded, setExpanded] = useState(false);
   const first = group.lots[0];
   const single = group.lots.length === 1;
 
   if (!first) return null;
-  const showActions = (event: MouseEvent) => contextMenu(event, () => onMove(first));
+  const showActions = rightClick(() => onAct(first, "move"));
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
   const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
   const kind = lotKind(first, first.variant);
+  const frozen = frozenSince(group.lots);
   const link = {
     to: "/h/$householdId/food/$foodId",
     params: { householdId, foodId: group.foodId },
   } as const;
 
   return (
-    <div>
+    <div data-motion className="@container">
       <div className={`flex items-center ${single ? HOLDABLE : ""}`}>
         <Link
           {...link}
@@ -492,10 +539,10 @@ function FoodCard({
             count={(single ? showsTimes(first) : !first.counted) ? units : undefined}
           />
           <span className="min-w-0 flex-1">
-            <span className="block text-base font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere] sm:text-[17px]">
+            <span className="block text-base font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere] sm:text-lead">
               {label}
             </span>
-            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold leading-tight text-ink-2">
+            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-note font-semibold leading-tight text-ink-2">
               {unsure ? (
                 <>
                   <span className="inline-flex items-center gap-1 font-extrabold text-amber-ink">
@@ -506,46 +553,44 @@ function FoodCard({
                     when: agoLabel(first.confirmedOn, today, t, language),
                   })}
                 </>
-              ) : single ? (
+              ) : (
                 <>
-                  {kind && <span className="font-bold">{kind}</span>}
-                  {first.counted ? (
-                    countLabel(t, first)
-                  ) : (
+                  {frozen && <FrozenSince day={frozen} />}
+                  {single ? (
                     <>
-                      <LevelBars level={first.level} />
-                      {t(`level.${first.level}`)}
+                      {kind && <span className="font-bold">{kind}</span>}
+                      {first.counted ? countLabel(t, first) : <LevelLabel level={first.level} />}
                     </>
+                  ) : (
+                    [
+                      kind,
+                      first.counted ? countLabel(t, { ...first, units }) : null,
+                      t("inventory.batches", { count: group.lots.length }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")
                   )}
                 </>
-              ) : (
-                [
-                  kind,
-                  first.counted ? countLabel(t, { ...first, units }) : null,
-                  t("inventory.batches", { count: group.lots.length }),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
               )}
             </span>
           </span>
           {unsure ? (
-            <span className="text-[13px] font-extrabold text-brand-ink">
+            <span className="text-note font-extrabold text-brand-ink">
               {t("inventory.stillThere")}
             </span>
           ) : (
-            (single || !expanded) && <Pill badge={badge(first)} />
+            (single || !expanded) && <ExpiryStack item={first} layout="row" />
           )}
         </Link>
         {single ? (
-          <LotActions lot={first} onMove={onMove} />
+          <LotActions lot={first} onAct={onAct} />
         ) : (
           <button
             type="button"
             aria-expanded={expanded}
             aria-label={t(expanded ? "inventory.collapse" : "inventory.expand", { name: label })}
             onClick={() => setExpanded(!expanded)}
-            className="inventory-action pressable"
+            className="pressable icon-button"
           >
             <Icon name={expanded ? "chevronUp" : "chevronDown"} size={18} />
           </button>
@@ -554,37 +599,40 @@ function FoodCard({
       {!single && expanded && (
         <div className="flex flex-col gap-0.5 pr-1 pb-2.5 pl-4 min-[400px]:pl-[72px] animate-[fade-in_150ms_ease-out]">
           {group.lots.map((lot) => (
-            <BatchRow key={lot.id} lot={lot} householdId={householdId} onMove={onMove} />
+            <BatchRow key={lot.id} lot={lot} householdId={householdId} onAct={onAct} />
           ))}
         </div>
       )}
     </div>
   );
-}
+});
 
 function BatchRow({
   lot,
   householdId,
-  onMove,
+  onAct,
 }: {
   lot: StockItem;
   householdId: string;
-  onMove: (lot: StockItem) => void;
+  onAct: OnAct;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
   const badge = useBadge();
   const language = useLanguage();
   const today = useToday();
-  const state = lot.openedOn
-    ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
-    : t("stock.sealed");
+  // In a freezer, how long it has been in says more than whether it is open.
+  const state = lot.frozenOn
+    ? t("stock.frozenWhen", { when: agoLabel(lot.frozenOn, today, t, language) })
+    : lot.openedOn
+      ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
+      : t("stock.sealed");
   return (
     <div
-      className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3`}
+      className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-note font-semibold text-ink-3`}
     >
       <Link
-        onContextMenu={(event) => contextMenu(event, () => onMove(lot))}
+        onContextMenu={rightClick(() => onAct(lot, "move"))}
         to="/h/$householdId/food/$foodId"
         params={{ householdId, foodId: lot.foodId }}
         className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-2 text-ink-3"
@@ -599,7 +647,7 @@ function BatchRow({
         {lot.addedBy && <Avatar member={lot.addedBy} />}
         <Pill badge={badge(lot)} />
       </Link>
-      <LotActions lot={lot} onMove={onMove} />
+      <LotActions lot={lot} onAct={onAct} />
     </div>
   );
 }

@@ -24,7 +24,6 @@ from speis.domain import (
 from speis.foods.catalog import RETIRED_CATEGORIES, built_in_categories
 from speis.foods.locations import load_category_default_locations, resolve_default_location
 from speis.foods.predict import resolve, shelf_life_layers
-from speis.households.service import lock_household
 from speis.mcp.context import (
     DEFAULT_CATEGORY_KEY,
     MAX_BATCH_ADD,
@@ -36,7 +35,7 @@ from speis.mcp.context import (
     load_household_context,
     serialize_shopping_entries,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.receipts.lines import receipt_text as normalize_receipt_text
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add, LotKey, SetLevel
 from speis.stock.commands import (
@@ -226,7 +225,7 @@ class InventoryItemInput(NormalizesVariant, Struct, forbid_unknown_fields=True, 
         Meta(
             description=(
                 "If true and `query` has no exact catalog match, create a "
-                "custom food for this household (and custom category if "
+                "custom food for the household (and custom category if "
                 "needed) and add it to inventory."
             )
         ),
@@ -309,7 +308,7 @@ class _PlannedItem:
 
 async def _create_food(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: CreateFoodInput
-) -> dict[str, Any]:
+) -> ToolResult:
     name = clean_opt_str(data.name)
     if not name:
         raise ToolInputError("'name' is required")
@@ -338,7 +337,7 @@ async def _create_food(
         raise ToolInputError(f"Could not create food '{name}': {food_result.reason}")
 
     food = await db.get_one(Food, food_id)
-    return tool_result(
+    return ToolResult(
         {
             "status": "applied",
             "food_id": str(food.id),
@@ -385,7 +384,7 @@ async def _shopping_diff(
 
 async def _add_to_inventory(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: AddToInventoryInput
-) -> dict[str, Any]:
+) -> ToolResult:
     # Phase 1: validate all items upfront before taking locks or executing writes.
     cleaned_queries: list[str | None] = []
     for idx, item in enumerate(data.items):
@@ -394,12 +393,10 @@ async def _add_to_inventory(
             raise ToolInputError(f"items[{idx}] must provide 'food_id' or 'query'")
         cleaned_queries.append(query)
 
-    # Acquire the exclusive household lock once so no lock upgrade or advisory deadlock can occur.
-    await lock_household(db, household_id)
     ctx = await load_household_context(db, household_id)
     location_list = list(ctx.locations.values())
     if not location_list:
-        return tool_result({"error": "no_locations"}, is_error=True)
+        return ToolResult({"error": "no_locations"}, is_error=True)
 
     category_defaults = await load_category_default_locations(db, household_id, location_list)
 
@@ -726,9 +723,8 @@ async def _add_to_inventory(
         db, household_id, shopping_before, shopping_after
     )
 
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "added_count": added_count,
             "total_requested": len(data.items),
@@ -743,7 +739,7 @@ async def _add_to_inventory(
 ADD_TO_INVENTORY_SPEC = ToolSpec(
     name="add_to_inventory",
     description=(
-        "Add one or more grocery items to this household's inventory (fridge, freezer, or "
+        "Add one or more grocery items to the household's inventory (fridge, freezer, or "
         "pantry) via Speis's event log. Supports an optional `level` ('full', 'half', or 'low') "
         "when adding an already-opened or partially-used item. Designed for unpacking groceries, "
         "packages, or receipt photos parsed by your vision model: predicts missing expiry dates, "
@@ -760,7 +756,7 @@ ADD_TO_INVENTORY_SPEC = ToolSpec(
 CREATE_FOOD_SPEC = ToolSpec(
     name="create_food",
     description=(
-        "Create a custom food (and, if needed, a new custom category) for this household via "
+        "Create a custom food (and, if needed, a new custom category) for the household via "
         "Speis's event log when an item does not exist in the built-in catalog."
     ),
     input_type=CreateFoodInput,

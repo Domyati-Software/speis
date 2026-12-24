@@ -149,8 +149,8 @@ export function Intro({
           <span className="hidden size-9 shrink-0 items-center justify-center rounded-[14px] bg-brand text-white min-[360px]:flex">
             <Icon name="leaf" size={21} />
           </span>
-          <span className="app-display mr-auto shrink-0 whitespace-nowrap text-[24px]">Speis</span>
-          <div className="[&>div]:w-[clamp(136px,40vw,168px)] [&_button]:px-1 [&_button]:text-[13px]">
+          <span className="app-display mr-auto shrink-0 whitespace-nowrap text-2xl">Speis</span>
+          <div className="[&>div]:w-[clamp(136px,40vw,168px)] [&_button]:px-1 [&_button]:text-note">
             <div className="w-44 shrink-0">
               <LanguagePicker />
             </div>

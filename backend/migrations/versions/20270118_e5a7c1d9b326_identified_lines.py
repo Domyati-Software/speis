@@ -1,8 +1,8 @@
 """What a language model said a printed receipt line is, shared by every household.
 
 Revision ID: e5a7c1d9b326
-Revises: d2f8b6a4c913
-Create Date: 2027-01-16 09:00:00
+Revises: d2a6f9c3b471
+Create Date: 2027-01-18 20:00:00
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e5a7c1d9b326"
-down_revision: str | Sequence[str] | None = "d2f8b6a4c913"
+down_revision: str | Sequence[str] | None = "d2a6f9c3b471"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -2,7 +2,7 @@
 
 Revision ID: c8a4f2d1e903
 Revises: e5a7c1d9b326
-Create Date: 2027-01-17 09:00:00
+Create Date: 2027-01-18 21:00:00
 """
 
 from collections.abc import Sequence
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c8a4f2d1e903"
-down_revision: str | Sequence[str] | None = ("e5a7c1d9b326", "a37ed615b802")
+down_revision: str | Sequence[str] | None = "e5a7c1d9b326"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

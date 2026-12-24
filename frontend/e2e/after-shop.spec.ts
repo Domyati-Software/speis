@@ -1,0 +1,171 @@
+import { expect, type Page, test } from "@playwright/test";
+import { daysAgo, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
+
+const CREAM = receiptPdf("SCHLAGSAHNE         0,99 B");
+const CREAM_AND_BUTTER = receiptPdf("SCHLAGSAHNE         0,99 B\nBUTTER              1,99 B");
+
+/** Cream opened last week, and a milk nobody has looked at for three weeks. */
+async function lastWeeksFridge(page: Page, householdId: string, withButter = false) {
+  const location_id = await fridge(page, householdId);
+  const cream = {
+    food_id: await foodId(page, householdId, "Sahne"),
+    location_id,
+    expires_on: null,
+  };
+  const milk = { ...cream, food_id: await foodId(page, householdId, "Milch") };
+  const commands = [
+    { type: "add", occurred_at: daysAgo(6), ...cream, date_kind: "best_before", units: 1 },
+    { type: "open", occurred_at: daysAgo(5), lot: cream },
+    { type: "add", occurred_at: daysAgo(20), ...milk, date_kind: "best_before", units: 1 },
+  ];
+  if (withButter) {
+    const butter = { ...cream, food_id: await foodId(page, householdId, "Butter") };
+    commands.push(
+      { type: "add", occurred_at: daysAgo(7), ...butter, date_kind: "best_before", units: 1 },
+      { type: "open", occurred_at: daysAgo(6), lot: butter },
+    );
+  }
+  await sendCommands(page, householdId, commands);
+}
+
+/** A browser that receives this person's pushes, as far as the server knows. */
+async function phoneSignedUp(page: Page) {
+  const response = await page.request.put("/api/me/push-subscriptions", {
+    headers: { origin: new URL(page.url()).origin },
+    data: {
+      endpoint: `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}`,
+      keys: { p256dh: "p", auth: "a" },
+    },
+  });
+  expect(response.ok()).toBe(true);
+  await page.reload();
+}
+
+async function addReceipt(page: Page, pdf = CREAM, count = 1) {
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByLabel("Kassenbon einlesen").setInputFiles({
+    name: "ebon.pdf",
+    mimeType: "application/pdf",
+    buffer: pdf,
+  });
+  await page
+    .getByRole("region", { name: "Kassenbon" })
+    .getByRole("button", { name: `${count} hinzufügen` })
+    .click();
+}
+
+const card = (page: Page) => page.getByRole("region", { name: "Nach dem Einkauf" });
+
+test("steps through questions one at a time and books a quick reminder", async ({ page }) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId, true);
+  await phoneSignedUp(page);
+  await addReceipt(page, CREAM_AND_BUTTER, 2);
+
+  await expect(card(page).getByText("1 / 2")).toBeVisible();
+  const questions = card(page).locator("fieldset");
+  await expect(questions).toHaveCount(1);
+
+  await questions.getByRole("button", { name: "Aufgebraucht" }).click();
+  await expect(card(page).getByText("1 / 2")).toBeHidden();
+  await expect(questions).toHaveCount(1);
+  await questions.getByRole("button", { name: "Noch da" }).click();
+  await expect(questions).toHaveCount(0);
+
+  await card(page).getByRole("button", { name: "In 1 Std. erinnern" }).click();
+  await expect(
+    card(page).getByText(/^Check-Erinnerung (?:um \d\d:\d\d|· .+, \d\d:\d\d)$/),
+  ).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "In 1 Std. erinnern" })).toBeHidden();
+
+  // The booking is the server's: it is still there after a reload, and can be cancelled.
+  await page.reload();
+  await card(page).getByRole("button", { name: "Absagen" }).click();
+  await expect(card(page)).toBeHidden();
+});
+
+test("books a custom time via the sheet even when weekly fridge checks are muted", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId);
+  await phoneSignedUp(page);
+
+  // Turn off automatic weekly fridge checks — one-shot reminders still work.
+  const muted = await page.request.patch(`/api/households/${householdId}/membership`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { notify_check: false },
+  });
+  expect(muted.ok()).toBe(true);
+  await page.reload();
+
+  await addReceipt(page);
+  await card(page).getByRole("button", { name: "Zeit wählen" }).click();
+
+  const sheet = page.getByRole("dialog", { name: "Erinnerung wählen" });
+  await expect(sheet).toBeVisible();
+  const target = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const localValue = `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T09:15`;
+  await sheet.getByLabel("Datum und Uhrzeit").fill(localValue);
+  await sheet.getByRole("button", { name: "Erinnerung setzen" }).click();
+
+  await expect(sheet).toBeHidden();
+  await expect(card(page).getByText(/^Check-Erinnerung · .+, 09:15$/)).toBeVisible();
+});
+
+test("settings control quick delay preset and can hide the after-shop card", async ({ page }) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId);
+  await phoneSignedUp(page);
+
+  await page.goto(`/h/${householdId}/settings/reminder`);
+  await page.getByRole("button", { name: "2 Std." }).click();
+  await expect(page.getByRole("button", { name: "2 Std." })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.goto(`/h/${householdId}`);
+  await addReceipt(page);
+  await expect(card(page).getByRole("button", { name: "In 2 Std. erinnern" })).toBeVisible();
+
+  await page.goto(`/h/${householdId}/settings/reminder`);
+  await page.getByText("Nach dem Einkauf", { exact: true }).click();
+  await expect(page.getByRole("switch", { name: /Nach dem Einkauf/ })).not.toBeChecked();
+
+  await page.goto(`/h/${householdId}`);
+  await addReceipt(page, receiptPdf("BUTTER              1,99 B"));
+  await expect(card(page)).toBeHidden();
+});
+
+test("without a phone signed up, the card offers the check but no reminder", async ({ page }) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId);
+  await addReceipt(page);
+
+  await expect(card(page).getByRole("link", { name: "Jetzt prüfen" })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "In 1 Std. erinnern" })).toBeHidden();
+
+  await card(page).getByRole("button", { name: "Schließen" }).click();
+  await expect(card(page)).toBeHidden();
+});
+
+test("a receipt with nothing to ask about shows no card", async ({ page }) => {
+  await signIn(page);
+  await addReceipt(page);
+
+  await expect(page.getByText("1 Teil dazu")).toBeVisible();
+  await expect(card(page)).toBeHidden();
+});
+
+test("undoing the receipt takes the card away", async ({ page }) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId);
+  await addReceipt(page);
+  await expect(card(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+
+  await expect(card(page)).toBeHidden();
+});

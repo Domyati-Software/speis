@@ -233,6 +233,13 @@ export function useFoodMap(householdId: string): ReadonlyMap<string, FoodChoice>
   return useFoodIndex(householdId).foods;
 }
 
+/** The household's freezers, for the stock rules on the phone. */
+function freezersOf(household: Household | undefined): ReadonlySet<string> {
+  return new Set(
+    household?.locations.filter((place) => place.kind === "freezer").map((place) => place.id),
+  );
+}
+
 function foodFacts(catalog: ApiCatalog | undefined) {
   return new Map<string, FoodFacts>(
     (catalog?.foods ?? []).map((f) => [
@@ -255,6 +262,7 @@ function useOptimisticStock(householdId: string) {
   const server = useQuery(stockQuery(speis, householdId)).data;
   const pending = usePending(householdId);
   const { foods, catalog } = useFoodIndex(householdId);
+  const household = useHousehold(householdId).data;
   const actor = useMe().data?.id ?? "";
   const stock = useMemo(() => {
     if (!server || !pending.length) return server;
@@ -262,14 +270,14 @@ function useOptimisticStock(householdId: string) {
       actor,
       foods: foodFacts(catalog),
       snapshots: speis.sync.snapshots,
+      freezers: freezersOf(household),
     });
-  }, [server, pending, catalog, actor, speis.sync.snapshots]);
-  return { stock, foods };
+  }, [server, pending, catalog, household, actor, speis.sync.snapshots]);
+  return { stock, foods, household };
 }
 
 export function useStock(householdId: string) {
-  const { stock, foods } = useOptimisticStock(householdId);
-  const household = useHousehold(householdId).data;
+  const { stock, foods, household } = useOptimisticStock(householdId);
   const data = useMemo(
     () => (stock && foods && household ? toStockItems(stock.lots, foods, household) : undefined),
     [stock, foods, household],
@@ -278,8 +286,7 @@ export function useStock(householdId: string) {
 }
 
 export function useShopping(householdId: string) {
-  const { stock, foods } = useOptimisticStock(householdId);
-  const household = useHousehold(householdId).data;
+  const { stock, foods, household } = useOptimisticStock(householdId);
   const language = useLanguage();
   const data = useMemo(
     () =>
@@ -357,8 +364,38 @@ export function createMembershipSaver(
                       ...(changes.notify_expiry !== undefined
                         ? { notifyExpiry: saved.notifyExpiry }
                         : {}),
+                      ...(changes.expiry_warning_days !== undefined
+                        ? { expiryWarningDays: saved.expiryWarningDays }
+                        : {}),
                       ...(changes.notify_check !== undefined
                         ? { notifyCheck: saved.notifyCheck }
+                        : {}),
+                      ...(changes.check_every_days !== undefined
+                        ? { checkEveryDays: saved.checkEveryDays }
+                        : {}),
+                      ...(changes.combine_check_with_expiry !== undefined
+                        ? { combineCheckWithExpiry: saved.combineCheckWithExpiry }
+                        : {}),
+                      ...(changes.notify_freezer !== undefined
+                        ? { notifyFreezer: saved.notifyFreezer }
+                        : {}),
+                      ...(changes.freezer_after_months !== undefined
+                        ? { freezerAfterMonths: saved.freezerAfterMonths }
+                        : {}),
+                      ...(changes.freezer_every_days !== undefined
+                        ? { freezerEveryDays: saved.freezerEveryDays }
+                        : {}),
+                      ...(changes.notify_receipts !== undefined
+                        ? { notifyReceipts: saved.notifyReceipts }
+                        : {}),
+                      ...(changes.receipt_push_silent !== undefined
+                        ? { receiptPushSilent: saved.receiptPushSilent }
+                        : {}),
+                      ...(changes.show_after_shop !== undefined
+                        ? { showAfterShop: saved.showAfterShop }
+                        : {}),
+                      ...(changes.check_reminder_delay_minutes !== undefined
+                        ? { checkReminderDelayMinutes: saved.checkReminderDelayMinutes }
                         : {}),
                       ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
                     }
@@ -444,7 +481,13 @@ export function useCommands(householdId: string) {
         .filter((e) => e.householdId === householdId)
         .map((e) => e.command);
       const catalog = queryClient.getQueryData<ApiCatalog>(keys.foods(householdId));
-      const context = { actor, foods: foodFacts(catalog), snapshots: sync.snapshots };
+      const household = queryClient.getQueryData<Household>(keys.household(householdId));
+      const context = {
+        actor,
+        foods: foodFacts(catalog),
+        snapshots: sync.snapshots,
+        freezers: freezersOf(household),
+      };
       sync.enqueue(householdId, prepareBatch(server, commands, context, pending));
     },
     [sync, householdId, queryClient, actor],
@@ -774,34 +817,6 @@ export function useReceiptMailboxes(householdId: string) {
   return { mailboxes: mailboxes.data ?? [], add, remove };
 }
 
-/** Per-household personal access tokens for connecting external MCP assistants. */
-export function useMcpTokens(householdId: string, enabled = true) {
-  const data = useData();
-  const queryClient = useQueryClient();
-  const key = keys.mcpTokens(householdId);
-  const query = useQuery({
-    queryKey: key,
-    queryFn: () => data.mcpTokens(householdId),
-    enabled,
-    refetchOnMount: "always",
-  });
-  const create = useMutation({
-    mutationFn: (name: string) => data.createMcpToken(householdId, name),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: key }),
-  });
-  const revoke = useMutation({
-    mutationFn: (tokenId: string) => data.revokeMcpToken(householdId, tokenId),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
-  });
-  return {
-    mcpUrl: query.data?.mcp_url,
-    tokens: query.data?.tokens ?? [],
-    isLoading: query.isLoading,
-    create,
-    revoke,
-  };
-}
-
 export function useCreateInvite(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
@@ -834,6 +849,8 @@ export function useHouseholdAdmin(householdId: string) {
               thisMonth: old.thisMonth,
               lastMonthDiscarded: old.lastMonthDiscarded,
               rescuedThisWeek: old.rescuedThisWeek,
+              weekStreak: old.weekStreak,
+              weekKept: old.weekKept,
               totalAdded: old.totalAdded,
               impactThisMonth: old.impactThisMonth,
               impactLastMonth: old.impactLastMonth,

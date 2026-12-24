@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
-
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+import { day, daysAgo, foodId, fridge, sendCommands, signIn } from "./support";
 
 test("items nobody confirmed for weeks are unsure; a check sorts them out", async ({ page }) => {
   const householdId = await signIn(page);

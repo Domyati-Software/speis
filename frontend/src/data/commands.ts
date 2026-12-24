@@ -225,7 +225,10 @@ export function forgetShelfLifeCommand({ food, location }: ShelfLife): Command {
 export const MAX_FIXED_DAYS = 3650;
 
 /** The food keeps `days` in this place, over any estimate; `null` lets Speis estimate again. */
-export function setShelfLifeCommand({ food, location }: ShelfLife, days: number | null): Command {
+export function setShelfLifeCommand(
+  { food, location }: Pick<ShelfLife, "food" | "location">,
+  days: number | null,
+): Command {
   return {
     type: "set_shelf_life",
     ...stamp(),

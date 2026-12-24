@@ -124,7 +124,7 @@ export function Locations({ household }: { household: Household }) {
                   />
                 </span>
               ) : (
-                <span className="shrink-0 rounded-full bg-chip px-2.5 py-1 text-[13px] font-bold text-ink-3 tabular-nums">
+                <span className="shrink-0 rounded-full bg-chip px-2.5 py-1 text-note font-bold text-ink-3 tabular-nums">
                   {stock
                     ? unitsIn(location) > 0
                       ? t("household.locations.count", { count: unitsIn(location) })

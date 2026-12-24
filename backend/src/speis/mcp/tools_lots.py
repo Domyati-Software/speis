@@ -1,13 +1,14 @@
 """Lot lifecycle, undo, event history, and impact analytics MCP tools."""
 
 from datetime import date, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from msgspec import Meta, Struct, structs
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food
+from speis.db.models import EventRow, Food
 from speis.domain import DateKind, Level, LocationName, Variant, normalize_variant
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.mcp.context import (
@@ -21,7 +22,7 @@ from speis.mcp.context import (
     resolve_target_lot,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.stock.apply import (
     MAX_UNITS,
     Confirm,
@@ -184,7 +185,16 @@ class ListEventsInput(Struct, forbid_unknown_fields=True, kw_only=True):
         | None
     ) = None
     before: (
-        Annotated[UUID, Meta(description="Optional event UUID cursor for pagination.")] | None
+        Annotated[
+            UUID,
+            Meta(
+                description=(
+                    "Optional event UUID cursor for pagination. Needs `household` if several "
+                    "are connected."
+                )
+            ),
+        ]
+        | None
     ) = None
     limit: Annotated[int, Meta(ge=1, le=200, description="Maximum number of events to return.")] = (
         25
@@ -207,7 +217,7 @@ class GetImpactReportInput(Struct, forbid_unknown_fields=True, kw_only=True):
 
 async def _discard_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: DiscardItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -225,7 +235,7 @@ async def _discard_item(
         variant=data.variant,
     )
     if err is not None or target_food is None or lot is None:
-        return tool_result(err or {"error": "lot_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "lot_not_found"}, is_error=True)
 
     units_to_remove = lot.units if data.all_units else (data.units or 1)
     now = datetime.now().astimezone()
@@ -236,7 +246,7 @@ async def _discard_item(
     )
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
 
     shopping_after = await load_shopping(db, household_id)
@@ -246,7 +256,7 @@ async def _discard_item(
     location = ctx.locations.get(lot.location_id)
     removed_units = min(lot.units, units_to_remove)
     remaining = max(0, lot.units - units_to_remove)
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "reason": data.reason,
@@ -268,7 +278,7 @@ async def _discard_item(
 
 async def _freeze_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: FreezeItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -279,12 +289,12 @@ async def _freeze_item(
             ctx.locations, location_id=data.to_location_id, location_name=data.to_location_name
         )
         if loc_err is not None or freezer is None:
-            return tool_result(loc_err or {"error": "location_not_found"}, is_error=True)
+            return ToolResult(loc_err or {"error": "location_not_found"}, is_error=True)
     else:
         ordered = sorted(ctx.locations.values(), key=lambda loc: loc.sort_order)
         freezer = next((loc for loc in ordered if loc.kind == "freezer"), None)
         if freezer is None:
-            return tool_result(
+            return ToolResult(
                 {
                     "error": "no_freezer_location",
                     "message": "This household has no location with kind='freezer'.",
@@ -304,7 +314,7 @@ async def _freeze_item(
         variant=data.variant,
     )
     if err is not None or target_food is None or lot is None:
-        return tool_result(err or {"error": "lot_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "lot_not_found"}, is_error=True)
 
     new_expires_on = data.frozen_expires_on
     if new_expires_on is None:
@@ -327,13 +337,13 @@ async def _freeze_item(
     )
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
 
     frozen_units = lot.units if data.units is None else min(lot.units, data.units)
     remaining = lot.units - frozen_units
     from_loc = ctx.locations.get(lot.location_id)
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),
@@ -354,7 +364,7 @@ async def _freeze_item(
 
 async def _update_lot(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateLotInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -400,7 +410,7 @@ async def _update_lot(
         variant=data.variant,
     )
     if err is not None or target_food is None or lot is None:
-        return tool_result(err or {"error": "lot_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "lot_not_found"}, is_error=True)
 
     now = datetime.now().astimezone()
     current_key = lot.key
@@ -464,7 +474,7 @@ async def _update_lot(
 
     _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
 
     display_food: Food | None = None if data.remove_as_non_food else target_food
     if data.new_food_id is not None and not data.remove_as_non_food:
@@ -473,7 +483,7 @@ async def _update_lot(
         )
 
     location = ctx.locations.get(current_key.location_id)
-    return tool_result(
+    return ToolResult(
         {
             "status": "applied",
             "actions": actions,
@@ -492,14 +502,14 @@ async def _update_lot(
 
 async def _undo_event(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UndoEventInput
-) -> dict[str, Any]:
+) -> ToolResult:
     now = datetime.now().astimezone()
     cmd = Undo(id=uuid4(), occurred_at=now, event_id=data.event_id)
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result({**cmd_err, "event_id": str(data.event_id)}, is_error=True)
+        return ToolResult({**cmd_err, "event_id": str(data.event_id)}, is_error=True)
     result = results[0]
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "undo_event_id": str(cmd.id),
@@ -515,8 +525,11 @@ _INTELLIGENCE_EVENT_KINDS = frozenset(
 
 async def _list_events(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListEventsInput
-) -> dict[str, Any]:
-    ctx = await load_household_context(db, household_id)
+) -> ToolResult:
+    if data.before is not None and not await db.scalar(
+        select(exists().where(EventRow.id == data.before, EventRow.household_id == household_id))
+    ):
+        return ToolResult({"error": "event_not_found", "before": str(data.before)}, is_error=True)
     page = await load_events(
         db,
         household_id,
@@ -546,9 +559,8 @@ async def _list_events(
         }
         for ev in page.events
     ]
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "count": len(items),
             "next_before": str(page.next_before) if page.next_before is not None else None,
             "events": items,
@@ -558,16 +570,15 @@ async def _list_events(
 
 async def _get_impact_report(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: GetImpactReportInput
-) -> dict[str, Any]:
+) -> ToolResult:
     ctx = await load_household_context(db, household_id)
     stats = await load_stats(db, household_id)
     impact = await load_impact(db, household_id, period=data.range, month=data.month)
 
     foods = await foods_by_id(db, household_id, {wasted.food_id for wasted in impact.top_wasted})
 
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "range": impact.range,
             "month": impact.month.isoformat(),
@@ -666,6 +677,8 @@ LIST_EVENTS_SPEC = ToolSpec(
     input_type=ListEventsInput,
     handler=_list_events,
     read_only=True,
+    needs_household=lambda data: data.before is not None,
+    limited=lambda data, rows: structs.replace(data, limit=min(data.limit, rows)),
 )
 
 GET_IMPACT_REPORT_SPEC = ToolSpec(

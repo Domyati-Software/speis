@@ -2,7 +2,7 @@ import i18next from "i18next";
 import { describe, expect, it } from "vitest";
 import de from "../i18n/de.json";
 import en from "../i18n/en.json";
-import { stockItem } from "../test/fixtures";
+import { foodChoice, stockItem } from "../test/fixtures";
 import {
   abandoned,
   addDays,
@@ -16,6 +16,8 @@ import {
   groupByUrgency,
   isOnShoppingList,
   type Language,
+  type Location,
+  learnedCounts,
   lotName,
   monthGrid,
   parseInviteCode,
@@ -25,6 +27,7 @@ import {
   type StockItem,
   searchFoods,
   shelfLifeLabel,
+  shelfOrder,
   shortLabel,
   splitQuantity,
   suggestFoods,
@@ -371,6 +374,55 @@ describe("agoLabel", () => {
   });
 });
 
+describe("shelfOrder", () => {
+  const freezer: Location = { id: "freezer", name: "Gefrierfach", kind: "freezer" };
+  const row = (label: string, ...lots: Partial<StockItem>[]) => ({
+    label,
+    group: {
+      key: label,
+      foodId: label,
+      lots: lots.map((more, index) => stockItem(`${label}-${index}`, label, more)),
+    },
+  });
+  const labels = (rows: { label: string }[]) => rows.map((each) => each.label);
+
+  it("lists a freezer by how long food has been in, the longest first", () => {
+    const rows = [
+      row("Brot", { location: freezer, frozenOn: "2026-11-20" }),
+      row("Erbsen", { location: freezer, frozenOn: "2026-03-01" }),
+      row("Hack", { location: freezer, frozenOn: "2026-08-15" }),
+    ];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Erbsen", "Hack", "Brot"]);
+  });
+
+  it("goes by a food's oldest lot, and by name where the day is the same", () => {
+    const rows = [
+      row("Hack", { location: freezer, frozenOn: "2026-08-15" }),
+      row(
+        "Brot",
+        { location: freezer, frozenOn: "2026-11-20" },
+        { location: freezer, frozenOn: "2026-08-15" },
+      ),
+      row("Erbsen", { location: freezer, frozenOn: "2026-10-01" }),
+    ];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Brot", "Hack", "Erbsen"]);
+  });
+
+  it("puts lots nobody knows the day of last", () => {
+    const rows = [
+      row("Brot", { location: freezer }),
+      row("Hack", { location: freezer, frozenOn: "2026-08-15" }),
+    ];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Hack", "Brot"]);
+  });
+
+  it("keeps every other shelf in name order", () => {
+    const rows = [row("Milch"), row("Butter"), row("Erbsen", { location: freezer })];
+    expect(labels(shelfOrder(rows, "de"))).toEqual(["Butter", "Erbsen", "Milch"]);
+    expect(labels(shelfOrder([row("Milch"), row("Äpfel")], "de"))).toEqual(["Äpfel", "Milch"]);
+  });
+});
+
 describe("parseInviteCode and isOnShoppingList", () => {
   it("extracts bare invite codes from pasted invite URLs or raw codes", () => {
     expect(parseInviteCode("  ABCD-1234  ")).toBe("ABCD-1234");
@@ -500,6 +552,31 @@ describe("Paprika vs Paprikapulver search", () => {
       "onion_powder",
     ]);
     expect(searchFoods(compoundCatalog, "Chili Pulver scharf", "de")[0]?.id).toBe("chili_powder");
+  });
+});
+
+describe("learnedCounts", () => {
+  it("counts each kind Speis remembers, and the foods the household has put away", () => {
+    const counts = learnedCounts(
+      [
+        { kind: "barcode" },
+        { kind: "barcode" },
+        { kind: "barcode" },
+        { kind: "receipt_line" },
+        { kind: "receipt_line" },
+        { kind: "shelf_life" },
+      ],
+      [
+        foodChoice("milk", { addCount: 7 }),
+        foodChoice("rice", { addCount: 1 }),
+        foodChoice("salt", { addCount: 2 }),
+        foodChoice("peas", { addCount: 1 }),
+        // Never bought. Speis only guesses where it would go.
+        foodChoice("kiwi", { addCount: 0, defaultLocationId: "fridge" }),
+      ],
+    );
+
+    expect(counts).toEqual({ barcodes: 3, receipts: 2, places: 4, shelfLives: 1 });
   });
 });
 

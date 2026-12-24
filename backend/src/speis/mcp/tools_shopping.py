@@ -17,11 +17,10 @@ from speis.mcp.context import (
     fold_text,
     foods_by_id,
     is_exact_food_match,
-    load_household_context,
     run_atomic_commands,
     serialize_shopping_entries,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.stock.apply import MAX_UNITS
 from speis.stock.commands import (
     Command,
@@ -218,14 +217,12 @@ def _match_shopping_entry(
 
 async def _list_shopping_list(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListShoppingListInput
-) -> dict[str, Any]:
-    ctx = await load_household_context(db, household_id)
+) -> ToolResult:
     shopping = await load_shopping(db, household_id)
     entries = [entry for entry in shopping if data.include_checked or entry.checked_at is None]
     items = await serialize_shopping_entries(db, household_id, entries)
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "count": len(items),
             "items": items,
         }
@@ -234,7 +231,7 @@ async def _list_shopping_list(
 
 async def _add_to_shopping_list(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: AddToShoppingListInput
-) -> dict[str, Any]:
+) -> ToolResult:
     item = clean_opt_str(data.item)
     variant = data.variant
     if data.food_id is None and item is None:
@@ -246,7 +243,7 @@ async def _add_to_shopping_list(
     if data.food_id is not None:
         matched_food = (await foods_by_id(db, household_id, {data.food_id})).get(data.food_id)
         if matched_food is None:
-            return tool_result(
+            return ToolResult(
                 {"error": "food_not_found", "food_id": str(data.food_id)}, is_error=True
             )
     else:
@@ -268,8 +265,8 @@ async def _add_to_shopping_list(
     results = await run_commands(db, household_id, user_id, [command], source="mcp")
     result = results[0]
     if result.status == "rejected":
-        return tool_result({"error": result.reason or "rejected"}, is_error=True)
-    return tool_result(
+        return ToolResult({"error": result.reason or "rejected"}, is_error=True)
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(command.id),
@@ -285,7 +282,7 @@ async def _add_to_shopping_list(
 
 async def _remove_from_shopping_list(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: RemoveFromShoppingListInput
-) -> dict[str, Any]:
+) -> ToolResult:
     cleaned_items: list[tuple[RemoveShoppingItemInput, str | None]] = []
     for idx, entry in enumerate(data.items):
         item_text = clean_opt_str(entry.item)
@@ -293,7 +290,6 @@ async def _remove_from_shopping_list(
             raise ToolInputError(f"items[{idx}] must provide 'id', 'food_id', or 'item'")
         cleaned_items.append((entry, item_text))
 
-    ctx = await load_household_context(db, household_id)
     shopping = await load_shopping(db, household_id)
     working: dict[UUID, ShoppingEntry] = {entry.id: entry for entry in shopping}
     foods = await foods_by_id(
@@ -401,9 +397,8 @@ async def _remove_from_shopping_list(
 
     after_shopping = await load_shopping(db, household_id)
     remaining_list = await serialize_shopping_entries(db, household_id, after_shopping)
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "removed_count": removed_count,
             "updated_count": updated_count,
             "total_requested": len(data.items),
@@ -415,7 +410,7 @@ async def _remove_from_shopping_list(
 
 async def _update_shopping_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: UpdateShoppingItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     item_text = clean_opt_str(data.item)
     if data.id is None and data.food_id is None and item_text is None:
         raise ToolInputError("Provide 'id', 'food_id', or 'item'")
@@ -450,7 +445,7 @@ async def _update_shopping_item(
         variant=data.variant,
     )
     if matched is None:
-        return tool_result({"error": "shopping_item_not_found"}, is_error=True)
+        return ToolResult({"error": "shopping_item_not_found"}, is_error=True)
 
     if (data.new_variant is not None or data.clear_variant) and matched.food_id is None:
         raise ToolInputError("Variant can only be changed on catalog food shopping entries")
@@ -513,9 +508,9 @@ async def _update_shopping_item(
 
     _, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
 
-    return tool_result(
+    return ToolResult(
         {
             "status": "applied",
             "actions": actions,
@@ -530,7 +525,7 @@ async def _update_shopping_item(
 
 LIST_SHOPPING_LIST_SPEC = ToolSpec(
     name="list_shopping_list",
-    description="List items currently on this household's shopping list.",
+    description="List items currently on the household's shopping list.",
     input_type=ListShoppingListInput,
     handler=_list_shopping_list,
     read_only=True,
@@ -539,7 +534,7 @@ LIST_SHOPPING_LIST_SPEC = ToolSpec(
 ADD_TO_SHOPPING_LIST_SPEC = ToolSpec(
     name="add_to_shopping_list",
     description=(
-        "Add a food or free-text item to this household's shopping list via the event log. "
+        "Add a food or free-text item to the household's shopping list via the event log. "
         "Provide either `item` (name) or `food_id`."
     ),
     input_type=AddToShoppingListInput,
@@ -549,7 +544,7 @@ ADD_TO_SHOPPING_LIST_SPEC = ToolSpec(
 REMOVE_FROM_SHOPPING_LIST_SPEC = ToolSpec(
     name="remove_from_shopping_list",
     description=(
-        "Remove bought or unneeded items from this household's shopping list (or lower their "
+        "Remove bought or unneeded items from the household's shopping list (or lower their "
         "quantity) via the event log. After reading a receipt and calling `add_to_inventory`, "
         "inspect `remaining_shopping_list` and call this tool to remove any remaining bought "
         "items (such as non-food household items, free-text entries, or similar "

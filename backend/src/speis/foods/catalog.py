@@ -29,6 +29,7 @@ class CatalogCategory(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     icon: str
     location: StockKind
     shelf_life_days: ShelfLife
+    opened_days: int | None = None
     date_kind: DateKind = "best_before"
     avg_price_cents: int = 200
     off_categories: list[str] = msgspec.field(default_factory=list)

@@ -28,11 +28,22 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
             "icon": "cottage",
             "role": "owner",
             "notify_expiry": True,
+            "expiry_warning_days": [2, 0, -1],
             "notify_check": True,
+            "check_every_days": 7,
+            "combine_check_with_expiry": True,
+            "notify_freezer": True,
+            "freezer_after_months": 3,
+            "freezer_every_days": 30,
             "notify_trips": True,
+            "notify_receipts": True,
+            "receipt_push_silent": True,
             "member_count": 1,
             "owner_count": 1,
             "can_personalize": True,
+            "check_remind_at": None,
+            "show_after_shop": True,
+            "check_reminder_delay_minutes": 60,
         }
     ]
     assert [(loc["name"], loc["kind"]) for loc in household["locations"]] == [
@@ -630,6 +641,31 @@ async def test_expiry_and_trip_notifications_are_independent(make_user: MakeUser
     await anna.patch(url, json={"notify_check": True, "notify_trips": False})
     [home] = (await anna.get("/api/me")).json()["households"]
     assert not home["notify_expiry"] and home["notify_check"] and not home["notify_trips"]
+
+
+async def test_freezer_reminder_settings_update_and_validate_bounds(make_user: MakeUser) -> None:
+    anna = await make_user("Anna")
+    url = f"/api/households/{await main_household(anna)}/membership"
+
+    updated = await anna.patch(
+        url,
+        json={"notify_freezer": False, "freezer_after_months": 6, "freezer_every_days": 14},
+    )
+    assert updated.status_code == 200
+    [home] = updated.json()["households"]
+    assert (
+        home["notify_freezer"],
+        home["freezer_after_months"],
+        home["freezer_every_days"],
+    ) == (False, 6, 14)
+
+    for bad in (
+        {"freezer_after_months": 0},
+        {"freezer_after_months": 25},
+        {"freezer_every_days": 0},
+        {"freezer_every_days": 366},
+    ):
+        assert (await anna.patch(url, json=bad)).status_code == 400
 
 
 async def test_changes_from_a_previous_login_are_rejected(make_user: MakeUser) -> None:

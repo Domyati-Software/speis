@@ -5,7 +5,16 @@ import { toMe } from "./map";
 import { createMembershipSaver, keys } from "./queries";
 import type { ApiMe, SpeisData } from "./speis";
 
-function response(expiry: boolean, trips: boolean, check = true): ApiMe {
+function response(
+  expiry: boolean,
+  trips: boolean,
+  check = true,
+  checkEveryDays = 7,
+  combineCheckWithExpiry = true,
+  freezer = true,
+  afterMonths = 3,
+  everyDays = 30,
+): ApiMe {
   return {
     id: "anna",
     display_name: "Anna",
@@ -27,9 +36,20 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
         role: "owner",
         icon: "cottage",
         notify_expiry: expiry,
+        expiry_warning_days: [2, 0, -1],
         notify_check: check,
+        check_every_days: checkEveryDays,
+        combine_check_with_expiry: combineCheckWithExpiry,
+        notify_freezer: freezer,
+        freezer_after_months: afterMonths,
+        freezer_every_days: everyDays,
         notify_trips: trips,
+        notify_receipts: true,
+        receipt_push_silent: true,
         can_personalize: false,
+        check_remind_at: null,
+        show_after_shop: true,
+        check_reminder_delay_minutes: 60,
       },
     ],
   };
@@ -114,4 +134,56 @@ it("merges independent notify_check updates without clobbering other switches", 
     households: [{ notifyExpiry: true, notifyCheck: false, notifyTrips: false }],
   });
   expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+});
+
+it("merges independent freezer reminder settings without clobbering other fields", async () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.me, toMe(response(true, true, true, 7, true, true, 3, 30)));
+  const months = pendingResponse();
+  const days = pendingResponse();
+  const data = {
+    updateMembership: vi
+      .fn<SpeisData["updateMembership"]>()
+      .mockReturnValueOnce(months.promise)
+      .mockReturnValueOnce(days.promise),
+  };
+  const save = createMembershipSaver(data, client, "home");
+  const a = save({ freezer_after_months: 6 });
+  const b = save({ freezer_every_days: 14, notify_freezer: false });
+  days.resolve(response(true, true, true, 7, true, false, 3, 14));
+  await b;
+  months.resolve(response(true, true, true, 7, true, true, 6, 30));
+  await a;
+  expect(client.getQueryData(keys.me)).toMatchObject({
+    households: [
+      {
+        notifyFreezer: false,
+        freezerAfterMonths: 6,
+        freezerEveryDays: 14,
+      },
+    ],
+  });
+});
+
+it("merges independent check_every_days and combine_check_with_expiry updates", async () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.me, toMe(response(true, true, true, 7, true)));
+  const cadence = pendingResponse();
+  const combine = pendingResponse();
+  const data = {
+    updateMembership: vi
+      .fn<SpeisData["updateMembership"]>()
+      .mockReturnValueOnce(cadence.promise)
+      .mockReturnValueOnce(combine.promise),
+  };
+  const save = createMembershipSaver(data, client, "home");
+  const a = save({ check_every_days: 14 });
+  const b = save({ combine_check_with_expiry: false });
+  combine.resolve(response(true, true, true, 7, false));
+  await b;
+  cadence.resolve(response(true, true, true, 14, true));
+  await a;
+  expect(client.getQueryData(keys.me)).toMatchObject({
+    households: [{ checkEveryDays: 14, combineCheckWithExpiry: false }],
+  });
 });

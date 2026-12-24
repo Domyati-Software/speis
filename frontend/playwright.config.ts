@@ -13,6 +13,11 @@ const UNSET = Object.keys(process.env)
   .map((name) => `-u ${name} `)
   .join("");
 
+/** Households count days in this zone. A test on a UTC machine would otherwise mean yesterday by
+ * "today" between midnight in Berlin and midnight UTC. */
+const TIME_ZONE = "Europe/Berlin";
+process.env.TZ = TIME_ZONE;
+
 /** Runs against a real backend on a disposable database. Start it with `mise run e2e`.
  * The mise launcher supplies a free API and web port for each run. */
 export default defineConfig({
@@ -26,6 +31,10 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
     locale: "de-DE",
+    timezoneId: TIME_ZONE,
+    // A closing sheet leaves a copy of itself behind for a quarter of a second, and a locator
+    // would find its text twice. The specs about motion ask for it themselves.
+    contextOptions: { reducedMotion: "reduce" },
     trace: "retain-on-failure",
   },
   projects: [
@@ -40,7 +49,7 @@ export default defineConfig({
       cwd: "../backend",
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
-      env: { PUBLIC_URL: `http://localhost:${WEB_PORT}`, OFF_URL: "http://127.0.0.1:9" },
+      env: { PUBLIC_URL: `http://localhost:${WEB_PORT}`, OFF_URL: "http://127.0.0.1:9", TZ: "UTC" },
     },
     {
       command: `pnpm vite --port ${WEB_PORT} --strictPort --bypass-lock`,

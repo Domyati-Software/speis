@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 import { useFoodMap, useRemembered } from "../../../../data/queries";
 import { LinkRow, LinkSheet } from "../../../../household/Remembered";
 import { ShelfLifeRow, ShelfLifeSheet } from "../../../../household/ShelfLife";
-import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { matchesQuery, type Remembered } from "../../../../ui/model";
+import { Back, TabPage } from "../../../../ui/Page";
 import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
 
 type Kind = "all" | Remembered["kind"];
@@ -65,16 +65,12 @@ function Remembers() {
   const current = items?.find((item) => item.key === open);
 
   return (
-    <div className="tab-page mx-auto max-w-2xl">
+    <TabPage width="narrow">
       <div className="flex items-center gap-2.5">
-        <BackHome
-          householdId={householdId}
-          fallback="/h/$householdId/intelligence"
-          label={t("common.back")}
-        />
+        <Back householdId={householdId} to="/h/$householdId/intelligence" />
         <h1 className="detail-title flex-1">{t("remembers.title")}</h1>
       </div>
-      <p className="mx-1 my-0 text-[15px] font-semibold text-ink-2">{t("remembers.lead")}</p>
+      <p className="mx-1 my-0 text-control font-semibold text-ink-2">{t("remembers.lead")}</p>
 
       <label className="field shrink-0">
         <Icon name="search" />
@@ -106,7 +102,7 @@ function Remembers() {
           params={{ householdId }}
           search={{}}
           replace
-          className="pressable inline-flex min-h-11 items-center gap-1.5 self-start rounded-full bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink no-underline"
+          className="pressable action-secondary action-inline self-start"
         >
           {t("remembers.forFood", { food: name(food.names) })}
           <Icon name="close" size={16} />
@@ -117,9 +113,9 @@ function Remembers() {
       {!items ? (
         <SkeletonList count={4} />
       ) : items.length === 0 ? (
-        <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.empty")}</p>
+        <p className="mx-1 my-2 text-control font-semibold text-ink-2">{t("remembers.empty")}</p>
       ) : shown.length === 0 ? (
-        <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.noMatch")}</p>
+        <p className="mx-1 my-2 text-control font-semibold text-ink-2">{t("remembers.noMatch")}</p>
       ) : (
         [
           { key: "guessed", title: t("remembers.guessed"), rows: shown.filter(guessed) },
@@ -136,8 +132,15 @@ function Remembers() {
         ].map(
           (section) =>
             section.rows.length > 0 && (
-              <section key={section.key} aria-label={section.title} className="flex flex-col gap-2">
-                <SectionTitle aside={section.rows.length}>{section.title}</SectionTitle>
+              <section
+                key={section.key}
+                data-motion
+                aria-label={section.title}
+                className="flex flex-col gap-2"
+              >
+                <SectionTitle count={section.rows.length} filter={`${kind} ${query}`}>
+                  {section.title}
+                </SectionTitle>
                 <ul className="m-0 list-none overflow-hidden surface-group p-0">
                   {section.rows.map((item) =>
                     item.kind === "shelf_life" ? (
@@ -168,6 +171,6 @@ function Remembers() {
           <LinkSheet householdId={householdId} link={current.link} onClose={() => setOpen(null)} />
         )
       )}
-    </div>
+    </TabPage>
   );
 }

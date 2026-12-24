@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
+import { day, daysAgo, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
 
 async function addIngredient(page: Page, food: string, amount = "", staple = false) {
   await page.getByLabel("Neue Zutat").fill(food);
@@ -93,7 +93,7 @@ test("do I have: yes, no, probably, and a kind of food", async ({ page }) => {
       type: "add",
       ...lot(butter, day(20)),
       date_kind: "best_before",
-      occurred_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
+      occurred_at: daysAgo(60),
     },
     { type: "add", ...lot(cream, day(5)), date_kind: "use_by" },
   ]);

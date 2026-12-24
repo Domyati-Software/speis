@@ -6,10 +6,10 @@ import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
 import { type Group, SECTIONS } from "../../../../household/sections";
 import { ThisMonth } from "../../../../household/ThisMonth";
-import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
+import { Back, TabPage } from "../../../../ui/Page";
 import { PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/settings")({
@@ -29,9 +29,9 @@ function HouseholdSettings() {
   };
 
   return (
-    <div className="tab-page @container mx-auto w-full max-w-4xl">
+    <TabPage width="wide" className="@container">
       <div className="flex items-center gap-2.5 @max-xs:flex-wrap @max-xs:justify-between @max-xs:gap-x-1 @max-xs:[&_h1]:order-last @max-xs:[&_h1]:w-full @max-xs:[&_form]:basis-full @max-xs:[&_form>div]:flex-col">
-        <BackHome householdId={householdId} />
+        <Back householdId={householdId} to="/h/$householdId" label={t("recipes.backHome")} />
         {household ? (
           <Title household={household} />
         ) : (
@@ -62,7 +62,7 @@ function HouseholdSettings() {
         <Icon name="logout" />
         {t("household.signOut")}
       </button>
-    </div>
+    </TabPage>
   );
 }
 
@@ -105,12 +105,7 @@ function Title({ household }: { household: Household }) {
   }
   return (
     <div className="mx-1 flex min-w-0 items-center gap-2.5 @max-xs:contents">
-      <EditableHomeIcon
-        householdId={household.id}
-        icon={icon}
-        sheetTitle={t("household.pickIcon")}
-        active
-      />
+      <EditableHomeIcon householdId={household.id} icon={icon} active />
       <PageTitle>{household.name}</PageTitle>
       {household.role === "owner" && (
         <button

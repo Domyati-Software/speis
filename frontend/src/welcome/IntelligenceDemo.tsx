@@ -1,5 +1,4 @@
-import { useHydrated } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   EMAIL_STORES,
@@ -26,66 +25,39 @@ function LearnedDate({ before, after }: { before: number; after: number }) {
 
 const price = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2 });
 
-function SampleReceipt({ receipt }: { receipt: Receipt }) {
+function SampleReceipt({ scan }: { scan: Scan }) {
   const { t } = useTranslation();
-  const ready = useHydrated();
-  const [stocked, setStocked] = useState(false);
-  const total = receipt.reduce((sum, { cents }) => sum + cents, 0);
+  const lines: (keyof typeof products)[] = [...choices, "tomatoes"];
+  if (scan?.days) lines.push("spinach");
+  const total = lines.reduce((sum, id) => sum + products[id].cents, 0);
   return (
-    <aside className="pantry-slip" aria-labelledby="sample-title">
-      <strong id="sample-title">
-        <Icon name={stocked ? "fridgeCheck" : "receipt"} size={18} />
-        {t(stocked ? "landing.kitchen.fridge" : "landing.hero.sampleTitle")}
+    <div className="paper pantry-slip" aria-hidden="true">
+      <strong>
+        <Icon name="leaf" />
+        {t("landing.demo.market")}
       </strong>
-      <ul id="sample-items" className={stocked ? "sample-stock" : "sample-lines"}>
-        {receipt.map(({ id, line, name, icon, tile, tone, remaining, cents, highlighted }) => (
-          <li key={id}>
-            {stocked ? (
-              <>
-                <Tile icon={icon} tile={tile} size="sm" short={shortNames(name)} />
-                {name}
-                <span className="expiry-label" data-tone={tone}>
-                  {remaining}
-                </span>
-              </>
-            ) : (
-              <>
-                <code className={highlighted ? "receipt-highlight" : undefined}>{line}</code>
-                <span>{price.format(cents / 100)}</span>
-              </>
-            )}
-          </li>
-        ))}
-      </ul>
-      <div className="flex justify-between">
+      {lines.map((id) => {
+        const selectable = "dates" in products[id];
+        const highlight = selectable && (!scan || scan.product === id);
+        return (
+          <div key={id}>
+            <span className={highlight ? "receipt-highlight" : undefined}>
+              {selectable ? t(`landing.demo.${id}Line`) : t(`landing.demo.${id}`)}
+            </span>
+            {price.format(products[id].cents / 100)}
+          </div>
+        );
+      })}
+      <div>
         <span>{t("landing.demo.total")}</span>
         {price.format(total / 100)} €
       </div>
-      <span role="status" aria-atomic="true" className={ready ? "sr-only" : "sample-result"}>
-        {(!ready || stocked) && t("landing.hero.sampleResult", { count: receipt.length })}
-      </span>
-      {ready && (
-        <button
-          type="button"
-          aria-controls="sample-items"
-          onClick={() => setStocked((value) => !value)}
-        >
-          {t(stocked ? "landing.hero.sampleReset" : "landing.hero.sampleRead")}
-        </button>
-      )}
-    </aside>
+      <div className="paper-code" />
+    </div>
   );
 }
 
-export function IntelligenceDemo({
-  receipt,
-  scan,
-  setScan,
-}: {
-  receipt: Receipt;
-  scan: Scan;
-  setScan: (scan: Scan) => void;
-}) {
+export function IntelligenceDemo({ scan, setScan }: { scan: Scan; setScan: (scan: Scan) => void }) {
   const { t } = useTranslation();
   const prompt = useRef<HTMLDivElement>(null);
   const step = !scan ? 1 : scan.days ? 3 : 2;
@@ -98,6 +70,7 @@ export function IntelligenceDemo({
 
   return (
     <div className="pantry-art" data-learned={!!scan?.days}>
+      <SampleReceipt scan={scan} />
       <img src="/market-basket.webp" alt="" fetchPriority="high" width="840" height="560" />
       <aside className="intelligence-demo" aria-label={t("login.scan")}>
         <div className="demo-header">
@@ -182,7 +155,6 @@ export function IntelligenceDemo({
           </div>
         )}
       </aside>
-      <SampleReceipt receipt={receipt} />
     </div>
   );
 }

@@ -46,8 +46,19 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      expiry_warning_days: [2, 0, -1],
       notify_check: true,
+      check_every_days: 7,
+      combine_check_with_expiry: true,
+      notify_freezer: true,
+      freezer_after_months: 3,
+      freezer_every_days: 30,
+      notify_receipts: true,
+      receipt_push_silent: true,
       can_personalize: false,
+      check_remind_at: null,
+      show_after_shop: true,
+      check_reminder_delay_minutes: 60,
     })),
   };
 }
@@ -115,8 +126,28 @@ describe("restoring a saved profile", () => {
       remindersPausedUntil: null,
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true, notifyCheck: true },
-        { ...households[1], notifyExpiry: false, notifyCheck: false },
+        {
+          ...households[0],
+          notifyExpiry: true,
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: true,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
+        {
+          ...households[1],
+          notifyExpiry: false,
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: false,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -136,8 +167,26 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
       households: [
-        { ...households[0], notifyCheck: false },
-        { ...households[1], notifyCheck: true },
+        {
+          ...households[0],
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: false,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
+        {
+          ...households[1],
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: true,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+          notifyFreezer: true,
+          freezerAfterMonths: 3,
+          freezerEveryDays: 30,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -147,7 +196,20 @@ describe("restoring a saved profile", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
+      households: [
+        {
+          isMain: false,
+          notifyExpiry: true,
+          expiryWarningDays: [7, 2, 0],
+          notifyCheck: false,
+          checkEveryDays: 14,
+          combineCheckWithExpiry: false,
+          notifyFreezer: false,
+          freezerAfterMonths: 6,
+          freezerEveryDays: 14,
+          notifyTrips: true,
+        },
+      ],
       pushDevices: 1,
       closedPrompts: [],
       remindersPausedUntil: null,

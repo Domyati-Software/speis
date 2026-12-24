@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useData, useMe, useStock, useUpdateMe, useUpdateMembership } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { FirstCheck } from "../ui/FirstCheck";
@@ -8,9 +7,15 @@ import { Icon } from "../ui/Icon";
 import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
+import { Sheet } from "../ui/Sheet";
+import { AfterShopSetting } from "./AfterShopSetting";
+import { CheckReminderSetting } from "./CheckReminderSetting";
+import { ExpiryWarningDays } from "./ExpiryWarningDays";
+import { FreezerReminderSetting } from "./FreezerReminderSetting";
 import { useServerChange } from "./parts";
+import { ReceiptPushSetting } from "./ReceiptPushSetting";
 
-const ROW = "m-0 px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
+const ROW = "m-0 px-3.5 py-2.5 text-note font-semibold text-ink-2";
 const ACTION =
   "pressable flex min-h-12 w-full items-center justify-center text-sm font-extrabold text-brand-ink disabled:opacity-50";
 
@@ -77,8 +82,7 @@ function ConfirmMute({
   const [confirmed, setConfirmed] = useState(false);
   const title = t("flows.reminder.muteTitle", { name });
   return (
-    <Sheet label={title} onClose={onClose} surface="card">
-      <h2 className="m-0 break-words text-xl font-extrabold">{title}</h2>
+    <Sheet title={title} onClose={onClose} surface="card">
       <p className="m-0 text-sm font-semibold text-ink-2">{t("flows.reminder.muteBody")}</p>
       <Checkbox
         checked={confirmed}
@@ -90,7 +94,8 @@ function ConfirmMute({
       <PrimaryButton onClick={onClose}>{t("flows.reminder.keep")}</PrimaryButton>
       <button
         type="button"
-        className="pressable min-h-12 font-extrabold text-danger-ink disabled:opacity-40"
+        data-tone="danger"
+        className="pressable action-text disabled:opacity-40 -mx-2"
         disabled={!confirmed}
         onClick={onMute}
       >
@@ -144,13 +149,54 @@ export function Reminder({ householdId }: { householdId: string }) {
             else act(() => updateMembership({ notify_expiry: on }));
           }}
         />
+        {household.notifyExpiry && (
+          <div className="overflow-hidden rounded-3xl border border-line bg-card">
+            <div className="flex min-h-14 items-center gap-3 px-3.5">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+                <Icon name="calendar" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold">{t("flows.reminder.warningDaysTitle")}</span>
+                <span className="block text-xs font-semibold text-ink-2">
+                  {t("flows.reminder.warningDaysHint")}
+                </span>
+              </span>
+            </div>
+            <ExpiryWarningDays
+              days={household.expiryWarningDays}
+              disabled={busy}
+              onChange={(days) => act(() => updateMembership({ expiry_warning_days: days }))}
+            />
+          </div>
+        )}
         <SwitchRow
           title={t("flows.reminder.check")}
           line={t("flows.reminder.checkHint", { household: household.name })}
           checked={household.notifyCheck}
           onChange={(on) => act(() => updateMembership({ notify_check: on }))}
         />
-        {(household.notifyExpiry || household.notifyCheck) && (
+        {household.notifyCheck && (
+          <CheckReminderSetting
+            checkEveryDays={household.checkEveryDays}
+            combineCheckWithExpiry={household.combineCheckWithExpiry}
+            disabled={busy}
+            onChangeCadence={(days) => act(() => updateMembership({ check_every_days: days }))}
+            onChangeCombine={(combine) =>
+              act(() => updateMembership({ combine_check_with_expiry: combine }))
+            }
+          />
+        )}
+        <FreezerReminderSetting
+          householdName={household.name}
+          enabled={household.notifyFreezer}
+          afterMonths={household.freezerAfterMonths}
+          everyDays={household.freezerEveryDays}
+          disabled={busy}
+          onToggle={(on) => act(() => updateMembership({ notify_freezer: on }))}
+          onChangeMonths={(months) => act(() => updateMembership({ freezer_after_months: months }))}
+          onChangeDays={(days) => act(() => updateMembership({ freezer_every_days: days }))}
+        />
+        {(household.notifyExpiry || household.notifyCheck || household.notifyFreezer) && (
           <div className="overflow-hidden rounded-3xl border border-line bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
               <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
@@ -175,6 +221,22 @@ export function Reminder({ householdId }: { householdId: string }) {
           line={t("flows.reminder.tripsHint", { household: household.name })}
           checked={household.notifyTrips}
           onChange={(on) => act(() => updateMembership({ notify_trips: on }))}
+        />
+        <ReceiptPushSetting
+          notifyReceipts={household.notifyReceipts}
+          receiptPushSilent={household.receiptPushSilent}
+          busy={busy}
+          onToggle={(on) => act(() => updateMembership({ notify_receipts: on }))}
+          onChangeSilent={(silent) => act(() => updateMembership({ receipt_push_silent: silent }))}
+        />
+        <AfterShopSetting
+          showAfterShop={household.showAfterShop}
+          delayMinutes={household.checkReminderDelayMinutes}
+          busy={busy}
+          onToggle={(on) => act(() => updateMembership({ show_after_shop: on }))}
+          onChangeDelay={(minutes) =>
+            act(() => updateMembership({ check_reminder_delay_minutes: minutes }))
+          }
         />
       </fieldset>
       {push.state && (
@@ -205,7 +267,7 @@ export function Reminder({ householdId }: { householdId: string }) {
               type="button"
               disabled={busy}
               onClick={() => act(() => updateMe({ pause_reminders: false }))}
-              className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+              className="pressable action-text disabled:opacity-50"
             >
               {t("flows.reminder.resume")}
             </button>

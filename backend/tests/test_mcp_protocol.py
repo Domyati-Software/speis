@@ -113,6 +113,7 @@ async def test_mcp_auth_and_protocol_handshake(make_user: MakeUser, client: Asyn
     assert tools_res.status_code == 200
     tool_names = [t["name"] for t in tools_res.json()["result"]["tools"]]
     assert tool_names == [
+        "list_households",
         "list_expiring_soon",
         "list_stock",
         "search_stock",

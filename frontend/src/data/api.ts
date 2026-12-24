@@ -199,16 +199,31 @@ export function createApiData(
         }),
       ),
     mcpTokens: (id) => ok(api.GET("/api/households/{household_id}/mcp-tokens", household(id))),
-    createMcpToken: (id, name) =>
+    createMcpToken: (id, name, householdIds) =>
       ok(
         api.POST("/api/households/{household_id}/mcp-tokens", {
           ...household(id),
-          body: { name },
+          body: { name, household_ids: householdIds },
         }),
       ),
-    revokeMcpToken: async (id, tokenId) => {
+    setMcpTokenHouseholds: async (id, tokenId, householdIds) => {
+      await ok(
+        api.PUT("/api/households/{household_id}/mcp-tokens/{token_id}/households", {
+          params: { path: { household_id: id, token_id: tokenId } },
+          body: { household_ids: householdIds },
+        }),
+      );
+    },
+    removeMcpToken: async (id, tokenId) => {
       await ok(
         api.DELETE("/api/households/{household_id}/mcp-tokens/{token_id}", {
+          params: { path: { household_id: id, token_id: tokenId } },
+        }),
+      );
+    },
+    disconnectMcpToken: async (id, tokenId) => {
+      await ok(
+        api.DELETE("/api/households/{household_id}/mcp-tokens/{token_id}/households", {
           params: { path: { household_id: id, token_id: tokenId } },
         }),
       );
@@ -281,6 +296,15 @@ export function createApiData(
       ),
     cancelFirstCheck: (id) =>
       ok(api.DELETE("/api/households/{household_id}/first-check", household(id))),
+    bookCheckReminder: (id, when) =>
+      ok(
+        api.POST("/api/households/{household_id}/check-reminder", {
+          ...household(id),
+          body: when,
+        }),
+      ),
+    cancelCheckReminder: (id) =>
+      ok(api.DELETE("/api/households/{household_id}/check-reminder", household(id))),
     landFirstCheck: async (id, nudgeId) =>
       (
         await ok(

@@ -73,7 +73,18 @@ export function toMe(me: ApiMe): Me {
       owners: h.owner_count,
       notifyTrips: h.notify_trips,
       notifyExpiry: h.notify_expiry,
+      expiryWarningDays: h.expiry_warning_days,
       notifyCheck: h.notify_check,
+      checkEveryDays: h.check_every_days,
+      combineCheckWithExpiry: h.combine_check_with_expiry,
+      notifyFreezer: h.notify_freezer,
+      freezerAfterMonths: h.freezer_after_months,
+      freezerEveryDays: h.freezer_every_days,
+      notifyReceipts: h.notify_receipts ?? true,
+      receiptPushSilent: h.receipt_push_silent ?? true,
+      checkRemindAt: h.check_remind_at ?? null,
+      showAfterShop: h.show_after_shop,
+      checkReminderDelayMinutes: h.check_reminder_delay_minutes,
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,
@@ -118,6 +129,8 @@ export function toHousehold(
     },
     lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
+    weekStreak: stats?.week_streak ?? 0,
+    weekKept: stats?.week_kept ?? false,
     totalAdded: stats ? stats.total_added : null,
     impactThisMonth: {
       savedCents: stats?.rescued_cents_this_month ?? 0,
@@ -137,9 +150,16 @@ function memberOf(household: Household, userId: string | null | undefined): Memb
   return household.members.find((m) => m.id === userId) ?? null;
 }
 
+/** Who did something, to name them. */
 function memberRef(household: Household, userId: string | null): MemberRef | null {
   const member = memberOf(household, userId);
   return member ? { name: member.name, initial: member.initial, hue: member.hue } : null;
+}
+
+/** Who did something, for the avatar beside a row. Nobody for someone living alone: every row
+ * would carry the same initial, which says nothing. */
+function avatarOf(household: Household, userId: string | null): MemberRef | null {
+  return household.members.length > 1 ? memberRef(household, userId) : null;
 }
 
 /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
@@ -206,6 +226,7 @@ export function pendingCategory(
     tile: "grey",
     icon: null,
     shelf_life_days: {},
+    opened_days: null,
     date_kind: "best_before",
     location_kind: "pantry",
   };
@@ -234,9 +255,8 @@ export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> & {
-    icon?: FoodIconName | null;
-  })[] = [],
+  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> &
+    Partial<Pick<CategoryInfo, "icon" | "opened_days">>)[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
   const defaultIcon = defaultCustomFoodIcon(command.category, category?.icon);
@@ -253,7 +273,7 @@ export function toPendingFood(
     defaultLocationId: null,
     predictions: {},
     kindDays: category?.shelf_life_days ?? {},
-    openedDays: null,
+    openedDays: category?.opened_days ?? null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
     minQuantity: command.category === "leftovers" ? 0 : 1,
@@ -434,6 +454,7 @@ export function toStockItems(
         expiresOn: lot.expires_on,
         dateKind: lot.date_kind,
         openedOn: lot.opened_on,
+        frozenOn: lot.frozen_on ?? null,
         needsReview: lot.needs_review,
         estimated: lot.estimated,
         homemade: food.homemade,
@@ -447,7 +468,7 @@ export function toStockItems(
         predictions: food.predictions,
         openedDays: food.openedDays,
         addedOn: localDate(lot.added_at),
-        addedBy: memberRef(household, lot.added_by),
+        addedBy: avatarOf(household, lot.added_by),
         confirmedOn: localDate(lot.last_confirmed_at),
         confirmedAt: lot.last_confirmed_at,
         source: lot.barcode
@@ -589,7 +610,7 @@ export function toShopping(
       text: entry.text,
       units: entry.quantity,
       source: entry.auto ? "auto" : "manual",
-      addedBy: memberRef(household, entry.added_by),
+      addedBy: avatarOf(household, entry.added_by),
       checked: entry.checked_at !== null,
       claimedBy: memberOf(household, entry.claimed_by),
     };
@@ -633,7 +654,7 @@ export function toHistory(events: readonly ApiEvent[], household: Household): Hi
         id: event.id,
         kind,
         on: localDate(event.occurred_at),
-        by: memberRef(household, event.user_id),
+        by: avatarOf(household, event.user_id),
         location: household.locations.find((l) => l.id === locationId)?.name ?? "",
         level: event.command.type === "set_level" ? event.command.level : null,
       },

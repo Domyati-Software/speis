@@ -403,6 +403,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/check-reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book */
+        post: operations["ApiHouseholdsHouseholdIdCheckReminderBook"];
+        /** Cancel */
+        delete: operations["ApiHouseholdsHouseholdIdCheckReminderCancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/foods": {
         parameters: {
             query?: never;
@@ -935,6 +953,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/mcp-tokens/{token_id}/households": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** ChangeHouseholds */
+        put: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdChangeHouseholds"];
+        post?: never;
+        /** DisconnectEverywhere */
+        delete: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdDisconnectEverywhere"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/mcp-tokens": {
         parameters: {
             query?: never;
@@ -963,8 +999,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** RevokeToken */
-        delete: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdRevokeToken"];
+        /** RemoveFromHousehold */
+        delete: operations["ApiHouseholdsHouseholdIdMcpTokensTokenIdRemoveFromHousehold"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1083,6 +1119,7 @@ export interface components {
             tile: "cream" | "green" | "peach" | "lilac" | "blue" | "red" | "butter" | "amber" | "grey" | "tin";
             icon: string | null;
             shelf_life_days: components["schemas"]["ShelfLife"];
+            opened_days: number | null;
             /** @enum {string} */
             date_kind: "use_by" | "best_before";
             /** @enum {string} */
@@ -1093,6 +1130,12 @@ export interface components {
             lots: components["schemas"]["LotKey"][];
             days: string[];
             times: string[];
+        };
+        /** CheckReminder */
+        CheckReminder: {
+            at?: string | null;
+            /** @default false */
+            next_reminder?: boolean;
         };
         /** CheckStock */
         CheckStock: {
@@ -1366,11 +1409,22 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
+            expiry_warning_days: number[];
             notify_check: boolean;
+            check_every_days: number;
+            combine_check_with_expiry: boolean;
+            notify_freezer: boolean;
+            freezer_after_months: number;
+            freezer_every_days: number;
             notify_trips: boolean;
+            notify_receipts: boolean;
+            receipt_push_silent: boolean;
             member_count: number;
             owner_count: number;
             can_personalize: boolean;
+            check_remind_at: string | null;
+            show_after_shop: boolean;
+            check_reminder_delay_minutes: number;
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
@@ -1401,6 +1455,7 @@ export interface components {
             biggest_saves: components["schemas"]["ImpactSave"][];
             top_wasted: components["schemas"]["ImpactWastedFood"][];
             entries: components["schemas"]["ImpactWasteEntry"][];
+            spending: components["schemas"]["SpendingMonth"][];
         };
         /** ImpactSave */
         ImpactSave: {
@@ -1441,6 +1496,7 @@ export interface components {
             wasted_cents: number;
             /** @default false */
             exact?: boolean;
+            early_location_id?: string | null;
         };
         /** ImportedEbon */
         ImportedEbon: {
@@ -1610,6 +1666,7 @@ export interface components {
             missing_bottles?: number;
             /** @default 1 */
             bottle_pack_size?: number;
+            frozen_on?: string | null;
         };
         /** LotEdit */
         LotEdit: {
@@ -1641,6 +1698,12 @@ export interface components {
             /** Format: date-time */
             received_at: string;
         };
+        /** McpHousehold */
+        McpHousehold: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /** McpTokenCreated */
         McpTokenCreated: {
             /** Format: uuid */
@@ -1654,6 +1717,10 @@ export interface components {
             created_at: string;
             mcp_url: string;
         };
+        /** McpTokenHouseholds */
+        McpTokenHouseholds: {
+            household_ids: string[];
+        };
         /** McpTokenOut */
         McpTokenOut: {
             /** Format: uuid */
@@ -1665,6 +1732,7 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             last_used_at: string | null;
+            households: components["schemas"]["McpHousehold"][];
         };
         /** McpTokensOut */
         McpTokensOut: {
@@ -1738,7 +1806,25 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            /**
+             * @description Days relative to expiry date when reminders fire (-1 = day after, 0 = on date, 1..30 = days before).
+             * @example [
+             *       2,
+             *       0,
+             *       -1
+             *     ]
+             */
+            expiry_warning_days?: number[];
             notify_check?: boolean;
+            check_every_days?: number;
+            combine_check_with_expiry?: boolean;
+            notify_freezer?: boolean;
+            freezer_after_months?: number;
+            freezer_every_days?: number;
+            notify_receipts?: boolean;
+            receipt_push_silent?: boolean;
+            show_after_shop?: boolean;
+            check_reminder_delay_minutes?: number;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */
@@ -1789,6 +1875,7 @@ export interface components {
         /** NewMcpToken */
         NewMcpToken: {
             name: string;
+            household_ids?: string[] | null;
         };
         /** NewSubscription */
         NewSubscription: {
@@ -1804,8 +1891,6 @@ export interface components {
         OAuthApproveRequest: {
             client_id: string;
             redirect_uri: string;
-            /** Format: uuid */
-            household_id: string;
             code_challenge: string;
             /**
              * @default S256
@@ -1816,6 +1901,8 @@ export interface components {
             /** @default mcp */
             scope?: string;
             resource?: string | null;
+            household_ids?: string[] | null;
+            household_id?: string | null;
         };
         /** OAuthApproveResponse */
         OAuthApproveResponse: {
@@ -2223,6 +2310,18 @@ export interface components {
             /** @constant */
             type: "shopping_set_variant";
         };
+        /** SpendingCategory */
+        SpendingCategory: {
+            category: string | null;
+            cents: number;
+        };
+        /** SpendingMonth */
+        SpendingMonth: {
+            /** Format: date */
+            month: string;
+            cents: number;
+            categories: components["schemas"]["SpendingCategory"][];
+        };
         /** Stats */
         Stats: {
             rescued_this_week: number;
@@ -2235,6 +2334,10 @@ export interface components {
             rescued_cents_this_month?: number;
             /** @default 0 */
             rescued_cents_last_month?: number;
+            /** @default 0 */
+            week_streak?: number;
+            /** @default false */
+            week_kept?: boolean;
         };
         /** Stock */
         Stock: {
@@ -3441,6 +3544,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Landing"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdCheckReminderBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckReminder"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdCheckReminderCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
                 };
             };
             /** @description Bad request syntax or unsupported method */
@@ -4831,6 +5012,82 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdMcpTokensTokenIdChangeHouseholds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpTokenHouseholds"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdMcpTokensTokenIdDisconnectEverywhere: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdMcpTokensListTokens: {
         parameters: {
             query?: never;
@@ -4909,7 +5166,7 @@ export interface operations {
             };
         };
     };
-    ApiHouseholdsHouseholdIdMcpTokensTokenIdRevokeToken: {
+    ApiHouseholdsHouseholdIdMcpTokensTokenIdRemoveFromHousehold: {
         parameters: {
             query?: never;
             header?: never;

@@ -30,7 +30,7 @@ const householdKeys = {
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
-  mcpTokens: (h: string) => ["mcpTokens", h] as const,
+  mcpConnections: (h: string) => ["mcpConnections", h] as const,
   firstCheck: (h: string) => ["firstCheck", h] as const,
 };
 
@@ -45,8 +45,30 @@ function householdOf(key: readonly unknown[]) {
 }
 
 /** A profile saved by an earlier version, before some of its fields existed. */
-type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> &
-  Partial<Pick<HouseholdRef, "notifyExpiry" | "notifyCheck">>;
+type CachedHousehold = Omit<
+  HouseholdRef,
+  | "notifyExpiry"
+  | "expiryWarningDays"
+  | "notifyCheck"
+  | "checkEveryDays"
+  | "combineCheckWithExpiry"
+  | "notifyFreezer"
+  | "freezerAfterMonths"
+  | "freezerEveryDays"
+> &
+  Partial<
+    Pick<
+      HouseholdRef,
+      | "notifyExpiry"
+      | "expiryWarningDays"
+      | "notifyCheck"
+      | "checkEveryDays"
+      | "combineCheckWithExpiry"
+      | "notifyFreezer"
+      | "freezerAfterMonths"
+      | "freezerEveryDays"
+    >
+  >;
 type CachedMe = Omit<
   Me,
   "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil" | "households"
@@ -68,7 +90,17 @@ function upgradeProfile({ digestTime, ...saved }: CachedMe): Me {
     ...saved,
     households: saved.households.map((h) => {
       const notifyExpiry = h.notifyExpiry ?? h.isMain;
-      return { ...h, notifyExpiry, notifyCheck: h.notifyCheck ?? notifyExpiry };
+      return {
+        ...h,
+        notifyExpiry,
+        expiryWarningDays: h.expiryWarningDays ?? [2, 0, -1],
+        notifyCheck: h.notifyCheck ?? notifyExpiry,
+        checkEveryDays: h.checkEveryDays ?? 7,
+        combineCheckWithExpiry: h.combineCheckWithExpiry ?? true,
+        notifyFreezer: h.notifyFreezer ?? true,
+        freezerAfterMonths: h.freezerAfterMonths ?? 3,
+        freezerEveryDays: h.freezerEveryDays ?? 30,
+      };
     }),
   };
 }

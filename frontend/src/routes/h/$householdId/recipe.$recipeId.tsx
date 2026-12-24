@@ -6,7 +6,6 @@ import { useShopping } from "../../../data/queries";
 import { CookSheet } from "../../../recipes/CookSheet";
 import type { IngredientMatch, RecipeMatch } from "../../../recipes/model";
 import {
-  BackToRecipes,
   RecipeArt,
   RoundButton,
   useIngredientName,
@@ -14,6 +13,7 @@ import {
 } from "../../../recipes/parts";
 import { Icon } from "../../../ui/Icon";
 import { isOnShoppingList } from "../../../ui/model";
+import { Back, DetailPage } from "../../../ui/Page";
 import { Pill, SectionTitle, SkeletonList, useBadge } from "../../../ui/parts";
 import { useUndoable } from "../../../ui/toast";
 
@@ -40,10 +40,13 @@ function RecipeDetail() {
   }, [tallFooter]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))]">
-      <div className="flex items-center justify-between">
-        <BackToRecipes householdId={householdId} />
-        {match && (
+    <DetailPage
+      householdId={householdId}
+      width="narrow"
+      className="pb-[calc(160px+env(safe-area-inset-bottom))] lg:pb-[calc(160px+env(safe-area-inset-bottom))]"
+      back={<Back householdId={householdId} to="/h/$householdId/recipes" />}
+      actions={
+        match && (
           <RoundButton
             label={t("recipes.detail.edit")}
             icon="pencil"
@@ -54,8 +57,9 @@ function RecipeDetail() {
               })
             }
           />
-        )}
-      </div>
+        )
+      }
+    >
       {!matches ? (
         <SkeletonList count={5} />
       ) : !match ? (
@@ -81,7 +85,7 @@ function RecipeDetail() {
           )}
         </>
       )}
-    </div>
+    </DetailPage>
   );
 }
 
@@ -113,7 +117,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
           <SectionTitle
             aside={
               match.counted > 0 && (
-                <span className="rounded-full bg-chip px-2.5 py-1 text-[13px] font-bold tabular-nums">
+                <span className="rounded-full bg-chip px-2.5 py-1 text-note font-bold tabular-nums">
                   {t("recipes.detail.homeCount", { have: match.atHome, count: match.counted })}
                 </span>
               )
@@ -144,7 +148,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink-2">
                   {staples.map(ingredientName).join(", ")}
                 </span>
-                <span className="text-[13px] font-semibold text-ink-2">
+                <span className="text-note font-semibold text-ink-2">
                   {t("recipes.detail.assumed")}
                 </span>
               </li>
@@ -209,7 +213,7 @@ function IngredientRow({
           <Link
             to="/h/$householdId/shopping"
             params={{ householdId }}
-            className="text-[13px] font-bold text-brand-ink no-underline"
+            className="text-note font-bold text-brand-ink no-underline"
           >
             {t("recipes.detail.listed")}
           </Link>
@@ -223,7 +227,7 @@ function IngredientRow({
                 t("recipes.detail.addedOne", { name }),
               )
             }
-            className="pressable inline-flex min-h-11 items-center gap-1 rounded-[10px] border-[1.5px] border-brand bg-card px-3 text-[13px] font-extrabold text-brand-ink"
+            className="pressable action-outline action-inline"
           >
             <Icon name="plus" size={14} />
             {t("recipes.detail.list")}
@@ -239,7 +243,7 @@ function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCoo
   const unlisted = match.missing.filter((m) => !isListed(m.ingredient.foodId));
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 mx-auto flex max-w-xl flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+    <div className="detail-bar flex flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
       <button type="button" onClick={onCook} className="pressable action-primary">
         <Icon name="pot" size={22} />
         {t("recipes.detail.cook")}

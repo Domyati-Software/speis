@@ -75,8 +75,20 @@ export interface SpeisData {
   addReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   removeReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   mcpTokens(householdId: string): Promise<ApiMcpTokens>;
-  createMcpToken(householdId: string, name: string): Promise<ApiMcpTokenCreated>;
-  revokeMcpToken(householdId: string, tokenId: string): Promise<void>;
+  createMcpToken(
+    householdId: string,
+    name: string,
+    householdIds: string[],
+  ): Promise<ApiMcpTokenCreated>;
+  setMcpTokenHouseholds(
+    householdId: string,
+    tokenId: string,
+    householdIds: string[],
+  ): Promise<void>;
+  /** Takes this household off the connection. */
+  removeMcpToken(householdId: string, tokenId: string): Promise<void>;
+  /** Ends the connection for all its households. */
+  disconnectMcpToken(householdId: string, tokenId: string): Promise<void>;
   previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
   approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
   mailFailures(householdId: string): Promise<Schemas["MailFailure"][]>;
@@ -101,6 +113,9 @@ export interface SpeisData {
   firstCheck(householdId: string): Promise<ApiFirstCheck>;
   bookFirstCheck(householdId: string, booking: ApiBooking): Promise<ApiFirstCheck>;
   cancelFirstCheck(householdId: string): Promise<ApiFirstCheck>;
+  /** Asks for one fridge check reminder, or takes it back. Each needs the network. */
+  bookCheckReminder(householdId: string, when: Schemas["CheckReminder"]): Promise<ApiMe>;
+  cancelCheckReminder(householdId: string): Promise<ApiMe>;
   /** Records that the check's push was opened, and answers the lot it asks about. */
   landFirstCheck(householdId: string, nudgeId: string): Promise<ApiLotKey>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;

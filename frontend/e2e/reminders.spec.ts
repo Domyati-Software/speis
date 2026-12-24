@@ -108,16 +108,31 @@ test("toggling fridge check independently updates schedule, hub summary, and per
     "Kühlschrank-Check um 08:00",
   );
 
-  // Turn off check -> schedule disappears, trips unchanged, persists across reload, hub shows off.
+  // Turn off check -> freezer reminder is still on, so schedule stays visible and hub names it.
   await page.getByRole("link", { name: /^Mitteilungen/ }).click();
   await page.getByText("Kühlschrank-Check", { exact: true }).click();
   await expect(check).not.toBeChecked();
+  await expect(timeBtn).toBeVisible();
+  await expect(trips).toBeChecked();
+
+  await page.goto(`/h/${home}/settings`);
+  await expect(page.getByRole("link", { name: /^Mitteilungen/ })).toContainText(
+    "Gefrierfach-Erinnerung um 08:00",
+  );
+
+  // Turn off freezer too -> schedule disappears, trips unchanged, persists across reload, hub shows off.
+  await page.getByRole("link", { name: /^Mitteilungen/ }).click();
+  const freezer = page.getByRole("switch", { name: /Gefrierfach-Erinnerung/ });
+  await expect(freezer).toBeChecked();
+  await page.getByText("Gefrierfach-Erinnerung", { exact: true }).click();
+  await expect(freezer).not.toBeChecked();
   await expect(timeBtn).toBeHidden();
   await expect(trips).toBeChecked();
 
   await page.reload();
   await expect(expiry).not.toBeChecked();
   await expect(check).not.toBeChecked();
+  await expect(freezer).not.toBeChecked();
   await expect(trips).toBeChecked();
   await expect(timeBtn).toBeHidden();
 
@@ -134,5 +149,198 @@ test("toggling fridge check independently updates schedule, hub summary, and per
   await page.reload();
   await expect(expiry).not.toBeChecked();
   await expect(check).toBeChecked();
+  await expect(freezer).not.toBeChecked();
   await expect(timeBtn).toBeVisible();
+});
+
+test("configuring expiry warning days persists across reload", async ({ page }) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+
+  const twoDays = page.getByRole("button", { name: "2 Tage vorher", exact: true });
+  const sevenDays = page.getByRole("button", { name: "7 Tage vorher", exact: true });
+  const onDay = page.getByRole("button", { name: "Am Ablauftag", exact: true });
+  const dayAfter = page.getByRole("button", { name: "Tag danach", exact: true });
+
+  await expect(twoDays).toHaveAttribute("aria-pressed", "true");
+  await expect(onDay).toHaveAttribute("aria-pressed", "true");
+  await expect(dayAfter).toHaveAttribute("aria-pressed", "true");
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "false");
+
+  await sevenDays.click();
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "true");
+
+  await dayAfter.click();
+  await expect(dayAfter).toHaveAttribute("aria-pressed", "false");
+
+  // Add a custom warning day (5 days before).
+  await page.getByRole("button", { name: "Eigene Tage" }).click();
+  const sheet = page.getByRole("dialog", { name: "Eigene Tage" });
+  await sheet.getByLabel("Tage vorher (1–30)").fill("5");
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(sheet).toBeHidden();
+
+  const customFive = page.getByRole("button", { name: "5 Tage vorher entfernen" });
+  await expect(customFive).toHaveAttribute("aria-pressed", "true");
+
+  await page.reload();
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "true");
+  await expect(twoDays).toHaveAttribute("aria-pressed", "true");
+  await expect(onDay).toHaveAttribute("aria-pressed", "true");
+  await expect(dayAfter).toHaveAttribute("aria-pressed", "false");
+  await expect(customFive).toHaveAttribute("aria-pressed", "true");
+});
+
+test("fridge-check cadence and expiry-day bundling persist across reload", async ({ page }) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+
+  const threeDays = page.getByRole("button", { name: "3 Tage", exact: true });
+  const sevenDays = page.getByRole("button", { name: "7 Tage", exact: true });
+  const custom = page.getByRole("button", { name: "Eigene", exact: true });
+  const combined = page.getByRole("button", { name: "Zusammen", exact: true });
+  const separate = page.getByRole("button", { name: "Getrennt", exact: true });
+
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "true");
+  await expect(combined).toHaveAttribute("aria-pressed", "true");
+
+  await threeDays.click();
+  await expect(threeDays).toHaveAttribute("aria-pressed", "true");
+  await separate.click();
+  await expect(separate).toHaveAttribute("aria-pressed", "true");
+
+  await page.reload();
+  await expect(threeDays).toHaveAttribute("aria-pressed", "true");
+  await expect(separate).toHaveAttribute("aria-pressed", "true");
+
+  await custom.click();
+  await page.getByLabel("Alle wie viele Tage prüfen").fill("10");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("button", { name: "10 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "10 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(separate).toHaveAttribute("aria-pressed", "true");
+
+  // Turning fridge checks off hides the cadence and bundling controls.
+  await page.getByText("Kühlschrank-Check", { exact: true }).click();
+  await expect(sevenDays).toBeHidden();
+  await expect(separate).toBeHidden();
+});
+
+test("receipt notification switch and automatic eBon sound mode persist across reload", async ({
+  page,
+}) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+  const receipts = page.getByRole("switch", { name: /Kassenbon-Mitteilungen/ });
+  const silent = page.getByRole("button", { name: "Stumm", exact: true });
+  const sound = page.getByRole("button", { name: "Mit Ton", exact: true });
+
+  await expect(receipts).toBeChecked();
+  await expect(silent).toHaveAttribute("aria-pressed", "true");
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect(silent).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(receipts).toBeChecked();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByText("Kassenbon-Mitteilungen", { exact: true }).click();
+  await expect(receipts).not.toBeChecked();
+  await expect(sound).toBeHidden();
+  await page.reload();
+  await expect(receipts).not.toBeChecked();
+  await expect(sound).toBeHidden();
+
+  await page.getByText("Kassenbon-Mitteilungen", { exact: true }).click();
+  await expect(receipts).toBeChecked();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+});
+
+test("freezer reminder toggle, presets, and custom values persist across reload", async ({
+  page,
+}) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+  const freezer = page.getByRole("switch", { name: /Gefrierfach-Erinnerung/ });
+  const freezerCard = page.locator("div.rounded-3xl", { has: freezer });
+  const check = page.getByRole("switch", { name: /Kühlschrank-Check/ });
+
+  await expect(freezer).toBeChecked();
+  await expect(freezerCard.getByRole("button", { name: "3 Monate", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(freezerCard.getByRole("button", { name: "30 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Pick presets first and verify reload persistence.
+  await freezerCard.getByRole("button", { name: "6 Monate", exact: true }).click();
+  await expect(freezerCard.getByRole("button", { name: "6 Monate", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await freezerCard.getByRole("button", { name: "14 Tage", exact: true }).click();
+  await expect(freezerCard.getByRole("button", { name: "14 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.reload();
+  await expect(freezerCard.getByRole("button", { name: "6 Monate", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(freezerCard.getByRole("button", { name: "14 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Enter custom threshold (4 months) and custom cadence (21 days) and verify reload persistence.
+  const customButtons = freezerCard.getByRole("button", { name: "Andere", exact: true });
+  await customButtons.first().click();
+  await freezerCard.getByLabel("Eigene Monate im Gefrierfach (1–24)").fill("4");
+  await freezerCard.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(freezerCard.getByRole("button", { name: "4 Monate", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await freezerCard.getByRole("button", { name: "Andere", exact: true }).click();
+  await freezerCard.getByLabel("Eigener Abstand in Tagen (1–365)").fill("21");
+  await freezerCard.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(freezerCard.getByRole("button", { name: "21 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.reload();
+  await expect(freezerCard.getByRole("button", { name: "4 Monate", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(freezerCard.getByRole("button", { name: "21 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Toggling freezer off hides sub-rows without touching fridge check.
+  await page.getByText("Gefrierfach-Erinnerung", { exact: true }).click();
+  await expect(freezer).not.toBeChecked();
+  await expect(check).toBeChecked();
+  await expect(freezerCard.getByText("Erinnern nach", { exact: true })).toBeHidden();
+  await page.reload();
+  await expect(freezer).not.toBeChecked();
+  await expect(check).toBeChecked();
 });

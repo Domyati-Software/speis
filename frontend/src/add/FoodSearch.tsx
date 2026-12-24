@@ -3,111 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../ui/model";
-import { type CloseOverlay, useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 
 import { receiptClues, receiptMatches } from "./lineSearch";
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. */
-export function Sheet({
-  label,
-  onClose,
-  children,
-  tall = false,
-  surface = "canvas",
-  above,
-}: {
-  label: string;
-  onClose: CloseOverlay;
-  children: ReactNode;
-  tall?: boolean;
-  surface?: "canvas" | "card";
-  above?: ReactNode;
-}) {
-  useOverlay(onClose);
-  const dialogRef = useRef<HTMLElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null | undefined>(undefined);
-  if (previousFocusRef.current === undefined && typeof document !== "undefined") {
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  }
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.contains(document.activeElement)) {
-      const target =
-        dialog.querySelector<HTMLElement>("[data-autofocus]") ??
-        dialog.querySelector<HTMLElement>(FOCUSABLE) ??
-        dialog;
-      target.focus();
-    }
-    return () => {
-      const previous = previousFocusRef.current;
-      if (!previous) return;
-      queueMicrotask(() => {
-        // Strict Mode replays this effect while the sheet is still open.
-        if (!dialog?.isConnected && previous.isConnected) previous.focus();
-      });
-    };
-  }, []);
-
-  const trapTab = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "Tab") return;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const focusables = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (el) => el.offsetParent !== null,
-    );
-    if (focusables.length === 0) {
-      event.preventDefault();
-      dialog.focus();
-      return;
-    }
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey) {
-      if (document.activeElement === first || !dialog.contains(document.activeElement)) {
-        event.preventDefault();
-        last.focus();
-      }
-    } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center">
-      <button
-        type="button"
-        aria-label={label}
-        tabIndex={-1}
-        onClick={onClose}
-        className={`absolute inset-0 animate-[fade-in_150ms_ease-out] ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
-      />
-      {above}
-      <section
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        tabIndex={-1}
-        onKeyDown={trapTab}
-        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
-      >
-        <span
-          aria-hidden="true"
-          className={`w-10 shrink-0 self-center rounded-full sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
-        />
-        {children}
-      </section>
-    </div>
-  );
-}
 
 export type FoodGuide = {
   foodId: string;
@@ -137,7 +36,7 @@ export function FoodGrid({
           key={food.id}
           type="button"
           onClick={() => onPick(food)}
-          className={`pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 food-row px-1 text-[13px] font-bold text-ink ${guide?.foodId === food.id ? guidedChoice : ""}`}
+          className={`pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 food-row px-1 text-note font-bold text-ink ${guide?.foodId === food.id ? guidedChoice : ""}`}
         >
           <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
           <span className="w-full line-clamp-2 break-words hyphens-auto text-center leading-tight">
@@ -177,7 +76,7 @@ export type FoodSearchProps = {
 /** Food search in a sheet of its own, over a screen that has no sheet to search in. */
 export function FoodSearch(props: FoodSearchProps) {
   return (
-    <Sheet label={props.title} onClose={props.onClose} tall>
+    <Sheet title={props.title} onClose={props.onClose} tall>
       <FoodSearchPanel {...props} />
     </Sheet>
   );
@@ -194,7 +93,11 @@ export function FoodSearchPanel({
   newName,
   source = "catalog",
   onClose,
-}: FoodSearchProps) {
+  standalone = false,
+}: FoodSearchProps & {
+  /** Outside a sheet nothing else closes the search, so it brings its own Cancel. */
+  standalone?: boolean;
+}) {
   const { t } = useTranslation();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState(initialQuery);
@@ -219,13 +122,11 @@ export function FoodSearchPanel({
           onEnter={() => results.pickFirst(onPick, onCreate)}
           onEscape={onClose}
         />
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
+        {standalone && (
+          <button type="button" onClick={onClose} className="pressable action-text shrink-0">
+            {t("common.cancel")}
+          </button>
+        )}
       </div>
       {guide?.retry && (
         <p
@@ -251,9 +152,7 @@ export function FoodSearchPanel({
                 />
               </ul>
             )}
-            <h2 className="mx-1 mt-1 mb-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
-              {t("add.frequent")}
-            </h2>
+            <h2 className="mx-1 mt-1 mb-2 section-label">{t("add.frequent")}</h2>
             <FoodGrid foods={foods} onPick={onPick} limit={16} guide={guide} />
           </>
         ) : (
@@ -338,7 +237,7 @@ export function InlineFoodSearch({
             // Keeps the field focused until the tap lands, so the button does not vanish first.
             onPointerDown={(event) => event.preventDefault()}
             onClick={cancel}
-            className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
+            className="pressable action-text shrink-0"
           >
             {t("common.cancel")}
           </button>

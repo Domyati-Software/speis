@@ -2,6 +2,8 @@ import { defineConfig, minimal2023Preset } from "@vite-pwa/assets-generator/conf
 
 const background = { resizeOptions: { background: "#166534" } };
 
+// The notification badge is not made here: when the jar changes, redraw
+// `scripts/notification-badge.svg` and render it to `public/notification-badge.png`.
 export default defineConfig({
   preset: {
     ...minimal2023Preset,

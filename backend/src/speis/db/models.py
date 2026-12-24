@@ -16,9 +16,11 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
+    SmallInteger,
     Text,
     Time,
     UniqueConstraint,
+    Uuid,
     func,
     or_,
 )
@@ -191,6 +193,17 @@ class Membership(Base):
             f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
             name="icon",
         ),
+        CheckConstraint(
+            "cardinality(expiry_warning_days) > 0",
+            name="expiry_warning_days_nonempty",
+        ),
+        CheckConstraint("check_every_days between 1 and 60", name="check_every_days"),
+        CheckConstraint(
+            "check_reminder_delay_minutes between 15 and 1440",
+            name="check_reminder_delay_minutes",
+        ),
+        CheckConstraint("freezer_after_months between 1 and 24", name="freezer_after_months"),
+        CheckConstraint("freezer_every_days between 1 and 365", name="freezer_every_days"),
     )
 
     user_id: Mapped[UUID] = mapped_column(
@@ -203,11 +216,28 @@ class Membership(Base):
     icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
+    expiry_warning_days: Mapped[list[int]] = mapped_column(
+        ARRAY(SmallInteger()),
+        server_default="{2,0,-1}",
+    )
     notify_check: Mapped[bool] = mapped_column(server_default="true")
+    check_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="7")
+    combine_check_with_expiry: Mapped[bool] = mapped_column(server_default="true")
+    notify_freezer: Mapped[bool] = mapped_column(server_default="true")
+    freezer_after_months: Mapped[int] = mapped_column(SmallInteger(), server_default="3")
+    freezer_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="30")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
+    notify_receipts: Mapped[bool] = mapped_column(server_default="true")
+    receipt_push_silent: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+    frozen_nudged_on: Mapped[date | None]
+    # When to send the fridge check reminder this member asked for. Cleared when it is claimed or
+    # cancelled.
+    check_remind_at: Mapped[datetime | None]
+    show_after_shop: Mapped[bool] = mapped_column(server_default="true")
+    check_reminder_delay_minutes: Mapped[int] = mapped_column(SmallInteger(), server_default="60")
     shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod
@@ -235,7 +265,7 @@ class Membership(Base):
 
     @classmethod
     def reminders_enabled(cls) -> ColumnElement[bool]:
-        return or_(cls.expiry_reminders_enabled(), cls.notify_check)
+        return or_(cls.expiry_reminders_enabled(), cls.notify_check, cls.notify_freezer)
 
 
 class ShoppingTrip(Base):
@@ -488,6 +518,8 @@ class FoodHabit(Base):
         ForeignKey("locations.id", ondelete="SET NULL")
     )
     recent_shelf_lives: Mapped[dict[str, list[int]]] = mapped_column(JSONB(), server_default="{}")
+    # Days from opening to the dates the household typed for opened lots, the last five.
+    recent_opened_days: Mapped[list[int]] = mapped_column(JSONB(), server_default="[]")
     # Days the household set for this food by location id. They win over any estimate.
     fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
@@ -550,6 +582,8 @@ class LotRow(Base):
     # The barcode or receipt line the lot was added from, so a wrong match can be fixed later.
     barcode: Mapped[str | None]
     receipt_text: Mapped[str | None]
+    # The day the lot went into a freezer. Null anywhere else.
+    frozen_on: Mapped[date | None]
 
 
 class EventRow(Base):
@@ -845,22 +879,22 @@ class ReceiptMailbox(Base):
 
 
 class McpToken(Base):
-    """A revocable per-household personal access token for an external MCP client (such as Claude
-    or ChatGPT). Stored as a SHA-256 hash; leaves with the member who created it."""
+    """A connection of one member to an external MCP client (such as Claude or ChatGPT). Its
+    token is stored as a SHA-256 hash. `McpTokenHousehold` says which households it reaches."""
 
     __tablename__ = "mcp_tokens"
     __table_args__ = (
         ForeignKeyConstraint(
             ["created_by", "household_id"],
             ["memberships.user_id", "memberships.household_id"],
-            ondelete="CASCADE",
+            ondelete="SET NULL (household_id)",
         ),
+        UniqueConstraint("id", "created_by", name="uq_mcp_tokens_owner"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id", ondelete="CASCADE"), index=True
-    )
+    # For the app version that knew one household per token: the only connected one, or null.
+    household_id: Mapped[UUID | None] = mapped_column(index=True)
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str]
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(), unique=True)
@@ -868,6 +902,31 @@ class McpToken(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_used_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
+
+
+class McpTokenHousehold(Base):
+    """A household an MCP connection reaches. Goes when its member leaves the household."""
+
+    __tablename__ = "mcp_token_households"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["token_id", "user_id"],
+            ["mcp_tokens.id", "mcp_tokens.created_by"],
+            name="fk_mcp_token_households_token",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            name="fk_mcp_token_households_membership",
+            ondelete="CASCADE",
+        ),
+    )
+
+    token_id: Mapped[UUID] = mapped_column(primary_key=True)
+    household_id: Mapped[UUID] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[UUID]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class McpOAuthClient(Base):
@@ -890,7 +949,7 @@ class McpOAuthClient(Base):
 
 
 class McpOAuthCode(Base):
-    """A short-lived, single-use OAuth 2.1 PKCE authorization code bound to one household."""
+    """A short-lived, single-use OAuth 2.1 PKCE authorization code for the chosen households."""
 
     __tablename__ = "mcp_oauth_codes"
     __table_args__ = (
@@ -905,7 +964,9 @@ class McpOAuthCode(Base):
     client_id: Mapped[str] = mapped_column(
         ForeignKey("mcp_oauth_clients.client_id", ondelete="CASCADE"), index=True
     )
+    # The first chosen household. The app version before `household_ids` knows only this one.
     household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    household_ids: Mapped[list[UUID] | None] = mapped_column(ARRAY(Uuid()))
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     redirect_uri: Mapped[str]
     code_challenge: Mapped[str]

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sharedDriftCases from "../../../shared/drift-cases.json";
+import { replaces } from "../add/overlap";
 import { foodChoice, fridge, stockItem } from "../test/fixtures";
 import {
   assessStock,
@@ -144,6 +145,22 @@ describe("shared/drift-cases.json parity", () => {
       expect(entry.assessment.eligible).toBe(c.expected.eligible);
       expect(entry.assessment.reason).toEqual(toTsReason(c.expected.reason));
 
+      if ("asked" in c.expected) {
+        expect(countQueue([entry], caseToday, "smart")).toBe(c.expected.asked ? 1 : 0);
+      }
+
+      if ("replaced" in c.expected && c.bought) {
+        // The purchase went into a lot of its own, with a date the old lot does not have.
+        const bought = {
+          food_id: entry.item.foodId,
+          location_id: entry.item.key.location_id,
+          expires_on: "2027-01-01",
+          variant: c.bought.variant,
+        };
+        const food = foods.get(entry.item.foodId);
+        expect(replaces(entry.item, bought, food, caseToday)).toBe(c.expected.replaced);
+      }
+
       if ("expected_left" in c.expected) {
         expect(expectedCountedLeft(entry.item, foods.get(entry.item.foodId), caseToday)).toBe(
           c.expected.expected_left,
@@ -226,6 +243,54 @@ describe("smartQueue & countQueue", () => {
     expect(allQueue).toHaveLength(12);
     expect(allQueue.map((entry) => entry.item.id)).toEqual(fridgeLots.map((lot) => lot.id));
     expect(countQueue(assessStock(stock, foodMap(), today), today, "all")).toBe(12);
+  });
+});
+
+describe("a check of one place", () => {
+  // The peas are the more doubtful lot, and the bread the one nobody saw for longer.
+  const peas = stockItem("peas", "peas", {
+    location: freezer,
+    confirmedOn: "2026-12-10",
+    needsReview: true,
+  });
+  const bread = stockItem("bread", "bread", { location: freezer, confirmedOn: "2026-12-09" });
+  const fish = stockItem("fish", "fish", { location: freezer, confirmedOn: today });
+  const ice = stockItem("ice", "ice", { location: freezer, confirmedOn: "2026-11-01" });
+  const milk = stockItem("milk", "milk", { confirmedOn: "2026-09-01" });
+  const frozenLots = Array.from({ length: 12 }, (_, index) =>
+    stockItem(`more-${index}`, `food-${index}`, { location: freezer, confirmedOn: "2026-12-12" }),
+  );
+  const stock = [peas, bread, fish, ice, milk, ...frozenLots];
+  const snoozed = new Set(["ice"]);
+
+  it("takes every lot there that nobody saw today or put off, the longest unseen first", () => {
+    const queue = smartQueue(
+      stock,
+      foodMap(),
+      locations,
+      today,
+      { kind: "place", locationId: freezer.id },
+      snoozed,
+    );
+
+    // A freezer never comes up in the usual check, and here it is not cut off after ten.
+    expect(queue.map((entry) => entry.item.id)).toEqual([
+      "bread",
+      "peas",
+      ...frozenLots.map((lot) => lot.id).sort(),
+    ]);
+    const usual = smartQueue(stock, foodMap(), locations, today, "smart", snoozed);
+    expect(usual.map((entry) => entry.item.id)).toEqual(["milk"]);
+  });
+
+  it("counts what its queue holds", () => {
+    const assessed = assessStock(stock, foodMap(), today);
+
+    expect(countQueue(assessed, today, { kind: "place", locationId: freezer.id }, snoozed)).toBe(
+      14,
+    );
+    expect(countQueue(assessed, today, { kind: "place", locationId: fridge.id }, snoozed)).toBe(1);
+    expect(countQueue(assessed, today, { kind: "place", locationId: "gone" }, snoozed)).toBe(0);
   });
 });
 

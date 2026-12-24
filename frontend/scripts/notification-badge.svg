@@ -1,0 +1,7 @@
+<!-- The jar from public/logo.svg, its label cut out. Rendered at 96 px to
+     public/notification-badge.png. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 92 352 352" fill="#fff">
+  <title>Speis</title>
+  <rect x="176" y="112" width="160" height="48" rx="12"/>
+  <path fill-rule="evenodd" d="M160 176h192a24 24 0 0 1 24 24v176a48 48 0 0 1-48 48H184a48 48 0 0 1-48-48V200a24 24 0 0 1 24-24zM184 248a8 8 0 0 0-8 8v56a8 8 0 0 0 8 8h144a8 8 0 0 0 8-8v-56a8 8 0 0 0-8-8z"/>
+</svg>

@@ -10,13 +10,13 @@ import { useToast } from "../ui/toast";
 export const ROW =
   "flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0";
 export const SMALL_BUTTON = "pressable action-secondary action-inline";
-export const HINT_TEXT = "m-0 text-[13px] font-semibold text-ink-2";
+export const HINT_TEXT = "m-0 text-note font-semibold text-ink-2";
 
 /** A numbered setup step inside a rounded settings card. */
 export function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <li className="flex gap-3 border-divider border-t px-4 py-3.5 first:border-t-0">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-extrabold text-white">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-note font-extrabold text-white">
         {n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -36,6 +36,10 @@ const KNOWN_ERRORS = [
   "too_many_mcp_tokens",
   "first_check_taken",
   "first_check_no_phone",
+  "check_reminder_time",
+  "check_reminder_no_phone",
+  "check_reminder_muted",
+  "check_reminder_paused",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 

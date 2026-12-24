@@ -93,7 +93,7 @@ export function WaitingReceipts({
         <span className="flex-1 text-sm font-extrabold">
           {t("add.waiting.count", { count: visible.length })}
         </span>
-        <span className="text-[13px] font-bold text-ink-2">
+        <span className="text-note font-bold text-ink-2">
           {folded ? t("add.waiting.unfold") : t("add.waiting.fold")}
         </span>
         <Icon name={folded ? "chevronDown" : "chevronUp"} size={18} className="text-ink-2" />
@@ -116,7 +116,7 @@ export function WaitingReceipts({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-extrabold">{title}</span>
-                    <span className="block text-[13px] font-semibold text-ink-2">
+                    <span className="block text-note font-semibold text-ink-2">
                       {t("add.waiting.arrived", { when })} ·{" "}
                       {t("add.waiting.items", { count: receipt.lines })}
                     </span>
@@ -130,7 +130,7 @@ export function WaitingReceipts({
                   {onMove && (
                     <button
                       type="button"
-                      className="pressable min-h-11 px-2 text-sm font-extrabold text-brand-ink"
+                      className="pressable action-text"
                       onClick={() => onMove(receipt.id)}
                     >
                       {t("add.waiting.move")}
@@ -139,7 +139,8 @@ export function WaitingReceipts({
                   <button
                     type="button"
                     onClick={() => void discard(receipt.id)}
-                    className="pressable ml-auto inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-extrabold text-danger-ink"
+                    data-tone="danger"
+                    className="pressable action-text ml-auto"
                   >
                     <Icon name="bin" size={16} />
                     {t("add.waiting.throwAway")}

@@ -6,8 +6,10 @@ import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
+import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstCheck } from "../../../../ui/FirstCheck";
+import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
@@ -21,10 +23,12 @@ import {
   type StockItem,
   type UrgencyGroup,
 } from "../../../../ui/model";
+import { TabPage } from "../../../../ui/Page";
 import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
 import { ReminderCard } from "../../../../ui/ReminderCard";
 import { offersCheck } from "../../../../ui/reminderCardState";
 import { useStockList } from "../../../../ui/StockList";
+import { WeekStreak } from "../../../../ui/WeekStreak";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: EatSoon,
@@ -126,7 +130,7 @@ function EatSoon() {
   const urgent = groups.today.length + groups.next3.length > 0;
   const navigate = useNavigate();
   return (
-    <div className="tab-page">
+    <TabPage width="wide">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -135,6 +139,7 @@ function EatSoon() {
               <span className="sm:hidden">{formatDate(today, language, "short")}</span>
               <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
             </time>
+            <WeekStreak household={household} />
           </div>
           {stock.isPending ? (
             <span className="my-1 h-8 w-64 animate-skeleton rounded-lg bg-chip" />
@@ -167,6 +172,8 @@ function EatSoon() {
         )}
       </header>
 
+      <FirstReceiptRecap householdId={householdId} />
+      <BasketCard householdId={householdId} />
       {stock.isPending ? (
         <SkeletonList count={5} />
       ) : empty ? (
@@ -203,14 +210,14 @@ function EatSoon() {
           to="/h/$householdId/guide"
           params={{ householdId }}
           search={{ topic: "invite" }}
-          className="pressable flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 py-2 text-sm font-extrabold text-brand-ink"
+          className="pressable action-secondary action-compact"
         >
           <Icon name="people" size={20} />
           {t("household.invite")}
         </Link>
       )}
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
-    </div>
+    </TabPage>
   );
 }
 
@@ -222,7 +229,7 @@ function Groups({
   groups: Record<UrgencyGroup, StockItem[]>;
 }) {
   const { t } = useTranslation();
-  const stockList = useStockList(householdId);
+  const stock = useStockList(householdId, Object.values(groups).flat());
   const section = (group: UrgencyGroup) => {
     const items = groups[group];
     if (items.length === 0) return null;
@@ -230,25 +237,22 @@ function Groups({
     return (
       <section key={group} className="stock-section">
         <SectionTitle
+          count={items.length}
           aside={
-            hidden > 0 ? (
+            hidden > 0 && (
               <Link
                 to="/h/$householdId/inventory"
                 params={{ householdId }}
-                className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-extrabold text-brand-ink hover:underline"
+                className="pressable action-text -my-2 -mx-2"
               >
                 {t("home.more", { count: hidden })}
               </Link>
-            ) : (
-              <span className="rounded-full bg-chip px-2.5 py-0.5 text-[13px] font-extrabold tabular-nums">
-                {items.length}
-              </span>
             )
           }
         >
           {t(`home.groups.${group}`)}
         </SectionTitle>
-        {stockList(items.slice(0, SHOWN[group]))}
+        {stock.list(items.slice(0, SHOWN[group]))}
       </section>
     );
   };
@@ -259,6 +263,7 @@ function Groups({
       <CookTonight householdId={householdId} />
       {section("week")}
       {section("later")}
+      {stock.sheets}
     </>
   );
 }
@@ -266,7 +271,7 @@ function Groups({
 function NothingUrgent({ householdId, later }: { householdId: string; later: StockItem[] }) {
   const { t } = useTranslation();
   const today = useToday();
-  const stockList = useStockList(householdId);
+  const stock = useStockList(householdId, later);
   const soonest = later[0]?.expiresOn;
   const days = soonest ? daysBetween(today, soonest) : null;
   return (
@@ -283,7 +288,8 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
       {later.length > 0 && (
         <section className="flex flex-col gap-1.5">
           <SectionTitle>{t("home.empty.comingUp")}</SectionTitle>
-          {stockList(later.slice(0, 3))}
+          {stock.list(later.slice(0, 3))}
+          {stock.sheets}
         </section>
       )}
       <Link
@@ -296,7 +302,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
         </span>
         <span className="flex-1">
           {t("home.empty.fridgeCheck")}
-          <span className="block text-[13px] font-semibold text-ink-2">
+          <span className="block text-note font-semibold text-ink-2">
             {t("home.empty.fridgeCheckHint")}
           </span>
         </span>
