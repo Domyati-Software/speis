@@ -84,24 +84,34 @@ function Stamp() {
  */
 function useLean() {
   const lean = useRef({ frame: 0, x: 0, y: 0, toX: 0, toY: 0 });
-  useEffect(() => () => cancelAnimationFrame(lean.current.frame), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(lean.current.frame);
+      lean.current.frame = 0;
+    },
+    [],
+  );
   return (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType !== "mouse" || !lively()) return;
+    if (event.pointerType !== "mouse") return;
     const hero = event.currentTarget;
     const { left, top, width, height } = hero.getBoundingClientRect();
     const now = lean.current;
     now.toX = (event.clientX - left) / width - 0.5;
     now.toY = (event.clientY - top) / height - 0.5;
-    if (now.frame) return;
+    if (now.frame || !lively()) return;
     const stickers = [...hero.querySelectorAll<HTMLElement>(".hero-stickers .sticker")].map(
       (sticker) =>
         [sticker, Number(getComputedStyle(sticker).getPropertyValue("--depth"))] as const,
     );
-    const step = () => {
+    let last = performance.now();
+    const step = (time: number) => {
+      // By time, not by frame: the same pace on a 60 Hz and a 120 Hz screen.
+      const share = 1 - Math.exp(-Math.min(time - last, 50) / 110);
+      last = time;
       const x = now.toX - now.x;
       const y = now.toY - now.y;
-      now.x += x * 0.14;
-      now.y += y * 0.14;
+      now.x += x * share;
+      now.y += y * share;
       for (const [sticker, depth] of stickers) {
         sticker.style.translate = `${(now.x * depth).toFixed(1)}px ${(now.y * depth).toFixed(1)}px`;
       }
