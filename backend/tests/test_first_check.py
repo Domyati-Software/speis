@@ -113,10 +113,10 @@ def test_the_check_suggests_the_soonest_dated_lot_outside_the_freezer() -> None:
     assert lots_to_check(lots, DAY, DAY + timedelta(days=6)) == [skyr, bread]
 
 
-# The expiry reminder names a lot the day before its date, on it and the day after.
+# The expiry reminder names a lot two days before its date, on it and the day after.
 @pytest.mark.parametrize(
     ("expires_in", "offered"),
-    [(8, True), (7, False), (0, False), (-1, False), (-2, True), (-30, True)],
+    [(9, True), (8, False), (0, False), (-1, False), (-2, True), (-30, True)],
 )
 def test_an_expiry_push_up_to_the_last_check_day_leaves_no_check(
     expires_in: int, offered: bool
@@ -522,9 +522,9 @@ async def test_the_ordinary_reminder_wins_a_slot_both_would_use(
     anna: Home, sessions: Sessions, pushes: FakePush, settings: Settings
 ) -> None:
     await ready(anna)
-    # Milk expiring the day after the slot brings the usual reminder at the same time.
+    # Milk expiring two days after the slot brings the usual reminder at the same time.
     milk = {**command("add", food_id=MILK, location_id=anna.fridge), "date_kind": "use_by"}
-    milk["expires_on"] = iso(today() + timedelta(days=4))
+    milk["expires_on"] = iso(today() + timedelta(days=5))
     await anna.send(milk)
 
     assert await send_due(sessions, slot_time(3, minutes=5), pushes) == 1
@@ -565,7 +565,7 @@ async def test_a_pause_stops_reminders_and_trip_pushes_until_resumed(
     await ben.client.put("/api/me", json={"main_household_id": anna.id})
     await signed_up(ben)
     milk = command("add", food_id=MILK, location_id=anna.fridge, date_kind="best_before")
-    await anna.send({**milk, "expires_on": iso(today() + timedelta(days=1))})
+    await anna.send({**milk, "expires_on": iso(today() + timedelta(days=2))})
 
     paused = await ben.client.put("/api/me", json={"pause_reminders": True})
     assert paused.json()["reminders_paused_until"] == iso(today() + timedelta(days=13))
@@ -605,7 +605,7 @@ def tags(pushes: FakePush) -> list[str]:
 def milk_due_after(home: Home, day: int, *, quiet_since: datetime) -> dict[str, Any]:
     """Milk the ordinary reminder names on day `day`, added long enough before to stay quiet."""
     milk = command("add", food_id=MILK, location_id=home.fridge, date_kind="use_by")
-    milk["expires_on"] = iso(today() + timedelta(days=day + 1))
+    milk["expires_on"] = iso(today() + timedelta(days=day + 2))
     milk["occurred_at"] = (quiet_since - timedelta(hours=49)).isoformat()
     return milk
 
