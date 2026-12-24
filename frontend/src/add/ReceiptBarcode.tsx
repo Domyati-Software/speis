@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MatchedScan, ScanResult } from "../ui/model";
 import { PrimaryButton, useLotName } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { CameraView, statusLine } from "./BarcodeCamera";
-import { Sheet } from "./FoodSearch";
 import { scanVariant } from "./unpack";
 import { useCamera } from "./useCamera";
 
@@ -34,9 +34,8 @@ export function ReceiptBarcode({
   const title = t("add.receipt.scanPackage");
 
   return (
-    <Sheet label={title} onClose={onClose} surface="card">
+    <Sheet title={title} onClose={onClose} surface="card">
       <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
-        <h2 className="m-0 text-xl font-extrabold">{title}</h2>
         <p className="m-0 break-words text-sm font-bold text-ink-2">
           {t("add.printedLine", { line })}
         </p>
@@ -71,7 +70,7 @@ export function ReceiptBarcode({
             )}
             <button
               type="button"
-              className="pressable min-h-11 font-extrabold text-brand-ink"
+              className="pressable action-text -mx-2"
               onClick={() => setScan("camera")}
             >
               {t("add.camera.retry")}
@@ -80,7 +79,8 @@ export function ReceiptBarcode({
         )}
         <button
           type="button"
-          className="pressable min-h-11 font-extrabold text-ink-2"
+          data-tone="quiet"
+          className="pressable action-text -mx-2"
           onClick={onClose}
         >
           {t("add.receipt.pickFood")}

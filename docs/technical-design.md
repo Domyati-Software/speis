@@ -336,6 +336,7 @@ food_habits (
   food_id uuid references foods on delete cascade,
   default_location_id uuid references locations on delete set null,
   recent_shelf_lives jsonb not null default '{}',   -- {location_id: [days, ...]}, last 5 per location
+  recent_opened_days jsonb not null default '[]',   -- days from opening to a typed date, last 5
   fixed_shelf_lives jsonb not null default '{}',    -- {location_id: days}, set by the household
   add_count int not null default 0,
   last_added_at timestamptz,
@@ -379,6 +380,7 @@ lots (
   level text not null check (level in ('full', 'half', 'low')),   -- of the opened unit
   date_kind text not null check (date_kind in ('use_by', 'best_before')),
   opened_on date,                        -- one unit is open since this day
+  frozen_on date,                        -- in a freezer since this day; null anywhere else
   needs_review boolean not null default false,
   estimated boolean not null default false,   -- the date is a prediction, shown with "~"
   added_by uuid references users,
@@ -473,7 +475,7 @@ Lot commands address a lot by its natural key, `LotKey(food_id, location_id, exp
 | `discard` | `lot`, `units = 1` | Thrown away. Same rules as `use_up`. |
 | `gone` | `lot`, `units = 1` | Gone, and nobody said how. Same rules as `use_up`, but it counts neither as eaten nor as thrown away. The phone sends it for a use by lot a week past its date that nobody answered the "What happened?" prompt for, and the fridge check sends it for **Gone**. |
 | `set_level` | `lot`, `level` | `full`, `half`, or `low`. A level below full on a sealed lot opens it today. At `low`, the opened unit no longer counts toward the minimum, so the last one puts the food on the shopping list (see below). |
-| `open` | `lot`, `opened_expires_on = null` | Marks one unit opened today. If `opened_expires_on` is earlier than the lot's date, that unit splits off into its own lot with the earlier date. The phone computes it as today plus the food's `opened_days`. |
+| `open` | `lot`, `opened_expires_on = null` | Marks one unit opened today. If `opened_expires_on` is earlier than the lot's date, that unit splits off into its own lot with the earlier date. The phone computes it as today plus the `opened_days` that `GET /foods` gives for the food (see below). |
 | `freeze` | `lot`, `to_location_id`, `expires_on`, `units = null` | Moves units (all by default) to a freezer with a new estimated date and `best_before`. The phone takes the date from the food's `predictions` for that freezer. |
 | `move` | `lot`, `to_location_id`, `units = null` | Moves units (all by default). Moving part of a lot moves sealed units. |
 | `set_expiry` | `lot`, `expires_on`, `date_kind`, `estimated = false`, `units = null` | Moves the lot to the new key and clears `needs_review`. With `units`, only that many move, sealed units first like `move`, so two jars of one food can carry different dates. A date equal to the lot's own applies to the whole lot, since only the kind or the estimate changes. A typed date for a sealed lot is remembered as this food's shelf life in this place, so the next estimate learns from the correction. |
@@ -554,7 +556,7 @@ Two phones can send commands that were written against an older stock. Individua
 
 - `use_up` and `discard` remove at most the units that exist. Two phones that both use up the last milk end with no milk and two events. The second event records `units: 0`.
 - A command for a lot that no longer exists is applied as a no-op and recorded as an event.
-- `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
+- `add`, `move`, `freeze`, `open`, `set_expiry`, and `set_variant` merge into the target lot if one already exists with that key. A merge adds the units and keeps the emptier opened unit, the earlier opening date, the earlier day in the freezer, `use_by` if either lot has it, a typed date over an estimate, the first add, and the latest confirmation.
 
 Two commands for the same lot that each assume the lot is still there, such as a move on one phone and a use-up on the other, can still end differently depending on order. Undo rejects a stale snapshot with `stock_changed` if a later active edit touched the same lot, price, shopping entry or link.
 
@@ -609,10 +611,13 @@ GET  /api/health
 
 - `rescued_this_week`: units used up this week from lots whose date was at most three days after the day they were used up, overdue lots included.
 - `this_month` and `last_month`: units `eaten` (`use_up`), `frozen` (`freeze`), and `thrown_away` (`discard`).
+- `week_streak`: the weeks in the household's streak, and `week_kept`: whether the running week is one of them. A week is active when it holds an event that says something about the food in the kitchen (`KITCHEN_KINDS` in `stock/streak.py`: adding, removing, moving, freezing, opening, dating and confirming; not lists, recipes or names). `week_streak()` walks back from the running week, counts active weeks and stops at two quiet weeks in a row. The running week is never a quiet one, because it can still be kept.
 
 Undone events do not count.
 
-`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count.
+`GET /waste` serves the waste log. `months` holds the tallies of the six months up to the shown one, oldest first, so the screen can compare with the month before and count how many months in a row waste went down. `entries` lists each `discard` of the shown month, newest first, with its event id, food, variety, person, and units. `top` names the three foods thrown away most often in the three months up to the shown one, with a tip: `opened` when at least half of those lots had been opened, otherwise `days`, the typical number of days between buying and throwing away. `gone` never counts as waste, and undone events do not count. The impact report's `top_wasted` adds `early_location_id`: the place most of those lots were kept, when at least half of them were thrown away before their date or had none (`spoiled_early_in` in `stock/routes.py`). The phone offers `set_shelf_life` there with `days - 1`, unless the household fixed the days or the shelf life is that short already (`shorterShelfLife` in `ui/wasteFix.ts`).
+
+`GET /impact` serves the food report. Its `spending` holds one entry for each of the same six months, oldest first, whatever `range` asks for: the month's `cents` and its `categories`, largest first. It sums the `add` events that carry a receipt's `unit_price_cents`, counted in the month they were added on the household's clock, under the category the food has today. The price is per pack, so an add of ten eggs with `pack_size` 10 counts once. An add without a price is left out, since nobody said what it cost, and so is an undone add. `category` is null for a food that was deleted since. It reads `events` only, so it needs no table and no migration.
 
 Locations, household names, and members change rarely and need a signal. They use plain REST endpoints and work online only.
 
@@ -762,7 +767,9 @@ Adding has no date step. The phone puts the predicted date on every add and send
 
 Every `add` with a typed expiry date appends `expires_on - today` to `recent_shelf_lives` and keeps the last five values. A typed `set_expiry` for a sealed lot appends `expires_on - added_on`, with `added_on` the day of the add in the time zone of the correction: a correction is remembered for that food in that place. A negative count teaches nothing. `learned_shelf_life` in `stock/apply.py` holds these rules, and the phone's `learnedShelfLife` mirrors them to say when Speis learned; `shared/stock-cases.json` keeps the two equal. Estimates teach nothing, so they cannot reinforce themselves.
 
-`GET /foods` also returns each category's `shelf_life_days` and `date_kind`. A custom food created offline estimates from them until the server has seen it.
+`GET /foods` also returns each category's `shelf_life_days`, `opened_days` and `date_kind`. A custom food created offline estimates from them until the server has seen it.
+
+**Once opened.** `opened_days` in `foods/predict.py` resolves how long a food keeps once opened, and `GET /foods` returns the result as the food's `opened_days`: the lower median of `habit.recent_opened_days`, else `food.opened_days`, else, for a custom food, its category's `opened_days` from `foods.yaml`, else `None`. A catalog food without days does not take its category's, as the catalog leaves them out on purpose for foods like butter. A typed `set_expiry` for a lot with `opened_on` appends `expires_on - opened_on` to `recent_opened_days` and keeps the last five; a negative count teaches nothing (`learned_opened_days` in `stock/apply.py`). Such a date never taught the sealed shelf life. The drift model reads the same resolved value.
 
 ## Barcode resolution
 
@@ -1198,7 +1205,7 @@ type ReceiptReview = {
 /login
 /invite/$code                    preview a household, sign in if needed, and join
 /h/$householdId/                 use soon list, Cook tonight card, gear to the household
-/h/$householdId/inventory        stock by place; its search field opens Do I have
+/h/$householdId/inventory        stock by place; its search field opens Do I have; ?place=<id> opens it on one place
 /h/$householdId/inventory/have?q=          Do I have: answer, recent questions, kinds of food
 /h/$householdId/inventory/have/$category   every lot of one kind, soonest first
 /h/$householdId/recipes          recipes that use what expires soon, then all recipes
@@ -1210,6 +1217,7 @@ type ReceiptReview = {
 /h/$householdId/shopping         shopping list
 /h/$householdId/settings         household: members and invites, places, your households, reminder times, leave
 /h/$householdId/waste            waste log: this or last month, what gets thrown away most
+/h/$householdId/check            fridge check; ?unsure=true only unsure lots, ?scope=all the whole fridge, ?location=<id> one place
 /welcome?step=                   first sign-in: household, Home Screen, reminder times
 /settings                        language, main household, sign out
 /                                redirects to the last household used on this device, or the main household
@@ -1287,6 +1295,16 @@ A member’s iPhone shortcut posts structured receipt JSON to `POST /api/inbound
 - **Localized responses.** Valid secrets receive JSON responses localized from `Accept-Language` (German when the primary tag starts with `de`, otherwise English): `201` with `{id, store, lines, message}`, `413` (`receipt_too_large`), `422` (`unreadable_receipt`), and `429` (`daily_limit_reached`). The `message` field lets the shortcut display a confirmation or error notification without extra logic.
 - **Pure parsing.** `parse_shortcut_receipt()` in `receipts/shortcut.py` unwraps RTF (`text/rtf` from Apple Shortcuts' **Use Model** file output) and optional Markdown code fences, accepts both the readable dictionary format (`is_receipt`, `store`, `lines`, optional `total`) and the compact model format, normalizes store aliases, skips negative prices, keeps zero prices as unpriced items, filters deposits and empties via `bought()`, and delegates store-specific key and name rules to `model_read.answered_receipt()`. An optional `english` (or `search_name` / `translation`) field is stored on `ReceiptLine.search_name` as a catalog-matching fallback while keeping the original printed text as the display name and alias key. When `total` is provided and every line has a valid price, a positive shortfall becomes `AmountMissing`.
 - **Storage and push.** Accepted receipts are inserted into `waiting_receipts` and push household members via `ReceiptArrived` in a `BackgroundTask` after the database transaction commits.
+
+### Freezer age
+
+- `lots` has `frozen_on: date | None`. It is not part of `LotKey`.
+- `add` into a freezer sets it to today. `freeze` and `move` into a freezer set it to today, and between two freezers they keep it. `move` out of a freezer clears it. `set_expiry`, `set_variant` and `open` keep it. A merge keeps the earlier one.
+- `apply` does not know the places. Its caller passes `into_freezer` (`intoFreezer` on the phone): the place an `add`, `move` or `freeze` puts food in is a freezer. The server reads the place's kind. The phone reads the household's places from its cache, and until it has them it leaves the day to the server.
+- These rules are cases in `shared/stock-cases.json`, whose `freezers` lists the freezers, so `apply.py` and `apply.ts` change together.
+- The migration sets `frozen_on` to the local day of `added_at` for lots that are already in a freezer.
+- An undo restores the lot as its event stored it. An event from before this column has no day, so the lot comes back without one and shows its date alone.
+- `shelfOrder` in `ui/model.ts` sorts a shelf whose lots are all in a freezer by the oldest `frozen_on`, lots without a day last, and every other shelf by name.
 
 ### Shopping trips
 

@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { VariantField, VariantMissing } from "../../../../add/DraftForm";
-import { Sheet } from "../../../../add/FoodSearch";
 import { useVariantChips } from "../../../../add/variants";
 import { normalizeVariant } from "../../../../data/apply";
 import {
@@ -28,6 +27,7 @@ import { AisleOrder } from "../../../../ui/AisleOrder";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { aisles, orderedKeys, readOrder, saveOrder } from "../../../../ui/aisles";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
+import { haptic } from "../../../../ui/haptics";
 import { Icon } from "../../../../ui/Icon";
 import { AnchoredShopping, useLiveChanges, useStableList } from "../../../../ui/LiveShopping";
 import type { FoodChoice, ShoppingItem } from "../../../../ui/model";
@@ -45,7 +45,9 @@ import {
   useLotName,
   useName,
 } from "../../../../ui/parts";
+import { Sheet } from "../../../../ui/Sheet";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
+import { Stepper } from "../../../../ui/Stepper";
 import { useUndoable } from "../../../../ui/toast";
 import { useOnline } from "../../../../ui/useOnline";
 
@@ -122,7 +124,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
         <div>
           <PageTitle>{t("shopping.title")}</PageTitle>
           {open.length > 0 && (
-            <span className="text-[13px] font-bold text-ink-2">
+            <span className="text-note font-bold text-ink-2">
               {t("shopping.openCount", { count: open.length })}
             </span>
           )}
@@ -176,6 +178,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
       {together && tripRunning && (
         <div
           data-live
+          data-motion="still"
           className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 h-11 bg-canvas lg:top-[calc(5rem+env(safe-area-inset-top))]"
         >
           <button
@@ -206,30 +209,27 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
         <>
           {!grouped && open.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>{t("shopping.toBuy", { count: open.length })}</SectionTitle>
+              <SectionTitle count={open.length}>{t("shopping.toBuy")}</SectionTitle>
               <div className="overflow-hidden surface-group">{open.map(row)}</div>
             </section>
           )}
           {groups.map(([key, rows]) => (
             <section key={key} className="flex flex-col gap-1.5">
-              <SectionTitle>
-                <span className="tabular-nums">
-                  {names.get(key) ?? t("shopping.other")} · {rows.length}
-                </span>
+              <SectionTitle count={rows.length}>
+                {names.get(key) ?? t("shopping.other")}
               </SectionTitle>
               <div className="overflow-hidden surface-group">{rows.map(row)}</div>
             </section>
           ))}
           {basket.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>
-                <span className="tabular-nums">
-                  {t("shopping.basket", { count: basket.length })}
-                </span>
-              </SectionTitle>
+              <SectionTitle count={basket.length}>{t("shopping.basket")}</SectionTitle>
               <div className="overflow-hidden rounded-2xl border border-line bg-basket">
                 {basket.map(row)}
-                <p className="border-bar-off/40 border-t px-3.5 py-3 text-[13px] font-bold text-brand-ink">
+                <p
+                  data-motion
+                  className="border-bar-off/40 border-t px-3.5 py-3 text-note font-bold text-brand-ink"
+                >
                   {t("shopping.unpackHint")} {t("add.receipt.skip")}
                 </p>
               </div>
@@ -239,7 +239,10 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
       )}
       <AssistantPromo householdId={householdId} placement="shopping" />
       {basket.length > 0 && (
-        <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-auto bg-canvas py-2 max-[320px]:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-0">
+        <div
+          data-motion="still"
+          className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-auto bg-canvas py-2 max-[320px]:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-0"
+        >
           <Link
             to="/h/$householdId/add"
             params={{ householdId }}
@@ -250,7 +253,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
               <Icon name="basket" size={19} className="max-[360px]:hidden" />
               {t("shopping.basketProgress", { count: basket.length, total: items.length })}
             </span>
-            <span className="inline-flex items-center gap-1 text-[15px] font-extrabold">
+            <span className="inline-flex items-center gap-1 text-control font-extrabold">
               {t("shopping.unpackNow")}
               <Icon name="chevronRight" size={16} className="max-[360px]:hidden" />
             </span>
@@ -292,7 +295,7 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
       type="button"
       disabled={!online || busy}
       onClick={() => act(trip.start)}
-      className="pressable inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-brand bg-card px-4 text-base font-extrabold text-brand-ink disabled:border-line disabled:text-ink-2"
+      className="pressable action-outline action-compact w-full disabled:border-line disabled:text-ink-2"
     >
       <Icon name="basket" size={20} />
       {online ? t("shopping.trip.start") : t("shopping.trip.offline")}
@@ -302,7 +305,7 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
     return (
       <div className="flex flex-col gap-1.5">
         {startButton}
-        <span className="mx-1 text-[13px] font-semibold text-ink-2">
+        <span className="mx-1 text-note font-semibold text-ink-2">
           {t("shopping.trip.startHint")}
         </span>
       </div>
@@ -328,7 +331,7 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
     >
       <div className="flex items-center gap-2.5">
         <AvatarStack members={trips.map((shopper) => shopper.member)} />
-        <div className="min-w-0 flex-1 text-[15px] font-extrabold leading-tight text-brand-ink">
+        <div className="min-w-0 flex-1 text-control font-extrabold leading-tight text-brand-ink">
           {line}
           <span className="mt-0.5 block text-xs font-semibold text-ink-2">
             {t("shopping.trip.joinHint")}
@@ -355,23 +358,24 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
 function TripQuestion({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
   const { t } = useTranslation();
   return (
-    <Sheet label={t("shopping.trip.ask")} onClose={onNo}>
-      <div className="flex items-center gap-3 px-1 pt-1">
+    <Sheet
+      title={t("shopping.trip.ask")}
+      subtitle={t("shopping.trip.askBody")}
+      lead={
         <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-basket text-brand-ink">
           <Icon name="basket" size={24} />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="sheet-title">{t("shopping.trip.ask")}</h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{t("shopping.trip.askBody")}</p>
-        </div>
-      </div>
+      }
+      onClose={onNo}
+    >
       <PrimaryButton icon="check" onClick={onYes}>
         {t("shopping.trip.yes")}
       </PrimaryButton>
       <button
         type="button"
         onClick={onNo}
-        className="pressable min-h-12 rounded-2xl text-base font-extrabold text-ink-2"
+        data-tone="quiet"
+        className="pressable action-text text-base -mx-2"
       >
         {t("shopping.trip.no")}
       </button>
@@ -403,11 +407,14 @@ function Row({
   const setUnits = (units: number) => send(shoppingQuantityCommand(item, units));
   const toggleChecked = () => {
     send(shoppingCheckCommand(item, !item.checked));
-    if (!item.checked) onBasket();
+    if (item.checked) return;
+    haptic();
+    onBasket();
   };
   return (
     <div
       data-shopping={item.id}
+      data-motion
       className={`border-divider border-t first:border-t-0 ${highlight ? "bg-brand-soft" : "motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out"}`}
     >
       <div className="grid min-h-16 scroll-mb-44 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 px-1 py-1 sm:px-2">
@@ -459,7 +466,7 @@ function Row({
             {claimer && (
               <span
                 data-hue={claimer.hue}
-                className="mt-0.5 flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--af)]"
+                className="mt-0.5 flex items-center gap-1.5 text-note font-extrabold text-[var(--af)]"
               >
                 <Avatar member={claimer} size={16} />
                 {claimer.isYou
@@ -470,43 +477,22 @@ function Row({
           </span>
         </button>
         {!item.checked && (
-          <fieldset
-            aria-label={t("shopping.quantity", { name: item.name })}
-            className="flex items-center border-0"
-          >
-            <button
-              type="button"
-              aria-label={t("add.fewer")}
-              disabled={item.units <= 1}
-              onClick={() => setUnits(item.units - 1)}
-              className="pressable flex size-11 items-center justify-center rounded-full text-brand-ink enabled:hover:bg-brand-soft disabled:opacity-40"
-            >
-              <span className="flex size-8 items-center justify-center rounded-full border border-bar-off">
-                <Icon name="minus" size={16} />
-              </span>
-            </button>
-            <output className="w-7 text-center text-sm font-extrabold tabular-nums" aria-live="off">
-              {item.units}
-            </output>
-            <button
-              type="button"
-              aria-label={t("add.more")}
-              disabled={item.units >= 999}
-              onClick={() => setUnits(item.units + 1)}
-              className="pressable flex size-11 items-center justify-center rounded-full text-brand-ink enabled:hover:bg-brand-soft disabled:opacity-40"
-            >
-              <span className="flex size-8 items-center justify-center rounded-full border border-bar-off">
-                <Icon name="plus" size={16} />
-              </span>
-            </button>
-          </fieldset>
+          <Stepper
+            size="compact"
+            label={t("shopping.quantity", { name: item.name })}
+            value={item.units}
+            max={999}
+            onChange={setUnits}
+            fewer={t("add.fewer")}
+            more={t("add.more")}
+          />
         )}
         {claims && !item.checked && !item.claimedBy && (
           <button
             type="button"
             aria-label={t("shopping.claim.takeLabel", { name: item.name })}
             onClick={() => send(shoppingClaimCommand(item, true))}
-            className="pressable col-start-2 col-end-4 inline-flex min-h-11 justify-self-start shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] border-line bg-card px-2.5 text-[13px] font-extrabold text-brand-ink"
+            className="pressable action-outline action-inline col-start-2 col-end-4 justify-self-start shrink-0 whitespace-nowrap"
           >
             {t("shopping.claim.take")}
           </button>
@@ -516,7 +502,8 @@ function Row({
             type="button"
             aria-label={t("shopping.claim.releaseLabel", { name: item.name })}
             onClick={() => send(shoppingClaimCommand(item, false))}
-            className="pressable col-start-2 col-end-4 inline-flex min-h-11 justify-self-start shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[13px] font-extrabold text-ink-2"
+            data-tone="quiet"
+            className="pressable action-text col-start-2 col-end-4 justify-self-start shrink-0 whitespace-nowrap text-note"
           >
             {t("shopping.claim.release")}
           </button>
@@ -563,7 +550,25 @@ function ShoppingItemSheet({
   };
 
   return (
-    <Sheet label={item.name} onClose={onClose}>
+    <Sheet
+      title={item.name}
+      lead={
+        food && (
+          <span className="max-[360px]:hidden">
+            <Tile
+              short={food.short}
+              icon={food.icon}
+              variant={variant}
+              tile={food.tile}
+              size="md"
+              homemade={food.homemade}
+              count={item.units}
+            />
+          </span>
+        )
+      }
+      onClose={onClose}
+    >
       <form
         className="flex flex-col gap-3 overflow-y-auto"
         onSubmit={(event) => {
@@ -571,22 +576,6 @@ function ShoppingItemSheet({
           save();
         }}
       >
-        <div className="flex items-center gap-3 px-1 pt-1">
-          {food && (
-            <span className="max-[360px]:hidden">
-              <Tile
-                short={food.short}
-                icon={food.icon}
-                variant={variant}
-                tile={food.tile}
-                size="md"
-                homemade={food.homemade}
-                count={item.units}
-              />
-            </span>
-          )}
-          <h2 className="sheet-title flex-1 truncate">{item.name}</h2>
-        </div>
         {food && (
           <VariantField
             value={text}
@@ -605,7 +594,7 @@ function ShoppingItemSheet({
             to="/h/$householdId/food/$foodId"
             params={{ householdId, foodId: food.id }}
             onClick={onClose}
-            className="pressable inline-flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink no-underline"
+            className="pressable action-outline action-compact w-full justify-between"
           >
             <span>{t("detail.openFood")}</span>
             <Icon name="chevronRight" size={18} />
@@ -617,7 +606,8 @@ function ShoppingItemSheet({
             onClose();
             undoable(shoppingRemoveCommand(item), t("shopping.removed", { name: item.name }));
           }}
-          className="pressable inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-danger-ink"
+          data-tone="danger"
+          className="pressable action-outline action-compact w-full"
         >
           <Icon name="bin" size={18} />
           {t("shopping.remove")}

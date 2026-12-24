@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import type { ShoppingItem } from "./model";
+import { TabPage } from "./Page";
 
 export function duringInteraction(before: ShoppingItem[], latest: ShoppingItem[]) {
   const byId = new Map(latest.map((item) => [item.id, item]));
@@ -193,12 +194,13 @@ export class AnchoredShopping extends Component<{ children: ReactNode; local: bo
   }
   render() {
     return (
-      <div
+      <TabPage
+        width="narrow"
         ref={this.root}
-        className="tab-page mx-auto min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] max-w-3xl [overflow-anchor:none]"
+        className="min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] [overflow-anchor:none]"
       >
         {this.props.children}
-      </div>
+      </TabPage>
     );
   }
 }

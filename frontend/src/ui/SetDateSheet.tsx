@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { Icon } from "./Icon";
 import {
   addDays,
@@ -15,6 +14,7 @@ import {
   shelfLifeLabel,
 } from "./model";
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
+import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import { SheetToast } from "./toast";
 
@@ -101,12 +101,13 @@ export function SetDateSheet({
         : name;
 
   return (
-    <Sheet label={t("flows.setDate.title")} onClose={onClose} above={<SheetToast />}>
+    <Sheet
+      title={t("flows.setDate.title")}
+      subtitle={line}
+      onClose={onClose}
+      above={<SheetToast />}
+    >
       <div className="flex flex-col gap-[13px] overflow-y-auto">
-        <div>
-          <h2 className="sheet-title">{t("flows.setDate.title")}</h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{line}</p>
-        </div>
         {total > 1 && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
             <span className="text-base font-extrabold">{t("flows.setDate.howMany")}</span>
@@ -142,7 +143,7 @@ export function SetDateSheet({
             >
               <Icon name="back" size={18} />
             </button>
-            <span className="text-[15px] font-extrabold" aria-live="polite">
+            <span className="text-control font-extrabold" aria-live="polite">
               {monthName}
             </span>
             <button
@@ -159,7 +160,7 @@ export function SetDateSheet({
               <span
                 key={`wd-${day}`}
                 aria-hidden="true"
-                className="flex h-5 items-center text-[11px] font-extrabold uppercase text-ink-2"
+                className="flex h-5 items-center text-micro font-extrabold uppercase text-ink-2"
               >
                 {weekday
                   .format(new Date(`${day}T00:00:00Z`))
@@ -178,7 +179,7 @@ export function SetDateSheet({
                   aria-pressed={on}
                   aria-label={formatDate(day, language, "long")}
                   onClick={() => pick(day)}
-                  className={`flex size-10 items-center justify-center rounded-full text-[15px] font-bold ${on ? "bg-brand-ink text-canvas" : day === today ? "text-brand-ink shadow-[inset_0_0_0_1.5px_var(--color-brand)]" : past || !inMonth ? "text-ink-2 opacity-70" : "text-ink"} ${inMonth ? "" : "invisible"}`}
+                  className={`flex size-10 items-center justify-center rounded-full text-control font-bold ${on ? "bg-brand-ink text-canvas" : day === today ? "text-brand-ink shadow-[inset_0_0_0_1.5px_var(--color-brand)]" : past || !inMonth ? "text-ink-2 opacity-70" : "text-ink"} ${inMonth ? "" : "invisible"}`}
                 >
                   {Number(day.slice(8))}
                 </button>
@@ -215,7 +216,7 @@ export function SetDateSheet({
             ]}
           />
           <p
-            className={`m-0 px-1 text-[12.5px] font-semibold leading-snug ${
+            className={`m-0 px-1 text-xs font-semibold leading-snug ${
               dateKind === "use_by" ? "text-danger-ink" : "text-ink-2"
             }`}
           >
@@ -230,13 +231,15 @@ export function SetDateSheet({
         >
           {saveLabel ?? t("flows.setDate.save", { date: formatDate(picked, language, "short") })}
         </PrimaryButton>
-        <button
-          type="button"
-          onClick={onClose}
-          className="-mt-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {estimate ? t("flows.setDate.keep") : t("common.cancel")}
-        </button>
+        {estimate && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="pressable action-text -mt-1 self-center"
+          >
+            {t("flows.setDate.keep")}
+          </button>
+        )}
       </div>
     </Sheet>
   );

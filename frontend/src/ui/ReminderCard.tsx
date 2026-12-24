@@ -156,7 +156,7 @@ export function NotConnected({ onRetry, busy }: { onRetry: () => void; busy?: bo
         type="button"
         disabled={busy}
         onClick={onRetry}
-        className="pressable min-h-11 px-2 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+        className="pressable action-text disabled:opacity-50"
       >
         {t("flows.reminder.retry")}
       </button>

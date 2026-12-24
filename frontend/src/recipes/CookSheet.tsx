@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { addDays, formatDayMonth, relativeDay, shortNames } from "../ui/model";
-import { Tile, useLanguage, useToday } from "../ui/parts";
+import { Segmented, Tile, useLanguage, useToday } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
 import { SheetToast, useToast } from "../ui/toast";
 import {
@@ -42,11 +42,17 @@ export function CookSheet({
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
   const rows = match.ingredients.filter((m) => m.status === "home");
-  const [choices, setChoices] = useState<Record<string, CookChoice>>(() =>
+  const [initialChoices] = useState<Record<string, CookChoice>>(() =>
     Object.fromEntries(rows.map((m) => [m.ingredient.foodId, defaultChoice(m)])),
   );
+  const [choices, setChoices] = useState(initialChoices);
+  const defaultPortions = Math.max(1, Math.ceil(match.recipe.servings / 2));
   const [keep, setKeep] = useState(true);
-  const [portions, setPortions] = useState(Math.max(1, Math.ceil(match.recipe.servings / 2)));
+  const [portions, setPortions] = useState(defaultPortions);
+  const changed =
+    !keep ||
+    portions !== defaultPortions ||
+    rows.some((m) => choices[m.ingredient.foodId] !== initialChoices[m.ingredient.foodId]);
   const fridge =
     household?.locations.find((l) => l.kind === "fridge") ?? household?.locations[0] ?? null;
   const existing = leftoverFood(match.recipe.name, foods);
@@ -74,28 +80,16 @@ export function CookSheet({
   };
 
   return (
-    <Sheet label={t("recipes.cook.title")} onClose={onClose} above={<SheetToast />}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="feature-title">{t("recipes.cook.title")}</h2>
-          {rows.length > 0 && (
-            <p className="m-0 mt-[3px] text-[13px] font-semibold text-ink-2">
-              {t("recipes.cook.hint")}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("recipes.cook.close")}
-          className="pressable -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-3"
-        >
-          <Icon name="close" size={20} />
-        </button>
-      </div>
+    <Sheet
+      title={t("recipes.cook.title")}
+      subtitle={rows.length > 0 && t("recipes.cook.hint")}
+      onClose={onClose}
+      above={<SheetToast />}
+      guarded={changed}
+    >
       <div className="-mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4">
         {rows.length === 0 ? (
-          <p className="m-0 text-[15px] font-semibold text-ink-2">{t("recipes.cook.nothing")}</p>
+          <p className="m-0 text-control font-semibold text-ink-2">{t("recipes.cook.nothing")}</p>
         ) : (
           <div className="flex flex-col divide-y divide-divider surface-group px-3">
             {rows.map((m) => (
@@ -111,7 +105,7 @@ export function CookSheet({
           </div>
         )}
         {fridge && (
-          <div className="shrink-0 overflow-hidden rounded-2xl bg-card">
+          <div className="surface-group shrink-0 overflow-hidden">
             <label className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5">
               <Tile
                 short={shortNames(match.recipe.name)}
@@ -124,7 +118,7 @@ export function CookSheet({
                 <span className="block text-base font-extrabold">
                   {t("recipes.cook.leftovers")}
                 </span>
-                <span className="block truncate text-[13px] font-semibold text-ink-2">
+                <span className="block truncate text-note font-semibold text-ink-2">
                   {match.recipe.name}
                 </span>
               </span>
@@ -138,11 +132,11 @@ export function CookSheet({
               />
               <span
                 aria-hidden="true"
-                className="relative h-8 w-[52px] shrink-0 rounded-2xl bg-bar-off transition-colors peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-brand [&>span]:left-[3px] peer-checked:[&>span]:left-[23px]"
+                className="relative h-8 w-[52px] shrink-0 rounded-full bg-bar-off transition-colors duration-150 motion-reduce:duration-0 peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-focus peer-checked:[&>span]:translate-x-5"
               >
-                <span className="absolute top-[3px] size-[26px] rounded-full bg-white transition-[left]" />
+                <span className="absolute top-[3px] left-[3px] size-[26px] rounded-full bg-white shadow-sm transition-transform duration-150 motion-reduce:duration-0" />
               </span>
-              <span className="w-full text-[13px] font-semibold text-ink-2 [overflow-wrap:anywhere]">
+              <span className="w-full text-note font-semibold text-ink-2 [overflow-wrap:anywhere]">
                 {t("recipes.cook.leftoversWhere", {
                   place: fridge.name,
                   date: formatDayMonth(
@@ -154,7 +148,7 @@ export function CookSheet({
             </label>
             {keep && (
               <div className="flex items-center gap-3 border-divider border-t px-3.5 pt-1.5 pb-2.5">
-                <span className="flex-1 text-[15px] font-bold">
+                <span className="flex-1 text-control font-bold">
                   {t("recipes.cook.portionsLeft")}
                 </span>
                 <Stepper
@@ -203,25 +197,17 @@ function ChoiceRow({
   return (
     <div className="flex flex-col gap-1.5 py-2.5 sm:min-h-[50px] sm:flex-row sm:items-center sm:gap-2">
       <span className="[overflow-wrap:anywhere] sm:flex-1">
-        <span className="block text-[15px] font-bold">{name}</span>
+        <span className="block text-control font-bold">{name}</span>
         <span className="mt-0.5 block text-xs font-semibold text-ink-2">{meta.join(" · ")}</span>
       </span>
-      <fieldset
-        aria-label={name}
-        className="m-0 flex min-w-0 shrink-0 gap-0.5 rounded-xl border-0 bg-track p-[3px]"
-      >
-        {CHOICES.map((choice) => (
-          <button
-            key={choice}
-            type="button"
-            aria-pressed={value === choice}
-            onClick={() => onChange(choice)}
-            className={`min-h-[38px] flex-1 rounded-[9px] px-2 text-xs font-bold sm:flex-none ${value === choice ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
-          >
-            {t(`recipes.cook.${choice}`)}
-          </button>
-        ))}
-      </fieldset>
+      <div className="shrink-0">
+        <Segmented
+          label={name}
+          value={value}
+          options={CHOICES.map((choice) => ({ value: choice, label: t(`recipes.cook.${choice}`) }))}
+          onChange={onChange}
+        />
+      </div>
     </div>
   );
 }

@@ -34,7 +34,7 @@ type Toast = {
 };
 
 const TOAST_CARD =
-  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-ink py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-canvas shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]";
+  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-ink py-2.5 pr-1.5 pl-4 text-control font-bold leading-snug text-canvas shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]";
 const TOAST_ICON = "shrink-0 text-chart-eaten dark:text-brand";
 const TOAST_ACTION =
   "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-chart-eaten dark:text-forest-card";
@@ -169,7 +169,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         success
           ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-2 text-xs font-bold leading-snug text-white shadow-lg animate-[toast-in_160ms_var(--ease-out)]"
           : error
-            ? "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-danger py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]"
+            ? "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-danger py-2.5 pr-1.5 pl-4 text-control font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]"
             : toast.stop
               ? `${TOAST_CARD} flex-wrap`
               : TOAST_CARD

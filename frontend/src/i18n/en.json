@@ -28,6 +28,7 @@
     "undo": "Undo",
     "back": "Back",
     "clear": "Clear",
+    "close": "Close",
     "cancel": "Cancel",
     "done": "Done",
     "save": "Save"
@@ -55,7 +56,8 @@
     "openedWhenCap": "Opened {{when}}",
     "sealed": "Sealed",
     "pieceCount_one": "{{count}} piece",
-    "pieceCount_other": "{{count}} pieces"
+    "pieceCount_other": "{{count}} pieces",
+    "frozenWhen": "Frozen {{when}}"
   },
   "actions": {
     "eat": "Eat",
@@ -132,7 +134,13 @@
     "restCanWait": "The rest can wait.",
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",
+    "streak_one": "Streak: {{count}} week",
+    "streak_other": "Streak: {{count}} weeks",
+    "streakKept": "This week already counts.",
+    "streakOpen": "This week counts as soon as something is unpacked, used up or checked.",
     "more": "+ {{count}} more",
+    "basket_one": "{{count}} item is waiting in your basket",
+    "basket_other": "{{count}} items are waiting in your basket",
     "groups": {
       "today": "Today & overdue",
       "next3": "Next 3 days",
@@ -239,7 +247,10 @@
       "more": "More remaining",
       "confirm": "Confirm",
       "noneLeft": "None left (Gone)"
-    }
+    },
+    "placeTitle": "Check {{place}}",
+    "placeNothing": "{{place}}: everything here was checked today.",
+    "placeDone": "{{place}} is up to date"
   },
   "detail": {
     "manage": "Manage {{name}}",
@@ -410,10 +421,10 @@
     "liveAdded": "{{name}} added",
     "changes_one": "{{count}} change",
     "changes_other": "{{count}} changes",
-    "basket": "In basket · {{count}}",
-    "toBuy": "To buy · {{count}}",
+    "basket": "In basket",
+    "toBuy": "To buy",
     "basketProgress": "{{count}} of {{total}} in basket",
-    "unpackHint": "Goes into stock when you unpack",
+    "unpackHint": "Goes into stock when you unpack.",
     "unpackNow": "Unpack now",
     "added": "“{{name}}” is on the list",
     "quantity": "How many {{name}}",
@@ -483,6 +494,7 @@
     "stats": "{{eaten}} eaten, {{frozen}} frozen, {{discarded}} thrown away",
     "fewerThrown_one": "{{count}} fewer thrown away than last month.",
     "fewerThrown_other": "{{count}} fewer thrown away than last month.",
+    "streakNote": "One quiet week does not break it.",
     "members": "Members",
     "you": "you",
     "role": {
@@ -973,7 +985,15 @@
     },
     "scanBarcode": "Barcode",
     "showCamera": "Show the camera",
-    "hideCamera": "Hide the camera"
+    "hideCamera": "Hide the camera",
+    "replaced": {
+      "ask": "Still have the {{name}} from {{date}}?",
+      "askOpen": "Still have the open {{name}} from {{date}}?",
+      "still": "Still here",
+      "usedUp": "Used up",
+      "thrown": "Threw it out",
+      "kept": "{{name}} is still here"
+    }
   },
   "login": {
     "tagline": "Speis reads even blurry receipts and learns from your corrections.",
@@ -1215,11 +1235,9 @@
       "useByEstimatedExplain": "If the package shows a “use by” date that has passed, throw it out — harmful bacteria cannot be seen or smelled.",
       "stillFine": "Still fine",
       "stillFineHint": "check again in 2 days",
-      "stillFineShortHint": "check in 2 days",
       "setBestBefore": "Set best-before",
-      "realDateHint": "from the package",
-      "realDateLongHint": "use the date on the package",
       "changeDate": "Change date",
+      "fix": "Does the package say something else?",
       "position": "{{position}} of {{count}} to sort out",
       "later": "Ask me later",
       "checkAgain": "{{name}}: we ask again in 2 days"
@@ -1283,7 +1301,9 @@
       "times_other": "{{count}} times",
       "thisMonth": "This month",
       "nothing": "Nothing thrown away.",
-      "thrownAway": "thrown away"
+      "thrownAway": "thrown away",
+      "shorten_one": "Expect {{count}} day from now on",
+      "shorten_other": "Expect {{count}} days from now on"
     },
     "impact": {
       "title": "Food value and waste",
@@ -1321,7 +1341,15 @@
       "duplicateBody": "Skip buying something you already have at home and its price counts as savings. Speis counts each variety once a day.",
       "rule2Title": "Where do prices come from?",
       "rule2Body": "Speis uses the receipt price when available. Otherwise it estimates the value from past purchases or reference prices.",
-      "sheetClose": "Got it"
+      "sheetClose": "Got it",
+      "spendingTitle": "Spending by category",
+      "spendingEmpty": "Add a receipt, and you will see here where your money goes.",
+      "spendingEmptyMonth": "No receipt this month.",
+      "spendingMonth": "{{month}}: {{amount}}",
+      "spendingOther": "Other",
+      "spendingMore_one": "{{count}} more category",
+      "spendingMore_other": "{{count}} more categories",
+      "spendingNote": "From the prices on your receipts. Food added without a receipt is not counted."
     },
     "welcome": {
       "progress": "Step {{step}} of {{of}}",
@@ -1584,8 +1612,7 @@
       "more": "One portion more",
       "done": "Done cooking",
       "cooked": "{{name}} cooked",
-      "cookedShort": "Recipe cooked",
-      "close": "Close"
+      "cookedShort": "Recipe cooked"
     },
     "edit": {
       "titleNew": "New recipe",
@@ -1613,7 +1640,11 @@
       "addFood": "Add {{name}}",
       "stepsPlaceholder": "How do you make it?",
       "optional": "Optional",
-      "saveNew": "Save recipe"
+      "saveNew": "Save recipe",
+      "leave": "Leave without saving?",
+      "leaveBody": "What you entered will be lost.",
+      "keepEditing": "Keep editing",
+      "discard": "Discard"
     },
     "have": {
       "label": "Do I have",
@@ -1728,8 +1759,8 @@
     "toFood": "Go to the food"
   },
   "landing": {
-    "metaTitle": "Speis — A pantry app that learns from you",
-    "metaDescription": "Scan a receipt to stock your shared pantry. Speis Intelligence learns where you keep groceries and how long they last, then fills in those details on future scans.",
+    "metaTitle": "Speis — The pantry app that fills itself from your receipt",
+    "metaDescription": "Photograph a receipt and the whole shop lands in your shared pantry. Speis reads receipts from Aldi, Lidl, REWE and EDEKA and remembers your corrections.",
     "nav": {
       "skip": "Skip to content",
       "features": "Features",
@@ -1742,14 +1773,68 @@
       "darkMode": "Switch to dark mode"
     },
     "hero": {
-      "title": "A pantry app that",
-      "accent": "learns from you.",
-      "subtitle": "Speis Intelligence learns the shorthand on your receipts and how long groceries keep in your kitchen.",
+      "title": "Receipt in.",
+      "accent": "Pantry done.",
+      "subtitle": "One photo of your receipt puts the whole shop in your pantry. No typing, no scanning barcode after barcode.",
       "ctaPrimary": "Get started free",
       "ctaSecondary": "How it works",
       "stores": "Reads receipts from",
       "useMilk": "Mark as empty",
-      "autoAdded": "Added automatically"
+      "autoAdded": "Added automatically",
+      "kicker": "The pantry app without the typing",
+      "stamp": "ONE PHOTO • WHOLE SHOP • ONE PHOTO • WHOLE SHOP • ",
+      "price": "1×"
+    },
+    "tape": {
+      "typing": "No typing",
+      "barcodes": "No barcode marathon",
+      "dates": "No guessing dates",
+      "twice": "No buying twice",
+      "photo": "One photo",
+      "pdf": "One PDF",
+      "mail": "One email",
+      "done": "Done"
+    },
+    "effort": {
+      "kicker": "The maths on a weekly shop",
+      "title": "{{count}} items.",
+      "accent": "One photo.",
+      "slowTitle": "Barcode by barcode",
+      "slowBody": "In a barcode app, every pack goes past the camera on its own.",
+      "scan": "Barcode {{number}} of {{count}}",
+      "slowTotal": "scans",
+      "fastTitle": "With Speis",
+      "fastBody": "Photograph the receipt. Speis suggests the food, the storage place and a date for every line. You check and confirm.",
+      "fastTotal": "photo",
+      "fastMore": "Or none at all: let e-receipts arrive by email"
+    },
+    "swap": {
+      "title": "What you can",
+      "accent": "stop doing.",
+      "elsewhere": "Elsewhere",
+      "learnOld": "Fix the same receipt shorthand again next week",
+      "learnNew": "Correct it once, for everyone",
+      "learnBody": "Speis remembers which food a receipt line means and uses it on the next receipt, whoever in your household scans it.",
+      "mailOld": "Share every e-receipt from your phone by hand",
+      "mailNew": "Set up forwarding once",
+      "mailBody": "E-receipts from REWE, Nahkauf, EDEKA, Wolt Market and Flink reach your household’s Speis address by email.",
+      "storesOld": "One generic scanner for receipts from anywhere",
+      "storesNew": "Specialised in Germany and Austria",
+      "storesBody": "Aldi, Lidl, REWE, EDEKA, Kaufland, dm, BILLA, SPAR, HOFER and more each get a reader of their own that knows the chain’s layout and shorthand.",
+      "datesOld": "Type a best-before date for every pack",
+      "datesNew": "Dates from your own kitchen",
+      "datesBody": "Speis estimates how long a food keeps where you store it, from dates you entered before. A tilde marks an estimate.",
+      "restockOld": "Remember what ran out and write it down",
+      "restockNew": "The last one lists itself",
+      "restockBody": "Use up the last carton and it is on the shared shopping list. A spare at home keeps it off.",
+      "botsNew": "Ask the AI you already use",
+      "botsBody": "Gemini, ChatGPT and Claude can check your stock, match your recipes and add to the list.",
+      "botsMore": "See an example chat",
+      "note": "Compared with the public product pages of 16 pantry and shopping apps on 24 December 2026. Not every point applies to every app.",
+      "notTitle": "When Speis isn’t the right pick",
+      "notNutrition": "You want calories, macros or a weekly meal plan. Speis tracks what’s at home.",
+      "notStores": "You shop outside Germany and Austria. Other receipts only work when Speis can read every price.",
+      "notReceipt": "You never keep a receipt. Barcode and search work, one item at a time."
     },
     "demo": {
       "market": "Fresh Market",
@@ -1838,9 +1923,10 @@
       "listLabel": "Parmesan"
     },
     "cta": {
-      "title": "What’s on your receipt?",
+      "title": "Let your receipt",
       "body": "Scan your next shop and invite the people you cook with.",
-      "button": "Start your household"
+      "button": "Start your household",
+      "accent": "do the typing."
     },
     "footer": {
       "tagline": "Speis — Household pantry, fridge & freezer tracker.",
@@ -2091,6 +2177,7 @@
       "cta": "Set up iPhone shortcut"
     },
     "memories": {
+      "known": "remembered",
       "barcodes": {
         "title": "Barcodes",
         "body": "A familiar product, recognised on the next scan."
@@ -2131,5 +2218,13 @@
     "gone": "{{name}} is gone.",
     "missing": "{{name}} is no longer at home.",
     "expired": "This check is no longer here."
+  },
+  "firstReceipt": {
+    "title": "Your first receipt is in",
+    "count_one": "1 item is now in your stock.",
+    "count_other": "{{count}} items are now in your stock.",
+    "first": "First up: {{name}}, {{when}}",
+    "body": "Eat soon always shows on top what has to go first.",
+    "dismiss": "Close this note"
   }
 }

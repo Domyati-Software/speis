@@ -9,8 +9,36 @@
     @apply max-lg:-translate-y-full;
   }
 
+  .frame-wide {
+    @apply mx-auto w-full max-w-(--frame-wide);
+  }
+
+  /* `TabPage` writes these. */
   .tab-page {
     @apply flex flex-col gap-4 px-4 pt-5 sm:gap-5 sm:pt-8;
+  }
+  .tab-page[data-width="narrow"] {
+    @apply mx-auto w-full max-w-(--frame-narrow);
+  }
+
+  /* `DetailPage` writes these. On a phone the page stands alone, at the width of a sheet. */
+  .detail-page {
+    --frame: var(--frame-narrow);
+    @apply mx-auto flex min-h-dvh max-w-xl flex-col gap-4 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(32px+env(safe-area-inset-bottom))];
+    @apply lg:min-h-0 lg:max-w-(--frame) lg:px-8 lg:pt-8 lg:pb-12;
+  }
+  .detail-page[data-width="wide"] {
+    --frame: var(--frame-wide);
+  }
+  .detail-blocks {
+    @apply flex flex-col gap-4;
+  }
+  .detail-page[data-width="wide"] > .detail-blocks {
+    @apply lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8;
+  }
+  /* A bar fixed to the bottom of a detail page is as wide as the page. */
+  .detail-bar {
+    @apply fixed inset-x-0 bottom-0 z-30 mx-auto max-w-xl lg:max-w-(--frame);
   }
 
   .unpack-page {
@@ -40,7 +68,7 @@
 
   .storage-filter {
     @apply relative flex min-w-0 max-w-full grow shrink-0 snap-start flex-col items-center gap-1.5 px-0.5 pt-1.5 pb-3.5 text-[13px] font-bold text-ink-2 focus-visible:-outline-offset-4 max-[360px]:text-xs sm:text-base;
-    @apply lg:flex-row lg:justify-center lg:gap-1.5 lg:rounded-(--radius-action) lg:bg-chip lg:px-2 lg:py-4 lg:text-[15px] lg:font-extrabold lg:text-ink xl:gap-2 xl:text-base;
+    @apply lg:flex-row lg:justify-center lg:gap-1.5 lg:rounded-(--radius-action) lg:bg-chip lg:px-2 lg:py-4 lg:text-control lg:font-extrabold lg:text-ink xl:gap-2 xl:text-base;
   }
 
   .storage-filter > svg {
@@ -52,7 +80,7 @@
   }
 
   .storage-count {
-    @apply inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-chip px-1 text-[11px] font-extrabold text-ink-3 tabular-nums;
+    @apply inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-chip px-1 text-micro font-extrabold text-ink-3 tabular-nums;
     @apply max-lg:absolute max-lg:top-0 max-lg:right-[max(0px,50%-40px)] max-lg:ring-2 max-lg:ring-canvas lg:h-6 lg:min-w-6 lg:bg-card lg:text-sm;
   }
 
@@ -98,8 +126,18 @@
     @apply grid min-w-0 grid-cols-1 gap-x-4 px-1;
   }
 
+  /* A row off screen is not laid out or painted until it comes near, so a long inventory opens
+     and filters as fast as a short one. The size is the height of a one-line row; the browser
+     remembers the real one once it has drawn a row. */
   .inventory-list > * {
     @apply relative min-w-0;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 77px;
+  }
+
+  /* Such a row paints nothing outside its box, so the focus ring is drawn inside it. */
+  .inventory-list > * :focus-visible {
+    outline-offset: -3px;
   }
 
   .inventory-list > :not(:first-child)::before {
@@ -119,10 +157,6 @@
 
   .inventory-link {
     @apply flex min-h-[76px] min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
-  }
-
-  .inventory-action {
-    @apply flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip;
   }
 
   .intelligence-notebook {

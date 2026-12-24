@@ -1,10 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useDeleteAccount, useMe } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { Spinner } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { planAccountDeletion } from "./deleteAccount";
 import { useServerChange } from "./parts";
 
@@ -32,7 +32,7 @@ export function DeleteAccount() {
     <>
       <section className="flex flex-col gap-3">
         <div className="overflow-hidden rounded-3xl border border-line bg-card px-4 py-3.5">
-          <p className="m-0 text-[13px] font-semibold text-ink-2">
+          <p className="m-0 text-note font-semibold text-ink-2">
             {t("household.deleteAccount.signedInAs")}
           </p>
           <p className="m-0 mt-0.5 break-all text-base font-extrabold">{me.email}</p>
@@ -117,16 +117,14 @@ export function DeleteAccount() {
 
       {confirming && (
         <Sheet
-          label={t("household.deleteAccount.confirmTitle")}
+          title={t("household.deleteAccount.confirmTitle")}
+          tone="danger"
           surface="card"
           onClose={() => {
             if (pending) return false;
             setConfirming(false);
           }}
         >
-          <h2 className="m-0 font-display text-xl font-bold">
-            {t("household.deleteAccount.confirmTitle")}
-          </h2>
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t("household.deleteAccount.confirmBody", { email: me.email })}
           </p>
@@ -144,7 +142,7 @@ export function DeleteAccount() {
               type="button"
               disabled={pending}
               onClick={() => setConfirming(false)}
-              className="pressable flex min-h-12 w-full items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink disabled:opacity-50"
+              className="pressable action-outline action-compact w-full text-ink disabled:opacity-50"
             >
               {t("household.deleteAccount.cancel")}
             </button>

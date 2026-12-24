@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import type { RemovalOutcome } from "../data/commands";
 import { useFoodMap, useStock } from "../data/queries";
 import { assessLot, buildDriftIndex } from "./drift";
@@ -11,12 +10,14 @@ import {
   LevelBars,
   Pill,
   PrimaryButton,
+  Segmented,
   Tile,
   useBadge,
   useLanguage,
   useLotName,
   useToday,
 } from "./parts";
+import { Sheet } from "./Sheet";
 import { SplitQuantities } from "./SplitQuantities";
 import { Stepper } from "./Stepper";
 import { countLabel } from "./StockCard";
@@ -95,44 +96,37 @@ export function ShoppingStockSheet({
   }
 
   return (
-    <Sheet surface="card" label={title} onClose={onClose}>
-      <div className="-mt-1 flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pt-1 tabular-nums [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex shrink-0 items-center gap-3 px-0.5">
-          <div className="relative shrink-0 uppercase">
-            <Tile
-              size="category"
-              short={food.short}
-              icon={single ? food.icon : null}
-              variant={lots[0]?.variant}
-              tile={food.tile}
-              homemade={food.homemade}
-            />
-            <output
-              aria-label={t("shopping.stock.remaining")}
-              className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-fill px-1 text-xs font-extrabold text-amber-fill-ink tabular-nums"
-            >
-              {left}
-            </output>
-          </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="m-0 pr-7 text-balance text-[18px] font-extrabold leading-tight [overflow-wrap:anywhere]">
-              {title}
-            </h2>
-            {single && lots[0] ? (
-              <LastUnit lot={lots[0]} showVariant={!variant} lastSeenDays={lastSeenDays(lots[0])} />
-            ) : (
-              <p className="mt-0.5 mb-0 text-xs font-semibold text-ink-2">{subtitle}</p>
-            )}
-          </div>
-          <button
-            type="button"
-            aria-label={t("common.cancel")}
-            onClick={onClose}
-            className="pressable absolute top-0 right-0 flex size-11 items-center justify-center rounded-full text-ink-2"
+    <Sheet
+      surface="card"
+      title={title}
+      lead={
+        <div className="relative shrink-0 uppercase">
+          <Tile
+            size="category"
+            short={food.short}
+            icon={single ? food.icon : null}
+            variant={lots[0]?.variant}
+            tile={food.tile}
+            homemade={food.homemade}
+          />
+          <output
+            aria-label={t("shopping.stock.remaining")}
+            className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-fill px-1 text-xs font-extrabold text-amber-fill-ink tabular-nums"
           >
-            <Icon name="close" size={18} />
-          </button>
+            {left}
+          </output>
         </div>
+      }
+      subtitle={
+        single && lots[0] ? (
+          <LastUnit lot={lots[0]} showVariant={!variant} lastSeenDays={lastSeenDays(lots[0])} />
+        ) : (
+          subtitle
+        )
+      }
+      onClose={onClose}
+    >
+      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto overscroll-contain pt-1.5 tabular-nums [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {!single && (
           <>
             <div className="-mb-1.5 flex shrink-0 items-center justify-between px-1 text-xs font-extrabold">
@@ -224,7 +218,7 @@ export function ShoppingStockSheet({
             className="pressable flex min-h-11 items-center justify-center rounded-2xl border-[1.5px] border-danger-ink/50 bg-danger-ink/10 px-2 text-center text-danger-ink"
             onClick={() => submit("spoiled")}
           >
-            <span className="text-[15px] font-extrabold leading-tight">
+            <span className="text-control font-extrabold leading-tight">
               {t("shopping.stock.spoiled")}
               <span className="block text-xs font-bold">{t("shopping.stock.replace")}</span>
             </span>
@@ -232,7 +226,7 @@ export function ShoppingStockSheet({
         )}
         <button
           type="button"
-          className="pressable min-h-11 rounded-2xl border-[1.5px] border-line bg-card px-2 text-sm font-extrabold text-brand-ink"
+          className="pressable action-outline action-inline"
           onClick={() => submit(single ? "buy" : "skip")}
         >
           {t(single ? "shopping.stock.buyMore" : "shopping.stock.skip")}
@@ -261,30 +255,26 @@ function RemovalPicker({
   onChange: (value: RemovalOutcome) => void;
 }) {
   const { t } = useTranslation();
+  const chosen = typeof outcome === "object" ? "split" : outcome;
   return (
     <fieldset className="m-0 min-w-0 border-0 px-3 pb-2.5 pt-0">
-      <legend className="mb-1 text-[11px] font-bold text-ink-2">
+      <legend className="mb-1 text-micro font-bold text-ink-2">
         {t("detail.fewer", { count: removed })} · {t("detail.whatHappened")}
       </legend>
-      <div className="flex items-stretch gap-0.5 rounded-xl bg-track p-0.5">
-        {(["eaten", "discarded", "split", "gone"] as const).map((reason) => {
-          if (reason === "split" && removed < 2) return null;
-          const selected = reason === "split" ? typeof outcome === "object" : outcome === reason;
-          return (
-            <button
-              type="button"
-              key={reason}
-              aria-pressed={selected}
-              onClick={() => {
-                if (!selected) onChange(reason === "split" ? { eaten: removed - 1 } : reason);
-              }}
-              className={`pressable min-h-11 flex-1 rounded-[10px] px-1 text-xs font-bold leading-tight ${selected ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
-            >
-              {reason === "split" ? t("detail.split") : t(`actions.${reason}`)}
-            </button>
-          );
-        })}
-      </div>
+      <Segmented
+        label={t("detail.whatHappened")}
+        wrap
+        value={chosen}
+        options={(["eaten", "discarded", "split", "gone"] as const)
+          .filter((reason) => reason !== "split" || removed >= 2)
+          .map((reason) => ({
+            value: reason,
+            label: reason === "split" ? t("detail.split") : t(`actions.${reason}`),
+          }))}
+        onChange={(reason) => {
+          if (reason !== chosen) onChange(reason === "split" ? { eaten: removed - 1 } : reason);
+        }}
+      />
       {typeof outcome === "object" && (
         <SplitQuantities
           compact
@@ -385,12 +375,12 @@ function LotRow({
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-extrabold">
               <span className="min-w-0 hyphens-auto">{lot.variant}</span>
               {lot.openedOn && (
-                <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-[11px] font-bold text-chip-ink">
+                <span className="shrink-0 rounded-full bg-chip px-1.5 py-0.5 text-micro font-bold text-chip-ink">
                   {t("shopping.stock.open")}
                 </span>
               )}
             </div>
-            <div className="text-[11px] font-semibold text-ink-2">
+            <div className="text-micro font-semibold text-ink-2">
               {lot.location.name}
               {" · "}
               {date}
@@ -418,22 +408,17 @@ function LotRow({
         {lastSeenDays !== null && <LastSeen days={lastSeenDays} />}
       </div>
       {lot.units === 1 ? (
-        <fieldset
-          aria-label={[lot.variant, lot.location.name, expiry].filter(Boolean).join(" · ")}
-          className="m-0 flex shrink-0 rounded-xl border-0 bg-track p-0.5"
-        >
-          {[1, 0].map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={remaining === value}
-              onClick={() => onChange(value)}
-              className={`pressable min-h-11 min-w-11 rounded-[10px] px-2.5 py-1 text-xs font-extrabold ${remaining === value ? "bg-card text-brand-ink shadow-xs" : "text-ink-3"}`}
-            >
-              {t(value ? "shopping.stock.still" : "shopping.stock.gone")}
-            </button>
-          ))}
-        </fieldset>
+        <div className="shrink-0">
+          <Segmented
+            label={[lot.variant, lot.location.name, expiry].filter(Boolean).join(" · ")}
+            value={remaining === 1 ? "still" : "gone"}
+            options={[
+              { value: "still", label: t("shopping.stock.still") },
+              { value: "gone", label: t("shopping.stock.gone") },
+            ]}
+            onChange={(value) => onChange(value === "still" ? 1 : 0)}
+          />
+        </div>
       ) : (
         <Stepper
           size="pill"

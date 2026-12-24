@@ -29,7 +29,9 @@ import {
   InlineFoodSearch,
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
+import { recordFirstReceipt } from "../../../add/firstReceipt";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
+import { boughtRows, replacedLots } from "../../../add/overlap";
 import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
 import { ReceiptReviewScreen } from "../../../add/ReceiptReviewScreen";
@@ -57,11 +59,13 @@ import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
 import {
   useCommands,
+  useFoodMap,
   useFoods,
   useHousehold,
   useMailFailures,
   useResolveBarcode,
   useShopping,
+  useStock,
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
@@ -76,6 +80,7 @@ import {
   predictionAt,
   type Receipt,
   type ShoppingItem,
+  type StockItem,
   UNEXPLAINED,
 } from "../../../ui/model";
 import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts";
@@ -95,6 +100,7 @@ declare module "@tanstack/react-router" {
 type AddSearch = ShareSearch & { receipt?: string; basket?: boolean };
 
 const isFlag = (value: unknown) => value === true || value === "true" || value === "1";
+const EMPTY_REPLACED: ReadonlyMap<string, StockItem> = new Map();
 
 export const Route = createFileRoute("/h/$householdId/add")({
   component: AddRoute,
@@ -178,6 +184,8 @@ function Unpack({
   const today = useToday();
   const household = useHousehold(householdId).data;
   const foods = useFoods(householdId).data;
+  const foodMap = useFoodMap(householdId);
+  const stock = useStock(householdId).data;
   const shopping = useShopping(householdId).data;
   const trip = useTrips(householdId);
   const { send, undo: undoCommand } = useCommands(householdId);
@@ -241,6 +249,15 @@ function Unpack({
         : null;
   const modalRef = useRef(modalOpen);
   modalRef.current = modalOpen;
+
+  // Buying a food again asks about the older one of it, once the purchase is in the stock.
+  const replaced = useMemo<ReadonlyMap<string, StockItem>>(
+    () =>
+      stock && foodMap
+        ? replacedLots(stock, boughtRows(state.session), foodMap, today)
+        : EMPTY_REPLACED,
+    [stock, foodMap, state.session, today],
+  );
 
   const context = useMemo<UnpackContext | null>(
     () =>
@@ -337,12 +354,19 @@ function Unpack({
     if (message) toast({ message });
   };
 
-  const navigateAway = (options?: { ignoreBlocker: boolean }) => {
-    if (canGoBack) router.history.back(options);
-    else void router.navigate({ to: "/h/$householdId", params: { householdId }, ...options });
+  const navigateAway = (options?: { ignoreBlocker?: boolean; toEatSoon?: boolean }) => {
+    if (!options?.toEatSoon && canGoBack) router.history.back(options);
+    else
+      void router.navigate({
+        to: "/h/$householdId",
+        params: { householdId },
+        ...(options?.toEatSoon ? { replace: true } : {}),
+        ignoreBlocker: options?.ignoreBlocker,
+      });
   };
 
-  const saveAndLeave = () => {
+  /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. */
+  const saveAndLeave = (toEatSoon = false) => {
     document.documentElement.style.removeProperty("--toast-offset");
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
@@ -369,7 +393,7 @@ function Unpack({
     if (trip.mine && stateRef.current.session.some((e) => !e.undone && !e.staged)) {
       void trip.end().catch(() => undefined);
     }
-    navigateAway({ ignoreBlocker: true });
+    navigateAway({ ignoreBlocker: true, toEatSoon });
   };
 
   const { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList } =
@@ -469,11 +493,18 @@ function Unpack({
     moves.clearUndo();
     step({ type: "added", entries });
     setOverlay(null);
-    if (!hasStaged()) saveAndLeave();
+    // A household's first receipt gets a recap of what it did, on Eat soon. Every later one
+    // stays as it was.
+    const leaving = !hasStaged();
+    const undoRecap = leaving
+      ? recordFirstReceipt(householdId, entries, household?.totalAdded)
+      : null;
+    if (leaving) saveAndLeave(undoRecap !== null);
     if (entries.length === 0) return;
     toast({
       message: t("add.receipt.added", { count: addedCount(entries) }),
       undo: () => {
+        undoRecap?.();
         for (const entry of [...entries].reverse()) undoEntry(entry);
         // The take goes last: undoing it puts a waiting receipt back.
         for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);
@@ -672,9 +703,10 @@ function Unpack({
         {search ? (
           <section
             aria-label={t(`add.searchTitle.${search.title}`)}
-            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-xl lg:py-6"
+            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-(--frame-task) lg:py-6"
           >
             <FoodSearchPanel
+              standalone
               householdId={householdId}
               initialQuery={search.query}
               title={t(`add.searchTitle.${search.title}`)}
@@ -693,7 +725,7 @@ function Unpack({
             />
           </section>
         ) : draft || state.sheet.kind === "resolving" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-3 lg:mx-auto lg:w-full lg:max-w-xl lg:pt-6">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-3 lg:mx-auto lg:w-full lg:max-w-(--frame-task) lg:pt-6">
             {draft ? (
               <DraftForm
                 householdId={householdId}
@@ -772,7 +804,9 @@ function Unpack({
                 >
                   {live.length > 0 && (
                     <UnpackList
+                      householdId={householdId}
                       entries={state.session}
+                      replaced={replaced}
                       onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
                       onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
                       onRemove={removeEntry}

@@ -1,0 +1,562 @@
+/* Everything on the homepage that moves. People who ask their device for less motion get none of it,
+   and neither does a printout. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* The hero arrives in order: label, headline, marker, text, buttons, stage, stamp. */
+  .pantry-hero .site-kicker {
+    animation: drop 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+  }
+  .pantry-hero h1 > span {
+    animation: line 0.8s 0.1s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+  }
+  .site-landing .pantry-hero em {
+    animation:
+      line 0.8s 0.22s cubic-bezier(0.2, 0.9, 0.2, 1) backwards,
+      mark 0.7s 0.8s cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
+  }
+  .pantry-hero :is(.hero-sub, .hero-actions) {
+    animation: lift 0.6s 0.55s ease-out backwards;
+  }
+  .pantry-hero .hero-actions {
+    animation-delay: 0.68s;
+  }
+  .hero-stage {
+    animation: lift 0.8s 0.4s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+  }
+  .hero-stamp {
+    animation:
+      stamp 0.5s 1.2s cubic-bezier(0.2, 1.6, 0.4, 1) backwards,
+      turn 26s linear infinite;
+  }
+  .site-landing .pantry-art .pantry-slip {
+    animation: sway 4.6s ease-in-out infinite alternate;
+  }
+
+  /* Stickers land one by one, then bob for good. */
+  .sticker-art {
+    animation: bob var(--pace, 5.2s) ease-in-out infinite var(--way, alternate);
+  }
+  .sticker:nth-child(even) {
+    --pace: 6.4s;
+    --way: alternate-reverse;
+  }
+  .hero-stickers .sticker {
+    animation: land 0.7s var(--land-delay, 0s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+  .hero-stickers .sticker:nth-child(2) {
+    --land-delay: 0.08s;
+  }
+  .hero-stickers .sticker:nth-child(3) {
+    --land-delay: 0.16s;
+  }
+  .hero-stickers .sticker:nth-child(4) {
+    --land-delay: 0.24s;
+  }
+  .hero-stickers .sticker:nth-child(n + 5) {
+    --land-delay: 0.32s;
+  }
+
+  /* Store logos pop in as a wave when the row scrolls into view. */
+  .store-line li:nth-child(7n + 1) {
+    --wave: 0;
+  }
+  .store-line li:nth-child(7n + 2) {
+    --wave: 1;
+  }
+  .store-line li:nth-child(7n + 3) {
+    --wave: 2;
+  }
+  .store-line li:nth-child(7n + 4) {
+    --wave: 3;
+  }
+  .store-line li:nth-child(7n + 5) {
+    --wave: 4;
+  }
+  .store-line li:nth-child(7n + 6) {
+    --wave: 5;
+  }
+  .store-line li:nth-child(7n) {
+    --wave: 6;
+  }
+  .store-line[data-seen=""] li {
+    animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+    animation-delay: calc(var(--wave) * 60ms);
+  }
+  [data-reveal] .store-line:not([data-seen]) li {
+    opacity: 0;
+  }
+
+  /* Blocks further down come in once, when they scroll into view. Tied to the scrollbar instead,
+     each would stay a layer of its own for the whole visit. On a phone the demos just stand there:
+     lifting one onto its own layer and back costs more than the move is worth. */
+  :is(.effort-card, .site-faq)[data-seen=""],
+  .story-step[data-seen=""] > .story-copy {
+    animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+  }
+  :is(.effort h2, .swap-title, .kitchen-story h2)[data-seen=""] {
+    animation: swell 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+  }
+  :is(.effort h2, .swap-title, .kitchen-story h2, .site-cta)[data-seen=""] em {
+    animation: mark 0.7s 0.35s cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
+  }
+  .effort-fast[data-seen=""] {
+    animation-delay: 0.1s;
+  }
+  [data-reveal] :is(.effort h2, .swap-title, .kitchen-story h2):not([data-seen]),
+  [data-reveal] :is(.effort-card, .site-faq):not([data-seen]),
+  [data-reveal] .story-step:not([data-seen]) > .story-copy {
+    opacity: 0;
+  }
+  [data-reveal] .site-cta:not([data-seen]) h2 em {
+    background-size: 0 100%;
+  }
+  @media (min-width: 768px) {
+    [data-reveal] .swap:not([data-seen]) {
+      opacity: 0;
+    }
+    .swap[data-seen=""] {
+      animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+    }
+    .swap[data-seen=""]:nth-child(3n + 2) {
+      animation-delay: 80ms;
+    }
+    .swap[data-seen=""]:nth-child(3n) {
+      animation-delay: 160ms;
+    }
+    [data-reveal] .story-step:not([data-seen]) > :not(.story-copy) {
+      opacity: 0;
+    }
+    .story-step[data-seen=""]:nth-child(odd) > :first-child,
+    .story-step[data-seen=""]:nth-child(even) > :last-child {
+      animation: from-left 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+    }
+    .story-step[data-seen=""]:nth-child(odd) > :last-child,
+    .story-step[data-seen=""]:nth-child(even) > :first-child {
+      animation: from-right 0.7s cubic-bezier(0.2, 0.9, 0.2, 1) backwards;
+    }
+  }
+
+  /* The comparison: banners run and a scanner line grinds through the list for good. The other
+     card is done after one flash that stocks its shelf. */
+  .tape > div {
+    animation: tape 38s linear infinite;
+  }
+  .tape-forest > div {
+    animation-direction: reverse;
+  }
+  .effort-chores ol {
+    animation: chores 34s linear infinite;
+  }
+  .effort-chores::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    border-radius: 3px;
+    background: var(--tomato);
+    box-shadow: 0 0 14px 2px var(--tomato);
+    animation: laser 1.5s ease-in-out infinite alternate;
+  }
+  .effort-slow .effort-count {
+    animation: tick 0.16s ease-out;
+  }
+  .effort-fast::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .effort-fast[data-seen=""]::after {
+    animation: flash 0.6s 0.5s linear;
+  }
+  .effort-fast[data-seen=""] .effort-shelf > * {
+    animation: stock 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+    animation-delay: calc(0.6s + var(--n) * 55ms);
+  }
+  .effort-fast[data-seen=""] .effort-count {
+    animation: thump 0.6s 0.6s ease-out;
+  }
+  .swap-icon {
+    animation: wiggle 7s ease-in-out infinite;
+    animation-delay: calc(var(--n) * 1.1s);
+  }
+  .swap-bots img {
+    animation: hop 3.6s ease-in-out infinite;
+  }
+  .swap-bots img:nth-child(2) {
+    animation-delay: 0.18s;
+  }
+  .swap-bots img:nth-child(3) {
+    animation-delay: 0.36s;
+  }
+
+  /* The story: each numeral swings in and fills with colour for a moment. */
+  [data-reveal] .story-step:not([data-seen]) .story-copy::before {
+    opacity: 0;
+  }
+  .site-landing .story-step[data-seen=""] .story-copy::before {
+    animation: numeral 1s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+  }
+  .site-landing .story-step[data-seen=""] .feature-label {
+    animation: pop 0.5s 0.3s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+  }
+  .site-landing .site-faq details[open] p {
+    animation: lift 0.3s ease-out;
+  }
+
+  /* The closing slab: groceries drop towards the bag, and the bag floats. */
+  .site-landing .site-cta img {
+    animation: float 5s ease-in-out infinite alternate;
+  }
+  .site-cta[data-seen=""] .sticker {
+    animation: fall 0.9s cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+  }
+  .site-cta[data-seen=""] .sticker:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .site-cta[data-seen=""] .sticker:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+  [data-reveal] .site-cta:not([data-seen]) .sticker {
+    opacity: 0;
+  }
+  .site-landing .start-arrow {
+    animation: nudge 3.4s ease-in-out infinite;
+  }
+
+  /* Under a mouse, cards straighten up and small things jump. */
+  @media (hover: hover) {
+    .effort-card,
+    .swap,
+    .swap-icon,
+    .effort-shelf > *,
+    .site-landing .store-line li,
+    .site-landing .site-how svg {
+      transition:
+        translate 0.25s cubic-bezier(0.2, 1.4, 0.4, 1),
+        rotate 0.25s cubic-bezier(0.2, 1.4, 0.4, 1),
+        scale 0.25s cubic-bezier(0.2, 1.4, 0.4, 1),
+        box-shadow 0.25s;
+    }
+    .effort-card:hover {
+      rotate: 0deg;
+      translate: 0 -6px;
+    }
+    .swap:not(.swap-honest):hover {
+      translate: -3px -4px;
+      box-shadow: 8px 10px 0 var(--edge);
+    }
+    .swap:hover .swap-icon {
+      scale: 1.14;
+      translate: 0 -3px;
+    }
+    .effort-shelf > :hover {
+      rotate: -8deg;
+      translate: 0 -5px;
+    }
+    .site-landing .store-line li:hover {
+      rotate: -4deg;
+      translate: 0 -4px;
+    }
+    .site-landing .site-how:hover svg {
+      translate: 0 4px;
+    }
+  }
+
+  /* Tied to the scrollbar where the browser can do that. Only moves the graphics chip can do alone:
+     anything that needs repainting would keep the page busy on every scrolled frame. */
+  @supports (animation-timeline: view()) {
+    .site-landing .site-bar > div {
+      position: relative;
+    }
+    .site-landing .site-bar > div::after {
+      content: "";
+      position: absolute;
+      inset: auto 30px 0;
+      height: 4px;
+      border-radius: 4px 4px 0 0;
+      background: var(--lime);
+      transform-origin: left;
+      scale: 0 1;
+      pointer-events: none;
+      animation: progress linear both;
+      animation-timeline: scroll(root);
+    }
+    .hero-stickers .sticker {
+      animation:
+        land 0.7s var(--land-delay, 0s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards,
+        drift linear both;
+      animation-timeline: auto, scroll(root);
+      animation-range:
+        normal,
+        0px 900px;
+    }
+    .tape {
+      animation: pull linear both;
+      animation-timeline: view();
+    }
+    .tape-forest {
+      animation-direction: reverse;
+    }
+    .site-landing .site-cta {
+      animation: slab linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+    .foot-word {
+      animation: slide linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 60%;
+    }
+  }
+
+  /* Loops stop while their section is off screen. Named one by one: a variable on the section
+     would restyle everything inside it each time the section comes and goes. The seal still
+     finishes its entrance: paused, it would pop in late for someone who arrives from below. */
+  .site-landing [data-away] .hero-stamp {
+    animation-play-state: running, paused;
+  }
+  .site-landing
+    [data-away]
+    :is(
+      .pantry-art .pantry-slip,
+      .sticker-art,
+      .start-arrow,
+      .tape > div,
+      .effort-chores ol,
+      .swap-icon,
+      .swap-bots img,
+      .site-width > img
+    ),
+  .site-landing [data-away] .effort-chores::after {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    translate: 0 -26px;
+    rotate: 9deg;
+  }
+}
+@keyframes line {
+  from {
+    transform: translateY(125%);
+    clip-path: inset(-20% -10% 100%);
+  }
+  to {
+    transform: none;
+    clip-path: inset(-20% -10% -25%);
+  }
+}
+@keyframes mark {
+  from {
+    background-size: 0 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 2.4;
+  }
+}
+@keyframes sway {
+  from {
+    rotate: -1.4deg;
+  }
+  to {
+    rotate: 1.4deg;
+  }
+}
+@keyframes bob {
+  from {
+    transform: translateY(-5%) rotate(-4deg);
+  }
+  to {
+    transform: translateY(5%) rotate(4deg);
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+@keyframes drift {
+  to {
+    transform: translateY(calc(var(--depth) * -2.4px)) rotate(calc(var(--depth) * 0.4deg));
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.3;
+    rotate: -18deg;
+  }
+}
+@keyframes tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes pull {
+  from {
+    transform: translateX(4vw);
+  }
+  to {
+    transform: translateX(-4vw);
+  }
+}
+@keyframes chores {
+  to {
+    transform: translateY(-50%);
+  }
+}
+@keyframes laser {
+  from {
+    translate: 0 calc(var(--tall) * 0.26);
+  }
+  to {
+    translate: 0 calc(var(--tall) * 0.72);
+  }
+}
+@keyframes tick {
+  from {
+    scale: 1.14;
+  }
+}
+@keyframes stock {
+  from {
+    opacity: 0;
+    scale: 0.2;
+  }
+}
+@keyframes flash {
+  12% {
+    opacity: 0.85;
+  }
+}
+@keyframes thump {
+  30% {
+    scale: 1.22;
+  }
+}
+@keyframes wiggle {
+  0%,
+  86%,
+  100% {
+    rotate: 0deg;
+  }
+  90% {
+    rotate: -16deg;
+  }
+  95% {
+    rotate: 12deg;
+  }
+}
+@keyframes hop {
+  0%,
+  70%,
+  100% {
+    translate: 0;
+  }
+  82% {
+    translate: 0 -9px;
+  }
+}
+@keyframes numeral {
+  from {
+    opacity: 0;
+    translate: -64px 0;
+    rotate: -14deg;
+  }
+  55% {
+    color: var(--accent);
+  }
+}
+@keyframes float {
+  from {
+    translate: 0 -8px;
+    rotate: -1.6deg;
+  }
+  to {
+    translate: 0 6px;
+    rotate: 1.6deg;
+  }
+}
+@keyframes fall {
+  from {
+    opacity: 0;
+    translate: 0 -180px;
+    rotate: 46deg;
+  }
+}
+@keyframes nudge {
+  0%,
+  72%,
+  100% {
+    translate: 0;
+  }
+  82% {
+    translate: 6px 0;
+  }
+  90% {
+    translate: -1px 0;
+  }
+}
+@keyframes progress {
+  to {
+    scale: 1 1;
+  }
+}
+@keyframes swell {
+  from {
+    opacity: 0.15;
+    scale: 0.84;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(56px) scale(0.96);
+  }
+}
+@keyframes from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-90px) rotate(-4deg);
+  }
+}
+@keyframes from-right {
+  from {
+    opacity: 0;
+    transform: translateX(90px) rotate(4deg);
+  }
+}
+@keyframes slab {
+  from {
+    transform: translateY(80px) scale(0.9);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateY(40%);
+  }
+}

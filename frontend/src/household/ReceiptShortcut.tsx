@@ -87,11 +87,11 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
       <section className="surface-group">
         <div className="grid grid-cols-1 items-center gap-4 rounded-t-2xl border-b border-line bg-panel p-4 sm:grid-cols-2 sm:gap-6 sm:p-5">
           <div>
-            <p className="m-0 mb-2 flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-brand-ink">
+            <p className="m-0 mb-2 flex items-center gap-1.5 text-micro font-extrabold uppercase tracking-[0.1em] text-brand-ink">
               <Icon name="sparkle" size={17} className="shrink-0" />
               {t("intelligence.appleShortcut.label")}
             </p>
-            <h2 className="app-display m-0 mb-2 text-[26px] text-brand-ink">
+            <h2 className="app-display m-0 mb-2 text-display text-brand-ink">
               {t("household.receiptShortcut.name")}
             </h2>
             <p className="m-0 text-sm leading-relaxed text-ink-2">
@@ -227,7 +227,7 @@ function CopyButton({
 function Tip({ icon, title, body }: { icon: "share" | "bell"; title: string; body: string }) {
   return (
     <details className="group">
-      <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl bg-canvas px-3 py-2 text-[13px] font-extrabold text-brand-ink pointer-hover:bg-chip [&::-webkit-details-marker]:hidden">
+      <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl bg-canvas px-3 py-2 text-note font-extrabold text-brand-ink pointer-hover:bg-chip [&::-webkit-details-marker]:hidden">
         <Icon name={icon} size={17} className="shrink-0" />
         {title}
         <Icon

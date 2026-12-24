@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Icon } from "./Icon";
+import { Replay } from "./Replay";
 
 const styles = {
   default: {
@@ -48,6 +49,7 @@ export function Stepper({
   const { container, button, count, icon } = styles[size];
   const step = `pressable flex items-center justify-center disabled:opacity-40 ${button}`;
   const [draft, setDraft] = useState<string | null>(null);
+  const tick = <Tick value={value} />;
 
   const commit = () => {
     if (draft === null) return;
@@ -97,11 +99,11 @@ export function Stepper({
             aria-live="polite"
             className={`pressable min-h-9 rounded-lg bg-track/70 px-2 text-center font-extrabold tabular-nums pointer-hover:bg-track ${count}`}
           >
-            {value}
+            {tick}
           </button>
         ) : (
           <span aria-live="polite" className={`text-center font-extrabold tabular-nums ${count}`}>
-            {value}
+            {tick}
           </span>
         ))}
       <button
@@ -114,5 +116,15 @@ export function Stepper({
         <Icon name="plus" size={icon} />
       </button>
     </fieldset>
+  );
+}
+
+/** A count that ticks over when it changes. It goes inside the element that reads the count out,
+ * because that element has to stay the same one to be heard. */
+export function Tick({ value }: { value: number }) {
+  return (
+    <Replay on={value} play="tick-in" className="inline-block">
+      {value}
+    </Replay>
   );
 }

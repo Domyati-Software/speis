@@ -1101,6 +1101,7 @@ export interface components {
             tile: "cream" | "green" | "peach" | "lilac" | "blue" | "red" | "butter" | "amber" | "grey" | "tin";
             icon: string | null;
             shelf_life_days: components["schemas"]["ShelfLife"];
+            opened_days: number | null;
             /** @enum {string} */
             date_kind: "use_by" | "best_before";
             /** @enum {string} */
@@ -1419,6 +1420,7 @@ export interface components {
             biggest_saves: components["schemas"]["ImpactSave"][];
             top_wasted: components["schemas"]["ImpactWastedFood"][];
             entries: components["schemas"]["ImpactWasteEntry"][];
+            spending: components["schemas"]["SpendingMonth"][];
         };
         /** ImpactSave */
         ImpactSave: {
@@ -1459,6 +1461,7 @@ export interface components {
             wasted_cents: number;
             /** @default false */
             exact?: boolean;
+            early_location_id?: string | null;
         };
         /** ImportedEbon */
         ImportedEbon: {
@@ -1628,6 +1631,7 @@ export interface components {
             missing_bottles?: number;
             /** @default 1 */
             bottle_pack_size?: number;
+            frozen_on?: string | null;
         };
         /** LotEdit */
         LotEdit: {
@@ -2253,6 +2257,18 @@ export interface components {
             /** @constant */
             type: "shopping_set_variant";
         };
+        /** SpendingCategory */
+        SpendingCategory: {
+            category: string | null;
+            cents: number;
+        };
+        /** SpendingMonth */
+        SpendingMonth: {
+            /** Format: date */
+            month: string;
+            cents: number;
+            categories: components["schemas"]["SpendingCategory"][];
+        };
         /** Stats */
         Stats: {
             rescued_this_week: number;
@@ -2265,6 +2281,10 @@ export interface components {
             rescued_cents_this_month?: number;
             /** @default 0 */
             rescued_cents_last_month?: number;
+            /** @default 0 */
+            week_streak?: number;
+            /** @default false */
+            week_kept?: boolean;
         };
         /** Stock */
         Stock: {

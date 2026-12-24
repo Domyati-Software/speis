@@ -489,6 +489,8 @@ class FoodHabit(Base):
         ForeignKey("locations.id", ondelete="SET NULL")
     )
     recent_shelf_lives: Mapped[dict[str, list[int]]] = mapped_column(JSONB(), server_default="{}")
+    # Days from opening to the dates the household typed for opened lots, the last five.
+    recent_opened_days: Mapped[list[int]] = mapped_column(JSONB(), server_default="[]")
     # Days the household set for this food by location id. They win over any estimate.
     fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
@@ -551,6 +553,8 @@ class LotRow(Base):
     # The barcode or receipt line the lot was added from, so a wrong match can be fixed later.
     barcode: Mapped[str | None]
     receipt_text: Mapped[str | None]
+    # The day the lot went into a freezer. Null anywhere else.
+    frozen_on: Mapped[date | None]
 
 
 class EventRow(Base):

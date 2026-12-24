@@ -293,6 +293,81 @@
 .frame.desktop::after {
   display: none;
 }
+.frame.width {
+  max-width: 240px;
+  grid-template-rows: auto 1fr;
+}
+.frame.width::before {
+  background: var(--brand);
+}
+.frame.width::after {
+  display: none;
+}
+.frame.wide {
+  grid-template-columns: repeat(3, 1fr);
+}
+.frame.narrow {
+  grid-template-columns: 1fr 2fr 1fr;
+}
+.frame.narrow > * {
+  grid-column: 2;
+}
+.frame.detail {
+  grid-template-columns: 56fr 44fr;
+}
+.motion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.curves {
+  display: grid;
+  gap: 14px;
+}
+.curves > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  font-size: 15px;
+}
+.curves small {
+  grid-column: 1;
+  color: var(--ink-2);
+}
+.curves code {
+  grid-area: 2 / 2 / span 2;
+  align-self: center;
+}
+.curve-track {
+  grid-column: 1 / -1;
+  padding-inline: 2px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: var(--chip);
+}
+.curve-dot {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--brand);
+  margin-inline-start: calc(var(--at) * (100% - 20px));
+  transition: margin-inline-start var(--pop) var(--ease-spring);
+}
+.curve-dot.curve-out {
+  transition: margin-inline-start var(--dialog-in) var(--ease-out);
+}
+.curve-dot.curve-sheet {
+  transition: margin-inline-start var(--sheet-in) var(--ease-sheet);
+}
+.curve-dot.curve-in {
+  transition: margin-inline-start 240ms var(--ease-in);
+}
+@media (prefers-reduced-motion: reduce) {
+  .curve-dot {
+    transition: none;
+  }
+}
 .guide-two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

@@ -62,7 +62,7 @@ function SimilarFoods({
   if (foods.length === 0) return null;
   return (
     <details open={open} aria-label={t("flows.manual.isItOneOf")} className="group">
-      <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-1 text-[13px] font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
+      <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-xl px-1 text-note font-semibold text-ink-2 [&::-webkit-details-marker]:hidden">
         {t("flows.manual.isItOneOf")}
         <Icon name="chevronDown" size={16} className="ml-auto group-open:rotate-180" />
       </summary>
@@ -72,7 +72,7 @@ function SimilarFoods({
             <button
               type="button"
               onClick={() => onPick(food)}
-              className="pressable hover-row flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left text-[15px] font-bold leading-tight text-ink"
+              className="pressable hover-row flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left text-control font-bold leading-tight text-ink"
             >
               <Tile short={food.short} icon={food.icon} tile={food.tile} size="sm" />
               <span className="min-w-0 flex-1 break-words">{name(food.names)}</span>
@@ -217,7 +217,7 @@ export function NewProduct({
       footer={
         <div className="flex shrink-0 flex-col gap-2 px-4 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]">
           {step === "category" && (
-            <p className="m-0 text-center text-[13px] font-semibold text-ink-2">
+            <p className="m-0 text-center text-note font-semibold text-ink-2">
               {t("flows.manual.nextStep", { action: submitLabel })}
             </p>
           )}
@@ -239,7 +239,7 @@ export function NewProduct({
       }
     >
       {barcode && (
-        <div className="flex items-center gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-[13px] font-semibold text-ink-3">
+        <div className="flex items-center gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-note font-semibold text-ink-3">
           <Icon name="scan" size={20} />
           <span>{t("flows.manual.barcodeNew", { code: barcode })}</span>
         </div>
@@ -283,7 +283,7 @@ export function NewProduct({
           />
         </div>
         {tooLong && (
-          <p role="alert" className="m-0 mx-1 text-[13px] font-semibold text-danger-ink">
+          <p role="alert" className="m-0 mx-1 text-note font-semibold text-danger-ink">
             {t("flows.manual.nameTooLong")}
           </p>
         )}

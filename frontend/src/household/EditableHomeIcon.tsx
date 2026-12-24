@@ -1,22 +1,23 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useUpdateMembership } from "../data/queries";
 import { HomeIconBadge, HomeIconPicker } from "../ui/HomeIcon";
 import { Icon } from "../ui/Icon";
 import type { HomeIcon } from "../ui/model";
+import { Sheet } from "../ui/Sheet";
 import { useServerChange } from "./parts";
 
 export function EditableHomeIcon({
   householdId,
   icon,
-  sheetTitle,
+  homeName,
   ariaLabel,
   active = false,
 }: {
   householdId: string;
   icon: HomeIcon;
-  sheetTitle: string;
+  /** Which home the icon is for, where the page lists several. */
+  homeName?: string;
   ariaLabel?: string;
   active?: boolean;
 }) {
@@ -42,8 +43,7 @@ export function EditableHomeIcon({
         </span>
       </button>
       {open && (
-        <Sheet label={t("household.pickIcon")} onClose={() => setOpen(false)}>
-          <h2 className="m-0 px-1 text-lg font-extrabold text-ink">{sheetTitle}</h2>
+        <Sheet title={t("household.pickIcon")} subtitle={homeName} onClose={() => setOpen(false)}>
           <HomeIconPicker
             value={icon}
             onChange={(next) => {

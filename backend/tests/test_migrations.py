@@ -47,6 +47,27 @@ async def test_indexed_undo_protects_history_written_before_upgrade(
     assert await home.shopping() == []
 
 
+async def test_lots_in_a_freezer_count_from_the_local_day_they_were_added(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    config = alembic_config(settings)
+    home = await Home.of(await make_user("Anna"))
+    # Half past midnight in Berlin is still the day before in UTC.
+    late = {"occurred_at": "2026-12-05T00:30:00+01:00"}
+    await home.send(
+        home.add(location_id=home.freezer) | late,
+        home.add(location_id=home.fridge) | late,
+    )
+
+    await asyncio.to_thread(command.downgrade, config, "e5b1d7c94a26")
+    await asyncio.to_thread(command.upgrade, config, "head")
+
+    assert {lot["location_id"]: lot["frozen_on"] for lot in await home.lots()} == {
+        home.freezer: "2026-12-05",
+        home.fridge: None,
+    }
+
+
 def test_the_migrations_have_one_head() -> None:
     config = Config(Path(__file__).parents[1] / "alembic.ini")
     assert len(ScriptDirectory.from_config(config).get_heads()) == 1

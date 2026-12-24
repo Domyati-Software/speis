@@ -13,7 +13,8 @@ import {
 } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import { Tile, useName } from "../ui/parts";
-import { CreateRow, SearchField, Sheet } from "./FoodSearch";
+import { Sheet } from "../ui/Sheet";
+import { CreateRow, SearchField } from "./FoodSearch";
 
 type GroupKey = "custom" | "fresh" | "bakery" | "frozen" | "pantry" | "snacks" | "other";
 
@@ -174,14 +175,11 @@ export function CategoryPickerSheet({
   const [creating, setCreating] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const heading = useRef<HTMLHeadingElement>(null);
-
   // A phone would raise its keyboard over the list, so only a mouse and keyboard start in search.
+  const [typing] = useState(() => window.matchMedia("(pointer: fine)").matches);
   useEffect(() => {
-    if (creating) return;
-    const typing = window.matchMedia("(pointer: fine)").matches;
-    (typing ? input.current : heading.current)?.focus();
-  }, [creating]);
+    if (!creating && typing) input.current?.focus();
+  }, [creating, typing]);
 
   const trimmed = normalizeCategoryName(query);
   const filtered = useMemo(() => filterCategories(categories, query), [categories, query]);
@@ -203,8 +201,7 @@ export function CategoryPickerSheet({
 
   if (creating) {
     return (
-      <Sheet label={t("flows.manual.addCategory")} onClose={onClose}>
-        <h2 className="sheet-title mx-1">{t("flows.manual.addCategory")}</h2>
+      <Sheet title={t("flows.manual.addCategory")} onClose={onClose}>
         <NameForm
           label={t("flows.manual.categoryName")}
           placeholder={t("flows.manual.categoryName")}
@@ -224,23 +221,12 @@ export function CategoryPickerSheet({
   }
 
   return (
-    <Sheet label={t("flows.manual.chooseCategory")} onClose={onClose} tall>
-      <div className="flex items-center justify-between gap-2">
-        <h2
-          ref={heading}
-          tabIndex={-1}
-          className="m-0 min-w-0 text-xl font-extrabold leading-tight outline-none"
-        >
-          {t("flows.manual.chooseCategory")}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="pressable min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
-      </div>
+    <Sheet
+      title={t("flows.manual.chooseCategory")}
+      focus={typing ? undefined : "title"}
+      onClose={onClose}
+      tall
+    >
       <SearchField
         inputRef={input}
         label={t("flows.manual.searchCategory")}
@@ -280,7 +266,7 @@ export function CategoryPickerSheet({
           <div className="flex flex-col gap-3">
             {suggested.length > 0 && (
               <section>
-                <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                <h2 className="mx-1 mt-0 mb-1.5 section-label">
                   {t("flows.manual.suggestedGroup")}
                 </h2>
                 <ul className="m-0 list-none overflow-hidden rounded-2xl border-[1.5px] border-amber-line/60 bg-card p-0">
@@ -298,7 +284,7 @@ export function CategoryPickerSheet({
             )}
             {grouped.map((group) => (
               <section key={group.key}>
-                <h2 className="mx-1 mt-0 mb-1.5 text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3">
+                <h2 className="mx-1 mt-0 mb-1.5 section-label">
                   {t(`flows.manual.categoryGroups.${group.key}`)}
                 </h2>
                 <ul className="m-0 list-none overflow-hidden rounded-2xl bg-card p-0">
@@ -362,7 +348,7 @@ function CategoryRow({
       >
         <Tile short={shortNames(label)} icon={category.icon} tile={category.tile} size="sm" />
         <span className="min-w-0 flex-1">
-          <span id={labelId} className="block break-words text-[15px] font-extrabold leading-snug">
+          <span id={labelId} className="block break-words text-control font-extrabold leading-snug">
             {label}
           </span>
           <span

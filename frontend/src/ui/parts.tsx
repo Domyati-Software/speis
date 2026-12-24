@@ -20,6 +20,7 @@ import {
   type TileHue,
   todayIso,
 } from "./model";
+import { Replay } from "./Replay";
 
 export function useLanguage(): Language {
   const { i18n } = useTranslation();
@@ -56,12 +57,12 @@ export function useVariantLabel(): (
 }
 
 const TILE_SIZE = {
-  sm: { className: "size-[34px] rounded-[10px] text-[13px]", showLabel: false },
+  sm: { className: "size-[34px] rounded-[10px] text-note", showLabel: false },
   md: { className: "size-[38px] rounded-[11px] text-sm", showLabel: false },
-  lg: { className: "size-11 rounded-xl text-[15px]", showLabel: false },
+  lg: { className: "size-11 rounded-xl text-control", showLabel: false },
   xl: { className: "size-14 rounded-[14px] text-lg", showLabel: true },
-  category: { className: "size-12 rounded-[14px] text-[17px]", showLabel: false },
-  hero: { className: "size-[68px] rounded-[18px] text-[22px]", showLabel: true },
+  category: { className: "size-12 rounded-[14px] text-lead", showLabel: false },
+  hero: { className: "size-[68px] rounded-[18px] text-title", showLabel: true },
   card: {
     className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
     showLabel: true,
@@ -122,6 +123,7 @@ export function Tile({
   size = "lg",
   homemade = false,
   count,
+  spokenCount = true,
   bump,
 }: {
   /** The food's two tile letters; `shortNames` makes them for a name the catalog does not know. */
@@ -135,7 +137,9 @@ export function Tile({
   homemade?: boolean;
   /** Quantity badge on the top-right corner when greater than 1. */
   count?: number;
-  /** Changing this replays the pop-in animation on the quantity badge. */
+  /** False where the row reads the count out itself, in its place after the name. */
+  spokenCount?: boolean;
+  /** The quantity badge pops each time this changes. */
   bump?: number;
 }) {
   const { t } = useTranslation();
@@ -152,12 +156,14 @@ export function Tile({
         <span aria-hidden="true">{short[language] || short.de}</span>
       )}
       {count !== undefined && count > 1 && (
-        <span
-          key={bump}
-          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-[11px]"} ${bump !== undefined ? "animate-[toast-in_160ms_ease-out]" : ""}`}
+        <Replay
+          on={bump}
+          play="pop-in"
+          className={`absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full bg-brand font-extrabold text-white shadow-[0_0_0_2px_var(--color-card)] tabular-nums ${largeBadge ? "h-6 min-w-6 px-1.5 text-xs" : "h-5 min-w-5 px-1 text-micro"}`}
         >
-          ×{count}
-        </span>
+          {/* A row that says the count after its name keeps this one out of the name. */}
+          <span aria-hidden={spokenCount ? undefined : true}>×{count}</span>
+        </Replay>
       )}
       {homemade && (
         <span
@@ -184,6 +190,19 @@ export function LevelBars({ level, large = false }: { level: Level; large?: bool
           className={`block rounded-sm ${large ? "h-5 w-[7px]" : "h-3 w-1"} ${bar < FILLED_BARS[level] ? "bg-bar-on" : "bg-bar-off"}`}
         />
       ))}
+    </span>
+  );
+}
+
+/** How full a lot is, as the bars and the word. A lot reads the same wherever it is listed. */
+export function LevelLabel({ level }: { level: Level }) {
+  const { t } = useTranslation();
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span aria-hidden="true" className="inline-flex">
+        <LevelBars level={level} />
+      </span>
+      {t(`level.${level}`)}
     </span>
   );
 }
@@ -318,7 +337,7 @@ export function EmptyState({
 }) {
   return (
     <section className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-10 text-center sm:py-16">
-      <div aria-hidden="true" className="mb-3 flex items-center">
+      <div aria-hidden="true" className="empty-art mb-3 flex items-center">
         <span
           data-tile="amber"
           className="flex size-14 -rotate-12 items-center justify-center rounded-2xl bg-[var(--tb)] text-[var(--tf)]"
@@ -342,12 +361,58 @@ export function EmptyState({
   );
 }
 
-export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+/** The heading of a group of rows. `count` says how many rows follow, right after the name. */
+export function SectionTitle({
+  children,
+  count,
+  filter,
+  aside,
+}: {
+  children: ReactNode;
+  count?: number;
+  /** What the rows were filtered by, where they can be. A count that differs because the filter
+   * does is not a row coming or going, and stays still. */
+  filter?: unknown;
+  aside?: ReactNode;
+}) {
   return (
     <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
-      <h2 className="section-title flex items-center gap-1.5">{children}</h2>
-      {aside && <span className="normal-case tracking-normal">{aside}</span>}
+      <h2 className="section-title flex items-center gap-2">
+        {children}
+        {count !== undefined && (
+          <>
+            {/* Read as "Fridge · 7", the chip being a number without words. */}
+            <span className="sr-only"> · </span>
+            <CountChip count={count} filter={filter} />
+          </>
+        )}
+      </h2>
+      {aside}
     </div>
+  );
+}
+
+/** How many rows a group holds, the same chip beside every group heading. */
+export function CountChip({
+  count,
+  filter,
+  label,
+}: {
+  count: number;
+  filter?: unknown;
+  /** What is counted, read out after the number where the heading does not say it. */
+  label?: string;
+}) {
+  return (
+    <Replay
+      on={count}
+      scope={filter}
+      play="pop-in"
+      className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-note font-extrabold text-ink-2 tabular-nums"
+    >
+      {count}
+      {label && <span className="sr-only"> {label}</span>}
+    </Replay>
   );
 }
 
@@ -384,7 +449,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`pressable flex items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${wrap ? "min-w-11 max-w-full flex-auto [overflow-wrap:anywhere]" : "min-w-0 flex-1"} ${size === "lg" ? "min-h-[46px] text-[15px]" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
+            className={`pressable flex items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${wrap ? "min-w-11 max-w-full flex-auto [overflow-wrap:anywhere]" : "min-w-0 flex-1"} ${size === "lg" ? "min-h-[46px] text-control" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
           >
             {option.label}
           </button>
@@ -515,7 +580,7 @@ export function Checkbox({
           aria-hidden="true"
           className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
         >
-          {checked && <Icon name="check" size={16} strokeWidth={3} />}
+          {checked && <Icon name="check" size={16} strokeWidth={3} className="pop-in" />}
         </span>
         <input
           type="checkbox"
@@ -561,7 +626,7 @@ export function SwitchRow({
     <label className="flex cursor-pointer touch-manipulation select-none items-center gap-3 rounded-2xl bg-card px-3.5 py-3 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus">
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold">{title}</span>
-        <span className="block text-[13px] font-semibold text-ink-2">{line}</span>
+        <span className="block text-note font-semibold text-ink-2">{line}</span>
       </span>
       <input
         type="checkbox"

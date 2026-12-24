@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setLevelCommand, takeOutBottleCommands } from "../data/commands";
 import { useCommands } from "../data/queries";
+import { haptic } from "../ui/haptics";
 import { Icon } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
 import {
+  agoLabel,
   formatDayMonth,
   isDrink,
   type Level,
@@ -19,7 +21,15 @@ import {
   packRemovalOptions,
   tracksWholePacks,
 } from "../ui/packQuantities";
-import { Avatar, ExpiryStack, LevelBars, useLanguage, useLotName, useToday } from "../ui/parts";
+import {
+  Avatar,
+  ExpiryStack,
+  LevelBars,
+  Segmented,
+  useLanguage,
+  useLotName,
+  useToday,
+} from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import {
   canOpen,
@@ -77,6 +87,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
     setInlineAction(null);
     if (wholePack) {
       const commands = takeOutBottleCommands(lot, action, count);
+      if (commands.length === 0) return;
+      haptic("confirm");
       if (commands.length === 1 && commands[0]) {
         undoable(
           commands[0],
@@ -99,7 +111,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   return (
     <article className="flex flex-col gap-3 rounded-3xl border border-line bg-card p-3.5 sm:p-5">
       <div className="flex min-w-0 items-center justify-between gap-3 border-b border-divider pb-3">
-        <h2 className="m-0 min-w-0 flex-1 text-[19px] font-extrabold leading-tight text-ink">
+        <h2 className="m-0 min-w-0 flex-1 text-xl font-extrabold leading-tight text-ink">
           <button
             type="button"
             onClick={() => setNaming(true)}
@@ -130,7 +142,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           onClick={() => setEditing(true)}
           className="pressable -my-1 flex min-h-11 min-w-0 items-center rounded-xl text-left"
         >
-          <span className="inline-flex flex-wrap items-center gap-1.5 text-[22px] font-extrabold leading-tight text-ink tabular-nums">
+          <span className="inline-flex flex-wrap items-center gap-1.5 text-title font-extrabold leading-tight text-ink tabular-nums">
             {wholePack && <Icon name="pack" size={18} />}
             {quantityText}
             <Icon name="pencil" size={13} className="text-brand-ink" />
@@ -163,35 +175,43 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
       )}
 
       {hasLevel && (
-        <fieldset
-          aria-label={t(bottled ? "detail.openBottle" : "detail.levelLabel")}
-          className="m-0 min-w-0 border-0 flex gap-1 rounded-[14px] bg-track p-1"
-        >
+        <div className="flex items-center gap-2">
           {bottled && (
-            <span className="flex items-center px-1 text-xs font-semibold text-ink-2">
+            <span className="shrink-0 text-xs font-semibold text-ink-2">
               {t("detail.openBottle")}
             </span>
           )}
-          {LEVELS.map((level) => {
-            const on = lot.level === level;
-            return (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={on}
-                onClick={() => send(setLevelCommand(lot, level))}
-                className={`pressable flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-[11px] text-sm font-bold ${on ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
-              >
-                <LevelBars level={level} />
-                {t(`levelShort.${level}`)}
-              </button>
-            );
-          })}
-        </fieldset>
+          <div className="min-w-0 flex-1">
+            <Segmented
+              label={t(bottled ? "detail.openBottle" : "detail.levelLabel")}
+              value={lot.level}
+              options={LEVELS.map((level) => ({
+                value: level,
+                label: (
+                  <>
+                    <LevelBars level={level} />
+                    {t(`levelShort.${level}`)}
+                  </>
+                ),
+              }))}
+              onChange={(level) => {
+                haptic();
+                send(setLevelCommand(lot, level));
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {lot.frozenOn && (
+        <div className="flex items-center gap-1.5 text-note font-semibold text-ink-3">
+          <Icon name="snow" size={14} />
+          {t("stock.frozenWhen", { when: agoLabel(lot.frozenOn, today, t, language) })}
+        </div>
       )}
 
       {!bottled && !lot.counted && lot.openedOn && (
-        <div className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-3">
+        <div className="flex items-center gap-1.5 text-note font-semibold text-ink-3">
           <Icon name="opened" size={14} />
           {t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })}
         </div>

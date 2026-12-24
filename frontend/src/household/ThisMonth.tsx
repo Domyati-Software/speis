@@ -39,12 +39,12 @@ export function ThisMonth({ household }: { household: Household }) {
       params={params}
       className="pressable flex flex-col gap-2.5 surface-report p-5 no-underline"
     >
-      <span className="flex items-center gap-2 text-[13px] font-extrabold uppercase tracking-[0.04em] text-on-forest">
+      <span className="flex items-center gap-2 text-note font-extrabold uppercase tracking-[0.04em] text-on-forest">
         <Icon name="chart" size={18} /> {t("household.thisMonth")}
         <Icon name="chevronRight" size={18} className="ml-auto" />
       </span>
       {saved && (
-        <span className="app-display text-[26px] tabular-nums">
+        <span className="app-display text-display tabular-nums">
           {t("flows.impact.settingsSummary", {
             money: formatMoney(saved.savedCents, saved.currency, language, true),
           })}
@@ -54,9 +54,7 @@ export function ThisMonth({ household }: { household: Household }) {
         <>
           <span
             className={
-              saved
-                ? "text-sm font-bold text-on-forest"
-                : "text-[22px] font-extrabold leading-[1.2]"
+              saved ? "text-sm font-bold text-on-forest" : "text-title font-extrabold leading-[1.2]"
             }
           >
             {t("household.stats", {
@@ -71,6 +69,11 @@ export function ThisMonth({ household }: { household: Household }) {
             <span className="rounded-[5px] bg-chart-discarded" style={{ flex: stats.discarded }} />
           </div>
         </>
+      )}
+      {household.weekStreak > 1 && (
+        <span className="text-sm font-semibold text-on-forest">
+          {t("home.streak", { count: household.weekStreak })}. {t("household.streakNote")}
+        </span>
       )}
       {household.lastMonthDiscarded > stats.discarded && (
         <span className="text-sm font-semibold text-on-forest">

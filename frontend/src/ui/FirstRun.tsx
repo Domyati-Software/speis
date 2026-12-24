@@ -27,7 +27,7 @@ export function FirstRun({ householdId, as = "h1" }: { householdId: string; as?:
           alt=""
           className="w-full max-w-[390px] justify-self-center sm:col-start-2 sm:row-span-4 sm:row-start-1"
         />
-        <p className="col-span-full max-w-md text-[15px] font-semibold leading-relaxed text-ink-3 sm:col-span-1 sm:text-lg">
+        <p className="col-span-full max-w-md text-control font-semibold leading-relaxed text-ink-3 sm:col-span-1 sm:text-lg">
           {t("firstRun.body")}
         </p>
         <Link
@@ -58,7 +58,7 @@ export function FirstRun({ householdId, as = "h1" }: { householdId: string; as?:
         to="/h/$householdId/guide"
         params={{ householdId }}
         search={{ topic: "receipt" }}
-        className="pressable inline-flex min-h-11 w-fit items-center gap-1.5 self-center px-2 text-sm font-bold text-brand-ink hover:underline"
+        className="pressable action-text w-fit self-center"
       >
         <Icon name="play" size={14} />
         {t("home.replayReceipt")}

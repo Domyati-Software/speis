@@ -58,6 +58,35 @@ export function rememberCelebratedMilestone(householdId: string, milestone: numb
   }
 }
 
+const FIRST_RECEIPT_PREFIX = "speis.firstReceipt.";
+
+/** Whether this device has added a receipt to the household before. */
+export function firstReceiptSeen(householdId: string): boolean {
+  try {
+    return localStorage.getItem(`${FIRST_RECEIPT_PREFIX}${householdId}`) !== null;
+  } catch {
+    // Without storage the recap would come back after every receipt.
+    return true;
+  }
+}
+
+export function rememberFirstReceipt(householdId: string) {
+  try {
+    localStorage.setItem(`${FIRST_RECEIPT_PREFIX}${householdId}`, new Date().toISOString());
+  } catch {
+    return;
+  }
+}
+
+/** Taking a first receipt back makes the next one the first again. */
+export function forgetFirstReceipt(householdId: string) {
+  try {
+    localStorage.removeItem(`${FIRST_RECEIPT_PREFIX}${householdId}`);
+  } catch {
+    return;
+  }
+}
+
 export const WELCOME_STEPS = ["intro", "demo", "home", "notify", "household"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 /**

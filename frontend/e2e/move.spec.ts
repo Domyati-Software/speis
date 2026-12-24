@@ -72,7 +72,7 @@ test("a long press on a card opens the move sheet, and so does a right click", a
     await page.mouse.up();
   }
   await expect(page).toHaveURL(new RegExp(`/h/${householdId}$`));
-  await sheet.getByRole("button", { name: "Abbrechen" }).click();
+  await sheet.getByRole("button", { name: "Schließen" }).click();
 
   await card.click();
   await expect(page).toHaveURL(/\/food\//);
@@ -101,8 +101,15 @@ test("slow inventory taps open details, with actions on a separate button", asyn
   await sendCommands(page, id, [lot]);
   const inventory = `/h/${id}/inventory`;
   await page.goto(inventory);
+  // The same menu as on Eat soon, so "…" means one thing; moving is one of its actions.
   await page.getByRole("button", { name: "Aktionen für Joghurt" }).click();
-  await page.getByRole("button", { name: "Abbrechen" }).click();
+  const actions = page.getByRole("dialog", { name: "Weitere Aktionen" });
+  await expect(actions.getByRole("button", { name: "Wegwerfen" })).toBeVisible();
+  await actions.getByRole("button", { name: "Umräumen" }).click();
+  await page
+    .getByRole("dialog", { name: "Wohin mit Joghurt?" })
+    .getByRole("button", { name: "Schließen" })
+    .click();
   await page.getByRole("link", { name: /^Joghurt/ }).click({ delay: 650 });
   await expect(page).toHaveURL(`/h/${id}/food/${food}`);
   await sendCommands(page, id, [{ ...lot, expires_on: day(5) }]);
@@ -159,9 +166,13 @@ test("keyboard users can reveal stock actions and return to the same item", asyn
   const toggle = page.getByRole("button", { name: "Aktionen für Milch" });
   await toggle.press("Enter");
   const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
-  await expect(menu.getByRole("button", { name: "Schließen" })).toBeFocused();
+  // Focus starts on the first action. Close is one step back, and Tab stays inside the menu.
+  await expect(menu.getByRole("button", { name: "Trinken" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(menu.getByRole("button", { name: "Als geöffnet markieren" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await expect(menu.getByRole("button", { name: "Schließen" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
   await expect(menu).toBeHidden();

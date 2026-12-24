@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { PrimaryButton } from "./parts";
+import { Sheet } from "./Sheet";
 
 export function AisleOrder({
   order,
@@ -16,16 +16,11 @@ export function AisleOrder({
   const [draft, setDraft] = useState<string[]>();
   return (
     <>
-      <button
-        type="button"
-        className="pressable min-h-11 rounded-xl px-2 text-sm font-bold text-brand-ink"
-        onClick={() => setDraft(order)}
-      >
+      <button type="button" className="pressable action-text" onClick={() => setDraft(order)}>
         {t("shopping.order")}
       </button>
       {draft && (
-        <Sheet label={t("shopping.order")} onClose={() => setDraft(undefined)}>
-          <h2 className="text-xl font-extrabold">{t("shopping.order")}</h2>
+        <Sheet title={t("shopping.order")} onClose={() => setDraft(undefined)}>
           <div className="overflow-y-auto overscroll-contain">
             {draft.map((key, index) => (
               <div key={key} className="flex items-center gap-1 border-b border-line p-1">

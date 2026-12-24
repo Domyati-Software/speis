@@ -33,7 +33,7 @@ test("opening a stock-0 food from inventory (0 total stock and with other items 
   await emptyCard.click();
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${yogurt}`);
-  await expect(page.getByRole("banner")).toContainText("nichts mehr da");
+  await expect(page.getByRole("main").locator("header")).toContainText("nichts mehr da");
   await page.getByText("Verlauf").click();
   await expect(page.getByText("Gegessen")).toBeVisible();
 
@@ -57,7 +57,7 @@ test("opening a stock-0 food from inventory (0 total stock and with other items 
   await page.getByRole("link", { name: /Joghurt/ }).click();
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${yogurt}`);
-  await expect(page.getByRole("banner")).toContainText("nichts mehr da");
+  await expect(page.getByRole("main").locator("header")).toContainText("nichts mehr da");
   await expect(page.getByText("Verlauf")).toBeVisible();
 });
 
@@ -92,7 +92,7 @@ test("searching for a stock-0 food in Do I have opens its detail page and histor
   await headingLink.click();
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${yogurt}`);
-  await expect(page.getByRole("banner")).toContainText("nichts mehr da");
+  await expect(page.getByRole("main").locator("header")).toContainText("nichts mehr da");
   await page.getByText("Verlauf").click();
   await expect(page.getByText("Gegessen")).toBeVisible();
 });
@@ -138,7 +138,7 @@ test("partial search lists a stock-0 match under Passt auch and links to its pag
   await alsoLink.click();
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${uhtMilk}`);
-  await expect(page.getByRole("banner")).toContainText("nichts mehr da");
+  await expect(page.getByRole("main").locator("header")).toContainText("nichts mehr da");
   await expect(page.getByText("Verlauf")).toBeVisible();
 });
 
@@ -156,5 +156,5 @@ test("opening a shopping list food sheet links to its detail page", async ({ pag
   await openLink.click();
 
   await expect(page).toHaveURL(`/h/${householdId}/food/${yogurt}`);
-  await expect(page.getByRole("banner")).toContainText("nichts mehr da");
+  await expect(page.getByRole("main").locator("header")).toContainText("nichts mehr da");
 });

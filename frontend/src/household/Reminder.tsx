@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useData, useMe, useStock, useUpdateMe, useUpdateMembership } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
 import { FirstCheck } from "../ui/FirstCheck";
@@ -8,9 +7,10 @@ import { Icon } from "../ui/Icon";
 import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
+import { Sheet } from "../ui/Sheet";
 import { useServerChange } from "./parts";
 
-const ROW = "m-0 px-3.5 py-2.5 text-[13px] font-semibold text-ink-2";
+const ROW = "m-0 px-3.5 py-2.5 text-note font-semibold text-ink-2";
 const ACTION =
   "pressable flex min-h-12 w-full items-center justify-center text-sm font-extrabold text-brand-ink disabled:opacity-50";
 
@@ -77,8 +77,7 @@ function ConfirmMute({
   const [confirmed, setConfirmed] = useState(false);
   const title = t("flows.reminder.muteTitle", { name });
   return (
-    <Sheet label={title} onClose={onClose} surface="card">
-      <h2 className="m-0 break-words text-xl font-extrabold">{title}</h2>
+    <Sheet title={title} onClose={onClose} surface="card">
       <p className="m-0 text-sm font-semibold text-ink-2">{t("flows.reminder.muteBody")}</p>
       <Checkbox
         checked={confirmed}
@@ -90,7 +89,8 @@ function ConfirmMute({
       <PrimaryButton onClick={onClose}>{t("flows.reminder.keep")}</PrimaryButton>
       <button
         type="button"
-        className="pressable min-h-12 font-extrabold text-danger-ink disabled:opacity-40"
+        data-tone="danger"
+        className="pressable action-text disabled:opacity-40 -mx-2"
         disabled={!confirmed}
         onClick={onMute}
       >
@@ -205,7 +205,7 @@ export function Reminder({ householdId }: { householdId: string }) {
               type="button"
               disabled={busy}
               onClick={() => act(() => updateMe({ pause_reminders: false }))}
-              className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+              className="pressable action-text disabled:opacity-50"
             >
               {t("flows.reminder.resume")}
             </button>
