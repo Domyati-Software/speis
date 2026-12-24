@@ -62,7 +62,8 @@ self.addEventListener("push", (event) => {
       silent: isSilent(push),
       data: { url: push.url },
       icon: "/pwa-192x192.png",
-      badge: "/pwa-192x192.png",
+      // Android shows only the badge's shape, in white, so it is the jar without a background.
+      badge: "/notification-badge.png",
     }),
   ];
   if (typeof push.badge === "number") {
