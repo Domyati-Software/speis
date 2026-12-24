@@ -47,7 +47,7 @@ export function Sheet({
   );
   const dialogRef = useRef<HTMLElement>(null);
   const backdropRef = useRef<HTMLButtonElement>(null);
-  useSheetExit(dialogRef, backdropRef);
+  useSheetExit(dialogRef, backdropRef, host);
   const previousFocusRef = useRef<HTMLElement | null | undefined>(undefined);
   if (previousFocusRef.current === undefined && typeof document !== "undefined") {
     previousFocusRef.current =
