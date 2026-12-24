@@ -1,17 +1,10 @@
-import base64
 import json
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from scripts.dspy_opt.cli_lms import (
-    normalize_agy_usage,
-    normalize_claude_usage,
-    parse_agy_json,
-    render_agy_prompt,
-    render_claude_stream_input,
-)
+from scripts.dspy_opt.cli_lms import Call, Image, flat_prompt, make_lm, usage_of
 from scripts.dspy_opt.scoring import (
     ExpectedRow,
     ReceiptCase,
@@ -160,55 +153,30 @@ def test_load_photo_cases_combines_multiple_corpora(tmp_path: Path) -> None:
     assert [c.name for c in cases] == ["aldi-1", "spar-1"]
 
 
-def test_parse_agy_json_handles_leading_output() -> None:
-    raw = 'some warning line\n{"status": "SUCCESS", "response": "OK"}\n'
-    assert parse_agy_json(raw) == {"status": "SUCCESS", "response": "OK"}
-
-
-def test_normalize_agy_usage_satisfies_lm15_invariants() -> None:
-    normalized = normalize_agy_usage(
-        {
-            "input_tokens": 4632,
-            "cache_read_tokens": 38001,
-            "output_tokens": 172,
-            "thinking_tokens": 93,
-            "total_tokens": 4804,
-        }
-    )
-    assert normalized == {
+def test_usage_of_satisfies_lm15_invariants() -> None:
+    assert usage_of(42633, 172, cache_read=38001, thinking=93) == {
         "input_tokens": 42633,
         "output_tokens": 172,
         "total_tokens": 42805,
         "cache_read_tokens": 38001,
+        "cache_write_tokens": 0,
         "reasoning_tokens": 93,
     }
+    assert usage_of(100, 10, thinking=50)["output_tokens"] == 50
 
 
-def test_normalize_claude_usage_satisfies_lm15_invariants() -> None:
-    normalized = normalize_claude_usage(
-        {
-            "inputTokens": 1200,
-            "cacheCreationInputTokens": 300,
-            "cacheReadInputTokens": 500,
-            "outputTokens": 450,
-        }
-    )
-    assert normalized == {
-        "input_tokens": 2000,
-        "output_tokens": 450,
-        "total_tokens": 2450,
-        "cache_read_tokens": 500,
-        "cache_write_tokens": 300,
-    }
+def test_flat_prompt_materializes_images(tmp_path: Path) -> None:
+    img_bytes = b"\xff\xd8\xff\xe0test-jpeg"
+    call = Call("m", "System rules.", ["Read this: ", Image(img_bytes, "image/jpeg")])
+    prompt_text, written = flat_prompt(call, tmp_path, "<image file: {}>".format)
+    assert len(written) == 1
+    assert written[0].read_bytes() == img_bytes
+    assert f"<image file: {written[0]}>" in prompt_text
+    assert "System rules." in prompt_text
 
 
-def test_dspy_reader_matches_compact_schema_and_renders_cli_prompts(tmp_path: Path) -> None:
+def test_dspy_reader_matches_compact_schema() -> None:
     dspy = pytest.importorskip("dspy")
-    from dspy._vendor.lm15.types import (  # pyright: ignore[reportMissingImports]
-        ImagePart,
-        Message,
-        TextPart,
-    )
 
     reader = build_reader(dspy, PROMPT)
     assert reader.predict.signature.instructions == PROMPT
@@ -228,28 +196,8 @@ def test_dspy_reader_matches_compact_schema_and_renders_cli_prompts(tmp_path: Pa
     assert summary.matched_units == 1
     assert summary.extra_rows == 0
 
-    img_bytes = b"\xff\xd8\xff\xe0test-jpeg"
-    req = SimpleNamespace(
-        system="System rules.",
-        messages=[
-            Message.user(
-                [
-                    TextPart("Read this: "),
-                    ImagePart(media_type="image/jpeg", data=base64.b64encode(img_bytes).decode()),
-                ]
-            )
-        ],
-    )
-    prompt_text, written = render_agy_prompt(req, tmp_path)
-    assert len(written) == 1
-    assert written[0].read_bytes() == img_bytes
-    assert str(written[0]) in prompt_text
-    assert "read_file" in prompt_text
 
-    system_prompt, blocks, has_images = render_claude_stream_input(req)
-    assert system_prompt == "System rules."
-    assert has_images is True
-    assert blocks[0] == {"type": "text", "text": "Read this: "}
-    assert blocks[1]["type"] == "image"
-    assert blocks[1]["source"]["media_type"] == "image/jpeg"
-    assert base64.standard_b64decode(blocks[1]["source"]["data"]) == img_bytes
+@pytest.mark.parametrize("model_id", ["gemini/gemini-2.5-flash", "anthropic/claude-haiku-4-5"])
+def test_make_lm_rejects_api_key_model_ids(model_id: str) -> None:
+    with pytest.raises(SystemExit, match="Not a CLI model"):
+        make_lm(SimpleNamespace(), model_id)

@@ -5,8 +5,7 @@
     --token-weight 0.1 --target-output-tokens 600 --max-calls 45 --threads 2
 
 Offline DSPy instruction and `dspy.Flex` optimizer for `PROMPT` in `speis.receipts.model_read`.
-Supports local subscription CLIs (`claude/<model>`, `agy/<model>`) as well as standard DSPy API
-model IDs (`gemini/...`, `anthropic/...`).
+Uses local subscription CLIs (`claude/<model>`, `agy/<model>`, `codex/<model>`), never API keys.
 """
 
 from __future__ import annotations
@@ -23,6 +22,7 @@ from scripts.dspy_opt.cli_lms import (
     CLI_TIMEOUT_SECONDS,
     DEFAULT_MODEL,
     DEFAULT_REFLECTION_MODEL,
+    RECEIPT_WRAPPER_SCHEMA,
     make_lm,
     require_dspy,
 )
@@ -340,7 +340,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help=f"Task LM (default: {DEFAULT_MODEL}; claude/<m>, agy/<m>, or provider/model).",
+        help=f"Task LM (default: {DEFAULT_MODEL}; claude/<m>, agy/<m>, or codex/<m>).",
     )
     parser.add_argument(
         "--reflection-model",
@@ -463,7 +463,11 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
 
     task_lm = make_lm(
-        dspy, options.model, timeout=options.timeout, cache=(options.token_weight == 0.0)
+        dspy,
+        options.model,
+        schema=RECEIPT_WRAPPER_SCHEMA,
+        timeout=options.timeout,
+        cache=(options.token_weight == 0.0),
     )
     reflection_lm = make_lm(dspy, options.reflection_model, timeout=options.timeout, cache=True)
     train_examples = _to_examples(dspy, train_cases)

@@ -34,8 +34,14 @@ class Price(NamedTuple):
 
 PRICES = {
     "agy/gemini-helium": Price(1.50, 7.50, 2.74),
+    "agy/gemini-4-neon": Price(3.00, 15.00, 2.74),
     "claude/haiku": Price(0.10, 0.50, 1.72),
     "claude/claude-sonnet-5-6": Price(2.00, 10.00, 1.72),
+    "claude/claude-opus-5-6": Price(4.00, 20.00, 1.72),
+    "claude/claude-fable-5-2": Price(8.00, 40.00, 1.72),
+    "codex/gpt-6.2-sol": Price(2.00, 10.00, 2.60),
+    "codex/gpt-6.1-terra": Price(1.00, 5.00, 2.60),
+    "codex/gpt-6.3-astra": Price(8.00, 40.00, 2.60),
 }
 # Gemini Helium's output for today's prompt, thinking included, over 47 examples.
 USUAL_TOKENS, USUAL_TOKENS_PER_LINE = 39, 42
@@ -46,9 +52,13 @@ type Ask = Callable[[str, str], CliAnswer]
 
 
 def price_of(spec: str) -> Price:
-    for prefix, price in PRICES.items():
-        if spec.startswith(prefix):
-            return price
+    base = spec.partition(":")[0]
+    if base in PRICES:
+        return PRICES[base]
+    if base.startswith("agy/"):
+        for prefix, price in PRICES.items():
+            if base.startswith(prefix):
+                return price
     raise ValueError(f"No price for {spec}, add it to PRICES.")
 
 

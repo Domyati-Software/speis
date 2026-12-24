@@ -20,8 +20,8 @@ Cost counts beside accuracy. While searching, `--cost-weight` of each score is f
 own prompt and the model's output. In the comparison a better text may cost at most a quarter more,
 and an equally good one has to be a tenth cheaper.
 
-Models are local CLIs, `agy/<model>` or `claude/<model>:<effort>`. A CLI may add a system text of
-its own, so its token counts are not what production pays.
+Models are local CLIs: `agy/<model>`, `claude/<model>:<effort>`, or `codex/<model>:<effort>`.
+A CLI may add a system text of its own, so its token counts are not what production pays.
 """
 
 from __future__ import annotations
@@ -94,14 +94,11 @@ CHEAPER = 0.9
 def logged_ask(spec: str, log: Path, timeout: int) -> Ask:
     """The CLI model `spec`, asked with SCHEMA. Each answer adds a row to `log`. A failed call, such
     as one over the quota, waits and tries again."""
-    model, _, effort = spec.partition(":")
     lock = threading.Lock()
 
     def answer_to(system: str, user: str) -> CliAnswer:
         def once() -> CliAnswer:
-            return ask_cli(
-                model, system, user, schema=SCHEMA, effort=effort or None, timeout=timeout
-            )
+            return ask_cli(spec, system, user, schema=SCHEMA, timeout=timeout)
 
         for wait in RETRY_WAITS:
             try:

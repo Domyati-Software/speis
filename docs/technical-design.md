@@ -838,6 +838,29 @@ The costs of Helium and Haiku are what one run of the same receipts used on the 
 
 An answer slower than the 8-second limit counts as none. Sonnet's cost is an estimate from the counted input tokens and the output tokens its CLI reported. Prices are list prices per million input and output tokens: $1.50 and $7.50 for Helium, $2 and $10 for Sonnet, $0.10 and $0.50 for Haiku. The catalog makes up most of the prompt, so the cost grows with it and hardly depends on the number of lines. All costs are for receipts with at least one line that is not stored yet. A receipt whose lines are all known costs nothing.
 
+A broader check in December 2026 (after the label audit and category consolidation from 40 to 32 categories) compared 16 model and effort configurations (including Gemini 4 Neon, OpenAI GPT-6.3 Astra / GPT-6.2 Sol / GPT-6.1 Terra via the local `codex` CLI, and Claude Fable 5.2 / Opus 5.6) in one run each on 6 longer public receipts (`aldi-sued`, `billa-ybbs`, `dm-ebon`, `edeka-a`, `kaufland-1`, `lidl-app`; 144 lines, 18 new, 20 none):
+
+| Model, effort | Food right | Category right | Varieties kept | Est. cost per 1,000 receipts |
+| --- | --- | --- | --- | --- |
+| Gemini 4 Neon, medium | 93.1 % | 97.9 % | 95.0 % | about $65.40 |
+| Gemini Helium, low | 91.7 % | 97.2 % | 96.0 % | about $16.30 |
+| Claude Opus 5.6, medium | 91.7 % | 95.1 % | 93.5 % | about $43.90 |
+| Gemini 4 Neon, low | 91.0 % | 97.2 % | 95.4 % | about $38.10 |
+| Claude Fable 5.2, medium | 91.0 % | 97.2 % | 95.9 % | about $100.90 |
+| GPT-6.3 Astra, medium | 91.0 % | 96.5 % | 94.3 % | about $57.80 |
+| GPT-6.3 Astra, low | 91.0 % | 96.5 % | 93.4 % | about $57.70 |
+| GPT-6.2 Sol, medium | 90.3 % | 95.8 % | 88.8 % | about $16.10 |
+| Claude Sonnet 5.6, low | 90.3 % | 95.8 % | 92.4 % | about $21.80 |
+| GPT-6.2 Sol, low | 89.6 % | 94.4 % | 91.2 % | about $14.40 |
+| Claude Opus 5.6, low | 89.6 % | 93.8 % | 93.3 % | about $43.70 |
+| Claude Fable 5.2, low | 88.2 % | 94.4 % | 94.2 % | about $87.40 |
+| Claude Sonnet 5.6, medium | 88.2 % | 95.8 % | 94.3 % | about $23.40 |
+| GPT-6.1 Terra, medium | 87.5 % | 95.1 % | 93.5 % | about $7.20 |
+| GPT-6.1 Terra, low | 86.8 % | 94.4 % | 94.6 % | about $7.20 |
+| Claude Haiku 5.5, medium | 86.1 % | 93.1 % | 86.7 % | about $2.50 |
+
+Neon medium (93.1 %, category 97.9 %) reached the highest food accuracy at four times Helium's cost. Because this is one run over 144 lines (0.7 percentage points per line), gaps of one to two lines are within single-run variance. Gemini Helium low tied Opus medium for second on food (91.7 %), led all models on varieties (96.0 %), and beat Fable medium, Astra and Sol on food at about $16.30 per 1,000 receipts, so it stays the primary model. GPT-6.1 Terra (86.8 to 87.5 % food at about $7.20) sits between Haiku and Sonnet, while Haiku (86.1 % at about $2.50) stays the cheapest fallback. Costs in this table are higher than the 27-receipt API run because these 6 receipts average 24 lines instead of 10 and CLI output token counts include CLI-side reasoning overhead. List prices per million input and output tokens used for the estimates are $3 and $15 for Neon, $8 and $40 for Astra and Fable, $2 and $10 for Sol, $1 and $5 for Terra, and $4 and $20 for Opus (OpenAI models estimated at 2.60 characters per token).
+
 #### Our own matching first
 
 Measured on 391 lines from 38 receipts that the matcher had not learned when they were scanned, on the real APIs, with the smaller catalog of that time and no varieties:
@@ -865,11 +888,11 @@ The catalog lists usual varieties for some foods, such as `Still, Medium, Sprude
 
 `GEROLST.MEDIUM` became "Medium" instead of "Gerolsteiner Medium", and `REWE Bio Weizenmehl Type 550` became "Bio 550" instead of "550". No line lost a "Bio", "Laktosefrei" or "vegan". A stricter sentence, to answer only the usual variety, reached 40 lines with Helium but turned `LAKFR H-MILCH 1.5%` into "1,5 %".
 
-To compare models again, run this from `backend`, with the receipts to test after `--test`:
+To compare models again, run this from `backend`, with the receipts to test after `--test` (all local evaluation scripts other than `scripts/gemini_cost.py` use local subscription CLIs rather than API keys):
 
 ```sh
 uv run python -m scripts.optimize_identify --test dm-ebon lidl-app --save out \
-  --bench agy/gemini-helium-low claude/haiku:medium claude/claude-sonnet-5-6:medium
+  --bench agy/gemini-helium-low claude/haiku:medium codex/gpt-6.1-terra:low codex/gpt-6.2-sol:medium
 ```
 
 ### Varieties from text
