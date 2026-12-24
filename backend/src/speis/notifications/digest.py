@@ -50,11 +50,12 @@ class DigestLot(Struct, frozen=True):
     min_quantity: int = 0
 
 
-# Where a lot stands on the three days the reminder names it: the day before its date, the date
-# itself, and the day after. Earlier and later days are silent, so the reminder for a lot ends; an
-# older overdue lot is left to the in-app ExpiredPrompt.
-Due = Literal["yesterday", "today", "tomorrow"]
-_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 1: "tomorrow"}
+# Where a lot stands on the three days the reminder names it: two days before its date, while a
+# meal can still be planned around it, the date itself, and the day after. The day before is
+# silent, so a lot is named three times and not four. Earlier and later days are silent too, so
+# the reminder for a lot ends; an older overdue lot is left to the in-app ExpiredPrompt.
+Due = Literal["yesterday", "today", "in_two_days"]
+_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 2: "in_two_days"}
 
 
 def due(expires_on: date | None, today: date) -> Due | None:

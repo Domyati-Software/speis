@@ -66,7 +66,7 @@ TEXTS: dict[Locale, dict[str, str]] = {
             "{first} passed its use-by date yesterday. Please do not eat it anymore."
         ),
         "expiring.today": "{first} expires today.",
-        "expiring.tomorrow": "{first} expires tomorrow.",
+        "expiring.in_two_days": "{first} expires in 2 days.",
         "expiring.more_one": "Plus 1 more.",
         "expiring.more_other": "Plus {more} more.",
         "check.title": "Fridge check",
@@ -95,7 +95,7 @@ TEXTS: dict[Locale, dict[str, str]] = {
             "{first} ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen."
         ),
         "expiring.today": "{first} läuft heute ab.",
-        "expiring.tomorrow": "{first} läuft morgen ab.",
+        "expiring.in_two_days": "{first} läuft übermorgen ab.",
         "expiring.more_one": "Dazu noch 1 Sache.",
         "expiring.more_other": "Dazu noch {more} Sachen.",
         "check.title": "Kühlschrank-Check",
