@@ -12,6 +12,10 @@ from speis.db.models import FoodReferencePrice, HouseholdImpactSettings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.rewe import parse_rewe
+from speis.stock.apply import Lot
+from speis.stock.commands import LotKey
+from speis.stock.routes import spoiled_early_in
+from speis.stock.state import StoredState
 from tests.stock_helpers import CREAM, MILK, NOW, Home, command
 
 EGGS = str(built_in_food_id("eggs"))
@@ -358,24 +362,54 @@ async def test_concurrent_skips_only_save_once(anna: Home) -> None:
         ),
     ],
 )
-async def test_impact_says_where_a_food_was_thrown_away_before_its_date(
-    anna: Home, throws: list[tuple[str, int | None]], expected: str | None
+def test_spoiled_early_in_picks_place_when_half_or_more_spoiled_early(
+    throws: list[tuple[str, int | None]], expected: str | None
 ) -> None:
     """Each throw is the place a pack was kept and the days it still had when thrown away."""
-    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    zone = ZoneInfo("Europe/Berlin")
+    now = datetime(2026, 12, 10, 12, 0, tzinfo=zone)
+    places = {
+        "fridge": UUID("00000000-0000-0000-0000-000000000001"),
+        "pantry": UUID("00000000-0000-0000-0000-000000000002"),
+    }
+    food_id = UUID(MILK)
+    rows: list[tuple[datetime, StoredState]] = []
     for place, days_left in throws:
-        lot = {
-            "location_id": getattr(anna, place),
-            "expires_on": days_left
-            if days_left is None
-            else (now + timedelta(days=days_left)).date().isoformat(),
-        }
-        await anna.send(
-            at(now - timedelta(days=4), anna.add(**lot)),
-            at(now, command("discard", lot=anna.key(**lot))),
+        expires_on = None if days_left is None else (now + timedelta(days=days_left)).date()
+        loc = places[place]
+        key = LotKey(food_id=food_id, location_id=loc, expires_on=expires_on)
+        lot = Lot(
+            food_id=food_id,
+            location_id=loc,
+            expires_on=expires_on,
+            units=1,
+            level="full",
+            date_kind="best_before",
+            opened_on=None,
+            needs_review=False,
+            estimated=False,
+            added_by=None,
+            added_at=now - timedelta(days=4),
+            last_confirmed_at=now - timedelta(days=4),
+            last_confirmed_by=None,
         )
+        rows.append((now, StoredState(lots=[(key, lot)])))
+
+    assert spoiled_early_in(rows, zone) == (places[expected] if expected else None)
+
+
+async def test_impact_reports_early_location_id(anna: Home) -> None:
+    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    lot = {
+        "location_id": anna.fridge,
+        "expires_on": (now + timedelta(days=3)).date().isoformat(),
+    }
+    await anna.send(
+        at(now - timedelta(days=4), anna.add(**lot)),
+        at(now, command("discard", lot=anna.key(**lot))),
+    )
 
     report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
 
     [milk] = report["top_wasted"]
-    assert milk["early_location_id"] == (expected and getattr(anna, expected))
+    assert milk["early_location_id"] == anna.fridge

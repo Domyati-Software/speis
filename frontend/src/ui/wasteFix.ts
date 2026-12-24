@@ -2,6 +2,8 @@ import { type FoodChoice, type Location, predictionAt } from "./model";
 
 type Wasted = { tip: "opened" | "days"; days: number; early_location_id?: string | null };
 
+export type ShelfLifeFix = { food: FoodChoice; location: Location; days: number };
+
 /**
  * A shorter shelf life for a food the household keeps throwing away before its date: one day less
  * than it usually lasted, in the place most of it was kept. Null when the food was mostly thrown
@@ -12,7 +14,7 @@ export function shorterShelfLife(
   wasted: Wasted,
   food: FoodChoice | undefined,
   locations: readonly Location[],
-): { food: FoodChoice; location: Location; days: number } | null {
+): ShelfLifeFix | null {
   const location = locations.find((l) => l.id === wasted.early_location_id);
   if (wasted.tip !== "days" || !food || !location) return null;
   const days = wasted.days - 1;

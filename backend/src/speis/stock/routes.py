@@ -217,8 +217,12 @@ def _add_months(month: date, months: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
+def _discarded_lots(rows: list[tuple[datetime, StoredState]]) -> list[tuple[datetime, Lot]]:
+    return [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+
+
 def _waste_tip(rows: list[tuple[datetime, StoredState]]) -> tuple[Literal["opened", "days"], int]:
-    before = [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+    before = _discarded_lots(rows)
     opened = sum(1 for _, lot in before if lot.opened_on is not None)
     ages = [max(0, (at - lot.added_at).days) for at, lot in before]
     usual = median_low(ages) if ages else 0
@@ -229,7 +233,7 @@ def spoiled_early_in(rows: list[tuple[datetime, StoredState]], zone: ZoneInfo) -
     """The place most of these thrown-away lots were kept, when at least half of them were thrown
     away before their date or had no date. None when most were thrown away on or after their
     date: the household was warned in time, and an earlier date would only add waste."""
-    before = [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+    before = _discarded_lots(rows)
     early = sum(
         1
         for at, lot in before
