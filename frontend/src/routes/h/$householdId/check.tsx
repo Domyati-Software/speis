@@ -35,6 +35,7 @@ import {
   snoozeLot,
   unsnoozeLot,
 } from "../../../ui/drift";
+import { haptic } from "../../../ui/haptics";
 import type { FoodChoice, Household, IsoDate, Location, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
 import { SheetToast, useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
@@ -359,6 +360,8 @@ function CheckRunner({
   const applyPlan = (item: StockItem, plan: ReturnType<typeof planAnswer>) => {
     const { command, next, effect } = plan;
     const runId = next.runId;
+    // The last answer of a check feels like one: it is done.
+    haptic(next.finishedAt === null ? "tap" : "confirm");
     send(command);
     updateSession(next);
     if (effect.kind === "still") return;

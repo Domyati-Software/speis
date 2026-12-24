@@ -133,6 +133,8 @@
     "rescued_one": "Diese Woche {{count}} Sache gerettet.",
     "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
     "more": "+ {{count}} mehr",
+    "basket_one": "{{count}} Sache wartet im Korb",
+    "basket_other": "{{count}} Sachen warten im Korb",
     "groups": {
       "today": "Heute & überfällig",
       "next3": "Nächste 3 Tage",
@@ -976,7 +978,15 @@
     },
     "scanBarcode": "Barcode",
     "showCamera": "Kamera zeigen",
-    "hideCamera": "Kamera ausblenden"
+    "hideCamera": "Kamera ausblenden",
+    "replaced": {
+      "ask": "Noch {{name}} vom {{date}} da?",
+      "askOpen": "Noch {{name}} vom {{date}} da? War schon offen.",
+      "still": "Noch da",
+      "usedUp": "Aufgebraucht",
+      "thrown": "Weggeworfen",
+      "kept": "{{name}} ist noch da"
+    }
   },
   "login": {
     "tagline": "Speis liest selbst unscharfe Bons und lernt aus deinen Korrekturen.",
@@ -1218,11 +1228,9 @@
       "useByEstimatedExplain": "Steht auf der Packung ein abgelaufenes „zu verbrauchen bis“, bitte wegwerfen — gefährliche Keime sieht und riecht man nicht.",
       "stillFine": "Noch gut",
       "stillFineHint": "in 2 Tagen nochmal prüfen",
-      "stillFineShortHint": "in 2 Tagen prüfen",
       "setBestBefore": "MHD eintragen",
-      "realDateHint": "von der Packung",
-      "realDateLongHint": "Datum von der Packung übernehmen",
       "changeDate": "Datum ändern",
+      "fix": "Steht auf der Packung etwas anderes?",
       "position": "{{position}} von {{count}} zu klären",
       "later": "Später fragen",
       "checkAgain": "{{name}}: wir fragen in 2 Tagen nochmal"
@@ -1731,8 +1739,8 @@
     "toFood": "Zum Lebensmittel"
   },
   "landing": {
-    "metaTitle": "Speis – Die Vorrats-App, die von euch lernt",
-    "metaDescription": "Scanne einen Kassenbon für euren gemeinsamen Vorrat. Speis Intelligence lernt, wo ihr Lebensmittel lagert und wie lange sie halten, und füllt beides beim nächsten Scan aus.",
+    "metaTitle": "Speis – Die Vorrats-App, die sich per Kassenbon füllt",
+    "metaDescription": "Kassenbon fotografieren, und der ganze Einkauf liegt im gemeinsamen Vorrat. Speis liest Bons von Aldi, Lidl, REWE und EDEKA und merkt sich eure Korrekturen.",
     "nav": {
       "skip": "Zum Inhalt",
       "features": "Funktionen",
@@ -1745,14 +1753,68 @@
       "darkMode": "Dunklen Modus aktivieren"
     },
     "hero": {
-      "title": "Die Vorrats-App,",
-      "accent": "die von euch lernt.",
-      "subtitle": "Speis Intelligence lernt eure Bonkürzel und schätzt mit euren Angaben, wie lange Lebensmittel bei euch halten.",
+      "title": "Bon rein.",
+      "accent": "Vorrat steht.",
+      "subtitle": "Ein Foto vom Kassenbon, und der ganze Einkauf liegt im Vorrat. Ohne Abtippen, ohne Barcode für Barcode.",
       "ctaPrimary": "Kostenlos starten",
       "ctaSecondary": "So geht’s",
       "stores": "Liest Kassenbons von",
       "useMilk": "Als leer markieren",
-      "autoAdded": "Automatisch ergänzt"
+      "autoAdded": "Automatisch ergänzt",
+      "kicker": "Die Vorrats-App ohne Tipparbeit",
+      "stamp": "EIN FOTO • GANZER EINKAUF • EIN FOTO • GANZER EINKAUF • ",
+      "price": "1×"
+    },
+    "tape": {
+      "typing": "Kein Abtippen",
+      "barcodes": "Kein Barcode-Marathon",
+      "dates": "Kein Datum-Raten",
+      "twice": "Kein Doppelkauf",
+      "photo": "Ein Foto",
+      "pdf": "Ein PDF",
+      "mail": "Eine Mail",
+      "done": "Fertig"
+    },
+    "effort": {
+      "kicker": "Rechenbeispiel Wocheneinkauf",
+      "title": "{{count}} Artikel.",
+      "accent": "Ein Foto.",
+      "slowTitle": "Barcode für Barcode",
+      "slowBody": "In einer Barcode-App muss jede Packung einzeln vor die Kamera.",
+      "scan": "Barcode {{number}} von {{count}}",
+      "slowTotal": "Scans",
+      "fastTitle": "Mit Speis",
+      "fastBody": "Fotografiert den Bon. Speis schlägt für jede Zeile Lebensmittel, Lagerort und Datum vor. Ihr prüft und bestätigt.",
+      "fastTotal": "Foto",
+      "fastMore": "Oder gar keins: eBons kommen per Mail"
+    },
+    "swap": {
+      "title": "Was ihr euch",
+      "accent": "sparen könnt.",
+      "elsewhere": "Anderswo",
+      "learnOld": "Dasselbe Bonkürzel nächste Woche wieder korrigieren",
+      "learnNew": "Einmal korrigieren, für alle",
+      "learnBody": "Speis merkt sich, welches Lebensmittel hinter einer Bonzeile steckt, und nutzt es beim nächsten Bon, egal wer bei euch scannt.",
+      "mailOld": "Jeden eBon einzeln vom Handy teilen",
+      "mailNew": "Weiterleitung einmal einrichten",
+      "mailBody": "eBons von REWE, Nahkauf, EDEKA, Wolt Market und Flink kommen per Mail an die Speis-Adresse eures Haushalts.",
+      "storesOld": "Ein Scanner für Bons aus aller Welt",
+      "storesNew": "Spezialisiert auf Deutschland und Österreich",
+      "storesBody": "Aldi, Lidl, REWE, EDEKA, Kaufland, dm, BILLA, SPAR, HOFER und weitere haben je einen eigenen Leser, der Aufbau und Kürzel der Kette kennt.",
+      "datesOld": "Für jede Packung ein Datum eintippen",
+      "datesNew": "Daten aus eurer eigenen Küche",
+      "datesBody": "Speis schätzt aus euren früheren Angaben, wie lange ein Lebensmittel an seinem Platz hält. Die Tilde zeigt eine Schätzung.",
+      "restockOld": "Merken, was leer ist, und aufschreiben",
+      "restockNew": "Das Letzte schreibt sich selbst auf",
+      "restockBody": "Ist die letzte Packung leer, steht sie auf der gemeinsamen Einkaufsliste. Liegt noch eine zu Hause, kommt sie nicht auf die Liste.",
+      "botsNew": "Fragt die KI, die ihr schon nutzt",
+      "botsBody": "Gemini, ChatGPT und Claude sehen in euren Vorrat, gleichen eure Rezepte ab und ergänzen die Liste.",
+      "botsMore": "Beispielchat ansehen",
+      "note": "Verglichen mit den öffentlichen Produktseiten von 16 Vorrats- und Einkaufs-Apps am 24. Dezember 2026. Nicht jeder Punkt trifft auf jede App zu.",
+      "notTitle": "Wann Speis nicht passt",
+      "notNutrition": "Ihr wollt Kalorien, Makros oder einen Wochenplan. Speis kennt, was zu Hause liegt.",
+      "notStores": "Ihr kauft außerhalb von Deutschland und Österreich ein. Andere Bons klappen nur, wenn Speis jeden Preis lesen kann.",
+      "notReceipt": "Ihr hebt nie einen Bon auf. Barcode und Suche gehen, aber Artikel für Artikel."
     },
     "demo": {
       "market": "Frischemarkt",
@@ -1841,9 +1903,10 @@
       "listLabel": "Parmesan"
     },
     "cta": {
-      "title": "Was steht auf deinem Bon?",
+      "title": "Lass den Bon",
       "body": "Scanne deinen nächsten Kassenbon und lade alle ein, mit denen du kochst.",
-      "button": "Haushalt starten"
+      "button": "Haushalt starten",
+      "accent": "die Arbeit machen."
     },
     "footer": {
       "tagline": "Speis — Vorrat, Kühlschrank & Gefrierfach gemeinsam im Blick.",
