@@ -15,7 +15,8 @@ The [guide](../frontend/scripts/design-system/guide.tsx) imports the app stylesh
 | Source | Owns |
 | --- | --- |
 | [System styles](../frontend/src/ui/system.css) | Theme colours, Tailwind colour names, measurements, type roles, surfaces, actions, navigation and fields |
-| [App base](../frontend/src/index.css) | Fonts, category tiles, focus defaults, press feedback and reduced motion |
+| [App base](../frontend/src/index.css) | Fonts, category tiles, focus defaults, press feedback, the motion keyframes and reduced motion |
+| [Motion](../frontend/src/ui/motion.ts) | The way out of a sheet and rows gliding to a new place |
 | [Household layout](../frontend/src/ui/household.css) | Header, tabs, responsive food lists and the unpack area |
 | [Shared controls](../frontend/src/ui/parts.tsx) and [Stepper](../frontend/src/ui/Stepper.tsx) | Buttons, choices, quantities, switches, expiry badges and food tiles |
 | [Action icons](../frontend/src/ui/Icon.tsx) and [food illustration guide](food-icons.md) | Recognisable controls and ingredients |
@@ -85,6 +86,22 @@ Give each field a label independent of its placeholder. Aim for 44 px touch targ
 The [recipe editor](../frontend/src/recipes/RecipeForm.tsx) shows how the pieces fit together. A name enables Save, Enter moves from the name to ingredient search, and quantities stay beside each ingredient. The [ingredient picker](../frontend/src/recipes/IngredientEditor.tsx) supports keyboard selection and adding an unfamiliar food.
 
 The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row.
+
+## Motion
+
+Motion says what happened: where a sheet came from, that a tap was taken, where a row went. It never makes anyone wait, so nothing runs longer than about a third of a second and nothing blocks a tap.
+
+| Moment | What moves |
+| --- | --- |
+| A page opens | Its blocks rise in one after the other. `tab-page` does this by itself. A page outside the tabs puts `page-enter` on the block that holds its content. |
+| A sheet opens or closes | `Sheet` rises from the bottom edge on a phone and grows from the middle from 640 px. It leaves the same way. One sheet replacing another fades where it stands. |
+| A row arrives or leaves | The rows and blocks around it glide to their new place, and the new row grows in. Pass `listMotion` as the `ref` of the page and put `data-motion` on each group and row. |
+| A tap is taken | `pressable` gives under the finger. A tab icon, a tick and a count chip pop with `pop-in`. A stepper's number ticks with `tick-in`. |
+| A count changes | `CountChip` pops only when its number changes, never when the page opens. Use `useChanged` for the same rule elsewhere. |
+
+Three curves cover everything: `--ease-out` for things that arrive, `--ease-sheet` for a sheet, and `--ease-spring` for the small things that confirm a tap. Do not use the spring on anything larger than an icon.
+
+An element must not keep a transform after it has arrived, because a transformed block holds on to the fixed bars inside it. So entrances fill backwards only, and `Sheet` renders on the body. With reduced motion, things fade instead of travel, and rows change place at once.
 
 ## Review a change
 

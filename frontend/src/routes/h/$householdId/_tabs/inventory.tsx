@@ -23,6 +23,7 @@ import {
   relativeDay,
   type StockItem,
 } from "../../../../ui/model";
+import { listMotion } from "../../../../ui/motion";
 import {
   Avatar,
   LevelBars,
@@ -104,7 +105,7 @@ function Inventory() {
   const activeCategory = categories.find((entry) => entry.key === category);
 
   return (
-    <div className="tab-page">
+    <div ref={listMotion} className="tab-page">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title min-[375px]:text-[32px] sm:text-[38px]">
           {t("inventory.title")}
@@ -263,9 +264,9 @@ function Inventory() {
           ) : (
             <div className="inventory-shelves">
               {sections.map((section) => (
-                <section key={section.key} className="stock-section min-w-0">
+                <section key={section.key} data-motion className="stock-section min-w-0">
                   <SectionTitle count={section.items.length}>{section.title}</SectionTitle>
-                  <div className="inventory-list surface-group">
+                  <div className="inventory-list overflow-clip surface-group">
                     {byFood(section.items)
                       .map((group) => ({ group, label: groupName(group) }))
                       .sort((a, b) => a.label.localeCompare(b.label, language))
@@ -477,7 +478,7 @@ function FoodCard({
   } as const;
 
   return (
-    <div>
+    <div data-motion>
       <div className={`flex items-center ${single ? HOLDABLE : ""}`}>
         <Link
           {...link}

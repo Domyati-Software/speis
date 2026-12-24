@@ -20,6 +20,7 @@ import {
   type TileHue,
   todayIso,
 } from "./model";
+import { useChanged } from "./motion";
 
 export function useLanguage(): Language {
   const { i18n } = useTranslation();
@@ -318,7 +319,7 @@ export function EmptyState({
 }) {
   return (
     <section className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-10 text-center sm:py-16">
-      <div aria-hidden="true" className="mb-3 flex items-center">
+      <div aria-hidden="true" className="empty-art mb-3 flex items-center">
         <span
           data-tile="amber"
           className="flex size-14 -rotate-12 items-center justify-center rounded-2xl bg-[var(--tb)] text-[var(--tf)]"
@@ -371,8 +372,12 @@ export function SectionTitle({
 
 /** How many rows a group holds, the same chip beside every group heading. */
 export function CountChip({ count }: { count: number }) {
+  const changed = useChanged(count);
   return (
-    <span className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-[13px] font-extrabold text-ink-2 tabular-nums">
+    <span
+      key={count}
+      className={`inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-[13px] font-extrabold text-ink-2 tabular-nums ${changed ? "pop-in" : ""}`}
+    >
       {count}
     </span>
   );
@@ -542,7 +547,7 @@ export function Checkbox({
           aria-hidden="true"
           className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
         >
-          {checked && <Icon name="check" size={16} strokeWidth={3} />}
+          {checked && <Icon name="check" size={16} strokeWidth={3} className="pop-in" />}
         </span>
         <input
           type="checkbox"

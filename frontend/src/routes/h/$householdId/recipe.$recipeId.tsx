@@ -43,7 +43,7 @@ function RecipeDetail() {
   return (
     <>
       <AppHeader householdId={householdId} wideOnly />
-      <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))] lg:min-h-0 lg:max-w-3xl lg:pt-8">
+      <div className="page-enter mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas px-4 pt-[max(16px,env(safe-area-inset-top))] pb-[calc(160px+env(safe-area-inset-bottom))] lg:min-h-0 lg:max-w-3xl lg:pt-8">
         <div className="flex items-center justify-between">
           <BackToRecipes householdId={householdId} />
           {match && (

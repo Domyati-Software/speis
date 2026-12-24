@@ -34,7 +34,7 @@ function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
       activeOptions={{ exact: tab.exact ?? false }}
       className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold text-ink-2 transition-colors hover:text-brand-ink data-[status=active]:text-brand-ink @max-xs:min-h-[44px] @max-xs:data-[status=active]:bg-brand-soft lg:min-h-11 lg:flex-none lg:flex-row lg:gap-1.5 lg:px-2.5 lg:text-[14px] lg:hover:bg-chip lg:data-[status=active]:bg-brand-soft xl:gap-2 xl:px-3 xl:text-[15px]"
     >
-      <span className="flex h-8 w-13 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-brand-soft @max-xs:hidden lg:size-auto">
+      <span className="tab-icon flex h-8 w-13 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-brand-soft @max-xs:hidden lg:size-auto">
         <Icon name={tab.icon} className="size-6 lg:size-[21px]" />
       </span>
       <span className="text-center [overflow-wrap:anywhere] lg:whitespace-nowrap">

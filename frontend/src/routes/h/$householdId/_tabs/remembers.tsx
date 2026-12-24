@@ -7,6 +7,7 @@ import { ShelfLifeRow, ShelfLifeSheet } from "../../../../household/ShelfLife";
 import { BackHome } from "../../../../ui/HomeLinks";
 import { Icon } from "../../../../ui/Icon";
 import { matchesQuery, type Remembered } from "../../../../ui/model";
+import { listMotion } from "../../../../ui/motion";
 import { Choice, SectionTitle, SkeletonList, useName } from "../../../../ui/parts";
 
 type Kind = "all" | Remembered["kind"];
@@ -65,7 +66,7 @@ function Remembers() {
   const current = items?.find((item) => item.key === open);
 
   return (
-    <div className="tab-page tab-page-narrow">
+    <div ref={listMotion} className="tab-page tab-page-narrow">
       <div className="flex items-center gap-2.5">
         <BackHome
           householdId={householdId}
@@ -136,7 +137,12 @@ function Remembers() {
         ].map(
           (section) =>
             section.rows.length > 0 && (
-              <section key={section.key} aria-label={section.title} className="flex flex-col gap-2">
+              <section
+                key={section.key}
+                data-motion
+                aria-label={section.title}
+                className="flex flex-col gap-2"
+              >
                 <SectionTitle count={section.rows.length}>{section.title}</SectionTitle>
                 <ul className="m-0 list-none overflow-hidden surface-group p-0">
                   {section.rows.map((item) =>
