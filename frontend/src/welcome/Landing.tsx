@@ -1,4 +1,4 @@
-import { type PointerEvent, useState } from "react";
+import { type PointerEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptStores, STORES } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
@@ -10,12 +10,14 @@ import { IntelligenceDemo, ReceiptGuide } from "./IntelligenceDemo";
 import { KitchenDemo, ShoppingDemo } from "./KitchenDemo";
 import { PublicLayout } from "./PublicLayout";
 import { useDemoList } from "./useDemoList";
+import { useSeen } from "./useSeen";
 
 import "./illustrations.css";
 import "./Landing.css";
 import "./IntelligenceDemo.css";
 import "./KitchenDemo.css";
 import "./DinnerDemo.css";
+import "./Motion.css";
 
 function StartLink({ bottom = false }: { bottom?: boolean }) {
   const { t } = useTranslation();
@@ -26,29 +28,25 @@ function StartLink({ bottom = false }: { bottom?: boolean }) {
       id={bottom ? "landing-bottom-cta" : "landing-hero-cta"}
     >
       {t(bottom ? "landing.cta.button" : "landing.hero.ctaPrimary")}
-      <Icon name="down" className="-rotate-90" />
+      <Icon name="down" className="start-arrow -rotate-90" />
     </a>
   );
 }
 
-const stickers = [
-  "tomato",
-  "milk",
-  "cheese",
-  "avocado",
-  "pretzel",
-  "lemon",
-  "egg",
-  "strawberry",
-] as const;
+const stickers = {
+  hero: ["tomato", "milk", "cheese", "avocado", "pretzel", "lemon", "egg", "strawberry"],
+  cta: ["tomato", "lemon", "milk"],
+} as const;
 
-/** Groceries drifting around the headline. They lean away from a mouse. */
-function Stickers() {
+/** Groceries drifting around a headline. In the hero they lean away from a mouse. */
+function Stickers({ place }: { place: keyof typeof stickers }) {
   return (
-    <div className="hero-stickers" aria-hidden="true">
-      {stickers.map((name) => (
-        <span key={name}>
-          <FoodIcon name={name} />
+    <div className={`${place}-stickers`} aria-hidden="true">
+      {stickers[place].map((name) => (
+        <span key={name} className="sticker">
+          <span className="sticker-art">
+            <FoodIcon name={name} />
+          </span>
         </span>
       ))}
     </div>
@@ -106,12 +104,14 @@ export function Landing() {
   const { receipt, milkTimeLeft, ingredients } = useDemoFoods(scan);
   const { list, pack, toggleMilk, toggleParmesan, question, ask } = useDemoList();
   const { t } = useTranslation();
+  const main = useRef<HTMLElement>(null);
+  useSeen(main, ".store-line, .story-step, .site-cta");
   return (
     <PublicLayout path="/">
-      <main id="main">
+      <main id="main" ref={main}>
         <section className="pantry-hero" onPointerMove={lean}>
           <div className="site-width hero-copy">
-            <Stickers />
+            <Stickers place="hero" />
             <p className="site-kicker">{t("landing.hero.kicker")}</p>
             <h1>
               <span>{t("landing.hero.title")}</span> <em>{t("landing.hero.accent")}</em>
@@ -162,6 +162,7 @@ export function Landing() {
         </section>
         <Questions />
         <section className="site-cta">
+          <Stickers place="cta" />
           <div className="site-width">
             <div>
               <h2>

@@ -120,10 +120,10 @@
   color: var(--forest);
   font-weight: 650;
 }
-.hero-stickers span {
+.sticker {
   --size: clamp(46px, 6.6vw, 98px);
   position: absolute;
-  z-index: -1;
+  z-index: var(--layer, -1);
   display: grid;
   place-items: center;
   width: var(--size);
@@ -136,49 +136,49 @@
   translate: calc(var(--lean-x, 0) * var(--depth) * 1px) calc(var(--lean-y, 0) * var(--depth) * 1px);
   transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.hero-stickers span:nth-child(1) {
+.hero-stickers .sticker:nth-child(1) {
   --tint: #ffd0c2;
   --turn: -12deg;
   --depth: 46;
   left: 3%;
   top: 4%;
 }
-.hero-stickers span:nth-child(2) {
+.hero-stickers .sticker:nth-child(2) {
   --tint: #c3e3ff;
   --turn: 9deg;
   --depth: -34;
   right: 4%;
   top: 0;
 }
-.hero-stickers span:nth-child(3) {
+.hero-stickers .sticker:nth-child(3) {
   --tint: #ffe9a8;
   --turn: 14deg;
   --depth: 62;
   left: -1%;
   top: 43%;
 }
-.hero-stickers span:nth-child(4) {
+.hero-stickers .sticker:nth-child(4) {
   --tint: #d9f2b4;
   --turn: -8deg;
   --depth: -58;
   right: -1%;
   top: 37%;
 }
-.hero-stickers span:nth-child(5) {
+.hero-stickers .sticker:nth-child(5) {
   --tint: #f6dcb9;
   --turn: -6deg;
   --depth: 28;
   left: 9%;
   top: 78%;
 }
-.hero-stickers span:nth-child(6) {
+.hero-stickers .sticker:nth-child(6) {
   --tint: #fff3b0;
   --turn: 11deg;
   --depth: -40;
   right: 8%;
   top: 74%;
 }
-.hero-stickers span:nth-child(7) {
+.hero-stickers .sticker:nth-child(7) {
   --tint: #fff;
   --turn: 6deg;
   --depth: 80;
@@ -186,7 +186,7 @@
   top: -3%;
   --size: clamp(38px, 4.2vw, 62px);
 }
-.hero-stickers span:nth-child(8) {
+.hero-stickers .sticker:nth-child(8) {
   --tint: #ffd3dd;
   --turn: -14deg;
   --depth: -72;
@@ -389,6 +389,29 @@
   width: min(34vw, 420px);
   filter: drop-shadow(0 18px 0 #0000002e);
 }
+/* Three groceries on their way into the bag. */
+.cta-stickers {
+  --edge: #050f0a;
+  --layer: 0;
+}
+.cta-stickers .sticker:nth-child(1) {
+  --tint: #ffd0c2;
+  --turn: -10deg;
+  right: 37%;
+  top: 13%;
+}
+.cta-stickers .sticker:nth-child(2) {
+  --tint: #fff3b0;
+  --turn: 12deg;
+  right: 20%;
+  top: 6%;
+}
+.cta-stickers .sticker:nth-child(3) {
+  --tint: #c3e3ff;
+  --turn: -6deg;
+  right: 5%;
+  top: 17%;
+}
 .site-landing .site-foot {
   position: relative;
   overflow: clip;
@@ -426,26 +449,26 @@
     font-size: 12px;
     padding: 5px 12px;
   }
-  .hero-stickers span {
+  .hero-stickers .sticker {
     box-shadow: 3px 3px 0 var(--edge);
   }
-  .hero-stickers span:nth-child(n + 5) {
+  .hero-stickers .sticker:nth-child(n + 5) {
     display: none;
   }
-  .hero-stickers span:nth-child(1) {
+  .hero-stickers .sticker:nth-child(1) {
     left: -22px;
     top: -6px;
   }
-  .hero-stickers span:nth-child(2) {
+  .hero-stickers .sticker:nth-child(2) {
     right: -20px;
     top: -10px;
   }
-  .hero-stickers span:nth-child(3) {
+  .hero-stickers .sticker:nth-child(3) {
     left: -26px;
     top: auto;
     bottom: 2px;
   }
-  .hero-stickers span:nth-child(4) {
+  .hero-stickers .sticker:nth-child(4) {
     right: -24px;
     top: auto;
     bottom: 8px;
@@ -474,6 +497,20 @@
   .site-landing .site-cta img {
     width: 200px;
   }
+  .cta-stickers .sticker:nth-child(1) {
+    right: auto;
+    left: 7%;
+    top: auto;
+    bottom: 96px;
+  }
+  .cta-stickers .sticker:nth-child(2) {
+    right: 7%;
+    top: auto;
+    bottom: 132px;
+  }
+  .cta-stickers .sticker:nth-child(3) {
+    display: none;
+  }
 }
 
 @media (max-width: 375px) {
@@ -487,98 +524,5 @@
   }
   .site-landing .site-language {
     min-width: 34px;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .pantry-hero::before {
-    animation: turn 140s linear infinite;
-  }
-  .hero-stamp {
-    animation: turn 26s linear infinite;
-  }
-  .hero-stickers span > svg {
-    animation: bob 5.2s ease-in-out infinite alternate;
-  }
-  .hero-stickers span:nth-child(even) > svg {
-    animation-duration: 6.4s;
-    animation-direction: alternate-reverse;
-  }
-  .hero-stickers span {
-    animation: land 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
-  }
-  .hero-stickers span:nth-child(2) {
-    animation-delay: 0.08s;
-  }
-  .hero-stickers span:nth-child(3) {
-    animation-delay: 0.16s;
-  }
-  .hero-stickers span:nth-child(4) {
-    animation-delay: 0.24s;
-  }
-  .hero-stickers span:nth-child(n + 5) {
-    animation-delay: 0.32s;
-  }
-  .site-landing .pantry-hero em {
-    animation: mark 0.7s 0.25s cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
-  }
-  @supports (animation-timeline: view()) {
-    .site-landing .story-step > *,
-    .effort-card,
-    .site-landing .site-faq details {
-      animation: rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 42%;
-    }
-    @media (min-width: 768px) {
-      .swap {
-        animation: rise linear both;
-        animation-timeline: view();
-        animation-range: entry 0% entry 42%;
-      }
-    }
-    .foot-word {
-      animation: slide linear both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 60%;
-    }
-  }
-}
-@keyframes turn {
-  to {
-    rotate: 360deg;
-  }
-}
-@keyframes bob {
-  from {
-    transform: translateY(-5%) rotate(-4deg);
-  }
-  to {
-    transform: translateY(5%) rotate(4deg);
-  }
-}
-@keyframes land {
-  from {
-    opacity: 0;
-    scale: 0.3;
-  }
-}
-@keyframes mark {
-  from {
-    background-size: 0 100%;
-  }
-  to {
-    background-size: 100% 100%;
-  }
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(56px) scale(0.96);
-  }
-}
-@keyframes slide {
-  from {
-    transform: translateY(40%);
   }
 }

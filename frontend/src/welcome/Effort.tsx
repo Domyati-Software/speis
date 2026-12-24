@@ -2,6 +2,7 @@ import { type CSSProperties, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { FoodIcon } from "../ui/parts";
+import { useCountUp } from "./useSeen";
 
 import "./Effort.css";
 
@@ -73,6 +74,7 @@ const swaps = [
 export function Effort() {
   const { t } = useTranslation();
   const count = SHOP.length;
+  const [slow, scans] = useCountUp<HTMLParagraphElement>(count);
   return (
     <section className="effort" id="effort" aria-labelledby="effort-title">
       <Tapes />
@@ -97,8 +99,11 @@ export function Effort() {
                 ))}
               </ol>
             </div>
-            <p className="effort-total">
-              <strong className="effort-count">{count}</strong> {t("landing.effort.slowTotal")}
+            <p className="effort-total" ref={slow}>
+              <strong key={scans} className="effort-count">
+                {scans}
+              </strong>{" "}
+              {t("landing.effort.slowTotal")}
             </p>
           </article>
           <article className="effort-card effort-fast">
@@ -126,9 +131,9 @@ export function Effort() {
           {t("landing.swap.title")} <em>{t("landing.swap.accent")}</em>
         </h3>
         <ul className="swaps">
-          {swaps.map(([key, icon]) => (
-            <li key={key} className="swap">
-              <Icon name={icon} size={26} />
+          {swaps.map(([key, icon], index) => (
+            <li key={key} className="swap" style={{ "--n": index } as CSSProperties}>
+              <Icon name={icon} size={26} className="swap-icon" />
               <p className="swap-old">
                 <span className="swap-tag">{t("landing.swap.elsewhere")}</span>{" "}
                 {t(`landing.swap.${key}Old`)}

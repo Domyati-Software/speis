@@ -75,6 +75,7 @@
   rotate: -1deg;
 }
 .effort-fast {
+  position: relative;
   background: var(--lime);
   color: var(--ink);
   rotate: 1deg;
@@ -93,6 +94,7 @@
   line-height: 1;
 }
 .effort-count {
+  display: inline-block;
   font: 650 clamp(96px, 15vw, 216px) / 0.82 var(--font-display);
   letter-spacing: -0.07em;
 }
@@ -102,7 +104,9 @@
 
 /* The slow way: a list that never ends. */
 .effort-chores {
-  height: clamp(180px, 20vw, 250px);
+  --tall: clamp(180px, 20vw, 250px);
+  position: relative;
+  height: var(--tall);
   margin-top: 22px;
   overflow: clip;
   mask: linear-gradient(transparent, #000 22% 78%, transparent);
@@ -202,7 +206,7 @@
   background: none;
   box-shadow: none;
 }
-.swap > svg {
+.swap-icon {
   width: 46px;
   height: 46px;
   padding: 9px;
@@ -303,42 +307,5 @@
   .swap:nth-child(n) {
     flex: 0 0 min(82%, 340px);
     scroll-snap-align: start;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tape > div {
-    animation: tape 38s linear infinite;
-  }
-  .tape-forest > div {
-    animation-direction: reverse;
-  }
-  .effort-chores ol {
-    animation: chores 34s linear infinite;
-  }
-  .effort-shelf > * {
-    animation: stock 7s ease-out infinite backwards;
-    animation-delay: calc(var(--n) * 55ms);
-  }
-}
-@keyframes tape {
-  to {
-    transform: translateX(-50%);
-  }
-}
-@keyframes chores {
-  to {
-    transform: translateY(-50%);
-  }
-}
-@keyframes stock {
-  0% {
-    opacity: 0;
-    scale: 0.2;
-  }
-  6%,
-  100% {
-    opacity: 1;
-    scale: 1;
   }
 }
