@@ -30,6 +30,12 @@ import {
   InlineFoodSearch,
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
+import {
+  hideFirstReceiptRecap,
+  recapsFirstReceipt,
+  receiptRecap,
+  showFirstReceiptRecap,
+} from "../../../add/firstReceipt";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
 import { boughtRows, MAX_QUESTIONS, replacedLots } from "../../../add/overlap";
 import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
@@ -57,6 +63,7 @@ import { useReceiptImport } from "../../../add/useReceiptImport";
 import { type PreviousReview, useReceiptMoves } from "../../../add/useReceiptMoves";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
+import { forgetFirstReceipt, rememberFirstReceipt } from "../../../data/device";
 import { codeTail } from "../../../data/map";
 import {
   useCommands,
@@ -364,7 +371,8 @@ function Unpack({
     else void router.navigate({ to: "/h/$householdId", params: { householdId }, ...options });
   };
 
-  const saveAndLeave = () => {
+  /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. */
+  const saveAndLeave = (toEatSoon = false) => {
     document.documentElement.style.removeProperty("--toast-offset");
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
@@ -391,7 +399,14 @@ function Unpack({
     if (trip.mine && stateRef.current.session.some((e) => !e.undone && !e.staged)) {
       void trip.end().catch(() => undefined);
     }
-    navigateAway({ ignoreBlocker: true });
+    if (toEatSoon) {
+      void router.navigate({
+        to: "/h/$householdId",
+        params: { householdId },
+        replace: true,
+        ignoreBlocker: true,
+      });
+    } else navigateAway({ ignoreBlocker: true });
   };
 
   const { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList } =
@@ -492,11 +507,20 @@ function Unpack({
     step({ type: "added", entries });
     rememberShop(householdId, boughtRows(entries.map((e) => ({ ...e, lot: entryLot(e) }))), today);
     setOverlay(null);
-    if (!hasStaged()) saveAndLeave();
+    // A household's first receipt gets a recap of what it did, on Eat soon. Every later one
+    // stays as it was.
+    const recapped = entries.length > 0 && recapsFirstReceipt(householdId, household?.totalAdded);
+    if (!hasStaged()) saveAndLeave(recapped);
     if (entries.length === 0) return;
+    if (recapped) showFirstReceiptRecap(householdId, receiptRecap(entries));
+    rememberFirstReceipt(householdId);
     toast({
       message: t("add.receipt.added", { count: addedCount(entries) }),
       undo: () => {
+        if (recapped) {
+          hideFirstReceiptRecap();
+          forgetFirstReceipt(householdId);
+        }
         for (const entry of [...entries].reverse()) undoEntry(entry);
         // The take goes last: undoing it puts a waiting receipt back.
         for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);

@@ -2164,5 +2164,13 @@
     "gone": "{{name}} is gone.",
     "missing": "{{name}} is no longer at home.",
     "expired": "This check is no longer here."
+  },
+  "firstReceipt": {
+    "title": "Your first receipt is in",
+    "count_one": "1 item is now in your stock.",
+    "count_other": "{{count}} items are now in your stock.",
+    "first": "First up: {{name}}, {{when}}",
+    "body": "Eat soon always shows on top what has to go first.",
+    "dismiss": "Close this note"
   }
 }
