@@ -5,7 +5,15 @@ import msgspec
 import pytest
 
 from speis.domain import DateKind, Locale
-from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
+from speis.notifications.digest import (
+    Check,
+    Digest,
+    DigestLot,
+    Expiring,
+    digest,
+    due_slots,
+    slot_messages,
+)
 from speis.notifications.push import message_badge, message_push
 from speis.notifications.text import (
     TEXTS,
@@ -207,6 +215,36 @@ def test_unsure_nudges_wait_a_week(nudged_days_ago: int, sends: bool) -> None:
     nudged_on = TODAY - timedelta(days=nudged_days_ago)
 
     assert (digest(unsure_lots(3), TODAY, nudged_on) is not None) is sends
+
+
+@pytest.mark.parametrize(
+    ("every_days", "nudged_days_ago", "sends"),
+    [
+        pytest.param(3, 2, False, id="3-day-cadence-too-soon"),
+        pytest.param(3, 3, True, id="3-day-cadence-due"),
+        pytest.param(14, 13, False, id="14-day-cadence-too-soon"),
+        pytest.param(14, 14, True, id="14-day-cadence-due"),
+    ],
+)
+def test_unsure_nudges_respect_custom_cadence(
+    every_days: int, nudged_days_ago: int, sends: bool
+) -> None:
+    nudged_on = TODAY - timedelta(days=nudged_days_ago)
+
+    result = digest(unsure_lots(3), TODAY, nudged_on, check_every=timedelta(days=every_days))
+    assert (result is not None) is sends
+
+
+def test_unbundled_slot_messages_emits_expiry_and_check_separately() -> None:
+    both = [*unsure_lots(4), lot("Milch", expires_in=1)]
+
+    assert slot_messages(both, TODAY, None, combine_check_with_expiry=False) == [
+        Expiring(1, "Milch", "tomorrow", "best_before"),
+        Check(count=4, first="Old 0"),
+    ]
+    assert slot_messages(
+        both, TODAY, TODAY - timedelta(days=2), combine_check_with_expiry=False
+    ) == [Expiring(1, "Milch", "tomorrow", "best_before")]
 
 
 @pytest.mark.parametrize(

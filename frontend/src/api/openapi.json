@@ -7305,6 +7305,12 @@
                     "notify_check": {
                         "type": "boolean"
                     },
+                    "check_every_days": {
+                        "type": "integer"
+                    },
+                    "combine_check_with_expiry": {
+                        "type": "boolean"
+                    },
                     "notify_trips": {
                         "type": "boolean"
                     },
@@ -7332,7 +7338,9 @@
                 "type": "object",
                 "required": [
                     "can_personalize",
+                    "check_every_days",
                     "check_remind_at",
+                    "combine_check_with_expiry",
                     "icon",
                     "id",
                     "member_count",
@@ -8879,6 +8887,22 @@
                         ]
                     },
                     "notify_check": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "check_every_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 60,
+                        "minimum": 1
+                    },
+                    "combine_check_with_expiry": {
                         "oneOf": [
                             {
                                 "type": "boolean"

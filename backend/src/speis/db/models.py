@@ -16,6 +16,7 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
+    SmallInteger,
     Text,
     Time,
     UniqueConstraint,
@@ -192,6 +193,7 @@ class Membership(Base):
             f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
             name="icon",
         ),
+        CheckConstraint("check_every_days between 1 and 60", name="check_every_days"),
     )
 
     user_id: Mapped[UUID] = mapped_column(
@@ -205,6 +207,8 @@ class Membership(Base):
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
     notify_check: Mapped[bool] = mapped_column(server_default="true")
+    check_every_days: Mapped[int] = mapped_column(SmallInteger(), server_default="7")
+    combine_check_with_expiry: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))

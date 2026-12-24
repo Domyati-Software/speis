@@ -5,7 +5,13 @@ import { toMe } from "./map";
 import { createMembershipSaver, keys } from "./queries";
 import type { ApiMe, SpeisData } from "./speis";
 
-function response(expiry: boolean, trips: boolean, check = true): ApiMe {
+function response(
+  expiry: boolean,
+  trips: boolean,
+  check = true,
+  checkEveryDays = 7,
+  combineCheckWithExpiry = true,
+): ApiMe {
   return {
     id: "anna",
     display_name: "Anna",
@@ -28,6 +34,8 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
         icon: "cottage",
         notify_expiry: expiry,
         notify_check: check,
+        check_every_days: checkEveryDays,
+        combine_check_with_expiry: combineCheckWithExpiry,
         notify_trips: trips,
         can_personalize: false,
         check_remind_at: null,
@@ -115,4 +123,27 @@ it("merges independent notify_check updates without clobbering other switches", 
     households: [{ notifyExpiry: true, notifyCheck: false, notifyTrips: false }],
   });
   expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+});
+
+it("merges independent check_every_days and combine_check_with_expiry updates", async () => {
+  const client = new QueryClient();
+  client.setQueryData(keys.me, toMe(response(true, true, true, 7, true)));
+  const cadence = pendingResponse();
+  const combine = pendingResponse();
+  const data = {
+    updateMembership: vi
+      .fn<SpeisData["updateMembership"]>()
+      .mockReturnValueOnce(cadence.promise)
+      .mockReturnValueOnce(combine.promise),
+  };
+  const save = createMembershipSaver(data, client, "home");
+  const a = save({ check_every_days: 14 });
+  const b = save({ combine_check_with_expiry: false });
+  combine.resolve(response(true, true, true, 7, false));
+  await b;
+  cadence.resolve(response(true, true, true, 14, true));
+  await a;
+  expect(client.getQueryData(keys.me)).toMatchObject({
+    households: [{ checkEveryDays: 14, combineCheckWithExpiry: false }],
+  });
 });

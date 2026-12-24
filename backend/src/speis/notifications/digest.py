@@ -146,6 +146,37 @@ def requested_check(lots: Sequence[DigestLot], today: date) -> Check | None:
     return Check(count=len(queue), first=first.name)
 
 
+def slot_messages(
+    lots: Sequence[DigestLot],
+    today: date,
+    unsure_nudged_on: date | None,
+    household_checked_on: date | None = None,
+    *,
+    include_expiry: bool = True,
+    include_check: bool = True,
+    check_every: timedelta = UNSURE_EVERY,
+    combine_check_with_expiry: bool = True,
+) -> list[Digest]:
+    """What to say for one reminder slot: zero, one, or (when unbundled) two pushes. Expiring
+    lots come first; a due fridge check either rides along in `Expiring.also` or follows as its
+    own `Check` push."""
+    due_today = expiring(lots, today) if include_expiry else None
+    unsure = (
+        _unsure(lots, today, unsure_nudged_on, household_checked_on, check_every)
+        if include_check
+        else []
+    )
+    if due_today is None:
+        return [Check(count=len(unsure), first=unsure[0].name)] if unsure else []
+    if not unsure:
+        return [due_today]
+    # The lots the warning names are asked about already.
+    other = next((lot.name for lot in unsure if due(lot.expires_on, today) is None), None)
+    if combine_check_with_expiry:
+        return [structs.replace(due_today, also=other)]
+    return [due_today, Check(count=len(unsure), first=other or unsure[0].name)]
+
+
 def digest(
     lots: Sequence[DigestLot],
     today: date,
@@ -154,21 +185,25 @@ def digest(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    check_every: timedelta = UNSURE_EVERY,
 ) -> Digest | None:
-    """What to say today, or None for a day with nothing to say. Expiring lots come first, and
-    a fridge check that is due the same day rides along with them."""
-    due_today = expiring(lots, today) if include_expiry else None
-    unsure = _unsure(lots, today, unsure_nudged_on, household_checked_on) if include_check else []
-    if due_today is None:
-        return Check(count=len(unsure), first=unsure[0].name) if unsure else None
-    # The lots the warning names are asked about already.
-    also = next((lot.name for lot in unsure if due(lot.expires_on, today) is None), None)
-    return structs.replace(due_today, also=also)
+    """What to say today when combined into at most one push, or None for a quiet day."""
+    messages = slot_messages(
+        lots,
+        today,
+        unsure_nudged_on,
+        household_checked_on,
+        include_expiry=include_expiry,
+        include_check=include_check,
+        check_every=check_every,
+        combine_check_with_expiry=True,
+    )
+    return messages[0] if messages else None
 
 
 def says_check(message: Digest) -> bool:
     """Whether the reminder asks for a fridge check, alone or along with expiring lots, so the
-    next one waits its week."""
+    next one waits its cadence."""
     return isinstance(message, Check) or message.also is not None
 
 
@@ -177,10 +212,11 @@ def _unsure(
     today: date,
     unsure_nudged_on: date | None,
     household_checked_on: date | None,
+    check_every: timedelta = UNSURE_EVERY,
 ) -> list[DigestLot]:
     """The lots a fridge check is due for, the most doubtful first. Empty while there are
     fewer than three, or while the member or the household had a check lately."""
-    nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
+    nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < check_every
     checked_lately = (
         household_checked_on is not None
         and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN

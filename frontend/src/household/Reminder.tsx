@@ -8,6 +8,7 @@ import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { Sheet } from "../ui/Sheet";
+import { CheckReminderSetting } from "./CheckReminderSetting";
 import { useServerChange } from "./parts";
 
 const ROW = "m-0 px-3.5 py-2.5 text-note font-semibold text-ink-2";
@@ -150,6 +151,17 @@ export function Reminder({ householdId }: { householdId: string }) {
           checked={household.notifyCheck}
           onChange={(on) => act(() => updateMembership({ notify_check: on }))}
         />
+        {household.notifyCheck && (
+          <CheckReminderSetting
+            checkEveryDays={household.checkEveryDays}
+            combineCheckWithExpiry={household.combineCheckWithExpiry}
+            disabled={busy}
+            onChangeCadence={(days) => act(() => updateMembership({ check_every_days: days }))}
+            onChangeCombine={(combine) =>
+              act(() => updateMembership({ combine_check_with_expiry: combine }))
+            }
+          />
+        )}
         {(household.notifyExpiry || household.notifyCheck) && (
           <div className="overflow-hidden rounded-3xl border border-line bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">

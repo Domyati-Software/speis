@@ -646,3 +646,76 @@ async def test_notify_check_and_notify_expiry_control_reminders_independently(
     )
     assert res.status_code == 200
     assert await send_due_reminders(sessions, four_weeks_on, pushes) == 0
+
+
+@pytest.mark.parametrize("bad_days", [0, -1, 61])
+async def test_check_every_days_rejects_out_of_range_values(anna: Home, bad_days: int) -> None:
+    res = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"check_every_days": bad_days}
+    )
+    assert res.status_code == 400
+
+
+async def test_custom_check_every_days_controls_cadence(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on=None),
+        anna.add(CREAM, expires_on=None),
+        anna.add(PUDDING, expires_on=None),
+    )
+    updated = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"check_every_days": 3}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["households"][0]["check_every_days"] == 3
+
+    start = MORNING + timedelta(days=22)
+    assert await send_due_reminders(sessions, start, pushes) == 1
+    assert await send_due_reminders(sessions, start + timedelta(days=2), pushes) == 0
+    assert await send_due_reminders(sessions, start + timedelta(days=3), pushes) == 1
+
+    slower = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"check_every_days": 14}
+    )
+    assert slower.status_code == 200
+    assert await send_due_reminders(sessions, start + timedelta(days=10), pushes) == 0
+    assert await send_due_reminders(sessions, start + timedelta(days=17), pushes) == 1
+
+
+async def test_unbundled_fridge_check_sends_two_pushes_with_distinct_tags(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush, settings: Settings
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    await anna.send(
+        anna.add(MILK, expires_on="2027-01-04"),
+        anna.add(CREAM, expires_on="2027-01-05"),
+        anna.add(PUDDING, expires_on="2027-01-05"),
+        anna.add(SALT, expires_on="2026-12-31"),
+    )
+    updated = await anna.client.patch(
+        f"/api/households/{anna.id}/membership", json={"combine_check_with_expiry": False}
+    )
+    assert updated.status_code == 200
+    assert updated.json()["households"][0]["combine_check_with_expiry"] is False
+
+    four_weeks_on = MORNING + timedelta(days=22)
+    sent = await send_due_reminders(sessions, four_weeks_on, pushes)
+    next_day = await send_due_reminders(sessions, four_weeks_on + timedelta(days=1), pushes)
+
+    assert (sent, next_day) == (2, 1)
+    assert [(push.body, push.url, push.tag) for _, push in pushes.sent] == [
+        ("Salt expires today.", f"/h/{anna.id}", f"reminder:{anna.id}"),
+        (
+            "Is Fresh milk still there? 4 items to check.",
+            f"/h/{anna.id}/check?unsure=true",
+            f"check:{anna.id}",
+        ),
+        (
+            "Salt passed its date yesterday. Still good or toss it?",
+            f"/h/{anna.id}",
+            f"digest:{anna.id}:2027-01-01T08:00",
+        ),
+    ]
+    assert await digest_history(settings) == [(datetime(2027, 1, 1, 8), date(2026, 12, 31))]

@@ -1410,6 +1410,8 @@ export interface components {
             role: "owner" | "member";
             notify_expiry: boolean;
             notify_check: boolean;
+            check_every_days: number;
+            combine_check_with_expiry: boolean;
             notify_trips: boolean;
             member_count: number;
             owner_count: number;
@@ -1797,6 +1799,8 @@ export interface components {
             notify_trips?: boolean;
             notify_expiry?: boolean;
             notify_check?: boolean;
+            check_every_days?: number;
+            combine_check_with_expiry?: boolean;
             icon?: "cottage" | "apartment" | "cabin" | "beach" | "camper" | "garden" | "office" | "farmhouse" | "cats" | "dogs" | "pets";
         };
         /** MinimumChange */

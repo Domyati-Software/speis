@@ -60,6 +60,8 @@ export type HouseholdRef = {
   notifyTrips: boolean;
   notifyExpiry: boolean;
   notifyCheck: boolean;
+  checkEveryDays: number;
+  combineCheckWithExpiry: boolean;
 };
 
 export type Me = {

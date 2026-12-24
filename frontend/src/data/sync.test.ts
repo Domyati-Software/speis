@@ -47,6 +47,8 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_trips: true,
       notify_expiry: true,
       notify_check: true,
+      check_every_days: 7,
+      combine_check_with_expiry: true,
       can_personalize: false,
       check_remind_at: null,
     })),
@@ -116,8 +118,20 @@ describe("restoring a saved profile", () => {
       remindersPausedUntil: null,
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true, notifyCheck: true },
-        { ...households[1], notifyExpiry: false, notifyCheck: false },
+        {
+          ...households[0],
+          notifyExpiry: true,
+          notifyCheck: true,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+        },
+        {
+          ...households[1],
+          notifyExpiry: false,
+          notifyCheck: false,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -137,8 +151,8 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
       households: [
-        { ...households[0], notifyCheck: false },
-        { ...households[1], notifyCheck: true },
+        { ...households[0], notifyCheck: false, checkEveryDays: 7, combineCheckWithExpiry: true },
+        { ...households[1], notifyCheck: true, checkEveryDays: 7, combineCheckWithExpiry: true },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -148,7 +162,16 @@ describe("restoring a saved profile", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
+      households: [
+        {
+          isMain: false,
+          notifyExpiry: true,
+          notifyCheck: false,
+          checkEveryDays: 14,
+          combineCheckWithExpiry: false,
+          notifyTrips: true,
+        },
+      ],
       pushDevices: 1,
       closedPrompts: [],
       remindersPausedUntil: null,

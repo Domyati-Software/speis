@@ -1,6 +1,6 @@
 """Household reminders at each member's chosen times."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -26,9 +26,9 @@ from speis.notifications.digest import (
     Digest,
     DigestLot,
     Expiring,
-    digest,
     due_slots,
     says_check,
+    slot_messages,
 )
 from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
@@ -37,6 +37,18 @@ from speis.notifications.push import PushSender, Sessions, message_push, push_to
 def slot_tag(household_id: UUID, slot: datetime) -> str:
     """One notification per reminder time: a later push for the slot replaces the first."""
     return f"digest:{household_id}:{slot.isoformat(timespec='minutes')}"
+
+
+def reminder_tag(message: Digest, household_id: UUID, slot: datetime, *, split: bool) -> str:
+    """Tag for a scheduled reminder. When expiry and check go out separately in the same slot,
+    each gets its own tag so the phone keeps both visible."""
+    if not split:
+        return slot_tag(household_id, slot)
+    match message:
+        case Expiring():
+            return f"reminder:{household_id}"
+        case Check():
+            return f"check:{household_id}"
 
 
 def reminder_url(message: Digest, household_id: UUID) -> str:
@@ -76,7 +88,7 @@ async def _memberships_due_for_reminders(
 
 async def _claim_due_reminders(
     db: AsyncSession, user_id: UUID, household_id: UUID, now: datetime
-) -> list[tuple[datetime, Digest]]:
+) -> list[tuple[datetime, Digest, str]]:
     row = (
         await db.execute(
             select(Membership, User, Household.timezone)
@@ -99,7 +111,7 @@ async def _claim_due_reminders(
     if not slots or is_paused(user.reminders_paused_until, local.date()):
         return []
     messages = await digests(db, membership, user, zone, slots, now)
-    for slot, message in messages:
+    for slot, message, _ in messages:
         membership.last_digest_slot = slot
         if says_check(message):
             membership.unsure_nudged_on = slot.date()
@@ -165,7 +177,7 @@ async def digests(
     zone: ZoneInfo,
     slots: list[datetime],
     now: datetime,
-) -> list[tuple[datetime, Digest]]:
+) -> list[tuple[datetime, Digest, str]]:
     """What each slot's reminder says, leaving out slots with nothing to say."""
     lots = await household_lots(db, membership, user, zone)
     last_confirm = await db.scalar(
@@ -180,22 +192,26 @@ async def digests(
     household_checked_on = (
         last_confirm.astimezone(zone).date() if last_confirm is not None else None
     )
-    messages = []
+    messages: list[tuple[datetime, Digest, str]] = []
     unsure_nudged_on = membership.unsure_nudged_on
+    check_every = timedelta(days=membership.check_every_days)
     for slot in slots:
-        message = digest(
+        batch = slot_messages(
             lots,
             slot.date(),
             unsure_nudged_on,
             household_checked_on,
             include_expiry=membership.reminds_of_expiry(user),
             include_check=membership.notify_check,
+            check_every=check_every,
+            combine_check_with_expiry=membership.combine_check_with_expiry,
         )
-        if message is None:
-            continue
-        if says_check(message):
-            unsure_nudged_on = slot.date()
-        messages.append((slot, message))
+        split = len(batch) > 1
+        for message in batch:
+            if says_check(message):
+                unsure_nudged_on = slot.date()
+            tag = reminder_tag(message, membership.household_id, slot, split=split)
+            messages.append((slot, message, tag))
     return messages
 
 
@@ -209,9 +225,8 @@ async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSe
     for user_id, household_id in due:
         async with sessionmaker() as db, db.begin():
             messages = await _claim_due_reminders(db, user_id, household_id, now)
-        for slot, message in messages:
+        for _slot, message, tag in messages:
             url = reminder_url(message, household_id)
-            tag = slot_tag(household_id, slot)
             await push_to_users(sessionmaker, [user_id], message_push(message, url, tag), push)
             sent += 1
     return sent
