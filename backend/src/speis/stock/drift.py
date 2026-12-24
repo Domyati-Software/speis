@@ -322,3 +322,28 @@ def assess_stock(
         )
         for lot in stock
     ]
+
+
+# The most lots one smart fridge check asks about.
+SMART_CHECK_LIMIT = 10
+
+
+def needs_check(entry: DriftEntry, today: date) -> bool:
+    """Whether the smart fridge check asks about the lot, mirroring `isActionableForScope` for the
+    smart scope in `drift.ts`. The lots a phone skipped for a few days are known only to it."""
+    lot, assessment = entry.lot, entry.assessment
+    if lot.confirmed_on == today or not assessment.eligible:
+        return False
+    if lot.expires_on is not None and lot.expires_on < today:
+        return False
+    if lot.location_kind == "fridge":
+        return True
+    return lot.location_kind != "freezer" and assessment.unsure
+
+
+def smart_queue(entries: Sequence[DriftEntry], today: date) -> list[DriftEntry]:
+    """What the smart fridge check asks about, the most doubtful first: `selectQueue` for the
+    smart scope in `drift.ts`, before it groups the lots by place."""
+    asked = [entry for entry in entries if needs_check(entry, today)]
+    asked.sort(key=lambda entry: (-entry.assessment.drift, entry.lot.confirmed_on, entry.lot.id))
+    return asked[:SMART_CHECK_LIMIT]

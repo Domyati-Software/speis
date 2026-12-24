@@ -17,6 +17,7 @@ from speis.notifications.push import Push, Sessions, message_badge, message_push
 from speis.notifications.reminders import send_due_reminders
 from speis.notifications.text import (
     TEXTS,
+    CheckRequested,
     ForwardingRequested,
     Message,
     ReceiptArrived,
@@ -359,10 +360,29 @@ def test_both_languages_have_the_same_texts() -> None:
             "de",
             ("Kühlschrank-Check", "Ist Milch noch da? 1 Sache kurz prüfen."),
         ),
+        (
+            CheckRequested(Check(count=4, first="Milk")),
+            "en",
+            ("Fridge check", "Is Milk still there? 4 items to check."),
+        ),
+        (
+            CheckRequested(
+                Check(count=4, first="Milk"), Expiring(2, "Joghurt", "today", "best_before")
+            ),
+            "en",
+            ("Eat soon", "Joghurt expires today. Plus 1 more. Also: is Milk still there?"),
+        ),
+        (
+            CheckRequested(
+                Check(count=1, first="Milch"), Expiring(1, "Brot", "today", "best_before")
+            ),
+            "de",
+            ("Bald essen", "Brot läuft heute ab. Und: Ist Milch noch da?"),
+        ),
     ],
 )
 def test_renders_the_message_in_the_recipients_language(
-    message: Digest, locale: Locale, words: tuple[str, str]
+    message: Message, locale: Locale, words: tuple[str, str]
 ) -> None:
     assert render(message, locale) == words
 
@@ -375,6 +395,13 @@ def test_renders_the_message_in_the_recipients_language(
         (Check(count=4, first="Milk"), None),
         (ForwardingRequested(service="Gmail"), None),
         (TripStarted(shopper="Anna"), None),
+        (CheckRequested(Check(count=4, first="Milk")), None),
+        (
+            CheckRequested(
+                Check(count=4, first="Milk"), Expiring(2, "Joghurt", "today", "best_before")
+            ),
+            2,
+        ),
     ],
 )
 def test_message_badge_counts_only_urgent_messages(message: Message, expected: int | None) -> None:

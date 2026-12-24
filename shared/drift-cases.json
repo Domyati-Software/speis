@@ -2,7 +2,8 @@
   "about": [
     "Shared parity cases for lot drift assessment. pytest runs them against backend/src/speis/stock/drift.py and Vitest against frontend/src/ui/drift.ts.",
     "Each case evaluates `target` (defaulting to the first lot in `stock`) on `today` against `stock` and `foods`.",
-    "Numbers in `expected.horizon` and `expected.drift` are compared within 1e-4."
+    "Numbers in `expected.horizon` and `expected.drift` are compared within 1e-4.",
+    "`expected.asked`, where a case gives it, is whether the smart fridge check asks about the lot: `needs_check` in drift.py and the smart scope of `countQueue` in drift.ts."
   ],
   "today": "2026-12-18",
   "cases": [
@@ -603,6 +604,158 @@
         "eligible": false,
         "reason": { "kind": "pace", "usual": 6, "seen_days": 3 },
         "expected_left": 3
+      }
+    },
+    {
+      "name": "smart check asks about a fridge lot in doubt",
+      "foods": [
+        { "id": "milk" }
+      ],
+      "stock": [
+        {
+          "id": "milk-1",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "added_on": "2026-12-08",
+          "confirmed_on": "2026-12-08",
+          "predicted_days": 7
+        }
+      ],
+      "expected": {
+        "horizon": 7.0,
+        "seen_days": 10,
+        "drift": 1.4286,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 7, "seen_days": 10 },
+        "asked": true
+      }
+    },
+    {
+      "name": "smart check skips a lot seen today even when it needs review",
+      "foods": [
+        { "id": "milk" }
+      ],
+      "stock": [
+        {
+          "id": "milk-1",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "needs_review": true,
+          "added_on": "2026-12-08",
+          "confirmed_on": "2026-12-18",
+          "predicted_days": 7
+        }
+      ],
+      "expected": {
+        "horizon": 7.0,
+        "seen_days": 0,
+        "drift": 0.3,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "needsReview" },
+        "asked": false
+      }
+    },
+    {
+      "name": "smart check leaves a lot past its date to the expiry warning",
+      "foods": [
+        { "id": "milk" }
+      ],
+      "stock": [
+        {
+          "id": "milk-1",
+          "food_id": "milk",
+          "location_kind": "fridge",
+          "expires_on": "2026-12-17",
+          "added_on": "2026-12-08",
+          "confirmed_on": "2026-12-08",
+          "predicted_days": 7
+        }
+      ],
+      "expected": {
+        "horizon": 7.0,
+        "seen_days": 10,
+        "drift": 1.4286,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 7, "seen_days": 10 },
+        "asked": false
+      }
+    },
+    {
+      "name": "smart check asks about a pantry lot only once it is unsure",
+      "foods": [
+        { "id": "rice" }
+      ],
+      "stock": [
+        {
+          "id": "rice-1",
+          "food_id": "rice",
+          "location_kind": "pantry",
+          "added_on": "2026-11-01",
+          "confirmed_on": "2026-11-01",
+          "predicted_days": 30
+        }
+      ],
+      "expected": {
+        "horizon": 30.0,
+        "seen_days": 47,
+        "drift": 1.5667,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 30, "seen_days": 47 },
+        "asked": true
+      }
+    },
+    {
+      "name": "smart check skips a pantry lot that is eligible but not unsure",
+      "foods": [
+        { "id": "rice" }
+      ],
+      "stock": [
+        {
+          "id": "rice-1",
+          "food_id": "rice",
+          "location_kind": "pantry",
+          "added_on": "2026-11-25",
+          "confirmed_on": "2026-11-25",
+          "predicted_days": 30
+        }
+      ],
+      "expected": {
+        "horizon": 30.0,
+        "seen_days": 23,
+        "drift": 0.7667,
+        "unsure": false,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 30, "seen_days": 23 },
+        "asked": false
+      }
+    },
+    {
+      "name": "smart check never asks about the freezer",
+      "foods": [
+        { "id": "peas" }
+      ],
+      "stock": [
+        {
+          "id": "peas-1",
+          "food_id": "peas",
+          "location_kind": "freezer",
+          "added_on": "2026-06-01",
+          "confirmed_on": "2026-06-01",
+          "predicted_days": 90
+        }
+      ],
+      "expected": {
+        "horizon": 90.0,
+        "seen_days": 200,
+        "drift": 2.2222,
+        "unsure": true,
+        "eligible": true,
+        "reason": { "kind": "stale", "horizon": 90, "seen_days": 200 },
+        "asked": false
       }
     }
   ]

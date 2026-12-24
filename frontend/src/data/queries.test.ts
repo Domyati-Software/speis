@@ -30,6 +30,7 @@ function response(expiry: boolean, trips: boolean, check = true): ApiMe {
         notify_check: check,
         notify_trips: trips,
         can_personalize: false,
+        check_remind_at: null,
       },
     ],
   };

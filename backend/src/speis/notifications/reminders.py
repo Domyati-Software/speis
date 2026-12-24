@@ -26,6 +26,11 @@ from speis.notifications.nudges import is_paused
 from speis.notifications.push import PushSender, Sessions, message_push, push_to_users
 
 
+def slot_tag(household_id: UUID, slot: datetime) -> str:
+    """One notification per reminder time: a later push for the slot replaces the first."""
+    return f"digest:{household_id}:{slot.isoformat(timespec='minutes')}"
+
+
 def reminder_url(message: Digest, household_id: UUID) -> str:
     match message:
         case Expiring():
@@ -93,15 +98,10 @@ async def _claim_due_reminders(
     return messages
 
 
-async def digests(
-    db: AsyncSession,
-    membership: Membership,
-    user: User,
-    zone: ZoneInfo,
-    slots: list[datetime],
-    now: datetime,
-) -> list[tuple[datetime, Digest]]:
-    """What each slot's reminder says, leaving out slots with nothing to say."""
+async def household_lots(
+    db: AsyncSession, membership: Membership, user: User, zone: ZoneInfo
+) -> list[DigestLot]:
+    """The household's lots as a reminder to `user` sees them, by the food's name."""
     food_name = Food.name_de if user.locale == "de" else Food.name_en
     rows = await db.execute(
         select(LotRow, Food, Location, FoodHabit)
@@ -147,6 +147,22 @@ async def digests(
                 min_quantity=stock_minimum(food, habit),
             )
         )
+    return lots
+
+
+async def digests(
+    db: AsyncSession,
+    membership: Membership,
+    user: User,
+    zone: ZoneInfo,
+    slots: list[datetime],
+    now: datetime,
+    lots: list[DigestLot] | None = None,
+) -> list[tuple[datetime, Digest]]:
+    """What each slot's reminder says, leaving out slots with nothing to say. `lots` are the
+    household's, for a caller that read them already."""
+    if lots is None:
+        lots = await household_lots(db, membership, user, zone)
     last_confirm = await db.scalar(
         select(func.max(EventRow.occurred_at)).where(
             EventRow.household_id == membership.household_id,
@@ -190,7 +206,7 @@ async def send_due_reminders(sessionmaker: Sessions, now: datetime, push: PushSe
             messages = await _claim_due_reminders(db, user_id, household_id, now)
         for slot, message in messages:
             url = reminder_url(message, household_id)
-            tag = f"digest:{household_id}:{slot.isoformat(timespec='minutes')}"
+            tag = slot_tag(household_id, slot)
             await push_to_users(sessionmaker, [user_id], message_push(message, url, tag), push)
             sent += 1
     return sent

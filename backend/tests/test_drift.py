@@ -11,6 +11,7 @@ from speis.stock.drift import (
     DriftLot,
     assess_stock,
     expected_counted_left,
+    needs_check,
 )
 
 FIXTURE = json.loads((Path(__file__).parents[2] / "shared" / "drift-cases.json").read_text())
@@ -65,6 +66,9 @@ def test_shared_drift_cases(case: dict[str, Any]) -> None:
     assert entry.assessment.unsure is expected["unsure"]
     assert entry.assessment.eligible is expected["eligible"]
     assert msgspec.to_builtins(entry.assessment.reason) == expected["reason"]
+
+    if "asked" in expected:
+        assert needs_check(entry, today) is expected["asked"]
 
     if "expected_left" in expected:
         left = expected_counted_left(entry.lot, foods.get(entry.lot.food_id), today)
