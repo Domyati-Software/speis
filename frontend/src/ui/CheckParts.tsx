@@ -502,7 +502,7 @@ export function CountedLessSheet({
           homemade={item.homemade}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="form-title leading-tight text-ink">{title}</h2>
+          <h2 className="sheet-title">{title}</h2>
           <p className="mt-0.5 text-sm font-bold text-ink-2 tabular-nums">
             {t("check.countedLess.hint", { perDay, expected: expectedLeft })}
           </p>

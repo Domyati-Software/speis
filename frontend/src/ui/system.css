@@ -2,6 +2,10 @@
 :root {
   color-scheme: light dark;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* A sheet rising from the bottom edge: quick off the mark, long settle. */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Overshoots a little. Only for small things that confirm a tap. */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --canvas: #f8f8f3;
   --card: #ffffff;
   --panel: #e6f0df;
