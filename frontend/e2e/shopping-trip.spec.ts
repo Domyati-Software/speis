@@ -1,10 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
-import { sendCommands, signIn, signUp, toHousehold } from "./support";
+import { foodId, sendCommands, signIn, signUp, toHousehold } from "./support";
 
-/** Lets the 15 seconds pass after which a phone that follows a running trip asks for the list. */
-const untilRefetch = (page: Page) => page.clock.fastForward("00:16");
+/** Lets the 10 seconds pass after which a phone that follows a running trip asks for the list. */
+const untilRefetch = (page: Page) => page.clock.fastForward("00:10");
 // A request already on its way takes that one's place and can miss the change. The next follows
-// in 15 real seconds.
+// in 10 real seconds.
 const REFETCH = { timeout: 20_000 };
 
 /** The server's answer to what a phone sends next. The other phone must not refetch
@@ -80,6 +80,14 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await untilRefetch(anna);
   await expect(anna.getByRole("checkbox", { name: /^Geburtstagskerzen/ })).toBeVisible(REFETCH);
 
+  // The add field keeps focus after a submission. Ben still receives additions.
+  const field = ben.getByRole("combobox", { name: "Etwas hinzufügen" });
+  await expect(field).toBeFocused();
+  await sendCommands(anna, householdId, [{ type: "shopping_add", text: "Servietten" }]);
+  await untilRefetch(ben);
+  await expect(ben.getByRole("checkbox", { name: "Servietten" })).toBeVisible(REFETCH);
+  await expect(field).toBeFocused();
+
   // Fertig ends the trip, and Ben's phone stops saying Anna is shopping.
   const ended = saved(anna, "DELETE", "/shopping/trip");
   await anna.getByRole("button", { name: "Fertig" }).click();
@@ -94,4 +102,41 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await anna.getByRole("checkbox", { name: /^Kaffee/ }).check();
   await expect(question).toBeHidden();
   await phone.close();
+});
+
+test("visible aisles move in one tap and keep their order after reload", async ({ page }) => {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    { type: "shopping_add", food_id: await foodId(page, id, "Milch") },
+    { type: "shopping_add", food_id: await foodId(page, id, "Brot") },
+    { type: "shopping_add", text: "Kerzen" },
+  ]);
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  const headings = page.getByRole("heading", { name: / · 1$/ });
+  const milk = "Milchprodukte & Eier · 1";
+  const bread = "Brot & Brötchen · 1";
+  const other = "Sonstiges · 1";
+  await expect(headings).toHaveText([milk, bread, other]);
+  const trigger = page.getByRole("button", { name: "Reihenfolge" });
+  await trigger.click();
+  const sheet = page.getByRole("dialog", { name: "Reihenfolge" });
+  await sheet.getByRole("button", { name: "Brot & Brötchen nach oben" }).click();
+  await sheet.getByRole("button", { name: "Fertig" }).click();
+  await expect(trigger).toBeFocused();
+  await expect(headings).toHaveText([bread, milk, other]);
+  await page.reload();
+  await expect(headings).toHaveText([bread, milk, other]);
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  const grouping = page.getByRole("switch", { name: "Nach Kategorie" });
+  await grouping.click();
+  await expect(trigger).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Noch offen · 3" })).toBeVisible();
+  await page.reload();
+  await expect(grouping).not.toBeChecked();
+  await expect(page.getByRole("heading", { name: "Noch offen · 3" })).toBeVisible();
+  await expect(page.getByRole("checkbox")).toHaveCount(3);
+  await grouping.press("Space");
+  await expect(headings).toHaveText([bread, milk, other]);
 });

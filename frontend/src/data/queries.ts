@@ -136,7 +136,7 @@ export function useHousehold(householdId: string) {
 }
 
 /** The commands for this household the server does not have yet. */
-function usePending(householdId: string): Command[] {
+export function usePending(householdId: string): Command[] {
   const { sync } = useSpeis();
   const entries = useSyncExternalStore(sync.subscribe, sync.entries);
   return useMemo(
@@ -292,15 +292,14 @@ export function useShopping(householdId: string) {
 }
 
 /** How often a screen that follows a running trip asks for the list again. */
-const TRIP_REFETCH_MS = 15_000;
+const TRIP_REFETCH_MS = 10_000;
 
 /**
  * The members at the store and your own trip. Starting or ending one needs the network.
  *
- * With `live`, while any trip runs, the list is fetched again every 15 seconds while the screen
+ * With `live`, while any trip runs, the list is fetched again every 10 seconds while the screen
  * is visible and whenever the app comes back to the front, so what the others add or claim shows
- * on the shopper's phone, and the household is fetched again on mount. This stands in for live
- * updates (#20) until they push changes.
+ * on the shopper's phone, and the household is fetched again on mount.
  */
 export function useTrips(householdId: string, { live = false }: { live?: boolean } = {}) {
   const speis = useSpeis();
