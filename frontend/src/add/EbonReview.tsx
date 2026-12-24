@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { type AddCommand, newId, nowIso } from "../data/commands";
@@ -7,9 +7,9 @@ import { keys, useData, useFoodMap, useHousehold, useResolveBarcode } from "../d
 import type { ImportedEbon } from "../data/speis";
 import type { FoodChoice } from "../ui/model";
 import { PrimaryButton, useToday } from "../ui/parts";
+import { ConfirmSheet, DangerButton, SheetHost } from "../ui/Sheet";
 import { useToast } from "../ui/toast";
 import { useOnline } from "../ui/useOnline";
-import { BottomSheet, DangerButton } from "./AddPage";
 import { ReceiptList } from "./ReceiptList";
 import { commitReceipt, type ReceiptReview, receipt } from "./receipt";
 import { draftFor, type UnpackContext } from "./unpack";
@@ -19,7 +19,8 @@ type Props = { householdId: string; batch: ImportedEbon; onClose: () => void };
 export default function EbonReview(props: Props) {
   const { householdId, batch, onClose } = props;
   const { t } = useTranslation();
-  const dialog = useRef<HTMLDialogElement>(null);
+  // Held as state, because the sheets opened in here render into this dialog.
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const api = useData();
   const foods = useFoodMap(householdId);
   const home = useHousehold(householdId);
@@ -30,35 +31,36 @@ export default function EbonReview(props: Props) {
     retry: false,
   });
   useLayoutEffect(() => {
-    const node = dialog.current;
-    node?.showModal();
-    return () => node?.close();
-  }, []);
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [dialog]);
   const ready = original.data && foods && home.data;
   return (
     <dialog
-      ref={dialog}
+      ref={setDialog}
       onCancel={(event) => event.preventDefault()}
       aria-label={t("add.receipt.title")}
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-black/40"
     >
-      {ready && foods && original.data ? (
-        <Editor
-          {...props}
-          foods={foods}
-          adds={original.data}
-          context={{ locations: ready.locations, today, newId, now: nowIso }}
-        />
-      ) : (
-        <div className="unpack-page items-center justify-center gap-4 bg-canvas text-ink">
-          <p role="status">
-            {original.isError || home.isError ? t("ebon.retry") : t("add.receipt.reading")}
-          </p>
-          <button type="button" className="min-h-11 font-bold" onClick={onClose}>
-            {t("common.back")}
-          </button>
-        </div>
-      )}
+      <SheetHost value={dialog}>
+        {ready && foods && original.data ? (
+          <Editor
+            {...props}
+            foods={foods}
+            adds={original.data}
+            context={{ locations: ready.locations, today, newId, now: nowIso }}
+          />
+        ) : (
+          <div className="unpack-page items-center justify-center gap-4 bg-canvas text-ink">
+            <p role="status">
+              {original.isError || home.isError ? t("ebon.retry") : t("add.receipt.reading")}
+            </p>
+            <button type="button" className="min-h-11 font-bold" onClick={onClose}>
+              {t("common.back")}
+            </button>
+          </div>
+        )}
+      </SheetHost>
     </dialog>
   );
 }
@@ -193,14 +195,14 @@ function Editor({
         }}
       />
       {discard && (
-        <BottomSheet
+        <ConfirmSheet
           title={t("ebon.discard")}
-          body={t("ebon.unchanged")}
-          onCancel={() => setDiscard(false)}
+          subtitle={t("ebon.unchanged")}
+          onClose={() => setDiscard(false)}
         >
           <PrimaryButton onClick={() => setDiscard(false)}>{t("add.receipt.keep")}</PrimaryButton>
           <DangerButton onClick={onClose}>{t("add.leaveDiscard")}</DangerButton>
-        </BottomSheet>
+        </ConfirmSheet>
       )}
     </>
   );

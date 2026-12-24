@@ -77,7 +77,7 @@ export function CategoryField({
               </span>
               <span
                 id="new-product-category-hint"
-                className="mt-0.5 block text-[13px] font-semibold leading-snug text-ink-2"
+                className="mt-0.5 block text-note font-semibold leading-snug text-ink-2"
               >
                 {t("flows.manual.categoryHint")}
               </span>
@@ -91,7 +91,7 @@ export function CategoryField({
           aria-label={t("flows.manual.matchingCategories")}
           className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0"
         >
-          <span className="mx-1 w-full text-[13px] font-semibold text-ink-2">
+          <span className="mx-1 w-full text-note font-semibold text-ink-2">
             {t("flows.manual.matchingCategories")}
           </span>
           {suggested.map((category) => (

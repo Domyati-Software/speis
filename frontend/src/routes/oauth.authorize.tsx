@@ -226,7 +226,8 @@ function OAuthAuthorize() {
               type="button"
               disabled={approve.isPending}
               onClick={deny}
-              className="pressable min-h-11 rounded-xl bg-transparent px-4 text-sm font-extrabold text-ink-2"
+              data-tone="quiet"
+              className="pressable action-text"
             >
               {t("oauth.deny")}
             </button>

@@ -30,7 +30,9 @@ class Lot(Struct, frozen=True, kw_only=True):
     """All units of one food and variant in one location with one expiry date. `level` and
     `opened_on` describe the opened unit, if there is one. `estimated` is true while nobody typed
     the date: it came from a prediction. `barcode` and `receipt_text` are the code or receipt line
-    it was added from, so a wrong match can be fixed from the lot."""
+    it was added from, so a wrong match can be fixed from the lot. `frozen_on` is the day the lot
+    went into a freezer, and None anywhere else: a freezer date is a rough guess, so what counts
+    there is how long the food has been in."""
 
     food_id: UUID
     location_id: UUID
@@ -50,6 +52,7 @@ class Lot(Struct, frozen=True, kw_only=True):
     receipt_text: str | None = None
     missing_bottles: int = 0
     bottle_pack_size: int = 1
+    frozen_on: date | None = None
 
     @property
     def key(self) -> LotKey:
@@ -308,12 +311,14 @@ def repack(lot: Lot, old_size: int, new_size: int) -> Lot:
 
 def merge(existing: Lot, incoming: Lot) -> Lot:
     """Two lots with one key become one: the sum of units, the emptier opened unit, the stricter
-    date kind, a typed date over an estimate, the first add, and the latest confirmation. The
-    code and receipt line are the first add's, or the other's where the first has none."""
+    date kind, a typed date over an estimate, the first add, the latest confirmation, and the
+    earlier day in the freezer. The code and receipt line are the first add's, or the other's
+    where the first has none."""
     first = incoming if incoming.added_at < existing.added_at else existing
     second = existing if first is incoming else incoming
     last = incoming if incoming.last_confirmed_at > existing.last_confirmed_at else existing
     opened = [day for day in (existing.opened_on, incoming.opened_on) if day is not None]
+    frozen = [day for day in (existing.frozen_on, incoming.frozen_on) if day is not None]
     size = existing.bottle_pack_size if existing.bottle_pack_size > 1 else incoming.bottle_pack_size
     source_size = incoming.bottle_pack_size if incoming.bottle_pack_size > 1 else size
     units, missing = pack_units(
@@ -337,6 +342,7 @@ def merge(existing: Lot, incoming: Lot) -> Lot:
         last_confirmed_by=last.last_confirmed_by,
         barcode=first.barcode if first.barcode is not None else second.barcode,
         receipt_text=first.receipt_text if first.receipt_text is not None else second.receipt_text,
+        frozen_on=min(frozen) if frozen else None,
     )
 
 
@@ -381,9 +387,11 @@ def apply(
     *,
     needs_review: bool = False,
     capacities: Mapping[LotKey, int] | None = None,
+    into_freezer: bool = False,
 ) -> Outcome:
     """The stock after `command`. Commands written against an older stock are clamped, never
-    refused, so phones that sync in any order end with the same stock."""
+    refused, so phones that sync in any order end with the same stock. `into_freezer` says that
+    the place an `add`, `move` or `freeze` puts food in is a freezer."""
     capacities = capacities or {}
     stock = {lot.key: lot for lot in lots}
     today = command.occurred_at.date()
@@ -411,6 +419,7 @@ def apply(
                 last_confirmed_by=actor,
                 barcode=command.barcode,
                 receipt_text=command.receipt_text,
+                frozen_on=today if into_freezer else None,
             ),
             capacities,
         )
@@ -502,7 +511,13 @@ def apply(
                 taken = structs.replace(
                     taken, expires_on=command.expires_on, date_kind="best_before", estimated=True
                 )
-            _put(stock, structs.replace(taken, location_id=command.to_location_id), capacities)
+            # Between two freezers the food stays frozen. Thawed food follows its date again.
+            frozen_on = (taken.frozen_on or today) if into_freezer else None
+            _put(
+                stock,
+                structs.replace(taken, location_id=command.to_location_id, frozen_on=frozen_on),
+                capacities,
+            )
             return Outcome(list(stock.values()), units)
         case SetExpiry():
             # The same date only changes the kind or makes it exact, and that is true of every unit.

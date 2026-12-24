@@ -556,6 +556,8 @@ class LotRow(Base):
     # The barcode or receipt line the lot was added from, so a wrong match can be fixed later.
     barcode: Mapped[str | None]
     receipt_text: Mapped[str | None]
+    # The day the lot went into a freezer. Null anywhere else.
+    frozen_on: Mapped[date | None]
 
 
 class EventRow(Base):

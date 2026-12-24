@@ -19,8 +19,8 @@ export function CameraBlocked({
     <div className={`absolute inset-x-5 flex gap-3 rounded-2xl bg-black/35 p-3.5 ${className}`}>
       <Icon name="cameraOff" size={26} className="mt-0.5 text-cam-warning" />
       <div className="flex min-w-0 flex-col gap-1.5">
-        <p className="m-0 text-[15px] font-extrabold">{t(`add.camera.${status}.title`)}</p>
-        <p className="m-0 text-[13px] font-semibold leading-snug text-cam-hint">
+        <p className="m-0 text-control font-extrabold">{t(`add.camera.${status}.title`)}</p>
+        <p className="m-0 text-note font-semibold leading-snug text-cam-hint">
           {body ?? t(`add.camera.${status}.body`)}
         </p>
         {status !== "unavailable" && (

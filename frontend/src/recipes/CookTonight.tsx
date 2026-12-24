@@ -34,14 +34,14 @@ export function CookTonight({ householdId }: { householdId: string }) {
         <span className="block text-xs font-extrabold uppercase tracking-[0.04em] text-on-forest">
           {t("recipes.suggest.label")}
         </span>
-        <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-[17px] font-extrabold leading-[1.2]">
+        <span className="line-clamp-2 hyphens-auto [overflow-wrap:anywhere] text-lead font-extrabold leading-[1.2]">
           {best.recipe.name}
         </span>
-        <span className="mt-0.5 block text-[13px] font-semibold text-on-forest">
+        <span className="mt-0.5 block text-note font-semibold text-on-forest">
           {t("recipes.suggest.uses", { list: uses })}
         </span>
       </span>
-      <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-[13px] font-extrabold">
+      <span className="inline-flex items-center gap-0.5 whitespace-nowrap text-note font-extrabold">
         <span className="max-sm:sr-only">{t("recipes.suggest.view")}</span>
         <Icon name="chevronRight" size={16} />
       </span>

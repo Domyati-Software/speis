@@ -218,7 +218,7 @@ function Entry({
       ref={ref}
       className="flex flex-col gap-2 border-divider border-t py-2 first:border-0 first:pt-0 last:pb-0"
     >
-      <div className="flex items-start gap-2 text-[15px] font-extrabold wrap-anywhere">
+      <div className="flex items-start gap-2 text-control font-extrabold wrap-anywhere">
         <Icon name="receipt" size={18} className="mt-0.5 shrink-0 text-brand-ink" />
         {undone
           ? `${row.store} · ${t("ebon.undone")}`
@@ -230,7 +230,7 @@ function Entry({
             <p className="text-sm font-bold">{t("ebon.changed")}</p>
           ) : (
             history && (
-              <p className="text-[13px] font-semibold text-ink-2">
+              <p className="text-note font-semibold text-ink-2">
                 {t("ebon.until", {
                   deadline: new Date(row.deadline).toLocaleString(language, {
                     dateStyle: "medium",

@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { Icon } from "./Icon";
-import { useChanged } from "./motion";
+import { Replay } from "./Replay";
 
 const styles = {
   default: {
@@ -122,10 +122,9 @@ export function Stepper({
 /** A count that ticks over when it changes. It goes inside the element that reads the count out,
  * because that element has to stay the same one to be heard. */
 export function Tick({ value }: { value: number }) {
-  const changed = useChanged(value);
   return (
-    <span key={value} className={`inline-block ${changed ? "tick-in" : ""}`}>
+    <Replay on={value} play="tick-in" className="inline-block">
       {value}
-    </span>
+    </Replay>
   );
 }

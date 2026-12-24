@@ -29,7 +29,7 @@ export function Households({ current }: { current: Household }) {
               <EditableHomeIcon
                 householdId={h.id}
                 icon={h.icon}
-                sheetTitle={h.name}
+                homeName={h.name}
                 ariaLabel={`${t("household.changeIcon")}: ${h.name}`}
                 active={here}
               />
@@ -41,7 +41,7 @@ export function Households({ current }: { current: Household }) {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block break-words">{h.name}</span>
-                  <span className="block text-[13px] font-semibold text-ink-2">
+                  <span className="block text-note font-semibold text-ink-2">
                     {[
                       h.isMain ? t("household.main") : null,
                       t("household.people", { count: h.members }),
@@ -69,7 +69,7 @@ export function Households({ current }: { current: Household }) {
               <Icon name="home" size={16} />
               {t("household.makeMain", { name: current.name })}
             </button>
-            <span className="text-[13px] font-semibold text-ink-2">{t("household.mainHint")}</span>
+            <span className="text-note font-semibold text-ink-2">{t("household.mainHint")}</span>
           </div>
         )}
         {creating ? (
@@ -148,7 +148,7 @@ export function Leave({ household }: { household: Household }) {
         <Icon name="logout" />
         {t("household.leave.button", { name: household.name })}
       </button>
-      <p className="m-0 mx-1 text-[13px] font-semibold text-ink-2">{hint}</p>
+      <p className="m-0 mx-1 text-note font-semibold text-ink-2">{hint}</p>
     </section>
   );
 }
