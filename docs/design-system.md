@@ -154,6 +154,8 @@ These are known gaps. Fix one when you touch the screen, and take it off this li
 - The Speis Intelligence offer repeats on three tabs.
 - Many buttons and font sizes are written by hand where an `action-*` class or a type role exists.
 - A row that leaves a list disappears at once; only the rows around it move.
+- `Sheet` lives in the add screen's `FoodSearch.tsx`, although every screen uses it. It belongs in `ui/`.
+- `motion.ts` repeats the `--ease-out` curve of `system.css`, because a scripted animation cannot read a CSS variable by name. Change both together.
 
 ## Review a change
 
