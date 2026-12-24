@@ -8,6 +8,7 @@ function household(overrides: Partial<HouseholdRef> & { id: string; name: string
     role: "owner",
     isMain: false,
     canPersonalize: false,
+    checkRemindAt: null,
     members: 1,
     owners: 1,
     notifyTrips: true,

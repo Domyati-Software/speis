@@ -18,6 +18,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { LeaveSheet, UnpackHeader } from "../../../add/AddPage";
+import { rememberShop } from "../../../add/afterShop";
 import { CameraView, SheetHandle, statusLine } from "../../../add/BarcodeCamera";
 import { DraftForm } from "../../../add/DraftForm";
 import { FailedReceiptMail } from "../../../add/FailedReceiptMail";
@@ -489,6 +490,7 @@ function Unpack({
     send(...commands);
     moves.clearUndo();
     step({ type: "added", entries });
+    rememberShop(householdId, boughtRows(entries.map((e) => ({ ...e, lot: entryLot(e) }))), today);
     setOverlay(null);
     if (!hasStaged()) saveAndLeave();
     if (entries.length === 0) return;

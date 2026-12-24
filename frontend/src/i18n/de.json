@@ -611,7 +611,11 @@
       "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen.",
       "too_many_mcp_tokens": "Einer der Haushalte hat schon 20 verbundene Assistenten. Trenne dort erst einen.",
       "first_check_taken": "Jemand anderes hat den Check schon gebucht.",
-      "first_check_no_phone": "Schalte erst Erinnerungen ein, dann klappt der Check."
+      "first_check_no_phone": "Schalte erst Erinnerungen ein, dann klappt der Check.",
+      "check_reminder_time": "Diese Uhrzeit geht nicht. Versuch es bitte nochmal.",
+      "check_reminder_no_phone": "Schalte erst Erinnerungen ein, dann klappt die Erinnerung.",
+      "check_reminder_muted": "Kühlschrank-Checks sind für diesen Haushalt aus.",
+      "check_reminder_paused": "Erinnerungen sind gerade pausiert."
     },
     "mcp": {
       "step1Title": "Speis-Link kopieren",
@@ -2116,6 +2120,17 @@
         "body": "Eingetragene Daten helfen, künftige Schätzungen zu verbessern."
       }
     }
+  },
+  "afterShop": {
+    "label": "Nach dem Einkauf",
+    "check_one": "{{count}} Sache ist vielleicht schon weg.",
+    "check_other": "{{count}} Sachen sind vielleicht schon weg.",
+    "now": "Jetzt prüfen",
+    "inAnHour": "In 1 Std. erinnern",
+    "atNext": "Um {{time}} erinnern",
+    "booked": "Check-Erinnerung um {{time}}",
+    "cancel": "Absagen",
+    "close": "Schließen"
   },
   "firstCheck": {
     "stale": "Um {{time}} gibt es keine Erinnerung mehr. Wähle eine neue Uhrzeit:",

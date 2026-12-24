@@ -36,6 +36,10 @@ const KNOWN_ERRORS = [
   "too_many_mcp_tokens",
   "first_check_taken",
   "first_check_no_phone",
+  "check_reminder_time",
+  "check_reminder_no_phone",
+  "check_reminder_muted",
+  "check_reminder_paused",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 

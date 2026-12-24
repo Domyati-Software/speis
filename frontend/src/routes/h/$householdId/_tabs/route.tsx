@@ -1,6 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { AfterShopCard } from "../../../../add/AfterShopCard";
 import { HomeBubble } from "../../../../household/HomeSwitcher";
 import { SettingsLink } from "../../../../ui/HomeLinks";
 import { Icon, type IconName } from "../../../../ui/Icon";
@@ -135,6 +136,7 @@ function TabsLayout() {
         </div>
       </header>
       <main className="mx-auto max-w-6xl pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-4 lg:pb-12">
+        <AfterShopCard householdId={householdId} />
         <Outlet />
       </main>
     </>
