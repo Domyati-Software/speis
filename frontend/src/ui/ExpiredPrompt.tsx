@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { DisclosurePanel } from "../food/Disclosure";
@@ -16,6 +15,7 @@ import {
 } from "./model";
 import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "./parts";
 import { SetDateSheet } from "./SetDateSheet";
+import { Sheet } from "./Sheet";
 import { partName, useStockAction } from "./StockCard";
 import { SheetToast, useToast, useUndoable } from "./toast";
 
@@ -165,47 +165,39 @@ export function ExpiredSheet({
   const fixId = `${item.id}-fix`;
 
   return (
-    <Sheet label={t("flows.expired.label")} onClose={onLater} above={<SheetToast />}>
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 shrink-0">
-          <Tile
-            short={item.short}
-            icon={item.icon}
-            variant={item.variant}
-            tile={item.tile}
-            size="xl"
-            homemade={item.homemade}
-          />
-        </div>
-        <div className="min-w-0 flex-1">
-          <span
-            className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-extrabold ${
-              estimated
-                ? "bg-chip text-chip-ink"
-                : useBy
-                  ? "bg-danger/15 text-danger-ink"
-                  : "bg-brand-soft text-brand-ink"
-            }`}
-          >
-            {!estimated && <Icon name="calendar" size={12} />}
-            {t(estimated ? "flows.expired.estimatedTag" : "flows.expired.manualTag")}
-          </span>
-          <h2 className="sheet-title">{t("flows.expired.title", { name: foodName })}</h2>
-          <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">
-            {t(`flows.expired.${message}`, { when })}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="pressable -mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
-          aria-label={t("detail.close")}
-          onClick={onLater}
+    <Sheet
+      title={t("flows.expired.title", { name: foodName })}
+      subtitle={t(`flows.expired.${message}`, { when })}
+      lead={
+        <Tile
+          short={item.short}
+          icon={item.icon}
+          variant={item.variant}
+          tile={item.tile}
+          size="xl"
+          homemade={item.homemade}
+        />
+      }
+      eyebrow={
+        <span
+          className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-extrabold ${
+            estimated
+              ? "bg-chip text-chip-ink"
+              : useBy
+                ? "bg-danger/15 text-danger-ink"
+                : "bg-brand-soft text-brand-ink"
+          }`}
         >
-          <Icon name="close" size={20} />
-        </button>
-      </div>
+          {!estimated && <Icon name="calendar" size={12} />}
+          {t(estimated ? "flows.expired.estimatedTag" : "flows.expired.manualTag")}
+        </span>
+      }
+      label={t("flows.expired.label")}
+      onClose={onLater}
+      above={<SheetToast />}
+    >
       <div
-        className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-[13px] leading-snug ${
+        className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-note leading-snug ${
           useBy ? "border-danger/35 bg-danger/12 text-danger-ink" : "border-line bg-card text-ink-2"
         }`}
       >
@@ -246,7 +238,7 @@ export function ExpiredSheet({
               <Icon name="eye" size={18} />
               {t("flows.expired.stillFine")}
             </span>
-            <span className="text-[12.5px] font-semibold">{t("flows.expired.stillFineHint")}</span>
+            <span className="text-xs font-semibold">{t("flows.expired.stillFineHint")}</span>
           </button>
         )}
         <div className="flex flex-col">
@@ -255,7 +247,8 @@ export function ExpiredSheet({
             onClick={estimated ? () => setFixing((open) => !open) : editDate}
             aria-expanded={estimated ? fixing : undefined}
             aria-controls={estimated ? fixId : undefined}
-            className="pressable -my-1 inline-flex min-h-11 items-center justify-center gap-1.5 self-center rounded-xl px-2 text-sm font-bold text-ink-3"
+            data-tone="quiet"
+            className="pressable action-text -my-1 self-center"
           >
             <Icon name="calendar" size={14} />
             {t(
@@ -272,7 +265,8 @@ export function ExpiredSheet({
                 <button
                   type="button"
                   onClick={editDate}
-                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left text-ink-2"
+                  data-tone="quiet"
+                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left"
                 >
                   <Icon name="calendar" size={16} className="shrink-0" />
                   {t(useBy ? "flows.expired.correctDate" : "flows.expired.setBestBefore")}
@@ -280,7 +274,8 @@ export function ExpiredSheet({
                 <button
                   type="button"
                   onClick={correctKind}
-                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left text-ink-2"
+                  data-tone="quiet"
+                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left"
                 >
                   <Icon name={useBy ? "eye" : "warn"} size={16} className="shrink-0" />
                   {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
@@ -291,14 +286,13 @@ export function ExpiredSheet({
         </div>
       </div>
       <div className="-mt-1 -mb-2.5 mx-1 flex items-center justify-between">
-        <span className="text-[13px] font-bold text-ink-2">
-          {t("flows.expired.position", { position, count: total })}
-        </span>
-        <button
-          type="button"
-          onClick={onLater}
-          className="pressable min-h-11 rounded-xl px-1 text-sm font-extrabold text-brand-ink"
-        >
+        {/* One food asked about on its own is not the first of a queue. */}
+        {total > 1 && (
+          <span className="text-note font-bold text-ink-2">
+            {t("flows.expired.position", { position, count: total })}
+          </span>
+        )}
+        <button type="button" onClick={onLater} className="pressable action-text ml-auto">
           {t("flows.expired.later")}
         </button>
       </div>

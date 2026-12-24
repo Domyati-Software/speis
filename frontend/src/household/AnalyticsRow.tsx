@@ -22,7 +22,7 @@ export function AnalyticsRow() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold">{t("household.analytics.title")}</span>
-        <span className="block text-[13px] font-semibold text-ink-2">
+        <span className="block text-note font-semibold text-ink-2">
           {t("household.analytics.summary")}
         </span>
       </span>

@@ -18,12 +18,13 @@ const sorted = (lots: Lot[]) => [...lots].sort((a, b) => lotId(a).localeCompare(
 
 describe("apply matches shared/stock-cases.json", () => {
   it.each((cases.cases as unknown as Case[]).map((c) => [c.name, c] as const))("%s", (_, c) => {
-    const outcome = apply(
-      c.stock.map(full),
-      c.command,
-      cases.actors[c.actor ?? "anna"],
-      c.needs_review ?? false,
-    );
+    const outcome = apply(c.stock.map(full), c.command, cases.actors[c.actor ?? "anna"], {
+      needsReview: c.needs_review ?? false,
+      intoFreezer: cases.freezers.includes(
+        ("to_location_id" in c.command ? c.command.to_location_id : undefined) ??
+          ("location_id" in c.command ? c.command.location_id : ""),
+      ),
+    });
     expect(sorted(outcome.stock)).toEqual(sorted(c.expected.map(full)));
     expect(outcome.units).toBe(c.units);
   });

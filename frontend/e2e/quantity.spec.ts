@@ -61,7 +61,7 @@ test("adding several onions increases only the selected batch and can be undone"
   }
   await adjust.click();
   await dialog.getByRole("button", { name: "Eins mehr", exact: true }).click();
-  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await dialog.getByRole("button", { name: "Schließen" }).click();
   await expect(red.getByText("×2")).toBeVisible();
 
   await adjust.click();
@@ -150,11 +150,11 @@ for (const [type, reason, initial] of [
     const minus = dialog.getByRole("button", { name: "Eins weniger", exact: true });
     await adjust.click();
     // Nothing changed yet, so the sheet offers only to close.
-    await expect(dialog.getByRole("button", { name: "Fertig" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Schließen" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Speichern" })).toHaveCount(0);
     await minus.click();
     await expect(dialog.getByText("Was ist passiert?")).toBeVisible();
-    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await dialog.getByRole("button", { name: "Schließen" }).click();
     await adjust.click();
     await minus.click();
     await minus.click();

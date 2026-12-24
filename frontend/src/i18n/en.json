@@ -28,6 +28,7 @@
     "undo": "Undo",
     "back": "Back",
     "clear": "Clear",
+    "close": "Close",
     "cancel": "Cancel",
     "done": "Done",
     "save": "Save"
@@ -55,7 +56,8 @@
     "openedWhenCap": "Opened {{when}}",
     "sealed": "Sealed",
     "pieceCount_one": "{{count}} piece",
-    "pieceCount_other": "{{count}} pieces"
+    "pieceCount_other": "{{count}} pieces",
+    "frozenWhen": "Frozen {{when}}"
   },
   "actions": {
     "eat": "Eat",
@@ -132,6 +134,10 @@
     "restCanWait": "The rest can wait.",
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",
+    "streak_one": "Streak: {{count}} week",
+    "streak_other": "Streak: {{count}} weeks",
+    "streakKept": "This week already counts.",
+    "streakOpen": "This week counts as soon as something is unpacked, used up or checked.",
     "more": "+ {{count}} more",
     "basket_one": "{{count}} item is waiting in your basket",
     "basket_other": "{{count}} items are waiting in your basket",
@@ -241,7 +247,10 @@
       "more": "More remaining",
       "confirm": "Confirm",
       "noneLeft": "None left (Gone)"
-    }
+    },
+    "placeTitle": "Check {{place}}",
+    "placeNothing": "{{place}}: everything here was checked today.",
+    "placeDone": "{{place}} is up to date"
   },
   "detail": {
     "manage": "Manage {{name}}",
@@ -485,6 +494,7 @@
     "stats": "{{eaten}} eaten, {{frozen}} frozen, {{discarded}} thrown away",
     "fewerThrown_one": "{{count}} fewer thrown away than last month.",
     "fewerThrown_other": "{{count}} fewer thrown away than last month.",
+    "streakNote": "One quiet week does not break it.",
     "members": "Members",
     "you": "you",
     "role": {
@@ -1291,7 +1301,9 @@
       "times_other": "{{count}} times",
       "thisMonth": "This month",
       "nothing": "Nothing thrown away.",
-      "thrownAway": "thrown away"
+      "thrownAway": "thrown away",
+      "shorten_one": "Expect {{count}} day from now on",
+      "shorten_other": "Expect {{count}} days from now on"
     },
     "impact": {
       "title": "Food value and waste",
@@ -1329,7 +1341,15 @@
       "duplicateBody": "Skip buying something you already have at home and its price counts as savings. Speis counts each variety once a day.",
       "rule2Title": "Where do prices come from?",
       "rule2Body": "Speis uses the receipt price when available. Otherwise it estimates the value from past purchases or reference prices.",
-      "sheetClose": "Got it"
+      "sheetClose": "Got it",
+      "spendingTitle": "Spending by category",
+      "spendingEmpty": "Add a receipt, and you will see here where your money goes.",
+      "spendingEmptyMonth": "No receipt this month.",
+      "spendingMonth": "{{month}}: {{amount}}",
+      "spendingOther": "Other",
+      "spendingMore_one": "{{count}} more category",
+      "spendingMore_other": "{{count}} more categories",
+      "spendingNote": "From the prices on your receipts. Food added without a receipt is not counted."
     },
     "welcome": {
       "progress": "Step {{step}} of {{of}}",
@@ -1592,8 +1612,7 @@
       "more": "One portion more",
       "done": "Done cooking",
       "cooked": "{{name}} cooked",
-      "cookedShort": "Recipe cooked",
-      "close": "Close"
+      "cookedShort": "Recipe cooked"
     },
     "edit": {
       "titleNew": "New recipe",
@@ -2158,6 +2177,7 @@
       "cta": "Set up iPhone shortcut"
     },
     "memories": {
+      "known": "remembered",
       "barcodes": {
         "title": "Barcodes",
         "body": "A familiar product, recognised on the next scan."
@@ -2198,5 +2218,13 @@
     "gone": "{{name}} is gone.",
     "missing": "{{name}} is no longer at home.",
     "expired": "This check is no longer here."
+  },
+  "firstReceipt": {
+    "title": "Your first receipt is in",
+    "count_one": "1 item is now in your stock.",
+    "count_other": "{{count}} items are now in your stock.",
+    "first": "First up: {{name}}, {{when}}",
+    "body": "Eat soon always shows on top what has to go first.",
+    "dismiss": "Close this note"
   }
 }

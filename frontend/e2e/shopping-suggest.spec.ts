@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { day, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
 
 function quantity(page: Page, name: string) {
-  return page.getByRole("group", { name: `Wie viele ${name}`, exact: true }).getByRole("status");
+  return page.getByRole("group", { name: `Wie viele ${name}`, exact: true }).locator("[aria-live]");
 }
 
 async function openShopping(page: Page) {
@@ -574,7 +574,7 @@ test("basket progress stays above the tabs while shopping a long list", async ({
   const unpack = page.getByRole("link", { name: /1 von 16 im Korb.*Jetzt auspacken/ });
   const step = page.getByRole("group", { name: /Wie viele Artikel/ }).first();
   await step.getByRole("button", { name: "Eins mehr" }).click();
-  await expect(step.getByRole("status")).toHaveText("2");
+  await expect(step.locator("[aria-live]")).toHaveText("2");
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 720 });
     await page.evaluate(() => window.scrollTo(0, 0));

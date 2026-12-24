@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import type { ShoppingItem } from "./model";
-import { listMotion } from "./motion";
+import { TabPage } from "./Page";
 
 export function duringInteraction(before: ShoppingItem[], latest: ShoppingItem[]) {
   const byId = new Map(latest.map((item) => [item.id, item]));
@@ -147,11 +147,6 @@ export function anchorDelta(before: Position[], after: Position[]) {
 // React calls getSnapshotBeforeUpdate before any child moves, even on a grouped reorder.
 export class AnchoredShopping extends Component<{ children: ReactNode; local: boolean }> {
   root = createRef<HTMLDivElement>();
-  /** One function for the life of the list, so the motion keeps what it measured between renders. */
-  attach = (node: HTMLDivElement | null) => {
-    this.root.current = node;
-    return listMotion(node);
-  };
   rows() {
     return Array.from(this.root.current?.querySelectorAll<HTMLElement>("[data-shopping]") ?? []);
   }
@@ -199,12 +194,13 @@ export class AnchoredShopping extends Component<{ children: ReactNode; local: bo
   }
   render() {
     return (
-      <div
-        ref={this.attach}
-        className="tab-page tab-page-narrow min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] [overflow-anchor:none]"
+      <TabPage
+        width="narrow"
+        ref={this.root}
+        className="min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom)-env(safe-area-inset-top))] [overflow-anchor:none]"
       >
         {this.props.children}
-      </div>
+      </TabPage>
     );
   }
 }

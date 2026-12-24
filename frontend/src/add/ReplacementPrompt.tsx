@@ -62,7 +62,8 @@ export function ReplacementPrompt({
         <button
           type="button"
           onClick={() => answer("discarded")}
-          className={`${ANSWER} action-outline text-danger-ink`}
+          data-tone="danger"
+          className={`${ANSWER} action-outline`}
         >
           {t("add.replaced.thrown")}
         </button>

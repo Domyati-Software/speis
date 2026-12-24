@@ -18,7 +18,7 @@ export function AccountHint({ redirect }: { redirect?: string }) {
     if (await signOut()) await navigate({ to: "/login", search: redirect ? { redirect } : {} });
   };
   return (
-    <p className="m-0 text-center text-[13px] font-semibold leading-snug text-ink-2">
+    <p className="m-0 text-center text-note font-semibold leading-snug text-ink-2">
       {t("account.signedInAs", { email: maskEmail(me.email) })}
       <span aria-hidden="true"> · </span>
       <span className="whitespace-nowrap">
@@ -26,7 +26,7 @@ export function AccountHint({ redirect }: { redirect?: string }) {
         <button
           type="button"
           onClick={() => void switchAccount()}
-          className="-my-3 min-h-11 px-0.5 font-extrabold text-brand-ink underline-offset-2 hover:underline"
+          className="pressable action-text -my-3"
         >
           {t("account.switch")}
         </button>

@@ -3,11 +3,10 @@ import "./guide.css";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider, useTranslation } from "react-i18next";
-import { Sheet } from "../../src/add/FoodSearch";
 import { createI18n } from "../../src/i18n";
 import { RecipePot } from "../../src/recipes/RecipePot";
 import { Icon } from "../../src/ui/Icon";
-import { addDays, expiryBadge } from "../../src/ui/model";
+import { addDays, expiryBadge, type IsoDate, type StockItem } from "../../src/ui/model";
 import { listMotion } from "../../src/ui/motion";
 import {
   Checkbox,
@@ -21,8 +20,10 @@ import {
   SwitchRow,
   Tile,
   useLanguage,
+  useToday,
 } from "../../src/ui/parts";
 import { Stepper } from "../../src/ui/Stepper";
+import { StockActionSheet } from "../../src/ui/StockList";
 
 const i18n = createI18n("en");
 const sections = ["Colour", "Typography", "Layout", "Components", "Patterns", "Motion"] as const;
@@ -177,6 +178,15 @@ const type = [
   ["section-label", "This month", "Short label", "Nunito · 13"],
   ["sample-meta", "Confirmed today", "Supporting text", "Nunito · 13"],
 ] as const;
+/** The named sizes between Tailwind's own steps. */
+const steps = [
+  ["text-micro", "×4", "A count on a tile, a tag", "11"],
+  ["text-note", "Best before · fridge", "A caption, a short label", "13"],
+  ["text-control", "Check the whole fridge", "A compact action", "15"],
+  ["text-lead", "Add to inventory", "A main action", "17"],
+  ["text-title", "Ingredients", "A heading in a card", "22"],
+  ["text-display", "12 saved", "A display figure", "26 · 34 · 40"],
+] as const;
 function Typography() {
   return (
     <Section
@@ -195,9 +205,22 @@ function Typography() {
           </div>
         ))}
       </div>
+      <div className="surface-group type-table">
+        {steps.map(([step, example, role, size]) => (
+          <div key={step}>
+            <span className={`${step} font-extrabold`}>{example}</span>
+            <div>
+              <strong>{role}</strong>
+              <small>Nunito · {size}</small>
+              <code>.{step}</code>
+            </div>
+          </div>
+        ))}
+      </div>
       <p>
-        Use sentence case and let food names wrap. Reserve uppercase for short labels. Line up
-        changing counts with tabular numerals.
+        Every size is a named step: Tailwind's own, or one of these. A size in square brackets on a
+        screen fails the tests. Use sentence case and let food names wrap. Reserve uppercase for
+        short labels. Line up changing counts with tabular numerals.
       </p>
     </Section>
   );
@@ -306,7 +329,8 @@ function Layout() {
           </div>
           <strong>Several columns</strong>
           <p>
-            Eat soon, the inventory and the settings hub fill the frame with <code>tab-page</code>.
+            Eat soon, the inventory and the settings hub fill the frame:{" "}
+            <code>{'<TabPage width="wide">'}</code>.
           </p>
         </article>
         <article>
@@ -315,8 +339,8 @@ function Layout() {
           </div>
           <strong>One column</strong>
           <p>
-            The shopping list and one settings section add <code>tab-page-narrow</code>, so a row
-            stays readable.
+            The shopping list and one settings section read at one column:{" "}
+            <code>{'<TabPage width="narrow">'}</code>.
           </p>
         </article>
         <article>
@@ -326,8 +350,9 @@ function Layout() {
           </div>
           <strong>One food or recipe</strong>
           <p>
-            <code>AppHeader</code> with <code>wideOnly</code>: a phone shows Back, a desktop keeps
-            the tabs and places the details beside the stock.
+            <code>DetailPage</code>: a phone shows Back, a desktop keeps the tabs. A{" "}
+            <code>wide</code> page places the details beside the stock, a <code>narrow</code> one
+            stays one column for reading.
           </p>
         </article>
       </div>
@@ -403,6 +428,9 @@ function Controls() {
               }}
             >
               {de ? "Zurücksetzen" : "Reset"}
+            </button>
+            <button type="button" data-tone="quiet" className="pressable action-text self-center">
+              {de ? "Schätzung behalten" : "Keep the estimate"}
             </button>
             <p role="status">
               {saved &&
@@ -638,10 +666,47 @@ function Patterns() {
     </Section>
   );
 }
+/** One full pack of a sample food in the fridge, as the app's own row menu wants it. */
+function sampleLot(food: (typeof sampleFoods)[number], today: IsoDate): StockItem {
+  const location = { id: "fridge", name: "Fridge", kind: "fridge" } as const;
+  const expiresOn = addDays(today, food.days);
+  return {
+    id: food.icon,
+    key: { food_id: food.icon, location_id: location.id, expires_on: expiresOn, variant: null },
+    foodId: food.icon,
+    names: { de: food.de, en: food.en },
+    short: { de: "", en: "" },
+    icon: food.icon,
+    variant: null,
+    needsVariant: false,
+    category: "dairy",
+    tile: food.tile,
+    location,
+    level: "full",
+    units: 1,
+    expiresOn,
+    dateKind: food.dateKind,
+    openedOn: null,
+    frozenOn: null,
+    needsReview: false,
+    estimated: false,
+    homemade: false,
+    counted: false,
+    predictions: {},
+    openedDays: null,
+    addedOn: today,
+    addedBy: null,
+    confirmedOn: today,
+    confirmedAt: `${today}T12:00:00Z`,
+    source: null,
+  };
+}
+
 const curves = [
-  ["out", "--ease-out", "Things that arrive", "Page blocks, rows, a dialog · 220–380 ms"],
-  ["sheet", "--ease-sheet", "A sheet", "Rises from the bottom edge · 340 ms"],
-  ["spring", "--ease-spring", "A tap is confirmed", "Tick, tab icon, count chip · 260 ms"],
+  ["out", "--ease-out", "Things that arrive", "Page blocks, rows, a dialog · 220–320 ms"],
+  ["sheet", "--ease-sheet", "A sheet arrives", "Rises from the bottom edge · 340 ms"],
+  ["in", "--ease-in", "A sheet leaves", "Back the way it came · 160–240 ms"],
+  ["spring", "--ease-spring", "A tap is confirmed", "Tick, tab icon, count chip · 300 ms"],
 ] as const;
 function Motion() {
   const { t } = useTranslation();
@@ -654,16 +719,18 @@ function Motion() {
   const [units, setUnits] = useState(2);
   const [played, setPlayed] = useState(false);
   const left = sampleFoods.filter((food) => !gone.includes(food.icon));
-  const menuRow =
-    "pressable flex min-h-14 items-center gap-2.5 px-4 text-left font-extrabold pointer-hover:bg-chip";
+  // The menu asks the real calendar whether a food is past its date.
+  const now = useToday();
+  const view = "menu";
+  const close = () => setMenu(undefined);
   const take = () => {
     if (menu) setGone([...gone, menu.icon]);
-    setMenu(undefined);
+    close();
   };
   return (
     <Section
       title="Motion"
-      description="Motion says what happened: where a sheet came from, that a tap was taken, where a row went. Nothing runs longer than about a third of a second and nothing blocks a tap."
+      description="Motion says what happened: where a sheet came from, that a tap was taken, where a row went. No single movement runs longer than about a third of a second and nothing blocks a tap."
     >
       <div className="guide-two">
         <article className="demo guide-example">
@@ -708,7 +775,7 @@ function Motion() {
                       <Pill badge={badge} />
                       <button
                         type="button"
-                        className="pressable clear-demo rounded-full text-ink-2 pointer-hover:bg-chip"
+                        className="pressable icon-button"
                         aria-label={`${food[language]} · ${de ? "Aktionen" : "Actions"}`}
                         onClick={() => setMenu(food)}
                       >
@@ -735,41 +802,17 @@ function Motion() {
             )}
           </div>
           {menu && (
-            <Sheet label={menu[language]} onClose={() => setMenu(undefined)}>
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="sheet-title">{menu[language]}</h2>
-                <button
-                  type="button"
-                  className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
-                  aria-label={t("detail.close")}
-                  onClick={() => setMenu(undefined)}
-                >
-                  <Icon name="close" />
-                </button>
-              </div>
-              <div className="flex flex-col divide-y divide-divider overflow-hidden rounded-2xl border border-line bg-card">
-                <button type="button" className={`${menuRow} text-brand-ink`} onClick={take}>
-                  <Icon name="check" size={20} />
-                  {t("actions.eat")}
-                </button>
-                <button
-                  type="button"
-                  className={`${menuRow} text-brand-ink`}
-                  onClick={() => setMenu(undefined)}
-                >
-                  <Icon name="box" size={20} />
-                  {t("actions.move")}
-                </button>
-                <button type="button" className={`${menuRow} text-danger-ink`} onClick={take}>
-                  <Icon name="bin" size={20} />
-                  {t("actions.discard")}
-                </button>
-              </div>
-            </Sheet>
+            <StockActionSheet
+              item={sampleLot(menu, now)}
+              view={view}
+              onSelect={(next) => (next === "eaten" || next === "discarded" ? take() : close())}
+              commit={take}
+              onClose={close}
+            />
           )}
         </article>
         <article className="surface-group demo">
-          <h3 className="section-title">Three curves</h3>
+          <h3 className="section-title">Four curves</h3>
           <p>Each curve has one job. Play them at their real speed.</p>
           <div className="curves">
             {curves.map(([key, name, use, where]) => (

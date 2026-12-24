@@ -4,6 +4,7 @@ import { dinnerIdea, type RecipeMatch, suggestions } from "../../../../recipes/m
 import { HomeLine, RecipeArt, SoonPills, useRecipeMatches } from "../../../../recipes/parts";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { Icon } from "../../../../ui/Icon";
+import { TabPage } from "../../../../ui/Page";
 import {
   EmptyState,
   PageTitle,
@@ -29,14 +30,14 @@ function Recipes() {
   ];
 
   return (
-    <div className="tab-page">
+    <TabPage width="wide">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <PageTitle>{t("recipes.title")}</PageTitle>
         {matches && matches.length > 0 && (
           <Link
             to="/h/$householdId/recipe/new"
             params={{ householdId }}
-            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink no-underline"
+            className="pressable action-secondary action-inline"
           >
             <Icon name="plus" size={18} />
             {t("recipes.new")}
@@ -95,7 +96,7 @@ function Recipes() {
         </>
       )}
       <AssistantPromo householdId={householdId} placement="recipes" />
-    </div>
+    </TabPage>
   );
 }
 
@@ -136,7 +137,7 @@ function NoRecipes({ householdId }: { householdId: string }) {
       <Link
         to="/h/$householdId/recipe/new"
         params={{ householdId }}
-        className="pressable action-primary action-compact mt-3"
+        className="pressable action-secondary action-compact mt-3"
       >
         <Icon name="plus" size={22} />
         {t("recipes.empty.button")}

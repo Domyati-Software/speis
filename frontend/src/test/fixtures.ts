@@ -54,6 +54,7 @@ export function stockItem(id: string, foodId: string, more: Partial<StockItem> =
     expiresOn,
     dateKind: "best_before",
     openedOn: null,
+    frozenOn: null,
     needsReview: false,
     estimated: false,
     homemade: false,

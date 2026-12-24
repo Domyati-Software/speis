@@ -41,7 +41,12 @@ export function browseInventory(
 ) {
   const outOfStock = outOfStockFoods([...foods.values()], items);
   const activeLocation: LocationFilter =
-    location.kind === "outOfStock" && !outOfStock.length ? { kind: "all" } : location;
+    (location.kind === "outOfStock" && !outOfStock.length) ||
+    (location.kind === "location" &&
+      locations.length > 0 &&
+      !locations.some((place) => place.id === location.id))
+      ? { kind: "all" }
+      : location;
 
   const matches = query.trim()
     ? searchFoods(
