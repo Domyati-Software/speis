@@ -1,0 +1,302 @@
+/* Hero: poster headline, floating grocery stickers, stage slab, seal, and store logos. */
+.pantry-hero {
+  position: relative;
+  margin-top: calc(-1 * var(--bar));
+  padding-top: calc(var(--bar) + clamp(18px, 3vw, 44px));
+  padding-bottom: 12px;
+  text-align: center;
+  overflow: clip;
+  isolation: isolate;
+}
+.pantry-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 50%;
+  top: clamp(180px, 26vw, 380px);
+  width: max(150vw, 1500px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(var(--lemon) 0 7.5deg, transparent 7.5deg 15deg);
+  mask: radial-gradient(closest-side, #000 8%, transparent 62%);
+  opacity: 0.55;
+}
+.hero-copy {
+  position: relative;
+}
+.pantry-hero h1 {
+  margin-top: clamp(14px, 1.6vw, 22px);
+  font-size: clamp(44px, min(13.2vw, 15.5svh), 164px);
+  line-height: 0.9;
+  letter-spacing: -0.062em;
+  text-wrap: balance;
+}
+.pantry-hero h1 > * {
+  display: block;
+}
+.pantry-hero em {
+  width: fit-content;
+  margin-inline: auto;
+  color: var(--accent);
+  font-weight: 550;
+  white-space: nowrap;
+}
+.site-landing .hero-sub {
+  max-width: 47ch;
+  margin: clamp(16px, 2vw, 26px) auto;
+  color: var(--forest);
+  font-size: clamp(17px, 1.52vw, 21px);
+  font-weight: 650;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.sticker {
+  --size: clamp(46px, 6.6vw, 98px);
+  position: absolute;
+  z-index: var(--layer, -1);
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  aspect-ratio: 1;
+  border: 2px solid var(--edge);
+  border-radius: 28%;
+  background: var(--tint);
+  box-shadow: var(--hard);
+  rotate: var(--turn);
+}
+.hero-stickers .sticker:nth-child(1) {
+  --tint: #ffd0c2;
+  --turn: -12deg;
+  --depth: 46;
+  left: 3%;
+  top: 4%;
+}
+.hero-stickers .sticker:nth-child(2) {
+  --tint: #c3e3ff;
+  --turn: 9deg;
+  --depth: -34;
+  right: 4%;
+  top: 0;
+}
+.hero-stickers .sticker:nth-child(3) {
+  --tint: #ffe9a8;
+  --turn: 14deg;
+  --depth: 62;
+  left: -1%;
+  top: 43%;
+}
+.hero-stickers .sticker:nth-child(4) {
+  --tint: #d9f2b4;
+  --turn: -8deg;
+  --depth: -58;
+  right: -1%;
+  top: 37%;
+}
+.hero-stickers .sticker:nth-child(5) {
+  --tint: #f6dcb9;
+  --turn: -6deg;
+  --depth: 28;
+  left: 9%;
+  top: 78%;
+}
+.hero-stickers .sticker:nth-child(6) {
+  --tint: #fff3b0;
+  --turn: 11deg;
+  --depth: -40;
+  right: 8%;
+  top: 74%;
+}
+.hero-stickers .sticker:nth-child(7) {
+  --tint: #fff;
+  --turn: 6deg;
+  --depth: 80;
+  left: 23%;
+  top: -3%;
+  --size: clamp(38px, 4.2vw, 62px);
+}
+.hero-stickers .sticker:nth-child(8) {
+  --tint: #ffd3dd;
+  --turn: -14deg;
+  --depth: -72;
+  right: 23%;
+  top: -1%;
+  --size: clamp(38px, 4.2vw, 62px);
+}
+
+/* The stage: the demo stands on a slab that carries the store logos. */
+.hero-stage {
+  position: relative;
+  width: min(calc(100% - 24px), 1360px);
+  margin: clamp(76px, 7vw, 104px) auto 0;
+  border: 2px solid var(--edge);
+  border-radius: clamp(28px, 4vw, 56px);
+  background:
+    radial-gradient(#0d2f2118 1.6px, transparent 1.7px) 0 0 / 20px 20px,
+    var(--lime);
+  box-shadow: 0 8px 0 var(--edge);
+}
+.site-landing .pantry-art {
+  margin-top: clamp(-96px, -6.4vw, -58px);
+  padding: 0 0 clamp(34px, 4vw, 54px);
+}
+.site-landing .intelligence-demo {
+  border: 2px solid var(--edge);
+  box-shadow: 7px 9px 0 var(--edge);
+}
+.site-landing .pantry-art .pantry-slip {
+  border: 2px solid var(--edge);
+  box-shadow: 5px 6px 0 var(--edge);
+}
+.site-landing .pantry-art .pantry-slip::after {
+  content: none;
+}
+.hero-stamp {
+  position: absolute;
+  z-index: 2;
+  top: clamp(-76px, -5vw, -40px);
+  left: clamp(8px, 3vw, 48px);
+  width: clamp(92px, 10.5vw, 150px);
+  fill: var(--deep);
+  font: 850 17px / 1 var(--font-sans);
+  letter-spacing: 0.04em;
+}
+.stamp-art {
+  display: block;
+  overflow: visible;
+}
+.hero-stamp circle {
+  fill: var(--pop);
+  stroke: var(--edge);
+  stroke-width: 3.5;
+}
+.hero-stamp text:last-child {
+  font: 700 52px / 1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.store-line {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 0 clamp(14px, 3vw, 40px) clamp(24px, 3vw, 38px);
+  color: var(--deep);
+  font-size: 16px;
+  font-weight: 780;
+}
+.store-line > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.store-line ul {
+  gap: 10px clamp(8px, 1vw, 12px);
+}
+.store-line li {
+  align-items: center;
+  height: clamp(36px, 3.6vw, 50px);
+  padding: 0 clamp(7px, 0.9vw, 12px);
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 2px 3px 0 var(--edge);
+}
+.store-line img {
+  height: clamp(18px, 1.9vw, 26px);
+  border-radius: 5px;
+}
+.store-line img[alt="Kaufland"] {
+  background: white;
+}
+
+@media (max-width: 1000px) {
+  .hero-actions {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 767px) {
+  .pantry-hero {
+    padding-top: calc(var(--bar) + 16px);
+    padding-bottom: 60px;
+  }
+  .hero-actions {
+    gap: 8px 12px;
+  }
+  .hero-stickers .sticker {
+    box-shadow: 3px 3px 0 var(--edge);
+  }
+  .hero-stickers .sticker:nth-child(n + 5) {
+    display: none;
+  }
+  .hero-stickers .sticker:nth-child(1) {
+    left: -22px;
+    top: -6px;
+  }
+  .hero-stickers .sticker:nth-child(2) {
+    right: -20px;
+    top: -10px;
+  }
+  .hero-stickers .sticker:nth-child(3) {
+    left: -26px;
+    top: auto;
+    bottom: 2px;
+  }
+  .hero-stickers .sticker:nth-child(4) {
+    right: -24px;
+    top: auto;
+    bottom: 8px;
+  }
+  .hero-stage {
+    margin-top: 76px;
+  }
+  .hero-stamp {
+    top: auto;
+    left: auto;
+    right: 10px;
+    bottom: -38px;
+    width: 88px;
+  }
+  .site-landing .pantry-art {
+    margin-top: -52px;
+    padding-bottom: 28px;
+  }
+  .store-line {
+    padding-bottom: 34px;
+    font-size: 14px;
+  }
+  .store-line ul {
+    width: min(100%, 440px);
+  }
+}
+
+@media (max-width: 410px) {
+  .hero-actions {
+    gap: 10px;
+  }
+  .hero-actions svg {
+    width: 16px;
+  }
+}
+
+@media (max-width: 359px) {
+  .hero-actions {
+    gap: 6px;
+  }
+  .hero-actions .site-start,
+  .hero-actions .site-how {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .hero-actions .site-start svg {
+    display: none;
+  }
+}

@@ -1,5 +1,5 @@
 import hashlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
 from statistics import median_low
@@ -24,6 +24,7 @@ from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
 from speis.stock.service import run_commands
 from speis.stock.state import ShoppingEntry, StoredState, stored_state
 from speis.stock.storage import load_lots, load_shopping
+from speis.stock.streak import KITCHEN_KINDS, week_streak
 from speis.stock.trips import Trip, running_trips
 
 MAX_COMMANDS = 500
@@ -74,6 +75,9 @@ class Stats(Struct):
     currency: str = "EUR"
     rescued_cents_this_month: int = 0
     rescued_cents_last_month: int = 0
+    # Weeks in the household's streak, and whether the week that is running is already one.
+    week_streak: int = 0
+    week_kept: bool = False
 
 
 class WasteEntry(Struct):
@@ -139,6 +143,9 @@ class ImpactWastedFood(Struct):
     days: int
     wasted_cents: int
     exact: bool = False
+    early_location_id: UUID | None = None
+    """Set when at least half of the lots were thrown away before their date, or had none: the
+    place most of them were kept. The date came too late there, so a shorter shelf life helps."""
 
 
 class ImpactWasteEntry(Struct):
@@ -232,12 +239,32 @@ def _add_months(month: date, months: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
+def _discarded_lots(rows: list[tuple[datetime, StoredState]]) -> list[tuple[datetime, Lot]]:
+    return [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+
+
 def _waste_tip(rows: list[tuple[datetime, StoredState]]) -> tuple[Literal["opened", "days"], int]:
-    before = [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+    before = _discarded_lots(rows)
     opened = sum(1 for _, lot in before if lot.opened_on is not None)
     ages = [max(0, (at - lot.added_at).days) for at, lot in before]
     usual = median_low(ages) if ages else 0
     return ("opened" if before and opened * 2 >= len(before) else "days"), usual
+
+
+def spoiled_early_in(rows: list[tuple[datetime, StoredState]], zone: ZoneInfo) -> UUID | None:
+    """The place most of these thrown-away lots were kept, when at least half of them were thrown
+    away before their date or had no date. None when most were thrown away on or after their
+    date: the household was warned in time, and an earlier date would only add waste."""
+    before = _discarded_lots(rows)
+    early = sum(
+        1
+        for at, lot in before
+        if lot.expires_on is None or at.astimezone(zone).date() < lot.expires_on
+    )
+    if not before or early * 2 < len(before):
+        return None
+    places = Counter(lot.location_id for _, lot in before)
+    return min(places, key=lambda place: (-places[place], str(place)))
 
 
 async def load_events(
@@ -491,13 +518,15 @@ async def load_impact(
     )
     top_wasted: list[ImpactWastedFood] = []
     for fid, frows in ranked_wasted[:WASTE_TOP_FOODS]:
-        tip, days = _waste_tip([(at_dt, st) for at_dt, st, _, _ in frows])
+        thrown = [(at_dt, st) for at_dt, st, _, _ in frows]
+        tip, days = _waste_tip(thrown)
         top_wasted.append(
             ImpactWastedFood(
                 food_id=fid,
                 times=len(frows),
                 tip=tip,
                 days=days,
+                early_location_id=spoiled_early_in(thrown, zone),
                 wasted_cents=sum(x[2] for x in frows),
                 exact=bool(frows) and all(x[3] for x in frows),
             )
@@ -555,6 +584,20 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
             )
         )
     )
+    week = sql_cast(
+        func.date_trunc("week", func.timezone(household.timezone, EventRow.occurred_at)), Date
+    )
+    active_weeks = set(
+        await db.scalars(
+            select(week)
+            .where(
+                EventRow.household_id == household_id,
+                EventRow.kind.in_(KITCHEN_KINDS),
+                EventRow.undone_by.is_(None),
+            )
+            .distinct()
+        )
+    )
     this_month = _month_start(today)
     last_month = _month_start(this_month - timedelta(days=1))
 
@@ -593,6 +636,8 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
         currency=currency,
         rescued_cents_this_month=saved_this_cents,
         rescued_cents_last_month=saved_last_cents,
+        week_streak=week_streak(active_weeks, week_start),
+        week_kept=week_start in active_weeks,
     )
 
 

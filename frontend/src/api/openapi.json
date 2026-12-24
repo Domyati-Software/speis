@@ -5790,6 +5790,16 @@
                     "shelf_life_days": {
                         "$ref": "#/components/schemas/ShelfLife"
                     },
+                    "opened_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "date_kind": {
                         "type": "string",
                         "enum": [
@@ -5813,6 +5823,7 @@
                     "key",
                     "location_kind",
                     "name",
+                    "opened_days",
                     "shelf_life_days",
                     "tile"
                 ],
@@ -7428,6 +7439,17 @@
                     "exact": {
                         "type": "boolean",
                         "default": false
+                    },
+                    "early_location_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",
@@ -10924,6 +10946,14 @@
                     "rescued_cents_last_month": {
                         "type": "integer",
                         "default": 0
+                    },
+                    "week_streak": {
+                        "type": "integer",
+                        "default": 0
+                    },
+                    "week_kept": {
+                        "type": "boolean",
+                        "default": false
                     }
                 },
                 "type": "object",
