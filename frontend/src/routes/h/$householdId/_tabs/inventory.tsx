@@ -14,7 +14,6 @@ import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
 import { HOLDABLE } from "../../../../ui/longPress";
-import { MoveSheet } from "../../../../ui/MoveSheet";
 import {
   agoLabel,
   byFood,
@@ -26,10 +25,12 @@ import {
   type StockItem,
   shelfOrder,
 } from "../../../../ui/model";
+import { listMotion } from "../../../../ui/motion";
 import {
   Avatar,
   LevelBars,
   Pill,
+  SectionTitle,
   SkeletonList,
   Tile,
   useBadge,
@@ -39,7 +40,8 @@ import {
   useName,
   useToday,
 } from "../../../../ui/parts";
-import { countLabel, showsTimes } from "../../../../ui/StockCard";
+import { countLabel, type StockView, showsTimes, useStockAction } from "../../../../ui/StockCard";
+import { StockSheets } from "../../../../ui/StockList";
 import { StorageArt } from "../../../../ui/StorageArt";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
@@ -74,9 +76,12 @@ function Inventory() {
   const gone = placeId !== null && household && !household.locations.some((l) => l.id === placeId);
   const selection = gone ? { ...chosen, location: NO_FILTERS.location } : chosen;
   const { query, category } = selection;
-  const [moving, setMoving] = useState<StockItem | null>(null);
+  // The id, so the sheet follows its live lot and closes when a sync removes it.
+  const [acting, setActing] = useState<{ id: string; view: StockView } | null>(null);
+  const act = useStockAction(householdId);
 
   const items = stock.data ?? [];
+  const actingOn = acting && items.find((item) => item.id === acting.id);
   const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
   const skipped = skippedLotIds(householdId, today);
   const unsureIds = new Set(
@@ -112,7 +117,7 @@ function Inventory() {
   const activeCategory = categories.find((entry) => entry.key === category);
 
   return (
-    <div className="tab-page">
+    <div ref={listMotion} className="tab-page">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title min-[375px]:text-[32px] sm:text-[38px]">
           {t("inventory.title")}
@@ -125,7 +130,7 @@ function Inventory() {
           <FirstRun householdId={householdId} as="h2" />
           {outOfStock.length > 0 && (
             <section className="flex flex-col gap-2">
-              <ShelfTitle name={t("inventory.outOfStock")} count={outOfStock.length} />
+              <SectionTitle count={outOfStock.length}>{t("inventory.outOfStock")}</SectionTitle>
               <OutOfStockGrid foods={outOfStock} householdId={householdId} />
             </section>
           )}
@@ -271,9 +276,9 @@ function Inventory() {
           ) : (
             <div className="inventory-shelves">
               {sections.map((section) => (
-                <section key={section.key} className="stock-section min-w-0">
-                  <ShelfTitle name={section.title} count={section.items.length} />
-                  <div className="inventory-list surface-group">
+                <section key={section.key} data-motion className="stock-section min-w-0">
+                  <SectionTitle count={section.items.length}>{section.title}</SectionTitle>
+                  <div className="inventory-list overflow-clip surface-group">
                     {shelfOrder(
                       byFood(section.items).map((group) => ({ group, label: groupName(group) })),
                       language,
@@ -283,7 +288,7 @@ function Inventory() {
                         group={group}
                         householdId={householdId}
                         unsureIds={unsureIds}
-                        onMove={setMoving}
+                        onAct={(lot, view) => setActing({ id: lot.id, view })}
                       />
                     ))}
                   </div>
@@ -293,8 +298,14 @@ function Inventory() {
           )}
         </>
       )}
-      {moving && (
-        <MoveSheet householdId={householdId} item={moving} onClose={() => setMoving(null)} />
+      {actingOn && acting && (
+        <StockSheets
+          householdId={householdId}
+          item={actingOn}
+          view={acting.view}
+          act={act}
+          onView={(view) => setActing(view && { id: actingOn.id, view })}
+        />
       )}
     </div>
   );
@@ -422,31 +433,23 @@ function StorageFilter({
   );
 }
 
-function ShelfTitle({ name, count }: { name: string; count: number }) {
-  return (
-    <div className="mx-1 flex items-center gap-2">
-      <h2 className="section-title text-lg [overflow-wrap:anywhere] sm:text-xl">{name}</h2>
-      <span className="rounded-full bg-chip px-2 py-0.5 text-[13px] font-extrabold text-ink-2 tabular-nums">
-        {count}
-      </span>
-    </div>
-  );
-}
-
 function contextMenu(event: MouseEvent, open: () => void) {
   event.preventDefault();
   if ("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch") return;
   open();
 }
 
-function LotActions({ lot, onMove }: { lot: StockItem; onMove: (lot: StockItem) => void }) {
+type OnAct = (lot: StockItem, view: StockView) => void;
+
+function LotActions({ lot, onAct }: { lot: StockItem; onAct: OnAct }) {
   const { t } = useTranslation();
   const lotName = useLotName();
   return (
     <button
       type="button"
       aria-label={t("actions.more", { name: lotName(lot, lot.variant) })}
-      onClick={() => onMove(lot)}
+      aria-haspopup="dialog"
+      onClick={() => onAct(lot, "menu")}
       className="inventory-action pressable"
     >
       <Icon name="more" size={22} strokeWidth={3} />
@@ -471,12 +474,12 @@ function FoodCard({
   group,
   householdId,
   unsureIds,
-  onMove,
+  onAct,
 }: {
   group: FoodGroup;
   householdId: string;
   unsureIds: ReadonlySet<string>;
-  onMove: (lot: StockItem) => void;
+  onAct: OnAct;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -489,7 +492,7 @@ function FoodCard({
   const single = group.lots.length === 1;
 
   if (!first) return null;
-  const showActions = (event: MouseEvent) => contextMenu(event, () => onMove(first));
+  const showActions = (event: MouseEvent) => contextMenu(event, () => onAct(first, "move"));
   const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
   const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
@@ -501,7 +504,7 @@ function FoodCard({
   } as const;
 
   return (
-    <div>
+    <div data-motion>
       <div className={`flex items-center ${single ? HOLDABLE : ""}`}>
         <Link
           {...link}
@@ -568,7 +571,7 @@ function FoodCard({
           )}
         </Link>
         {single ? (
-          <LotActions lot={first} onMove={onMove} />
+          <LotActions lot={first} onAct={onAct} />
         ) : (
           <button
             type="button"
@@ -584,7 +587,7 @@ function FoodCard({
       {!single && expanded && (
         <div className="flex flex-col gap-0.5 pr-1 pb-2.5 pl-4 min-[400px]:pl-[72px] animate-[fade-in_150ms_ease-out]">
           {group.lots.map((lot) => (
-            <BatchRow key={lot.id} lot={lot} householdId={householdId} onMove={onMove} />
+            <BatchRow key={lot.id} lot={lot} householdId={householdId} onAct={onAct} />
           ))}
         </div>
       )}
@@ -595,11 +598,11 @@ function FoodCard({
 function BatchRow({
   lot,
   householdId,
-  onMove,
+  onAct,
 }: {
   lot: StockItem;
   householdId: string;
-  onMove: (lot: StockItem) => void;
+  onAct: OnAct;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
@@ -617,7 +620,7 @@ function BatchRow({
       className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-[13px] font-semibold text-ink-3`}
     >
       <Link
-        onContextMenu={(event) => contextMenu(event, () => onMove(lot))}
+        onContextMenu={(event) => contextMenu(event, () => onAct(lot, "move"))}
         to="/h/$householdId/food/$foodId"
         params={{ householdId, foodId: lot.foodId }}
         className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-2 text-ink-3"
@@ -632,7 +635,7 @@ function BatchRow({
         {lot.addedBy && <Avatar member={lot.addedBy} />}
         <Pill badge={badge(lot)} />
       </Link>
-      <LotActions lot={lot} onMove={onMove} />
+      <LotActions lot={lot} onAct={onAct} />
     </div>
   );
 }

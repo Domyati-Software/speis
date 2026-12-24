@@ -214,6 +214,7 @@ export function StockCard({
   return (
     <div
       {...swipe}
+      data-motion
       className={`food-row @container flex min-w-0 touch-pan-y flex-col justify-between max-md:rounded-none max-md:border-0 max-md:border-divider max-md:not-first:border-t ${HOLDABLE}`}
     >
       <Link

@@ -43,7 +43,7 @@ export function EditableHomeIcon({
       </button>
       {open && (
         <Sheet label={t("household.pickIcon")} onClose={() => setOpen(false)}>
-          <h2 className="m-0 px-1 text-lg font-extrabold text-ink">{sheetTitle}</h2>
+          <h2 className="sheet-title px-1">{sheetTitle}</h2>
           <HomeIconPicker
             value={icon}
             onChange={(next) => {

@@ -135,7 +135,7 @@ export function useReceiptMoves(
   };
   const sheet = picker && (
     <Sheet label={t("add.waiting.moveTitle")} onClose={close} above={<SheetToast />}>
-      <h2 className="text-xl font-extrabold">{t("add.waiting.moveTitle")}</h2>
+      <h2 className="sheet-title">{t("add.waiting.moveTitle")}</h2>
       {picker.review && <p className="text-sm font-bold text-ink-2">{t("add.waiting.moveHint")}</p>}
       <div className="min-h-0 overflow-y-auto rounded-2xl bg-card">
         {destinations.map((h) => (
