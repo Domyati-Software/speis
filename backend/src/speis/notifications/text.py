@@ -4,7 +4,7 @@ in the recipient's language."""
 from msgspec import Struct, structs
 
 from speis.domain import Locale
-from speis.notifications.digest import Check, Digest, Expiring
+from speis.notifications.digest import Check, Digest, Expiring, FrozenLong
 
 
 class FoodName(Struct, frozen=True):
@@ -73,6 +73,9 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_one": "Is {first} still there? 1 item to check.",
         "check.body_other": "Is {first} still there? {count} items to check.",
         "check.also": "Also: is {first} still there?",
+        "frozen.title": "From the freezer",
+        "frozen.body": "{first} has been frozen for {months} months.",
+        "frozen.alone": "Eat it this week?",
         "receipt.title": "New receipt",
         "receipt.replaced": "Still have the {name} from before?",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
@@ -102,6 +105,9 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "check.body_one": "Ist {first} noch da? 1 Sache kurz prüfen.",
         "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
         "check.also": "Und: Ist {first} noch da?",
+        "frozen.title": "Aus dem Gefrierfach",
+        "frozen.body": "{first} ist seit {months} Monaten eingefroren.",
+        "frozen.alone": "Diese Woche essen?",
         "receipt.title": "Neuer Kassenbon",
         "receipt.replaced": "Noch {name} von vorher da?",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
@@ -144,6 +150,13 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
         case Check(count=count, first=first):
             body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
             return texts["check.title"], body
+        case FrozenLong(count=count, first=first, months=months):
+            body = texts["frozen.body"].format(first=first, months=months)
+            if more := count - 1:
+                return texts["frozen.title"], (
+                    body + " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
+                )
+            return texts["frozen.title"], body + " " + texts["frozen.alone"]
         case ReceiptArrived(automatic=True, store=store, items=items, replaced=replaced):
             if locale == "de":
                 body = f"{store} · {items} Artikel automatisch hinzugefügt"

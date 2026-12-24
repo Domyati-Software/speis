@@ -12,7 +12,15 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from speis.app import create_app
 from speis.config import Settings
 from speis.domain import DateKind, Locale
-from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
+from speis.notifications.digest import (
+    Check,
+    Digest,
+    DigestLot,
+    Expiring,
+    FrozenLong,
+    digest,
+    due_slots,
+)
 from speis.notifications.push import Push, Sessions, message_badge, message_push
 from speis.notifications.reminders import send_due_reminders
 from speis.notifications.text import (
@@ -43,6 +51,7 @@ def lot(
     opened_days: int | None = None,
     predicted_days: int | None = None,
     cadence_days: int | None = None,
+    frozen_days_ago: int | None = None,
 ) -> DigestLot:
     return DigestLot(
         name=name,
@@ -53,6 +62,8 @@ def lot(
         opened_days=opened_days,
         predicted_days=predicted_days,
         cadence_days=cadence_days,
+        location_id="chest" if frozen_days_ago is not None else "fridge",
+        frozen_on=None if frozen_days_ago is None else TODAY - timedelta(days=frozen_days_ago),
     )
 
 
@@ -229,6 +240,78 @@ def test_household_check_cooldown_waits_two_days(checked_days_ago: int, sends: b
     checked_on = TODAY - timedelta(days=checked_days_ago)
 
     assert (digest(unsure_lots(3), TODAY, None, checked_on) is not None) is sends
+
+
+@pytest.mark.parametrize(
+    ("lots", "expected"),
+    [
+        pytest.param([lot("Brot", frozen_days_ago=90)], None, id="three-months-are-fine"),
+        pytest.param(
+            [lot("Brot", frozen_days_ago=91)],
+            FrozenLong(1, "Brot", 3, "chest"),
+            id="a-day-over-three-months",
+        ),
+        pytest.param(
+            [
+                lot("Hack", frozen_days_ago=100),
+                lot("Brot", frozen_days_ago=200),
+                lot("Hack", frozen_days_ago=95),
+                lot("Erbsen", frozen_days_ago=30),
+                lot("Senf", seen_days_ago=10),
+            ],
+            FrozenLong(2, "Brot", 6, "chest"),
+            id="names-the-longest-frozen-and-counts-each-food-once",
+        ),
+    ],
+)
+def test_food_frozen_for_over_three_months_is_worth_a_reminder(
+    lots: list[DigestLot], expected: Digest | None
+) -> None:
+    assert digest(lots, TODAY, None) == expected
+
+
+@pytest.mark.parametrize(
+    ("days", "sends"),
+    [
+        pytest.param({"frozen_nudged_on": 29}, False, id="named-under-a-month-ago"),
+        pytest.param({"frozen_nudged_on": 30}, True, id="named-a-month-ago"),
+        pytest.param({"unsure_nudged_on": 6}, False, id="fridge-check-under-a-week-ago"),
+        pytest.param({"unsure_nudged_on": 7}, True, id="fridge-check-a-week-ago"),
+        pytest.param({"household_checked_on": 1}, False, id="someone-checked-yesterday"),
+    ],
+)
+def test_the_freezer_reminder_comes_at_most_monthly_and_never_in_a_week_with_a_check(
+    days: dict[str, int], sends: bool
+) -> None:
+    said = {name: TODAY - timedelta(days=ago) for name, ago in days.items()}
+    message = digest(
+        [lot("Brot", frozen_days_ago=200)],
+        TODAY,
+        said.get("unsure_nudged_on"),
+        said.get("household_checked_on"),
+        frozen_nudged_on=said.get("frozen_nudged_on"),
+    )
+
+    assert (message is not None) is sends
+
+
+@pytest.mark.parametrize(("nudged_days_ago", "sends"), [(6, False), (7, True)])
+def test_a_freezer_reminder_holds_the_fridge_check_for_a_week(
+    nudged_days_ago: int, sends: bool
+) -> None:
+    nudged_on = TODAY - timedelta(days=nudged_days_ago)
+
+    message = digest(unsure_lots(3), TODAY, None, frozen_nudged_on=nudged_on)
+
+    assert isinstance(message, Check) is sends
+
+
+def test_expiring_food_and_the_fridge_check_come_before_the_freezer() -> None:
+    frozen = lot("Brot", frozen_days_ago=200)
+
+    assert isinstance(digest([frozen, lot("Milch", expires_in=2)], TODAY, None), Expiring)
+    assert isinstance(digest([frozen, *unsure_lots(3)], TODAY, None), Check)
+    assert digest([frozen], TODAY, None, include_check=False) is None
 
 
 def test_a_day_with_nothing_to_say_sends_nothing() -> None:
@@ -440,6 +523,26 @@ def test_both_languages_have_the_same_texts() -> None:
             "de",
             ("Bald essen", "Brot läuft heute ab. Und: Ist Milch noch da?"),
         ),
+        (
+            FrozenLong(1, "Bread", 4, "chest"),
+            "en",
+            ("From the freezer", "Bread has been frozen for 4 months. Eat it this week?"),
+        ),
+        (
+            FrozenLong(3, "Bread", 4, "chest"),
+            "en",
+            ("From the freezer", "Bread has been frozen for 4 months. Plus 2 more."),
+        ),
+        (
+            FrozenLong(1, "Brot", 4, "chest"),
+            "de",
+            ("Aus dem Gefrierfach", "Brot ist seit 4 Monaten eingefroren. Diese Woche essen?"),
+        ),
+        (
+            FrozenLong(2, "Brot", 6, "chest"),
+            "de",
+            ("Aus dem Gefrierfach", "Brot ist seit 6 Monaten eingefroren. Dazu noch 1 Sache."),
+        ),
     ],
 )
 def test_renders_the_message_in_the_recipients_language(
@@ -454,6 +557,7 @@ def test_renders_the_message_in_the_recipients_language(
         (Expiring(3, "Joghurt", "today", "best_before"), 3),
         (ReceiptArrived(count=2, store="REWE", items=5), 2),
         (Check(count=4, first="Milk"), None),
+        (FrozenLong(2, "Brot", 6, "chest"), None),
         (ForwardingRequested(service="Gmail"), None),
         (TripStarted(shopper="Anna"), None),
         (CheckRequested(Check(count=4, first="Milk")), None),
@@ -803,6 +907,35 @@ async def test_freezer_only_unsure_household_links_to_unsure_check(
     assert await send_due_reminders(sessions, four_weeks_on, pushes) == 1
     assert len(pushes.sent) == 1
     assert pushes.sent[0][1].url == f"/h/{anna.id}/check?unsure=true"
+
+
+async def test_old_food_in_the_freezer_opens_that_freezer_at_most_monthly(
+    make_user: MakeUser, sessions: Sessions, pushes: FakePush
+) -> None:
+    anna = await subscribed(await Home.of(await make_user("Anna", locale="en")))
+    frozen = {"location_id": anna.freezer, "occurred_at": "2026-08-01T10:00:00Z"}
+    await anna.send(anna.add(MILK, expires_on="2027-06-01", **frozen))
+    # Ben has the same freezer and turned the reminders about old stock off.
+    ben = await subscribed(await Home.of(await make_user("Ben", locale="en")), "https://x.test/b")
+    await ben.send(ben.add(MILK, expires_on="2027-06-01", **{**frozen, "location_id": ben.freezer}))
+    await ben.client.patch(f"/api/households/{ben.id}/membership", json={"notify_check": False})
+
+    sent = [
+        await send_due_reminders(sessions, MORNING + timedelta(days=days), pushes)
+        for days in (0, 1, 29, 30)
+    ]
+
+    assert sent == [1, 0, 0, 1]
+    assert pushes.sent[0] == (
+        ENDPOINT,
+        Push(
+            title="From the freezer",
+            body="Fresh milk has been frozen for 4 months. Eat it this week?",
+            url=f"/h/{anna.id}/inventory?place={anna.freezer}",
+            tag=f"digest:{anna.id}:2026-12-09T08:00",
+        ),
+    )
+    assert pushes.sent[1][1].body == "Fresh milk has been frozen for 5 months. Eat it this week?"
 
 
 async def test_ineffective_and_future_confirms_do_not_cool_down_check_digest(

@@ -513,6 +513,7 @@ A date in the freezer is a rough guess, and frozen food rarely goes bad overnigh
 - Moving a lot out of the freezer forgets the day. Thawed food follows its normal date.
 - Moving between two freezers keeps the day.
 - `…/inventory?place=<place id>` opens Inventory on one place, so a reminder can point at the freezer.
+- **A reminder at most once a month.** When something has been frozen for over three months, the reminder says so on a day with nothing more urgent: "Brot ist seit 4 Monaten eingefroren. Diese Woche essen?", and with more food "Dazu noch 2 Sachen." A tap opens that freezer, the longest frozen on top. It is one of the fridge check reminders: the same switch turns it off, and a week never has both.
 
 Food that was in a freezer before Speis remembered the day counts from the day it was added.
 

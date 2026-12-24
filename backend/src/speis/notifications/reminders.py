@@ -27,6 +27,7 @@ from speis.notifications.digest import (
     Digest,
     DigestLot,
     Expiring,
+    FrozenLong,
     digest,
     due_slots,
     says_check,
@@ -46,6 +47,8 @@ def reminder_url(message: Digest, household_id: UUID) -> str:
             return f"/h/{household_id}"
         case Check():
             return f"/h/{household_id}/check?unsure=true"
+        case FrozenLong(location_id=location_id):
+            return f"/h/{household_id}/inventory?place={location_id}"
 
 
 async def _memberships_due_for_reminders(
@@ -104,6 +107,8 @@ async def _claim_due_reminders(
         membership.last_digest_slot = slot
         if says_check(message):
             membership.unsure_nudged_on = slot.date()
+        if isinstance(message, FrozenLong):
+            membership.frozen_nudged_on = slot.date()
     return messages
 
 
@@ -154,6 +159,8 @@ async def household_lots(
                 pack_size=p_size,
                 variant_pack_sizes=habit.variant_pack_sizes if habit is not None else {},
                 min_quantity=stock_minimum(food, habit),
+                location_id=str(lot_row.location_id),
+                frozen_on=lot_row.frozen_on,
             )
         )
     return lots
@@ -186,6 +193,7 @@ async def digests(
     )
     messages = []
     unsure_nudged_on = membership.unsure_nudged_on
+    frozen_nudged_on = membership.frozen_nudged_on
     for slot in slots:
         message = digest(
             lots,
@@ -194,11 +202,14 @@ async def digests(
             household_checked_on,
             include_expiry=membership.reminds_of_expiry(user),
             include_check=membership.notify_check,
+            frozen_nudged_on=frozen_nudged_on,
         )
         if message is None:
             continue
         if says_check(message):
             unsure_nudged_on = slot.date()
+        if isinstance(message, FrozenLong):
+            frozen_nudged_on = slot.date()
         messages.append((slot, message))
     return messages
 

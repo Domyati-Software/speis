@@ -1,7 +1,7 @@
 """Remember how long a household's foods keep once opened.
 
 Revision ID: a9d3f5c1e208
-Revises: e5b1d7c94a26
+Revises: f6c2a8e1b739
 Create Date: 2027-01-17 12:00:00
 """
 
@@ -12,7 +12,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "a9d3f5c1e208"
-down_revision: str | Sequence[str] | None = "e5b1d7c94a26"
+down_revision: str | Sequence[str] | None = "f6c2a8e1b739"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

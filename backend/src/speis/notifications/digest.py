@@ -22,6 +22,9 @@ MIN_UNSURE = 3
 UNSURE_EVERY = timedelta(days=7)
 HOUSEHOLD_CHECK_COOLDOWN = timedelta(days=2)
 WINDOW = timedelta(hours=3)
+# Frozen food keeps for months, so the reminder leaves it alone for three and then asks rarely.
+FROZEN_LONG_AFTER = timedelta(days=90)
+FROZEN_LONG_EVERY = timedelta(days=30)
 
 
 class DigestLot(Struct, frozen=True):
@@ -48,6 +51,9 @@ class DigestLot(Struct, frozen=True):
     pack_size: int | None = None
     variant_pack_sizes: Mapping[str, int] = {}
     min_quantity: int = 0
+    location_id: str = ""
+    # The day the lot went into a freezer, and None anywhere else.
+    frozen_on: date | None = None
 
 
 # Where a lot stands on the three days the reminder names it: two days before its date, while a
@@ -85,7 +91,17 @@ class Check(Struct, frozen=True, tag=True):
     first: str
 
 
-Digest = Expiring | Check
+class FrozenLong(Struct, frozen=True, tag=True):
+    """Foods that have been in a freezer for over three months. `first` is the longest frozen,
+    `months` how long, and `location_id` the freezer it is in."""
+
+    count: int
+    first: str
+    months: int
+    location_id: str
+
+
+Digest = Expiring | Check | FrozenLong
 
 
 def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
@@ -183,6 +199,19 @@ def requested_check(lots: Sequence[DigestLot], today: date) -> Check | None:
     return Check(count=len(queue), first=first.name)
 
 
+def _frozen_long(lots: Sequence[DigestLot], today: date) -> FrozenLong | None:
+    old = [
+        (lot.frozen_on, lot)
+        for lot in lots
+        if lot.frozen_on is not None and today - lot.frozen_on > FROZEN_LONG_AFTER
+    ]
+    if not old:
+        return None
+    since, first = min(old, key=lambda pair: (pair[0], pair[1].name))
+    foods = {lot.food_id or lot.name for _, lot in old}
+    return FrozenLong(len(foods), first.name, (today - since).days // 30, first.location_id)
+
+
 def digest(
     lots: Sequence[DigestLot],
     today: date,
@@ -191,39 +220,58 @@ def digest(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    frozen_nudged_on: date | None = None,
 ) -> Digest | None:
     """What to say today, or None for a day with nothing to say. Expiring lots come first, and
-    a fridge check that is due the same day rides along with them."""
+    a fridge check that is due the same day rides along with them. A look at old stock comes at
+    most once a week: the fridge check, or at most once a month what has been in the freezer
+    for long."""
     expiring = _expiring(lots, today) if include_expiry else None
-    unsure = _unsure(lots, today, unsure_nudged_on, household_checked_on) if include_check else []
-    if expiring is None:
-        return Check(count=len(unsure), first=unsure[0].name) if unsure else None
-    # The lots the warning names are asked about already.
-    also = next((lot.name for lot in unsure if due(lot.expires_on, today) is None), None)
-    return structs.replace(expiring, also=also)
+    old_stock_due = include_check and not _looked_lately(
+        today, unsure_nudged_on, frozen_nudged_on, household_checked_on
+    )
+    unsure = _unsure(lots, today) if old_stock_due else []
+    if expiring is not None:
+        # The lots the warning names are asked about already.
+        also = next((lot.name for lot in unsure if due(lot.expires_on, today) is None), None)
+        return structs.replace(expiring, also=also)
+    if unsure:
+        return Check(count=len(unsure), first=unsure[0].name)
+    if not old_stock_due:
+        return None
+    if frozen_nudged_on is not None and today - frozen_nudged_on < FROZEN_LONG_EVERY:
+        return None
+    return _frozen_long(lots, today)
 
 
 def says_check(message: Digest) -> bool:
     """Whether the reminder asks for a fridge check, alone or along with expiring lots, so the
     next one waits its week."""
-    return isinstance(message, Check) or message.also is not None
+    return isinstance(message, Check) or (
+        isinstance(message, Expiring) and message.also is not None
+    )
 
 
-def _unsure(
-    lots: Sequence[DigestLot],
+def _looked_lately(
     today: date,
     unsure_nudged_on: date | None,
+    frozen_nudged_on: date | None,
     household_checked_on: date | None,
-) -> list[DigestLot]:
-    """The lots a fridge check is due for, the most doubtful first. Empty while there are
-    fewer than three, or while the member or the household had a check lately."""
-    nudged_lately = unsure_nudged_on is not None and today - unsure_nudged_on < UNSURE_EVERY
+) -> bool:
+    """Whether the member was asked about old stock this week, by a fridge check or about the
+    freezer, or the household had a check in the last days."""
+    nudges = [day for day in (unsure_nudged_on, frozen_nudged_on) if day is not None]
+    nudged_lately = bool(nudges) and today - max(nudges) < UNSURE_EVERY
     checked_lately = (
         household_checked_on is not None
         and timedelta(0) <= today - household_checked_on < HOUSEHOLD_CHECK_COOLDOWN
     )
-    if nudged_lately or checked_lately:
-        return []
+    return nudged_lately or checked_lately
+
+
+def _unsure(lots: Sequence[DigestLot], today: date) -> list[DigestLot]:
+    """The lots a fridge check would ask about, the most doubtful first. Empty while there are
+    fewer than three."""
     unsure = [
         (lot, entry.assessment) for lot, entry in assessed(lots, today) if entry.assessment.unsure
     ]

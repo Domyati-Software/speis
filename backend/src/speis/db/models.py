@@ -212,6 +212,7 @@ class Membership(Base):
     # When to send the fridge check reminder this member asked for after a shop. Cleared when it
     # is claimed, cancelled or muted.
     check_remind_at: Mapped[datetime | None]
+    frozen_nudged_on: Mapped[date | None]
     shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod
