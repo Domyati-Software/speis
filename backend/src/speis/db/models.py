@@ -16,6 +16,7 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
+    SmallInteger,
     Text,
     Time,
     UniqueConstraint,
@@ -192,6 +193,10 @@ class Membership(Base):
             f"icon in ({', '.join(repr(icon) for icon in HOME_ICONS)})",
             name="icon",
         ),
+        CheckConstraint(
+            "check_reminder_delay_minutes between 15 and 1440",
+            name="check_reminder_delay_minutes",
+        ),
     )
 
     user_id: Mapped[UUID] = mapped_column(
@@ -212,6 +217,8 @@ class Membership(Base):
     # When to send the fridge check reminder this member asked for. Cleared when it is claimed or
     # cancelled.
     check_remind_at: Mapped[datetime | None]
+    show_after_shop: Mapped[bool] = mapped_column(server_default="true")
+    check_reminder_delay_minutes: Mapped[int] = mapped_column(SmallInteger(), server_default="60")
     shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod

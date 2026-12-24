@@ -7327,12 +7327,21 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "show_after_shop": {
+                        "type": "boolean"
+                    },
+                    "check_reminder_delay_minutes": {
+                        "type": "integer",
+                        "maximum": 1440.0,
+                        "minimum": 15.0
                     }
                 },
                 "type": "object",
                 "required": [
                     "can_personalize",
                     "check_remind_at",
+                    "check_reminder_delay_minutes",
                     "icon",
                     "id",
                     "member_count",
@@ -7341,7 +7350,8 @@
                     "notify_expiry",
                     "notify_trips",
                     "owner_count",
-                    "role"
+                    "role",
+                    "show_after_shop"
                 ],
                 "title": "HouseholdSummary"
             },
@@ -8884,6 +8894,22 @@
                                 "type": "boolean"
                             }
                         ]
+                    },
+                    "show_after_shop": {
+                        "oneOf": [
+                            {
+                                "type": "boolean"
+                            }
+                        ]
+                    },
+                    "check_reminder_delay_minutes": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            }
+                        ],
+                        "maximum": 1440,
+                        "minimum": 15
                     },
                     "icon": {
                         "oneOf": [

@@ -34,6 +34,8 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
             "owner_count": 1,
             "can_personalize": True,
             "check_remind_at": None,
+            "show_after_shop": True,
+            "check_reminder_delay_minutes": 60,
         }
     ]
     assert [(loc["name"], loc["kind"]) for loc in household["locations"]] == [

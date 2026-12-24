@@ -8,6 +8,7 @@ import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { Sheet } from "../ui/Sheet";
+import { AfterShopSetting } from "./AfterShopSetting";
 import { useServerChange } from "./parts";
 
 const ROW = "m-0 px-3.5 py-2.5 text-note font-semibold text-ink-2";
@@ -175,6 +176,15 @@ export function Reminder({ householdId }: { householdId: string }) {
           line={t("flows.reminder.tripsHint", { household: household.name })}
           checked={household.notifyTrips}
           onChange={(on) => act(() => updateMembership({ notify_trips: on }))}
+        />
+        <AfterShopSetting
+          showAfterShop={household.showAfterShop}
+          delayMinutes={household.checkReminderDelayMinutes}
+          busy={busy}
+          onToggle={(on) => act(() => updateMembership({ show_after_shop: on }))}
+          onChangeDelay={(minutes) =>
+            act(() => updateMembership({ check_reminder_delay_minutes: minutes }))
+          }
         />
       </fieldset>
       {push.state && (

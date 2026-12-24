@@ -49,6 +49,8 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_check: true,
       can_personalize: false,
       check_remind_at: null,
+      show_after_shop: true,
+      check_reminder_delay_minutes: 60,
     })),
   };
 }
