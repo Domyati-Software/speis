@@ -40,7 +40,7 @@ function DoIHave() {
   const remember = () => result?.food && rememberSearch(householdId, result.food.id);
 
   return (
-    <div className="tab-page mx-auto max-w-2xl">
+    <div className="tab-page tab-page-narrow">
       <div className="flex items-center gap-2">
         <Link
           to="/h/$householdId/inventory"
