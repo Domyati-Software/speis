@@ -14,7 +14,7 @@ from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_names import receipt_match
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
-from speis.receipts.routes import NotFood, match_receipt
+from speis.receipts.matching import NotFood, match_receipt
 from tests.corpus import CORPUS, LABELS, corpus_labels, receipt_id, with_extended
 
 

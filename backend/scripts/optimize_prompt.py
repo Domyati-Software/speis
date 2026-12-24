@@ -465,7 +465,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     task_lm = make_lm(
         dspy,
         options.model,
-        schema=RECEIPT_WRAPPER_SCHEMA,
+        # A Flex program chooses its own outputs, so no one schema fits its calls.
+        schema=None if options.flex else RECEIPT_WRAPPER_SCHEMA,
         timeout=options.timeout,
         cache=(options.token_weight == 0.0),
     )

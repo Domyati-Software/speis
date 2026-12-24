@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -26,6 +27,8 @@ from scripts.optimize_identify import (
     gain,
     instructions_in,
     make_metric,
+    parse_args,
+    source_arm,
     to_examples,
     worth_keeping,
 )
@@ -294,6 +297,31 @@ def test_only_a_source_with_one_instruction_text_can_be_used(
     source: str, instructions: str | None
 ) -> None:
     assert instructions_in(source) == instructions
+
+
+def test_a_result_is_checked_on_another_model(tmp_path: Path) -> None:
+    same = ["--test", "rewe-1", "--save", str(tmp_path), "--candidate", str(tmp_path / "c.txt")]
+
+    with pytest.raises(SystemExit):
+        parse_args([*same, "--model", "claude/haiku", "--check-model", "claude/haiku"])
+
+
+@pytest.mark.skipif(shutil.which("deno") is None, reason="dspy.Flex runs its code in Deno")
+def test_a_source_that_fails_after_its_call_still_costs_it() -> None:
+    dspy = pytest.importorskip("dspy")
+    task = IdentifyTask(view("yogurt"))
+
+    def ask(system: str, user: str) -> CliAnswer:
+        return CliAnswer('{"l": []}', {"output_tokens": 13}, None)
+
+    source = build_identifier(dspy, "Decode.", task, ask).flex.module_src
+    broken = re.sub(r"\n( +)return .*", r"\n\1raise ValueError('after the call')", source)
+    assert broken != source
+    arm = source_arm(dspy, ask, broken, task)
+    with dspy.context(disable_history=True):
+        text, spent = arm.answer(case("rewe-1", line("H-MILCH", "milk")))
+
+    assert (text, spent.calls, spent.output_tokens) == ("", 1, 13)
 
 
 @pytest.mark.skipif(shutil.which("deno") is None, reason="dspy.Flex runs its code in Deno")

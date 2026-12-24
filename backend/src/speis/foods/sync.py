@@ -1,14 +1,15 @@
-from sqlalchemy import delete
+from sqlalchemy import case, delete, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodReferencePrice, FoodTerm
-from speis.foods.catalog import Catalog, tile_label
+from speis.foods.catalog import RETIRED_CATEGORIES, Catalog, tile_label
 from speis.foods.terms import insert_terms
 
 
 async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
-    """Upserts the built-in foods, DE reference prices, and search terms."""
+    """Upserts the built-in foods, DE reference prices, and search terms, and moves households' own
+    foods out of retired categories."""
     categories = {c.key: c for c in catalog.categories}
     rows = [
         {
@@ -52,6 +53,12 @@ async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
             },
             where=Food.household_id.is_(None),
         )
+    )
+    # At every start, as the version before may still create foods while this one starts.
+    await db.execute(
+        update(Food)
+        .where(Food.category.in_(RETIRED_CATEGORIES))
+        .values(category=case(RETIRED_CATEGORIES, value=Food.category))
     )
     price_rows = [
         {

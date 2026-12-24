@@ -1,10 +1,10 @@
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import partial
-from math import ceil, inf
-from typing import Annotated, Any, Literal, NamedTuple
+from math import inf
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 import anyio
@@ -27,31 +27,18 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.analytics import Analytics, capture_receipt_imported
-from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
-from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import (
-    EventRow,
     FailedReceiptMail,
     Membership,
     ReceiptAlias,
     User,
     WaitingReceipt,
 )
-from speis.domain import DateKind, LocationKind, LocationName, Variant
-from speis.foods.catalog import built_in_food_id, catalog_food_ids
-from speis.foods.product_names import receipt_match, ruled_out
-from speis.foods.terms import search_foods
-from speis.foods.till import COUNTER_FOODS
 from speis.households.service import lock_member_household
 from speis.receipts import collect
 from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
-from speis.receipts.identify import NewFoodAnswer, NotCovered
 from speis.receipts.identifying import (
-    Answer,
-    FoodAnswer,
     Identifier,
-    identify_lines,
-    stored_answers,
 )
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
@@ -62,6 +49,7 @@ from speis.receipts.lines import (
     ParsedReceipt,
     fits_search_budget,
 )
+from speis.receipts.matching import Receipt, ReviewEdits, match_receipt
 from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content, pdf_texts
 from speis.receipts.photo import OCR_LIMITER, NotAnImage, Photo, TooLarge, photo_read
 from speis.receipts.relevance import Channel, admit
@@ -116,64 +104,10 @@ class PhotoUpload:
     file: list[UploadFile]
 
 
-class NotFood(Struct, tag="not_food"):
-    """The household marked this line as not food."""
-
-
-class ReviewEdits(Struct, omit_defaults=True):
-    """Only explicit choices travel. The destination still matches the printed line itself."""
-
-    choice: Literal["food", "not_food", "needs_food"] | None = None
-    food_id: UUID | None = None
-    checked: bool | None = None
-    units_changed: bool = False
-    variant: Variant | None = None
-    pack_size: Annotated[int, Meta(ge=1, le=99)] | None = None
-    location_kind: LocationKind | None = None
-    location_name: LocationName | None = None
-    date_kind: DateKind | None = None
-    expires_on: date | None = None
-    barcode: Annotated[str, Meta(max_length=32)] | None = None
-
-
-class ReceiptItem(Struct):
-    """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
-    a category of counter goods, can have a suggestion but never a saved link."""
-
-    text: str | None
-    name: str
-    units: int
-    match: Resolution | NotFood
-    unit_price_cents: int | None = None
-    edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
-
-
-class RecentAdd(Struct):
-    food_id: UUID
-    variant: str | None
-    units: int
-    added_at: datetime
-    added_by: str
-
-
 class MailFailure(Struct):
     id: UUID
     reason: str
     received_at: datetime
-
-
-class Receipt(Struct):
-    """`missing` says what the receipt itself shows was not read. `store` is the key of the store
-    that printed it: rewe, aldi, ..., or `other` for a store without rules of its own."""
-
-    items: list[ReceiptItem]
-    missing: ItemsMissing | AmountMissing | None
-    store: str
-    # The photo's capture when receipt collection kept it: send the review there once added.
-    capture_id: UUID | None = None
-    recent_adds: list[RecentAdd] | None = None
-    # The waiting receipt it is saved as. Adding it takes it off the list with `take_receipt`.
-    waiting_id: UUID | None = None
 
 
 class ReceiptLink(Struct):
@@ -754,194 +688,3 @@ class ReceiptsController(Controller):
         await lock_member_household(db_session, household_id, membership.user_id)
         if await take_waiting(db_session, household_id, receipt_id):
             log_step("thrown_away", household_id, receipt_id)
-
-
-def _counter_match(store: str, name: str) -> Suggested | Unknown:
-    if key := COUNTER_FOODS.get((store, name)):
-        return Suggested([built_in_food_id(key)], product=None)
-    return Unknown(product=None)
-
-
-class _Guess(NamedTuple):
-    """Our own match of a name. A food we are `sure` of only gets its variety from a model."""
-
-    match: Suggested | Unknown
-    sure: bool
-
-
-async def _match_candidate(
-    db: AsyncSession, household_id: UUID, name: str, store: str
-) -> _Guess | None:
-    """Only an empty catalog search permits trying a translation."""
-    hints = receipt_match(name, store)
-    if hints is None:
-        return _Guess(Unknown(product=None), sure=True)
-    shelf = Unknown(
-        product=None,
-        suggested_category=hints.suggested_category,
-        suggested_name=hints.suggested_name or name,
-        suggested_variant=hints.suggested_variant,
-    )
-    if hints.suggested_category is not None and hints.preferred is None and hints.suggested_name:
-        return _Guess(shelf, sure=False)
-    ids = await search_foods(
-        db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
-    )
-    if ids:
-        # A rule named the food, or the household did: the search finds only its own foods besides
-        # the catalog's.
-        sure = hints.preferred is not None or ids[0] not in catalog_food_ids()
-        return _Guess(Suggested(food_ids=ids, product=None), sure)
-    if hints.suggested_category is not None:
-        return _Guess(shelf, sure=False)
-    return None
-
-
-def _identified_match(
-    answer: Answer, own: _Guess, ruled_out: frozenset[UUID]
-) -> Suggested | Unknown:
-    """A model's answer in place of a match of our `own` that we were unsure of. Our hits stay as
-    further suggestions behind the food it named. A variety counts only for the food it was given
-    with."""
-    hits = own.match.food_ids if isinstance(own.match, Suggested) else []
-    match answer:
-        case FoodAnswer(food_id, variant):
-            if food_id in ruled_out or (own.sure and hits[:1] != [food_id]):
-                return own.match
-            foods = list(dict.fromkeys([food_id, *hits]))
-            return Suggested(food_ids=foods[:SUGGESTIONS], product=None, variant=variant)
-        case _ if own.sure:
-            return own.match
-        case NotCovered():
-            return Unknown(product=None)
-        case NewFoodAnswer(category, name, variant):
-            return Unknown(
-                product=None,
-                suggested_category=category,
-                suggested_name=name,
-                suggested_variant=variant or None,
-            )
-
-
-async def recent_adds(db: AsyncSession, household_id: UUID, food_ids: set[UUID]) -> list[RecentAdd]:
-    # Lot timestamps lose earlier additions when identical lots merge.
-    recent = await db.execute(
-        select(
-            EventRow.food_id,
-            EventRow.payload["command"]["variant"].astext,
-            EventRow.units,
-            EventRow.payload["command"]["pack_size"].as_integer(),
-            EventRow.occurred_at,
-            User.display_name,
-        )
-        .join(User, User.id == EventRow.user_id)
-        .where(
-            EventRow.household_id == household_id,
-            EventRow.kind == "add",
-            EventRow.food_id.in_(food_ids),
-            EventRow.undone_by.is_(None),
-            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
-        )
-        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
-    )
-    return [
-        # Receipt quantities count packs. Stock events can count individual pieces.
-        RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
-        for food_id, variant, units, pack, at, name in recent
-        if food_id is not None
-    ]
-
-
-async def match_receipt(
-    db: AsyncSession,
-    household_id: UUID,
-    parsed: ParsedReceipt,
-    store: str,
-    identifier: Identifier | None = None,
-    *,
-    deadline: float = inf,
-) -> Receipt:
-    """The receipt's items, each with the food its alias links or a search on its name finds. With
-    an `identifier`, a model writes out the foods' varieties and decides the lines this is unsure
-    of, for the answers there are by `deadline`. Asking commits `db` first, see `identify_lines`."""
-    by_text = {line.text: line for line in parsed.lines if line.text is not None}
-    rows = await db.execute(
-        select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
-            ReceiptAlias.household_id == household_id,
-            ReceiptAlias.text.in_(by_text),
-        )
-    )
-    aliases = {text: (food_id, variant) for text, food_id, variant in rows}
-    matches: dict[str, Resolution | NotFood] = {}
-    for text, (food_id, variant) in aliases.items():
-        matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-    cache: dict[str, _Guess | None] = {}
-    guesses: dict[str, _Guess] = {}
-    for text, line in by_text.items():
-        if text in aliases:
-            continue
-        candidates = [line.name]
-        if (
-            isinstance(line.search_name, str)
-            and line.search_name.casefold() != line.name.casefold()
-        ):
-            candidates.append(line.search_name)
-        for candidate in candidates:
-            if candidate not in cache:
-                cache[candidate] = await _match_candidate(db, household_id, candidate, store)
-            if (guess := cache[candidate]) is not None:
-                break
-        else:
-            guess = _Guess(Unknown(product=None), sure=False)
-        matches[text] = guess.match
-        guesses[text] = guess
-    if identifier is not None:
-        # A link keeps no variety when the member left it empty, so say it was meant that way.
-        bare = [text for text, (food_id, variant) in aliases.items() if food_id and not variant]
-        stored = await stored_answers(db, store, [by_text[text].name for text in bare])
-        for text in bare:
-            answer = stored.get(by_text[text].name)
-            if isinstance(answer, FoodAnswer) and answer.food_id == aliases[text][0]:
-                matches[text] = Known(answer.food_id, answer.variant)
-        answers = await identify_lines(
-            db,
-            identifier,
-            store,
-            [
-                by_text[text].name
-                for text, guess in guesses.items()
-                if not guess.sure or isinstance(guess.match, Suggested)
-            ],
-            lines=len(parsed.lines),
-            sure=len(parsed.lines) - sum(not guess.sure for guess in guesses.values()),
-            deadline=deadline,
-        )
-        for text, own in guesses.items():
-            name = by_text[text].name
-            if (answer := answers.get(name)) is not None:
-                excluded = ruled_out(name, store)
-                if isinstance(search_name := by_text[text].search_name, str):
-                    excluded |= ruled_out(search_name, store)
-                matches[text] = _identified_match(answer, own, excluded)
-    items = [
-        ReceiptItem(
-            text=line.text,
-            name=line.name,
-            units=line.units,
-            match=_counter_match(store, line.name) if line.text is None else matches[line.text],
-            unit_price_cents=line.unit_price_cents,
-        )
-        for line in parsed.lines
-    ]
-    food_ids: set[UUID] = set()
-    for item in items:
-        if isinstance(item.match, Known):
-            food_ids.add(item.match.food_id)
-        elif isinstance(item.match, Suggested):
-            food_ids.update(item.match.food_ids)
-    return Receipt(
-        items=items,
-        recent_adds=await recent_adds(db, household_id, food_ids) or None,
-        missing=parsed.missing,
-        store=store,
-    )

@@ -1,11 +1,16 @@
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from PIL import Image
 
-from scripts.dspy_opt.cli_lms import Call, Image, flat_prompt, make_lm, usage_of
+from scripts import optimize_prompt
+from scripts.dspy_opt import cli_lms
+from scripts.dspy_opt.cli_lms import Call, CliAnswer, flat_prompt, make_lm, usage_of
 from scripts.dspy_opt.scoring import (
+    EvalSummary,
     ExpectedRow,
     ReceiptCase,
     answer_from_prediction,
@@ -17,6 +22,10 @@ from scripts.optimize_prompt import build_reader, evaluate_reader
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.model_read import IMAGES, PROMPT
 from speis.receipts.stores import StoreReceipt
+
+NEEDS_DENO = pytest.mark.skipif(
+    shutil.which("deno") is None, reason="dspy.Flex runs its code in Deno"
+)
 
 
 def _case(name: str) -> ReceiptCase:
@@ -167,7 +176,7 @@ def test_usage_of_satisfies_lm15_invariants() -> None:
 
 def test_flat_prompt_materializes_images(tmp_path: Path) -> None:
     img_bytes = b"\xff\xd8\xff\xe0test-jpeg"
-    call = Call("m", "System rules.", ["Read this: ", Image(img_bytes, "image/jpeg")])
+    call = Call("m", "System rules.", ["Read this: ", cli_lms.Image(img_bytes, "image/jpeg")])
     prompt_text, written = flat_prompt(call, tmp_path, "<image file: {}>".format)
     assert len(written) == 1
     assert written[0].read_bytes() == img_bytes
@@ -195,6 +204,40 @@ def test_dspy_reader_matches_compact_schema() -> None:
     assert summary.matched_rows == 1
     assert summary.matched_units == 1
     assert summary.extra_rows == 0
+
+
+@pytest.mark.parametrize("flex", [False, pytest.param(True, marks=NEEDS_DENO)])
+def test_the_schema_sent_to_the_cli_fits_the_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flex: bool
+) -> None:
+    dspy = pytest.importorskip("dspy")
+    for name in ("aldi-1", "aldi-2"):
+        folder = tmp_path / name
+        folder.mkdir()
+        Image.new("RGB", (40, 40)).save(folder / "1.jpg")
+        rows = [{"name": "MILCH", "units": 1}]
+        (folder / "expected.json").write_text(json.dumps({"rows": rows}))
+    read = {"r": True, "s": "aldi", "l": ["MILCH|1|119"]}
+    summaries: list[EvalSummary] = []
+
+    def run(call: Call, work_dir: Path) -> CliAnswer:
+        # Like the real one, it answers in the schema it is given, else as the prompt asks.
+        answer = {"receipt": read} if call.schema else {"receipt_json": json.dumps(read)}
+        return CliAnswer(json.dumps(answer), usage_of(10, 10), None)
+
+    monkeypatch.setitem(cli_lms.RUNNERS, "claude", run)
+    which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda name: which(name) or "/bin/true")
+    monkeypatch.setattr(optimize_prompt, "_compile", lambda dspy, baseline, *_: baseline)
+    monkeypatch.setattr(
+        optimize_prompt, "_print_summary", lambda _, summary: summaries.append(summary)
+    )
+    monkeypatch.setattr(optimize_prompt, "stratified_split", lambda cases, *_: (cases, cases))
+
+    with dspy.context(disable_history=True):
+        optimize_prompt.main(["--corpus", str(tmp_path), *(["--flex"] if flex else [])])
+
+    assert [summary.matched_rows for summary in summaries] == [2, 2]
 
 
 @pytest.mark.parametrize("model_id", ["gemini/gemini-2.5-flash", "anthropic/claude-haiku-4-5"])

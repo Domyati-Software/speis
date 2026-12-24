@@ -1,11 +1,13 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 from uuid import UUID, uuid5
 
 import msgspec
 
 from speis.domain import Category, DateKind, StockKind, TileHue, Variant
+from speis.foods.product_text import fold
 
 SPEIS_NAMESPACE = UUID("6f1c7a52-3d0e-4b8e-9a51-0c8f2e7d4b19")
 CATALOG_PATH = Path(__file__).with_name("foods.yaml")
@@ -44,6 +46,9 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     location: StockKind
     shelf_life_days: ShelfLife
     off_categories: list[str]
+    # Finer than the category, for the rules that read product names: crisps are `sweets` on the
+    # shelf, but no sweet. Defaults to the category.
+    kind: str = ""
     off_name_words: list[str] = msgspec.field(default_factory=list)
     variants: list[Variant] = msgspec.field(default_factory=list)
     needs_variant: bool = False
@@ -52,6 +57,10 @@ class CatalogFood(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     short: Names | None = None
     pack_size: int | None = None
     avg_price_cents: int | None = None
+
+    def __post_init__(self) -> None:
+        if not self.kind:
+            msgspec.structs.force_setattr(self, "kind", self.category)
 
     @property
     def id(self) -> UUID:
@@ -117,21 +126,67 @@ def food_icon(key: str | None, category: Category | None = None) -> str | None:
     return None
 
 
+@cache
+def built_in_categories() -> dict[str, CatalogCategory]:
+    return {category.key: category for category in load_catalog().categories}
+
+
+class FormerCategory(NamedTuple):
+    """A category the catalog no longer has, or no longer calls that."""
+
+    category: Category
+    names: tuple[str, ...]
+
+
+# Phones with commands from before, and assistants that know the old names, still send these.
+_FORMER_CATEGORIES: dict[str, FormerCategory] = {
+    "mushrooms": FormerCategory("vegetables", ("Pilze", "Mushrooms")),
+    "cake": FormerCategory("bread", ("Kuchen & süßes Gebäck", "Cake & sweet pastries")),
+    "bread": FormerCategory("bread", ("Brot & Brötchen", "Bread & rolls")),
+    "frozen_produce": FormerCategory(
+        "frozen", ("Tiefkühlobst & -gemüse", "Frozen fruit & vegetables")
+    ),
+    "ice_cream": FormerCategory("frozen", ("Speiseeis", "Ice cream")),
+    "soups": FormerCategory("ready_meals", ("Suppen & Eintöpfe", "Soups & stews")),
+    "ready_meals": FormerCategory("ready_meals", ("Fertiggerichte", "Ready meals")),
+    "mixes": FormerCategory("sauces", ("Fix & Instant", "Meal kits & instant mixes")),
+    "pantry": FormerCategory("baking", ("Vorrat", "Pantry staples")),
+    "snacks": FormerCategory("sweets", ("Chips & Knabbereien", "Crisps & snacks")),
+    "sweets": FormerCategory("sweets", ("Schokolade & Süßwaren", "Chocolate & sweets")),
+}
 RETIRED_CATEGORIES: dict[str, Category] = {
-    "mushrooms": "vegetables",
-    "cake": "bread",
-    "frozen_produce": "frozen",
-    "ice_cream": "frozen",
-    "soups": "ready_meals",
-    "mixes": "sauces",
-    "pantry": "baking",
-    "snacks": "sweets",
+    key: former.category for key, former in _FORMER_CATEGORIES.items() if former.category != key
 }
 
 
 @cache
-def built_in_categories() -> dict[str, CatalogCategory]:
-    return {category.key: category for category in load_catalog().categories}
+def _category_names() -> dict[str, Category]:
+    return {
+        fold(name.strip()): key
+        for key, category in built_in_categories().items()
+        for name in (key, category.name.de, category.name.en)
+    }
+
+
+@cache
+def _former_category_names() -> dict[str, Category]:
+    return {
+        fold(name): former.category
+        for key, former in _FORMER_CATEGORIES.items()
+        for name in (key, *former.names)
+    }
+
+
+def category_named(name: str, custom: Mapping[str, str]) -> str | None:
+    """The key of the category a person or assistant calls `name`: a built-in one by key or name,
+    then one of the household's `custom` ones, names by key, then one the catalog used to have."""
+    folded = fold(name.strip())
+    if (built_in := _category_names().get(folded)) is not None:
+        return built_in
+    for key, custom_name in custom.items():
+        if folded in (fold(key), fold(custom_name)):
+            return key
+    return _former_category_names().get(folded)
 
 
 def catalog_shelf_life(food_days: dict[str, int], category: Category, kind: str) -> int | None:

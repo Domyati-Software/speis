@@ -14,7 +14,7 @@ from speis.app import create_app
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from speis.notifications.push import Push
-from speis.receipts import routes, waiting
+from speis.receipts import matching, waiting
 from speis.receipts.inbound import MAX_DAILY_SHORTCUT_RECEIPTS, accepted_message, is_german
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
@@ -887,7 +887,7 @@ async def test_matching_caches_each_translation_including_misses(
     search = AsyncMock(
         side_effect=lambda db, household, name, limit, **kwargs: result if name == hint else []
     )
-    monkeypatch.setattr(routes, "search_foods", search)
+    monkeypatch.setattr(matching, "search_foods", search)
     posted = await client.post(
         await shortcut_path(anna),
         json={"lines": [{"text": f"ZQX {i}", "english": hint} for i in range(MAX_SEARCH_KEYS)]},

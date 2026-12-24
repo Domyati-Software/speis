@@ -464,15 +464,17 @@ def text_arm(ask: Ask, instructions: str, task: IdentifyTask) -> Arm:
 
 def source_arm(dspy: Any, ask: Ask, source: str, task: IdentifyTask) -> Arm:
     """`source` run by Flex. Where its code fails, the receipt has no answer."""
-    program = build_identifier(dspy, INSTRUCTIONS, task, ask, source, FREE_CALLS)
 
     def answer(case: IdentifyCase) -> tuple[str, Spent]:
+        # Counts here, as calls made before the code failed were paid for too.
+        meter = Meter(ask)
+        program = build_identifier(dspy, INSTRUCTIONS, task, meter, source, FREE_CALLS)
         try:
             prediction = program(store=case.store_prefix, names=case.names)
         except dspy.CodeInterpreterError as error:
             print(f"  source failed on {case.name}: {str(error)[-300:]}", flush=True)
-            return "", Spent()
-        return prediction.answer, prediction.spent
+            return "", meter.spent
+        return prediction.answer, meter.spent
 
     return Arm(task, answer)
 
@@ -610,6 +612,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     options = parser.parse_args(argv)
     if options.save is None and not options.dry_run:
         parser.error("--save is required without --dry-run")
+    if options.candidate is not None and options.model == options.check_model:
+        parser.error("--check-model has to be another model than --model")
     return options
 
 

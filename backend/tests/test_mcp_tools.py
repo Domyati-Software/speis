@@ -280,6 +280,12 @@ async def test_mcp_create_custom_food_and_category_and_batch_limit(
     assert cf["category"] == "cheese"
     assert cf["created_category"] is False
 
+    # So do the names a category had before, for an assistant that remembers them.
+    for name, key in (("Speiseeis", "frozen"), ("Pilze", "vegetables"), ("pantry", "baking")):
+        food = {"name": f"Zauber {name}", "category": name}
+        made = (await call_tool(client, token, "create_food", food))["structuredContent"]
+        assert (made["category"], made["created_category"]) == (key, False)
+
     catalog = await home.foods()
     assert any(c["name"]["de"] == "Korean Pantry" for c in catalog["categories"])
     assert any(f["id"] == cf["food_id"] and f["custom"] is True for f in catalog["foods"])

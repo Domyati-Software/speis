@@ -21,7 +21,7 @@ from speis.domain import (
     NormalizesVariant,
     Variant,
 )
-from speis.foods.catalog import RETIRED_CATEGORIES, built_in_categories
+from speis.foods.catalog import category_named
 from speis.foods.locations import load_category_default_locations, resolve_default_location
 from speis.foods.predict import resolve, shelf_life_layers
 from speis.mcp.context import (
@@ -29,7 +29,6 @@ from speis.mcp.context import (
     MAX_BATCH_ADD,
     clean_opt_str,
     find_exact_food,
-    fold_text,
     foods_by_id,
     foods_with_habits_by_id,
     load_household_context,
@@ -256,14 +255,7 @@ class _CategoryPlanner:
     """Resolves built-in or existing household categories and deduplicates new ones in a batch."""
 
     def __init__(self, existing: Sequence[FoodCategory]) -> None:
-        self._builtin: dict[str, str] = {}
-        for key, cat in built_in_categories().items():
-            for alias in (key, cat.name.de, cat.name.en):
-                self._builtin[fold_text(alias)] = key
-        for old, target in RETIRED_CATEGORIES.items():
-            self._builtin.setdefault(fold_text(old), target)
-        self._by_key: dict[str, str] = {cat.key: cat.key for cat in existing}
-        self._by_name: dict[str, str] = {fold_text(cat.name): cat.key for cat in existing}
+        self._custom = {cat.key: cat.name for cat in existing}
 
     def resolve_or_plan(
         self, raw_category: str | None, now: datetime
@@ -271,18 +263,12 @@ class _CategoryPlanner:
         cleaned = " ".join(raw_category.split()) if raw_category else ""
         if not cleaned:
             return DEFAULT_CATEGORY_KEY, None
-        folded = fold_text(cleaned)
-        if folded in self._builtin:
-            return self._builtin[folded], None
-        if cleaned in self._by_key:
-            return self._by_key[cleaned], None
-        if folded in self._by_name:
-            return self._by_name[folded], None
+        if known := category_named(cleaned, self._custom):
+            return known, None
         cat_id = uuid4()
         key = str(cat_id)
         cmd = CreateCategory(id=cat_id, occurred_at=now, name=cleaned[:60])
-        self._by_key[key] = key
-        self._by_name[folded] = key
+        self._custom[key] = cleaned
         return key, cmd
 
 

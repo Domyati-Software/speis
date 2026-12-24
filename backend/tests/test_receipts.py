@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 from speis.foods.catalog import built_in_food_id
-from speis.receipts import routes
+from speis.receipts import matching, routes
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
@@ -412,7 +412,7 @@ async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     search = AsyncMock(return_value=[])
-    monkeypatch.setattr(routes, "search_foods", search)
+    monkeypatch.setattr(matching, "search_foods", search)
     items = [f"A{n:04d}  1,00 B" for n in range(MAX_SEARCH_KEYS + 1)]
 
     response = await anna.read_receipt(receipt_pdf(*items))
@@ -452,8 +452,8 @@ async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> N
 async def test_a_text_printed_twice_is_one_row_searched_once(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    search = AsyncMock(wraps=routes.search_foods)
-    monkeypatch.setattr(routes, "search_foods", search)
+    search = AsyncMock(wraps=matching.search_foods)
+    monkeypatch.setattr(matching, "search_foods", search)
 
     response = await anna.read_receipt(
         receipt_pdf("MILCH  1,19 B", "BROT  2,49 B", "MILCH  1,19 B")

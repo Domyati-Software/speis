@@ -25,8 +25,10 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from msgspec import structs
+
 from speis.barcodes.rules import OffFood, match_categories
-from speis.foods.catalog import load_catalog, match_category_tags
+from speis.foods.catalog import CatalogCategory, load_catalog, match_category_tags
 from speis.foods.product_names import is_non_food_title
 from speis.foods.product_text import words
 
@@ -270,6 +272,7 @@ EXTRA_NONFOOD_BRANDS = (
 CATEGORY_BRAND_KINDS: dict[str, str] = {
     "drinks": "brand_as_food",
     "sweets": "brand_as_food",
+    "snacks": "brand_as_food",
     "spices": "single_category",
     "coffee_tea": "single_category",
     "plant_protein": "single_category",
@@ -281,6 +284,9 @@ CATEGORY_BRAND_KINDS: dict[str, str] = {
     "sauces": "single_category",
     "cold_cuts": "single_category",
 }
+
+# The tags of the `sweets` category that say crisps and crackers, which are a kind of their own.
+SNACK_TAGS = frozenset({"en:salty-snacks", "en:snacks", "en:crackers"})
 
 type BrandRow = tuple[str, str, str, str]
 
@@ -343,6 +349,18 @@ def brand_key(name: str) -> tuple[str, ...]:
     return key if len(key) <= 4 else ()
 
 
+def by_kind(category: CatalogCategory) -> list[CatalogCategory]:
+    """The category once for each kind that its tags tell apart."""
+    snacks = [tag for tag in category.off_categories if tag in SNACK_TAGS]
+    if not snacks:
+        return [category]
+    others = [tag for tag in category.off_categories if tag not in SNACK_TAGS]
+    return [
+        structs.replace(category, off_categories=others),
+        structs.replace(category, key="snacks", off_categories=snacks),
+    ]
+
+
 def build_brand_table(
     barcodes_path: Path,
     rewe_path: Path | None,
@@ -351,7 +369,10 @@ def build_brand_table(
     catalog = load_catalog()
     foods = catalog.foods
     by_id = {food.id: food.key for food in foods}
-    cat_by_id = {food.id: food.category for food in foods}
+    kind_by_id = {food.id: food.kind for food in foods}
+    # Evidence counts by kind, so that a maker of crisps and sweets stays a maker of several foods.
+    category_of = {food.kind: food.category for food in foods}
+    tagged = [kind for category in catalog.categories for kind in by_kind(category)]
     off_foods = [OffFood(f.id, f.off_categories, f.off_name_words) for f in foods]
     food_names = {words(n) for f in foods for n in (f.name.de, f.name.en, *f.aliases)}
     brands: dict[tuple[str, ...], Evidence] = {}
@@ -367,11 +388,7 @@ def build_brand_table(
             cat = (
                 None
                 if non_food
-                else (
-                    cat_by_id[matches[0]]
-                    if matches
-                    else match_category_tags(tags, catalog.categories)
-                )
+                else (kind_by_id[matches[0]] if matches else match_category_tags(tags, tagged))
             )
             for raw in brand.split(","):
                 label = raw.strip()
@@ -420,7 +437,8 @@ def build_brand_table(
         if len(key) == 1 and (len(key[0]) < 3 or key[0] in GENERIC_STOP):
             continue
         if row := evidence.classify():
-            entries[key] = row
+            name, brand_kind, food, kind = row
+            entries[key] = (name, brand_kind, food, category_of.get(kind, kind))
 
     # Fresh store observations take precedence over the archived classifications.
     with STORE_SNAPSHOT.open(encoding="utf-8") as file:

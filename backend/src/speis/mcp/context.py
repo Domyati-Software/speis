@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodCategory, FoodHabit, Household, Location
 from speis.domain import NormalizesVariant, Variant
-from speis.foods.catalog import RETIRED_CATEGORIES, built_in_categories
+from speis.foods.catalog import built_in_categories, category_named
 from speis.foods.product_names import brand_food
 from speis.foods.product_text import fold
 from speis.foods.routes import SEARCH_LIMIT, household_foods, household_locations
@@ -206,24 +206,15 @@ async def resolve_category(
     if cleaned is None:
         return None, None
 
-    folded = fold_text(cleaned)
-    if (retired := RETIRED_CATEGORIES.get(folded)) is not None:
-        return retired, None
-    builtins = built_in_categories()
-    for key, cat in builtins.items():
-        if folded in (fold_text(key), fold_text(cat.name.de), fold_text(cat.name.en)):
-            return key, None
-
     custom_cats = list(
         await db.scalars(select(FoodCategory).where(FoodCategory.household_id == household_id))
     )
-    for cat in custom_cats:
-        if cleaned == cat.key or fold_text(cat.key) == folded or fold_text(cat.name) == folded:
-            return cat.key, None
+    if key := category_named(cleaned, {cat.key: cat.name for cat in custom_cats}):
+        return key, None
 
     available: list[dict[str, str]] = [
         {"key": key, "name_de": cat.name.de, "name_en": cat.name.en}
-        for key, cat in builtins.items()
+        for key, cat in built_in_categories().items()
     ]
     available.extend({"key": cat.key, "name": cat.name} for cat in custom_cats)
     return None, {

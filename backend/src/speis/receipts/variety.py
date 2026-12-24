@@ -15,7 +15,12 @@ _LITTLE_WORDS = frozenset(
 )
 _ABBREVIATED = re.compile(r"\b(?!(?:Dr|Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
 _SHOUTED = re.compile(r"\b[A-ZÄÖÜ]{5,}\b")
-_SIZE = re.compile(r"\d\s*(?:kg|g|gr|mg|ml|cl|l|ltr|stk|stück|er)\b", re.IGNORECASE)
+_SIZE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:kg|g|gr|mg|ml|cl|l|ltr|stk|stück|er)\b", re.IGNORECASE)
+
+
+# A wrong one of these misleads someone with an allergy or a diet, so the line has to say it.
+_FREE_OF = re.compile(r"(?P<of>.*)(?P<how>frei|arm|reduziert)(?:e[mnrs]?)?")
+_DIETS = ("bio", "halal", "koscher", "vegan", "vegetarisch")
 
 
 def letters(text: str) -> str:
@@ -31,7 +36,35 @@ def stands_for(printed: str, word: str) -> bool:
     cut = printed[0] == word[0] and all(letter in rest for letter in printed)
     # `SCHAFKAESEWUERFE` ends in a cut `Wuerfel`.
     ends_in_it = any(printed.endswith(word[:length]) for length in range(4, len(word)))
-    return cut or printed in word or (len(word) > 2 and word in printed) or ends_in_it
+    # One letter only stands for the word it begins: the `H` of `H-MILCH` is not in `Ohne`.
+    inside = len(printed) > 1 and printed in word
+    return cut or inside or (len(word) > 2 and word in printed) or ends_in_it
+
+
+def _is_claim(word: str) -> bool:
+    return word.startswith("ohne") or word in _DIETS or _FREE_OF.fullmatch(word) is not None
+
+
+def _claimed(tokens: Sequence[str], word: str) -> bool:
+    """Whether the line itself says the claim, spelled out or cut as tills cut it: `LF`, `LAKT.FR`
+    and `GLUTENFR` but not the `G` or `GUT` of a brand, `O.ZUCKER` but no `BOHNE`."""
+    if word.startswith("ohne"):
+        return any(token == "o" or token.startswith("ohne") for token in tokens)
+    if word in _DIETS:
+        return any(word in token or (len(token) > 2 and word.startswith(token)) for token in tokens)
+    if (claim := _FREE_OF.fullmatch(word)) is None:
+        return False
+
+    of, how = claim["of"], claim["how"]
+
+    def cut(token: str) -> bool:
+        return any(
+            of.startswith(token[:at]) and (how.startswith(token[at:]) or token[at:].startswith(how))
+            for at in range(1, len(token))
+        )
+
+    together = [first + second for first, second in pairwise(tokens)]
+    return any(of + how in token or cut(token) for token in [*tokens, *together])
 
 
 def _explains(token: str, first: str, second: str) -> bool:
@@ -75,8 +108,9 @@ def variety_faults(
     if not variety.isprintable():
         faults.append("has a control character")
     # A size's unit is no word: the `G` of `500G` does not stand for `Glutenfrei`.
-    tokens = [letters(token) for token in words(_SIZE.sub(" ", printed))]
-    if not _figures(variety) <= _figures(printed):
+    unsized = _SIZE.sub(" ", printed)
+    tokens = [letters(token) for token in words(unsized)]
+    if not _figures(variety) <= _figures(unsized):
         faults.append("has a figure that is not the one the line names")
     given = [kind for kind in usual if re.search(rf"(?<!\w){re.escape(kind)}(?!\w)", variety)]
     if any(letters(kind) and _names_another(tokens, usual, kind) for kind in given):
@@ -86,6 +120,10 @@ def variety_faults(
     pairs = list(pairwise(parts))
     for index, part in enumerate(parts):
         known = not part or part in _LITTLE_WORDS | given_words | {letters(store)}
+        if _is_claim(part):
+            if not _claimed(tokens, part):
+                faults.append(f"adds {variety.split()[index]!r}, which the line does not say")
+            continue
         near = pairs[max(index - 1, 0) : index + 1]
         if not known and not any(
             stands_for(token, part) or any(_explains(token, *pair) for pair in near)

@@ -10,7 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import Location
-from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.catalog import (
+    RETIRED_CATEGORIES,
+    built_in_categories,
+    built_in_food_id,
+    category_named,
+    load_catalog,
+)
 from speis.foods.locations import infer_category_default_locations
 from speis.foods.sync import sync_foods
 from tests.conftest import MakeUser
@@ -295,6 +301,61 @@ async def test_search_needs_a_query(make_user: MakeUser) -> None:
     response = await anna.get(f"/api/households/{household_id}/foods/search", params={"q": ""})
 
     assert response.status_code == 400
+
+
+def test_every_retired_category_has_a_current_one() -> None:
+    current = built_in_categories()
+
+    assert RETIRED_CATEGORIES.keys().isdisjoint(current)
+    assert set(RETIRED_CATEGORIES.values()) <= current.keys()
+
+
+def test_a_households_own_category_wins_over_a_former_name() -> None:
+    assert category_named("Vorrat", {}) == "baking"
+    assert category_named("vorrat", {"own": "Vorrat"}) == "own"
+    assert category_named("Käse", {"own": "Käse"}) == "cheese"
+    assert category_named("Zauberei", {}) is None
+
+
+async def test_a_phone_may_still_send_a_retired_category(make_user: MakeUser) -> None:
+    home = await Home.of(await make_user("Anna"))
+    sent = [
+        command("create_food", name=f"Zauber {key}", category=key, location_kind="pantry")
+        for key in RETIRED_CATEGORIES
+    ]
+
+    results = await home.send(*sent)
+
+    assert {result["status"] for result in results} == {"applied"}
+    foods = {food["name"]["de"]: food["category"] for food in (await home.foods())["foods"]}
+    assert {key: foods[f"Zauber {key}"] for key in RETIRED_CATEGORIES} == RETIRED_CATEGORIES
+
+
+async def test_syncing_moves_own_foods_out_of_retired_categories(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    names = {f"Zauber {key}": key for key in [*RETIRED_CATEGORIES, "cheese"]}
+    await home.send(
+        *(
+            command("create_food", name=name, category="cheese", location_kind="pantry")
+            for name in names
+        )
+    )
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update foods set category = :category where name_de = :name"),
+            [{"name": name, "category": key} for name, key in names.items()],
+        )
+    await engine.dispose()
+
+    await run_sync_foods(settings.database_url)
+
+    foods = {food["name"]["de"]: food["category"] for food in (await home.foods())["foods"]}
+    assert {name: foods[name] for name in names} == {
+        name: RETIRED_CATEGORIES.get(key, key) for name, key in names.items()
+    }
 
 
 async def test_syncing_the_catalog_again_changes_nothing(settings: Settings) -> None:

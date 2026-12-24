@@ -50,6 +50,10 @@ logger = logging.getLogger(__name__)
 MODEL_SECONDS = 8
 # The member waits for all asking about one receipt.
 ASK_SECONDS = 12
+# A model that failed is left alone this long, so an outage does not slow every receipt.
+REST_SECONDS = 60
+# Lines every model answered without a usable result are not asked about again this long.
+UNPLACED_SECONDS = 24 * 60 * 60
 # No till prints a product name this long, and the name is a database key.
 MAX_ASKED_NAME = 200
 
@@ -103,17 +107,27 @@ class Identifier:
         self._models = models
         self._catalog = load_catalog()
         self._system = system_text(self._catalog)
+        # Until when, by model and by store and line. Kept in memory: a restart may ask again.
+        self._resting: dict[str, float] = {}
+        self._unplaced: dict[tuple[str, str], float] = {}
 
     async def ask(self, store: str, names: list[str], deadline: float, keep: Keeper) -> Asked:
         """Each model gets the lines that those before it left unanswered. Every model's answers
         go to `keep` before the next is asked, so a restart cannot lose what was paid for."""
         asked = Asked()
-        deadline = min(deadline, anyio.current_time() + ASK_SECONDS)
+        now = anyio.current_time()
+        deadline = min(deadline, now + ASK_SECONDS)
+        self._unplaced = {line: until for line, until in self._unplaced.items() if until > now}
+        names = [name for name in names if (store, name) not in self._unplaced]
+        all_answered = True
         for model, ask in self._models.items():
             left = [name for name in names if name not in asked.answers]
-            seconds = min(MODEL_SECONDS, deadline - anyio.current_time())
-            if not left or seconds <= 0:
+            if not left:
                 break
+            seconds = min(MODEL_SECONDS, deadline - anyio.current_time())
+            if seconds <= 0 or self._resting.get(model, 0) > now:
+                all_answered = False
+                continue
             asked.models.append(model)
             try:
                 with anyio.fail_after(seconds):
@@ -124,6 +138,10 @@ class Identifier:
             except Exception as error:
                 # Provider exception messages can contain the submitted data or credentials.
                 logger.warning("%s could not identify lines (%s)", model, type(error).__name__)
+                # One cut short by the receipt's own deadline did not fail.
+                if seconds == MODEL_SECONDS or not isinstance(error, TimeoutError):
+                    self._resting[model] = anyio.current_time() + REST_SECONDS
+                all_answered = False
                 continue
             if found:
                 answers = {
@@ -132,6 +150,9 @@ class Identifier:
                 }
                 asked.answers |= answers
                 await keep(answers)
+        if all_answered:
+            until = now + UNPLACED_SECONDS
+            self._unplaced |= {(store, n): until for n in names if n not in asked.answers}
         return asked
 
 
@@ -210,40 +231,42 @@ async def identify_lines(
     identifier: Identifier,
     store: str,
     names: list[str],
+    known: Mapping[str, Answer],
     *,
     lines: int,
     sure: int,
     deadline: float,
 ) -> dict[str, Answer]:
-    """What these printed names of a receipt are, by name, as stored or asked now. Our own matching
-    was `sure` of that many of the receipt's `lines`. A name without an answer is left out. Commits
-    before it asks and after each model's answers, so no transaction or lock is held meanwhile and
-    what the caller wrote is safe. That expires the loaded rows."""
+    """What the models say these printed names of a receipt are, by name, for those not among the
+    `known` answers. Our own matching was `sure` of that many of the receipt's `lines`. A name
+    without an answer is left out. Commits before it asks and after each model's answers, so no
+    transaction or lock is held meanwhile and what the caller wrote is safe. That expires the
+    loaded rows."""
     till = till_of(store)
     keys = _asked_keys(names)
-    stored = await _stored(db, till, keys.values()) if keys else {}
-    remembered = len(stored)
     # One printed name for each key still open.
-    missing = {key: name for name, key in keys.items() if key not in stored}
+    missing = {key: name for name, key in keys.items() if name not in known}
     asked = Asked()
     started = anyio.current_time()
+    answers: dict[str, Answer] = {}
     if missing:
         await db.commit()
-        key_of = {name: key for key, name in missing.items()}
 
-        async def keep(answers: Mapping[str, tuple[str, Identified]]) -> None:
-            await _save(db, [_row(till, key_of[name], *answer) for name, answer in answers.items()])
+        async def keep(found: Mapping[str, tuple[str, Identified]]) -> None:
+            await _save(db, [_row(till, keys[name], *answer) for name, answer in found.items()])
 
-        asked = await identifier.ask(store, list(key_of), deadline, keep)
+        asked = await identifier.ask(store, list(missing.values()), deadline, keep)
     seconds = anyio.current_time() - started
-    if asked.answers:
-        stored |= await _stored(db, till, missing)
+    if asked.models:
+        # Also without an answer of our own: another receipt may have got one meanwhile.
+        stored = await _stored(db, till, missing)
+        answers = {name: stored[key] for name, key in keys.items() if key in stored}
     logger.info(
         "Identified receipt lines",
         extra={
             "lines": lines,
             "sure": sure,
-            "remembered": remembered,
+            "remembered": len(set(keys.values())) - len(missing),
             "asked": len(missing) if asked.models else 0,
             "answered": len(asked.answers),
             "model": ",".join(asked.models),
@@ -252,7 +275,7 @@ async def identify_lines(
             "seconds": round(seconds, 2),
         },
     )
-    return {name: stored[key] for name, key in keys.items() if key in stored}
+    return answers
 
 
 @asynccontextmanager

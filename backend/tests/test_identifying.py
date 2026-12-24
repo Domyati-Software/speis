@@ -23,8 +23,8 @@ from speis.receipts import gemini, haiku, identifying
 from speis.receipts.identify import NewFoodAnswer, parse_answer
 from speis.receipts.identifying import Identifier, identifier_for
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
+from speis.receipts.matching import Receipt, match_receipt
 from speis.receipts.model_read import TextAnswer
-from speis.receipts.routes import Receipt, match_receipt
 from speis.receipts.variety import variety_faults
 from tests.conftest import Logged, MakeUser
 from tests.stock_helpers import MILK, Home, command, receipt_pdf
@@ -424,8 +424,78 @@ async def test_our_rules_for_the_translated_name_exclude_foods_too(db: AsyncSess
     assert not (isinstance(item.match, Suggested) and chicken in item.match.food_ids)
 
 
-async def test_a_line_linked_without_a_variety_stays_without_one(make_user: MakeUser) -> None:
-    identifier = Identifier({"model": FakeModel({GRAPES: "grapes|"})})
+async def test_an_unused_translation_excludes_nothing(db: AsyncSession) -> None:
+    chicken = ReceiptLine("X", "HÄHN.BRUST", 1, search_name="VEMONDO CHICK. BREAST")
+    model = FakeModel({chicken.name: "chicken_breast"})
+
+    receipt = await match_receipt(
+        db, NOBODY, ParsedReceipt([chicken]), "lidl", Identifier({"model": model})
+    )
+
+    [item] = receipt.items
+    assert isinstance(item.match, Suggested)
+    assert item.match.food_ids[0] == built_in_food_id("chicken_breast")
+
+
+async def test_a_line_every_model_leaves_out_is_not_asked_about_again_that_day(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    models = [FakeModel({}), FakeModel({})]
+    identifier = Identifier({f"model-{n}": model for n, model in enumerate(models)})
+    receipt = ParsedReceipt([ReceiptLine(NOTHING, NOTHING, 1)])
+
+    for _ in range(3):
+        await match_receipt(db, NOBODY, receipt, "rewe", identifier)
+    assert [model.asked for model in models] == [[[NOTHING]]] * 2
+
+    tomorrow = anyio.current_time() + identifying.UNPLACED_SECONDS + 1
+    monkeypatch.setattr(identifying.anyio, "current_time", lambda: tomorrow)
+    await match_receipt(db, NOBODY, receipt, "rewe", identifier)
+    assert [len(model.asked) for model in models] == [2, 2]
+
+
+async def test_a_model_that_failed_rests_and_its_lines_are_asked_about_later(
+    db: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+
+    async def down(system: str, text: str) -> TextAnswer:
+        calls.append(text)
+        raise RuntimeError
+
+    second = FakeModel({})
+    identifier = Identifier({"down": down, "second": second})
+    receipt = ParsedReceipt([ReceiptLine(NOTHING, NOTHING, 1)])
+
+    for _ in range(2):
+        await match_receipt(db, NOBODY, receipt, "rewe", identifier)
+    # The first may still know the line, so it stays open for both.
+    assert (len(calls), len(second.asked)) == (1, 2)
+
+    later = anyio.current_time() + identifying.REST_SECONDS + 1
+    monkeypatch.setattr(identifying.anyio, "current_time", lambda: later)
+    await match_receipt(db, NOBODY, receipt, "rewe", identifier)
+    assert len(calls) == 2
+
+
+async def test_an_answer_saved_meanwhile_counts_although_our_model_gave_none(
+    db: AsyncSession, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    async def beaten(system: str, text: str) -> TextAnswer:
+        async with sessions() as other:
+            await match(other, [NOTHING], FakeModel({NOTHING: "honey"}))
+        return TextAnswer('{"l": []}', input_tokens=100, output_tokens=20)
+
+    [item] = (await match(db, [NOTHING], beaten)).items
+
+    assert item.match == Suggested([built_in_food_id("honey")], None)
+
+
+@pytest.mark.parametrize("variety", ["", "Dunkel kernlos"])
+async def test_a_line_linked_without_a_variety_stays_without_one(
+    make_user: MakeUser, variety: str
+) -> None:
+    identifier = Identifier({"model": FakeModel({GRAPES: f"grapes|{variety}"})})
     home = await Home.of(await make_user("Anna", identifier=identifier))
     pdf = receipt_pdf(f"{GRAPES}  1,19 B")
     [item] = (await home.read_receipt(pdf)).json()["items"]
@@ -477,6 +547,19 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("REWE Bio Weizenmehl Type 550 1kg", "flour", "Bio 550", None),
         ("H-MILCH LF 1,5", "uht_milk", "Laktosefrei 3,5 %", "not the one"),
         ("BIO JOGHURT ERDBEERE", "yogurt", "Bio Kirsche", "not the one"),
+        ("G&G WEIZENMEHL", "flour", "Glutenfrei", "does not say"),
+        ("GUT&GUENSTIG WEIZENMEHL", "flour", "Glutenfrei", "does not say"),
+        ("EI NUDELN", "pasta", "Glutenfrei", "does not say"),
+        ("MEHL GLUTENFR.", "flour", "Glutenfrei", None),
+        ("WEIZENM. GLUT.FR", "flour", "Glutenfrei", None),
+        ("LAKT.FREIE MILCH", "milk", "Laktosefrei", None),
+        ("H-MILCH", "uht_milk", "Ohne Milch", "does not say"),
+        ("BOHNEN", "green_beans", "Ohne Salz", "does not say"),
+        ("KETCHUP O.ZUCKER", "ketchup", "Ohne Zucker", None),
+        ("KETCHUP ZUCKER", "ketchup", "Zuckerfrei", "does not say"),
+        ("H-MILCH 1,5L", "uht_milk", "1,5 %", "not the one"),
+        ("H-MILCH 1,5% 1L", "uht_milk", "1,5 %", None),
+        ("VEG. SCHNITZEL", "veggie_schnitzel", "Vegan", None),
     ],
 )
 def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:
