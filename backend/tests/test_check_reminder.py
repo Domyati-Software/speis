@@ -246,13 +246,13 @@ async def test_a_reminder_due_with_an_expiry_warning_arrives_as_one_push(
 ) -> None:
     anna = await english(make_user)
     at = await booked(anna)
-    # Her daily reminder falls on the same minute, and the pudding expires the day after.
+    # Her daily reminder falls on the same minute, and the pudding expires that day.
     await anna.client.put("/api/me", json={"digest_times": [at.strftime("%H:%M")]})
     await anna.send(
         anna.add(
             PUDDING,
             occurred_at=now().isoformat(),
-            expires_on=(at.date() + timedelta(days=1)).isoformat(),
+            expires_on=at.date().isoformat(),
         )
     )
 
@@ -262,7 +262,7 @@ async def test_a_reminder_due_with_an_expiry_warning_arrives_as_one_push(
     assert [push for _, push in pushes.sent] == [
         Push(
             title="Eat soon",
-            body="Protein pudding expires tomorrow. Also: is Cream still there?",
+            body="Protein pudding expires today. Also: is Cream still there?",
             url=f"/h/{anna.id}/check",
             tag=f"digest:{anna.id}:{slot}",
             badge=1,
