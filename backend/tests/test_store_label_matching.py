@@ -402,7 +402,7 @@ def test_a_butchers_bare_name_suggests_its_counter() -> None:
     ("name", "expected"),
     [
         # SPAR's counter shortens cheeses, yoghurts, pasta and flours, and glues weights on.
-        ("ZQX Bergk. g.u. 300g", "emmental"),
+        ("ZQX Bergk. g.u. 300g", "semi_hard_cheese"),
         ("ZQX Manch. 150g", "semi_hard_cheese"),
         ("ZQX Emmentscheiben 150g", "emmental"),
         ("ZQX Granapadanodop", "parmesan"),

@@ -2695,7 +2695,7 @@ Kranich:
     toast: [Sandwich]
 Schwarzmayr: {category: bread, aliases: [Schwarzm.]}
 Nahmer: {category: bread, aliases: [Nahmer's]}
-Stoegermayr: {category: cake, aliases: [Stoegerm., Stoeger.]}
+Stoegermayr: {category: bread, aliases: [Stoegerm., Stoeger.]}
 # Cold cuts makers.
 Sorger:
   category: cold_cuts
@@ -2979,6 +2979,7 @@ Ehrmann: {products: {pudding: [VanilleTraum, Vanille Traum, Vanilletraum]}}
 Danone Obstgarten: {default: quark}
 # Dany is Danone's pudding, with cream on top or without.
 Danone Dany: {aliases: [Dany+Sahne], default: pudding}
+Danone YoPro: {aliases: [YoPro], default: protein_drink, products: {skyr: [Skyr]}}
 Maresi: {products: {cream: [Original, Leicht, Das Original]}}
 QimiQ: {products: {cream: [Classic]}}
 Ceres: {products: {coconut_oil: [Pflanzenfett, soft, Kokosfett]}}

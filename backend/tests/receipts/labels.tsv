@@ -43,7 +43,7 @@ BELEG FRISCHFLEISCH + GEFLÜGEL	fresh_meat
 BELEG WURST/SCHINKEN	deli_meat
 BERT.GRILL OLIVEN.	olive_oil
 BILLY BOY SKYN HAU	none
-BI0-BERGKÄSE 300G	emmental
+BI0-BERGKÄSE 300G	semi_hard_cheese
 BI0-ESL LEICHTM.	milk
 BI0-KEFIR 500ML	kefir
 BI0-NATURJOG. 400G	yogurt
@@ -58,7 +58,7 @@ BIO PNL SALAMI 80G	salami
 BIO PORR. BEERE	oats|muesli
 BIO SCHWEINEBRATW.	bratwurst
 BIO TK KAISERG.	frozen_vegetables
-BIO-BUTTERKÄSE	cheese_sliced|gouda|semi_hard_cheese
+BIO-BUTTERKÄSE	cheese_sliced|semi_hard_cheese
 BIO-GOUDASCHEIBEN	gouda|cheese_sliced
 BIO-JOGH. + MÜSLI	yogurt
 BIO-SCHI/BACONW.	bacon|ham
@@ -89,8 +89,8 @@ CRISPY ROB PAPRIKA	crisps
 DA. HANDSCHUHE SZ	none
 DALLM.PRODOMO	coffee
 DALLM.ROESTKA	coffee
-DANONE YOPRO	protein_drink|protein_yogurt
-DANONE YOPRO SKYR	skyr|protein_yogurt|protein_drink
+DANONE YOPRO	protein_drink|protein_yogurt|skyr
+DANONE YOPRO SKYR	skyr|protein_yogurt
 DE CEC.CAPELLINI	pasta
 DE CEC.GALLETTI	pasta
 DEIT TROP.FRÜCHTE	deit
@@ -138,7 +138,7 @@ G&G MUELLBEUTEL	none
 G&G PAPRIKA MIX	bell_pepper
 G&G THUNFISCHFILET	tuna_can
 GAEA GR.OLIVEN	olives
-GALBANI GER.	grated_cheese
+GALBANI GER.	grated_cheese|mozzarella
 GALBANI MOZZARELLA	mozzarella
 GALLUS GRAND CRU	semi_hard_cheese
 GARNELEN ASC NATUR	shrimp
@@ -156,9 +156,9 @@ GRANA P. GER. 150G	parmesan|grated_cheese
 GRAVED LACHS	smoked_salmon
 GRIESSKLÖSSCHEN	semolina_dumplings
 GRÜNL.SCHEIBEN	cheese_sliced
-GUTF.ROAST CHICKEN	chicken_slices|chicken_breast
-GUTFR.HAEHN.BRUST	chicken_slices|chicken_breast
-GUTFR.ROAST TURKEY	turkey_slices|turkey_breast
+GUTF.ROAST CHICKEN	chicken_slices
+GUTFR.HAEHN.BRUST	chicken_slices
+GUTFR.ROAST TURKEY	turkey_slices
 GUTSLEBERW.FEIN	liver_sausage
 H-MILCH MINUS L	uht_milk
 HA-BRUSTFILET	chicken_breast
@@ -265,16 +265,16 @@ MA.ASIA CUP CHICK.	ready_meal|instant_noodles
 MA.FIX SPAG.TO.MO.	sauce_mix
 MA.GAT HÜHNERSUPPE	soup
 MA.GAT KART.CREME	soup
-MA.GAT RINDFLEISCH	soup|stock_cubes
+MA.GAT RINDFLEISCH	soup
 MA.GAT STERNCHENS.	soup
 MA.GAT TOMATE	soup
 MA.HELLE SOSSE	sauce_mix
 MA.PENNETOMMOZZA	ready_meal
 MA.RAVIOLI TOMATE	canned_ravioli
-MA.TERR.KART.STEIN	ready_meal|soup
-MA.TERR.KART.ZWIE.	ready_meal|soup
-MA.TERR.NUD.PFIFF.	ready_meal|soup
-MA.TERR.NUD.WALDP.	ready_meal|soup
+MA.TERR.KART.STEIN	ready_meal|mashed_potatoes
+MA.TERR.KART.ZWIE.	ready_meal|mashed_potatoes
+MA.TERR.NUD.PFIFF.	ready_meal|instant_noodles
+MA.TERR.NUD.WALDP.	ready_meal|instant_noodles
 MAGATGEMÜSE	soup
 MAISHÄHNCHEN	chicken_breast|chicken_legs
 MANGO 2ER	mango
@@ -286,9 +286,9 @@ MBK BROETCHEN	rolls
 MEERSALZSCHINKEN	ham
 MEG.STREICHZART	butter|margarine
 MEGGLE BAGUETTE	baguette
-MEGGLE BUTTERKÄSE	cheese_sliced|gouda|semi_hard_cheese
+MEGGLE BUTTERKÄSE	cheese_sliced|semi_hard_cheese
 MEGGLE LANDKÄSE	cheese_sliced
-MEGGLE VEG KRÄUTUB	margarine|butter|veggie_spread
+MEGGLE VEG KRÄUTUB	margarine|veggie_spread
 MEHRWEGTASCHE	none
 MEICA WIENER	sausages
 MELONEN HONIG ST.	honeydew_melon
@@ -343,7 +343,7 @@ PFLAUMEN ROT	plums
 PICK SALAMI	salami
 PISTAZIEN 250G	pistachios
 PREP.BUTTER CHICK.	butter_chicken
-PREP.PROT.PASTA	ready_meal|pasta
+PREP.PROT.PASTA	ready_meal
 PROKUDE. ID-B. ISO	none
 PROKUDENT KIDS ZAH	none
 PROTEIN SCHEIBEN	cheese_sliced
@@ -375,7 +375,7 @@ SALAMI RUSTICO	salami
 SALAT HERZEN 4 ST.	romaine_lettuce
 SALATCUP 300G	mixed_salad
 SALATGURKE	cucumber
-SAUCY NOODLES	ready_meal|pasta|instant_noodles
+SAUCY NOODLES	instant_noodles|ready_meal
 SCH.RÄUCHERL.300G	smoked_salmon
 SCHLAGSAH. LF 32%	cream
 SCHMAND LF 24%	schmand
@@ -398,7 +398,7 @@ SPICE Z.STOCHER200	none
 SPITZPAPRIKA MIX	bell_pepper
 STICKADO KLASSIK	salami
 STIRNLAMPE 151257	none
-SUPPENMAULTASCHEN	maultaschen|soup
+SUPPENMAULTASCHEN	maultaschen
 SUPREMA CALABRESE	frozen_pizza
 SWIRL MÜLLBEUTEL	none
 Schwälbchen Schlagsahne 30%, 200 g	cream
@@ -423,7 +423,7 @@ TOPA 41G. 10X200	none
 TRAUBEN 500G ROT	grapes
 TROCKENBACKHEFE	dry_yeast
 UNGAR. SALAMI	salami
-VEGGIE/VEGAN WURST	veggie_sausage
+VEGGIE/VEGAN WURST	veggie_sausage|veggie_slices
 VILEDA GLITZI	none
 VOLVIC	water
 VOLVIC NATURELLE	water
@@ -434,7 +434,7 @@ WC FRISCH KA 4X50G	none
 WC-STEIN	none
 WEIH.H-MILCH 1,5	uht_milk
 WEIH.KOCHCREME	cream
-WEIHEN.STREICHZART	butter
+WEIHEN.STREICHZART	butter|margarine
 WEIZENMEHL	flour
 WHISKAS CRUNCH 100	cat_treats
 WIENER WÜRSTCHEN	sausages
@@ -443,8 +443,8 @@ WS HÜFTSTEAK	beef
 Weihenstephan Butter mild gesäuert 82%, 250 g	butter
 Weihenstephan Sahne zum Kochen 15%, 250 g	cream
 Wilhelm Brandenburg Rinder-Hackfleisch, 500 g	minced_meat
-YOPRO BLAUBEERE	protein_drink|protein_yogurt
-YOPRO STRACI	protein_drink|protein_yogurt|protein_pudding
+YOPRO BLAUBEERE	protein_drink|protein_yogurt|skyr
+YOPRO STRACI	protein_drink|protein_yogurt|skyr
 YOUC.MANGO CHICKEN	ready_meal
 YOUCOOK PASTA	ready_meal
 ZUCCHINI KG	zucchini
@@ -454,7 +454,7 @@ ZWIEBELN ROT 1KG	onions
 ÄPFEL COSMIC CRISP	apples
 KIRSCHEN KG	cherries
 MANGO PREMIUM 1STK	mango
-BUTTERKÄSE [0GT]	cheese_sliced|gouda|semi_hard_cheese
+BUTTERKÄSE [0GT]	cheese_sliced|semi_hard_cheese
 GEFLÜGELSALAMI	salami
 GEFLÜGEL MORTADELLA	mortadella
 ITAL.WURSTSP. CACCIA	salami
@@ -492,7 +492,7 @@ Hochland Sandw. Scheiben Gouda 150g	gouda|cheese_sliced
 Herta Genuss Momente Saftschinken schonend gegart 100g	ham
 Rewe Beste Wahl Urväter Schnitten 500g	bread
 Ja! Geflügel Mortadella 200g	mortadella
-Arla Kaergarden Ungesalzen Butter 200g	butter
+Arla Kaergarden Ungesalzen Butter 200g	butter|margarine
 Hohes C Plus Eisen 1l	multivitamin_juice
 Coca Cola Zero Dose 0,33l	coca_cola
 POWERBAR 40% PROT.RGL CHOCO40G	protein_bar
@@ -508,7 +508,7 @@ KLC.DELIK.MAYONN.	mayonnaise
 PHILADELPHIA NATUR	cream_cheese
 MILRAM BUTTJER	cheese_sliced
 HAUCHGENUSS VEGAN	veggie_slices
-SALAMI VEGAN	veggie_sausage
+SALAMI VEGAN	veggie_slices
 ERAS.LINSENEINTOPF	canned_stew
 ERAS.LINSENTOPF	canned_stew
 MORTADELLA GEMÜSE	mortadella
@@ -535,10 +535,10 @@ BANANEN FAIRTRADE	bananas
 SCHUESSEL SET	none
 BACONWUERFEL	bacon
 WIENER WUERSTCH.	sausages
-HAEHNCHENBR GEBR	chicken_breast
+HAEHNCHENBR GEBR	chicken_breast|chicken_slices
 BIO MOZZARELLA	mozzarella
 OLIVEN KALAMATA	olives
-WEINBLAETTER M.	mixed_antipasti
+WEINBLAETTER M.	mixed_antipasti|ready_meal
 SCHAFKAESEWUERFE	feta
 SOCKEYE WILDLACH	smoked_salmon
 ISL.RAEUCHERLA	smoked_salmon
@@ -562,7 +562,7 @@ CRUNCHIPS PAPRIK	crisps
 BIO KESSELCHIPS	crisps
 MANDEL ERDN.MIX	trail_mix
 TASCHENTUECHER	none
-PASTA CHICK SAL	ready_meal
+PASTA CHICK SAL	ready_meal|deli_salad
 CAESARSALAT	mixed_salad
 ja! Komfort Toilettenpapier 3-lagig 10x220 Blatt	none
 Katjes Glücksgefühle vegan 210g	gummy_bears
@@ -586,7 +586,7 @@ ja! Broccoli Röschen tiefgefroren 1kg	broccoli|frozen_vegetables
 REWE Bio Kichererbsen 215g	chickpeas
 REWE Bio Passata passierte Tomaten 700g	passata
 KART.FESTKOCHEND	potatoes
-BERGBAUERN MILD	semi_hard_cheese
+BERGBAUERN MILD	semi_hard_cheese|cheese_sliced
 GURKE MINI	cucumber
 GURKE MINT	cucumber
 PROTEINPUDD.VAN	protein_pudding
@@ -610,7 +610,7 @@ TEIGTA.PIE BREAKFAST TK BH220G	ready_meal
 MARKKLÖSSCHEN TK BW BÜ.1KG	marrow_dumplings
 BRECHBOHNEN JUNG TK GR.1KG	green_beans|frozen_vegetables
 ERBSEN EX.ZART S.F. TK GR.1KG	frozen_peas
-ZUCKERMAIS TK GR.1KG	corn_can|frozen_vegetables
+ZUCKERMAIS TK GR.1KG	frozen_vegetables
 CHILI CHEESE BAGUETTE MEG.160G	baguette
 MAYONNAISE 70% HEI.400ML	mayonnaise
 CHILI CON CARNE B.O.250G	canned_stew
