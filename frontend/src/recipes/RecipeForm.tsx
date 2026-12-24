@@ -1,11 +1,13 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
-import { type FormEvent, useId, useState } from "react";
+import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { type FormEvent, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { BottomSheet, DangerButton } from "../add/AddPage";
 import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { creationCategories, creationCommands } from "../data/commands";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { FoodChoice } from "../ui/model";
+import { PrimaryButton } from "../ui/parts";
 import { Stepper } from "../ui/Stepper";
 import { useToast } from "../ui/toast";
 import { IngredientEditor, useIngredientSearch } from "./IngredientEditor";
@@ -33,7 +35,8 @@ export function RecipeForm({
   const toast = useToast();
   const { send } = useCommands(householdId);
   const locations = useHousehold(householdId).data?.locations ?? [];
-  const [draft, setDraft] = useState<RecipeDraft>(recipe ?? EMPTY);
+  const [initial] = useState<RecipeDraft>(recipe ?? EMPTY);
+  const [draft, setDraft] = useState(initial);
   const [pendingFoods, setPendingFoods] = useState<readonly NewProductAdd[]>([]);
   const catalog = useFoods(householdId).data;
   const [creating, setCreating] = useState<Intent | null>(null);
@@ -42,6 +45,14 @@ export function RecipeForm({
   const { search, pending, query, used } = picker;
   const stepsId = useId();
   const change = (patch: Partial<RecipeDraft>) => setDraft((d) => ({ ...d, ...patch }));
+  // Saving and deleting leave on purpose. Anything else that leaves an edited recipe asks first.
+  const settled = useRef(false);
+  const edited = query.trim() !== "" || JSON.stringify(draft) !== JSON.stringify(initial);
+  const blocker = useBlocker({
+    disabled: !edited,
+    withResolver: true,
+    shouldBlockFn: ({ current, next }) => !settled.current && current.pathname !== next.pathname,
+  });
   const leave = () =>
     router.history.canGoBack()
       ? router.history.back()
@@ -51,6 +62,7 @@ export function RecipeForm({
     const usedIds = new Set(finalDraft.ingredients.map((i) => i.foodId));
     const creates = entries.filter((entry) => usedIds.has(entry.food.id));
     send(...creationCommands(...creates), saveRecipeCommand(recipeId, finalDraft));
+    settled.current = true;
     // Editing opens from the recipe. Replacing the editor would put that detail page in history twice.
     if (recipe && router.history.canGoBack()) return router.history.back();
     void navigate({
@@ -87,6 +99,7 @@ export function RecipeForm({
   const remove = () => {
     if (!recipe) return;
     send(deleteRecipeCommand(recipeId));
+    settled.current = true;
     toast({
       message: t("recipes.edit.deleted", { name: recipe.name }),
       undo: () => send(saveRecipeCommand(recipeId, recipe)),
@@ -214,6 +227,16 @@ export function RecipeForm({
           onPickExisting={(food) => add(food, creating)}
           onAdd={(product) => add(product.food, creating, [...pendingFoods, product])}
         />
+      )}
+      {blocker.status === "blocked" && (
+        <BottomSheet
+          title={t("recipes.edit.leave")}
+          body={t("recipes.edit.leaveBody")}
+          onCancel={blocker.reset}
+        >
+          <PrimaryButton onClick={blocker.reset}>{t("recipes.edit.keepEditing")}</PrimaryButton>
+          <DangerButton onClick={blocker.proceed}>{t("recipes.edit.discard")}</DangerButton>
+        </BottomSheet>
       )}
     </>
   );

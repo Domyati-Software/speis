@@ -46,6 +46,8 @@ export function CookSheet({
     Object.fromEntries(rows.map((m) => [m.ingredient.foodId, defaultChoice(m)])),
   );
   const [keep, setKeep] = useState(true);
+  // After the first change, a tap beside the sheet no longer closes it.
+  const [changed, setChanged] = useState(false);
   const [portions, setPortions] = useState(Math.max(1, Math.ceil(match.recipe.servings / 2)));
   const fridge =
     household?.locations.find((l) => l.kind === "fridge") ?? household?.locations[0] ?? null;
@@ -74,7 +76,12 @@ export function CookSheet({
   };
 
   return (
-    <Sheet label={t("recipes.cook.title")} onClose={onClose} above={<SheetToast />}>
+    <Sheet
+      label={t("recipes.cook.title")}
+      onClose={onClose}
+      above={<SheetToast />}
+      guarded={changed}
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="feature-title">{t("recipes.cook.title")}</h2>
@@ -103,9 +110,10 @@ export function CookSheet({
                 key={m.ingredient.foodId}
                 match={m}
                 value={choices[m.ingredient.foodId] ?? "not_used"}
-                onChange={(choice) =>
-                  setChoices((all) => ({ ...all, [m.ingredient.foodId]: choice }))
-                }
+                onChange={(choice) => {
+                  setChanged(true);
+                  setChoices((all) => ({ ...all, [m.ingredient.foodId]: choice }));
+                }}
               />
             ))}
           </div>
@@ -133,7 +141,10 @@ export function CookSheet({
                 role="switch"
                 aria-checked={keep}
                 checked={keep}
-                onChange={(event) => setKeep(event.target.checked)}
+                onChange={(event) => {
+                  setChanged(true);
+                  setKeep(event.target.checked);
+                }}
                 className="peer sr-only"
               />
               <span
@@ -159,7 +170,10 @@ export function CookSheet({
                 </span>
                 <Stepper
                   value={portions}
-                  onChange={setPortions}
+                  onChange={(next) => {
+                    setChanged(true);
+                    setPortions(next);
+                  }}
                   fewer={t("recipes.cook.fewer")}
                   more={t("recipes.cook.more")}
                 />
