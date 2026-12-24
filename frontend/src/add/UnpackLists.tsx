@@ -136,7 +136,7 @@ export function UnpackList({
                 {unnamed ? (
                   <VariantMissing />
                 ) : !isLatest && entry.estimated ? (
-                  <span className="inline-flex min-h-11 shrink-0 items-center text-[13px] font-extrabold text-brand-ink">
+                  <span className="pressable action-text shrink-0 text-note -mx-2">
                     {t("flows.setDate.setDate")}
                   </span>
                 ) : null}
@@ -146,7 +146,7 @@ export function UnpackList({
                   type="button"
                   onClick={() => onNotThis(entry)}
                   aria-label={t("fix.notThis", { food: lotName(entry.food, null) })}
-                  className="pressable inline-flex min-h-11 shrink-0 items-center rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink"
+                  className="pressable action-secondary action-inline shrink-0"
                 >
                   {t("add.notThis")}
                 </button>
@@ -207,11 +207,7 @@ export function SessionList({
             {entry.undone ? (
               <span className="text-xs font-bold text-ink-2">{t("add.undone")}</span>
             ) : (
-              <button
-                type="button"
-                onClick={() => onUndo(entry)}
-                className="pressable inline-flex min-h-11 items-center gap-1 rounded-xl px-2.5 text-sm font-extrabold text-brand-ink"
-              >
+              <button type="button" onClick={() => onUndo(entry)} className="pressable action-text">
                 <Icon name="undo" size={16} />
                 {t("common.undo")}
               </button>

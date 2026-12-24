@@ -175,14 +175,11 @@ export function CategoryPickerSheet({
   const [creating, setCreating] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const heading = useRef<HTMLHeadingElement>(null);
-
   // A phone would raise its keyboard over the list, so only a mouse and keyboard start in search.
+  const [typing] = useState(() => window.matchMedia("(pointer: fine)").matches);
   useEffect(() => {
-    if (creating) return;
-    const typing = window.matchMedia("(pointer: fine)").matches;
-    (typing ? input.current : heading.current)?.focus();
-  }, [creating]);
+    if (!creating && typing) input.current?.focus();
+  }, [creating, typing]);
 
   const trimmed = normalizeCategoryName(query);
   const filtered = useMemo(() => filterCategories(categories, query), [categories, query]);
@@ -224,19 +221,12 @@ export function CategoryPickerSheet({
   }
 
   return (
-    <Sheet label={t("flows.manual.chooseCategory")} onClose={onClose} tall>
-      <div className="flex items-center justify-between gap-2">
-        <h2 ref={heading} tabIndex={-1} className="sheet-title outline-none">
-          {t("flows.manual.chooseCategory")}
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="pressable min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
-      </div>
+    <Sheet
+      title={t("flows.manual.chooseCategory")}
+      focus={typing ? undefined : "title"}
+      onClose={onClose}
+      tall
+    >
       <SearchField
         inputRef={input}
         label={t("flows.manual.searchCategory")}
@@ -358,7 +348,7 @@ function CategoryRow({
       >
         <Tile short={shortNames(label)} icon={category.icon} tile={category.tile} size="sm" />
         <span className="min-w-0 flex-1">
-          <span id={labelId} className="block break-words text-[15px] font-extrabold leading-snug">
+          <span id={labelId} className="block break-words text-control font-extrabold leading-snug">
             {label}
           </span>
           <span

@@ -70,7 +70,7 @@ function Remembers() {
         <Back householdId={householdId} to="/h/$householdId/intelligence" />
         <h1 className="detail-title flex-1">{t("remembers.title")}</h1>
       </div>
-      <p className="mx-1 my-0 text-[15px] font-semibold text-ink-2">{t("remembers.lead")}</p>
+      <p className="mx-1 my-0 text-control font-semibold text-ink-2">{t("remembers.lead")}</p>
 
       <label className="field shrink-0">
         <Icon name="search" />
@@ -102,7 +102,7 @@ function Remembers() {
           params={{ householdId }}
           search={{}}
           replace
-          className="pressable inline-flex min-h-11 items-center gap-1.5 self-start rounded-full bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink no-underline"
+          className="pressable action-secondary action-inline self-start"
         >
           {t("remembers.forFood", { food: name(food.names) })}
           <Icon name="close" size={16} />
@@ -113,9 +113,9 @@ function Remembers() {
       {!items ? (
         <SkeletonList count={4} />
       ) : items.length === 0 ? (
-        <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.empty")}</p>
+        <p className="mx-1 my-2 text-control font-semibold text-ink-2">{t("remembers.empty")}</p>
       ) : shown.length === 0 ? (
-        <p className="mx-1 my-2 text-[15px] font-semibold text-ink-2">{t("remembers.noMatch")}</p>
+        <p className="mx-1 my-2 text-control font-semibold text-ink-2">{t("remembers.noMatch")}</p>
       ) : (
         [
           { key: "guessed", title: t("remembers.guessed"), rows: shown.filter(guessed) },

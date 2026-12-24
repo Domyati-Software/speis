@@ -1,14 +1,20 @@
-import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { useOverlay } from "../ui/overlay";
 import { PrimaryButton } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 
 /** Leaving with items still in the basket loses the changes made to them. */
 export function LeaveSheet({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
   const { t } = useTranslation();
   return (
-    <BottomSheet title={t("add.leaveBasket")} body={t("add.leaveBasketBody")} onCancel={onKeep}>
+    <BottomSheet
+      title={t("add.leaveBasket")}
+      body={t("add.leaveBasketBody")}
+      onCancel={onKeep}
+      held
+    >
       <PrimaryButton onClick={onKeep}>{t("add.keepUnpacking")}</PrimaryButton>
       <DangerButton onClick={onDiscard}>{t("add.leaveDiscard")}</DangerButton>
     </BottomSheet>
@@ -42,7 +48,7 @@ export function LeaveReceiptSheet({
       {waiting && (
         <button
           type="button"
-          className="pressable mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border-[1.5px] border-brand/35 bg-brand-soft font-extrabold text-brand-ink"
+          className="pressable action-outline action-compact mt-1"
           onClick={onLater}
         >
           <Icon name="clock" size={18} />
@@ -56,51 +62,25 @@ export function LeaveReceiptSheet({
   );
 }
 
+/** A question asked before something is lost: what happens, then the choices, the safe one first. */
 export function BottomSheet({
   title,
   body,
   onCancel,
+  held = false,
   children,
 }: {
   title: string;
   body: string;
   onCancel: () => void;
+  /** True when the router is holding a navigation until this is answered. */
+  held?: boolean;
   children: ReactNode;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const bodyId = useId();
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    element.showModal();
-    return () => element.close();
-  }, []);
-
   return (
-    <dialog
-      ref={dialog}
-      closedby="any"
-      onCancel={(event) => {
-        event.preventDefault();
-        onCancel();
-      }}
-      aria-labelledby={titleId}
-      aria-describedby={bodyId}
-      className="fixed inset-x-0 bottom-0 top-auto mx-auto mb-0 w-full max-w-xl rounded-t-[28px] bg-canvas px-5 pt-4 pb-[max(20px,env(safe-area-inset-bottom))] text-ink shadow-2xl backdrop:bg-cam/60 sheet-rise"
-    >
-      <div className="mx-auto mb-6 h-1 w-10 rounded-full bg-bar-off" />
-      <h2
-        id={titleId}
-        className="font-display text-[25px] leading-tight font-semibold tracking-tight text-brand-ink"
-      >
-        {title}
-      </h2>
-      <p id={bodyId} className="mt-2 mb-6 text-base leading-snug text-ink-2">
-        {body}
-      </p>
-      {children}
-    </dialog>
+    <Sheet title={title} subtitle={body} onClose={onCancel} back={!held}>
+      <div className="flex flex-col gap-1">{children}</div>
+    </Sheet>
   );
 }
 
@@ -108,7 +88,7 @@ export function DangerButton({ onClick, children }: { onClick: () => void; child
   return (
     <button
       type="button"
-      className="pressable mt-1 min-h-12 w-full rounded-2xl font-extrabold text-danger-ink"
+      className="pressable action-text w-full text-base text-danger-ink"
       onClick={onClick}
     >
       {children}
@@ -146,7 +126,7 @@ export function AddPage({
           >
             {t("common.back")}
           </button>
-          <h1 className="detail-title sm:text-[26px]">{title}</h1>
+          <h1 className="detail-title sm:text-display">{title}</h1>
         </div>
         {children}
       </div>
@@ -199,7 +179,7 @@ export function UnpackHeader({
         </button>
         {!scanning && (
           <h1
-            className={`app-display pointer-events-none absolute inset-x-14 text-center text-[26px] text-brand-ink ${
+            className={`app-display pointer-events-none absolute inset-x-14 text-center text-display text-brand-ink ${
               hasSession ? "hidden lg:block" : ""
             }`}
           >

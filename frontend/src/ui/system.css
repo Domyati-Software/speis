@@ -12,6 +12,8 @@
      share the wide one. A page of one column reads at the narrow one. */
   --frame-wide: 72rem;
   --frame-narrow: 48rem;
+  /* The one centred column of a focused task, at every width. */
+  --frame-task: 36rem;
   /* How long the parts of a page take to arrive, and how far apart they start. */
   --rise: 320ms;
   --stagger: 40ms;
@@ -101,6 +103,16 @@
 }
 
 @theme inline {
+  /* The sizes between Tailwind's own steps. Every size in the app is one of these or one of
+     Tailwind's; a size in square brackets belongs in a type role here, not on a screen. */
+  --text-micro: 11px;
+  --text-note: 13px;
+  --text-control: 15px;
+  --text-lead: 17px;
+  --text-title: 22px;
+  --text-display: 26px;
+  --text-display-lg: 34px;
+  --text-display-xl: 40px;
   --color-canvas: var(--canvas);
   --color-card: var(--card);
   --color-panel: var(--panel);
@@ -178,7 +190,7 @@
   }
 
   .detail-title {
-    @apply min-w-0 text-[26px] text-brand-ink sm:text-[34px];
+    @apply min-w-0 text-display text-brand-ink sm:text-display-lg;
   }
 
   .feature-title {
@@ -186,7 +198,7 @@
   }
 
   .form-title {
-    @apply min-w-0 text-[22px] text-brand-ink;
+    @apply min-w-0 text-title text-brand-ink;
   }
 
   .sheet-title {
@@ -200,7 +212,7 @@
   /* The heading of a sheet and its Close button. The button sits in the corner, so a heading of
      two lines keeps its own width. */
   .sheet-header {
-    @apply -mr-1.5 flex items-start justify-between gap-2;
+    @apply -mr-1.5 flex items-start gap-3;
   }
   .sheet-subtitle {
     @apply mt-1 mb-0 text-sm font-semibold text-ink-2;
@@ -228,7 +240,7 @@
   }
 
   .section-label {
-    @apply block text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3;
+    @apply block text-note font-extrabold uppercase tracking-[0.04em] text-ink-3;
   }
 
   .surface-group,
@@ -258,7 +270,7 @@
   .action-outline,
   .action-danger,
   .action-camera {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-1.5 text-center text-[17px] font-extrabold leading-snug no-underline;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-1.5 text-center text-lead font-extrabold leading-snug no-underline;
     min-height: var(--action-size);
     border-radius: var(--radius-action);
     overflow-wrap: anywhere;
@@ -285,8 +297,19 @@
   }
 
   .action-compact {
-    @apply min-h-12 text-[15px];
+    @apply min-h-12 text-control;
     border-radius: var(--radius-row);
+  }
+
+  /* One of several things a sheet offers: an icon, what it does, and a chevron where it leads on. */
+  .option-row {
+    @apply flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 py-2 text-left text-base font-extrabold text-ink no-underline pointer-hover:bg-chip;
+  }
+
+  /* A quiet action as words only, under the main one. */
+  .action-text {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-extrabold text-brand-ink no-underline pointer-hover:bg-chip;
+    min-height: var(--target-size);
   }
 
   .action-inline {

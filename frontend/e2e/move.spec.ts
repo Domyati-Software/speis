@@ -72,7 +72,7 @@ test("a long press on a card opens the move sheet, and so does a right click", a
     await page.mouse.up();
   }
   await expect(page).toHaveURL(new RegExp(`/h/${householdId}$`));
-  await sheet.getByRole("button", { name: "Abbrechen" }).click();
+  await sheet.getByRole("button", { name: "Schließen" }).click();
 
   await card.click();
   await expect(page).toHaveURL(/\/food\//);
@@ -108,7 +108,7 @@ test("slow inventory taps open details, with actions on a separate button", asyn
   await actions.getByRole("button", { name: "Umräumen" }).click();
   await page
     .getByRole("dialog", { name: "Wohin mit Joghurt?" })
-    .getByRole("button", { name: "Abbrechen" })
+    .getByRole("button", { name: "Schließen" })
     .click();
   await page.getByRole("link", { name: /^Joghurt/ }).click({ delay: 650 });
   await expect(page).toHaveURL(`/h/${id}/food/${food}`);

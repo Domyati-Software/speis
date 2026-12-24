@@ -84,13 +84,6 @@ export function VariantForm({
         <PrimaryButton type="submit" icon="check" disabled={variant === current}>
           {t("variant.save")}
         </PrimaryButton>
-        <button
-          type="button"
-          onClick={onClose}
-          className="pressable -mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
       </form>
     </Sheet>
   );

@@ -58,7 +58,7 @@ export function NameForm({
         />
       </label>
       {error && (
-        <p role="alert" className="m-0 mx-1 text-[13px] font-semibold text-danger-ink">
+        <p role="alert" className="m-0 mx-1 text-note font-semibold text-danger-ink">
           {error}
         </p>
       )}
@@ -73,11 +73,7 @@ export function NameForm({
           {submitLabel}
         </button>
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="pressable min-h-11 rounded-xl px-4 font-extrabold text-ink-3"
-          >
+          <button type="button" onClick={onCancel} className="pressable action-text text-ink-3">
             {t("common.cancel")}
           </button>
         )}

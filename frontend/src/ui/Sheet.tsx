@@ -28,26 +28,39 @@ const open: Open[] = [];
 /** Counts sheets as they open, to tell one sheet replacing another from a sheet that closes. */
 let opened = 0;
 
-type Named =
-  /** Shown as the heading, beside a round Close button. */
-  | { title: ReactNode; label?: never }
-  /** For the few sheets without a visible heading. */
-  | { label: string; title?: never };
-
-/** A sheet over the page. Closes on Escape, browser Back, the backdrop and its Close button. */
+/** A sheet over the page. Closes on Escape, browser Back, the backdrop and its Close button.
+ * Its head reads the same on every sheet: what it is about, the question, one quiet line. */
 export function Sheet({
   title,
   subtitle,
+  eyebrow,
+  lead,
   label,
+  focus,
+  back = true,
   tone,
   onClose,
   children,
   tall = false,
   surface = "canvas",
   above,
-}: Named & {
+}: {
+  /** The heading, beside the round Close button. It names the dialog. */
+  title: ReactNode;
   /** One quiet line under the heading: what the sheet is about right now. */
   subtitle?: ReactNode;
+  /** A short label or tag above the heading: what kind of thing this is. */
+  eyebrow?: ReactNode;
+  /** Before the heading: the tile of the food the sheet is about, or a step back. */
+  lead?: ReactNode;
+  /** The dialog's name where the heading changes while the sheet is open. */
+  label?: string;
+  /** False for the question asked when someone leaves a screen: Back has just been pressed and
+   * is being held by the router, so this sheet must not take Back for itself. */
+  back?: boolean;
+  /** Start on the heading instead of the first control: for a list to browse that begins with a
+   * search field, where a phone would raise its keyboard over the list. */
+  focus?: "title";
   /** A sheet that throws food away says so with its heading. */
   tone?: "danger";
   onClose: CloseOverlay;
@@ -57,11 +70,14 @@ export function Sheet({
   above?: ReactNode;
 }) {
   const { t } = useTranslation();
-  useOverlay(onClose);
+  useOverlay(onClose, back);
   const host = use(SheetHost) ?? (typeof document === "undefined" ? null : document.body);
   const titleId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Where focus starts is decided once, when the sheet opens.
+  const startsOnTitle = useRef(focus === "title");
   useSheetExit(wrapper);
   const opener = useRef<HTMLElement | null | undefined>(undefined);
   if (opener.current === undefined && typeof document !== "undefined") {
@@ -75,6 +91,7 @@ export function Sheet({
     open.push(self);
     if (!dialog.contains(document.activeElement)) {
       const target =
+        (startsOnTitle.current ? heading.current : null) ??
         dialog.querySelector<HTMLElement>("[data-autofocus]") ??
         [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
           (element) => !element.hasAttribute("data-sheet-close"),
@@ -98,16 +115,22 @@ export function Sheet({
     };
   }, []);
 
-  // The same sheet asking its next question: focus goes to the question, so it is read out.
-  const heading = useRef<HTMLHeadingElement>(null);
+  // The same sheet asking its next question, with the control that had focus gone: focus goes to
+  // the question, so it is read out and never falls out of the sheet.
   const asked = useRef(title);
   useEffect(() => {
     if (asked.current === title) return;
     asked.current = title;
-    heading.current?.focus();
+    if (!panel.current?.contains(document.activeElement)) heading.current?.focus();
   }, [title]);
 
   const trapTab = (event: React.KeyboardEvent<HTMLElement>) => {
+    // Without a place among the overlays, the sheet answers Escape itself.
+    if (event.key === "Escape" && !back) {
+      event.preventDefault();
+      onClose();
+      return;
+    }
     if (event.key !== "Tab") return;
     const dialog = panel.current;
     if (!dialog) return;
@@ -141,8 +164,7 @@ export function Sheet({
     >
       <button
         type="button"
-        aria-label={label}
-        aria-hidden={title === undefined ? undefined : true}
+        aria-hidden="true"
         tabIndex={-1}
         onClick={onClose}
         className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
@@ -153,7 +175,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        aria-labelledby={title === undefined ? undefined : titleId}
+        aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
         onKeyDown={trapTab}
         className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
@@ -162,31 +184,31 @@ export function Sheet({
           aria-hidden="true"
           className={`w-10 shrink-0 self-center rounded-full sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
         />
-        {title !== undefined && (
-          <header className="sheet-header">
-            <div className="min-w-0 self-center">
-              <h2
-                ref={heading}
-                id={titleId}
-                tabIndex={-1}
-                className="sheet-title outline-none"
-                data-tone={tone}
-              >
-                {title}
-              </h2>
-              {subtitle && <p className="sheet-subtitle">{subtitle}</p>}
-            </div>
-            <button
-              type="button"
-              data-sheet-close
-              className="pressable icon-button"
-              aria-label={t("common.close")}
-              onClick={onClose}
+        <header className="sheet-header">
+          {lead}
+          <div className="min-w-0 flex-1 self-center">
+            {eyebrow}
+            <h2
+              ref={heading}
+              id={titleId}
+              tabIndex={-1}
+              className="sheet-title outline-none"
+              data-tone={tone}
             >
-              <Icon name="close" size={20} />
-            </button>
-          </header>
-        )}
+              {title}
+            </h2>
+            {subtitle && <div className="sheet-subtitle">{subtitle}</div>}
+          </div>
+          <button
+            type="button"
+            data-sheet-close
+            className="pressable icon-button"
+            aria-label={t("common.close")}
+            onClick={onClose}
+          >
+            <Icon name="close" size={20} />
+          </button>
+        </header>
         {children}
       </section>
     </div>,

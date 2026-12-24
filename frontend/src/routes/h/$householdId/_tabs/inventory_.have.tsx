@@ -93,7 +93,7 @@ function DoIHave() {
               key={food.id}
               to="/h/$householdId/food/$foodId"
               params={{ householdId, foodId: food.id }}
-              className="pressable flex min-h-12 items-center gap-3 rounded-2xl bg-card p-3 font-extrabold text-brand-ink no-underline"
+              className="pressable option-row text-brand-ink"
             >
               <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
               <span className="min-w-0 flex-1 break-words">
@@ -137,7 +137,7 @@ function Browse({
     <>
       {recent.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-0.5 ml-1 text-[13px] font-bold text-ink-2">
+          <span className="mr-0.5 ml-1 text-note font-bold text-ink-2">
             {t("recipes.have.recent")}
           </span>
           {recent.map((food) => (
@@ -145,7 +145,7 @@ function Browse({
               key={food.id}
               type="button"
               onClick={() => onPick(name(food.names))}
-              className="pressable inline-flex min-h-10 items-center rounded-full border-[1.5px] border-line bg-card px-3.5 text-sm font-bold text-ink"
+              className="pressable action-outline action-inline text-ink"
             >
               {name(food.names)}
             </button>
@@ -181,7 +181,7 @@ function Browse({
                   tile={tile}
                   size="category"
                 />
-                <span className="mt-1 text-[15px] font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere]">
+                <span className="mt-1 text-control font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere]">
                   {name(names)}
                 </span>
                 <span className="text-xs font-semibold text-ink-2">

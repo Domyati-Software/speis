@@ -16,11 +16,7 @@ export function AisleOrder({
   const [draft, setDraft] = useState<string[]>();
   return (
     <>
-      <button
-        type="button"
-        className="pressable min-h-11 rounded-xl px-2 text-sm font-bold text-brand-ink"
-        onClick={() => setDraft(order)}
-      >
+      <button type="button" className="pressable action-text" onClick={() => setDraft(order)}>
         {t("shopping.order")}
       </button>
       {draft && (

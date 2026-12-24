@@ -154,7 +154,7 @@ export function ReminderTimes({
       ))}
       <button
         type="button"
-        className="pressable flex min-h-11 items-center justify-center gap-2 text-sm font-extrabold text-brand-ink"
+        className="pressable action-text gap-2 -mx-2"
         onClick={() =>
           setEditor({
             value: REMINDER_PRESETS.find((p) => !times.includes(p.time))?.time ?? "",
@@ -165,7 +165,7 @@ export function ReminderTimes({
         {t("flows.reminder.add")}
       </button>
       {editor && (
-        <Sheet label={t("flows.welcome.notify.time")} onClose={() => setEditor(null)}>
+        <Sheet title={t("flows.welcome.notify.time")} onClose={() => setEditor(null)}>
           <div className="flex flex-col gap-4 p-4">
             <label className="flex items-center justify-center gap-5">
               <ReminderClock time={editor.value} />
@@ -193,13 +193,6 @@ export function ReminderTimes({
             >
               {t("common.save")}
             </PrimaryButton>
-            <button
-              type="button"
-              className="pressable min-h-11 font-bold text-ink-2"
-              onClick={() => setEditor(null)}
-            >
-              {t("common.cancel")}
-            </button>
           </div>
         </Sheet>
       )}

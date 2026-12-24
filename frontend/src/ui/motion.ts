@@ -1,6 +1,8 @@
 const GLIDE_MS = 300;
 const GROW_MS = 260;
-/** A filter that swaps the whole list is not a row arriving. */
+const LEAVE_MS = 180;
+/** A filter that swaps the whole list is not a row arriving or leaving: nothing grows, fades or
+ * glides then. Dozens of rows in motion at once say nothing and cost a slow phone its frames. */
 const MOST_ENTERING = 4;
 
 /** True where the person asked for less motion, and where the browser cannot animate at all. */
@@ -40,15 +42,16 @@ export function glides<T>(
 }
 
 /** Where layout puts an element on the page. Unlike its bounding box this ignores a transform, so
- * an element that is still gliding reads as already there. */
-function placeOf(element: HTMLElement): Place {
-  let x = 0;
-  let y = 0;
-  for (let node: Element | null = element; node instanceof HTMLElement; node = node.offsetParent) {
-    x += node.offsetLeft;
-    y += node.offsetTop;
-  }
-  return { x, y };
+ * an element that is still gliding reads as already there. `known` remembers the places of one
+ * pass: the rows of a list share their offset parent, which is then measured once. */
+function placeOf(element: HTMLElement, known = new Map<Element, Place>()): Place {
+  const seen = known.get(element);
+  if (seen) return seen;
+  const parent = element.offsetParent;
+  const base = parent instanceof HTMLElement ? placeOf(parent, known) : { x: 0, y: 0 };
+  const place = { x: base.x + element.offsetLeft, y: base.y + element.offsetTop };
+  known.set(element, place);
+  return place;
 }
 
 /** How far a glide that is still running has the element from its place right now. */
@@ -64,16 +67,19 @@ const FOLLOWED = ':scope > :not([data-motion="still"]), [data-motion]:not([data-
 const GROWS = "[data-motion]";
 
 /** Makes a page move instead of jump. When a row or a block arrives or leaves, the ones around it
- * glide to their new place, and a row that arrives grows in. `TabPage` and `DetailPage` attach it;
- * inside them, put `data-motion` on each group and row of a list.
+ * glide to their new place, a row that arrives grows in and a row that leaves fades where it was.
+ * `TabPage` and `DetailPage` attach it; inside them, put `data-motion` on each group and row of a
+ * list.
  *
- * A row that leaves is simply gone: keeping it around for a goodbye would leave two rows with one
- * name on the page whenever a food moves from one group to another. And only a row coming or
- * going starts a glide, so a row that opens under your finger moves nothing else. */
+ * The row that fades is a picture of the one that left: it cannot be reached, read out or tapped,
+ * so a food that moves from one group to another is never on the page twice. And only a row coming
+ * or going starts a glide, so a row that opens under your finger moves nothing else. */
 export function listMotion(root: HTMLElement | null) {
   if (!root || stillMotion()) return;
   const curve = getComputedStyle(root).getPropertyValue("--ease-out").trim() || "ease-out";
+  const leaving = getComputedStyle(root).getPropertyValue("--ease-in").trim() || "ease-in";
   let places = new Map<HTMLElement, Place>();
+  let sizes = new Map<HTMLElement, { width: number; height: number }>();
   const gliding = new WeakMap<HTMLElement, Animation>();
   // The scroll position as of the last frame. A list that scrolls to keep its rows still under the
   // finger has then already made up for a change, and nothing may glide.
@@ -85,19 +91,31 @@ export function listMotion(root: HTMLElement | null) {
   const measure = (animate: boolean) => {
     const before = places;
     const after = new Map<HTMLElement, Place>();
+    const boxes = new Map<HTMLElement, { width: number; height: number }>();
+    const known = new Map<Element, Place>();
     for (const element of root.querySelectorAll<HTMLElement>(FOLLOWED)) {
       // Without an offset parent the element is not shown, or fixed to the screen: it has no
       // place on the page.
-      if (element.offsetParent) after.set(element, placeOf(element));
+      if (!element.offsetParent) continue;
+      after.set(element, placeOf(element, known));
+      boxes.set(element, { width: element.offsetWidth, height: element.offsetHeight });
     }
     places = after;
+    sizes = boxes;
     const scrolled = { x: window.scrollX - scroll.x, y: window.scrollY - scroll.y };
     onScroll();
     if (!animate || before.size === 0) return;
 
     const entered = [...after.keys()].filter((element) => !before.has(element));
-    const left = [...before.keys()].some((element) => !after.has(element));
-    if (entered.length === 0 && !left) return;
+    const left = [...before.keys()].filter((element) => !after.has(element));
+    if (entered.length === 0 && left.length === 0) return;
+    const rows = entered.filter((element) => element.matches(GROWS));
+    if (
+      rows.length > MOST_ENTERING ||
+      left.filter((element) => element.matches(GROWS)).length > MOST_ENTERING
+    ) {
+      return;
+    }
 
     /** The nearest block around an element that is followed itself. */
     const groupOf = (element: HTMLElement) => {
@@ -129,8 +147,6 @@ export function listMotion(root: HTMLElement | null) {
       );
     }
 
-    const rows = entered.filter((element) => element.matches(GROWS));
-    if (rows.length > MOST_ENTERING) return;
     for (const element of rows) {
       const group = groupOf(element);
       if (group && rows.includes(group)) continue;
@@ -152,16 +168,74 @@ export function listMotion(root: HTMLElement | null) {
   void Promise.allSettled(entrance.map((animation) => animation.finished)).then(() => {
     if (attached) root.setAttribute("data-settled", "");
   });
-  const changes = new MutationObserver(() => measure(true));
+  /** Leaves a picture of a row that was just removed where it stood, and lets it fade. */
+  const fade = (row: HTMLElement, parent: HTMLElement, next: Node | null) => {
+    const was = places.get(row);
+    const size = sizes.get(row);
+    if (!was || !size || !parent.isConnected) return;
+    if (was.y + size.height < window.scrollY || was.y > window.scrollY + window.innerHeight) return;
+    const copy = row.cloneNode(true) as HTMLElement;
+    for (const part of [copy, ...copy.querySelectorAll<HTMLElement>("[id], [data-motion]")]) {
+      part.removeAttribute("id");
+      part.removeAttribute("data-motion");
+    }
+    // Still, so nothing glides because of it, and out of reach of the finger and the screen reader.
+    copy.setAttribute("data-motion", "still");
+    copy.setAttribute("aria-hidden", "true");
+    copy.inert = true;
+    copy.classList.add("row-leaving");
+    Object.assign(copy.style, {
+      position: "absolute",
+      margin: "0",
+      width: `${size.width}px`,
+      height: `${size.height}px`,
+      pointerEvents: "none",
+    });
+    parent.insertBefore(copy, next?.parentNode === parent ? next : null);
+    const frame = copy.offsetParent instanceof HTMLElement ? copy.offsetParent : document.body;
+    const origin = placeOf(frame);
+    copy.style.left = `${was.x - origin.x - frame.clientLeft}px`;
+    copy.style.top = `${was.y - origin.y - frame.clientTop}px`;
+    const gone = copy.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "scale(0.96)" },
+      ],
+      { duration: LEAVE_MS, easing: leaving, fill: "forwards" },
+    );
+    const remove = () => copy.remove();
+    gone.finished.then(remove, remove);
+  };
+
+  const changes = new MutationObserver((records) => {
+    const left = records.flatMap((record) =>
+      [...record.removedNodes].flatMap((node) =>
+        node instanceof HTMLElement &&
+        node.matches(GROWS) &&
+        !node.classList.contains("row-leaving") &&
+        record.target instanceof HTMLElement
+          ? [{ row: node, parent: record.target, next: record.nextSibling }]
+          : [],
+      ),
+    );
+    // A filter that swaps the whole list is not a row leaving, and a row that only moved to
+    // another place in the same list has not left at all.
+    if (left.length <= MOST_ENTERING) {
+      for (const { row, parent, next } of left) {
+        if (!row.isConnected) fade(row, parent, next);
+      }
+    }
+    measure(true);
+  });
   changes.observe(root, { childList: true, subtree: true });
   // A row that opens or a late image moves everything below it without a row coming or going.
-  const sizes = new ResizeObserver(() => measure(false));
-  sizes.observe(root);
+  const resized = new ResizeObserver(() => measure(false));
+  resized.observe(root);
   window.addEventListener("scroll", onScroll, { passive: true });
   return () => {
     attached = false;
     changes.disconnect();
-    sizes.disconnect();
+    resized.disconnect();
     window.removeEventListener("scroll", onScroll);
   };
 }

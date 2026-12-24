@@ -150,14 +150,6 @@ export function useReceiptMoves(
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={close}
-        className="pressable min-h-12 font-extrabold text-brand-ink"
-      >
-        {t("common.cancel")}
-      </button>
     </Sheet>
   );
   return {

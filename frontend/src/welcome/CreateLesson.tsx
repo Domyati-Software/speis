@@ -6,7 +6,7 @@ import type { GuidePickerProps } from "../add/ReceiptList";
 import { createFoodCommand } from "../data/commands";
 import { toPendingFood } from "../data/map";
 import { useCategories } from "../data/queries";
-import { FixHeading } from "../ui/FixSheet";
+import { FixHint } from "../ui/FixSheet";
 import { Icon } from "../ui/Icon";
 import { FoodIcon, PrimaryButton, useName } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
@@ -26,8 +26,8 @@ export function CreateLesson({
   if (stage === "confirm") {
     const title = t("add.searchTitle.unknown");
     return (
-      <Sheet label={title} onClose={onClose}>
-        <FixHeading title={title} hint={t("add.printedLine", { line: example.printed })} />
+      <Sheet title={title} onClose={onClose}>
+        <FixHint hint={t("add.printedLine", { line: example.printed })} />
         <ul className="m-0 list-none overflow-y-auto rounded-2xl bg-card p-0">
           <CreateRow
             tip={t("flows.welcome.demo.createTap")}
@@ -35,9 +35,6 @@ export function CreateLesson({
             onClick={() => setStage("choose")}
           />
         </ul>
-        <button type="button" className="min-h-11 font-extrabold text-brand-ink" onClick={onClose}>
-          {t("common.cancel")}
-        </button>
       </Sheet>
     );
   }

@@ -70,18 +70,14 @@ export function ReceiptBarcode({
             )}
             <button
               type="button"
-              className="pressable min-h-11 font-extrabold text-brand-ink"
+              className="pressable action-text -mx-2"
               onClick={() => setScan("camera")}
             >
               {t("add.camera.retry")}
             </button>
           </>
         )}
-        <button
-          type="button"
-          className="pressable min-h-11 font-extrabold text-ink-2"
-          onClick={onClose}
-        >
+        <button type="button" className="pressable action-text text-ink-2 -mx-2" onClick={onClose}>
           {t("add.receipt.pickFood")}
         </button>
       </div>

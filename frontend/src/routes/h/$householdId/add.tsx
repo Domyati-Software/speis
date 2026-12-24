@@ -672,9 +672,10 @@ function Unpack({
         {search ? (
           <section
             aria-label={t(`add.searchTitle.${search.title}`)}
-            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-xl lg:py-6"
+            className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-(--frame-task) lg:py-6"
           >
             <FoodSearchPanel
+              standalone
               householdId={householdId}
               initialQuery={search.query}
               title={t(`add.searchTitle.${search.title}`)}
@@ -693,7 +694,7 @@ function Unpack({
             />
           </section>
         ) : draft || state.sheet.kind === "resolving" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-3 lg:mx-auto lg:w-full lg:max-w-xl lg:pt-6">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-3 lg:mx-auto lg:w-full lg:max-w-(--frame-task) lg:pt-6">
             {draft ? (
               <DraftForm
                 householdId={householdId}

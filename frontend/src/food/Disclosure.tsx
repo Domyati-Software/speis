@@ -64,7 +64,7 @@ export function DisclosureCard({
         <span className="min-w-0 flex-1">
           <span className="block text-base font-extrabold text-ink">{title}</span>
           {subtitle && (
-            <span className="block truncate text-[13px] font-semibold text-ink-2">{subtitle}</span>
+            <span className="block truncate text-note font-semibold text-ink-2">{subtitle}</span>
           )}
         </span>
         {count !== undefined && (

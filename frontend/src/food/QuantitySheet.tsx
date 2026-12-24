@@ -105,37 +105,43 @@ export function QuantitySheet({
   }
 
   return (
-    <Sheet label={t("detail.quantityTitle")} onClose={onClose}>
-      <div className="flex flex-col gap-3 overflow-y-auto">
-        <div className="flex items-center justify-between gap-2">
+    <Sheet
+      title={
+        <span aria-live="polite">
+          {eaten !== null
+            ? t("detail.splitTitle", { count: removed })
+            : change < 0
+              ? t("detail.whatHappened")
+              : t("detail.quantityTitle")}
+        </span>
+      }
+      subtitle={
+        <>
+          {name} · {lot.location.name}
           {eaten !== null && (
-            <button
-              type="button"
-              aria-label={t("common.back")}
-              onClick={() => setEaten(null)}
-              className="pressable flex size-10 shrink-0 items-center justify-center rounded-full bg-track"
-            >
-              <Icon name="back" size={20} />
-            </button>
-          )}
-          <div className="min-w-0">
-            <h2 aria-live="polite" className="sheet-title">
-              {eaten !== null
-                ? t("detail.splitTitle", { count: removed })
-                : change < 0
-                  ? t("detail.whatHappened")
-                  : t("detail.quantityTitle")}
-            </h2>
-            <p className="mt-1 mb-0 break-words text-sm font-semibold text-ink-2">
-              {name} · {lot.location.name}
-            </p>
-          </div>
-          {eaten !== null && (
-            <span className="shrink-0 text-sm font-bold tabular-nums text-ink-2">
-              {lot.units} → {total}
+            <span className="tabular-nums">
+              {" "}
+              · {lot.units} → {total}
             </span>
           )}
-        </div>
+        </>
+      }
+      lead={
+        eaten !== null && (
+          <button
+            type="button"
+            aria-label={t("common.back")}
+            onClick={() => setEaten(null)}
+            className="pressable nav-button"
+          >
+            <Icon name="back" size={20} />
+          </button>
+        )
+      }
+      label={t("detail.quantityTitle")}
+      onClose={onClose}
+    >
+      <div className="flex flex-col gap-3 overflow-y-auto">
         {eaten !== null ? (
           <>
             <SplitQuantities removed={removed} eaten={eaten} onChange={setEaten} />
@@ -165,7 +171,7 @@ export function QuantitySheet({
                     type="button"
                     aria-label={t("takeOut.packLabel", { count: size })}
                     onClick={() => setTotal((current) => Math.max(0, current - size))}
-                    className="pressable min-h-11 rounded-full border-[1.5px] border-line bg-card px-3.5 text-base font-extrabold text-brand-ink tabular-nums"
+                    className="pressable action-outline action-inline tabular-nums"
                   >
                     {t("takeOut.pack", { count: size })}
                   </button>
@@ -255,13 +261,6 @@ export function QuantitySheet({
             ) : null}
           </>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="pressable min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {t(dirty ? "common.cancel" : "common.done")}
-        </button>
       </div>
     </Sheet>
   );

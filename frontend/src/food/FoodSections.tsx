@@ -70,7 +70,7 @@ export function ProductSettings({
         {food.custom && (
           <button
             type="button"
-            className="pressable min-h-11 font-extrabold text-danger-ink"
+            className="pressable action-text text-danger-ink -mx-2"
             onClick={onDelete}
           >
             {t("detail.deleteCustom")}
@@ -93,7 +93,7 @@ function MinQuantity({ householdId, food }: { householdId: string; food: FoodCho
         <div className="text-base leading-snug font-extrabold text-balance">
           {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
         </div>
-        <div className="mt-0.5 text-[13px] leading-snug font-semibold text-ink-2">
+        <div className="mt-0.5 text-note leading-snug font-semibold text-ink-2">
           {minQuantity > 0
             ? t(counted ? "detail.stapleOnPieces" : "detail.stapleOn", { count: minQuantity })
             : t("detail.stapleOff")}
@@ -156,7 +156,7 @@ export function RecognizedBy({ householdId, foodId }: { householdId: string; foo
             to="/h/$householdId/remembers"
             params={{ householdId }}
             search={{ food: foodId }}
-            className="pressable flex min-h-11 items-center justify-center border-divider border-t px-3.5 text-[13px] font-extrabold text-brand-ink no-underline"
+            className="pressable flex min-h-11 items-center justify-center border-divider border-t px-3.5 text-note font-extrabold text-brand-ink no-underline"
           >
             {t("remembers.showAll")}
           </Link>

@@ -26,7 +26,7 @@ export function Members({ household }: { household: Household }) {
                     <span className="font-semibold text-ink-2"> ({t("household.you")})</span>
                   )}
                 </span>
-                <span className="block text-[13px] font-semibold text-ink-2">
+                <span className="block text-note font-semibold text-ink-2">
                   {t(`household.role.${member.role}`)}
                 </span>
               </span>
@@ -92,7 +92,7 @@ function MemberActions({
       <button
         type="button"
         onClick={remove}
-        className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-line px-3.5 text-sm font-extrabold text-danger-ink"
+        className="pressable action-outline action-inline text-danger-ink"
       >
         {t("household.remove")}
       </button>
@@ -125,7 +125,7 @@ function InviteRow({ householdId }: { householdId: string }) {
         {t("household.invite")}
       </button>
       {create.isError && (
-        <span className="text-[13px] font-semibold text-danger-ink">
+        <span className="text-note font-semibold text-danger-ink">
           {t("household.inviteFailed")}
         </span>
       )}

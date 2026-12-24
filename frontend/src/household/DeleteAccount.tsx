@@ -32,7 +32,7 @@ export function DeleteAccount() {
     <>
       <section className="flex flex-col gap-3">
         <div className="overflow-hidden rounded-3xl border border-line bg-card px-4 py-3.5">
-          <p className="m-0 text-[13px] font-semibold text-ink-2">
+          <p className="m-0 text-note font-semibold text-ink-2">
             {t("household.deleteAccount.signedInAs")}
           </p>
           <p className="m-0 mt-0.5 break-all text-base font-extrabold">{me.email}</p>
@@ -142,7 +142,7 @@ export function DeleteAccount() {
               type="button"
               disabled={pending}
               onClick={() => setConfirming(false)}
-              className="pressable flex min-h-12 w-full items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink disabled:opacity-50"
+              className="pressable action-outline action-compact w-full text-ink disabled:opacity-50"
             >
               {t("household.deleteAccount.cancel")}
             </button>

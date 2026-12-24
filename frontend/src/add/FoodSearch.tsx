@@ -36,7 +36,7 @@ export function FoodGrid({
           key={food.id}
           type="button"
           onClick={() => onPick(food)}
-          className={`pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 food-row px-1 text-[13px] font-bold text-ink ${guide?.foodId === food.id ? guidedChoice : ""}`}
+          className={`pressable flex min-h-[84px] flex-col items-center justify-center gap-1.5 food-row px-1 text-note font-bold text-ink ${guide?.foodId === food.id ? guidedChoice : ""}`}
         >
           <Tile short={food.short} icon={food.icon} tile={food.tile} homemade={food.homemade} />
           <span className="w-full line-clamp-2 break-words hyphens-auto text-center leading-tight">
@@ -76,7 +76,7 @@ export type FoodSearchProps = {
 /** Food search in a sheet of its own, over a screen that has no sheet to search in. */
 export function FoodSearch(props: FoodSearchProps) {
   return (
-    <Sheet label={props.title} onClose={props.onClose} tall>
+    <Sheet title={props.title} onClose={props.onClose} tall>
       <FoodSearchPanel {...props} />
     </Sheet>
   );
@@ -93,7 +93,11 @@ export function FoodSearchPanel({
   newName,
   source = "catalog",
   onClose,
-}: FoodSearchProps) {
+  standalone = false,
+}: FoodSearchProps & {
+  /** Outside a sheet nothing else closes the search, so it brings its own Cancel. */
+  standalone?: boolean;
+}) {
   const { t } = useTranslation();
   const foods = useFoods(householdId).data;
   const [query, setQuery] = useState(initialQuery);
@@ -118,13 +122,11 @@ export function FoodSearchPanel({
           onEnter={() => results.pickFirst(onPick, onCreate)}
           onEscape={onClose}
         />
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
+        {standalone && (
+          <button type="button" onClick={onClose} className="pressable action-text shrink-0">
+            {t("common.cancel")}
+          </button>
+        )}
       </div>
       {guide?.retry && (
         <p
@@ -235,7 +237,7 @@ export function InlineFoodSearch({
             // Keeps the field focused until the tap lands, so the button does not vanish first.
             onPointerDown={(event) => event.preventDefault()}
             onClick={cancel}
-            className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
+            className="pressable action-text shrink-0"
           >
             {t("common.cancel")}
           </button>

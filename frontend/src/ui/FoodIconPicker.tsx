@@ -235,28 +235,19 @@ export function FoodIconPickerSheet({
   const trimmed = query.trim();
 
   return (
-    <Sheet label={t("detail.pickIcon")} onClose={onClose} tall>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-        <SearchField
-          inputRef={input}
-          label={t("detail.searchIcon")}
-          placeholder={t("detail.searchIcon")}
-          query={query}
-          onQuery={setQuery}
-          onEnter={() => {
-            const first = filtered[0];
-            if (first) onPick(first.icon);
-          }}
-          onEscape={onClose}
-        />
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 shrink-0 rounded-xl px-2 font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
-      </div>
+    <Sheet title={t("detail.pickIcon")} onClose={onClose} tall>
+      <SearchField
+        inputRef={input}
+        label={t("detail.searchIcon")}
+        placeholder={t("detail.searchIcon")}
+        query={query}
+        onQuery={setQuery}
+        onEnter={() => {
+          const first = filtered[0];
+          if (first) onPick(first.icon);
+        }}
+        onEscape={onClose}
+      />
       <div className="-mx-4 flex-1 overflow-y-auto px-4 pb-2">
         {trimmed.length > 0 ? (
           filtered.length > 0 ? (

@@ -98,11 +98,11 @@ export function RecipeForm({
     <>
       <form
         onSubmit={save}
-        className="relative mx-auto grid min-h-dvh max-w-xl auto-rows-min grid-cols-1 gap-6 bg-canvas px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[calc(108px+env(safe-area-inset-bottom))] sm:px-6 lg:max-w-[960px] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-x-10 lg:pt-8 lg:pb-12"
+        className="relative mx-auto grid min-h-dvh max-w-(--frame-task) auto-rows-min grid-cols-1 gap-6 bg-canvas px-4 pt-[max(8px,env(safe-area-inset-top))] pb-[calc(108px+env(safe-area-inset-bottom))] sm:px-6 lg:max-w-[960px] lg:grid-rows-[auto_auto_auto_auto_1fr] lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:gap-x-10 lg:pt-8 lg:pb-12"
       >
         <header className="-mb-5 flex min-h-20 items-center gap-2.5 lg:col-span-2 lg:mb-0 lg:gap-4">
           <RoundButton label={t("recipes.edit.cancel")} icon="close" onClick={leave} />
-          <h1 className="app-display text-[clamp(22px,7vw,32px)] text-brand-ink lg:text-[42px]">
+          <h1 className="app-display text-[clamp(22px,7vw,32px)] text-brand-ink lg:text-display-xl">
             {recipe ? t("recipes.edit.title") : t("recipes.edit.titleNew")}
           </h1>
           {recipe ? (
@@ -137,7 +137,7 @@ export function RecipeForm({
                   search.current?.focus();
                 }
               }}
-              className="block h-10 w-full bg-transparent text-[20px] min-[375px]:text-[22px] font-extrabold tracking-tight text-ink truncate focus:text-clip outline-none placeholder:font-semibold placeholder:text-ink-2/75"
+              className="block h-10 w-full bg-transparent text-xl min-[375px]:text-title font-extrabold tracking-tight text-ink truncate focus:text-clip outline-none placeholder:font-semibold placeholder:text-ink-2/75"
             />
           </label>
           <div className="flex min-h-[66px] items-center justify-between gap-1">
@@ -171,12 +171,10 @@ export function RecipeForm({
 
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-x-1">
-            <label htmlFor={stepsId} className="form-title max-[375px]:text-[19px]">
+            <label htmlFor={stepsId} className="form-title max-[375px]:text-xl">
               {t("recipes.edit.steps")}
             </label>
-            <span className="text-[13px] font-semibold text-ink-2">
-              {t("recipes.edit.optional")}
-            </span>
+            <span className="text-note font-semibold text-ink-2">{t("recipes.edit.optional")}</span>
           </div>
           <textarea
             id={stepsId}
@@ -189,7 +187,7 @@ export function RecipeForm({
           />
         </div>
 
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-xl bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] sm:px-6 lg:sticky lg:top-4 lg:bottom-4 lg:self-start lg:p-0">
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-(--frame-task) bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] sm:px-6 lg:sticky lg:top-4 lg:bottom-4 lg:self-start lg:p-0">
           <button
             type="submit"
             disabled={!draft.name.trim()}

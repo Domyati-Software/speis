@@ -271,7 +271,7 @@ export function ReceiptList({
         </button>
         <div className="min-w-0">
           <h1 className="form-title">{t("add.receipt.title")}</h1>
-          <p className="m-0 text-[13px] font-semibold text-ink-2">
+          <p className="m-0 text-note font-semibold text-ink-2">
             {t("add.receipt.lines", { count: rows.length })}
           </p>
         </div>
@@ -289,7 +289,7 @@ export function ReceiptList({
             type="button"
             onClick={onLater}
             aria-describedby={laterHint}
-            className="pressable ml-auto inline-flex min-h-12 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink"
+            className="pressable action-secondary action-compact ml-auto shrink-0 whitespace-nowrap"
           >
             <Icon name="clock" size={16} />
             {t("add.receipt.later")}
@@ -317,7 +317,7 @@ export function ReceiptList({
         {canLater && (
           <p
             id={laterHint}
-            className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-[13px] font-semibold leading-snug text-brand-ink"
+            className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-note font-semibold leading-snug text-brand-ink"
           >
             <Icon name="clock" size={16} className="mt-0.5 shrink-0" />
             <span>{t("add.receipt.laterHint")}</span>
@@ -456,7 +456,7 @@ export function ReceiptList({
                 <button
                   type="button"
                   onClick={() => onChange({ type: "is_food", index })}
-                  className="pressable min-h-11 shrink-0 rounded-xl px-2.5 text-sm font-extrabold text-brand-ink"
+                  className="pressable action-text shrink-0"
                 >
                   {t("add.receipt.isFood")}
                 </button>
@@ -529,7 +529,7 @@ export function ReceiptList({
         </Sheet>
       )}
       {edited && picker === null && creating === null && (
-        <Sheet label={edited.row.name} onClose={() => setEditing(null)}>
+        <Sheet title={edited.row.name} onClose={() => setEditing(null)}>
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
               householdId={householdId}
@@ -647,7 +647,7 @@ export function ReceiptList({
               <button
                 type="button"
                 onClick={() => setPicker({ index: picker.index, kind: "scan" })}
-                className="pressable flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand-soft font-extrabold text-brand-ink"
+                className="pressable action-secondary action-compact shrink-0"
               >
                 <Icon name="scan" size={20} />
                 {t("add.receipt.scanPackage")}
@@ -819,7 +819,7 @@ function FoodRow({
             {recent && (
               <span
                 id={description}
-                className="block break-words text-[13px] font-semibold text-ink-2"
+                className="block break-words text-note font-semibold text-ink-2"
               >
                 {recent.full
                   ? t("add.receipt.recent", {
@@ -837,7 +837,7 @@ function FoodRow({
             )}
             <span className="block truncate text-xs font-semibold text-ink-2">
               {suggested && (
-                <span className="mr-1.5 inline-block rounded-full bg-amber-fill px-1.5 text-[11px] font-extrabold leading-5 text-amber-fill-ink">
+                <span className="mr-1.5 inline-block rounded-full bg-amber-fill px-1.5 text-micro font-extrabold leading-5 text-amber-fill-ink">
                   {t("add.receipt.guess")}
                 </span>
               )}

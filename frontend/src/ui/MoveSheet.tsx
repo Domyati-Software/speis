@@ -89,7 +89,7 @@ export function MoveSheet({
                 key={location.id}
                 type="button"
                 onClick={() => moveTo(location)}
-                className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold"
+                className="pressable option-row"
               >
                 <Icon
                   name={location.kind === "freezer" ? "snow" : "box"}
@@ -101,40 +101,25 @@ export function MoveSheet({
             ))}
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => setNaming(true)}
-          className="pressable flex min-h-14 items-center gap-3 rounded-2xl bg-card px-3.5 text-left text-base font-extrabold"
-        >
+        <button type="button" onClick={() => setNaming(true)} className="pressable option-row">
           <Icon name="pencil" className="text-ink-3" />
           <span className="min-w-0 flex-1 break-words">{t("variant.change")}</span>
           <span className="truncate text-sm font-semibold text-ink-2">{item.variant}</span>
           <Icon name="chevronRight" className="text-ink-2" />
         </button>
         {item.source && (
-          <button
-            type="button"
-            onClick={() => setFixing(true)}
-            className="pressable flex min-h-16 items-center gap-3 rounded-2xl bg-card px-3.5 py-2 text-left text-base font-extrabold"
-          >
+          <button type="button" onClick={() => setFixing(true)} className="pressable option-row">
             <Icon
               name={item.source.source === "barcode" ? "barcode" : "receipt"}
               className="text-brand-ink"
             />
             <span className="min-w-0 flex-1">
               <span className="block break-words">{t("fix.notThis", { food })}</span>
-              <span className="block truncate text-[13px] font-semibold text-ink-2">{source}</span>
+              <span className="block truncate text-note font-semibold text-ink-2">{source}</span>
             </span>
             <Icon name="chevronRight" className="text-ink-2" />
           </button>
         )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="-mt-1 -mb-1 min-h-11 self-center rounded-xl px-2 text-sm font-extrabold text-brand-ink"
-        >
-          {t("common.cancel")}
-        </button>
       </div>
     </Sheet>
   );

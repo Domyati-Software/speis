@@ -74,28 +74,19 @@ export function useSourceLine(householdId: string, item: StockItem): string | nu
   return store ? t("fix.fromReceiptAt", { store }) : t("fix.fromReceipt", { name: label });
 }
 
-export function FixHeading({
-  title,
-  hint,
-  source,
-}: {
-  title: string;
-  hint: string;
-  source?: FoodSearchProps["source"];
-}) {
+/** The line under the title of a fix sheet. What a receipt printed stands out, because it is the
+ * thing to recognise. */
+export function FixHint({ hint, source }: { hint: string; source?: FoodSearchProps["source"] }) {
   return (
-    <div>
-      <h2 className="sheet-title">{title}</h2>
-      <p
-        className={
-          source === "receipt"
-            ? "mt-2 rounded-xl bg-amber-fill/25 px-3 py-2 text-sm font-bold text-amber-ink [overflow-wrap:anywhere]"
-            : "mt-1 mb-0 break-words text-sm font-semibold text-ink-2"
-        }
-      >
-        {hint}
-      </p>
-    </div>
+    <p
+      className={
+        source === "receipt"
+          ? "m-0 rounded-xl bg-amber-fill/25 px-3 py-2 text-sm font-bold text-amber-ink [overflow-wrap:anywhere]"
+          : "m-0 break-words text-sm font-semibold text-ink-2"
+      }
+    >
+      {hint}
+    </p>
   );
 }
 
@@ -114,8 +105,8 @@ export function FixSearchSheet({
   children?: ReactNode;
 }) {
   return (
-    <Sheet label={search.title} onClose={search.onClose} tall>
-      <FixHeading title={search.title} hint={hint} source={search.source} />
+    <Sheet title={search.title} onClose={search.onClose} tall>
+      <FixHint hint={hint} source={search.source} />
       <FoodSearchPanel {...search} />
       {children}
     </Sheet>

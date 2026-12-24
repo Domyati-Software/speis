@@ -37,7 +37,7 @@ function Recipes() {
           <Link
             to="/h/$householdId/recipe/new"
             params={{ householdId }}
-            className="pressable inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink no-underline"
+            className="pressable action-secondary action-inline"
           >
             <Icon name="plus" size={18} />
             {t("recipes.new")}
@@ -137,7 +137,7 @@ function NoRecipes({ householdId }: { householdId: string }) {
       <Link
         to="/h/$householdId/recipe/new"
         params={{ householdId }}
-        className="pressable action-primary action-compact mt-3"
+        className="pressable action-secondary action-compact mt-3"
       >
         <Icon name="plus" size={22} />
         {t("recipes.empty.button")}

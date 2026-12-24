@@ -204,7 +204,7 @@ function EatSoon() {
           to="/h/$householdId/guide"
           params={{ householdId }}
           search={{ topic: "invite" }}
-          className="pressable flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 py-2 text-sm font-extrabold text-brand-ink"
+          className="pressable action-secondary action-compact"
         >
           <Icon name="people" size={20} />
           {t("household.invite")}
@@ -237,7 +237,7 @@ function Groups({
               <Link
                 to="/h/$householdId/inventory"
                 params={{ householdId }}
-                className="-my-2 inline-flex min-h-11 items-center gap-1 text-sm font-extrabold text-brand-ink hover:underline"
+                className="pressable action-text -my-2 -mx-2"
               >
                 {t("home.more", { count: hidden })}
               </Link>
@@ -296,7 +296,7 @@ function NothingUrgent({ householdId, later }: { householdId: string; later: Sto
         </span>
         <span className="flex-1">
           {t("home.empty.fridgeCheck")}
-          <span className="block text-[13px] font-semibold text-ink-2">
+          <span className="block text-note font-semibold text-ink-2">
             {t("home.empty.fridgeCheckHint")}
           </span>
         </span>

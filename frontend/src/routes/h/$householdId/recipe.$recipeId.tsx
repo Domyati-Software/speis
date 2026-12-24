@@ -117,7 +117,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
           <SectionTitle
             aside={
               match.counted > 0 && (
-                <span className="rounded-full bg-chip px-2.5 py-1 text-[13px] font-bold tabular-nums">
+                <span className="rounded-full bg-chip px-2.5 py-1 text-note font-bold tabular-nums">
                   {t("recipes.detail.homeCount", { have: match.atHome, count: match.counted })}
                 </span>
               )
@@ -148,7 +148,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink-2">
                   {staples.map(ingredientName).join(", ")}
                 </span>
-                <span className="text-[13px] font-semibold text-ink-2">
+                <span className="text-note font-semibold text-ink-2">
                   {t("recipes.detail.assumed")}
                 </span>
               </li>
@@ -213,7 +213,7 @@ function IngredientRow({
           <Link
             to="/h/$householdId/shopping"
             params={{ householdId }}
-            className="text-[13px] font-bold text-brand-ink no-underline"
+            className="text-note font-bold text-brand-ink no-underline"
           >
             {t("recipes.detail.listed")}
           </Link>
@@ -227,7 +227,7 @@ function IngredientRow({
                 t("recipes.detail.addedOne", { name }),
               )
             }
-            className="pressable inline-flex min-h-11 items-center gap-1 rounded-[10px] border-[1.5px] border-brand bg-card px-3 text-[13px] font-extrabold text-brand-ink"
+            className="pressable action-outline action-inline"
           >
             <Icon name="plus" size={14} />
             {t("recipes.detail.list")}

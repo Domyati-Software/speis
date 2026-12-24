@@ -20,7 +20,16 @@ import {
   relativeDay,
   type StockItem,
 } from "./model";
-import { Avatar, LevelBars, Tile, useBadge, useLanguage, useLotName, useToday } from "./parts";
+import {
+  Avatar,
+  LevelBars,
+  Segmented,
+  Tile,
+  useBadge,
+  useLanguage,
+  useLotName,
+  useToday,
+} from "./parts";
 import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import { countLabel, showsTimes } from "./StockCard";
@@ -50,7 +59,7 @@ export function CheckShell({
     <>
       <div
         inert={inert}
-        className="check-shell mx-auto flex min-h-dvh max-w-xl flex-col gap-3 bg-canvas pt-[max(16px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(16px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] [@media(max-height:42rem)]:gap-1.5"
+        className="check-shell mx-auto flex min-h-dvh max-w-(--frame-task) flex-col gap-3 bg-canvas pt-[max(16px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(16px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] [@media(max-height:42rem)]:gap-1.5"
       >
         <div className="flex items-center justify-between gap-2">
           <button
@@ -61,7 +70,7 @@ export function CheckShell({
           >
             <Icon name="close" size={22} />
           </button>
-          <h1 className="app-display text-center text-[clamp(18px,5.25vw,20px)] text-brand-ink sm:text-[26px]">
+          <h1 className="app-display text-center text-[clamp(18px,5.25vw,20px)] text-brand-ink sm:text-display">
             {title}
           </h1>
           <span className="min-w-11 shrink-0 rounded-full bg-brand-soft px-2 py-1 text-center text-sm font-extrabold text-brand-ink tabular-nums">
@@ -139,11 +148,7 @@ export function FullCheckLink({
       to="/h/$householdId/check"
       params={{ householdId }}
       search={{ scope: "all" }}
-      className={
-        compact
-          ? secondaryAction
-          : "pressable mt-1 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-brand-soft px-3 text-center text-[15px] font-extrabold text-brand-ink no-underline pointer-hover:bg-brand-soft/70"
-      }
+      className={compact ? secondaryAction : "pressable action-secondary action-compact mt-1"}
     >
       <Icon name="fridgeCheck" size={18} />
       {t(compact ? "check.checkAllShort" : "check.checkAll")}
@@ -234,7 +239,7 @@ export function CheckDone({
             className={`flex flex-col-reverse items-center justify-center gap-0.5 rounded-2xl px-1 py-3 text-center hyphens-auto [overflow-wrap:anywhere] ${stat.className}`}
           >
             <dt className="text-sm font-extrabold">{stat.label}</dt>
-            <dd className="app-display text-[28px] leading-tight tabular-nums">{stat.count}</dd>
+            <dd className="app-display text-display leading-tight tabular-nums">{stat.count}</dd>
           </div>
         ))}
       </dl>
@@ -263,30 +268,25 @@ export function CheckDone({
                       size="sm"
                       homemade={lot.item.homemade}
                     />
-                    <span className="min-w-0 text-[15px] font-extrabold leading-snug hyphens-auto [overflow-wrap:anywhere]">
+                    <span className="min-w-0 text-control font-extrabold leading-snug hyphens-auto [overflow-wrap:anywhere]">
                       {label}
                     </span>
                   </div>
-                  <fieldset
-                    aria-label={t("flows.check.whatHappened", { name: label })}
-                    className="flex min-w-0 grow gap-1 rounded-[14px] bg-chip p-1"
-                  >
-                    {(["eaten", "discarded"] as const).map((outcome) => (
-                      <button
-                        key={outcome}
-                        type="button"
-                        aria-pressed={lot.outcome === outcome}
-                        onClick={() => onReclassify(lot, outcome)}
-                        className={`pressable min-h-11 min-w-11 grow rounded-[10px] px-2 text-[13px] font-extrabold ${lot.outcome === outcome ? "bg-brand text-white shadow-sm" : "text-ink-3"}`}
-                      >
-                        {t(
+                  <div className="min-w-0 grow">
+                    <Segmented
+                      label={t("flows.check.whatHappened", { name: label })}
+                      value={lot.outcome === "gone" ? null : lot.outcome}
+                      options={(["eaten", "discarded"] as const).map((outcome) => ({
+                        value: outcome,
+                        label: t(
                           outcome === "eaten" && isDrink(lot.item)
                             ? "actions.drunk"
                             : `actions.${outcome}`,
-                        )}
-                      </button>
-                    ))}
-                  </fieldset>
+                        ),
+                      }))}
+                      onChange={(outcome) => onReclassify(lot, outcome)}
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -391,7 +391,7 @@ export function CheckCard({
   const why = whyLine(reason, name, today, t, language);
   return (
     <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-[28px] [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-panel px-4 py-4 text-center">
-      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-[13px] font-extrabold text-brand-ink tabular-nums [overflow-wrap:anywhere]">
+      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-note font-extrabold text-brand-ink tabular-nums [overflow-wrap:anywhere]">
         <Icon name="fridgeCheck" size={16} />
         {item.location.name} · {locationRemaining}
       </span>
@@ -479,8 +479,14 @@ export function CountedLessSheet({
   });
 
   return (
-    <Sheet label={title} onClose={onClose} surface="card">
-      <div className="flex items-center gap-3 pt-1">
+    <Sheet
+      title={title}
+      subtitle={
+        <span className="tabular-nums">
+          {t("check.countedLess.hint", { perDay, expected: expectedLeft })}
+        </span>
+      }
+      lead={
         <Tile
           short={item.short}
           icon={item.icon}
@@ -489,14 +495,10 @@ export function CountedLessSheet({
           size="md"
           homemade={item.homemade}
         />
-        <div className="min-w-0 flex-1">
-          <h2 className="sheet-title">{title}</h2>
-          <p className="mt-0.5 text-sm font-bold text-ink-2 tabular-nums">
-            {t("check.countedLess.hint", { perDay, expected: expectedLeft })}
-          </p>
-        </div>
-      </div>
-
+      }
+      onClose={onClose}
+      surface="card"
+    >
       <div className="flex items-center justify-between rounded-2xl border border-line bg-canvas px-4 py-3">
         <span className="text-sm font-bold text-ink-2 tabular-nums">
           {t("check.countedLess.recorded", { count: countLabel(t, item) ?? String(item.units) })}
@@ -524,7 +526,7 @@ export function CountedLessSheet({
         <button
           type="button"
           onClick={() => onConfirm(0)}
-          className="pressable flex min-h-12 items-center justify-center rounded-2xl border border-line bg-canvas text-[15px] font-extrabold text-ink-3 pointer-hover:border-green-line"
+          className="pressable flex min-h-12 items-center justify-center rounded-2xl border border-line bg-canvas text-control font-extrabold text-ink-3 pointer-hover:border-green-line"
         >
           {t("check.countedLess.noneLeft")}
         </button>

@@ -178,6 +178,15 @@ const type = [
   ["section-label", "This month", "Short label", "Nunito · 13"],
   ["sample-meta", "Confirmed today", "Supporting text", "Nunito · 13"],
 ] as const;
+/** The named sizes between Tailwind's own steps. */
+const steps = [
+  ["text-micro", "×4", "A count on a tile, a tag", "11"],
+  ["text-note", "Best before · fridge", "A caption, a short label", "13"],
+  ["text-control", "Check the whole fridge", "A compact action", "15"],
+  ["text-lead", "Add to inventory", "A main action", "17"],
+  ["text-title", "Ingredients", "A heading in a card", "22"],
+  ["text-display", "12 saved", "A display figure", "26 · 34 · 40"],
+] as const;
 function Typography() {
   return (
     <Section
@@ -196,9 +205,22 @@ function Typography() {
           </div>
         ))}
       </div>
+      <div className="surface-group type-table">
+        {steps.map(([step, example, role, size]) => (
+          <div key={step}>
+            <span className={`${step} font-extrabold`}>{example}</span>
+            <div>
+              <strong>{role}</strong>
+              <small>Nunito · {size}</small>
+              <code>.{step}</code>
+            </div>
+          </div>
+        ))}
+      </div>
       <p>
-        Use sentence case and let food names wrap. Reserve uppercase for short labels. Line up
-        changing counts with tabular numerals.
+        Every size is a named step: Tailwind's own, or one of these. A size in square brackets on a
+        screen fails the tests. Use sentence case and let food names wrap. Reserve uppercase for
+        short labels. Line up changing counts with tabular numerals.
       </p>
     </Section>
   );
@@ -406,6 +428,9 @@ function Controls() {
               }}
             >
               {de ? "Zurücksetzen" : "Reset"}
+            </button>
+            <button type="button" className="pressable action-text self-center text-ink-2">
+              {de ? "Schätzung behalten" : "Keep the estimate"}
             </button>
             <p role="status">
               {saved &&

@@ -318,7 +318,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
     "Tipp auf „Weintrauben“ als neues Lebensmittel.",
   );
   await expect(picker.getByRole("button", { name: /^Weintrauben / })).toHaveCount(0);
-  await picker.getByRole("button", { name: "Abbrechen" }).click();
+  await picker.getByRole("button", { name: "Schließen" }).click();
   await grapeRow.click();
   await create.click();
   await page.getByRole("button", { name: "Zurück zum Kassenbon", exact: true }).click();

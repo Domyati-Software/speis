@@ -11,6 +11,7 @@ import { Back, TabPage } from "../../../../ui/Page";
 import {
   Avatar,
   SectionTitle,
+  Segmented,
   SkeletonList,
   Tile,
   useLanguage,
@@ -97,28 +98,18 @@ function ImpactPage() {
           />
           <h1 className="detail-title">{t("flows.impact.title")}</h1>
         </div>
-        <fieldset
-          aria-label={t("flows.impact.rangeLabel")}
-          className="m-0 flex w-full min-w-0 gap-1 rounded-full border-0 bg-chip p-1 sm:w-auto"
-        >
-          {(
-            [
-              ["month", t("flows.impact.rangeMonth")],
-              ["3m", t("flows.impact.range3m")],
-              ["year", t("flows.impact.rangeYear")],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={range === key}
-              onClick={() => setRange(key)}
-              className={`min-h-10 flex-1 rounded-full px-3 text-sm font-extrabold ${range === key ? "bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]" : "text-ink-3"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </fieldset>
+        <div className="w-full sm:w-auto sm:min-w-72">
+          <Segmented
+            label={t("flows.impact.rangeLabel")}
+            value={range}
+            options={[
+              { value: "month", label: t("flows.impact.rangeMonth") },
+              { value: "3m", label: t("flows.impact.range3m") },
+              { value: "year", label: t("flows.impact.rangeYear") },
+            ]}
+            onChange={setRange}
+          />
+        </div>
       </div>
 
       {!impact || !tally ? (
@@ -127,7 +118,7 @@ function ImpactPage() {
         <>
           <section className="flex flex-col gap-3 surface-report p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[12px] font-extrabold uppercase tracking-[0.04em] text-on-forest">
+              <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-on-forest">
                 {t("flows.impact.rescuedKicker")}
               </span>
               <button
@@ -142,7 +133,7 @@ function ImpactPage() {
             {impact.rescued_items > 0 ? (
               <>
                 <div>
-                  <div className="app-display text-[36px] tabular-nums sm:text-[42px]">
+                  <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
                     {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
                   </div>
                   <div className="mt-1 text-xs font-bold text-on-forest">
@@ -172,7 +163,7 @@ function ImpactPage() {
 
           <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-card p-4">
             <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
-            <span className="text-[20px] font-extrabold leading-tight">
+            <span className="text-xl font-extrabold leading-tight">
               {totalOutcomes > 0
                 ? t("flows.impact.usageHeadline", { pct: usagePct })
                 : t("flows.waste.headline", {
@@ -308,7 +299,7 @@ function ImpactPage() {
                         <span className="block whitespace-nowrap text-sm font-extrabold tabular-nums text-brand-ink">
                           {formatMoney(save.value_cents, impact.currency, language, !save.exact)}
                         </span>
-                        <span className="block whitespace-nowrap text-[11px] font-bold text-ink-2">
+                        <span className="block whitespace-nowrap text-micro font-bold text-ink-2">
                           {save.exact ? t("flows.impact.exactTag") : t("flows.impact.estTag")}
                         </span>
                       </span>

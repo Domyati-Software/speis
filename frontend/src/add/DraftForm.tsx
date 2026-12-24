@@ -59,10 +59,10 @@ function EstimateCard({
     <div className="shrink-0 overflow-hidden surface-group">
       <div className="flex items-center gap-3 p-3.5">
         <span className="min-w-0 flex-1">
-          <span className="block text-[22px] font-extrabold leading-tight">
+          <span className="block text-title font-extrabold leading-tight">
             {days === null ? t("flows.add.noEstimate") : shelfLifeLabel(days, estimate, t)}
           </span>
-          <span className="mt-0.5 block text-[13px] font-semibold text-ink-2">
+          <span className="mt-0.5 block text-note font-semibold text-ink-2">
             {days === null
               ? t("flows.add.noEstimateLine")
               : estimate
@@ -283,7 +283,7 @@ export function DraftForm({
           <span className="min-w-0 flex-1">
             <span className="form-title block hyphens-auto">{foodName}</span>
             <span
-              className={`block text-[13px] font-semibold text-ink-2 ${hint ? "break-words" : "truncate"}`}
+              className={`block text-note font-semibold text-ink-2 ${hint ? "break-words" : "truncate"}`}
             >
               {meta.join(" · ")}
             </span>
@@ -291,17 +291,13 @@ export function DraftForm({
               <button
                 type="button"
                 onClick={onNotThis}
-                className="pressable mt-1.5 inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] border-brand/35 bg-card px-3.5 text-sm font-extrabold text-brand-ink"
+                className="pressable action-outline action-inline mt-1.5"
               >
                 <Icon name="pencil" size={14} className="shrink-0" />
                 {t("add.receipt.changeFood")}
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={onNotThis}
-                className="-ml-1 min-h-10 rounded-lg px-1 text-sm font-extrabold text-brand-ink"
-              >
+              <button type="button" onClick={onNotThis} className="pressable action-text -ml-1">
                 {t("add.notThis")}
               </button>
             )}

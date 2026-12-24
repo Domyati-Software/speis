@@ -32,7 +32,7 @@ function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
       to={tab.to}
       params={{ householdId }}
       activeOptions={{ exact: tab.exact ?? false }}
-      className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold text-ink-2 transition-colors hover:text-brand-ink data-[status=active]:text-brand-ink @max-xs:min-h-[44px] @max-xs:data-[status=active]:bg-brand-soft lg:min-h-11 lg:flex-none lg:flex-row lg:gap-1.5 lg:px-2.5 lg:text-[14px] lg:hover:bg-chip lg:data-[status=active]:bg-brand-soft xl:gap-2 xl:px-3 xl:text-[15px]"
+      className="group flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold text-ink-2 transition-colors hover:text-brand-ink data-[status=active]:text-brand-ink @max-xs:min-h-[44px] @max-xs:data-[status=active]:bg-brand-soft lg:min-h-11 lg:flex-none lg:flex-row lg:gap-1.5 lg:px-2.5 lg:text-sm lg:hover:bg-chip lg:data-[status=active]:bg-brand-soft xl:gap-2 xl:px-3 xl:text-control"
     >
       <span className="tab-icon flex h-8 w-13 items-center justify-center rounded-full transition-colors group-data-[status=active]:bg-brand-soft @max-xs:hidden lg:size-auto">
         <Icon name={tab.icon} className="size-6 lg:size-[21px]" />
@@ -110,7 +110,7 @@ export function AppHeader({
             className="pressable mx-1 flex size-13 shrink-0 items-center justify-center gap-2 rounded-2xl bg-brand font-extrabold text-white @max-xs:row-span-2 @max-xs:size-[52px] lg:order-last lg:ml-2 lg:h-11 lg:w-auto lg:rounded-xl lg:px-3 xl:ml-4 xl:px-4"
           >
             <Icon name="plus" className="size-7 @max-xs:size-[28px] lg:size-5" />
-            <span className="hidden whitespace-nowrap text-[15px] lg:inline">
+            <span className="hidden whitespace-nowrap text-control lg:inline">
               {t("tabs.unpack")}
             </span>
           </Link>
@@ -121,14 +121,14 @@ export function AppHeader({
         <div className="household-bar">
           <span className="flex shrink-0 items-center gap-2 text-brand-ink @max-xs:hidden lg:order-first">
             <img src="/logo.svg" width={28} height={28} alt="" className="shrink-0" />
-            <span className="app-display whitespace-nowrap text-[24px]">Speis</span>
+            <span className="app-display whitespace-nowrap text-2xl">Speis</span>
           </span>
           <div className="flex min-w-0 items-center gap-1.5 @max-xs:w-full @max-xs:justify-evenly">
             <Link
               to="/h/$householdId/intelligence"
               params={{ householdId }}
               aria-label={t("intelligence.title")}
-              className="pressable inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand-soft px-3 text-[13px] font-extrabold text-brand-ink no-underline ring-brand-ink/25 hover:ring-2 data-[status=active]:ring-2"
+              className="pressable action-secondary action-inline min-w-11 shrink-0 ring-brand-ink/25 hover:ring-2 data-[status=active]:ring-2"
             >
               <Icon name="sparkle" size={18} className="shrink-0" />
               <span className="hidden whitespace-nowrap sm:inline lg:hidden xl:inline">

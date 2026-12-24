@@ -398,8 +398,8 @@ function Check({
           <Icon name="close" size={22} />
         </button>
         <div className="min-w-0">
-          <h1 className="m-0 text-[22px] font-extrabold leading-tight">{t("add.scan.check")}</h1>
-          <p className="m-0 text-[13px] font-semibold text-cam-hint">{t("add.scan.checkHint")}</p>
+          <h1 className="m-0 text-title font-extrabold leading-tight">{t("add.scan.check")}</h1>
+          <p className="m-0 text-note font-semibold text-cam-hint">{t("add.scan.checkHint")}</p>
         </div>
       </div>
       <div className="relative min-h-0 flex-1 px-3">

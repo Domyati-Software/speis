@@ -4,6 +4,7 @@ import { day, foodId, fridge, sendCommands, signIn } from "./support";
 declare global {
   interface Window {
     glides: number;
+    left: string[];
   }
 }
 
@@ -46,6 +47,25 @@ test("the row below glides up when a food leaves the list", async ({ page }) => 
   await page.getByRole("button", { name: /· Milch$/ }).click();
   await expect(page.getByRole("link", { name: /^Milch / })).toHaveCount(0);
   await expect.poll(glides).toBeGreaterThan(0);
+});
+
+test("a row that leaves fades where it stood, out of everyone's reach", async ({ page }) => {
+  await twoFoods(page);
+  // The picture of the row is there for a fifth of a second, so the page notes it as it comes.
+  await page.evaluate(() => {
+    window.left = [];
+    new MutationObserver((records) => {
+      for (const node of records.flatMap((record) => [...record.addedNodes])) {
+        if (node instanceof HTMLElement && node.classList.contains("row-leaving")) {
+          window.left.push(`hidden ${node.getAttribute("aria-hidden")}, inert ${node.inert}`);
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole("button", { name: /· Milch$/ }).click();
+  await expect.poll(() => page.evaluate(() => window.left)).toEqual(["hidden true, inert true"]);
+  await expect(page.locator(".row-leaving")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Butter / })).toBeVisible();
 });
 
 test("with reduced motion the row below changes place at once", async ({ page }) => {

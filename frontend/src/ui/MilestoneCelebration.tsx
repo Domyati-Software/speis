@@ -135,10 +135,10 @@ function MilestoneDialog({
             />
           ))}
           <div className="relative flex size-[104px] flex-col items-center justify-center rounded-full border-4 border-brand/30 bg-brand-soft text-brand-ink shadow-[0_0_0_8px_rgba(61,139,99,0.08)]">
-            <span className="text-[28px] font-black leading-none tracking-[-0.02em] tabular-nums">
+            <span className="text-display font-black leading-none tracking-[-0.02em] tabular-nums">
               {formatted}
             </span>
-            <span className="mt-1 inline-flex items-center gap-0.5 text-[11px] font-extrabold uppercase tracking-wider">
+            <span className="mt-1 inline-flex items-center gap-0.5 text-micro font-extrabold uppercase tracking-wider">
               <Icon name="leaf" size={12} strokeWidth={2.4} />
               {t("milestone.badge")}
             </span>
@@ -148,11 +148,11 @@ function MilestoneDialog({
         <div className="flex flex-col gap-1.5">
           <h2
             id={titleId}
-            className="m-0 text-balance text-[24px] font-extrabold leading-[1.15] text-ink"
+            className="m-0 text-balance text-2xl font-extrabold leading-[1.15] text-ink"
           >
             {t(`milestone.m${milestone}.title`)}
           </h2>
-          <p className="m-0 text-[15px] leading-relaxed text-ink-2">
+          <p className="m-0 text-control leading-relaxed text-ink-2">
             {t(`milestone.m${milestone}.body`)}
           </p>
         </div>

@@ -213,14 +213,11 @@
   }
 }
 
-.sheet-backdrop,
-dialog.sheet-rise::backdrop {
+.sheet-backdrop {
   animation: fade-in var(--dialog-in) var(--ease-out);
 }
 
-/* Anchored to the bottom edge at every width. */
-.sheet-panel,
-.sheet-rise {
+.sheet-panel {
   animation: sheet-in var(--sheet-in) var(--ease-sheet);
 }
 
