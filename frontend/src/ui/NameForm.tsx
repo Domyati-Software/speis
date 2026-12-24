@@ -73,7 +73,12 @@ export function NameForm({
           {submitLabel}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="pressable action-text text-ink-3">
+          <button
+            type="button"
+            onClick={onCancel}
+            data-tone="quiet"
+            className="pressable action-text"
+          >
             {t("common.cancel")}
           </button>
         )}

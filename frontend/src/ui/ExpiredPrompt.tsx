@@ -264,7 +264,8 @@ export function ExpiredSheet({
           <button
             type="button"
             onClick={editDate}
-            className="pressable action-text -my-1 self-center text-ink-3"
+            data-tone="quiet"
+            className="pressable action-text -my-1 self-center"
           >
             <Icon name="calendar" size={14} />
             {t(useBy ? "flows.expired.correctDate" : "flows.expired.changeDate")}
@@ -323,11 +324,7 @@ function HintButton({
         />
         {label}
       </span>
-      <span
-        className={`font-semibold ${tone === "brand" ? "text-ink-2" : ""} ${
-          compact ? "text-xs min-[360px]:text-xs" : "text-xs"
-        }`}
-      >
+      <span className={`text-xs font-semibold ${tone === "brand" ? "text-ink-2" : ""}`}>
         {hint}
       </span>
     </button>

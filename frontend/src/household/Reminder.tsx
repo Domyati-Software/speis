@@ -89,7 +89,8 @@ function ConfirmMute({
       <PrimaryButton onClick={onClose}>{t("flows.reminder.keep")}</PrimaryButton>
       <button
         type="button"
-        className="pressable action-text text-danger-ink disabled:opacity-40 -mx-2"
+        data-tone="danger"
+        className="pressable action-text disabled:opacity-40 -mx-2"
         disabled={!confirmed}
         onClick={onMute}
       >

@@ -176,7 +176,8 @@ function Ask({
       <button
         type="button"
         onClick={onSkip}
-        className="pressable action-text self-center text-control text-ink-2"
+        data-tone="quiet"
+        className="pressable action-text self-center text-control"
       >
         {t("firstCheck.skip")}
       </button>

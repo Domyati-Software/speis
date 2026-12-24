@@ -429,7 +429,7 @@ function Controls() {
             >
               {de ? "Zurücksetzen" : "Reset"}
             </button>
-            <button type="button" className="pressable action-text self-center text-ink-2">
+            <button type="button" data-tone="quiet" className="pressable action-text self-center">
               {de ? "Schätzung behalten" : "Keep the estimate"}
             </button>
             <p role="status">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ExpiredSheet } from "./ExpiredPrompt";
 import { Icon } from "./Icon";
@@ -25,27 +25,33 @@ type Act = ReturnType<typeof useStockAction>;
 /**
  * The sheets that act on the lots of one page: the menu, how many to take out, where to move a lot
  * and what became of it after its date. Every list of stock uses this, so "…" means one thing.
- * `open(lot, view)` shows one, and `sheets` goes anywhere on the page, once. The open lot is found
+ * `open(lot, view)` shows one, and `sheets` goes anywhere on the page, once. `open` is the same
+ * function for the life of the page, so a memoised row is not drawn again for a new one. The open lot is found
  * by its id among `items`, so a sheet follows its live lot and closes when a sync removes it.
  */
 export function useLotSheets(householdId: string, items: readonly StockItem[]) {
   const act = useStockAction(householdId);
   const [shown, setShown] = useState<{ id: string; view: StockView } | null>(null);
   const item = shown && items.find((each) => each.id === shown.id);
-  const open = (lot: StockItem, view: StockView) => {
+  const show = (lot: StockItem, view: StockView) => {
     // One piece goes out at once; more than one first asks how many.
     if ((view === "eaten" || view === "discarded") && lot.units === 1) {
       setShown(null);
       act(lot, view, 1);
     } else setShown({ id: lot.id, view });
   };
+  const latest = useRef(show);
+  useLayoutEffect(() => {
+    latest.current = show;
+  });
+  const open = useCallback((lot: StockItem, view: StockView) => latest.current(lot, view), []);
   const sheets = item && shown && (
     <LotSheets
       householdId={householdId}
       item={item}
       view={shown.view}
       act={act}
-      onSelect={(view) => open(item, view)}
+      onSelect={(view) => show(item, view)}
       onClose={() => setShown(null)}
     />
   );

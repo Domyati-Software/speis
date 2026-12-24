@@ -139,7 +139,8 @@ export function WaitingReceipts({
                   <button
                     type="button"
                     onClick={() => void discard(receipt.id)}
-                    className="pressable action-text ml-auto text-danger-ink"
+                    data-tone="danger"
+                    className="pressable action-text ml-auto"
                   >
                     <Icon name="bin" size={16} />
                     {t("add.waiting.throwAway")}

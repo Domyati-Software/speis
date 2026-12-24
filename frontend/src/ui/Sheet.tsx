@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
-import { stillMotion } from "./motion";
+import { pictureOf, stillMotion } from "./motion";
 import { type CloseOverlay, useOverlay } from "./overlay";
 
 const FOCUSABLE =
@@ -76,8 +76,6 @@ export function Sheet({
   const wrapper = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  // Where focus starts is decided once, when the sheet opens.
-  const startsOnTitle = useRef(focus === "title");
   useSheetExit(wrapper);
   const opener = useRef<HTMLElement | null | undefined>(undefined);
   if (opener.current === undefined && typeof document !== "undefined") {
@@ -91,7 +89,6 @@ export function Sheet({
     open.push(self);
     if (!dialog.contains(document.activeElement)) {
       const target =
-        (startsOnTitle.current ? heading.current : null) ??
         dialog.querySelector<HTMLElement>("[data-autofocus]") ??
         [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
           (element) => !element.hasAttribute("data-sheet-close"),
@@ -124,7 +121,8 @@ export function Sheet({
     if (!panel.current?.contains(document.activeElement)) heading.current?.focus();
   }, [title]);
 
-  const trapTab = (event: React.KeyboardEvent<HTMLElement>) => {
+  /** Keeps Tab inside the sheet, and answers Escape where the overlays do not. */
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     // Without a place among the overlays, the sheet answers Escape itself.
     if (event.key === "Escape" && !back) {
       event.preventDefault();
@@ -177,7 +175,7 @@ export function Sheet({
         aria-label={label}
         aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
-        onKeyDown={trapTab}
+        onKeyDown={onKeyDown}
         className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
@@ -192,6 +190,7 @@ export function Sheet({
               ref={heading}
               id={titleId}
               tabIndex={-1}
+              data-autofocus={focus === "title" || undefined}
               className="sheet-title outline-none"
               data-tone={tone}
             >
@@ -239,19 +238,12 @@ function useSheetExit(wrapper: RefObject<HTMLElement | null>) {
   }, [wrapper]);
 }
 
-/** A picture of an element as it stands: no role, no ids, no focus, no pointer. Shown, it removes
- * itself when its way out has played. */
+/** A picture of a sheet as it stands, scrolled as it was. Shown, it removes itself when its way
+ * out has played. */
 function frozenCopy(element: HTMLElement) {
   // Scroll offsets are not part of a clone, and only apply once it is in the document.
   const scrolled = [...element.querySelectorAll("*")].map((node) => node.scrollTop);
-  const picture = element.cloneNode(true) as HTMLElement;
-  for (const node of picture.querySelectorAll("[id], [role]")) {
-    for (const name of ["id", "role", "aria-modal", "aria-label", "aria-labelledby"]) {
-      node.removeAttribute(name);
-    }
-  }
-  picture.setAttribute("aria-hidden", "true");
-  picture.inert = true;
+  const picture = pictureOf(element);
   picture.classList.add("sheet-leaving");
   return {
     picture,

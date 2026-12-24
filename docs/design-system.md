@@ -120,7 +120,7 @@ Use a sheet for a short decision that needs the page behind it for context. Use 
 
 - Every sheet has the same head, and `Sheet` draws it: pass `title`, which names the food or asks the question. It becomes the `sheet-title` heading, names the dialog and gets the round Close button beside it. Add `subtitle` for one quiet line under it, `lead` for the tile of the food the sheet is about, and `eyebrow` for a short label or tag above the heading. A sheet that discards food passes `tone="danger"`. Do not write a heading inside a sheet. Pass `label` only where the heading changes while the sheet is open and the dialog should keep one name.
 - The Close button is the way out. Do not add “Cancel” or “Done” under the main action. A sheet keeps a second, worded way out only when leaving is itself a choice with a consequence, such as “Keep the estimate” or “Keep unpacking” before something is thrown away.
-- A question asked before something is lost is a sheet too: the question as `title`, what happens as `subtitle`, then the safe choice as the main action and the destructive one under it.
+- A question asked before something is lost is a sheet too, `ConfirmSheet`: the question as `title`, what happens as `subtitle`, then the safe choice as the main action and the destructive one under it.
 - Offer a few destinations or follow-up steps as `option-row` buttons: an icon, what it does and a chevron where it leads on.
 - Offer three to five actions in one bordered list: `menu-list` with `pressable menu-row` buttons. Order them by how often they are used and put the destructive one last, with `data-tone="danger"`. An action that asks a follow-up question shows a chevron.
 - A sheet closes on Escape, on browser Back, on the backdrop and with the round Close button at the top right. Focus returns to the control that opened it.
@@ -139,7 +139,7 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | --- | --- |
 | Main decision | `PrimaryButton` or `pressable action-primary` on a native button or link. Use a minimum height of 56 px. |
 | Alternate action | `action-secondary` for a soft fill or `action-outline` for a quiet alternative. Add `action-compact` for 48 px or `action-inline` for 44 px. |
-| Quiet action | `action-text`: words only, with the 44 px target. It is green by default; add `text-ink-2` for a way out that matters less and `text-danger-ink` for one that removes something. |
+| Quiet action | `action-text`: words only, with the 44 px target. It is green by default. Say what else it is with `data-tone`, as on `action-outline`, a menu row and a sheet's heading: `quiet` for a way out that matters less, `danger` for one that removes something. Do not colour an action with a text colour class. |
 | One of several steps in a sheet | `option-row`. |
 | Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |

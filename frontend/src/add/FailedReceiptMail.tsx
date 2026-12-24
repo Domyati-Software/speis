@@ -61,7 +61,8 @@ export function FailedReceiptMail({
             <button
               type="button"
               disabled={busy}
-              className="pressable action-text ml-auto text-ink-2 -mx-2"
+              data-tone="quiet"
+              className="pressable action-text ml-auto -mx-2"
               onClick={async () => {
                 if (!(await change(() => mail.dismiss(failure.id)))) return;
                 requestAnimationFrame(() => {

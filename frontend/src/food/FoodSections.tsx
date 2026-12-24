@@ -70,7 +70,8 @@ export function ProductSettings({
         {food.custom && (
           <button
             type="button"
-            className="pressable action-text text-danger-ink -mx-2"
+            data-tone="danger"
+            className="pressable action-text -mx-2"
             onClick={onDelete}
           >
             {t("detail.deleteCustom")}

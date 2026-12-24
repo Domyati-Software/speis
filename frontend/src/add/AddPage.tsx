@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { useOverlay } from "../ui/overlay";
@@ -9,15 +9,16 @@ import { Sheet } from "../ui/Sheet";
 export function LeaveSheet({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
   const { t } = useTranslation();
   return (
-    <BottomSheet
+    <ConfirmSheet
       title={t("add.leaveBasket")}
-      body={t("add.leaveBasketBody")}
-      onCancel={onKeep}
-      held
+      subtitle={t("add.leaveBasketBody")}
+      onClose={onKeep}
+      // The router holds the way out until this is answered, and Back belongs to it.
+      back={false}
     >
       <PrimaryButton onClick={onKeep}>{t("add.keepUnpacking")}</PrimaryButton>
       <DangerButton onClick={onDiscard}>{t("add.leaveDiscard")}</DangerButton>
-    </BottomSheet>
+    </ConfirmSheet>
   );
 }
 
@@ -43,7 +44,7 @@ export function LeaveReceiptSheet({
     ? [t("add.receipt.closeBody"), edited ? t("add.receipt.closeEdited") : ""].join(" ").trim()
     : t("add.receipt.discardBody");
   return (
-    <BottomSheet title={t("add.receipt.discard")} body={body} onCancel={onKeep}>
+    <ConfirmSheet title={t("add.receipt.discard")} subtitle={body} onClose={onKeep}>
       <PrimaryButton onClick={onKeep}>{t("add.receipt.keep")}</PrimaryButton>
       {waiting && (
         <button
@@ -58,27 +59,17 @@ export function LeaveReceiptSheet({
       <DangerButton onClick={onThrowAway}>
         {waiting ? t("add.receipt.throwAway") : t("add.leaveDiscard")}
       </DangerButton>
-    </BottomSheet>
+    </ConfirmSheet>
   );
 }
 
 /** A question asked before something is lost: what happens, then the choices, the safe one first. */
-export function BottomSheet({
-  title,
-  body,
-  onCancel,
-  held = false,
+export function ConfirmSheet({
   children,
-}: {
-  title: string;
-  body: string;
-  onCancel: () => void;
-  /** True when the router is holding a navigation until this is answered. */
-  held?: boolean;
-  children: ReactNode;
-}) {
+  ...head
+}: Pick<ComponentProps<typeof Sheet>, "title" | "subtitle" | "onClose" | "back" | "children">) {
   return (
-    <Sheet title={title} subtitle={body} onClose={onCancel} back={!held}>
+    <Sheet {...head}>
       <div className="flex flex-col gap-1">{children}</div>
     </Sheet>
   );
@@ -88,7 +79,8 @@ export function DangerButton({ onClick, children }: { onClick: () => void; child
   return (
     <button
       type="button"
-      className="pressable action-text w-full text-base text-danger-ink"
+      data-tone="danger"
+      className="pressable action-text w-full text-base"
       onClick={onClick}
     >
       {children}

@@ -20,3 +20,12 @@ test("every font size on a screen is a named step", () => {
   );
   expect(oneOffs).toEqual([]);
 });
+
+test("an action says its tone with data-tone, not with a colour", () => {
+  const coloured = sources("src").flatMap((path) =>
+    [...readFileSync(path, "utf8").matchAll(/className="([^"]*\baction-(?:text|outline)\b[^"]*)"/g)]
+      .filter(([, classes = ""]) => /(?:^| )text-(?:danger-ink|ink-[23])(?: |$)/.test(classes))
+      .map(([, classes]) => `${path}: ${classes}`),
+  );
+  expect(coloured).toEqual([]);
+});

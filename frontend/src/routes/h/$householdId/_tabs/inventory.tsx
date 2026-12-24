@@ -1,13 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  memo,
-  useCallback,
-  useDeferredValue,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { memo, useDeferredValue, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useCategories,
@@ -58,13 +50,16 @@ export const Route = createFileRoute("/h/$householdId/_tabs/inventory")({
 
 const EMPTY_FOODS = new Map<string, FoodChoice>();
 
+/** One empty list for every render, so nothing that depends on it runs again while data loads. */
+const NONE: never[] = [];
+
 function Inventory() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const navigate = Route.useNavigate();
   const lotName = useLotName();
   const name = useName();
-  const catalogCategories = useCategories(householdId) ?? NO_CATEGORIES;
+  const catalogCategories = useCategories(householdId) ?? NONE;
   const groupName = ({ lots: [first] }: FoodGroup) => (first ? lotName(first, first.variant) : "");
   const household = useHousehold(householdId).data;
   const stock = useStock(householdId);
@@ -77,16 +72,10 @@ function Inventory() {
   // The field answers each key at once. The list follows when there is time, and a row that the
   // filter left alone is not drawn again, so a long inventory stays quick to type in.
   const shown = useDeferredValue(selection);
-  const items = stock.data ?? NO_ITEMS;
-  const locations = household?.locations ?? NO_LOCATIONS;
+  const items = stock.data ?? NONE;
+  const locations = household?.locations ?? NONE;
   const fallbackCategory = t("inventory.categoryLabel");
   const lots = useLotSheets(householdId, items);
-  // One function for the life of the page, so a row is not drawn again for a new one.
-  const open = useRef(lots.open);
-  useLayoutEffect(() => {
-    open.current = lots.open;
-  });
-  const openLot = useCallback<OnAct>((lot, view) => open.current(lot, view), []);
   const assessed = useMemo(() => assessStock(items, foodsById, today), [items, foodsById, today]);
   const skipped = skippedLotIds(householdId, today);
   const unsureIds = useMemo(
@@ -307,7 +296,7 @@ function Inventory() {
                           group={group}
                           householdId={householdId}
                           unsureIds={unsureIds}
-                          onAct={openLot}
+                          onAct={lots.open}
                         />
                       ))}
                   </div>
@@ -445,11 +434,6 @@ function StorageFilter({
 }
 
 type OnAct = (lot: StockItem, view: StockView) => void;
-
-// One empty list for every render, so nothing that depends on it runs again while data loads.
-const NO_ITEMS: readonly StockItem[] = [];
-const NO_LOCATIONS: readonly never[] = [];
-const NO_CATEGORIES: never[] = [];
 
 function LotActions({ lot, onAct }: { lot: StockItem; onAct: OnAct }) {
   const { t } = useTranslation();

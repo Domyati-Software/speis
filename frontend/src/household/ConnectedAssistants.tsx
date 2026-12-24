@@ -221,7 +221,8 @@ function RemovalSheet({
           type="button"
           disabled={pending}
           onClick={() => onRemove("everywhere")}
-          className="pressable action-outline text-danger-ink"
+          data-tone="danger"
+          className="pressable action-outline"
         >
           {t("household.mcp.removeEverywhere")}
         </button>

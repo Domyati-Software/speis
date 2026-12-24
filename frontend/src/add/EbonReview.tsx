@@ -10,7 +10,7 @@ import { PrimaryButton, useToday } from "../ui/parts";
 import { SheetHost } from "../ui/Sheet";
 import { useToast } from "../ui/toast";
 import { useOnline } from "../ui/useOnline";
-import { BottomSheet, DangerButton } from "./AddPage";
+import { ConfirmSheet, DangerButton } from "./AddPage";
 import { ReceiptList } from "./ReceiptList";
 import { commitReceipt, type ReceiptReview, receipt } from "./receipt";
 import { draftFor, type UnpackContext } from "./unpack";
@@ -196,14 +196,14 @@ function Editor({
         }}
       />
       {discard && (
-        <BottomSheet
+        <ConfirmSheet
           title={t("ebon.discard")}
-          body={t("ebon.unchanged")}
-          onCancel={() => setDiscard(false)}
+          subtitle={t("ebon.unchanged")}
+          onClose={() => setDiscard(false)}
         >
           <PrimaryButton onClick={() => setDiscard(false)}>{t("add.receipt.keep")}</PrimaryButton>
           <DangerButton onClick={onClose}>{t("add.leaveDiscard")}</DangerButton>
-        </BottomSheet>
+        </ConfirmSheet>
       )}
     </>
   );

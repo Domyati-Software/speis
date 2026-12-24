@@ -312,6 +312,14 @@
     min-height: var(--target-size);
   }
 
+  /* An action that throws something away is red. One that is only a way out is grey. */
+  :is(.action-text, .action-outline)[data-tone="danger"] {
+    @apply text-danger-ink;
+  }
+  :is(.action-text, .action-outline)[data-tone="quiet"] {
+    @apply text-ink-2;
+  }
+
   .action-inline {
     @apply gap-1.5 px-3.5 text-sm;
     min-height: var(--target-size);

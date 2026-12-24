@@ -92,7 +92,8 @@ function MemberActions({
       <button
         type="button"
         onClick={remove}
-        className="pressable action-outline action-inline text-danger-ink"
+        data-tone="danger"
+        className="pressable action-outline action-inline"
       >
         {t("household.remove")}
       </button>

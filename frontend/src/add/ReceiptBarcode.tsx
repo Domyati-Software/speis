@@ -77,7 +77,12 @@ export function ReceiptBarcode({
             </button>
           </>
         )}
-        <button type="button" className="pressable action-text text-ink-2 -mx-2" onClick={onClose}>
+        <button
+          type="button"
+          data-tone="quiet"
+          className="pressable action-text -mx-2"
+          onClick={onClose}
+        >
           {t("add.receipt.pickFood")}
         </button>
       </div>

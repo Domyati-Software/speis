@@ -373,7 +373,8 @@ function TripQuestion({ onYes, onNo }: { onYes: () => void; onNo: () => void }) 
       <button
         type="button"
         onClick={onNo}
-        className="pressable action-text text-base text-ink-2 -mx-2"
+        data-tone="quiet"
+        className="pressable action-text text-base -mx-2"
       >
         {t("shopping.trip.no")}
       </button>
@@ -498,7 +499,8 @@ function Row({
             type="button"
             aria-label={t("shopping.claim.releaseLabel", { name: item.name })}
             onClick={() => send(shoppingClaimCommand(item, false))}
-            className="pressable action-text col-start-2 col-end-4 justify-self-start shrink-0 whitespace-nowrap text-note text-ink-2"
+            data-tone="quiet"
+            className="pressable action-text col-start-2 col-end-4 justify-self-start shrink-0 whitespace-nowrap text-note"
           >
             {t("shopping.claim.release")}
           </button>
@@ -601,7 +603,8 @@ function ShoppingItemSheet({
             onClose();
             undoable(shoppingRemoveCommand(item), t("shopping.removed", { name: item.name }));
           }}
-          className="pressable action-outline action-compact w-full text-danger-ink"
+          data-tone="danger"
+          className="pressable action-outline action-compact w-full"
         >
           <Icon name="bin" size={18} />
           {t("shopping.remove")}
