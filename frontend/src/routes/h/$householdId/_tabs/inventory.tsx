@@ -65,9 +65,9 @@ function Inventory() {
   const today = useToday();
   const language = useLanguage();
   const filters = useRef<HTMLFieldSetElement>(null);
-  const { place } = Route.useSearch();
+  const { place: opensOn } = Route.useSearch();
   const [chosen, setSelection] = useState(() =>
-    place ? { ...NO_FILTERS, location: { kind: "location" as const, id: place } } : NO_FILTERS,
+    opensOn ? { ...NO_FILTERS, location: { kind: "location" as const, id: opensOn } } : NO_FILTERS,
   );
   // A place that is gone, in an old link, shows everything.
   const placeId = chosen.location.kind === "location" ? chosen.location.id : null;

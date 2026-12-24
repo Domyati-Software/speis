@@ -306,6 +306,16 @@ def test_a_freezer_reminder_holds_the_fridge_check_for_a_week(
     assert isinstance(message, Check) is sends
 
 
+def test_a_freezer_reminder_this_week_keeps_the_fridge_check_from_riding_along() -> None:
+    lots = [*unsure_lots(4), lot("Milch", expires_in=0)]
+    asked = TODAY - timedelta(days=3)
+
+    assert digest(lots, TODAY, None, frozen_nudged_on=asked) == Expiring(
+        1, "Milch", "today", "best_before"
+    )
+    assert digest(lots, TODAY, None) == Expiring(1, "Milch", "today", "best_before", also="Old 0")
+
+
 def test_expiring_food_and_the_fridge_check_come_before_the_freezer() -> None:
     frozen = lot("Brot", frozen_days_ago=200)
 
