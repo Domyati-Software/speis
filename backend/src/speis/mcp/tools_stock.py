@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.db.models import FoodHabit, pack_size, stock_minimum
 from speis.domain import Category, Level, LocationName
 from speis.foods.routes import SEARCH_LIMIT
-from speis.households.service import lock_household
 from speis.mcp.context import (
     MAX_BATCH_ADD,
     LotSelectorInput,
@@ -27,7 +26,7 @@ from speis.mcp.context import (
     resolve_target_lot,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.notifications.digest import UNSURE_AFTER
 from speis.stock.apply import MAX_UNITS, Lot, SetLevel, UseUp
 from speis.stock.commands import Command, SetMinQuantity
@@ -65,7 +64,16 @@ class ListStockInput(Struct, forbid_unknown_fields=True, kw_only=True):
         | None
     ) = None
     location_id: (
-        Annotated[UUID, Meta(description="Optional storage location UUID filter.")] | None
+        Annotated[
+            UUID,
+            Meta(
+                description=(
+                    "Optional storage location UUID filter. Needs `household` if several are "
+                    "connected."
+                )
+            ),
+        ]
+        | None
     ) = None
     location_name: (
         Annotated[
@@ -158,7 +166,7 @@ class SetMinQuantityInput(Struct, forbid_unknown_fields=True, kw_only=True):
 
 async def _list_expiring_soon(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListExpiringSoonInput
-) -> dict[str, Any]:
+) -> ToolResult:
     ctx = await load_household_context(db, household_id)
     lots = await load_lots(db, household_id)
     cutoff = ctx.today + timedelta(days=data.days)
@@ -181,9 +189,8 @@ async def _list_expiring_soon(
         lot_dict(lot, foods.get(lot.food_id), ctx.locations.get(lot.location_id), ctx.today)
         for lot in expiring
     ]
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "days": data.days,
             "include_overdue": data.include_overdue,
@@ -195,19 +202,19 @@ async def _list_expiring_soon(
 
 async def _list_stock(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: ListStockInput
-) -> dict[str, Any]:
+) -> ToolResult:
     ctx = await load_household_context(db, household_id)
     target_loc, loc_err = resolve_location(
         ctx.locations, location_id=data.location_id, location_name=data.location_name
     )
     if loc_err is not None:
-        return tool_result(loc_err, is_error=True)
+        return ToolResult(loc_err, is_error=True)
 
     resolved_category: str | None = None
     if data.category is not None:
         resolved_category, cat_err = await resolve_category(db, household_id, data.category)
         if cat_err is not None:
-            return tool_result(cat_err, is_error=True)
+            return ToolResult(cat_err, is_error=True)
 
     lots = [lot for lot in await load_lots(db, household_id) if lot.units > 0]
     foods = await foods_by_id(db, household_id, {lot.food_id for lot in lots})
@@ -236,9 +243,8 @@ async def _list_stock(
         }
         for lot in filtered
     ]
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "today": ctx.today.isoformat(),
             "category": resolved_category,
             "location_id": str(target_loc.id) if target_loc is not None else None,
@@ -251,7 +257,7 @@ async def _list_stock(
 
 async def _search_stock(
     db: AsyncSession, household_id: UUID, _user_id: UUID, data: SearchStockInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if not query:
         raise ToolInputError("'query' is required")
@@ -316,9 +322,8 @@ async def _search_stock(
                 ],
             }
         )
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "query": query,
             "today": ctx.today.isoformat(),
             "count": len(matches),
@@ -362,7 +367,7 @@ async def _shopping_diff_added(
 
 async def _consume_item(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: ConsumeItemInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
@@ -380,7 +385,7 @@ async def _consume_item(
         variant=data.variant,
     )
     if err is not None or target_food is None or lot is None:
-        return tool_result(err or {"error": "lot_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "lot_not_found"}, is_error=True)
 
     units_to_use = data.units if data.units is not None else (0 if data.level is not None else 1)
     now = datetime.now().astimezone()
@@ -395,7 +400,7 @@ async def _consume_item(
 
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, commands)
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
 
     shopping_after = await load_shopping(db, household_id)
     on_shopping = any(
@@ -403,7 +408,7 @@ async def _consume_item(
     )
     location = ctx.locations.get(lot.location_id)
     consumed = min(lot.units, units_to_use)
-    return tool_result(
+    return ToolResult(
         {
             "status": results[0].status,
             "event_id": str(commands[0].id),
@@ -425,13 +430,12 @@ async def _consume_item(
 
 async def _reduce_inventory(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: ReduceInventoryInput
-) -> dict[str, Any]:
+) -> ToolResult:
     for idx, entry in enumerate(data.items):
         if entry.food_id is None and clean_opt_str(entry.query) is None:
             raise ToolInputError(f"items[{idx}] must provide 'food_id' or 'query'")
 
     ctx = await load_household_context(db, household_id)
-    await lock_household(db, household_id)
     lots = await load_lots(db, household_id)
     shopping_before = await load_shopping(db, household_id)
 
@@ -528,9 +532,8 @@ async def _reduce_inventory(
     missing_from_inventory = [
         item for item in results_out if item.get("error") in ("not_in_stock", "lot_not_found")
     ]
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "updated_count": updated_count,
             "total_requested": len(data.items),
             "results": results_out,
@@ -543,14 +546,14 @@ async def _reduce_inventory(
 
 async def _set_min_quantity(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: SetMinQuantityInput
-) -> dict[str, Any]:
+) -> ToolResult:
     query = clean_opt_str(data.query)
     if data.food_id is None and query is None:
         raise ToolInputError("Provide either 'food_id' or 'query'")
 
     target_food, err = await resolve_food_ref(db, household_id, data.food_id, query)
     if err is not None or target_food is None:
-        return tool_result(err or {"error": "food_not_found"}, is_error=True)
+        return ToolResult(err or {"error": "food_not_found"}, is_error=True)
 
     habit_before = await db.get(FoodHabit, (household_id, target_food.id))
     previous_min = stock_minimum(target_food, habit_before)
@@ -565,7 +568,7 @@ async def _set_min_quantity(
     )
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
 
     lots = await load_lots(db, household_id)
@@ -582,7 +585,7 @@ async def _set_min_quantity(
         ),
         None,
     )
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),
@@ -600,9 +603,7 @@ async def _set_min_quantity(
 
 LIST_EXPIRING_SOON_SPEC = ToolSpec(
     name="list_expiring_soon",
-    description=(
-        "List items in this household's stock that are overdue or expiring within N days."
-    ),
+    description="List items in the household's stock that are overdue or expiring within N days.",
     input_type=ListExpiringSoonInput,
     handler=_list_expiring_soon,
     read_only=True,
@@ -611,13 +612,14 @@ LIST_EXPIRING_SOON_SPEC = ToolSpec(
 LIST_STOCK_SPEC = ToolSpec(
     name="list_stock",
     description=(
-        "List all currently stocked inventory lots for this household, optionally filtered by "
+        "List all currently stocked inventory lots for the household, optionally filtered by "
         "category (key, German, or English name, or a custom category) and/or storage location "
         "(by location_id or case-insensitive location_name)."
     ),
     input_type=ListStockInput,
     handler=_list_stock,
     read_only=True,
+    needs_household=lambda data: data.location_id is not None,
 )
 
 SEARCH_STOCK_SPEC = ToolSpec(

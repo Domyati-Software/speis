@@ -107,6 +107,7 @@ async def test_solo_account_deletion_removes_all_data_and_clears_refreshed_cooki
                     "lots",
                     "recipes",
                     "mcp_tokens",
+                    "mcp_token_households",
                     "receipt_mailboxes",
                 ):
                     count = await conn.scalar(text(f"select count(*) from {table}"))

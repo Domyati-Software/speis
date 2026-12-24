@@ -1,22 +1,22 @@
 """Household recipe MCP tools."""
 
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated
 from uuid import UUID, uuid4
 
 from msgspec import Meta, Struct
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.db.models import Recipe
 from speis.domain import FoodName
 from speis.mcp.context import (
     clean_opt_str,
     fold_text,
     foods_by_id,
-    load_household_context,
     resolve_food_ref,
     run_atomic_commands,
 )
-from speis.mcp.registry import ToolInputError, ToolSpec, tool_result
+from speis.mcp.registry import ToolInputError, ToolResult, ToolSpec
 from speis.recipes.commands import Amount, DeleteRecipe, Ingredient, SaveRecipe, Servings, Steps
 from speis.recipes.routes import load_recipes
 from speis.stock.storage import load_lots
@@ -79,8 +79,7 @@ class DeleteRecipeInput(Struct, forbid_unknown_fields=True, kw_only=True):
 
 async def _list_recipes(
     db: AsyncSession, household_id: UUID, _user_id: UUID, _data: ListRecipesInput
-) -> dict[str, Any]:
-    ctx = await load_household_context(db, household_id)
+) -> ToolResult:
     recipes = await load_recipes(db, household_id)
     lots = await load_lots(db, household_id)
     in_stock_ids = {lot.food_id for lot in lots if lot.units > 0}
@@ -108,18 +107,25 @@ async def _list_recipes(
         }
         for recipe in recipes
     ]
-    return tool_result(
+    return ToolResult(
         {
-            "household": ctx.household.name,
             "count": len(items),
             "recipes": items,
         }
     )
 
 
+async def _has_recipe(db: AsyncSession, household_id: UUID, recipe_id: UUID) -> bool:
+    return await db.get(Recipe, {"household_id": household_id, "id": recipe_id}) is not None
+
+
+def _recipe_not_found(recipe_id: UUID) -> ToolResult:
+    return ToolResult({"error": "recipe_not_found", "recipe_id": str(recipe_id)}, is_error=True)
+
+
 async def _save_recipe(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: SaveRecipeInput
-) -> dict[str, Any]:
+) -> ToolResult:
     name = clean_opt_str(data.name)
     if not name:
         raise ToolInputError("'name' is required")
@@ -127,6 +133,9 @@ async def _save_recipe(
     for idx, ing in enumerate(data.ingredients):
         if ing.food_id is None and clean_opt_str(ing.query) is None:
             raise ToolInputError(f"ingredients[{idx}] must provide 'food_id' or 'query'")
+
+    if data.recipe_id is not None and not await _has_recipe(db, household_id, data.recipe_id):
+        return _recipe_not_found(data.recipe_id)
 
     explicit_ids = {ing.food_id for ing in data.ingredients if ing.food_id is not None}
     known_foods = await foods_by_id(db, household_id, explicit_ids)
@@ -143,9 +152,7 @@ async def _save_recipe(
             preloaded=known_foods,
         )
         if err is not None or food is None:
-            return tool_result(
-                {"index": idx, **(err or {"error": "food_not_found"})}, is_error=True
-            )
+            return ToolResult({"index": idx, **(err or {"error": "food_not_found"})}, is_error=True)
         if food.id in seen_foods:
             continue
         seen_foods.add(food.id)
@@ -164,9 +171,9 @@ async def _save_recipe(
     )
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),
@@ -180,7 +187,7 @@ async def _save_recipe(
 
 async def _delete_recipe(
     db: AsyncSession, household_id: UUID, user_id: UUID, data: DeleteRecipeInput
-) -> dict[str, Any]:
+) -> ToolResult:
     name = clean_opt_str(data.name)
     if data.recipe_id is None and name is None:
         raise ToolInputError("Provide either 'recipe_id' or 'name'")
@@ -192,19 +199,21 @@ async def _delete_recipe(
         recipes = await load_recipes(db, household_id)
         match = next((r for r in recipes if fold_text(r.name) == folded), None)
         if match is None:
-            return tool_result(
+            return ToolResult(
                 {"error": "recipe_not_found", "name": name},
                 is_error=True,
             )
         recipe_id = match.id
+    elif not await _has_recipe(db, household_id, recipe_id):
+        return _recipe_not_found(recipe_id)
 
     now = datetime.now().astimezone()
     cmd = DeleteRecipe(id=uuid4(), occurred_at=now, recipe_id=recipe_id)
     results, cmd_err = await run_atomic_commands(db, household_id, user_id, [cmd])
     if cmd_err is not None:
-        return tool_result(cmd_err, is_error=True)
+        return ToolResult(cmd_err, is_error=True)
     result = results[0]
-    return tool_result(
+    return ToolResult(
         {
             "status": result.status,
             "event_id": str(cmd.id),
@@ -216,7 +225,7 @@ async def _delete_recipe(
 LIST_RECIPES_SPEC = ToolSpec(
     name="list_recipes",
     description=(
-        "List all saved recipes for this household with servings, steps, and ingredients "
+        "List all saved recipes for the household with servings, steps, and ingredients "
         "(including whether each ingredient is currently in stock)."
     ),
     input_type=ListRecipesInput,

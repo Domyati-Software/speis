@@ -98,7 +98,7 @@ function AssistantPage() {
           <span className="text-xs font-semibold text-ink-2">{t("assistantPage.where")}</span>
         </div>
       </section>
-      <McpSettings householdId={householdId} />
+      <McpSettings key={householdId} householdId={householdId} />
       <section aria-labelledby="assistant-examples" className="flex flex-col gap-3">
         <div>
           <h2 id="assistant-examples" className="feature-title">

@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     Time,
     UniqueConstraint,
+    Uuid,
     func,
     or_,
 )
@@ -819,22 +820,22 @@ class ReceiptMailbox(Base):
 
 
 class McpToken(Base):
-    """A revocable per-household personal access token for an external MCP client (such as Claude
-    or ChatGPT). Stored as a SHA-256 hash; leaves with the member who created it."""
+    """A connection of one member to an external MCP client (such as Claude or ChatGPT). Its
+    token is stored as a SHA-256 hash. `McpTokenHousehold` says which households it reaches."""
 
     __tablename__ = "mcp_tokens"
     __table_args__ = (
         ForeignKeyConstraint(
             ["created_by", "household_id"],
             ["memberships.user_id", "memberships.household_id"],
-            ondelete="CASCADE",
+            ondelete="SET NULL (household_id)",
         ),
+        UniqueConstraint("id", "created_by", name="uq_mcp_tokens_owner"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id", ondelete="CASCADE"), index=True
-    )
+    # For the app version that knew one household per token: the only connected one, or null.
+    household_id: Mapped[UUID | None] = mapped_column(index=True)
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str]
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(), unique=True)
@@ -842,6 +843,31 @@ class McpToken(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_used_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
+
+
+class McpTokenHousehold(Base):
+    """A household an MCP connection reaches. Goes when its member leaves the household."""
+
+    __tablename__ = "mcp_token_households"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["token_id", "user_id"],
+            ["mcp_tokens.id", "mcp_tokens.created_by"],
+            name="fk_mcp_token_households_token",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["user_id", "household_id"],
+            ["memberships.user_id", "memberships.household_id"],
+            name="fk_mcp_token_households_membership",
+            ondelete="CASCADE",
+        ),
+    )
+
+    token_id: Mapped[UUID] = mapped_column(primary_key=True)
+    household_id: Mapped[UUID] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[UUID]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class McpOAuthClient(Base):
@@ -864,7 +890,7 @@ class McpOAuthClient(Base):
 
 
 class McpOAuthCode(Base):
-    """A short-lived, single-use OAuth 2.1 PKCE authorization code bound to one household."""
+    """A short-lived, single-use OAuth 2.1 PKCE authorization code for the chosen households."""
 
     __tablename__ = "mcp_oauth_codes"
     __table_args__ = (
@@ -879,7 +905,9 @@ class McpOAuthCode(Base):
     client_id: Mapped[str] = mapped_column(
         ForeignKey("mcp_oauth_clients.client_id", ondelete="CASCADE"), index=True
     )
+    # The first chosen household. The app version before `household_ids` knows only this one.
     household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    household_ids: Mapped[list[UUID] | None] = mapped_column(ARRAY(Uuid()))
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     redirect_uri: Mapped[str]
     code_challenge: Mapped[str]

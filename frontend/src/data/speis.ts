@@ -75,8 +75,20 @@ export interface SpeisData {
   addReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   removeReceiptMailbox(householdId: string, address: string): Promise<string[]>;
   mcpTokens(householdId: string): Promise<ApiMcpTokens>;
-  createMcpToken(householdId: string, name: string): Promise<ApiMcpTokenCreated>;
-  revokeMcpToken(householdId: string, tokenId: string): Promise<void>;
+  createMcpToken(
+    householdId: string,
+    name: string,
+    householdIds: string[],
+  ): Promise<ApiMcpTokenCreated>;
+  setMcpTokenHouseholds(
+    householdId: string,
+    tokenId: string,
+    householdIds: string[],
+  ): Promise<void>;
+  /** Takes this household off the connection. */
+  removeMcpToken(householdId: string, tokenId: string): Promise<void>;
+  /** Ends the connection for all its households. */
+  disconnectMcpToken(householdId: string, tokenId: string): Promise<void>;
   previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
   approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
   mailFailures(householdId: string): Promise<Schemas["MailFailure"][]>;
