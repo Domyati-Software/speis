@@ -271,8 +271,15 @@ def learned_shelf_life(command: Add | SetExpiry, lot: Lot | None = None) -> int 
 def learned_opened_days(command: SetExpiry, lot: Lot) -> int | None:
     """The days a typed date teaches about how long its food keeps once opened, or None. Only a
     date for an opened lot teaches, counted from the day it was opened, and never a date before
-    it. `lot` is the lot before the change."""
+    it. Splitting part of a lot moves sealed units and leaves the opened one behind, so it does
+    not teach. `lot` is the lot before the change."""
     if command.estimated or command.expires_on is None or lot.opened_on is None:
+        return None
+    if (
+        command.expires_on != lot.expires_on
+        and command.units is not None
+        and command.units < lot.units
+    ):
         return None
     days = (command.expires_on - lot.opened_on).days
     return days if days >= 0 else None

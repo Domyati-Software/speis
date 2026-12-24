@@ -241,10 +241,8 @@ export function toCategories(catalog: ApiCatalog, pending: readonly Command[]): 
 /** A custom food that only exists in the outbox so far. Its estimates come from its category. */
 export function toPendingFood(
   command: Extract<Command, { type: "create_food" }>,
-  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> & {
-    icon?: FoodIconName | null;
-    opened_days?: number | null;
-  })[] = [],
+  categories: readonly (Pick<CategoryInfo, "key" | "tile" | "shelf_life_days"> &
+    Partial<Pick<CategoryInfo, "icon" | "opened_days">>)[] = [],
 ): FoodChoice {
   const category = categories.find((c) => c.key === command.category);
   const defaultIcon = defaultCustomFoodIcon(command.category, category?.icon);

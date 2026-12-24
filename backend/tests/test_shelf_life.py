@@ -313,3 +313,16 @@ async def test_an_opened_lot_teaches_nothing_from(
     await typed(anna, lot_date, expires_on, date_kind="best_before", **fields)
 
     assert (await cream(anna))["opened_days"] == 3
+
+
+async def test_splitting_sealed_units_off_an_opened_lot_does_not_teach_opened_days(
+    anna: Home,
+) -> None:
+    await anna.send(
+        anna.add(food_id=CREAM, expires_on="2026-12-10", units=2, estimated=True),
+        command("open", lot=anna.key(food_id=CREAM, expires_on="2026-12-10")),
+    )
+
+    await typed(anna, "2026-12-10", "2026-12-20", date_kind="best_before", units=1)
+
+    assert (await cream(anna))["opened_days"] == 3
