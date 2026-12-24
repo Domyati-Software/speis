@@ -21,6 +21,7 @@ function category(
     icon,
     location_kind: "fridge",
     shelf_life_days: { fridge: 7 },
+    opened_days: null,
     date_kind: "best_before",
   };
 }

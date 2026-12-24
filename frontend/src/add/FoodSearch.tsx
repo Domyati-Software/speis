@@ -13,7 +13,11 @@ import { receiptClues, receiptMatches } from "./lineSearch";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. */
+/**
+ * A sheet over the add screen. Closes on Escape, browser Back, and on the backdrop. With
+ * `guarded`, a tap on the backdrop keeps it open: a stray tap beside a sheet must not throw
+ * away what someone chose in it. Its own close button, Escape and Back still close it.
+ */
 export function Sheet({
   label,
   onClose,
@@ -21,6 +25,8 @@ export function Sheet({
   tall = false,
   surface = "canvas",
   above,
+  guarded = false,
+  history = true,
 }: {
   label: string;
   onClose: CloseOverlay;
@@ -28,8 +34,10 @@ export function Sheet({
   tall?: boolean;
   surface?: "canvas" | "card";
   above?: ReactNode;
+  guarded?: boolean;
+  history?: boolean;
 }) {
-  useOverlay(onClose);
+  useOverlay(onClose, { history });
   // Outside the page, so that no moving row or block can carry the sheet along. A modal dialog
   // puts everything outside itself out of reach, so a sheet opened from one has to stay inside it.
   const [host] = useState(() =>
@@ -98,9 +106,11 @@ export function Sheet({
       <button
         ref={backdropRef}
         type="button"
-        aria-label={label}
+        aria-label={guarded ? undefined : label}
+        aria-hidden={guarded || undefined}
+        disabled={guarded}
         tabIndex={-1}
-        onClick={onClose}
+        onClick={guarded ? undefined : onClose}
         className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
       {above}
