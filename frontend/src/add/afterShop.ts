@@ -45,6 +45,7 @@ export function rememberImports(
   day: IsoDate,
 ) {
   const fresh = imports.filter(({ id }) => !offered.has(id));
+  if (fresh.length === 0) return;
   for (const { id } of fresh) offered.add(id);
   rememberShop(
     householdId,

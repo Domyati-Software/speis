@@ -13,7 +13,7 @@ import { visibleTime } from "./visibleTime";
 const EbonReview = lazy(() => import("./EbonReview"));
 
 const action =
-  "min-h-11 min-w-11 cursor-pointer touch-manipulation rounded-lg text-sm font-extrabold text-brand-ink focus-visible:outline-3 focus-visible:outline-offset-2 motion-safe:transition-transform motion-safe:duration-100 motion-safe:active:scale-[.97] disabled:opacity-60";
+  "pressable min-h-11 min-w-11 rounded-xl text-sm font-extrabold text-brand-ink disabled:opacity-60";
 
 type Props = { householdId: string; history?: boolean };
 
@@ -91,8 +91,11 @@ export function EbonImports({ householdId, history = false }: Props) {
         </Suspense>
       )}
       {first && (
-        <section className="flex flex-col gap-2 rounded-2xl bg-brand-soft p-3.5 text-ink tabular-nums">
-          {history && <h3 className="text-base font-extrabold">{t("ebon.recent")}</h3>}
+        <section
+          data-motion
+          className="flex flex-col gap-2 rounded-2xl bg-brand-soft p-3.5 text-ink tabular-nums"
+        >
+          {history && <h3 className="section-title">{t("ebon.recent")}</h3>}
           {multiple && (
             <button
               type="button"
@@ -226,6 +229,7 @@ function Entry({
   return (
     <article
       ref={ref}
+      data-motion
       className="flex flex-col gap-2 border-divider border-t py-2 first:border-0 first:pt-0 last:pb-0"
     >
       <div className="flex items-start gap-2 text-[15px] font-extrabold wrap-anywhere">
