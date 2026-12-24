@@ -71,7 +71,7 @@ async def test_mcp_tokens_keep_their_household_across_the_upgrade(
         result = await call_tool(mara, token, "list_households")
         return [h["id"] for h in result["structuredContent"]["households"]]
 
-    await asyncio.to_thread(command.downgrade, config, "d44b7a817c52")
+    await asyncio.to_thread(command.downgrade, config, "a37ed615b802")
     engine = create_async_engine(settings.database_url)
     async with engine.begin() as connection:
         await issue_as_before(connection, "before", revoked=False)
@@ -108,7 +108,7 @@ async def test_mcp_tokens_keep_their_household_across_the_upgrade(
         assert created.status_code == 201, created.text
     removed = await ben.delete(f"/api/households/{lake.id}/members/{mara_id}")
     assert removed.status_code == 204
-    await asyncio.to_thread(command.downgrade, config, "d44b7a817c52")
+    await asyncio.to_thread(command.downgrade, config, "a37ed615b802")
     async with engine.connect() as connection:
         kept = await connection.execute(text("select name, household_id::text from mcp_tokens"))
         assert [tuple(row) for row in kept] == [("Both", city.id)]

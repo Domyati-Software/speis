@@ -4,7 +4,7 @@ The previous version keeps running for a moment on this schema. It knows only
 `mcp_tokens.household_id`, so the column stays, and a trigger links the tokens it issues.
 
 Revision ID: e5b1d7c94a26
-Revises: d44b7a817c52
+Revises: a37ed615b802
 Create Date: 2027-01-16 09:00:00
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "e5b1d7c94a26"
-down_revision: str | Sequence[str] | None = "d44b7a817c52"
+down_revision: str | Sequence[str] | None = "a37ed615b802"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
