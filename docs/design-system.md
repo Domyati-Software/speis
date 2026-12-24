@@ -85,7 +85,7 @@ Every screen is one of five kinds. Pick the kind first, because it decides the f
 | --- | --- | --- |
 | Tab | Eat soon, Inventory, Recipes, Shopping | `tab-page`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
 | Page behind the header | Settings and its sections, the inventory catalog, Waste, “Speis remembers”, Assistant, Speis Intelligence | `tab-page`, with `tab-page-narrow` for one column. It keeps the header and starts with Back and a `detail-title`. |
-| Detail | One food, one recipe | `AppHeader` with `wideOnly`, Back, a `detail-title`, and two columns from 1024 px. |
+| Detail | One food, one recipe | `AppHeader` with `wideOnly`, Back, a `detail-title`, and a wider or two-column layout from 1024 px. |
 | Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
 | Sheet | The row menu, moving, quantities, pickers, confirmations | Over the page it belongs to. See below. |
 
@@ -140,7 +140,7 @@ Motion says what happened: where a sheet came from, that a tap was taken, where 
 
 Three curves cover everything: `--ease-out` for things that arrive, `--ease-sheet` for a sheet, and `--ease-spring` for the small things that confirm a tap. Do not use the spring on anything larger than an icon.
 
-An element must not keep a transform after it has arrived, because a transformed block holds on to the fixed bars inside it. So entrances fill backwards only, and `Sheet` renders on the body. With reduced motion, things fade instead of travel, and rows change place at once.
+An element must not keep a transform after it has arrived, because a transformed block holds on to the fixed bars inside it. So entrances fill backwards only, and `Sheet` renders on the body (or the open modal dialog). With reduced motion, things fade instead of travel, and rows change place at once.
 
 ## Where the app does not follow this yet
 

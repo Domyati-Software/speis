@@ -273,7 +273,8 @@ dialog.sheet-panel::backdrop {
   .page-enter > :nth-child(n + 6) {
     animation-delay: 225ms;
   }
-  .tab-page[data-settled] > * {
+  .tab-page[data-settled] > *,
+  .page-enter[data-settled] > * {
     animation-delay: 0ms;
   }
 

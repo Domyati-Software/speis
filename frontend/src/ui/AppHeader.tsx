@@ -44,11 +44,15 @@ function TabLink({ tab, householdId }: { tab: Tab; householdId: string }) {
   );
 }
 
-function useScrollingHeader() {
+function useScrollingHeader(enabled: boolean) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const header = ref.current;
     if (!header) return;
+    if (!enabled) {
+      header.removeAttribute("data-collapsed");
+      return;
+    }
 
     let hidden = false;
     let anchor = window.scrollY;
@@ -68,7 +72,7 @@ function useScrollingHeader() {
 
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [enabled]);
   return ref;
 }
 
@@ -85,7 +89,7 @@ export function AppHeader({
   wideOnly?: boolean;
 }) {
   const { t } = useTranslation();
-  const header = useScrollingHeader();
+  const header = useScrollingHeader(!wideOnly);
   return (
     <header
       ref={header}

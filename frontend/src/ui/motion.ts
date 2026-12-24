@@ -1,11 +1,9 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useLayoutEffect, useState } from "react";
 
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 const EASE_IN = "cubic-bezier(0.4, 0, 1, 1)";
 /** From this width a sheet is a dialog in the middle of the screen. Tailwind's `sm`. */
 const DIALOG_WIDTH = 640;
-/** Two sheets this close together are one replacing the other. */
-const SWAP_MS = 50;
 /** By then the blocks of a page have all arrived. */
 const SETTLED_MS = 700;
 /** A filter that swaps the whole list is not a row arriving. */
@@ -24,21 +22,27 @@ export function stillMotion() {
  * itself, one that changes under your finger does. */
 export function useChanged(value: unknown) {
   const [first] = useState(value);
-  const changed = useRef(false);
-  if (!Object.is(first, value)) changed.current = true;
-  return changed.current;
+  const [changed, setChanged] = useState(false);
+  const hasChanged = changed || !Object.is(first, value);
+  if (hasChanged && !changed) setChanged(true);
+  return hasChanged;
 }
 
 /** A copy of an element pinned where the element is, for an exit after React removed it. Nobody
  * can reach the copy: it has no role, takes no focus and no pointer. */
 function ghostOf(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
-  const scrolled = [element, ...element.querySelectorAll("*")].map((node) => node.scrollTop);
+  const hasChildren = element.childElementCount > 0;
+  const scrolled = hasChildren
+    ? [element, ...element.querySelectorAll("*")].map((node) => node.scrollTop)
+    : [];
   const ghost = element.cloneNode(true) as HTMLElement;
   for (const name of ["role", "aria-modal", "aria-label", "aria-labelledby", "tabindex", "id"]) {
     ghost.removeAttribute(name);
   }
-  for (const node of ghost.querySelectorAll("[id]")) node.removeAttribute("id");
+  if (hasChildren) {
+    for (const node of ghost.querySelectorAll("[id]")) node.removeAttribute("id");
+  }
   ghost.setAttribute("aria-hidden", "true");
   ghost.inert = true;
   Object.assign(ghost.style, {
@@ -58,6 +62,7 @@ function ghostOf(element: HTMLElement) {
     ghost,
     show(host: HTMLElement) {
       host.append(ghost);
+      if (!hasChildren) return;
       const nodes = [ghost, ...ghost.querySelectorAll("*")];
       scrolled.forEach((top, index) => {
         const node = nodes[index];
@@ -68,13 +73,16 @@ function ghostOf(element: HTMLElement) {
 }
 
 function leave(ghost: HTMLElement, frames: Keyframe[], duration: number, easing: string) {
-  const remove = () => ghost.remove();
-  ghost.animate(frames, { duration, easing, fill: "forwards" }).finished.then(remove, remove);
+  const remove = () => {
+    clearTimeout(timer);
+    ghost.remove();
+  };
   // A tab in the background never finishes an animation.
-  setTimeout(remove, duration + 200);
+  const timer = setTimeout(remove, duration + 200);
+  ghost.animate(frames, { duration, easing, fill: "forwards" }).finished.then(remove, remove);
 }
 
-let sheetOpened = 0;
+let activeSheet: HTMLElement | null = null;
 
 /** A closing sheet leaves the way it came: down on a phone, fading in the middle of a wide screen.
  * One sheet replacing another fades where it stands, so the two do not cross. */
@@ -86,21 +94,26 @@ export function useSheetExit(
     const sheet = panel.current;
     const shade = backdrop.current;
     if (!sheet || !shade) return;
-    sheetOpened = performance.now();
+    activeSheet = sheet;
     const host = sheet.closest<HTMLElement>("dialog") ?? document.body;
     return () => {
       // An automated browser looks for a text the instant a sheet closes and would find it twice,
       // once on the page and once on the copy. So the copy is for people only.
-      if (stillMotion() || navigator.webdriver) return;
+      if (stillMotion() || navigator.webdriver) {
+        if (activeSheet === sheet) activeSheet = null;
+        return;
+      }
       const sheetGhost = ghostOf(sheet);
       const shadeGhost = ghostOf(shade);
       queueMicrotask(() => {
         // Strict Mode replays this effect while the sheet is still open.
         if (sheet.isConnected) return;
+        const swapped = activeSheet !== null && activeSheet !== sheet;
+        if (!swapped) activeSheet = null;
         shadeGhost.show(host);
         sheetGhost.show(host);
         leave(shadeGhost.ghost, [{ opacity: 1 }, { opacity: 0 }], 220, "ease-out");
-        if (performance.now() - sheetOpened < SWAP_MS) {
+        if (swapped) {
           leave(sheetGhost.ghost, [{ opacity: 1 }, { opacity: 0 }], 140, "ease-out");
         } else if (window.innerWidth < DIALOG_WIDTH) {
           const down = [{ transform: "none" }, { transform: "translateY(100%)" }];

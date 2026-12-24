@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Sheet } from "../add/FoodSearch";
 import { ExpiredSheet } from "./ExpiredPrompt";
@@ -122,7 +121,7 @@ export function StockSheets({
         );
     }
   }
-  return createPortal(sheet(view), document.body);
+  return sheet(view);
 }
 
 function StockActionSheet({
