@@ -485,7 +485,7 @@ function Unpack({
     send(...commands);
     moves.clearUndo();
     step({ type: "added", entries });
-    rememberShop(householdId, boughtRows(entries.map((e) => ({ ...e, lot: entryLot(e) }))), today);
+    rememberShop(householdId, boughtRows(entries), today);
     setOverlay(null);
     if (!hasStaged()) saveAndLeave();
     if (entries.length === 0) return;
