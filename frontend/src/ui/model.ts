@@ -314,6 +314,31 @@ export type Remembered = { key: string; food: FoodChoice | null } & (
   | { kind: "shelf_life"; shelfLife: ShelfLife }
 );
 
+/** How much the household has taught Speis, by the four kinds the Intelligence screen names. */
+export type LearnedCounts = {
+  barcodes: number;
+  receipts: number;
+  places: number;
+  shelfLives: number;
+};
+
+/**
+ * Counts what Speis remembers. Every food has a place Speis would guess, so only the foods the
+ * household has put away itself count as places it knows.
+ */
+export function learnedCounts(
+  remembered: readonly Remembered[],
+  foods: readonly FoodChoice[],
+): LearnedCounts {
+  const of = (kind: Remembered["kind"]) => remembered.filter((row) => row.kind === kind).length;
+  return {
+    barcodes: of("barcode"),
+    receipts: of("receipt_line"),
+    places: foods.filter((food) => food.addCount > 0).length,
+    shelfLives: of("shelf_life"),
+  };
+}
+
 export type ShoppingItem = {
   id: string;
   name: string;
