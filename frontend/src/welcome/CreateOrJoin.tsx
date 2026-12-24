@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateMe } from "../data/queries";
+import { AccountHint } from "../ui/AccountHint";
 import { HomeIconBadge, HomeIconPicker } from "../ui/HomeIcon";
 import { DEFAULT_HOME_ICON, type HomeIcon, type Me, parseInviteCode } from "../ui/model";
 import { FoodIcon, PrimaryButton } from "../ui/parts";
@@ -15,7 +16,7 @@ function HouseholdScene({ name, icon }: { name: string; icon: HomeIcon }) {
   return (
     <div
       aria-hidden="true"
-      className="household-scene flex flex-col items-center overflow-hidden rounded-3xl bg-brand-soft px-3 text-brand-ink"
+      className="household-scene flex flex-col items-center overflow-hidden surface-feature px-3"
     >
       <div className="relative aspect-[13/5] h-[70%]">
         <House />
@@ -37,7 +38,7 @@ function HouseholdScene({ name, icon }: { name: string; icon: HomeIcon }) {
 }
 
 const fieldClass =
-  "h-[52px] w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-brand";
+  "h-[52px] w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-[17px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-focus";
 
 /** Use the household that came with the account, or join someone else's with a code. */
 export function CreateOrJoin({
@@ -118,7 +119,10 @@ export function CreateOrJoin({
         {t("flows.welcome.or")}
         <span className="h-px flex-1 bg-line" />
       </div>
-      <form onSubmit={join} className="flex flex-col gap-2 rounded-[20px] bg-card p-3">
+      <form
+        onSubmit={join}
+        className="flex flex-col gap-2 rounded-3xl border border-line bg-card p-4"
+      >
         <label
           htmlFor="welcome-code"
           className="text-[13px] font-extrabold uppercase tracking-[0.04em] text-ink-3"
@@ -145,6 +149,7 @@ export function CreateOrJoin({
         </div>
         <span className="text-[13px] font-semibold text-ink-2">{t("flows.welcome.joinHint")}</span>
       </form>
+      <AccountHint />
     </Page>
   );
 }

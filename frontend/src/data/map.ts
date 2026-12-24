@@ -66,14 +66,20 @@ export function toMe(me: ApiMe): Me {
       id: h.id,
       name: h.name,
       icon: h.icon,
+      role: h.role,
       isMain: h.id === me.main_household_id,
       canPersonalize: h.can_personalize,
       members: h.member_count,
+      owners: h.owner_count,
       notifyTrips: h.notify_trips,
       notifyExpiry: h.notify_expiry,
+      notifyCheck: h.notify_check,
     })),
     onboarded: me.onboarded,
     digestTimes: me.digest_times,
+    pushDevices: me.push_devices,
+    closedPrompts: me.closed_prompts,
+    remindersPausedUntil: me.reminders_paused_until ?? null,
   };
 }
 
@@ -180,6 +186,7 @@ export function toFood(food: ApiFood, tiles?: ReadonlyMap<Category, TileHue>): F
     packSize: food.pack_size ?? null,
     defaultPackSize: food.default_pack_size ?? food.pack_size ?? null,
     variantPackSizes: food.variant_pack_sizes ?? {},
+    cadenceDays: food.cadence_days ?? null,
   };
 }
 
@@ -248,7 +255,7 @@ export function toPendingFood(
     openedDays: null,
     dateKind: command.date_kind ?? "best_before",
     addCount: 0,
-    minQuantity: 1,
+    minQuantity: command.category === "leftovers" ? 0 : 1,
     custom: true,
     homemade: command.category === "leftovers",
     variants: [],
@@ -256,6 +263,7 @@ export function toPendingFood(
     packSize: null,
     defaultPackSize: null,
     variantPackSizes: {},
+    cadenceDays: null,
   };
 }
 
@@ -263,7 +271,8 @@ export function toPendingFood(
 export type FoodFacts = Pick<
   FoodChoice,
   "minQuantity" | "packSize" | "defaultPackSize" | "variantPackSizes" | "predictions"
->;
+> &
+  Partial<Pick<FoodChoice, "category">>;
 
 /** The layers with this place's changed. A place where nothing sets a shelf life is left out. */
 function withLayers(
@@ -439,6 +448,7 @@ export function toStockItems(
         addedOn: localDate(lot.added_at),
         addedBy: memberRef(household, lot.added_by),
         confirmedOn: localDate(lot.last_confirmed_at),
+        confirmedAt: lot.last_confirmed_at,
         source: lot.barcode
           ? { source: "barcode", key: lot.barcode }
           : lot.receipt_text
@@ -690,7 +700,7 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, store, capture_id }: ApiReceipt,
+  { items, missing, store, capture_id, waiting_id, recent_adds }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
@@ -720,7 +730,9 @@ export function toReceipt(
     }),
     missing,
     store,
+    ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,
+    waitingId: waiting_id ?? null,
   };
 }
 

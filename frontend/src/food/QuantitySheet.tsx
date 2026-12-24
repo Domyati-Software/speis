@@ -11,7 +11,7 @@ import {
 } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { Icon, type IconName } from "../ui/Icon";
-import { isLiquid, type StockItem, UNEXPLAINED } from "../ui/model";
+import { isDrink, type StockItem, UNEXPLAINED } from "../ui/model";
 import {
   canEditLotPackSize,
   consumeIcon,
@@ -23,7 +23,8 @@ import { ExpiryStack, PrimaryButton, useLotName } from "../ui/parts";
 import { type DateChoice, SetDateSheet } from "../ui/SetDateSheet";
 import { SplitQuantities } from "../ui/SplitQuantities";
 import { Stepper } from "../ui/Stepper";
-import { countLabel } from "../ui/StockCard";
+import { countLabel, partName } from "../ui/StockCard";
+import { useLearnedMessage, useUndoable } from "../ui/toast";
 
 export function QuantitySheet({
   lot,
@@ -35,6 +36,8 @@ export function QuantitySheet({
   householdId: string;
 }) {
   const { send } = useCommands(householdId);
+  const undoable = useUndoable(householdId);
+  const learned = useLearnedMessage(householdId);
   const { t } = useTranslation();
   const name = useLotName()(lot, lot.variant);
   const [total, setTotal] = useState(lot.units);
@@ -49,18 +52,39 @@ export function QuantitySheet({
   const [eaten, setEaten] = useState<number | null>(null);
   const removed = -change;
   const dirty = change !== 0 || packChanged || date !== null;
+  function savedMessage(
+    outcome: RemovalOutcome,
+    expiry: ReturnType<typeof setExpiryCommand> | null,
+  ): string | null {
+    if (change > 0) return t("detail.addedMore", { name, count: change });
+    if (change < 0) {
+      return typeof outcome === "object"
+        ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
+        : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
+    }
+    if (!expiry) return null;
+    return (
+      learned(expiry, lot) ??
+      t("flows.setDate.saved", { name: partName(name, lot, expiry.units ?? undefined) })
+    );
+  }
   function save(outcome: RemovalOutcome = "gone") {
-    send({
+    const expiry =
+      date && total > 0
+        ? setExpiryCommand(lot, date.expiresOn, date.dateKind, {
+            units: Math.min(date.units ?? total, total),
+          })
+        : null;
+    const command = {
       ...checkStockCommand(lot.foodId, [lotEdit(lot, total, outcome)]),
-      expiry:
-        date && total > 0
-          ? setExpiryCommand(lot, date.expiresOn, date.dateKind, {
-              units: Math.min(date.units ?? total, total),
-            })
-          : null,
+      expiry,
       pack: packChanged ? setPackSizeCommand(lot.foodId, packSize, lot.variant, true) : null,
-    });
+    };
+    // One command carries the count, the date and the pack size, so one undo takes all back.
+    const message = savedMessage(outcome, expiry);
     onClose();
+    if (message) undoable(command, message);
+    else send(command);
   }
 
   if (editingDate) {
@@ -95,7 +119,7 @@ export function QuantitySheet({
             </button>
           )}
           <div className="min-w-0">
-            <h2 aria-live="polite" className="m-0 text-[21px] font-extrabold leading-tight">
+            <h2 aria-live="polite" className="sheet-title">
               {eaten !== null
                 ? t("detail.splitTitle", { count: removed })
                 : change < 0
@@ -197,7 +221,7 @@ export function QuantitySheet({
               <div className="flex min-h-14 gap-1.5">
                 <ActionButton
                   icon={consumeIcon(lot)}
-                  label={t(isLiquid(lot) ? "actions.drunk" : "actions.eaten")}
+                  label={t(isDrink(lot) ? "actions.drunk" : "actions.eaten")}
                   onClick={() => save("eaten")}
                 />
                 <ActionButton

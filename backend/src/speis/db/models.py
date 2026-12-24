@@ -36,7 +36,10 @@ from speis.domain import (
     Level,
     Locale,
     LocationKind,
+    NudgeKind,
+    NudgeState,
     PriceSource,
+    Prompt,
     Role,
 )
 
@@ -79,6 +82,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     onboarded_at: Mapped[datetime | None]
     digest_times: Mapped[list[time]] = mapped_column(ARRAY(Time()), server_default="{08:00}")
+    # The last day, in household time, without reminders, digests or trip pushes for this person.
+    reminders_paused_until: Mapped[date | None]
 
 
 class UserSession(Base):
@@ -89,6 +94,58 @@ class UserSession(Base):
     created_at: Mapped[datetime]
     last_seen_at: Mapped[datetime]
     expires_at: Mapped[datetime]
+
+
+class ClosedPrompt(Base):
+    """An offer this person closed, so no device of theirs shows it again."""
+
+    __tablename__ = "closed_prompts"
+
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    prompt: Mapped[Prompt] = mapped_column(Text(), primary_key=True)
+    closed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Nudge(Base):
+    """A push a person asked for once in a household, about one lot at one slot. `nudges.py`
+    holds the moves between its states. Each person gets a kind at most once per household, and
+    the household has at most one that is not cancelled: the first to book it gets it."""
+
+    __tablename__ = "nudges"
+    __table_args__ = (
+        CheckConstraint("kind in ('first_check')", name="kind"),
+        CheckConstraint(
+            "state in ('booked', 'sent', 'landed', 'cancelled', 'dropped')", name="state"
+        ),
+        CheckConstraint("(sent_at is not null) = (state in ('sent', 'landed'))", name="sent"),
+        CheckConstraint("(landed_at is not null) = (state = 'landed')", name="landed"),
+        UniqueConstraint("user_id", "household_id", "kind", name="uq_nudges_once"),
+        Index(
+            "uq_nudges_household",
+            "household_id",
+            "kind",
+            unique=True,
+            postgresql_where=sql_text("state <> 'cancelled'"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    household_id: Mapped[UUID] = mapped_column(ForeignKey("households.id", ondelete="CASCADE"))
+    kind: Mapped[NudgeKind] = mapped_column(Text())
+    # The lot's natural key. A lot that moved, merged or went is no longer the one booked.
+    food_id: Mapped[UUID]
+    location_id: Mapped[UUID]
+    expires_on: Mapped[date | None]
+    variant: Mapped[str | None]
+    # The household-local wall time to send at.
+    due_slot: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    state: Mapped[NudgeState] = mapped_column(Text())
+    booked_at: Mapped[datetime]
+    sent_at: Mapped[datetime | None]
+    landed_at: Mapped[datetime | None]
 
 
 class PushSubscription(Base):
@@ -118,6 +175,10 @@ class Household(Base):
     receipt_mail_at: Mapped[datetime | None]
     # When the last push about a shopping trip went out, so one goes out at most every 30 minutes.
     trip_pushed_at: Mapped[datetime | None]
+    # Households from before the first check shipped never get it.
+    offers_first_check: Mapped[bool] = mapped_column(server_default="true")
+    # When a member last started or ended a shopping trip.
+    last_trip_at: Mapped[datetime | None]
 
 
 class Membership(Base):
@@ -140,10 +201,12 @@ class Membership(Base):
     icon: Mapped[HomeIcon] = mapped_column(Text(), server_default="cottage")
     has_starter_name: Mapped[bool] = mapped_column(server_default="false")
     notify_expiry: Mapped[bool | None]
+    notify_check: Mapped[bool] = mapped_column(server_default="true")
     notify_trips: Mapped[bool] = mapped_column(server_default="true")
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now())
     last_digest_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
     unsure_nudged_on: Mapped[date | None]
+    shortcut_token: Mapped[str | None] = mapped_column(unique=True)
 
     @classmethod
     def is_main(cls) -> ColumnElement[bool]:
@@ -161,6 +224,16 @@ class Membership(Base):
     @classmethod
     def expiry_reminders_enabled(cls) -> ColumnElement[bool]:
         return func.coalesce(cls.notify_expiry, cls.is_main())
+
+    def reminds_of_expiry(self, user: User) -> bool:
+        """`expiry_reminders_enabled` for a loaded membership of `user`."""
+        if self.notify_expiry is not None:
+            return self.notify_expiry
+        return self.household_id == user.main_household_id
+
+    @classmethod
+    def reminders_enabled(cls) -> ColumnElement[bool]:
+        return or_(cls.expiry_reminders_enabled(), cls.notify_check)
 
 
 class ShoppingTrip(Base):
@@ -417,6 +490,7 @@ class FoodHabit(Base):
     fixed_shelf_lives: Mapped[dict[str, int]] = mapped_column(JSONB(), server_default="{}")
     add_count: Mapped[int] = mapped_column(Integer(), server_default="0")
     last_added_at: Mapped[datetime | None]
+    recent_add_days: Mapped[list[str]] = mapped_column(JSONB(), server_default="[]")
     # The units always wanted at home: pieces for a food counted by the piece, else containers.
     # Below it, the food goes on the shopping list.
     min_quantity: Mapped[int] = mapped_column(Integer(), server_default="1")
@@ -638,9 +712,21 @@ class RecipeIngredient(Base):
     staple: Mapped[bool] = mapped_column(server_default="false")
 
 
+class FailedReceiptMail(Base):
+    __tablename__ = "failed_receipt_mail"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    reason: Mapped[str]
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class WaitingReceipt(Base):
-    """A receipt that arrived by email or was parked from a scan or upload and waits for someone
-    to review it. Only the lines read from it, never the mail, PDF, or photo."""
+    """A receipt that arrived by email or the shortcut, or was read in the app, and waits until
+    someone adds it or throws it away. Only the lines read from it and two fingerprints, never
+    the mail, PDF, or photo."""
 
     __tablename__ = "waiting_receipts"
 
@@ -654,6 +740,9 @@ class WaitingReceipt(Base):
     missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     capture_id: Mapped[UUID | None] = mapped_column(default=None)
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # SHA-256 of the uploaded bytes and of the lines read, to find a repeated upload.
+    upload_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
+    content_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
 
 
 class ForwardingConfirmation(Base):
@@ -678,6 +767,13 @@ class ForwardingConfirmation(Base):
     link: Mapped[str]
     code: Mapped[str | None]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def stock_minimum(food: Food, habit: FoodHabit | None) -> int:
+    """Leftovers are made at home, even when an older habit has the default of one."""
+    if food.category == "leftovers":
+        return 0
+    return habit.min_quantity if habit else 1
 
 
 def pack_size(food: Food, habit: FoodHabit | None) -> int | None:

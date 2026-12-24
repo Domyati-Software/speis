@@ -10,31 +10,38 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { learnedShelfLife } from "../data/apply";
+import { setMinQuantityCommand } from "../data/commands";
 import { useCommands, useFoodMap, useHousehold, useSpeis } from "../data/queries";
 import type { Command, CommandResult } from "../data/speis";
 import { Icon } from "./Icon";
 import { durationLabel, type StockItem } from "./model";
-import { useLotName } from "./parts";
+import { useLotName, useName } from "./parts";
 
 type Toast = {
   id: number;
   message: string;
   /** An error is red with a warning sign, so a failure never looks like a success. */
   tone?: "success" | "error";
+  /** Why the server rejected the command this toast is about. */
+  rejected?: CommandResult["reason"];
   commandId?: string;
   onSaving?: (saving: NonNullable<CommandResult["saving"]>) => string;
   undo?: () => void;
+  restock?: { commandId: string; name: string; stop: () => void }[];
+  stop?: () => void;
   /** Runs when the toast goes away without an undo: the deferred half of a destructive action. */
   commit?: () => void;
 };
 
 const TOAST_CARD =
-  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-[#1e2621] py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] dark:bg-[#edeae2] dark:text-[#1e2621]";
-const TOAST_ICON = "shrink-0 text-[#9fd3b4] dark:text-[#2e6a4c]";
+  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-ink py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-canvas shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]";
+const TOAST_ICON = "shrink-0 text-chart-eaten dark:text-brand";
 const TOAST_ACTION =
-  "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-[#9fd3b4] dark:text-[#1f4d36]";
+  "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-chart-eaten dark:text-forest-card";
 
 const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);
+
+const ToastDismissContext = createContext<(commandId: string) => void>(() => undefined);
 
 const ToastTarget = createContext<(node: HTMLDivElement | null) => void>(() => undefined);
 
@@ -67,13 +74,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     settle();
     setToast(null);
   }, [settle]);
+  const dismissCommand = useCallback((commandId: string) => {
+    if (waiting.current?.commandId === commandId) {
+      waiting.current = null;
+    }
+    setToast((current) => (current?.commandId === commandId ? null : current));
+  }, []);
 
   const toastId = toast?.id;
+  const [hover, setHover] = useState<number>();
+  const [focus, setFocus] = useState<number>();
+  const paused = hover === toastId || focus === toastId;
+  const remaining = useRef(5000);
   useEffect(() => {
-    if (!toastId) return;
-    const timer = setTimeout(dismiss, 5000);
-    return () => clearTimeout(timer);
-  }, [toastId, dismiss]);
+    if (toastId) remaining.current = 5000;
+  }, [toastId]);
+  useEffect(() => {
+    if (!toastId || paused) return;
+    const started = performance.now();
+    const timer = setTimeout(dismiss, remaining.current);
+    return () => {
+      clearTimeout(timer);
+      remaining.current -= performance.now() - started;
+    };
+  }, [toastId, dismiss, paused]);
 
   useEffect(() => {
     const hidden = () => document.visibilityState === "hidden" && settle();
@@ -90,13 +114,34 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () =>
       sync.onResult((result) => {
         if (result.status === "rejected") {
+          const { reason } = result;
+          // Every line of a receipt someone else took is rejected at once: say it once.
+          if (reason === "receipt_gone" && waiting.current?.rejected === reason) return;
           show({
             tone: "error",
-            message: t(result.reason === "stock_changed" ? "sync.changed" : "sync.rejected"),
+            rejected: reason,
+            message: t(
+              reason === "stock_changed"
+                ? "sync.changed"
+                : reason === "receipt_gone"
+                  ? "sync.receiptGone"
+                  : "sync.rejected",
+            ),
           });
           return;
         }
         const current = waiting.current;
+        const added = current?.restock?.find((row) => row.commandId === result.id);
+        if (current && added && result.listed) {
+          const updated = {
+            ...current,
+            id: ++nextId.current,
+            message: t("shopping.restocked", { name: added.name }),
+            stop: added.stop,
+          };
+          waiting.current = updated;
+          setToast(updated);
+        }
         if (result.saving && current?.commandId === result.id && current.onSaving) {
           setToast({ ...current, tone: "success", message: current.onSaving(result.saving) });
         }
@@ -108,15 +153,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const success = toast?.tone === "success";
   const error = toast?.tone === "error";
   const card = toast && (
+    // biome-ignore lint/a11y/noStaticElementInteractions: Hover and focus only pause the status timer.
     <div
       key={toast.id}
+      onPointerEnter={(e) => {
+        if (toast.stop && e.pointerType === "mouse") setHover(toast.id);
+      }}
+      onPointerLeave={() => setHover(undefined)}
+      onFocus={() => setFocus(toast.id)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocus(undefined);
+      }}
       role={error ? "alert" : "status"}
       className={
         success
           ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-2 text-xs font-bold leading-snug text-white shadow-lg animate-[toast-in_160ms_var(--ease-out)]"
           : error
             ? "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-danger py-2.5 pr-1.5 pl-4 text-[15px] font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]"
-            : TOAST_CARD
+            : toast.stop
+              ? `${TOAST_CARD} flex-wrap`
+              : TOAST_CARD
       }
     >
       {success ? (
@@ -132,47 +188,59 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       )}
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{toast.message}</span>
       {toast.undo && (
-        <button
-          type="button"
-          onClick={() => {
-            waiting.current = null;
-            toast.undo?.();
-            setToast(null);
-          }}
-          className={
-            success ? "pressable min-h-10 shrink-0 whitespace-nowrap font-extrabold" : TOAST_ACTION
-          }
-        >
-          {!success && <Icon name="undo" size={18} className="shrink-0" />}
-          {t("common.undo")}
-        </button>
+        <div className={toast.stop ? "flex w-full flex-wrap justify-end gap-x-2" : "contents"}>
+          {toast.stop && (
+            <button type="button" className={TOAST_ACTION} onClick={toast.stop}>
+              {t("shopping.stop")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              waiting.current = null;
+              toast.undo?.();
+              setToast(null);
+            }}
+            className={
+              success
+                ? "pressable min-h-11 shrink-0 whitespace-nowrap font-extrabold"
+                : TOAST_ACTION
+            }
+          >
+            {!success && !toast.stop && <Icon name="undo" size={18} className="shrink-0" />}
+            {t("common.undo")}
+          </button>
+        </div>
       )}
       <span
         aria-hidden="true"
+        style={{ animationPlayState: paused ? "paused" : "running" }}
         className={`absolute inset-x-0 bottom-0 h-[3px] origin-left animate-[toast-progress_5s_linear_forwards] ${
-          error ? "bg-white/60" : "bg-[#9fd3b4] dark:bg-[#2e6a4c]"
+          error ? "bg-white/60" : "bg-chart-eaten dark:bg-brand"
         }`}
       />
     </div>
   );
   return (
     <ToastContext.Provider value={show}>
-      <ToastTarget.Provider value={setTarget}>{children}</ToastTarget.Provider>
-      {target ? (
-        card && createPortal(card, target)
-      ) : (
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex max-w-md justify-center px-4"
-          style={
-            success
-              ? { top: "calc(48px + env(safe-area-inset-top))" }
-              : { bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }
-          }
-        >
-          {card}
-        </div>
-      )}
+      <ToastDismissContext.Provider value={dismissCommand}>
+        <ToastTarget.Provider value={setTarget}>{children}</ToastTarget.Provider>
+        {target ? (
+          card && createPortal(card, target)
+        ) : (
+          <div
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex max-w-md justify-center px-4"
+            style={
+              success
+                ? { top: "calc(48px + env(safe-area-inset-top))" }
+                : { bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }
+            }
+          >
+            {card}
+          </div>
+        )}
+      </ToastDismissContext.Provider>
     </ToastContext.Provider>
   );
 }
@@ -181,27 +249,78 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
+export function useDismissToast() {
+  return useContext(ToastDismissContext);
+}
+
+function useStopRestock(householdId: string) {
+  const { send, undo } = useCommands(householdId);
+  const toast = useToast();
+  const { t } = useTranslation();
+  return useCallback(
+    (foodId: string, name: string) => {
+      const command = {
+        ...setMinQuantityCommand(foodId, 0),
+        remove_auto: true,
+      };
+      send(command);
+      toast({ message: t("shopping.off", { name }), undo: () => undo(command.id) });
+    },
+    [send, undo, toast, t],
+  );
+}
+
+function restockFoodId(command: Command) {
+  switch (command.type) {
+    case "use_up":
+      return command.lot.food_id;
+    case "check_stock":
+      return command.purchase ? null : command.food_id;
+    case "set_min_quantity":
+      return command.min_quantity > 0 ? command.food_id : null;
+    default:
+      return null;
+  }
+}
+
+/** Only the server knows whether a command created a new entry across household devices. */
+export function useRestockActions(householdId: string) {
+  const stop = useStopRestock(householdId);
+  const foods = useFoodMap(householdId);
+  const nameOf = useName();
+  return (list: readonly Command[]) =>
+    list.flatMap((cmd) => {
+      const id = restockFoodId(cmd);
+      const food = id && foods?.get(id);
+      if (!food) return [];
+      const name = nameOf(food.names);
+      return [{ commandId: cmd.id, name, stop: () => stop(food.id, name) }];
+    });
+}
+
 /** Sends one or more stock commands, after any they need first, and offers to undo them for five seconds. */
 export function useUndoable(householdId: string) {
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
+  const restock = useRestockActions(householdId);
   return useCallback(
     (
       next: Command | readonly Command[],
       message: string | Pick<Toast, "message" | "onSaving">,
       before: readonly Command[] = [],
     ) => {
-      const list = Array.isArray(next) ? next : [next];
+      const list: readonly Command[] = Array.isArray(next) ? next : [next];
       if (list.length === 0) return;
       send(...before, ...list);
       toast({
         ...(typeof message === "string" ? { message } : { ...message, commandId: list[0]?.id }),
+        restock: restock(list),
         undo: () => {
           for (const cmd of [...list].reverse()) undo(cmd.id);
         },
       });
     },
-    [send, undo, toast],
+    [send, undo, toast, restock],
   );
 }
 

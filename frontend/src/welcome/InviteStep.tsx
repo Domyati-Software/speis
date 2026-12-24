@@ -11,7 +11,7 @@ function InviteScene({ ready }: { ready: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className="invite-scene grid place-items-center overflow-hidden rounded-3xl bg-brand-soft text-brand-ink"
+      className="invite-scene grid place-items-center overflow-hidden surface-feature"
     >
       <svg aria-hidden="true" className="size-full" viewBox="0 0 320 165" fill="none">
         <path

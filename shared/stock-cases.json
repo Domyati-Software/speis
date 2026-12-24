@@ -40,8 +40,8 @@
   },
   "cases": [
     {"name": "merge partial packs preserves physical units across capacities", "stock": [{"variant": "old", "units": 1, "bottle_pack_size": 6, "missing_bottles": 3}, {"variant": "new", "units": 1, "bottle_pack_size": 12, "missing_bottles": 6}], "command": {"type": "set_variant", "id": "00000000-0000-4000-8000-0000000c0084", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "old"}, "variant": "new"}, "expected": [{"variant": "new", "units": 1, "bottle_pack_size": 12, "missing_bottles": 3}], "units": 1},
-    {"name": "subtract bottles from whole packs", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 3, "missing_bottles": 0, "bottle_pack_size": 6}], "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0010", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "units": 3, "bottle_pack_size": 6}, "expected": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 3, "missing_bottles": 3, "bottle_pack_size": 6, "level": "full", "opened_on": null}], "units": 3},
-    {"name": "subtract across a partial pack", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 3, "missing_bottles": 3, "bottle_pack_size": 6}], "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0010", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "units": 4, "bottle_pack_size": 6}, "expected": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 2, "missing_bottles": 1, "bottle_pack_size": 6, "level": "full", "opened_on": null}], "units": 4},
+    {"name": "subtract bottles from whole packs", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 3, "missing_bottles": 0, "bottle_pack_size": 6}], "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0010", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "units": 3, "bottle_pack_size": 6}, "expected": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 3, "missing_bottles": 3, "bottle_pack_size": 6, "level": "full", "opened_on": null, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}], "units": 3},
+    {"name": "subtract across a partial pack", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 3, "missing_bottles": 3, "bottle_pack_size": 6}], "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0010", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "units": 4, "bottle_pack_size": 6}, "expected": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 2, "missing_bottles": 1, "bottle_pack_size": 6, "level": "full", "opened_on": null, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}], "units": 4},
     {"name": "remove last partial pack", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "units": 1, "missing_bottles": 3, "bottle_pack_size": 6}], "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0010", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "units": 3, "bottle_pack_size": 6}, "expected": [], "units": 3},
     {
       "name": "add to an empty stock creates a lot",
@@ -84,7 +84,7 @@
       "name": "use_up takes the opened unit first",
       "stock": [{"units": 3, "level": "half", "opened_on": "2026-12-03"}],
       "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0010", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
-      "expected": [{"units": 2}],
+      "expected": [{"units": 2, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
@@ -112,77 +112,77 @@
       "name": "discard follows the use_up rules",
       "stock": [{"units": 2, "level": "low", "opened_on": "2026-11-30"}],
       "command": {"type": "discard", "id": "00000000-0000-4000-8000-0000000c0014", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
-      "expected": [{"units": 1}],
+      "expected": [{"units": 1, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_level below full on a sealed lot opens it today",
       "stock": [{}],
       "command": {"type": "set_level", "id": "00000000-0000-4000-8000-0000000c0020", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "level": "half"},
-      "expected": [{"level": "half", "opened_on": "2026-12-04"}],
+      "expected": [{"level": "half", "opened_on": "2026-12-04", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_level keeps an earlier opening date",
       "stock": [{"level": "half", "opened_on": "2026-12-02"}],
       "command": {"type": "set_level", "id": "00000000-0000-4000-8000-0000000c0021", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "level": "low"},
-      "expected": [{"level": "low", "opened_on": "2026-12-02"}],
+      "expected": [{"level": "low", "opened_on": "2026-12-02", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "open without a shorter date marks the lot opened",
       "stock": [{"units": 2}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0030", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
-      "expected": [{"units": 2, "opened_on": "2026-12-04"}],
+      "expected": [{"units": 2, "opened_on": "2026-12-04", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "open with a shorter date splits the opened unit off",
       "stock": [{"units": 2}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0031", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "opened_expires_on": "2026-12-07"},
-      "expected": [{"units": 1}, {"expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true}],
+      "expected": [{"units": 1, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}, {"expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "open with a shorter date moves a single unit to the new date",
       "stock": [{}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0032", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "opened_expires_on": "2026-12-07"},
-      "expected": [{"expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true}],
+      "expected": [{"expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "open never makes a date later",
       "stock": [{"expires_on": "2026-12-05"}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0033", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-05"}, "opened_expires_on": "2026-12-07"},
-      "expected": [{"expires_on": "2026-12-05", "opened_on": "2026-12-04"}],
+      "expected": [{"expires_on": "2026-12-05", "opened_on": "2026-12-04", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "open into an existing lot with the shorter date merges",
       "stock": [{"units": 2}, {"expires_on": "2026-12-07", "added_at": "2026-12-03T08:00:00+01:00", "last_confirmed_at": "2026-12-03T08:00:00+01:00"}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0034", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "opened_expires_on": "2026-12-07"},
-      "expected": [{"units": 1}, {"expires_on": "2026-12-07", "units": 2, "opened_on": "2026-12-04", "last_confirmed_at": "2026-12-03T08:00:00+01:00"}],
+      "expected": [{"units": 1, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}, {"expires_on": "2026-12-07", "units": 2, "opened_on": "2026-12-04", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "move without units moves the whole lot, opened unit included",
       "stock": [{"units": 2, "level": "half", "opened_on": "2026-12-02"}],
       "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0040", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000103"},
-      "expected": [{"location_id": "00000000-0000-4000-8000-000000000103", "units": 2, "level": "half", "opened_on": "2026-12-02"}],
+      "expected": [{"location_id": "00000000-0000-4000-8000-000000000103", "units": 2, "level": "half", "opened_on": "2026-12-02", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 2
     },
     {
       "name": "move of some units moves sealed ones and leaves the opened one",
       "stock": [{"units": 3, "level": "half", "opened_on": "2026-12-02"}],
       "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0041", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000103", "units": 2},
-      "expected": [{"units": 1, "level": "half", "opened_on": "2026-12-02"}, {"location_id": "00000000-0000-4000-8000-000000000103", "units": 2}],
+      "expected": [{"units": 1, "level": "half", "opened_on": "2026-12-02"}, {"location_id": "00000000-0000-4000-8000-000000000103", "units": 2, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 2
     },
     {
       "name": "move into a lot with the same key merges",
       "stock": [{}, {"location_id": "00000000-0000-4000-8000-000000000103", "units": 2}],
       "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0042", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000103"},
-      "expected": [{"location_id": "00000000-0000-4000-8000-000000000103", "units": 3}],
+      "expected": [{"location_id": "00000000-0000-4000-8000-000000000103", "units": 3, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
@@ -196,63 +196,63 @@
       "name": "freeze moves the lot to the freezer with a new best-before date",
       "stock": [{"food_id": "00000000-0000-4000-8000-000000000f02", "date_kind": "use_by", "expires_on": "2026-12-05"}],
       "command": {"type": "freeze", "id": "00000000-0000-4000-8000-0000000c0050", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f02", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-05"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04"},
-      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "date_kind": "best_before", "estimated": true}],
+      "expected": [{"food_id": "00000000-0000-4000-8000-000000000f02", "location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "date_kind": "best_before", "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "freeze of one unit leaves the rest",
       "stock": [{"units": 3}],
       "command": {"type": "freeze", "id": "00000000-0000-4000-8000-0000000c0051", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "units": 1},
-      "expected": [{"units": 2}, {"location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "estimated": true}],
+      "expected": [{"units": 2}, {"location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_expiry moves the lot to its new date and clears the review mark",
       "stock": [{"expires_on": null, "needs_review": true}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0060", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": null}, "expires_on": "2026-12-09", "date_kind": "use_by"},
-      "expected": [{"expires_on": "2026-12-09", "date_kind": "use_by"}],
+      "expected": [{"expires_on": "2026-12-09", "date_kind": "use_by", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_expiry into a lot with the same key merges",
       "stock": [{"expires_on": "2026-12-08"}, {"units": 2}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0061", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-08"}, "expires_on": "2026-12-10", "date_kind": "best_before"},
-      "expected": [{"units": 3}],
+      "expected": [{"units": 3, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_expiry of some units splits them off with the new date",
       "stock": [{"units": 2, "needs_review": true}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0064", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 1},
-      "expected": [{"needs_review": true}, {"expires_on": "2027-01-15"}],
+      "expected": [{"needs_review": true}, {"expires_on": "2027-01-15", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_expiry of some units dates sealed ones and leaves the opened one",
       "stock": [{"units": 3, "level": "half", "opened_on": "2026-12-03"}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0065", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 2},
-      "expected": [{"level": "half", "opened_on": "2026-12-03"}, {"expires_on": "2027-01-15", "units": 2}],
+      "expected": [{"level": "half", "opened_on": "2026-12-03"}, {"expires_on": "2027-01-15", "units": 2, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 2
     },
     {
       "name": "set_expiry of more units than exist dates the whole lot",
       "stock": [{"units": 2}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0066", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 5},
-      "expected": [{"expires_on": "2027-01-15", "units": 2}],
+      "expected": [{"expires_on": "2027-01-15", "units": 2, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 2
     },
     {
       "name": "set_expiry of some units to the same date changes the kind of every unit",
       "stock": [{"units": 2, "estimated": true}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0067", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2026-12-10", "date_kind": "use_by", "units": 1},
-      "expected": [{"units": 2, "date_kind": "use_by"}],
+      "expected": [{"units": 2, "date_kind": "use_by", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 2
     },
     {
       "name": "set_expiry of some units merges into a lot with the new date",
       "stock": [{"units": 2}, {"expires_on": "2027-01-15"}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0068", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "expires_on": "2027-01-15", "date_kind": "best_before", "units": 1},
-      "expected": [{}, {"expires_on": "2027-01-15", "units": 2}],
+      "expected": [{}, {"expires_on": "2027-01-15", "units": 2, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
@@ -295,7 +295,7 @@
       "name": "gone follows the use_up rules",
       "stock": [{"units": 2, "level": "half", "opened_on": "2026-12-02"}],
       "command": {"type": "gone", "id": "00000000-0000-4000-8000-0000000c0021", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
-      "expected": [{"units": 1}],
+      "expected": [{"units": 1, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
@@ -309,14 +309,14 @@
       "name": "set_expiry with a typed date makes an estimated lot exact",
       "stock": [{"expires_on": "2026-12-08", "estimated": true}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0062", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-08"}, "expires_on": "2026-12-12", "date_kind": "best_before"},
-      "expected": [{"expires_on": "2026-12-12"}],
+      "expected": [{"expires_on": "2026-12-12", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_expiry with an estimate keeps the date estimated",
       "stock": [{"expires_on": "2026-12-03"}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0063", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-03"}, "expires_on": "2026-12-06", "date_kind": "best_before", "estimated": true},
-      "expected": [{"expires_on": "2026-12-06", "estimated": true}],
+      "expected": [{"expires_on": "2026-12-06", "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
@@ -344,7 +344,7 @@
       "name": "use_up of a variant takes from that lot only",
       "stock": [{"variant": "Schoko", "units": 2}, {"units": 2}],
       "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0083", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}},
-      "expected": [{"variant": "Schoko"}, {"units": 2}],
+      "expected": [{"variant": "Schoko", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}, {"units": 2}],
       "units": 1
     },
     {
@@ -386,28 +386,28 @@
       "name": "move keeps the variant and merges only with the same variant",
       "stock": [{"variant": "Schoko", "units": 2}, {"location_id": "00000000-0000-4000-8000-000000000103", "variant": "Schoko"}, {"location_id": "00000000-0000-4000-8000-000000000103"}],
       "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0089", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "to_location_id": "00000000-0000-4000-8000-000000000103", "units": 1},
-      "expected": [{"variant": "Schoko"}, {"location_id": "00000000-0000-4000-8000-000000000103", "variant": "Schoko", "units": 2}, {"location_id": "00000000-0000-4000-8000-000000000103"}],
+      "expected": [{"variant": "Schoko"}, {"location_id": "00000000-0000-4000-8000-000000000103", "variant": "Schoko", "units": 2, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}, {"location_id": "00000000-0000-4000-8000-000000000103"}],
       "units": 1
     },
     {
       "name": "freeze keeps the variant",
       "stock": [{"variant": "Schoko"}],
       "command": {"type": "freeze", "id": "00000000-0000-4000-8000-0000000c0090", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04"},
-      "expected": [{"variant": "Schoko", "location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "estimated": true}],
+      "expected": [{"variant": "Schoko", "location_id": "00000000-0000-4000-8000-000000000102", "expires_on": "2027-03-04", "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "open with a shorter date keeps the variant on the opened unit",
       "stock": [{"variant": "Schoko", "units": 2}],
       "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0091", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10", "variant": "Schoko"}, "opened_expires_on": "2026-12-07"},
-      "expected": [{"variant": "Schoko"}, {"variant": "Schoko", "expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true}],
+      "expected": [{"variant": "Schoko", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}, {"variant": "Schoko", "expires_on": "2026-12-07", "opened_on": "2026-12-04", "estimated": true, "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
       "name": "set_expiry keeps the variant",
       "stock": [{"variant": "Schoko", "expires_on": null, "needs_review": true}],
       "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0092", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": null, "variant": "Schoko"}, "expires_on": "2026-12-09", "date_kind": "use_by"},
-      "expected": [{"variant": "Schoko", "expires_on": "2026-12-09", "date_kind": "use_by"}],
+      "expected": [{"variant": "Schoko", "expires_on": "2026-12-09", "date_kind": "use_by", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
       "units": 1
     },
     {
@@ -463,17 +463,67 @@
       "name": "move keeps the code the lot came from",
       "stock": [{"units": 2, "barcode": "4001513000613"}],
       "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0208", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000102", "units": 1},
-      "expected": [{"barcode": "4001513000613"}, {"location_id": "00000000-0000-4000-8000-000000000102", "barcode": "4001513000613"}],
+      "expected": [{"barcode": "4001513000613"}, {"location_id": "00000000-0000-4000-8000-000000000102", "barcode": "4001513000613", "last_confirmed_at": "2026-12-04T18:30:00+01:00"}],
+      "units": 1
+    },
+    {
+      "name": "set_level records who sighted the lot and when",
+      "stock": [{}],
+      "actor": "ben",
+      "command": {"type": "set_level", "id": "00000000-0000-4000-8000-0000000c0210", "occurred_at": "2026-12-05T09:15:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "level": "half"},
+      "expected": [{"level": "half", "opened_on": "2026-12-05", "last_confirmed_at": "2026-12-05T09:15:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}],
+      "units": 1
+    },
+    {
+      "name": "open with split records sighting on both surviving and opened lots",
+      "stock": [{"units": 2}],
+      "actor": "ben",
+      "command": {"type": "open", "id": "00000000-0000-4000-8000-0000000c0211", "occurred_at": "2026-12-05T09:15:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "opened_expires_on": "2026-12-08"},
+      "expected": [{"units": 1, "last_confirmed_at": "2026-12-05T09:15:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}, {"expires_on": "2026-12-08", "opened_on": "2026-12-05", "estimated": true, "last_confirmed_at": "2026-12-05T09:15:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}],
+      "units": 1
+    },
+    {
+      "name": "partial move records sighting on moved lot only",
+      "stock": [{"units": 2}],
+      "actor": "ben",
+      "command": {"type": "move", "id": "00000000-0000-4000-8000-0000000c0212", "occurred_at": "2026-12-05T09:15:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}, "to_location_id": "00000000-0000-4000-8000-000000000103", "units": 1},
+      "expected": [{"units": 1}, {"location_id": "00000000-0000-4000-8000-000000000103", "units": 1, "last_confirmed_at": "2026-12-05T09:15:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}],
+      "units": 1
+    },
+    {
+      "name": "set_expiry records sighting on the redated lot",
+      "stock": [{"expires_on": null, "needs_review": true}],
+      "actor": "ben",
+      "command": {"type": "set_expiry", "id": "00000000-0000-4000-8000-0000000c0213", "occurred_at": "2026-12-05T09:15:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": null}, "expires_on": "2026-12-12", "date_kind": "best_before"},
+      "expected": [{"expires_on": "2026-12-12", "last_confirmed_at": "2026-12-05T09:15:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}],
+      "units": 1
+    },
+    {
+      "name": "partial use_up records sighting on the surviving lot",
+      "stock": [{"units": 2}],
+      "actor": "ben",
+      "command": {"type": "use_up", "id": "00000000-0000-4000-8000-0000000c0214", "occurred_at": "2026-12-05T09:15:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
+      "expected": [{"units": 1, "last_confirmed_at": "2026-12-05T09:15:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}],
+      "units": 1
+    },
+    {
+      "name": "out-of-order confirm does not overwrite a newer sighting",
+      "stock": [{"last_confirmed_at": "2026-12-06T12:00:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}],
+      "actor": "anna",
+      "command": {"type": "confirm", "id": "00000000-0000-4000-8000-0000000c0215", "occurred_at": "2026-12-04T18:30:00+01:00", "lot": {"food_id": "00000000-0000-4000-8000-000000000f01", "location_id": "00000000-0000-4000-8000-000000000101", "expires_on": "2026-12-10"}},
+      "expected": [{"last_confirmed_at": "2026-12-06T12:00:00+01:00", "last_confirmed_by": "00000000-0000-4000-8000-00000000000b"}],
       "units": 1
     }
   ],
   "shortfall_cases": [
+    {"name": "leftovers and disabled staples stay off the list when empty", "stock": [], "min_quantity": 0, "pack_size": null, "packs": 0},
     {"name": "a last unit nearly empty is short one", "stock": [{"level": "low", "opened_on": "2026-12-03"}], "min_quantity": 1, "pack_size": null, "packs": 1},
     {"name": "a nearly empty unit with a sealed one elsewhere is enough", "stock": [{"level": "low", "opened_on": "2026-12-03"}, {"expires_on": "2026-12-20"}], "min_quantity": 1, "pack_size": null, "packs": 0},
     {"name": "a half full unit still counts", "stock": [{"level": "half", "opened_on": "2026-12-03"}], "min_quantity": 1, "pack_size": null, "packs": 0},
     {"name": "kept at 3, two sealed and one nearly empty ask for one more", "stock": [{"units": 2}, {"expires_on": "2026-12-06", "level": "low", "opened_on": "2026-12-03"}], "min_quantity": 3, "pack_size": null, "packs": 1},
     {"name": "a lot of three with its opened unit nearly empty counts two", "stock": [{"units": 3, "level": "low", "opened_on": "2026-12-03"}], "min_quantity": 3, "pack_size": null, "packs": 1},
     {"name": "nothing at home is short the whole minimum", "stock": [], "min_quantity": 4, "pack_size": null, "packs": 4},
+    {"name": "more at home than the minimum is short nothing", "stock": [{"units": 5}], "min_quantity": 2, "pack_size": null, "packs": 0},
     {"name": "a minimum of 0 never lists, not even nearly empty", "stock": [{"level": "low", "opened_on": "2026-12-03"}], "min_quantity": 0, "pack_size": null, "packs": 0},
     {"name": "pieces count toward the minimum and buy whole packs", "stock": [{"units": 6}], "min_quantity": 10, "pack_size": 10, "packs": 1},
     {"name": "another food's lots do not count", "stock": [{"food_id": "00000000-0000-4000-8000-000000000f02", "units": 5}], "min_quantity": 1, "pack_size": null, "packs": 1}

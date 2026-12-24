@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest.mock import ANY, Mock
 
@@ -6,7 +7,7 @@ from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import Word, lines, recover_total, reseated, text
+from speis.receipts.photo import PhotoLine, Word, lines, recover_total, reseated, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
@@ -145,6 +146,137 @@ def test_a_lifted_count_moves_down_with_its_amount() -> None:
     ]
 
 
+def test_a_tax_letter_with_a_stray_digit_stays_in_the_slipped_column() -> None:
+    """OCR can read a stray digit before a tax letter (`0,99  7A`): it is still the price
+    column, so the slip runs on past it down to the count line that proves it."""
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("2,49 A",),
+        ("Butter", "0,99", "7A"),
+        ("Nudeln", "3,00 A"),
+        ("Joghurt 0,75 € x", "4"),
+        ("Brot", "2,20 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Butter  2,49 A",
+        "Nudeln  0,99  7A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Brot  2,20 A",
+    ]
+
+
+def _placed(*rows: tuple[tuple[str, float], ...]) -> list[list[Word]]:
+    """Rows of names at the left and amounts at the right, each word at its height on the
+    photo."""
+    return [
+        [Word(part, x=100 + 300 * i, y=y, height=16) for i, (part, y) in enumerate(row)]
+        for row in rows
+    ]
+
+
+def test_a_price_column_a_curl_lifted_a_row_goes_back_where_it_runs_steadily() -> None:
+    """Curled paper lifts the price column about 30 pixels against the names, half a row and
+    more, so OCR reads each name with the next item's amount. Put back, each amount sits as far
+    above its name as those above and below the block, which only a real slip does."""
+    slipped = _placed(
+        (("Milch", 100), ("1,19 A", 70)),
+        (("2,49 A", 91),),
+        (("Brot", 120), ("0,99 A", 111)),
+        (("Nudeln", 140), ("3,00 A", 131)),
+        (("Salz", 160), ("A", 151)),
+        (("Tee", 180), ("1,50 A", 152)),
+    )
+
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Brot  2,49 A",
+        "Nudeln  0,99 A",
+        "Salz  3,00 A",
+        "Tee  1,50 A",
+    ]
+
+
+def test_amounts_that_run_steadily_beside_their_names_stay() -> None:
+    """A lone amount whose name OCR lost, above a row whose amount it lost: moving the column
+    would put every amount a whole row off its name."""
+    rows = _placed(
+        (("Milch", 100), ("1,19 A", 70)),
+        (("2,49 A", 80),),
+        (("Brot", 120), ("0,99 A", 90)),
+        (("Nudeln", 140), ("3,00 A", 110)),
+        (("Salz", 160),),
+        (("Tee", 180), ("1,50 A", 150)),
+    )
+
+    assert reseated(rows) == rows
+
+
+def test_a_weighed_item_whose_amount_the_curl_lifted_gets_it_back_from_its_weight_line() -> None:
+    """A weighed item prints its amount beside its name and its weight on a line of its own.
+    The curl lifts the column so that the item's amount stands alone above it and the weight
+    line holds the next item's amount: both go one line down, and the weight line keeps no
+    amount, since only that runs as steadily as the rows above and below."""
+    slipped = _placed(
+        (("Quark", 100), ("0,85 A", 80)),
+        (("0,42 A", 100),),
+        (("Pastinaken", 120), ("3,80 €/kg", 128)),
+        (("0,110 kg x", 137), ("1,05 AW", 141)),
+        (("Lauch", 158),),
+        (("Salz", 178), ("0,65 A", 163)),
+    )
+
+    assert [text(row) for row in reseated(slipped)] == [
+        "Quark  0,85 A",
+        "Pastinaken  3,80 €/kg  0,42 A",
+        "0,110 kg x",
+        "Lauch  1,05 AW",
+        "Salz  0,65 A",
+    ]
+
+
+def test_a_count_line_keeps_the_amount_its_count_proves() -> None:
+    """Its amount stands level with the name while those around it run higher, but the count
+    times the price makes it, so it is no amount lifted from the row below."""
+    rows = _placed(
+        (("Milch", 100), ("1,19 A", 80)),
+        (("Brot 1,25 €2", 120), ("2,50 A", 120)),
+        (("Nudeln", 140),),
+        (("Salz", 160), ("0,65 A", 140)),
+    )
+
+    assert reseated(rows) == rows
+
+
+def test_the_last_row_of_a_slipped_block_keeps_the_number_of_its_name() -> None:
+    slipped = _rows(
+        ("Milch", "1,19 A"),
+        ("3,00 A",),
+        ("Joghurt 0,75 € x  4", "0,99 A"),
+        ("Babymilch", "2"),
+        ("Salz", "0,65 A"),
+    )
+    assert [text(row) for row in reseated(slipped)] == [
+        "Milch  1,19 A",
+        "Joghurt 0,75 € x  4  3,00 A",
+        "Babymilch  2  0,99 A",
+        "Salz  0,65 A",
+    ]
+
+
+def test_a_named_row_keeps_an_amount_that_runs_steadily_beside_it() -> None:
+    """The row under lost its amount, but moving the one above down would put it a whole row
+    off its name."""
+    rows = _placed(
+        (("Milch", 100), ("1,19 A", 80)),
+        (("Brot", 120), ("0,99 A", 101)),
+        (("Nudeln", 140),),
+        (("Salz", 160), ("0,65 A", 141)),
+    )
+
+    assert reseated(rows) == rows
+
+
 def test_amounts_stay_where_the_count_does_not_prove_a_slip() -> None:
     rows = _rows(
         ("Milch", "1,19 A"),
@@ -195,6 +327,164 @@ def test_a_narrow_block_of_print_is_enlarged_even_when_the_merged_rows_parse(
     words = [photo.box_word(label, box) for label, box in recovered.boxes]
     parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
     assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
+
+
+def _paper_read(
+    amounts: tuple[str, str], total: str = "3,28"
+) -> Callable[[Image.Image], photo.Read]:
+    """OCR of a band of an EDEKA paper receipt, its rows two lines apart and in the band's
+    coordinates, with `amounts` beside the two items and `total` under them."""
+
+    def read(crop: Image.Image) -> photo.Read:
+        rows = [
+            ("EDEKA", ""),
+            ("", "EUR"),
+            ("Nudeln", amounts[0]),
+            ("Milch", amounts[1]),
+            ("Posten: 2", ""),
+            ("SUMME €", total),
+        ]
+        boxes = []
+        for i, row in enumerate(rows):
+            y = 2 * (20 + 50 * i)
+            for label, x, width in zip(row, (40, crop.width - 160), (240, 120), strict=True):
+                if label:
+                    boxes.append(
+                        (label, [(x, y), (x + width, y), (x + width, y + 60), (x, y + 60)])
+                    )
+        return photo.Read(boxes, 0.99)
+
+    return read
+
+
+def _stacked_letters(*, header: bool = False) -> photo.Read:
+    """A first read that lost an amount and merged the tax letters into one tall box, with as
+    many boxes as a stretched reread when it also read the `header`."""
+
+    def box(label: str, x: float, y: float, w: float, h: float) -> tuple[str, list]:
+        return (label, [(x, y), (x + w, y), (x + w, y + h), (x, y + h)])
+
+    return photo.Read(
+        [
+            *([box("EDEKA", 50, 50, 150, 30)] if header else []),
+            box("EUR", 400, 100, 60, 30),
+            box("Nudeln", 50, 150, 120, 30),
+            box("AAAA", 470, 140, 20, 120),
+            box("Milch", 50, 200, 120, 30),
+            box("1,99", 400, 200, 60, 30),
+            box("Posten: 2", 50, 250, 150, 30),
+            box("SUMME €", 50, 300, 150, 30),
+            box("3,28", 400, 300, 60, 30),
+        ],
+        0.95,
+    )
+
+
+def _parsed(read: photo.Read) -> list[tuple[str, int | None]]:
+    words = [photo.box_word(label, box) for label, box in read.boxes]
+    parsed = parse_receipt("\n".join(map(text, lines(words))), PHOTO_PARSERS)
+    assert parsed.missing is None
+    return [(line.name, line.unit_price_cents) for line in parsed.lines]
+
+
+def test_a_tax_letter_column_read_as_one_box_is_read_again_enlarged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """On a small photo the tax letters run together (`AAAA`) and the amounts are lost. Rows
+    stretched apart can still drop a comma (`1:29 A`); enlarged both ways they read whole."""
+    seen: list[int] = []
+    stretched = _paper_read(("1:29 A", "1,99 A"))
+    enlarged = _paper_read(("1,29 A", "1,99 A"))
+
+    def band(crop: Image.Image) -> photo.Read:
+        scale = 2 if crop.width > 800 else 1
+        seen.append(scale)
+        return (enlarged if scale == 2 else stretched)(crop)
+
+    monkeypatch.setattr(photo, "ocr", band)
+
+    recovered = photo.close_read(Image.new("RGB", (600, 1600)), _stacked_letters())
+
+    assert seen == [1, 2]
+    assert _parsed(recovered) == [("NUDELN", 129), ("MILCH", 199)]
+
+
+def test_stretched_rows_that_add_up_are_not_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[int] = []
+    stretched = _paper_read(("1,29 A", "1,99 A"))
+
+    def band(crop: Image.Image) -> photo.Read:
+        seen.append(crop.width)
+        return stretched(crop)
+
+    monkeypatch.setattr(photo, "ocr", band)
+
+    recovered = photo.close_read(Image.new("RGB", (600, 1600)), _stacked_letters())
+
+    assert len(seen) == 1
+    assert _parsed(recovered) == [("NUDELN", 129), ("MILCH", 199)]
+
+
+@pytest.mark.parametrize(
+    ("amounts", "total"),
+    [
+        # It lost every amount.
+        (("", ""), "3,28"),
+        # It overshoots the total.
+        (("11,29 A", "1,99 A"), "3,28"),
+        # It misread the total so that what it kept nearly adds up.
+        (("", "1,99 A"), "2,28"),
+    ],
+)
+def test_an_enlarged_read_no_closer_to_the_printed_total_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch, amounts: tuple[str, str], total: str
+) -> None:
+    seen: list[int] = []
+    stretched = _paper_read(("1:29 A", "1,99 A"))
+    enlarged = _paper_read(amounts, total)
+
+    def band(crop: Image.Image) -> photo.Read:
+        scale = 2 if crop.width > 800 else 1
+        seen.append(scale)
+        return (enlarged if scale == 2 else stretched)(crop)
+
+    monkeypatch.setattr(photo, "ocr", band)
+
+    recovered = photo.close_read(Image.new("RGB", (600, 1600)), _stacked_letters())
+
+    assert seen == [1, 2]
+    assert "1:29 A" in [label for label, _ in recovered.boxes]
+
+
+def test_a_reread_with_more_boxes_but_no_amount_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The stretched rows read every tax letter apart but lost the amounts the first read had."""
+    monkeypatch.setattr(photo, "ocr", _paper_read(("A", "A")))
+
+    recovered = photo.close_read(Image.new("RGB", (600, 1600)), _stacked_letters())
+
+    assert "1,99" in [label for label, _ in recovered.boxes]
+
+
+def test_stretched_rows_that_add_up_are_kept_with_as_many_boxes_as_the_first_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[int] = []
+    stretched = _paper_read(("1,29 A", "1,99 A"))
+
+    def band(crop: Image.Image) -> photo.Read:
+        seen.append(crop.width)
+        return stretched(crop)
+
+    monkeypatch.setattr(photo, "ocr", band)
+    first = _stacked_letters(header=True)
+
+    recovered = photo.close_read(Image.new("RGB", (600, 1600)), first)
+
+    assert len(stretched(Image.new("RGB", (600, 1)))[0]) == len(first.boxes)
+    assert len(seen) == 1
+    assert _parsed(recovered) == [("NUDELN", 129), ("MILCH", 199)]
 
 
 def test_sparse_close_read_pads_horizontally_without_upscaling_large_print(
@@ -251,12 +541,12 @@ def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
 
     monkeypatch.setattr(photo, "ocr", on_the_print)
     image = Image.new("RGB", (1500, 2000), "white")
-    transcript = [text(row) for row in lines(names)]
+    page = [photo.PhotoLine(text(row), row) for row in lines(names)]
 
-    retry = photo.retry_photo(image, names, transcript)
+    retry = photo.retry_photo(image, names, page)
 
     assert seen == [(440, 380)]
-    parsed = parse_receipt("\n".join(retry), PHOTO_PARSERS)
+    parsed = parse_receipt("\n".join(entry.text for entry in retry), PHOTO_PARSERS)
     assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
     assert photo.retry_photo(image, names, retry) == retry
     assert seen == [(440, 380)]
@@ -278,6 +568,22 @@ def test_separate_numeric_columns_keep_their_boundary() -> None:
         Word("2,49", x=190, y=80, height=24, width=42),
     ]
     assert text(row) == "5,  38  2,49"
+
+
+def test_close_word_boxes_join_with_one_space_but_keep_column_boundaries() -> None:
+    row = [
+        Word("VANILLEPUDD.", x=120, y=80, height=24, width=140),
+        Word(".KARAM", x=228, y=80, height=24, width=64),
+        Word("1,49 B", x=420, y=80, height=24, width=70),
+    ]
+    assert text(row) == "VANILLEPUDD. .KARAM  1,49 B"
+
+    overlapping = [
+        Word("SCHOKOPUDD.", x=120, y=80, height=24, width=140),
+        Word("KARAM", x=216, y=80, height=24, width=64),
+        Word("EUR", x=275, y=80, height=24, width=44),
+    ]
+    assert text(overlapping) == "SCHOKOPUDD. KARAM  EUR"
 
 
 def item_rows() -> list[list[Word]]:
@@ -308,10 +614,10 @@ def test_unqualified_totals_skip_the_retry(
             Word(amount, 180, 130, 20),
         ]
     )
-    transcript = [text(row) for row in rows]
-    original = transcript.copy()
-    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
-    assert transcript == original
+    page = [PhotoLine(text(row), row) for row in rows]
+    assert [entry.text for entry in recover_total(Image.new("RGB", (240, 200)), page)] == [
+        entry.text for entry in page
+    ]
     reread.assert_not_called()
 
 
@@ -329,10 +635,10 @@ def test_reread_requires_the_exact_label_with_high_confidence(
             Word("2,10", 180, 130, 20),
         ],
     ]
-    transcript = [text(row) for row in rows]
-    original = transcript.copy()
-    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
-    assert transcript == original
+    page = [PhotoLine(text(row), row) for row in rows]
+    assert [entry.text for entry in recover_total(Image.new("RGB", (240, 200)), page)] == [
+        entry.text for entry in page
+    ]
     engine.assert_called_once()
 
 
@@ -368,9 +674,9 @@ def test_tilted_total_uses_the_row_center_and_keeps_a_separate_currency() -> Non
         ],
         [Word("Bon", 40, 205, 20)],
     ]
-    transcript = [text(row) for row in rows]
-    recover_total(Image.new("RGB", (240, 230)), rows, transcript)
-    assert transcript[-2] == "Summe  2,10  €"
+    page = [PhotoLine(text(row), row) for row in rows]
+    recovered = recover_total(Image.new("RGB", (240, 230)), page)
+    assert recovered[-2].text == "Summe  2,10  €"
 
 
 def test_one_box_with_a_missing_letter_can_be_reread(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -380,9 +686,9 @@ def test_one_box_with_a_missing_letter_can_be_reread(monkeypatch: pytest.MonkeyP
         *item_rows(),
         [Word("Sume", 60, 130, 20, width=90), Word("2,10", 180, 130, 20)],
     ]
-    transcript = [text(row) for row in rows]
-    recover_total(Image.new("RGB", (240, 200)), rows, transcript)
-    assert transcript[-1] == "Summe  2,10"
+    page = [PhotoLine(text(row), row) for row in rows]
+    recovered = recover_total(Image.new("RGB", (240, 200)), page)
+    assert recovered[-1].text == "Summe  2,10"
     engine.assert_called_once()
 
 
@@ -394,10 +700,10 @@ def test_a_letter_spaced_total_is_reread_without_disabling_detection() -> None:
         (label.x, label.y), "S u m m e", fill="black", font_size=28, anchor="mm"
     )
     rows = [*item_rows(), [label, Word("2,10", 180, label.y, 20)]]
-    transcript = [text(row) for row in rows]
-    recover_total(image, rows, transcript)
-    assert transcript[-1] == "Summe  2,10"
-    assert len(parse_generic("\n".join(transcript)).lines) == 2
+    page = [PhotoLine(text(row), row) for row in rows]
+    recovered = recover_total(image, page)
+    assert recovered[-1].text == "Summe  2,10"
+    assert len(parse_generic("\n".join(entry.text for entry in recovered)).lines) == 2
 
     # The label retry turns detection off on the cached engine. The next scan needs it back.
     assert photo.ocr(image).boxes

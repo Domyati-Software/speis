@@ -79,7 +79,7 @@ export function CameraView({
   }, [flash]);
   const live = status === "live";
   const blocked = status === "denied" || status === "unavailable" || status === "failed";
-  const corner = `absolute size-7 border-4 transition-colors duration-150 ${green ? "border-[#7fe0a6]" : "border-white"}`;
+  const corner = `absolute size-7 border-4 transition-colors duration-150 ${green ? "border-cam-success" : "border-white"}`;
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-cam-2">
@@ -106,7 +106,7 @@ export function CameraView({
           <button
             type="button"
             onClick={onWake}
-            className="pressable min-h-11 rounded-full bg-white px-4 font-extrabold text-[#1f4d36]"
+            className="pressable min-h-11 rounded-full bg-white px-4 font-extrabold text-forest-card"
           >
             {t("add.camera.wake")}
           </button>
@@ -121,7 +121,7 @@ export function CameraView({
           <span className={`${corner} bottom-0 left-0 rounded-bl-[14px] border-t-0 border-r-0`} />
           <span className={`${corner} right-0 bottom-0 rounded-br-[14px] border-t-0 border-l-0`} />
           <span
-            className={`absolute inset-x-[18px] top-1/2 h-0.5 -translate-y-1/2 rounded-sm transition-colors duration-150 ${green ? "bg-[#7fe0a6]" : live ? "bg-[#9fd3b4]" : "bg-white/30"}`}
+            className={`absolute inset-x-[18px] top-1/2 h-0.5 -translate-y-1/2 rounded-sm transition-colors duration-150 ${green ? "bg-cam-success" : live ? "bg-chart-eaten" : "bg-white/30"}`}
           />
         </div>
       )}

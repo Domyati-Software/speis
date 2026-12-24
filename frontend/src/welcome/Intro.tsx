@@ -32,11 +32,11 @@ function ScanPreview() {
       <div aria-hidden="true" className="relative mx-auto w-full max-w-36">
         <div className="-rotate-3 drop-shadow-[0_4px_5px_rgba(27,56,39,.14)]">
           <ReceiptEdge />
-          <div className="bg-[#f8f4ea] px-2 py-2 font-mono text-[clamp(9px,2.7vw,11px)] text-[#26342a]">
+          <div className="bg-receipt px-2 py-2 font-mono text-[clamp(9px,2.7vw,11px)] text-receipt-ink">
             <div className="text-center font-bold uppercase tracking-widest">
               {t("flows.welcome.receipt")}
             </div>
-            <div className="my-2 space-y-1 border-y border-dashed border-[#c7c0b0] py-2">
+            <div className="my-2 space-y-1 border-y border-dashed border-receipt-line py-2">
               {previewItems.map(({ icon, names, price: amount }) => (
                 <div key={icon} className="flex justify-between uppercase">
                   <span>{names[language]}</span>
@@ -149,9 +149,7 @@ export function Intro({
           <span className="hidden size-9 shrink-0 items-center justify-center rounded-[14px] bg-brand text-white min-[360px]:flex">
             <Icon name="leaf" size={21} />
           </span>
-          <span className="mr-auto shrink-0 whitespace-nowrap text-[22px] font-extrabold">
-            Speis
-          </span>
+          <span className="app-display mr-auto shrink-0 whitespace-nowrap text-[24px]">Speis</span>
           <div className="[&>div]:w-[clamp(136px,40vw,168px)] [&_button]:px-1 [&_button]:text-[13px]">
             <div className="w-44 shrink-0">
               <LanguagePicker />
@@ -168,19 +166,19 @@ export function Intro({
             </button>
           )}
         </div>
-        <p className="m-0 text-lg font-extrabold leading-tight text-brand-ink [overflow-wrap:anywhere]">
+        <p className="m-0 text-lg font-bold leading-tight text-ink-2 [overflow-wrap:anywhere]">
           {firstName
             ? t("flows.welcome.greetingNamed", { name: firstName })
             : t("flows.welcome.greeting")}
         </p>
       </div>
       <div className="my-auto flex flex-col gap-3 [@media(max-height:700px)]:gap-2 max-[380px]:[&_h1]:text-[6.6vw]">
+        <ScanPreview />
         <Heading
           title={t("flows.welcome.tagline", { count: ITEM_COUNT })}
           body={t("flows.welcome.sub")}
         />
-        <ScanPreview />
-        <div className="flex flex-col gap-2 rounded-2xl bg-card p-3 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:p-2">
+        <div className="flex flex-col gap-2 surface-group p-3 [@media(max-height:700px)]:gap-1 [@media(max-height:700px)]:p-2">
           <p className="m-0 text-sm font-bold leading-snug">{t("flows.welcome.coverage")}</p>
           <StoreStrip />
         </div>

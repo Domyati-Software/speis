@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import type { ApiMe, ApiStock, Command } from "./speis";
+import type { ApiMe, ApiRecipe, ApiStock, Command } from "./speis";
 import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
 
 let saved: OutboxEntry[];
@@ -34,14 +34,19 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
     main_household_id: HOUSEHOLD,
     onboarded: true,
     digest_times: ["08:00"],
+    push_devices: 0,
+    closed_prompts: [],
+    reminders_paused_until: null,
     households: homes.map((id) => ({
       id,
       name: id,
       icon: "cottage",
       member_count: 1,
+      owner_count: 1,
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      notify_check: true,
       can_personalize: false,
     })),
   };
@@ -50,6 +55,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
 const api: SyncData = {
   me: async () => user(),
   foods: async () => catalog,
+  recipes: async () => [],
   stock: async () => server,
   send: async () => [],
 };
@@ -95,7 +101,7 @@ async function sentButUnseen() {
 }
 
 describe("restoring a saved profile", () => {
-  it("keeps the previous time offline and defaults to the main household", () => {
+  it("keeps the previous time offline and defaults expiry and check to the main household", () => {
     const client = new QueryClient();
     const households = [
       { isMain: true, notifyTrips: false },
@@ -104,20 +110,47 @@ describe("restoring a saved profile", () => {
     client.setQueryData(keys.me, { digestTime: "19:45", households });
     restoreCachedMe(client);
     expect(client.getQueryData(keys.me)).toEqual({
+      pushDevices: 0,
+      closedPrompts: ["reminder_card"],
+      remindersPausedUntil: null,
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true },
-        { ...households[1], notifyExpiry: false },
+        { ...households[0], notifyExpiry: true, notifyCheck: true },
+        { ...households[1], notifyExpiry: false, notifyCheck: false },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
   });
 
-  it("preserves explicit choices until the server can refresh them", () => {
+  it("backfills missing notifyCheck from notifyExpiry on multi-time profiles", () => {
+    const client = new QueryClient();
+    const households = [
+      { isMain: true, notifyExpiry: false, notifyTrips: true },
+      { isMain: false, notifyExpiry: true, notifyTrips: false },
+    ];
+    client.setQueryData(keys.me, { digestTimes: ["08:30", "20:00"], households });
+    restoreCachedMe(client);
+    expect(client.getQueryData(keys.me)).toEqual({
+      remindersPausedUntil: null,
+      pushDevices: 0,
+      closedPrompts: ["reminder_card"],
+      digestTimes: ["08:30", "20:00"],
+      households: [
+        { ...households[0], notifyCheck: false },
+        { ...households[1], notifyCheck: true },
+      ],
+    });
+    expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
+  });
+
+  it("preserves explicit choices including notifyCheck false until the server can refresh them", () => {
     const client = new QueryClient();
     const profile = {
       digestTimes: ["08:30", "20:00"],
-      households: [{ isMain: false, notifyExpiry: true }],
+      households: [{ isMain: false, notifyExpiry: true, notifyCheck: false, notifyTrips: true }],
+      pushDevices: 1,
+      closedPrompts: [],
+      remindersPausedUntil: null,
     };
     client.setQueryData(keys.me, profile);
     restoreCachedMe(client);
@@ -251,6 +284,44 @@ function deferred<T>() {
 }
 
 describe("sync across requests", () => {
+  it("keeps a new recipe available while waiting for the server copy", async () => {
+    const client = new QueryClient();
+    const recipes = deferred<ApiRecipe[]>();
+    const started = deferred<void>();
+    const sync = createSync(
+      {
+        ...api,
+        recipes: () => {
+          started.resolve();
+          return recipes.promise;
+        },
+      },
+      client,
+      "anna",
+    );
+    const fields = { name: "Linsensuppe", servings: 2, steps: "", ingredients: [] };
+    const command: Command = {
+      ...fields,
+      type: "save_recipe",
+      id: "save-1",
+      recipe_id: "r",
+      occurred_at: add.occurred_at,
+    };
+    const savedRecipe = { ...fields, id: "r", updated_at: command.occurred_at };
+    const key = keys.recipes(HOUSEHOLD);
+    client.setQueryData(key, []);
+    let atRemoval: unknown;
+    sync.subscribe(() => {
+      if (!sync.entries().length) atRemoval = client.getQueryData(key);
+    });
+    sync.enqueue(HOUSEHOLD, [{ command }]);
+    await started.promise;
+    expect(sync.entries().map((entry) => entry.command.id)).toEqual(["save-1"]);
+    recipes.resolve([savedRecipe]);
+    await sync.settled();
+    expect(atRemoval).toEqual([savedRecipe]);
+  });
+
   it("flushes other households even if one cannot sync", async () => {
     const { sync, state, queryClient } = setUp();
     state.stockFails = true;
@@ -636,11 +707,51 @@ it("continues sending the rest of a batch cancelled while waiting for a Web Lock
     const send = vi.fn(api.send);
     const sync = tab({ ...api, send });
     sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "cancelled" } }]);
-    sync.undo(HOUSEHOLD, "cancelled");
+    await sync.undo(HOUSEHOLD, "cancelled");
     await sync.settled();
     expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
     expect(saved).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("resolves sync.undo only after local offline cancellation updates entries and notifies subscribers", async () => {
+  const sync = tab({
+    ...api,
+    send: async () => {
+      throw new TypeError("offline");
+    },
+  });
+  sync.enqueue(HOUSEHOLD, [{ command: add }]);
+  await sync.settled();
+  expect(sync.entries()).toHaveLength(1);
+
+  const gate = deferred<void>();
+  const origImpl = vi.mocked(update).getMockImplementation();
+  vi.mocked(update).mockImplementationOnce(async (key, updater) => {
+    await gate.promise;
+    return origImpl ? origImpl(key, updater) : undefined;
+  });
+
+  let notifiedEmpty = false;
+  let resolved = false;
+  sync.subscribe(() => {
+    if (sync.entries().length === 0) notifiedEmpty = true;
+  });
+
+  const undoPromise = sync.undo(HOUSEHOLD, add.id).then(() => {
+    resolved = true;
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(resolved).toBe(false);
+  expect(sync.entries()).toHaveLength(1);
+
+  gate.resolve();
+  await undoPromise;
+  expect(resolved).toBe(true);
+  expect(notifiedEmpty).toBe(true);
+  expect(sync.entries()).toEqual([]);
+  expect(saved).toEqual([]);
 });

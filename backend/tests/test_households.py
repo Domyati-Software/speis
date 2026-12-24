@@ -11,8 +11,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from speis.config import Settings
 from speis.households.invites import InviteWindow, hash_code, invite_window
-from tests.conftest import FakeGoogle, MakeUser, main_household, sign_in
-from tests.stock_helpers import Home, command
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home, command, main_household
 
 
 async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> None:
@@ -28,8 +28,10 @@ async def test_first_sign_in_creates_a_main_household(make_user: MakeUser) -> No
             "icon": "cottage",
             "role": "owner",
             "notify_expiry": True,
+            "notify_check": True,
             "notify_trips": True,
             "member_count": 1,
+            "owner_count": 1,
             "can_personalize": True,
         }
     ]
@@ -102,19 +104,6 @@ async def test_custom_name_wins_across_kind_changes(make_user: MakeUser) -> None
     changed = (await anna.patch(url, json={"kind": "pantry"})).json()["locations"][0]
     assert changed["name"] == "Cellar"
     assert changed["default_names"] is None
-
-
-async def test_signing_in_again_keeps_the_same_household(
-    client: AsyncTestClient, fake_google: FakeGoogle
-) -> None:
-    await sign_in(client, fake_google)
-    first = (await client.get("/api/me")).json()
-
-    await sign_in(client, fake_google)
-    second = (await client.get("/api/me")).json()
-
-    assert second["main_household_id"] == first["main_household_id"]
-    assert len(second["households"]) == 1
 
 
 @pytest.mark.parametrize(
@@ -634,10 +623,13 @@ async def test_expiry_and_trip_notifications_are_independent(make_user: MakeUser
     url = f"/api/households/{await main_household(anna)}/membership"
     response = await anna.patch(url, json={"notify_expiry": False})
     [home] = response.json()["households"]
-    assert home["notify_trips"] and not home["notify_expiry"]
-    await anna.patch(url, json={"notify_trips": False})
+    assert home["notify_trips"] and home["notify_check"] and not home["notify_expiry"]
+    await anna.patch(url, json={"notify_check": False})
     [home] = (await anna.get("/api/me")).json()["households"]
-    assert not home["notify_expiry"] and not home["notify_trips"]
+    assert home["notify_trips"] and not home["notify_expiry"] and not home["notify_check"]
+    await anna.patch(url, json={"notify_check": True, "notify_trips": False})
+    [home] = (await anna.get("/api/me")).json()["households"]
+    assert not home["notify_expiry"] and home["notify_check"] and not home["notify_trips"]
 
 
 async def test_changes_from_a_previous_login_are_rejected(make_user: MakeUser) -> None:

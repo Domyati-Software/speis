@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useLocation, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { captureAnalyticsEvent } from "../analytics/posthog";
 import { ApiError } from "../data/api";
 import { meQuery, useData } from "../data/queries";
-import { Icon } from "../ui/Icon";
+import { AccountHint } from "../ui/AccountHint";
 import { useToast } from "../ui/toast";
+import { House } from "../welcome/House";
 import { useSettleNewcomer } from "../welcome/join";
 
 declare module "@tanstack/react-router" {
@@ -42,6 +44,9 @@ function Invite() {
     onSuccess: async (householdId, existingId) => {
       await queryClient.fetchQuery({ ...meQuery(data), staleTime: 0 });
       const newcomer = await settleNewcomer(householdId);
+      if (fromSetup) {
+        captureAnalyticsEvent("onboarding_step_completed", { step: "household" });
+      }
       if (newcomer && !fromSetup) {
         await navigate({ to: "/welcome", search: { step: "intro" } });
       } else {
@@ -54,18 +59,16 @@ function Invite() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 bg-canvas p-6 text-center">
-      <span className="mx-auto flex size-24 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
-        <Icon name="home" size={44} />
-      </span>
+      <div className="surface-feature px-3 py-6">
+        <House />
+      </div>
       {gone ? (
         <p className="m-0 text-lg font-semibold">{t("invite.gone")}</p>
       ) : preview.data ? (
         <>
           <div className="flex flex-col gap-1.5">
             <p className="m-0 text-[15px] font-bold text-ink-2">{t("invite.title")}</p>
-            <h1 className="m-0 text-[28px] font-extrabold leading-[1.15]">
-              {preview.data.household_name}
-            </h1>
+            <h1 className="page-title">{preview.data.household_name}</h1>
             <p className="m-0 text-base text-ink-2">
               {preview.data.already_member
                 ? t("invite.already")
@@ -77,7 +80,7 @@ function Invite() {
               type="button"
               disabled={join.isPending}
               onClick={() => join.mutate(preview.data.household_id)}
-              className="pressable min-h-[54px] rounded-2xl bg-brand px-4 text-lg font-extrabold text-white"
+              className="pressable action-primary"
             >
               {t("invite.open")}
             </button>
@@ -86,7 +89,7 @@ function Invite() {
               type="button"
               disabled={join.isPending}
               onClick={() => join.mutate(null)}
-              className="pressable min-h-[54px] rounded-2xl bg-brand px-4 text-lg font-extrabold text-white disabled:opacity-60"
+              className="pressable action-primary"
             >
               {join.isPending ? t("invite.joining") : t("invite.join")}
             </button>
@@ -94,6 +97,7 @@ function Invite() {
           {join.isError && (
             <p className="m-0 font-semibold text-danger-ink">{t("invite.failed")}</p>
           )}
+          {!preview.data.already_member && <AccountHint redirect={`/invite/${code}`} />}
         </>
       ) : preview.isError ? (
         <p className="m-0 text-lg font-semibold">{t("invite.offline")}</p>

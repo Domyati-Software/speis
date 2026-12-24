@@ -20,6 +20,7 @@ from speis.stock.apply import (
     Confirm,
     Discard,
     Freeze,
+    FromReceipt,
     Gone,
     LotKey,
     Move,
@@ -39,7 +40,7 @@ StoreKey = Annotated[str, Meta(min_length=1, max_length=20)]
 LinkSource = Literal["barcode", "receipt_line"]
 
 
-class CreateCategory(Struct, tag="create_category", kw_only=True):
+class CreateCategory(FromReceipt, tag="create_category", kw_only=True):
     """A reusable category for this household. The command id becomes the category key."""
 
     id: UUID
@@ -50,7 +51,7 @@ class CreateCategory(Struct, tag="create_category", kw_only=True):
         structs.force_setattr(self, "name", " ".join(self.name.split()))
 
 
-class CreateFood(Struct, tag="create_food", kw_only=True):
+class CreateFood(FromReceipt, tag="create_food", kw_only=True):
     """A custom food for this household. The command id becomes the food id."""
 
     id: UUID
@@ -111,6 +112,7 @@ class SetMinQuantity(Struct, tag="set_min_quantity", kw_only=True):
     occurred_at: datetime
     food_id: UUID
     min_quantity: Annotated[int, Meta(ge=0, le=MAX_UNITS)]
+    remove_auto: bool = False
 
 
 class LotEdit(Struct, kw_only=True):
@@ -121,6 +123,7 @@ class LotEdit(Struct, kw_only=True):
     discarded: Annotated[int, Meta(ge=0)] = 0
     gone: Annotated[int, Meta(ge=0)] = 0
     increase: Annotated[int, Meta(ge=0, le=MAX_UNITS)] = 0
+    expected_units: Annotated[int, Meta(ge=0, le=MAX_UNITS)] | None = None
 
     @property
     def removed(self) -> int:
@@ -149,6 +152,7 @@ class CheckStock(Struct, tag="check_stock", kw_only=True):
     purchase: Purchase | None = None
     expiry: SetExpiry | None = None
     pack: SetPackSize | None = None
+    after_undo: UUID | None = None
 
 
 class AvoidDuplicate(NormalizesVariant, Struct, tag="avoid_duplicate", kw_only=True):
@@ -222,7 +226,7 @@ class ShoppingSetVariant(NormalizesVariant, Struct, tag="shopping_set_variant", 
         structs.force_setattr(self, "new_variant", normalize_variant(self.new_variant))
 
 
-class ShoppingRemove(NormalizesVariant, Struct, tag="shopping_remove", kw_only=True):
+class ShoppingRemove(NormalizesVariant, FromReceipt, tag="shopping_remove", kw_only=True):
     id: UUID
     occurred_at: datetime
     food_id: UUID | None = None
@@ -230,7 +234,7 @@ class ShoppingRemove(NormalizesVariant, Struct, tag="shopping_remove", kw_only=T
     text: ShoppingText | None = None
 
 
-class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
+class LinkBarcode(NormalizesVariant, FromReceipt, tag="link_barcode", kw_only=True):
     """Remembers that a barcode is this food and variant, replacing an earlier link.
     `pack_size` is the pieces in this package, for a food counted by the piece. `picked` is
     false when the member kept the food Speis guessed, and true when they chose it."""
@@ -244,7 +248,7 @@ class LinkBarcode(NormalizesVariant, Struct, tag="link_barcode", kw_only=True):
     picked: bool = True
 
 
-class LinkReceiptText(NormalizesVariant, Struct, tag="link_receipt_text", kw_only=True):
+class LinkReceiptText(NormalizesVariant, FromReceipt, tag="link_receipt_text", kw_only=True):
     """Remembers that a receipt line is this food and variant, or with no food that it is not
     food, replacing an earlier link. `picked` is false when the member kept the food Speis
     guessed. `store` and `name` are where the line was printed and how, for the list of links."""
@@ -290,6 +294,17 @@ class SetShelfLife(Struct, tag="set_shelf_life", kw_only=True):
     days: Annotated[int, Meta(ge=1, le=3650)] | None
 
 
+class TakeReceipt(Struct, tag="take_receipt", kw_only=True):
+    """Takes a waiting receipt off the list because its items are being added. Only the first
+    take applies: with the receipt gone, a take is rejected as `receipt_gone`, and so is every
+    command whose `receipt` names that take. A command's `receipt` field lets the add, links,
+    new foods and list changes from one receipt apply once, however often they are sent."""
+
+    id: UUID
+    occurred_at: datetime
+    receipt_id: UUID
+
+
 class Undo(Struct, tag="undo", kw_only=True):
     """Restores the lots and shopping entries an earlier event changed to their state before it."""
 
@@ -333,6 +348,7 @@ Command = (
     | ShoppingRemove
     | SaveRecipe
     | DeleteRecipe
+    | TakeReceipt
     | Undo
 )
 ShoppingCommand = (
@@ -379,6 +395,7 @@ CommandKind = Literal[
     "shopping_remove",
     "save_recipe",
     "delete_recipe",
+    "take_receipt",
     "undo",
 ]
 
@@ -394,6 +411,7 @@ RejectReason = Literal[
     "cannot_undo",
     "stock_changed",
     "invalid_barcode",
+    "receipt_gone",
 ]
 
 
@@ -405,6 +423,7 @@ class Rejected(Exception):
 UNDOABLE: frozenset[str] = frozenset(
     {
         "add",
+        "take_receipt",
         "use_up",
         "discard",
         "gone",
@@ -444,3 +463,5 @@ class CommandResult(Struct, omit_defaults=True):
     status: Literal["applied", "duplicate", "rejected"]
     reason: RejectReason | None
     saving: Saving | None = None
+    # This stock change put its food on the shopping list, so undoing it takes it off again.
+    listed: bool = False

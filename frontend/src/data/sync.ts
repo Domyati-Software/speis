@@ -9,7 +9,7 @@ import { createOutbox, type OutboxEntry } from "./outbox";
 import type { ApiMe, ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
 export type { OutboxEntry } from "./outbox";
-export type SyncData = Pick<SpeisData, "stock" | "foods" | "send" | "me">;
+export type SyncData = Pick<SpeisData, "stock" | "foods" | "recipes" | "send" | "me">;
 
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
@@ -24,11 +24,13 @@ const householdKeys = {
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
   impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
+  receiptShortcut: (h: string) => ["receiptShortcut", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpTokens: (h: string) => ["mcpTokens", h] as const,
+  firstCheck: (h: string) => ["firstCheck", h] as const,
 };
 
 export const keys = { me: ["me"] as const, ...householdKeys };
@@ -41,23 +43,40 @@ function householdOf(key: readonly unknown[]) {
     : undefined;
 }
 
-type SingleTimeProfile = Omit<Me, "digestTimes" | "households"> & {
-  digestTime: string;
-  households: Omit<HouseholdRef, "notifyExpiry">[];
-};
+/** A profile saved by an earlier version, before some of its fields existed. */
+type CachedHousehold = Omit<HouseholdRef, "notifyExpiry" | "notifyCheck"> &
+  Partial<Pick<HouseholdRef, "notifyExpiry" | "notifyCheck">>;
+type CachedMe = Omit<
+  Me,
+  "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil" | "households"
+> &
+  Partial<Pick<Me, "digestTimes" | "pushDevices" | "closedPrompts" | "remindersPausedUntil">> & {
+    /** The one reminder time, before there could be several. */
+    digestTime?: string;
+    households: CachedHousehold[];
+  };
 
-/** Keep the offline profile usable across the schedule upgrade. Revalidate on mount
- * because a reload can beat the last throttled write to IndexedDB. */
+function upgradeProfile({ digestTime, ...saved }: CachedMe): Me {
+  return {
+    digestTimes: digestTime === undefined ? [] : [digestTime],
+    // An old profile cannot tell whether the account gets reminders, so Home offers none until
+    // the server answers.
+    pushDevices: 0,
+    closedPrompts: ["reminder_card"],
+    remindersPausedUntil: null,
+    ...saved,
+    households: saved.households.map((h) => {
+      const notifyExpiry = h.notifyExpiry ?? h.isMain;
+      return { ...h, notifyExpiry, notifyCheck: h.notifyCheck ?? notifyExpiry };
+    }),
+  };
+}
+
+/** Keep the offline profile usable across upgrades. Revalidate on mount because a reload can
+ * beat the last throttled write to IndexedDB. */
 export function restoreCachedMe(client: QueryClient) {
-  const cached = client.getQueryData<Me | SingleTimeProfile | null>(keys.me);
-  if (cached && "digestTime" in cached) {
-    const { digestTime, ...me } = cached;
-    client.setQueryData<Me>(keys.me, {
-      ...me,
-      digestTimes: [digestTime],
-      households: me.households.map((h) => ({ ...h, notifyExpiry: h.isMain })),
-    });
-  }
+  const cached = client.getQueryData<CachedMe | null>(keys.me);
+  if (cached) client.setQueryData<Me>(keys.me, upgradeProfile(cached));
   void client.invalidateQueries({ queryKey: keys.me });
 }
 
@@ -120,7 +139,7 @@ export function createSync(
   const flushing = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
   let session = 0;
-  const cancelling = new Set<OutboxEntry>();
+  const cancelling = new Map<OutboxEntry, { promise: Promise<void>; settle: () => void }>();
   const notify = () => {
     for (const listener of listeners) listener();
   };
@@ -173,8 +192,8 @@ export function createSync(
 
   /**
    * Fetches the stock and, in the same step, drops the commands in `batch` from the outbox.
-   * When one of them changed a food, the foods come along too, so a new name or minimum never
-   * shows the server's old value in between.
+   * Refresh changed foods and recipes before dropping their optimistic versions. Otherwise
+   * opening a just-saved recipe can initialize its editor with an empty draft.
    */
   async function refresh(
     householdId: string,
@@ -192,31 +211,50 @@ export function createSync(
       }
       return FOOD_COMMANDS.has(command.type);
     });
-    const [stock, foods] = await Promise.all([
+    const changesRecipes = batch.some(
+      ({ command }) => command.type === "save_recipe" || command.type === "delete_recipe",
+    );
+    const [stock, foods, recipes] = await Promise.all([
       data.stock(householdId),
       changesFoods ? data.foods(householdId) : undefined,
+      changesRecipes ? data.recipes(householdId) : undefined,
     ]);
     if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
     if (revision !== revisions.get(householdId)) return readStock(householdId);
     queryClient.setQueryData(keys.stock(householdId), stock);
     if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
+    if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes);
     if (contained.size === 0) return stock;
+    // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
+    // the waiting list before its take leaves the outbox, which hides it until now.
+    const taken = new Set(
+      batch.flatMap(({ command }) => (command.type === "take_receipt" ? [command.receipt_id] : [])),
+    );
+    // An undo may put a taken receipt back.
+    if (taken.size > 0 || batch.some(({ command }) => command.type === "undo")) {
+      const waiting = keys.waitingReceipts(householdId);
+      queryClient.setQueryData<{ id: string }[]>(waiting, (list) =>
+        list?.filter((receipt) => !taken.has(receipt.id)),
+      );
+      void queryClient.invalidateQueries({ queryKey: waiting });
+    }
     outbox.finish(batch, "remove");
     change(entries.filter((entry) => !contained.has(entry)));
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
     if (batch.every((e) => e.command.type.startsWith("shopping_"))) return stock;
     const removed = batch.some((e) => e.command.type === "delete_food");
-    const recipes = removed || batch.some((e) => e.command.type.endsWith("_recipe"));
     const links = batch.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
+      // What the check offers depends on the food at home.
+      keys.firstCheck(householdId),
       ...(foods ? [] : [keys.foods(householdId)]),
       ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
       ["impact", householdId],
       ["waste", householdId],
-      ...(recipes ? [keys.recipes(householdId)] : []),
+      ...(removed && !recipes ? [keys.recipes(householdId)] : []),
     ]) {
       void queryClient.invalidateQueries({ queryKey: key });
     }
@@ -400,30 +438,44 @@ export function createSync(
       void flush();
     },
 
-    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it. */
-    undo(householdId: string, commandId: string) {
+    /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it.
+     * Resolves once the local cancellation or compensation is reflected in `entries()`. */
+    undo(householdId: string, commandId: string): Promise<void> {
       const entry = entries.find(
         (e) => e.householdId === householdId && e.command.id === commandId,
       );
       if (entry && !entry.sent && !inFlight.has(entry)) {
-        if (cancelling.has(entry)) return;
-        cancelling.add(entry);
+        const active = cancelling.get(entry);
+        if (active) return active.promise;
         const undo = { householdId, command: undoCommand(commandId) };
         const account = session;
-        outbox.cancel(entry, undo, (compensate) => {
-          cancelling.delete(entry);
-          if (account !== session || revoked.has(householdId)) return;
-          if (compensate) {
-            change([...entries, undo]);
-            void flush();
-          } else {
-            snapshots.delete(commandId);
-            change(entries.filter((e) => e !== entry));
-          }
+        let settle!: () => void;
+        const promise = new Promise<void>((resolve) => {
+          settle = resolve;
+          outbox.cancel(entry, undo, (compensate) => {
+            cancelling.delete(entry);
+            if (account !== session || revoked.has(householdId)) {
+              resolve();
+              return;
+            }
+            if (compensate) {
+              change([...entries, undo]);
+              void flush();
+            } else {
+              snapshots.delete(commandId);
+              change(entries.filter((e) => e !== entry));
+            }
+            resolve();
+          });
         });
-        return;
+        // A synchronous `outbox.cancel` (e.g. without a userId) settles before we reach here.
+        if (entries.includes(entry)) {
+          cancelling.set(entry, { promise, settle });
+        }
+        return promise;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
+      return Promise.resolve();
     },
 
     flush,
@@ -469,6 +521,7 @@ export function createSync(
       revisions.clear();
       revoked.clear();
       checking = undefined;
+      for (const pending of cancelling.values()) pending.settle();
       cancelling.clear();
       entries = [];
       snapshots.clear();

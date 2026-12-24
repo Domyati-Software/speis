@@ -154,10 +154,21 @@ jobs:
           uv --directory backend run --no-sync pytest -m ocr --shard=${{ matrix.shard }}/2
 
   e2e:
+    name: e2e (${{ matrix.project }} ${{ matrix.shard }})
     needs: scope
     if: needs.scope.outputs.e2e == 'true'
-    # Playwright 1.60 ships Chromium dependency lists through Ubuntu 24.04.
+    # This image has every library Playwright 1.60's Chromium needs. Its `--with-deps` would add only
+    # fonts for other scripts, through an apt download that can stall for minutes.
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: photo reads, shard: 1/1 }
+          - { project: app, shard: 1/4 }
+          - { project: app, shard: 2/4 }
+          - { project: app, shard: 3/4 }
+          - { project: app, shard: 4/4 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -188,10 +199,13 @@ jobs:
           COMPOSE_FILE: compose.yaml:compose/ci.yaml
         run: docker compose up -d --wait db
 
-      - name: Run receipt gallery imports
+      - name: Run Playwright
+        env:
+          PROJECT: ${{ matrix.project }}
+          SHARD: ${{ matrix.shard }}
         run: |
-          mise run install ::: install:chromium --with-deps
-          mise run e2e receipt-corpus.spec.ts --forbid-only --fail-on-flaky-tests
+          mise run install ::: install:chromium
+          mise run e2e --project="$PROJECT" --shard="$SHARD" --forbid-only --fail-on-flaky-tests
 
   check:
     needs: [scope, frontend, backend, ocr, e2e]

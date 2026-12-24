@@ -52,11 +52,14 @@ export type HouseholdRef = {
   id: string;
   name: string;
   icon: HomeIcon;
+  role: "owner" | "member";
   isMain: boolean;
   canPersonalize: boolean;
   members: number;
+  owners: number;
   notifyTrips: boolean;
   notifyExpiry: boolean;
+  notifyCheck: boolean;
 };
 
 export type Me = {
@@ -70,7 +73,15 @@ export type Me = {
   onboarded: boolean;
   /** Sorted HH:MM times in each household’s timezone. */
   digestTimes: string[];
+  /** The browsers that receive this account's pushes. */
+  pushDevices: number;
+  /** The offers they closed, on any device. */
+  closedPrompts: Prompt[];
+  /** The last day without reminders, the check or trip pushes, null while not paused. */
+  remindersPausedUntil: IsoDate | null;
 };
+
+export type Prompt = "reminder_card" | "first_check";
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
 export type MonthImpact = { savedCents: number; currency: string };
@@ -140,6 +151,8 @@ export type FoodChoice = {
   defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
+  /** Median days between distinct adds once the household has added this food on 4+ days. */
+  cadenceDays?: number | null;
 };
 
 /**
@@ -171,8 +184,28 @@ export function resolve(layers: ShelfLifeLayers | undefined): Prediction | null 
   return { days: layers.built_in, source: "built_in", learnedFrom: 0 };
 }
 
-export function isLiquid(item: { category: Category }): boolean {
+// Milk drinks share their catalog categories with foods such as yogurt and cooking cream.
+const MILK_DRINKS = new Set([
+  "milk",
+  "uht_milk",
+  "buttermilk",
+  "kefir",
+  "milk_drink",
+  "protein_drink",
+  "plant_drink",
+  "oat_milk",
+  "soy_milk",
+  "almond_milk",
+  "coconut_drink",
+  "rice_milk",
+]);
+
+export function usesBottleUnits(item: { category: Category }): boolean {
   return item.category === "drinks" || item.category === "alcohol";
+}
+
+export function isDrink(item: Pick<StockItem, "category" | "foodKey">): boolean {
+  return usesBottleUnits(item) || (item.foodKey != null && MILK_DRINKS.has(item.foodKey));
 }
 
 export function variantPackSize(
@@ -223,6 +256,7 @@ export type StockItem = {
   addedOn: IsoDate;
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
+  confirmedAt: string;
   /** The code or receipt line it was added from, so a wrong match can be fixed from the lot. */
   source: LinkKey | null;
 };
@@ -321,6 +355,8 @@ export type MatchedScan = FoodMatch & {
   defaultPackSize?: number | null;
   /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
   variantPackSizes?: Readonly<Record<string, number>>;
+  /** Median days between distinct adds once the household has added this food on 4+ days. */
+  cadenceDays?: number | null;
 };
 
 export type ScanResult =
@@ -353,13 +389,16 @@ export type Missing =
 /** `store` is the parser that read it: rewe, aldi, ... `captureId` is the photo's capture when
  * receipt collection kept it, which takes the review once the receipt is added. */
 export type Receipt = {
+  recentAdds?: components["schemas"]["RecentAdd"][];
   items: ReceiptItem[];
   missing: Missing | null;
   store: string;
   captureId: string | null;
+  /** The waiting receipt it is saved as, until someone adds it or throws it away. */
+  waitingId: string | null;
 };
 
-/** A receipt that arrived by email and waits for someone to review it. */
+/** A receipt that waits until someone adds it or throws it away. */
 export type WaitingReceipt = { id: string; store: string; receivedAt: string; lines: number };
 
 export type FoodGroup = { key: string; foodId: string; lots: StockItem[] };
@@ -433,9 +472,6 @@ export type HistoryEntry = {
 export type Invite = { code: string; url: string; expiresOn: IsoDate };
 
 const DAY_MS = 86_400_000;
-
-/** A lot nobody has added or confirmed for longer than this is unsure. */
-export const UNSURE_AFTER_DAYS = 21;
 
 function dayNumber(date: IsoDate): number {
   const [y, m, d] = date.split("-").map(Number);
@@ -611,16 +647,7 @@ export function expiryBadge(
   };
 }
 
-export const STARTER_GOAL = 10;
-
-/** When lifetime statistics are missing, current stock still counts toward setup. */
-export function isStartingStock(count: number, totalAdded: number | null | undefined): boolean {
-  return count < STARTER_GOAL && (totalAdded ?? 0) < STARTER_GOAL;
-}
-
 export type UrgencyGroup = "today" | "next3" | "week" | "later";
-
-export const URGENCY_GROUPS: readonly UrgencyGroup[] = ["today", "next3", "week", "later"];
 
 export function urgencyGroup(expiresOn: IsoDate | null, today: IsoDate): UrgencyGroup {
   if (expiresOn === null) return "later";
@@ -867,10 +894,14 @@ export function splitQuantity(text: string): { quantity: number; name: string } 
 /** A use by item nobody answered for this long is logged as gone: unknown, not waste. */
 export const GONE_AFTER_DAYS = 7;
 
+export function isExpired(item: DatedItem, today: IsoDate): boolean {
+  return item.expiresOn !== null && item.expiresOn < today;
+}
+
 /** Lots past their date, oldest first. */
 export function expiredItems(items: readonly StockItem[], today: IsoDate): StockItem[] {
   return items
-    .filter((item) => item.expiresOn !== null && item.expiresOn < today)
+    .filter((item) => isExpired(item, today))
     .sort((a, b) => (a.expiresOn ?? "").localeCompare(b.expiresOn ?? ""));
 }
 
@@ -896,8 +927,4 @@ export function parseInviteCode(raw: string): string {
   const trimmed = raw.trim();
   const match = /\/invite\/([^/?#]+)/i.exec(trimmed);
   return match?.[1] ? decodeURIComponent(match[1]).trim() : trimmed;
-}
-
-export function isUnsure(item: StockItem, today: IsoDate): boolean {
-  return daysBetween(item.confirmedOn, today) > UNSURE_AFTER_DAYS;
 }

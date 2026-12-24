@@ -6,9 +6,8 @@ from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
 from speis.receipts.edeka import parse_edeka, parse_edeka_kassenbon, parse_edeka_print
 from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
-from speis.receipts.photo import Word, page_lines, stitch
+from speis.receipts.photo import PhotoLine, Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
-from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command, text_pdf
 
 CORPUS = Path(__file__).parent / "receipts" / "corpus"
@@ -27,8 +26,10 @@ def test_lines_cut_where_screenshots_meet_are_dropped() -> None:
         word("MINI ROMANASALAT", y=985),
     ]
 
-    assert page_lines(words, 1000, cut_top=True, cut_bottom=True) == ["AEPFEL  2,99€"]
-    assert page_lines(words, 1000, cut_top=False, cut_bottom=False) == [
+    assert [line.text for line in page_lines(words, 1000, cut_top=True, cut_bottom=True)] == [
+        "AEPFEL  2,99€"
+    ]
+    assert [line.text for line in page_lines(words, 1000, cut_top=False, cut_bottom=False)] == [
         "GUTER HAEHN BRUST  2,99€",
         "AEPFEL  2,99€",
         "MINI ROMANASALAT",
@@ -36,10 +37,12 @@ def test_lines_cut_where_screenshots_meet_are_dropped() -> None:
 
 
 def test_screenshots_stitch_at_the_lines_they_share() -> None:
-    first = ["Einkauf vom 08.10.2026", "AEPFEL  2,99€", "HERZ.MANGOS  2,99€"]
-    second = ["HERZ.MANGOS  2,99€", "MINI ROMANASALAT  0,66€"]
+    first = [
+        PhotoLine(s, []) for s in ("Einkauf vom 08.10.2026", "AEPFEL  2,99€", "HERZ.MANGOS  2,99€")
+    ]
+    second = [PhotoLine(s, []) for s in ("HERZ.MANGOS  2,99€", "MINI ROMANASALAT  0,66€")]
 
-    assert stitch([first, second, ["Summe  6,64 €"]]) == [
+    assert [line.text for line in stitch([first, second, [PhotoLine("Summe  6,64 €", [])]])] == [
         "Einkauf vom 08.10.2026",
         "AEPFEL  2,99€",
         "HERZ.MANGOS  2,99€",
@@ -49,10 +52,13 @@ def test_screenshots_stitch_at_the_lines_they_share() -> None:
 
 
 def test_an_item_bought_twice_across_a_seam_keeps_both_lines() -> None:
-    first = ["AEPFEL  2,99€", "MINUSL SAHNE Z.K.  1,59€"]
-    second = ["MINUSL SAHNE Z.K.  1,59€", "MINUSL SAHNE Z.K.  1,59€", "BUND-ZWIEBELN  0,99€"]
+    first = [PhotoLine(s, []) for s in ("AEPFEL  2,99€", "MINUSL SAHNE Z.K.  1,59€")]
+    second = [
+        PhotoLine(s, [])
+        for s in ("MINUSL SAHNE Z.K.  1,59€", "MINUSL SAHNE Z.K.  1,59€", "BUND-ZWIEBELN  0,99€")
+    ]
 
-    assert stitch([first, second]) == [
+    assert [line.text for line in stitch([first, second])] == [
         "AEPFEL  2,99€",
         "MINUSL SAHNE Z.K.  1,59€",
         "MINUSL SAHNE Z.K.  1,59€",
@@ -158,6 +164,65 @@ def test_a_misread_price_gives_no_count_but_a_glued_count_still_reads(
     assert parse_receipt(text, PHOTO_PARSERS).lines[0].units == count
 
 
+@pytest.mark.parametrize(
+    ("item", "units", "price"),
+    [
+        # OCR lost the `x`, and the count times the price makes the amount.
+        ("NUDELN 1,35 €2  2,70 A", 2, 135),
+        # A bare number that does not make the amount is no count, and the price beside it
+        # is no longer to be trusted either.
+        ("NUDELN 1,36 €2  2,70 A", 1, 270),
+        ("NUDELN 1,35 €3  2,70 A", 1, 270),
+        ("NUDELN 0,00 €7  0,00 A", 1, None),
+        # Lost with its count, the amount over the price still gives it, read whole.
+        ("NUDELN 6,15 € 18,45 A", 3, 615),
+    ],
+)
+def test_a_count_whose_x_ocr_lost_reads_when_the_amount_proves_it(
+    item: str, units: int, price: int
+) -> None:
+    text = f"EUR\n{item}\nPosten: {units}\nSUMME€ {item.split()[-2]}"
+
+    line = parse_receipt(text, PHOTO_PARSERS).lines[0]
+
+    assert (line.name, line.units, line.unit_price_cents) == ("NUDELN", units, price)
+
+
+def test_an_amount_ocr_tore_apart_is_left_out_of_the_name() -> None:
+    text = """
+    EUR
+    BUTTERKEKSE  3189 A
+    ROTE BETE  3 18 A
+    KRAEUTERBUTTER  3,
+    TEELICHTER 5278
+    COLA 0,5
+    MINERALWASSER 1,5  3189 A
+    EISTEE 0,5  3 18 A
+    SALZSTANGEN  1  37  A
+    HAFERDRINK  59 B
+    SPUELMITTEL  4, A
+    BIRNEN  1,89 A
+    Posten: 11
+    SUMME  €  13,24
+    """
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert [line.name for line in receipt.lines] == [
+        "BUTTERKEKSE",
+        "ROTE BETE",
+        "KRAEUTERBUTTER",
+        "TEELICHTER",
+        "COLA 0,5",
+        "MINERALWASSER 1,5",
+        "EISTEE 0,5",
+        "SALZSTANGEN",
+        "HAFERDRINK",
+        "SPUELMITTEL",
+        "BIRNEN",
+    ]
+
+
 def test_app_screenshots_read_a_price_and_count_as_part_of_the_name() -> None:
     text = "Einkauf vom 08.10.2026\nSTICKERPACK 1,99 € X 3  5,97€\nSumme  5,97 €"
 
@@ -259,6 +324,71 @@ def test_tilted_paper_edeka_photo_without_posten_pairs_upward_shifted_amounts() 
         ReceiptLine("ORANGEN", "ORANGEN", 1, 179),
         ReceiptLine("DINKELMEHL", "DINKELMEHL", 1, 249),
         ReceiptLine("HAFERFLOCKEN", "HAFERFLOCKEN", 1, 129),
+    ]
+
+
+def test_a_count_line_keeps_the_amount_its_count_proves_when_amounts_pair_in_order() -> None:
+    text = "EDEKA\nEUR\n1,50 A\nNUDELN 1,35 €2  2,70 A\nBROT\n----------Posten: 3\nSUMME  €  4,20"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert [(line.name, line.units, line.unit_price_cents) for line in receipt.lines] == [
+        ("NUDELN", 2, 135),
+        ("BROT", 1, None),
+    ]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        # A weight at the start of a name is no weight line.
+        "0,5 KG XYLIT",
+        # A year, a size, a count or a type is no amount OCR tore apart.
+        "RIESLING 2018",
+        "COLA 0,5",
+        "EIER 10",
+        "MEHL TYPE 405",
+        "KAFFEEPADS 18 ST",
+    ],
+)
+def test_a_name_keeps_its_weight_or_year(item: str) -> None:
+    text = f"EDEKA\nEUR\nMILCH  1,19 A\n{item}\n----------Posten: 2\nSUMME  €  4,18"
+
+    assert [line.name for line in parse_receipt(text, PHOTO_PARSERS).lines] == ["MILCH", item]
+
+
+def test_a_stray_digit_before_the_tax_code_is_no_part_of_the_name() -> None:
+    text = "EDEKA\nEUR\nMILCH  1,19 A\nNUDELN  3,15  7A\n----------Posten: 2\nSUMME  €  4,34"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("MILCH", "MILCH", 1, 119),
+        ReceiptLine("NUDELN", "NUDELN", 1, 315),
+    ]
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        # OCR put the price per kilo on the name line and left the weight alone.
+        "QUARK  0,85 A\nPASTINAKEN  3,80 €/kg  0,42 A\n0,110 kg x\nLAUCH  1,05 AW",
+        # The amount column slipped a line up as well: the weight line holds the next amount.
+        "QUARK  0,85 A\n0,42 A\nPASTINAKEN  3,80 €/kg\n0,110 kg x  1,05 AW\nLAUCH",
+    ],
+)
+def test_a_weight_line_without_its_price_per_kilo_is_no_item(items: str) -> None:
+    text = f"EDEKA\nEUR\n{items}\n----------Posten: 3\nSUMME  €  2,32"
+
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert receipt.store == "edeka"
+    assert receipt.missing is None
+    assert receipt.lines == [
+        ReceiptLine("QUARK", "QUARK", 1, 85),
+        ReceiptLine("PASTINAKEN", "PASTINAKEN", 1, 42),
+        ReceiptLine("LAUCH", "LAUCH", 1, 105),
     ]
 
 
@@ -380,11 +510,6 @@ def test_a_kassenbon_subtotal_above_the_amounts_read_names_what_is_missing() -> 
 def test_text_without_edeka_kassenbon_and_subtotal_is_no_kassenbon(text: str) -> None:
     with pytest.raises(NotAReceipt):
         parse_edeka_kassenbon(text)
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 async def test_more_images_than_a_receipt_has_screenshots(anna: Home) -> None:

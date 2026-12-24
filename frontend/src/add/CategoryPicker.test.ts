@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CategoryInfo } from "../data/map";
-import { canCreateCategory, filterCategories, groupCategories } from "./CategoryPicker";
+import { searchFoods } from "../ui/model";
+import {
+  canCreateCategory,
+  filterCategories,
+  groupCategories,
+  suggestCategories,
+} from "./CategoryPicker";
 
 function category(
   key: string,
@@ -90,5 +96,60 @@ describe("canCreateCategory", () => {
     expect(canCreateCategory(SAMPLE, "Vegetables", LEFTOVERS)).toBe(false);
     expect(canCreateCategory(SAMPLE, "Reste", LEFTOVERS)).toBe(false);
     expect(canCreateCategory(SAMPLE, "Leftovers", LEFTOVERS)).toBe(false);
+  });
+});
+
+describe("suggestCategories", () => {
+  const CHEESE = category("cheese", "Käse", "Cheese", "cheese");
+  const CAKE = category("cake", "Kuchen & süßes Gebäck", "Cake & sweet pastries", "cake-slice");
+  const COLD_CUTS = category("cold_cuts", "Wurst & Aufschnitt", "Sausages & cold cuts", "sausage");
+  const CATEGORIES = [...SAMPLE, CHEESE, CAKE, COLD_CUTS];
+  const FOODS = [
+    { names: { de: "Käse in Scheiben", en: "Sliced cheese" }, aliases: [], category: "cheese" },
+    {
+      names: { de: "Käsealternative", en: "Cheese alternative" },
+      aliases: [],
+      category: "plant_milk",
+    },
+    { names: { de: "Frischkäse", en: "Cream cheese" }, aliases: [], category: "cheese" },
+    { names: { de: "Reibekäse", en: "Grated cheese" }, aliases: [], category: "cheese" },
+    { names: { de: "Hüttenkäse", en: "Cottage cheese" }, aliases: [], category: "cheese" },
+    { names: { de: "Leberkäse", en: "Meatloaf" }, aliases: [], category: "cold_cuts" },
+    { names: { de: "Kuchen", en: "Cake" }, aliases: [], category: "cake" },
+    { names: { de: "Salat", en: "Lettuce" }, aliases: ["Feldsalat"], category: "vegetables" },
+    { names: { de: "Eintopf", en: "Stew" }, aliases: [], category: "leftovers" },
+  ];
+
+  const similar = (name: string) => searchFoods(FOODS, name, "de");
+
+  it("focuses on a dominant exact category match and filters weak tangential matches", () => {
+    expect(suggestCategories("Käse", CATEGORIES, similar("Käse")).map((c) => c.key)).toEqual([
+      "cheese",
+    ]);
+  });
+
+  it("offers multiple plausible categories for ambiguous compounds", () => {
+    expect(
+      suggestCategories("Käsekuchen", CATEGORIES, similar("Käsekuchen")).map((c) => c.key),
+    ).toEqual(["cake", "cheese"]);
+  });
+
+  it("derives category suggestions from matching catalog foods", () => {
+    expect(
+      suggestCategories("Bio Feldsalat", CATEGORIES, similar("Bio Feldsalat")).map((c) => c.key),
+    ).toEqual(["vegetables"]);
+  });
+
+  it("matches a short name from the start of a word only", () => {
+    const EGGS = category("dairy", "Milchprodukte & Eier", "Dairy & eggs", "milk");
+    const MEAT = category("meat", "Fleisch", "Meat", "sausage");
+    expect(suggestCategories("Ei", [MEAT, EGGS], []).map((c) => c.key)).toEqual(["dairy"]);
+  });
+
+  it("returns nothing for blank, one-letter, or unmatched names and ignores leftovers", () => {
+    expect(suggestCategories("", CATEGORIES, similar(""))).toEqual([]);
+    expect(suggestCategories("K", CATEGORIES, similar("K"))).toEqual([]);
+    expect(suggestCategories("XQZJ VWKY", CATEGORIES, similar("XQZJ VWKY"))).toEqual([]);
+    expect(suggestCategories("Eintopf", CATEGORIES, similar("Eintopf"))).toEqual([]);
   });
 });

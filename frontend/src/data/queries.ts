@@ -1,14 +1,16 @@
 import {
   type QueryClient,
   queryOptions,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
+import { shutdownAnalytics } from "../analytics/posthog";
 import { applyAppBadge } from "../pwa/badge";
-import { signOff } from "../pwa/push";
+import { releasePreviousDevice, signOff } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import {
   type Category,
@@ -49,10 +51,8 @@ import type {
   Alias,
   ApiCatalog,
   ApiHousehold,
-  ApiParkReceipt,
   ApiReviewedLine,
   ApiStock,
-  ApiWaitingReceipt,
   Command,
   ReceiptLink,
   Role,
@@ -135,6 +135,7 @@ export function useHousehold(householdId: string) {
   });
 }
 
+/** The commands for this household the server does not have yet. */
 function usePending(householdId: string): Command[] {
   const { sync } = useSpeis();
   const entries = useSyncExternalStore(sync.subscribe, sync.entries);
@@ -237,6 +238,7 @@ function foodFacts(catalog: ApiCatalog | undefined) {
     (catalog?.foods ?? []).map((f) => [
       f.id,
       {
+        category: f.category,
         minQuantity: f.min_quantity,
         packSize: f.pack_size ?? null,
         defaultPackSize: f.default_pack_size ?? f.pack_size ?? null,
@@ -356,6 +358,9 @@ export function createMembershipSaver(
                       ...(changes.notify_expiry !== undefined
                         ? { notifyExpiry: saved.notifyExpiry }
                         : {}),
+                      ...(changes.notify_check !== undefined
+                        ? { notifyCheck: saved.notifyCheck }
+                        : {}),
                       ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
                     }
                   : h,
@@ -364,7 +369,11 @@ export function createMembershipSaver(
           : current,
       );
     } finally {
-      if (--pending === 0) void client.invalidateQueries({ queryKey: keys.me });
+      if (--pending === 0) {
+        void client.invalidateQueries({ queryKey: keys.me });
+        // Muting a household's expiry reminders ends its check offer.
+        void client.invalidateQueries({ queryKey: ["firstCheck"] });
+      }
     }
   };
 }
@@ -566,7 +575,8 @@ export function useResolveBarcode(householdId: string) {
 
 /**
  * A receipt to read: a PDF, a photo of a paper receipt or screenshots of one in order, or a
- * receipt that arrived by email.
+ * waiting receipt. The server keeps every upload with lines waiting until it is added or thrown
+ * away, so a reload or a closed app loses nothing.
  */
 export type ReceiptUpload =
   | { kind: "pdf"; file: Blob }
@@ -590,6 +600,9 @@ export function useReadReceipt(householdId: string) {
           : upload.kind === "photo"
             ? await speis.data.readReceiptPhoto(householdId, upload.files)
             : await speis.data.openWaitingReceipt(householdId, upload.id);
+      if (upload.kind !== "waiting" && answer.waiting_id) {
+        void queryClient.invalidateQueries({ queryKey: keys.waitingReceipts(householdId) });
+      }
       const catalog = await queryClient.ensureQueryData(foodsQuery(speis, householdId));
       const pending = speis.sync
         .entries()
@@ -603,49 +616,39 @@ export function useReadReceipt(householdId: string) {
   );
 }
 
-/** The receipts that arrived by email or were parked and wait for review. */
+export function useMailFailures(householdId: string) {
+  const data = useData();
+  const client = useQueryClient();
+  const queryKey = ["mailFailures", householdId] as const;
+  const { data: failures = [] } = useQuery({
+    queryKey,
+    queryFn: () => data.mailFailures(householdId),
+    refetchOnMount: "always",
+  });
+  async function dismiss(id: string) {
+    await data.dismissFailure(householdId, id);
+    await client.cancelQueries({ queryKey });
+    client.setQueryData<typeof failures>(queryKey, (rows) => rows?.filter((row) => row.id !== id));
+  }
+  return { failures, dismiss };
+}
+
+/** The receipts waiting to be added or thrown away. One added in a command still in the
+ * outbox is gone already, offline too. */
 export function useWaitingReceipts(householdId: string) {
   const data = useData();
+  const pending = usePending(householdId);
+  const taken = useMemo(
+    () => new Set(pending.flatMap((c) => (c.type === "take_receipt" ? [c.receipt_id] : []))),
+    [pending],
+  );
   return useQuery({
     queryKey: keys.waitingReceipts(householdId),
     queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
     refetchOnMount: "always",
+    select: (receipts) =>
+      taken.size === 0 ? receipts : receipts.filter((receipt) => !taken.has(receipt.id)),
   });
-}
-
-function recordWaitingReceipt(
-  queryClient: QueryClient,
-  householdId: string,
-  summary: ApiWaitingReceipt,
-): WaitingReceipt {
-  const added = toWaitingReceipt(summary);
-  const key = keys.waitingReceipts(householdId);
-  queryClient.setQueryData<WaitingReceipt[]>(key, (list) => [
-    added,
-    ...(list?.filter((r) => r.id !== added.id) ?? []),
-  ]);
-  void queryClient.invalidateQueries({ queryKey: key });
-  return added;
-}
-
-export type ParkTarget =
-  | { kind: "reviewed"; receipt: ApiParkReceipt }
-  | { kind: "photo"; files: Blob[] };
-
-/** Parks an already-read receipt or reads and parks receipt photos for later review. */
-export function useParkReceipt(householdId: string) {
-  const data = useData();
-  const queryClient = useQueryClient();
-  return useCallback(
-    async (target: ParkTarget): Promise<WaitingReceipt> => {
-      const summary =
-        target.kind === "photo"
-          ? await data.parkReceiptPhoto(householdId, target.files)
-          : await data.parkReceipt(householdId, target.receipt);
-      return recordWaitingReceipt(queryClient, householdId, summary);
-    },
-    [data, queryClient, householdId],
-  );
 }
 
 /** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
@@ -656,11 +659,16 @@ export function useThrowAwayReceipt(householdId: string) {
     async (receiptId: string) => {
       const key = keys.waitingReceipts(householdId);
       await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<WaitingReceipt[]>(key);
       queryClient.setQueryData<WaitingReceipt[]>(key, (list) =>
         list?.filter((r) => r.id !== receiptId),
       );
       try {
         await data.throwAwayReceipt(householdId, receiptId);
+      } catch (error) {
+        // Offline, a refetch fails too: show the receipt again until it is really gone.
+        queryClient.setQueryData(key, before);
+        throw error;
       } finally {
         void queryClient.invalidateQueries({ queryKey: key });
       }
@@ -699,6 +707,31 @@ export function useReceiptAddress(householdId: string) {
     },
   });
   return { address: address.data, replace };
+}
+
+/** The signed-in member's personal link for this household. */
+export function useReceiptShortcut(householdId: string) {
+  const data = useData();
+  const queryClient = useQueryClient();
+  const key = keys.receiptShortcut(householdId);
+  const shortcut = useQuery({
+    queryKey: key,
+    queryFn: () => data.receiptShortcut(householdId),
+  });
+  // The undo toast survives navigation. Keep copying disabled if the member comes back.
+  const pending = useIsMutating({ mutationKey: key }) > 0;
+  const replace = useMutation({
+    mutationKey: key,
+    networkMode: "always",
+    mutationFn: async (confirmed: Promise<boolean>) =>
+      (await confirmed) ? data.newReceiptShortcut(householdId) : undefined,
+    onSuccess: async (next) => {
+      if (!next) return;
+      await queryClient.cancelQueries({ queryKey: key });
+      queryClient.setQueryData(key, next);
+    },
+  });
+  return { shortcut, replace, pending };
 }
 
 /** Mail services that ask a member to confirm forwarding to the receipt address, newest first.
@@ -894,11 +927,17 @@ export function useUpdateMe() {
           ...current,
           digestTimes: changes.digest_times == null ? current.digestTimes : me.digestTimes,
           language: changes.locale == null ? current.language : me.language,
+          closedPrompts: me.closedPrompts,
+          pushDevices: me.pushDevices,
+          remindersPausedUntil: me.remindersPausedUntil,
         };
       });
       if (changes.starter_household_name) {
         await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
       }
+      // Reminder times, a pause, a closed offer or another main household change what the
+      // check offers.
+      void queryClient.invalidateQueries({ queryKey: ["firstCheck"] });
       return me;
     },
     [data, queryClient],
@@ -922,7 +961,30 @@ export function useSignOut() {
     await signOff(data).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await data.signOut();
+    shutdownAnalytics();
     await close();
     return true;
   };
+}
+
+/**
+ * Deletes the account and `leave`s its pages for the login page. Leaving starts in the same step
+ * that forgets the account: the confirm dialog unmounts right after, and would otherwise step
+ * back in the history to the deleted account's page.
+ */
+export function useDeleteAccount(leave: () => Promise<void>) {
+  const { data, close } = useSpeis();
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    try {
+      await data.deleteAccount();
+    } catch (error) {
+      void queryClient.invalidateQueries({ queryKey: keys.me });
+      throw error;
+    }
+    shutdownAnalytics();
+    await releasePreviousDevice(null).catch(() => undefined);
+    await applyAppBadge(navigator, 0);
+    await Promise.all([close(), leave()]);
+  }, [data, close, leave, queryClient]);
 }

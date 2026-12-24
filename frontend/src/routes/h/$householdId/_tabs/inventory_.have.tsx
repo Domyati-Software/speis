@@ -46,11 +46,11 @@ function DoIHave() {
           to="/h/$householdId/inventory"
           params={{ householdId }}
           aria-label={t("recipes.have.back")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-track text-ink-3"
+          className="pressable nav-button"
         >
-          <Icon name="back" size={22} />
+          <Icon name="back" size={20} />
         </Link>
-        <label className="flex h-[52px] min-w-0 flex-1 items-center gap-2.5 rounded-2xl border-2 border-brand bg-card pr-2 pl-3.5 text-brand-ink">
+        <label className="field flex-1 pr-2">
           <Icon name="search" />
           <span className="sr-only">{t("recipes.have.label")}</span>
           <input
@@ -63,14 +63,13 @@ function DoIHave() {
             onChange={(event) => search(event.target.value)}
             onKeyDown={(event) => event.key === "Enter" && remember()}
             onBlur={remember}
-            className="min-w-0 flex-1 bg-transparent text-lg font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 [&::-webkit-search-cancel-button]:hidden"
           />
           {query && (
             <button
               type="button"
               onClick={() => search("")}
               aria-label={t("common.clear")}
-              className="flex size-9 items-center justify-center rounded-full text-ink-2"
+              className="flex size-11 items-center justify-center rounded-full text-ink-2"
             >
               <Icon name="close" size={18} />
             </button>
@@ -157,20 +156,20 @@ function Browse({
           <SectionTitle
             aside={
               <span className="inline-flex items-center gap-[5px] text-xs font-bold">
-                <span className="size-2.5 rounded-full bg-amber-line" />
+                <Icon name="clock" size={16} className="text-amber-ink" />
                 {t("recipes.have.soonLegend")}
               </span>
             }
           >
             {t("recipes.have.browse")}
           </SectionTitle>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {categories.map(({ category, names, count, tile, icon, urgency }) => (
               <Link
                 key={category}
                 to="/h/$householdId/inventory/have/$category"
                 params={{ householdId, category }}
-                className="pressable relative flex min-h-[108px] flex-col items-center gap-1 rounded-2xl bg-card px-1 pt-3 pb-2.5 text-center text-ink no-underline"
+                className="pressable relative flex min-w-0 flex-col items-start gap-1 rounded-3xl border border-line bg-card p-3.5 text-ink no-underline hover:border-green-line"
               >
                 <Tile
                   short={{
@@ -181,7 +180,7 @@ function Browse({
                   tile={tile}
                   size="category"
                 />
-                <span className="line-clamp-2 break-words text-sm font-extrabold leading-tight">
+                <span className="mt-1 text-[15px] font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere]">
                   {name(names)}
                 </span>
                 <span className="text-xs font-semibold text-ink-2">
@@ -193,8 +192,10 @@ function Browse({
                     aria-label={t(
                       urgency === "today" ? "recipes.have.dotToday" : "recipes.have.dotSoon",
                     )}
-                    className={`absolute top-2.5 right-2.5 rounded-full ${urgency === "today" ? "size-3 bg-danger" : "size-2.5 bg-amber-line"}`}
-                  />
+                    className={`absolute top-3 right-2.5 grid size-8 place-items-center rounded-full ${urgency === "today" ? "bg-danger/10 text-danger-ink" : "bg-amber-fill/30 text-amber-ink"}`}
+                  >
+                    <Icon name="clock" size={17} />
+                  </span>
                 )}
               </Link>
             ))}

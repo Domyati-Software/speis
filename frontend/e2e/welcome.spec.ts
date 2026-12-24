@@ -44,7 +44,6 @@ test("the language chosen on the welcome screen is saved for the account", async
   await expect(useSample).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.getByRole("button", { name: "Skip", exact: true }).click();
-  await page.getByRole("button", { name: "Not now" }).click();
   await page.getByRole("button", { name: "Create household" }).click();
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
@@ -76,7 +75,7 @@ test("the intro remembers the chosen theme across reloads", async ({ page }) => 
   await page.emulateMedia({ colorScheme: "dark" });
   await signUp(page);
   await page.getByRole("button", { name: "Hellen Modus aktivieren" }).click();
-  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(245, 242, 234)");
+  await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(248, 248, 243)");
   await page.reload();
   await page.getByRole("button", { name: "Dunklen Modus aktivieren" }).click();
   await expect(page.getByRole("main")).toHaveCSS("background-color", "rgb(21, 26, 23)");
@@ -90,7 +89,7 @@ test("a pending update leaves the welcome navigation usable", async ({ page }) =
   await expect(page.getByRole("button", { name: "Neu laden" })).toBeHidden();
   await page.getByRole("button", { name: "Zurück", exact: true }).tap();
   await skipDemo(page);
-  await expect(page.getByRole("button", { name: "Nicht jetzt" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Dein Haushalt" })).toBeVisible();
 });
 
 test("receipt practice offers a retry when only the food catalog failed", async ({ page }) => {
@@ -229,7 +228,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
 
   const sent = writes(page);
 
-  await expect(page.getByRole("img", { name: "Schritt 2 von 4" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 2 von 3" })).toBeVisible();
   await expect(
     page.getByText("Schau, wie Speis den Bon liest und aus deinen Korrekturen lernt."),
   ).toBeVisible();
@@ -279,7 +278,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await picker.getByRole("searchbox").fill("Orangensaft");
   await expect(picker.getByRole("alert")).toBeHidden();
   const pickerTarget = picker.getByRole("button", {
-    name: "Orangensaft Alkoholfreie Getränke",
+    name: "Orangensaft Alkoholfreie Getränke · Vorrat Passend",
     exact: true,
   });
   await expect(pickerTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Orangensaft“.");
@@ -290,23 +289,21 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
 
   await expect(cakeHint).toBeVisible();
   const pickOther = list.getByRole("button", {
-    name: /^Geraten, anderes Lebensmittel wählen: /,
+    name: /^Lebensmittel ändern: /,
   });
   await expect(pickOther).toBeInViewport();
   if (viewport) await page.setViewportSize(viewport);
 
   // The wrong guess: cheese for cheesecake, fixed from the row's chip, which opens neither the
   // row's sheet nor its checkbox. The search starts with the line.
-  await expect(pickOther).toHaveAccessibleName(
-    "Geraten, anderes Lebensmittel wählen: Käse · KÄSEKUCHEN",
-  );
+  await expect(pickOther).toHaveAccessibleName("Lebensmittel ändern: Käse · KÄSEKUCHEN");
   await pickOther.click();
   await expect(page.getByRole("dialog", { name: "KÄSEKUCHEN" })).toHaveCount(0);
   const other = page.getByRole("dialog", { name: "Anderes Lebensmittel wählen" });
   await expect(other.getByText("Auf dem Bon: KÄSEKUCHEN")).toBeVisible();
   await expect(other.getByRole("searchbox")).toHaveValue("KÄSEKUCHEN");
   const otherTarget = other.getByRole("button", {
-    name: "Kuchen Kuchen & süßes Gebäck",
+    name: "Kuchen Kuchen & süßes Gebäck · Vorrat Passend",
     exact: true,
   });
   await expect(otherTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Kuchen“.");
@@ -376,7 +373,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await page.setViewportSize({ width: 320, height: 520 });
   await expect(takeaway).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Weiter" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("img", { name: "Schritt 2 von 4" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("img", { name: "Schritt 2 von 3" })).toBeInViewport({ ratio: 1 });
   if (viewport) await page.setViewportSize(viewport);
   await page.getByRole("button", { name: "Korrekturen fortsetzen" }).click();
   const swipe = () =>
@@ -411,13 +408,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   expect(stock.lots).toEqual([]);
   await page.getByRole("button", { name: "Weiter" }).click();
 
-  await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 3 von 4" })).toBeVisible();
-  await page.getByRole("button", { name: "17:00" }).click();
-  await expect(page.getByRole("img", { name: "Beispiel-Mitteilung" })).toContainText("17:00");
-  await page.getByRole("button", { name: "Mitteilungen erlauben" }).click();
-
-  await expect(page.getByRole("img", { name: "Schritt 4 von 4" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 3 von 3" })).toBeVisible();
   await createHousehold(page);
   await expect(page.getByRole("heading", { name: "Wer wohnt noch bei dir?" })).toBeVisible();
   await page.getByRole("button", { name: "Überspringen" }).click();
@@ -431,8 +422,11 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(householdName).toHaveText("WG Küche");
   const reminder = page.getByRole("link", { name: /^Mitteilungen/ });
-  await expect(reminder).toContainText("Täglich um 08:00, 17:00");
+  await expect(reminder).toContainText("Täglich um 08:00");
   await reminder.click();
+  await page.getByRole("button", { name: "Uhrzeit hinzufügen" }).click();
+  await page.getByLabel("Uhrzeit wählen").fill("17:00");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(page.getByRole("button", { name: "08:00 ändern" })).toBeVisible();
   await page.getByRole("button", { name: "17:00 ändern" }).click();
   await page.getByLabel("Uhrzeit wählen").fill("18:15");
@@ -470,6 +464,8 @@ test("skipping the guide restores normal food search without saving practice edi
   await expect(showItems).toBeEnabled();
   await expect(skip).toBeInViewport({ ratio: 1 });
   expect(await skip.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(startBox.y);
+  // The footer ignores taps while the step settles; enabled alone does not mean tappable yet.
+  await expect(showItems.locator("xpath=ancestor::*[@inert]")).toHaveCount(0);
   // A second tap in the same spot should open the sample, never skip it.
   await page.touchscreen.tap(startBox.x + startBox.width / 2, startBox.y + startBox.height / 2);
   const list = page.getByRole("region", { name: "Kassenbon" });
@@ -528,7 +524,7 @@ test("someone alone in a new household invites the others, and a code is made on
   await createHousehold(page);
 
   await expect(page.getByRole("heading", { name: "Wer wohnt noch bei dir?" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 4 von 4" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 3 von 3" })).toBeVisible();
   await expect(page.getByText(/denselben Vorrat und dieselbe Einkaufsliste/)).toBeVisible();
   await expect(page.getByText("Einladungscode")).toBeHidden();
   const created = page.waitForResponse(
@@ -613,9 +609,8 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await signUp(guest);
   await skipDemo(guest);
   await expect(guest.getByRole("heading", { name: "Speis auf den Home-Bildschirm" })).toBeVisible();
-  await expect(guest.getByRole("img", { name: "Schritt 3 von 5" })).toBeVisible();
+  await expect(guest.getByRole("img", { name: "Schritt 3 von 4" })).toBeVisible();
   await guest.getByRole("button", { name: "Später, im Browser weiter" }).click();
-  await guest.getByRole("button", { name: "Nicht jetzt" }).click();
   await guest.getByLabel("Mit Einladungscode beitreten").fill("AAAA-AAAA");
   await guest.getByRole("button", { name: "Beitreten" }).click();
   await expect(
@@ -636,20 +631,4 @@ test("on an iPhone, someone joins with a code and is shown the Home Screen steps
   await guest.goto("/");
   await expect(guest).toHaveURL(`/h/${householdId}`);
   await phone.close();
-});
-
-test("the public shopping example shows how an extra carton saves a purchase", async ({ page }) => {
-  await page.goto("/#shopping");
-  await expect(
-    page.getByRole("heading", { name: "Eine Einkaufsliste, die euren Vorrat kennt." }),
-  ).toBeVisible();
-  await expect(page.getByText("Noch 1 Hafermilch im Vorrat")).toBeVisible();
-  await expect(page.getByText("Nicht gekauft · ~1,79 € gespart")).toBeVisible();
-
-  await page.goto("/en/#shopping");
-  await expect(
-    page.getByRole("heading", { name: "A shopping list that knows your home." }),
-  ).toBeVisible();
-  await expect(page.getByText("1 carton of oat milk in the pantry")).toBeVisible();
-  await expect(page.getByText("Skipped · You saved ~€1.79")).toBeVisible();
 });

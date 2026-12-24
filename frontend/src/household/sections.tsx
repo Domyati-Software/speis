@@ -8,6 +8,8 @@ import { Icon, type IconName } from "../ui/Icon";
 import type { Household } from "../ui/model";
 import { Segmented } from "../ui/parts";
 import { ThemeContext } from "../ui/theme";
+import { AnalyticsRow } from "./AnalyticsRow";
+import { DeleteAccount } from "./DeleteAccount";
 import { Households, Leave } from "./Households";
 import { InstallRow } from "./InstallRow";
 import { JoinWithCode } from "./JoinWithCode";
@@ -15,16 +17,16 @@ import { Locations } from "./Locations";
 import { Members } from "./Members";
 import { LanguagePicker } from "./parts";
 import { ReceiptMail, useOfferedReceiptMail } from "./ReceiptMail";
+import { ReceiptShortcut } from "./ReceiptShortcut";
 import { Reminder } from "./Reminder";
 
-export const GROUPS = ["household", "device", "account"] as const;
-export type Group = (typeof GROUPS)[number];
+export type Group = "household" | "device" | "account";
 
 type Props = { household: Household };
 
 /** A settings section: its row on the hub and, for most, a page of its own under settings. */
 type Section = { id: string; group: Group; Row: ComponentType<Props> } & (
-  | { title: ParseKeys; Page: ComponentType<Props> }
+  | { title: ParseKeys; icon: IconName; Page: ComponentType<Props> }
   | { title?: never; Page?: never }
 );
 
@@ -33,6 +35,7 @@ export const SECTIONS = [
   { id: "intelligence", group: "household", Row: IntelligenceRow },
   {
     id: "members",
+    icon: "people",
     group: "household",
     title: "household.members",
     Row: MembersRow,
@@ -40,6 +43,7 @@ export const SECTIONS = [
   },
   {
     id: "locations",
+    icon: "box",
     group: "household",
     title: "household.locations.title",
     Row: LocationsRow,
@@ -47,13 +51,23 @@ export const SECTIONS = [
   },
   {
     id: "receipt-mail",
+    icon: "mail",
     group: "household",
     title: "household.receiptMail.title",
     Row: ReceiptMailRow,
     Page: ({ household }) => <ReceiptMail householdId={household.id} />,
   },
   {
+    id: "receipt-shortcut",
+    icon: "camera",
+    group: "household",
+    title: "household.receiptShortcut.title",
+    Row: ReceiptShortcutRow,
+    Page: ({ household }) => <ReceiptShortcut householdId={household.id} />,
+  },
+  {
     id: "reminder",
+    icon: "bell",
     group: "device",
     title: "flows.reminder.title",
     Row: ReminderRow,
@@ -61,13 +75,23 @@ export const SECTIONS = [
   },
   { id: "language", group: "device", Row: LanguageRow },
   { id: "theme", group: "device", Row: ThemeRow },
+  { id: "analytics", group: "device", Row: AnalyticsRow },
   { id: "install", group: "device", Row: InstallRow },
   {
     id: "households",
+    icon: "home",
     group: "account",
     title: "household.yours",
     Row: HouseholdsRow,
     Page: HouseholdsPage,
+  },
+  {
+    id: "delete-account",
+    icon: "bin",
+    group: "account",
+    title: "household.deleteAccount.title",
+    Row: DeleteAccountRow,
+    Page: DeleteAccount,
   },
 ] as const satisfies readonly Section[];
 
@@ -90,24 +114,31 @@ const ROW =
  * the page of its own elsewhere in the app. */
 function HubLink({
   householdId,
-  icon,
   summary,
+  count,
   ...target
-}: { householdId: string; icon: IconName; summary: ReactNode } & (
+}: { householdId: string; summary: ReactNode; count?: number } & (
   | { section: PageSectionId }
-  | { to: "/h/$householdId/intelligence"; title: ParseKeys }
+  | { to: "/h/$householdId/intelligence"; icon: IconName; title: ParseKeys }
 )) {
   const { t } = useTranslation();
   const body = (title: ParseKeys) => (
     <>
-      <SectionIcon name={icon} />
+      <SectionIcon name={"section" in target ? PAGES[target.section].icon : target.icon} />
       <span className="min-w-0 flex-1">
         <span className="block text-base font-extrabold [overflow-wrap:anywhere]">{t(title)}</span>
         {summary && (
-          <span className="block truncate text-[13px] font-semibold text-ink-2">{summary}</span>
+          <span className="block line-clamp-2 text-[13px] font-semibold text-ink-2 [overflow-wrap:anywhere]">
+            {summary}
+          </span>
         )}
       </span>
-      <Icon name="chevronRight" className="text-ink-2" />
+      {count !== undefined && (
+        <span className="rounded-full bg-chip px-2.5 py-1 text-[13px] font-extrabold text-ink-3 tabular-nums">
+          {count}
+        </span>
+      )}
+      <Icon name="chevronRight" size={18} className="text-ink-2" />
     </>
   );
   return "section" in target ? (
@@ -132,8 +163,8 @@ function MembersRow({ household }: Props) {
     <HubLink
       section="members"
       householdId={household.id}
-      icon="people"
       summary={names(household.members)}
+      count={household.members.length}
     />
   );
 }
@@ -143,8 +174,8 @@ function LocationsRow({ household }: Props) {
     <HubLink
       section="locations"
       householdId={household.id}
-      icon="box"
       summary={names(household.locations)}
+      count={household.locations.length}
     />
   );
 }
@@ -158,7 +189,6 @@ function ReceiptMailRow({ household }: Props) {
     <HubLink
       section="receipt-mail"
       householdId={household.id}
-      icon="mail"
       summary={
         requests.length > 0 ? (
           <span className="font-extrabold text-amber-ink">
@@ -168,6 +198,17 @@ function ReceiptMailRow({ household }: Props) {
           t(household.getsReceiptMail ? "household.hub.mailOn" : "household.hub.mailOff")
         )
       }
+    />
+  );
+}
+
+function ReceiptShortcutRow({ household }: Props) {
+  const { t } = useTranslation();
+  return (
+    <HubLink
+      section="receipt-shortcut"
+      householdId={household.id}
+      summary={t("household.hub.shortcutSummary")}
     />
   );
 }
@@ -190,27 +231,17 @@ function ReminderRow({ household }: Props) {
   const { t } = useTranslation();
   const me = useMe().data;
   const member = me?.households.find((h) => h.id === household.id);
-  const { state } = usePush(useData());
-  const key =
-    state === undefined
-      ? "household.hub.reminderAt"
-      : state === "on"
-        ? "household.hub.reminderOn"
-        : "household.hub.reminderOff";
-  return (
-    <HubLink
-      section="reminder"
-      householdId={household.id}
-      icon="bell"
-      summary={
-        me &&
-        member &&
-        (member.notifyExpiry
-          ? t(key, { time: me.digestTimes.join(", ") })
-          : t("household.hub.expiryOff"))
-      }
-    />
-  );
+  const { state } = usePush(useData(), me?.id);
+  const suffix = state === undefined ? "At" : state === "on" ? "On" : "Off";
+  const summary =
+    me &&
+    member &&
+    (member.notifyExpiry
+      ? t(`household.hub.reminder${suffix}`, { time: me.digestTimes.join(", ") })
+      : member.notifyCheck
+        ? t(`household.hub.check${suffix}`, { time: me.digestTimes.join(", ") })
+        : t("household.hub.remindersOff"));
+  return <HubLink section="reminder" householdId={household.id} summary={summary} />;
 }
 
 function HouseholdsRow({ household }: Props) {
@@ -219,8 +250,18 @@ function HouseholdsRow({ household }: Props) {
     <HubLink
       section="households"
       householdId={household.id}
-      icon="home"
       summary={households && names(households)}
+    />
+  );
+}
+
+function DeleteAccountRow({ household }: Props) {
+  const { t } = useTranslation();
+  return (
+    <HubLink
+      section="delete-account"
+      householdId={household.id}
+      summary={t("household.deleteAccount.summary")}
     />
   );
 }
@@ -284,9 +325,11 @@ function ThemeRow() {
   );
 }
 
-function SectionIcon({ name }: { name: IconName }) {
+export function SectionIcon({ name }: { name: IconName }) {
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink @max-[15rem]:hidden">
+    <span
+      className={`flex size-10 shrink-0 items-center justify-center rounded-xl @max-[15rem]:hidden ${name === "bin" ? "bg-danger/10 text-danger-ink" : name === "mail" || name === "camera" || name === "bell" ? "bg-amber-fill/25 text-amber-ink" : "bg-brand-soft text-brand-ink"}`}
+    >
       <Icon name={name} />
     </span>
   );

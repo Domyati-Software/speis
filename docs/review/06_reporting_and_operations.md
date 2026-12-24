@@ -39,8 +39,8 @@ Separate the verified message from the extracted receipt candidates.
 Keep the final persistence step short. Before introducing a uniqueness
 constraint decide whether repeated deliveries represent duplicates or
 intentional resubmissions. The worker throws for an unsuccessful API
-response and the ingestion code creates a new waiting receipt per decoded
-attachment. A repeated delivery can queue the same receipt twice.
+response. A repeated delivery finds the waiting receipt it made by its
+upload digest and does not queue it twice.
 
 `notifications/reminders.py` explicitly claims the day before sending.
 A process exit between commit and delivery loses the reminder.

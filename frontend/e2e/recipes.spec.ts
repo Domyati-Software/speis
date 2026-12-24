@@ -4,7 +4,7 @@ import { day, foodId, fridge, pickCategory, sendCommands, signIn } from "./suppo
 async function addIngredient(page: Page, food: string, amount = "", staple = false) {
   await page.getByLabel("Neue Zutat").fill(food);
   if (amount) await page.getByLabel("Menge", { exact: true }).fill(amount);
-  if (staple) await page.getByRole("switch", { name: "Vorrat", exact: true }).click();
+  if (staple) await page.getByRole("switch", { name: "Immer da", exact: true }).click();
   await page.getByRole("option", { name: food, exact: true }).click();
 }
 
@@ -25,8 +25,13 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
   await expect(page.getByText("Dein erstes Rezept")).toBeVisible();
   await page.getByRole("link", { name: "Rezept anlegen" }).click();
 
-  await page.getByLabel("Name").fill("Bolognese");
-  await addIngredient(page, "Hackfleisch", "500 g");
+  await expect(page.getByRole("button", { name: "Rezept speichern" })).toBeDisabled();
+  await page.getByLabel("Rezeptname").fill("Bolognese");
+  const kitchen = page.getByRole("group", { name: "Aus deinem Vorrat" });
+  const mince = kitchen.getByRole("button", { name: "Hackfleisch hinzufügen" });
+  await mince.click();
+  await expect(mince).toHaveCount(0);
+  await page.getByLabel("Menge für Hackfleisch").fill("500 g");
   await addIngredient(page, "Tomaten", "4");
   await addIngredient(page, "Parmesan", "50 g");
   await addIngredient(page, "Salz", "", true);
@@ -35,11 +40,20 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
 
   await expect(page.getByRole("heading", { name: "Bolognese" })).toBeVisible();
   await expect(page.getByText("2 von 3 zu Hause")).toBeVisible();
+  await expect(page.locator("header:has(h1) [data-tile]")).toHaveCount(3);
+  await page.getByRole("button", { name: "Rezept bearbeiten" }).click();
+  await expect(page.getByLabel("Rezeptname")).toHaveValue("Bolognese");
+  await expect(page.getByLabel("Menge für Hackfleisch")).toHaveValue("500 g");
+  await expect(page.getByRole("button", { name: "Rezept löschen" })).toBeInViewport();
+  await page.getByRole("button", { name: "Speichern" }).click();
   await page.getByRole("button", { name: "Parmesan auf die Einkaufsliste" }).click();
   await expect(page.getByText("Parmesan steht auf der Einkaufsliste")).toBeVisible();
 
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await expect(page.getByText("Verbraucht, was bald abläuft")).toBeVisible();
+  const featured = page.getByRole("link", { name: /Heute kochen.*Bolognese/ });
+  await expect(featured).toContainText("Parmesan");
+  await expect(featured.locator("[data-tile]")).toHaveCount(3);
   await page.getByRole("link", { name: "Bald essen" }).click();
   await expect(page.getByText("Heute kochen")).toBeVisible();
   await page.getByRole("link", { name: /Zum Rezept/ }).click();
@@ -54,11 +68,11 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
 
   await expect(page.getByText("Bolognese gekocht")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Hackfleisch / })).toBeHidden();
-  await expect(
-    page.getByRole("link", {
-      name: /^Selbst gemacht Bolognese .*1 Portion .*verbrauchen bis ~3 Tage/,
-    }),
-  ).toBeVisible();
+  const leftovers = page.getByRole("link", {
+    name: "Selbst gemacht Bolognese Verbrauchsdatum ~3 Tage",
+  });
+  await expect(leftovers).toBeVisible();
+  await expect(leftovers).toHaveAccessibleDescription(/Kühlschrank 1 Portion/);
   await expect(page.getByText("Heute kochen")).toBeHidden();
 });
 
@@ -79,7 +93,7 @@ test("do I have: yes, no, probably, and a kind of food", async ({ page }) => {
       type: "add",
       ...lot(butter, day(20)),
       date_kind: "best_before",
-      occurred_at: new Date(Date.now() - 25 * 86_400_000).toISOString(),
+      occurred_at: new Date(Date.now() - 60 * 86_400_000).toISOString(),
     },
     { type: "add", ...lot(cream, day(5)), date_kind: "use_by" },
   ]);
@@ -122,15 +136,20 @@ test("two draft ingredients share one category and are saved with their recipe",
   const id = await signIn(page);
   await page.getByRole("link", { name: "Rezepte" }).click();
   await page.getByRole("link", { name: "Rezept anlegen" }).click();
-  await page.getByLabel("Name").fill("Reiseteller");
+  await page.getByLabel("Rezeptname").fill("Reiseteller");
   const product = page.getByRole("region", { name: "Neues Produkt" });
   const ingredient = page.getByLabel("Neue Zutat");
   const categories = product.getByLabel("Kategorie", { exact: true });
   await ingredient.fill("Xqz Reisemix");
   await page.getByRole("option", { name: /^Neu: / }).click();
-  await product.getByRole("button", { name: "Kategorie hinzufügen" }).click();
-  await product.getByLabel("Name der Kategorie").fill("Reiseproviant");
-  await product.getByRole("button", { name: "Speichern" }).click();
+  await categories.click();
+  await page
+    .getByRole("dialog", { name: "Kategorie auswählen" })
+    .getByRole("button", { name: "Kategorie hinzufügen" })
+    .click();
+  const createSheet = page.getByRole("dialog", { name: "Kategorie hinzufügen" });
+  await createSheet.getByLabel("Name der Kategorie").fill("Reiseproviant");
+  await createSheet.getByRole("button", { name: "Speichern" }).click();
   const key = await categories.getAttribute("data-category");
   expect(key).toBeTruthy();
   await product.getByRole("button", { name: "Anlegen & wählen" }).click();
@@ -161,7 +180,7 @@ test("Enter and Save commit the first eligible ingredient for the same query", a
   const [milk, uht] = await Promise.all([foodId(page, id, "Milch"), foodId(page, id, "H-Milch")]);
   await page.getByRole("link", { name: "Rezepte" }).click();
   await page.getByRole("link", { name: "Rezept anlegen" }).click();
-  await page.getByLabel("Name").fill("Milchvergleich");
+  await page.getByLabel("Rezeptname").fill("Milchvergleich");
   const ingredient = page.getByLabel("Neue Zutat");
   await ingredient.fill("milch");
   const selected = page.getByRole("option", { selected: true });
@@ -183,4 +202,74 @@ test("Enter and Save commit the first eligible ingredient for the same query", a
     }),
   );
   await expect(page.getByRole("heading", { name: "Milchvergleich" })).toBeVisible();
+});
+
+test("a narrow recipe editor supports quick picks, keyboard selection and inline changes", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 500 });
+  await signIn(page);
+  await page.getByRole("link", { name: "Rezepte" }).click();
+  await page.getByRole("link", { name: "Rezept anlegen" }).click();
+  const title = page.getByLabel("Rezeptname");
+  await title.fill("Frühstück");
+  await title.press("Enter");
+  const search = page.getByRole("combobox", { name: "Neue Zutat" });
+  await expect(search).toBeFocused();
+  await page.getByRole("button", { name: "Eier hinzufügen" }).click();
+  const amount = page.getByLabel("Menge für Eier");
+  await amount.fill("4");
+  await amount.press("Enter");
+  await expect(search).toBeFocused();
+  await search.fill("milch");
+  const selected = page.getByRole("option", { selected: true });
+  await expect(selected).toHaveAccessibleName("Milch");
+  await search.press("ArrowDown");
+  await expect(selected).toHaveAccessibleName("H-Milch");
+  await expect(selected).toBeInViewport({ ratio: 1 });
+  await search.press("Enter");
+  await page.getByLabel("Menge für H-Milch").fill("100 ml");
+  const staple = page.getByRole("switch", { name: "H-Milch immer da" });
+  await staple.click();
+  await expect(staple).toBeChecked();
+  await page.getByRole("button", { name: "Eier entfernen" }).click();
+  await expect(amount).toHaveCount(0);
+  await search.fill("Butter");
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole("button", { name: "Rezept speichern" }).click();
+  await expect(page.getByRole("heading", { name: "Frühstück" })).toBeVisible();
+  await expect(page.getByText("H-Milch", { exact: true })).toBeVisible();
+  await expect(page.getByText("Butter", { exact: true })).toHaveCount(0);
+});
+
+test("Save includes a newly named ingredient in the same request as the recipe", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/recipe/new`);
+  await page.getByLabel("Rezeptname").fill("Reisesuppe");
+  const search = page.getByLabel("Neue Zutat");
+  await search.fill("Xqz Reisemix");
+  await search.press("ArrowUp");
+  await expect(page.getByRole("option", { selected: true })).toHaveAccessibleName(
+    /^Neu: .*Reisemix/,
+  );
+  await page.getByRole("button", { name: "Rezept speichern" }).click();
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  await pickCategory(page, product, "Vorrat");
+  const saved = page.waitForRequest(
+    (request) => request.url().endsWith("/commands") && request.method() === "POST",
+  );
+  await product.getByRole("button", { name: "Anlegen & wählen" }).click();
+  const commands = (await saved).postDataJSON();
+  expect(commands).toEqual([
+    expect.objectContaining({ type: "create_food", name: "Xqz Reisemix" }),
+    expect.objectContaining({
+      type: "save_recipe",
+      ingredients: [expect.objectContaining({ food_id: commands[0].id })],
+    }),
+  ]);
+  await expect(page.getByRole("heading", { name: "Reisesuppe" })).toBeVisible();
 });

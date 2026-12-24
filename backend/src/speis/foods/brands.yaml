@@ -229,6 +229,14 @@ Patros:
 Salakis:
   default: feta
 
+# Feinkost Dittmann sells its peppers in jars, grilled or stuffed, never fresh.
+Feinkost Dittmann:
+  aliases: [Dittmann, Dittm.]
+  allow_fallback: false
+  products:
+    mixed_antipasti: [Paprika, Peperoni, Antipasti, Piquillo]
+    olives: [Oliven]
+
 Gerolsteiner:
   aliases: [Gerolst.]
   default: water
@@ -775,8 +783,10 @@ Hofglück:
     bacon: [F. Streifen, Speckstreifen, Speck in Streifen]
 
 Aoste Stickado:
-  aliases: [Stickado]
+  aliases: [Stickado, Aos. Stickado]
   default: salami
+  products:
+    salami: [Brie, Walnuss, Hähnchen, Chili, Pikant, Klassik, Classic]
 
 Wagner Piccolinis:
   aliases: [Original Wagner Piccolinis]
@@ -1246,6 +1256,7 @@ Yogi Tea:
     chai_tea: [Chai]
 
 Beyond Meat:
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1253,6 +1264,8 @@ Beyond Meat:
     veggie_mince: [Hack, Mince]
 
 Like Meat:
+  aliases: [LikeMeat]
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1260,6 +1273,7 @@ Like Meat:
     veggie_mince: [Hack, Mince]
 
 Vivera:
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1267,6 +1281,7 @@ Vivera:
     veggie_mince: [Hack, Mince]
 
 The Vegetarian Butcher:
+  plant_based: true
   category: plant_protein
   products:
     veggie_burger: [Burger]
@@ -1300,6 +1315,30 @@ Veganz:
   plant_based: true
 
 Iglo Green Cuisine:
+  plant_based: true
+
+Vemondo:
+  plant_based: true
+
+My Vay:
+  plant_based: true
+
+Billie Green:
+  plant_based: true
+
+Greenforce:
+  plant_based: true
+
+Taifun:
+  plant_based: true
+
+endori:
+  plant_based: true
+
+Vegafit:
+  plant_based: true
+
+Meatless Farm:
   plant_based: true
 
 The Wonder:
@@ -2798,7 +2837,11 @@ Steinbacher: {category: cheese, aliases: [Steinb.]}
 St. Leonhardter: {category: cheese, aliases: [St.Leonhar.]}
 Sandrell: {category: cheese}
 Garcia Baquero: {category: cheese, aliases: [GarciaBaq.]}
-Geramont: {category: cheese}
+Geramont:
+  default: camembert
+  products:
+    cheese_sliced: [Scheiben]
+    cream_cheese: [Frischkäse, Frisch-Genuss]
 Erlebnissennerei Zillertal: {category: cheese}
 Hofkäserei Windischhof: {category: cheese}
 Almsenner: {category: cheese}
@@ -2880,7 +2923,13 @@ Gabriel: {category: bread}
 Hager: {category: bread}
 Hutter: {category: bread}
 Lattella: {default: milk_drink}
-bedda: {plant_based: true, default: plant_cheese}
+bedda:
+  plant_based: true
+  default: plant_cheese
+  products:
+    sauce: [Sauce, Hollandaise, Béarnaise, Bearnaise]
+    mayonnaise: [Mayo, Mayonnaise]
+    aioli: [Aioli]
 Violife: {plant_based: true, default: plant_cheese}
 Vanozza: {plant_based: true, default: plant_cheese}
 Mondarella: {plant_based: true, default: plant_cheese}
@@ -2894,6 +2943,9 @@ Kameel:
     deli_salad: [Gemuesesalat, Gemüsesalat]
 Maka: {default: instant_noodles}
 Meica: {products: {sausages: [Mini Wini, Wini, Würstchen, Würstchenkette, Curry King]}}
+METRO Chef:
+  products:
+    frozen_vegetables: [Mexico Mix, Mexiko Mix]
 Laurentius: {default: semi_hard_cheese}
 Nestlé Smarties: {products: {chocolate: [Minis, Riesenrolle, Rolle]}}
 Hellmann's Mayo: {default: mayonnaise, aliases: [Hellmanns mit]}

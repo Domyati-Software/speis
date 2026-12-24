@@ -6,7 +6,6 @@ from itertools import takewhile
 
 from speis.receipts.lines import (
     INVOICE,
-    ItemsMissing,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
@@ -17,6 +16,7 @@ from speis.receipts.lines import (
     stated_count,
     stripped,
 )
+from speis.receipts.verify import items_missing
 
 # The number, then the name up to the first gap between columns and the price when OCR read
 # them. Aldi Süd printed 4- or 5-digit numbers until 2019, which the name always follows. HOFER
@@ -190,11 +190,10 @@ def _numbered_items(text: str, body_lines: list[str]) -> ParsedReceipt:
         amount = _AMOUNT.search(item["rest"] or "")
         if bought(name, amount[0] if amount else ""):
             items.append(ReceiptLine(f"ALDI {item['number']}", name, 1))
-    count = next((int(m["count"]) for m in map(_COUNT.fullmatch, stripped(text)) if m), read)
-    return ParsedReceipt(
-        items,
-        missing=ItemsMissing(count - read) if count > read else None,
+    printed_count = next(
+        (int(m["count"]) for m in map(_COUNT.fullmatch, stripped(text)) if m), None
     )
+    return ParsedReceipt(items, items_missing(printed_count, read))
 
 
 def _nord_items(lines: list[str]) -> list[ReceiptLine]:

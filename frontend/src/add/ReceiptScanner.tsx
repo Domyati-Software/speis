@@ -234,7 +234,7 @@ export function ReceiptScanner({
             </div>
             <p
               role="status"
-              className="absolute inset-x-4 bottom-4 m-0 text-center text-sm font-semibold text-[#e8ece8]"
+              className="absolute inset-x-4 bottom-4 m-0 text-center text-sm font-semibold text-cam-copy"
             >
               {phase.kind === "taking" ? (
                 <span className="rounded-full bg-black/45 px-3 py-1.5">
@@ -399,7 +399,7 @@ function Check({
         </button>
         <div className="min-w-0">
           <h1 className="m-0 text-[22px] font-extrabold leading-tight">{t("add.scan.check")}</h1>
-          <p className="m-0 text-[13px] font-semibold text-[#dfe5df]">{t("add.scan.checkHint")}</p>
+          <p className="m-0 text-[13px] font-semibold text-cam-hint">{t("add.scan.checkHint")}</p>
         </div>
       </div>
       <div className="relative min-h-0 flex-1 px-3">
@@ -493,7 +493,7 @@ function Check({
             }}
           />
         )}
-        <p id={laterHint} className="m-0 text-center text-xs font-semibold text-[#dfe5df]">
+        <p id={laterHint} className="m-0 text-center text-xs font-semibold text-cam-hint">
           {t("add.scan.laterHint")}
         </p>
         <div className="flex gap-2">
@@ -521,7 +521,7 @@ function Check({
           type="button"
           onClick={onUse}
           disabled={busy !== null || !valid}
-          className="pressable flex min-h-[58px] w-full items-center justify-center gap-2 rounded-[18px] bg-white text-base font-extrabold text-[#1f4d36] disabled:opacity-50"
+          className="pressable action-camera w-full"
         >
           {busy === "use" ? <Spinner /> : <Icon name="check" size={20} />}
           {t("add.scan.use")}

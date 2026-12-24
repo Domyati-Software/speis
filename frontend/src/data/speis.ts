@@ -2,8 +2,8 @@ import type { components } from "../api/schema";
 import type { HomeIcon, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
-export type NotificationSetting = "notifyExpiry" | "notifyTrips";
 export type ApiMe = Schemas["Me"];
+export type ApiAnalyticsConfig = Schemas["AnalyticsEnabled"] | Schemas["AnalyticsDisabled"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
 export type ApiHousehold = Schemas["HouseholdDetail"];
 export type ApiStats = Schemas["Stats"];
@@ -15,10 +15,10 @@ export type ApiShoppingEntry = Schemas["ShoppingEntry"];
 export type ApiTrip = Schemas["Trip"];
 export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
+export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
-export type ApiParkReceipt = Schemas["ParkReceipt"];
 export type Resolution = Schemas["Known"] | Schemas["Suggested"] | Schemas["Unknown"];
 export type Command = Schemas["EventOut"]["command"];
 export type CommandResult = Schemas["CommandResult"];
@@ -30,6 +30,10 @@ export type ApiMcpTokenCreated = Schemas["McpTokenCreated"];
 export type ApiOAuthClientPreview = Schemas["OAuthClientPreview"];
 export type ApiOAuthApproveRequest = Schemas["OAuthApproveRequest"];
 export type ApiOAuthApproveResponse = Schemas["OAuthApproveResponse"];
+export type ApiFirstCheck = Schemas["FirstCheck"];
+export type ApiBooking = Schemas["Booking"];
+export type ApiCheckOptions = Schemas["CheckOptions"];
+export type ApiLotKey = Schemas["LotKey"];
 
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
@@ -37,6 +41,7 @@ export type ApiOAuthApproveResponse = Schemas["OAuthApproveResponse"];
  */
 export interface SpeisData {
   me(): Promise<ApiMe | null>;
+  analyticsConfig(): Promise<ApiAnalyticsConfig | null>;
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
   waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
@@ -54,6 +59,8 @@ export interface SpeisData {
   /** Null while receipts by email is not set up on this server. */
   receiptAddress(householdId: string): Promise<string | null>;
   newReceiptAddress(householdId: string): Promise<string>;
+  receiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
+  newReceiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;
   forwardingRequests(householdId: string): Promise<ApiForwardingRequest[]>;
   forwardingDone(householdId: string, requestId: string): Promise<void>;
   /** The caller's other mailboxes whose mail counts as theirs at the receipt address. */
@@ -65,9 +72,9 @@ export interface SpeisData {
   revokeMcpToken(householdId: string, tokenId: string): Promise<void>;
   previewOAuthClient(clientId: string, redirectUri: string): Promise<ApiOAuthClientPreview>;
   approveOAuth(request: ApiOAuthApproveRequest): Promise<ApiOAuthApproveResponse>;
+  mailFailures(householdId: string): Promise<Schemas["MailFailure"][]>;
+  dismissFailure(householdId: string, id: string): Promise<void>;
   waitingReceipts(householdId: string): Promise<ApiWaitingReceipt[]>;
-  parkReceipt(householdId: string, receipt: ApiParkReceipt): Promise<ApiWaitingReceipt>;
-  parkReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */
@@ -77,6 +84,12 @@ export interface SpeisData {
   startTrip(householdId: string): Promise<void>;
   endTrip(householdId: string): Promise<void>;
   updateMembership(householdId: string, changes: Schemas["MembershipUpdate"]): Promise<ApiMe>;
+  /** The caller's check before their next shop. Each needs the network. */
+  firstCheck(householdId: string): Promise<ApiFirstCheck>;
+  bookFirstCheck(householdId: string, booking: ApiBooking): Promise<ApiFirstCheck>;
+  cancelFirstCheck(householdId: string): Promise<ApiFirstCheck>;
+  /** Records that the check's push was opened, and answers the lot it asks about. */
+  landFirstCheck(householdId: string, nudgeId: string): Promise<ApiLotKey>;
   createInvite(householdId: string): Promise<Schemas["InviteOut"]>;
   previewInvite(code: string): Promise<Schemas["InvitePreview"]>;
   acceptInvite(code: string): Promise<Schemas["HouseholdSummary"]>;
@@ -96,4 +109,5 @@ export interface SpeisData {
   signUpForPush(subscription: Schemas["NewSubscription"]): Promise<void>;
   signOffPush(endpoint: string): Promise<void>;
   signOut(): Promise<void>;
+  deleteAccount(): Promise<void>;
 }

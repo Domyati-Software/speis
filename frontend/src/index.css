@@ -1,6 +1,7 @@
 @import "./welcome/public.css";
 @import "@fontsource-variable/fraunces/wght.css";
 @import "tailwindcss" source(".");
+@import "./ui/system.css";
 @import "./ui/household.css";
 @import "@fontsource-variable/nunito";
 
@@ -36,39 +37,6 @@
 @theme inline {
   --font-sans: "Nunito Variable", "Nunito Fallback", system-ui, sans-serif;
   --font-display: "Fraunces Variable", "Fraunces Fallback", Georgia, serif;
-  --color-canvas: var(--canvas);
-  --color-card: var(--card);
-  --color-panel: var(--panel);
-  --color-ink: var(--ink);
-  --color-ink-2: var(--ink-2);
-  --color-ink-3: var(--ink-3);
-  --color-chip: var(--chip);
-  --color-chip-ink: var(--chip-ink);
-  --color-line: var(--line);
-  --color-divider: var(--divider);
-  --color-track: var(--track);
-  --color-thumb: var(--thumb);
-  --color-bar-off: var(--bar-off);
-  --color-bar-on: var(--bar-on);
-  --color-brand: #2e6a4c;
-  --color-brand-ink: var(--brand-ink);
-  --color-brand-soft: var(--brand-soft);
-  --color-basket: var(--basket);
-  --color-danger: #a8473b;
-  --color-danger-ink: var(--danger-ink);
-  --color-amber-fill: #f2c46d;
-  --color-amber-fill-ink: #4a2e00;
-  --color-amber-line: var(--amber-line);
-  --color-amber-ink: var(--amber-ink);
-  --color-green-line: var(--green-line);
-  --color-act-eaten: #2e6a4c;
-  --color-act-thrown: #9a4b3f;
-  --color-act-opened: #6b6250;
-  --color-freeze-ink: var(--freeze-ink);
-  --color-offline: var(--offline);
-  --color-offline-ink: var(--offline-ink);
-  --color-cam: #1a201c;
-  --color-cam-2: #2a302b;
   --animate-skeleton: skeleton 1.4s ease-in-out infinite;
 
   @keyframes skeleton {
@@ -76,65 +44,6 @@
       opacity: 0.55;
     }
   }
-}
-
-:root {
-  color-scheme: light dark;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --canvas: #f5f2ea;
-  --card: #ffffff;
-  --ink: #1e2621;
-  --ink-2: #59625b;
-  --ink-3: #4a524c;
-  --chip: #eeeae0;
-  --chip-ink: #4a524c;
-  --line: #e4dfd3;
-  --divider: #eeeae0;
-  --track: #eae5da;
-  --thumb: #ffffff;
-  --bar-off: #d6d0c2;
-  --bar-on: #2e6a4c;
-  --brand-ink: #1f4d36;
-  --brand-soft: #e2ece3;
-  --basket: #e9f0e8;
-  --danger-ink: #a8473b;
-  --amber-line: #b7791f;
-  --amber-ink: #7a4a00;
-  --green-line: #2e6a4c;
-  --freeze-ink: #2f5f8a;
-  --offline: #e6dfcf;
-  --offline-ink: #4a3f22;
-}
-
-:root[data-app-theme] {
-  color-scheme: light;
-}
-
-:root[data-app-theme="dark"] {
-  color-scheme: dark;
-  --canvas: #151a17;
-  --card: #212823;
-  --ink: #edeae2;
-  --ink-2: #a9b1aa;
-  --ink-3: #bac2bb;
-  --chip: #2e3631;
-  --chip-ink: #bac2bb;
-  --line: #2e3631;
-  --divider: #2a322d;
-  --track: #2a322d;
-  --thumb: #3a433d;
-  --bar-off: #3d4640;
-  --bar-on: #7fbf98;
-  --brand-ink: #9fd3b4;
-  --brand-soft: #24402f;
-  --basket: #1f2e25;
-  --danger-ink: #f2b4a9;
-  --amber-line: #d9a048;
-  --amber-ink: #f0c27a;
-  --green-line: #7fbf98;
-  --freeze-ink: #a9c9e6;
-  --offline: #39342a;
-  --offline-ink: #e8dcb8;
 }
 
 [data-tile="cream"] {
@@ -258,6 +167,17 @@
   }
 }
 
+@keyframes card-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.card-reveal {
+  animation: card-reveal 200ms var(--ease-out);
+}
+
 .welcome-step {
   animation: step-in 200ms var(--ease-out);
 }
@@ -303,7 +223,7 @@ body {
    `outline-none`. */
 @layer base {
   :focus-visible {
-    outline: 3px solid #4f9a73;
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 }
@@ -332,6 +252,58 @@ input[type="search"]::-webkit-search-cancel-button {
 }
 .pressable:active:not(:disabled):not(:has(> input:disabled)) {
   transform: scale(0.97);
+}
+
+/* Keep the frame still. Releasing or cancelling a press settles the same
+   product group, even if another answer arrives before it gets there. */
+@media (prefers-reduced-motion: no-preference) {
+  .check-shell:not(:has(:focus-visible)) .check-progress {
+    transition: transform 160ms var(--ease-out);
+  }
+  .check-product {
+    transition:
+      transform 160ms var(--ease-out),
+      opacity 120ms ease;
+  }
+  .check-shell:has(.check-answer:active:not(:focus-visible)) .check-product {
+    transform: translateY(3px);
+    opacity: 0.8;
+  }
+  .check-answer.pressable {
+    transition-duration: 100ms;
+  }
+}
+
+@media (max-height: 47rem) {
+  .check-product {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 14px;
+  }
+  .check-product > [data-tile]:first-child {
+    width: clamp(56px, 10dvh, 76px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .check-product h2 {
+    font-size: clamp(20px, 6vw, 26px);
+    text-align: start;
+  }
+}
+
+/* Leave space for the result and Undo alongside long German varieties. */
+@media (max-width: 26rem) {
+  .check-shell [role="status"] {
+    gap: 4px;
+    padding: 6px 4px 6px 12px;
+    font-size: 13px;
+  }
+  .check-shell [role="status"] > svg {
+    display: none;
+  }
+  .check-shell [role="status"] button {
+    padding-inline: 8px;
+  }
 }
 
 .disclosure-chevron {
@@ -371,6 +343,14 @@ input[type="search"]::-webkit-search-cancel-button {
     from {
       opacity: 0;
     }
+  }
+  @keyframes card-reveal {
+    from {
+      opacity: 0;
+    }
+  }
+  .check-answer:active {
+    opacity: 0.8;
   }
   .pressable,
   .disclosure-chevron {

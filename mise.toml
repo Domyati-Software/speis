@@ -107,7 +107,9 @@ description = "Playwright end-to-end test against a real backend on its own data
 depends = ["db", "install"]
 # Share setup in CI, then let the build and backend OCR finish before starting Vite and OCR again.
 wait_for = ["install:chromium", "check:frontend", "test:backend"]
-run = "python tools/ports.py E2E uv run --directory backend --no-sync python -m tests.e2e"
+# Playwright's helpers need Temporal (Node 26). Put mise's Node first even when another Node,
+# such as nvm's, comes earlier on PATH.
+run = 'PATH="$(dirname "$(mise which node)"):$PATH" python tools/ports.py E2E uv run --directory backend --no-sync python -m tests.e2e'
 
 [tasks."lint:backend"]
 dir = "backend"

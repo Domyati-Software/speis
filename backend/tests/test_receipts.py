@@ -1,14 +1,15 @@
-import random
 import time
 from collections.abc import Callable
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import AsyncMock
-from uuid import uuid4
 
+import anyio
 import pytest
+from PIL import Image
 
 from speis.foods.catalog import built_in_food_id
-from speis.receipts import pdf, routes
+from speis.receipts import routes
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
@@ -17,11 +18,15 @@ from speis.receipts.lines import (
     ReceiptLine,
     receipt_text,
 )
+from speis.receipts.photo import PhotoRead
 from speis.receipts.rewe import parse_rewe, parse_rewe_photo
-from speis.receipts.routes import MAX_BYTES
-from speis.receipts.stores import PARSERS, UPLOAD_PARSERS, StoreReceipt, parse_receipt
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
-from speis.stock.commands import RECEIPT_TEXT_LENGTH
+from speis.receipts.stores import (
+    PARSERS,
+    UPLOAD_PARSERS,
+    ReceiptTooLarge,
+    parse_receipt,
+    parse_text,
+)
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -259,17 +264,6 @@ def test_lines_with_the_same_text_are_one_row_with_their_units() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    ("receipt", "store"),
-    [("rewe-ebon", "rewe"), ("kaufland-ebon", "kaufland"), ("edeka-b-ebon", "edeka")],
-)
-def test_a_receipt_names_the_store_that_read_it(receipt: str, store: str) -> None:
-    parsed = parse_receipt((CORPUS / receipt / "receipt.txt").read_text(), PARSERS)
-
-    assert parsed.store == store
-    assert parsed.lines
-
-
 def test_a_store_without_rules_is_read_from_an_upload_but_not_from_mail() -> None:
     """Every PDF of a forwarded mail is tried, so mail reads only the stores Speis has rules
     for."""
@@ -287,9 +281,11 @@ def test_one_key_for_every_spelling_of_a_line() -> None:
 YOGURT = str(built_in_food_id("yogurt"))
 
 
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
+def png(width: int, height: int) -> bytes:
+    """A blank black and white PNG: small as a file however many pixels it has."""
+    out = BytesIO()
+    Image.new("1", (width, height), 1).save(out, "PNG")
+    return out.getvalue()
 
 
 async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
@@ -335,22 +331,6 @@ async def test_a_kaufland_receipt_suggests_foods_for_its_lines(anna: Home) -> No
     assert milk["match"]["type"] == "suggested"
     assert milk["match"]["food_ids"][0] == MILK
     assert (water["text"], water["units"]) == ("GEROLST.MEDIUM", 2)
-
-
-async def test_a_receipt_tells_protein_products_and_cheeses_apart(anna: Home) -> None:
-    response = await anna.read_receipt(
-        receipt_pdf(
-            "PROTEINPUDD. SCH    0,89 B",
-            "YOPRO BLAUBEERE     1,89 B",
-            "HUETTENKAESE        1,29 B",
-            "GOUDA SCHEIBEN      2,49 B",
-        )
-    )
-
-    assert [line["match"]["food_ids"][0] for line in response.json()["items"]] == [
-        str(built_in_food_id(key))
-        for key in ("protein_pudding", "protein_drink", "cottage_cheese", "gouda")
-    ]
 
 
 async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
@@ -428,65 +408,6 @@ async def test_linking_a_receipt_line_needs_text_and_a_food(anna: Home) -> None:
     assert missing[0]["reason"] == "food_not_found"
 
 
-def damaged(seed: int) -> bytes:
-    """A small receipt with a few bytes changed. These seeds make pypdf raise errors that are
-    not its own: AttributeError, TypeError and ValueError."""
-    rng = random.Random(seed)
-    pdf = bytearray(receipt_pdf("MILCH  1,19 B"))
-    for _ in range(rng.randint(1, 5)):
-        at = rng.randrange(5, len(pdf))
-        pdf[at] = rng.randrange(256)
-    return bytes(pdf)
-
-
-@pytest.mark.parametrize("seed", [346, 448, 16046])
-async def test_a_damaged_pdf_is_not_a_pdf(anna: Home, seed: int) -> None:
-    response = await anna.read_receipt(damaged(seed))
-
-    assert response.status_code == 422
-    assert response.json()["detail"] == "not_a_pdf"
-
-
-@pytest.mark.parametrize(
-    "error", [KeyError, IndexError, NotImplementedError, TypeError, AttributeError, ValueError]
-)
-def test_any_error_while_reading_a_pdf_is_not_a_pdf(
-    monkeypatch: pytest.MonkeyPatch, error: type[Exception]
-) -> None:
-    def broken(_: object) -> None:
-        raise error
-
-    monkeypatch.setattr(pdf, "PdfReader", broken)
-
-    with pytest.raises(pdf.NotAPdf):
-        pdf.pdf_text(receipt_pdf())
-
-
-def test_only_the_first_pages_of_a_long_pdf_are_read() -> None:
-    """Wolt attaches its terms of use after the receipt."""
-    started = time.monotonic()
-    text = pdf.pdf_text(text_pdf("A", pages=pdf.MAX_PAGES + 1))
-
-    assert len(text.splitlines()) == pdf.MAX_PAGES
-    assert time.monotonic() - started < 5
-
-
-async def test_a_pdf_that_takes_too_long_to_read_is_too_large(
-    anna: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # Start the worker under the normal deadline so cold imports do not time out the control.
-    assert (await anna.read_receipt(receipt_pdf("MILCH  1,19 B"))).status_code == 200
-    monkeypatch.setattr(routes, "READ_SECONDS", 1)
-    slow = text_pdf(*["A"] * 400_000, compress=True)
-
-    started = time.monotonic()
-    response = await anna.read_receipt(slow)
-
-    assert response.status_code == 413
-    assert response.json()["detail"] == "receipt_too_large"
-    assert time.monotonic() - started < 3
-
-
 async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -501,12 +422,6 @@ async def test_a_receipt_with_more_lines_than_a_shop_prints_is_too_large(
     assert response.json()["detail"] == "receipt_too_large"
     assert fits.status_code == 200
     assert search.await_count == MAX_SEARCH_KEYS
-
-
-async def test_an_upload_over_the_limit_is_refused_as_too_large(anna: Home) -> None:
-    response = await anna.read_receipt(b"%PDF-" + b"0" * MAX_BYTES)
-
-    assert response.status_code == 413
 
 
 async def test_a_form_without_a_file_is_a_bad_request(anna: Home) -> None:
@@ -551,200 +466,55 @@ async def test_a_text_printed_twice_is_one_row_searched_once(
 
 @pytest.mark.parametrize("text", ["A" * 256001, "A\n" * 4001], ids=["characters", "lines"])
 def test_extraction_limits_apply_before_receipt_parsers(text: str) -> None:
-    from speis.receipts.stores import ReceiptTooLarge, parse_text
-
     with pytest.raises(ReceiptTooLarge):
         parse_text(text, PARSERS)
 
 
-def test_blank_photo_is_unsupported_even_with_one_parser(monkeypatch: pytest.MonkeyPatch) -> None:
-    from speis.receipts.pdf import PdfContent
-
-    monkeypatch.setattr(routes, "PHOTO_PARSERS", {"rewe": parse_rewe_photo})
-    monkeypatch.setattr(routes, "photo_text", lambda _: " ")
-    monkeypatch.setattr(routes, "pdf_content", lambda _: PdfContent(" ", ()))
+def test_blank_photo_is_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(routes, "photo_read", lambda _: PhotoRead(" ", []))
     with pytest.raises(NotAReceipt):
         routes._photo_job([b""])
-    with pytest.raises(routes.ScannedReceipt):
-        routes._pdf_job(b"", PARSERS)
 
 
-async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home) -> None:
-    capture_id = str(uuid4())
-    parked = await anna.client.post(
-        f"/api/households/{anna.id}/receipts/waiting",
-        json={
-            "store": "rewe",
-            "lines": [
-                {
-                    "text": "H-MILCH MINUS L",
-                    "name": "H-MILCH MINUS L",
-                    "units": 2,
-                    "unit_price_cents": 189,
-                },
-                {
-                    "text": "SCHLAGSAHNE",
-                    "name": "SCHLAGSAHNE",
-                    "units": 1,
-                    "unit_price_cents": 99,
-                },
-            ],
-            "missing": {"type": "items_missing", "count": 2},
-            "capture_id": capture_id,
-        },
-    )
-    assert parked.status_code == 201, parked.text
-    summary = parked.json()
-    assert summary["store"] == "rewe"
-    assert summary["lines"] == 2
-    assert summary["received_at"]
-
-    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
-    assert listed.status_code == 200
-    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
-
-    # A link made after parking applies when the receipt is opened later.
-    await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
-
-    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
-    assert opened.status_code == 200
-    body = opened.json()
-    assert body["store"] == "rewe"
-    assert body["missing"] == {"type": "items_missing", "count": 2}
-    assert body["capture_id"] == capture_id
-    assert body["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
-    assert body["items"][0]["units"] == 2
-    assert body["items"][0]["unit_price_cents"] == 189
-    assert body["items"][1]["text"] == "SCHLAGSAHNE"
-
-
-@pytest.mark.parametrize(
-    ("payload", "status", "detail"),
-    [
-        ({"store": "rewe", "lines": []}, 422, "empty_receipt"),
-        (
-            {
-                "store": "rewe",
-                "lines": [
-                    {"text": f"ITEM {n}", "name": f"ITEM {n}", "units": 1}
-                    for n in range(MAX_SEARCH_KEYS + 1)
-                ],
-            },
-            413,
-            "receipt_too_large",
-        ),
-    ],
-)
-async def test_parking_a_receipt_enforces_receipt_limits(
-    anna: Home, payload: dict[str, object], status: int, detail: str
-) -> None:
-    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
-
-    assert response.status_code == status
-    assert response.json()["detail"] == detail
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": 0}]},
-        {"store": "rewe", "lines": [{"text": "MILCH", "name": "MILCH", "units": MAX_UNITS + 1}]},
-        {"store": "rewe", "lines": [{"text": "MILCH", "name": "", "units": 1}]},
-        {"store": "rewe", "lines": [{"text": "MILCH", "name": "x" * 501, "units": 1}]},
-        {"store": "rewe", "lines": [{"text": "", "name": "MILCH", "units": 1}]},
-        {
-            "store": "rewe",
-            "lines": [{"text": "x" * (RECEIPT_TEXT_LENGTH + 1), "name": "MILCH", "units": 1}],
-        },
-        {
-            "store": "rewe",
-            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": 0}],
-        },
-        {
-            "store": "rewe",
-            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1, "unit_price_cents": -1}],
-        },
-        {
-            "store": "rewe",
-            "lines": [
-                {
-                    "text": "MILCH",
-                    "name": "MILCH",
-                    "units": 1,
-                    "unit_price_cents": MAX_UNIT_PRICE_CENTS + 1,
-                }
-            ],
-        },
-        {"store": "", "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
-        {"store": "x" * 21, "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}]},
-        {
-            "store": "rewe",
-            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
-            "missing": {"type": "items_missing", "count": 0},
-        },
-        {
-            "store": "rewe",
-            "lines": [{"text": "MILCH", "name": "MILCH", "units": 1}],
-            "missing": {"type": "amount_missing", "cents": 0},
-        },
-    ],
-)
-async def test_parking_a_receipt_validates_field_bounds(
-    anna: Home, payload: dict[str, object]
-) -> None:
-    response = await anna.client.post(f"/api/households/{anna.id}/receipts/waiting", json=payload)
-
-    assert response.status_code == 400
-
-
-async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
-    anna: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        routes,
-        "in_worker",
-        AsyncMock(
-            return_value=routes.parse_text(
-                "REWE\nEUR\n"
-                "H-MILCH MINUS L     1,89 B\n"
-                "SCHLAGSAHNE         0,99 B\n"
-                "SUMME EUR           2,88\n",
-                routes.PHOTO_PARSERS,
-            )
-        ),
-    )
-    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
-
-    parked = await anna.client.post(
-        f"/api/households/{anna.id}/receipts/waiting/photo",
-        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
-    )
-    assert parked.status_code == 201, parked.text
-    summary = parked.json()
-    assert summary["store"] == "rewe"
-    assert summary["lines"] == 2
-
-    listed = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting")
-    assert listed.status_code == 200
-    assert [entry["id"] for entry in listed.json()] == [summary["id"]]
-
-    opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{summary['id']}")
-    assert opened.status_code == 200
-    assert [item["text"] for item in opened.json()["items"]] == ["H-MILCH MINUS L", "SCHLAGSAHNE"]
-
-
-async def test_parking_an_empty_photo_is_rejected(
-    anna: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
-    )
-    photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
-
-    response = await anna.client.post(
-        f"/api/households/{anna.id}/receipts/waiting/photo",
-        files=[("file", ("bon.jpg", photo, "image/jpeg"))],
-    )
+async def test_a_blank_photo_is_no_receipt(anna: Home) -> None:
+    response = await anna.read_receipt_photo(png(200, 100))
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "empty_receipt"
+    assert response.json()["detail"] == "unsupported_receipt"
+
+
+@pytest.mark.parametrize(
+    ("content", "status", "detail"),
+    [
+        (b"%PDF-1.4 not a photo", 422, "not_an_image"),
+        (png(8000, 7000), 413, "receipt_too_large"),
+        (png(15000, 15000), 413, "receipt_too_large"),
+        (b"0" * (routes.MAX_PHOTO_BYTES + 1), 413, None),
+    ],
+    ids=["not-an-image", "pixels", "decompression-bomb", "bytes"],
+)
+async def test_a_photo_that_ocr_cannot_read_is_refused_without_waiting_for_ocr(
+    anna: Home, content: bytes, status: int, detail: str | None
+) -> None:
+    """The body limit refuses too many bytes, with a message of the framework's own."""
+    async with routes.OCR_LIMITER:
+        with anyio.fail_after(2):
+            response = await anna.read_receipt_photo(content)
+
+    assert response.status_code == status
+    if detail:
+        assert response.json()["detail"] == detail
+
+
+@pytest.mark.worker_process
+async def test_a_photo_that_takes_too_long_to_read_is_too_large(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(routes, "OCR_SECONDS", 0.2)
+
+    started = time.monotonic()
+    response = await anna.read_receipt_photo((CORPUS / "aldi-sued" / "1.jpg").read_bytes())
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "receipt_too_large"
+    assert time.monotonic() - started < 2

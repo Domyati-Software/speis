@@ -27,7 +27,7 @@ import { countLabel } from "../ui/StockCard";
 import { useToast, useUndoable } from "../ui/toast";
 import { answerFor } from "./answer";
 
-/** The yes, no or unsure card for one food, and other matching foods in stock. */
+/** The yes, no or unsure card for one food, and other matching foods. */
 export function HaveAnswer({
   householdId,
   query,
@@ -77,19 +77,18 @@ export function HaveAnswer({
 const foodLink = (householdId: string, foodId: string) =>
   ({ to: "/h/$householdId/food/$foodId", params: { householdId, foodId } }) as const;
 
-function Circle({ kind }: { kind: "yes" | "no" | "unsure" }) {
+function Circle({ kind }: { kind: "no" | "unsure" }) {
   const style = {
-    yes: "bg-brand text-white",
     no: "border-2 border-ink-2 text-ink-3",
     unsure: "bg-amber-fill text-amber-fill-ink",
   }[kind];
-  const icon = { yes: "check", no: "close", unsure: "question" } as const;
+  const icon = { no: "close", unsure: "question" } as const;
   return (
     <span
       aria-hidden="true"
       className={`flex size-12 shrink-0 items-center justify-center rounded-full ${style}`}
     >
-      <Icon name={icon[kind]} size={26} strokeWidth={kind === "yes" ? 2.6 : 2} />
+      <Icon name={icon[kind]} size={26} />
     </span>
   );
 }
@@ -97,9 +96,7 @@ function Circle({ kind }: { kind: "yes" | "no" | "unsure" }) {
 function Heading({ title, sub, className }: { title: string; sub: string; className?: string }) {
   return (
     <div className="min-w-0">
-      <h1
-        className={`m-0 break-words text-[26px] font-extrabold leading-[1.15] ${className ?? ""}`}
-      >
+      <h1 className={`app-display text-[22px] min-[360px]:text-[26px] ${className ?? ""}`}>
         {title}
       </h1>
       <div className="text-sm font-semibold text-ink-2">{sub}</div>
@@ -109,7 +106,7 @@ function Heading({ title, sub, className }: { title: string; sub: string; classN
 
 function LocationChip({ name }: { name: string }) {
   return (
-    <span className="shrink-0 whitespace-nowrap rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-chip-ink">
+    <span className="max-w-full [overflow-wrap:anywhere] rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-chip-ink">
       {name}
     </span>
   );
@@ -131,29 +128,40 @@ function Yes({
   const today = useToday();
   const units = lots.reduce((sum, lot) => sum + lot.units, 0);
   return (
-    <section className="flex flex-col gap-2.5 rounded-[20px] border-2 border-brand bg-card px-4 pt-4 pb-1.5">
-      <div className="flex items-center gap-3">
-        <Circle kind="yes" />
+    <section className="flex flex-col rounded-3xl border border-line bg-card">
+      <div className="flex items-center gap-3 rounded-t-3xl bg-brand-soft p-4 text-brand-ink">
+        <span className="relative shrink-0">
+          <Tile
+            short={food.short}
+            icon={food.icon}
+            tile={food.tile}
+            homemade={food.homemade}
+            size="hero"
+          />
+          <span className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full bg-brand text-white">
+            <Icon name="check" size={16} />
+          </span>
+        </span>
         <Heading
           title={t("recipes.have.yes", { count: units, name: name(food.names) })}
           sub={t("recipes.have.batches", { count: lots.length })}
         />
       </div>
-      <div>
+      <div className="px-3">
         {lots.map((lot, index) => (
           <Link
             key={lot.id}
             {...foodLink(householdId, food.id)}
-            className="flex min-h-14 items-center gap-2.5 border-divider border-t py-1.5 text-ink no-underline"
+            className="flex min-h-16 flex-wrap items-center gap-2.5 border-divider border-t py-2 first:border-t-0 text-ink no-underline"
           >
-            <LocationChip name={lot.location.name} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-extrabold">
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+              <LocationChip name={lot.location.name} />
+              <span className="text-[15px] font-extrabold [overflow-wrap:anywhere]">
                 {lot.variant && `${lot.variant} · `}
                 {lot.counted ? countLabel(t, lot) : t("recipes.have.left", { count: lot.units })}
                 {index === 0 && lots.length > 1 && ` · ${t("recipes.have.older")}`}
               </span>
-              <span className="mt-0.5 block truncate text-xs font-semibold text-ink-2">
+              <span className="block basis-full text-xs font-semibold text-ink-2">
                 {t("recipes.have.confirmed", {
                   when: relativeDay(lot.confirmedOn, today, t, language),
                 })}
@@ -208,7 +216,7 @@ function Unsure({
 
   return (
     <>
-      <section className="flex flex-col gap-3.5 rounded-[20px] border-2 border-[#d9a441] bg-[#fbf0d9] p-4 dark:border-[#8a6a2a] dark:bg-[#2e2716]">
+      <section className="flex flex-col gap-3.5 rounded-3xl border-2 border-amber-line bg-amber-soft p-4">
         <div className="flex items-center gap-3">
           <Circle kind="unsure" />
           <Heading
@@ -216,12 +224,12 @@ function Unsure({
             sub={t("recipes.have.notConfirmed", {
               duration: durationLabel(daysBetween(confirmedOn, today), t),
             })}
-            className="text-[#3d2a05] dark:text-[#f0c27a]"
+            className="text-amber-ink"
           />
         </div>
         <Link
           {...foodLink(householdId, food.id)}
-          className="flex items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-[#b99a55] bg-white/55 px-3 py-2 text-ink no-underline dark:bg-black/20"
+          className="flex items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-amber-line bg-white/55 px-3 py-2 text-ink no-underline dark:bg-black/20"
         >
           <span className="opacity-75">
             <Tile
@@ -243,18 +251,14 @@ function Unsure({
           <Pill badge={badge(first)} />
         </Link>
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={still}
-            className="pressable flex min-h-14 flex-1 items-center justify-center gap-2 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
-          >
+          <button type="button" onClick={still} className="pressable action-primary flex-1">
             <Icon name="check" size={20} />
             {t("recipes.have.still")}
           </button>
           <button
             type="button"
             onClick={gone}
-            className="pressable flex min-h-14 flex-1 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-base font-extrabold text-ink"
+            className="pressable action-outline min-w-0 flex-1 px-2"
           >
             {t("recipes.have.gone")}
           </button>
@@ -298,16 +302,20 @@ function No({
       : "\u00a0";
 
   return (
-    <section className="flex flex-col gap-3.5 rounded-[20px] border-2 border-bar-off p-4">
-      <div className="flex items-center gap-3">
+    <section className="flex flex-col gap-3.5 rounded-3xl border border-line bg-card p-4">
+      <Link
+        {...foodLink(householdId, food.id)}
+        onClick={onAct}
+        className="flex items-center gap-3 text-ink no-underline"
+      >
         <Circle kind="no" />
         <Heading title={t("recipes.have.no", { name: label })} sub={sub} />
-      </div>
+      </Link>
       {listed ? (
         <Link
           to="/h/$householdId/shopping"
           params={{ householdId }}
-          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] border-[1.5px] border-line bg-card text-base font-extrabold text-brand-ink no-underline"
+          className="pressable action-outline"
         >
           <Icon name="check" size={20} />
           {t("recipes.have.onList")}
@@ -322,12 +330,20 @@ function No({
               t("recipes.detail.addedOne", { name: label }),
             );
           }}
-          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand text-[17px] font-extrabold text-white"
+          className="pressable action-primary"
         >
           <Icon name="basket" size={20} />
           {t("recipes.have.addToList")}
         </button>
       )}
+      <Link
+        {...foodLink(householdId, food.id)}
+        onClick={onAct}
+        className="flex min-h-11 items-center justify-between gap-2 border-line border-t pt-1.5 text-[15px] font-extrabold text-brand-ink no-underline"
+      >
+        <span>{t("detail.openFood")}</span>
+        <Icon name="chevronRight" size={18} />
+      </Link>
       {usedIn.length > 0 && (
         <div className="flex min-h-11 flex-wrap items-center gap-x-2 border-line border-t pt-1.5 text-[15px] font-bold">
           <span>{t("recipes.have.usedIn")}</span>
@@ -358,13 +374,13 @@ function Unknown({ householdId, query }: { householdId: string; query: string })
       entry.name.trim().toLowerCase() === query.trim().toLowerCase(),
   );
   return (
-    <section className="flex flex-col gap-3.5 rounded-[20px] border-2 border-bar-off p-4">
+    <section className="flex flex-col gap-3.5 rounded-3xl border border-line bg-card p-4">
       <p className="m-0 text-base font-bold">{t("recipes.have.unknown", { query })}</p>
       {listed ? (
         <Link
           to="/h/$householdId/shopping"
           params={{ householdId }}
-          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] border-[1.5px] border-line bg-card text-base font-extrabold text-brand-ink no-underline"
+          className="pressable action-outline"
         >
           <Icon name="check" size={20} />
           {t("recipes.have.onList")}
@@ -378,7 +394,7 @@ function Unknown({ householdId, query }: { householdId: string; query: string })
               t("recipes.detail.addedOne", { name: query }),
             )
           }
-          className="pressable flex min-h-14 items-center justify-center gap-2.5 rounded-[18px] bg-brand px-4 text-base font-extrabold text-white"
+          className="pressable action-primary"
         >
           <Icon name="basket" size={20} />
           {t("recipes.have.addText", { query })}
@@ -398,10 +414,10 @@ function AlsoRow({
   stock: readonly StockItem[];
 }) {
   const { t } = useTranslation();
+  const name = useName();
   const lotName = useLotName();
   const badge = useBadge();
   const lot = stock.find((item) => item.foodId === food.id);
-  if (!lot) return null;
   return (
     <Link
       {...foodLink(householdId, food.id)}
@@ -410,19 +426,31 @@ function AlsoRow({
       <Tile
         short={food.short}
         icon={food.icon}
-        variant={lot.variant}
+        variant={lot?.variant}
         tile={food.tile}
         size="md"
         homemade={food.homemade}
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-base font-bold">{lotName(lot, lot.variant)}</span>
-        <span className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-ink-2">
-          <LocationChip name={lot.location.name} />
-          {lot.counted ? countLabel(t, lot) : <LevelBars level={lot.level} />}
+        <span className="block truncate text-base font-bold">
+          {lot ? lotName(lot, lot.variant) : name(food.names)}
         </span>
+        {lot ? (
+          <span className="mt-0.5 flex items-center gap-2 text-xs font-semibold text-ink-2">
+            <LocationChip name={lot.location.name} />
+            {lot.counted ? countLabel(t, lot) : <LevelBars level={lot.level} />}
+          </span>
+        ) : (
+          <span className="mt-0.5 block text-xs font-semibold text-ink-2">
+            {t("detail.noneLeft")}
+          </span>
+        )}
       </span>
-      <Pill badge={badge(lot)} />
+      {lot ? (
+        <Pill badge={badge(lot)} />
+      ) : (
+        <Icon name="chevronRight" size={18} className="text-ink-2" />
+      )}
     </Link>
   );
 }

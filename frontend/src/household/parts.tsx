@@ -9,19 +9,18 @@ import { useToast } from "../ui/toast";
 
 export const ROW =
   "flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0";
-export const SMALL_BUTTON =
-  "pressable inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50";
+export const SMALL_BUTTON = "pressable action-secondary action-inline";
 export const HINT_TEXT = "m-0 text-[13px] font-semibold text-ink-2";
 
 /** A numbered setup step inside a rounded settings card. */
 export function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <li className="flex gap-3 border-divider border-t px-4 py-3.5 first:border-t-0">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-extrabold text-brand-ink">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-[13px] font-extrabold text-white">
         {n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="m-0 text-sm font-extrabold">{title}</p>
+        <p className="m-0 pt-0.5 text-base font-extrabold">{title}</p>
         {children}
       </div>
     </li>
@@ -35,6 +34,8 @@ const KNOWN_ERRORS = [
   "last_location",
   "too_many_mailboxes",
   "too_many_mcp_tokens",
+  "first_check_taken",
+  "first_check_no_phone",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 
@@ -46,12 +47,14 @@ function isKnown(detail: string | null): detail is KnownError {
 export function useCopy() {
   const { t } = useTranslation();
   const toast = useToast();
-  return async (text: string, copied: string) => {
+  return async (text: string, copied: string): Promise<boolean> => {
     try {
       await navigator.clipboard.writeText(text);
       toast({ message: copied });
+      return true;
     } catch {
       toast({ message: t("household.copyFailed"), tone: "error" });
+      return false;
     }
   };
 }

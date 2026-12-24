@@ -73,7 +73,10 @@ test("household impact shows savings, waste trends, month selection, and calcula
 
   // Tapping an earlier month bar in the 6-month trend updates the summary pill
   const trendSection = page.locator("section", { hasText: "Gerettet vs. weggeworfen" });
+  await expect(trendSection.locator("button").last()).toHaveAttribute("aria-pressed", "true");
   await trendSection.locator("button").nth(4).click();
+  await expect(trendSection.locator("button").nth(4)).toHaveAttribute("aria-pressed", "true");
+  await expect(trendSection.locator("button").last()).toHaveAttribute("aria-pressed", "false");
   await expect(trendSection.getByText(/Weggeworfen:/)).toBeVisible();
 
   // The calculation sheet explains estimates without offering to hide them.

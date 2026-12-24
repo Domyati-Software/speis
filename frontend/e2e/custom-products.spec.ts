@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, openSettings, routeOnce, sendCommands, signIn } from "./support";
 
 async function openWithFreshCatalog(page: Page, path: string) {
   await page.goto("about:blank");
@@ -24,7 +24,7 @@ test("deleting an unused custom product requires confirmation", async ({ page })
   const manage = page.getByRole("link", { name: "Alpencreme verwalten" });
   await expect(manage).toBeVisible();
   await manage.click();
-  await page.getByRole("button", { name: /^Einstellungen/ }).click();
+  await openSettings(page);
   const remove = page.getByRole("button", { name: "Eigenes Produkt löschen" });
   await expect(remove).toBeVisible();
   await expect(page.getByRole("button", { name: "Zum Katalogprodukt wechseln" })).toBeHidden();
@@ -69,14 +69,10 @@ test("switching to a catalog product preserves stock during sync and after reloa
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route(
-    "**/stock",
-    async (route) => {
-      await gate;
-      await route.continue();
-    },
-    { times: 1 },
-  );
+  await routeOnce(page, "**/stock", async (route) => {
+    await gate;
+    await route.continue();
+  });
   const confirm = page.getByRole("dialog").getByRole("button", { name: "Wechseln", exact: true });
   await confirm.click();
   await stockRequest;
@@ -104,14 +100,14 @@ test("retrying a failed refresh does not delete twice", async ({ page }) => {
     { type: "create_food", id, name: "Alpencreme", category: "dairy", location_kind: "fridge" },
   ]);
   await openWithFreshCatalog(page, `/h/${householdId}/food/${id}`);
-  await page.getByRole("button", { name: /^Einstellungen/ }).click();
+  await openSettings(page);
   await page.getByRole("button", { name: "Eigenes Produkt löschen" }).click();
   let writes = 0;
   await page.route("**/commands", (route) => {
     writes++;
     return route.continue();
   });
-  await page.route("**/stock", (route) => route.abort(), { times: 1 });
+  await routeOnce(page, "**/stock", (route) => route.abort());
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Löschen", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("Gespeichert");

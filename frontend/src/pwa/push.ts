@@ -125,10 +125,23 @@ export function signUp(data: PushClient, userId: string): Promise<void> {
   return task;
 }
 
+/** How long signing up waits for the service worker before it says it could not connect. */
+export const WORKER_WAIT_MS = 15_000;
+
+function workerReady(): Promise<ServiceWorkerRegistration> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("No service worker")), WORKER_WAIT_MS);
+    void navigator.serviceWorker.ready.then((registration) => {
+      clearTimeout(timer);
+      resolve(registration);
+    });
+  });
+}
+
 async function subscribe(data: PushClient, userId: string): Promise<void> {
   const key = await data.pushKey();
   if (!key) throw new Error("Push is off on this server");
-  const { pushManager } = await navigator.serviceWorker.ready;
+  const { pushManager } = await workerReady();
   const options = { userVisibleOnly: true, applicationServerKey: keyBytes(key) };
   // A subscription made with another key cannot be reused, so it makes way for a new one.
   const subscription = await pushManager.subscribe(options).catch(async () => {
@@ -141,6 +154,22 @@ async function subscribe(data: PushClient, userId: string): Promise<void> {
   remember({ endpoint, userId });
   checked.add(data);
   for (const listener of listeners) listener();
+}
+
+/**
+ * Turns on reminders for this account on this browser: asks for permission only while the browser
+ * has not been asked, so a phone that already allowed them signs up without a prompt. Resolves
+ * "refused" when the person says no, and rejects when signing up fails.
+ */
+export async function register(data: PushClient, userId: string): Promise<"on" | "refused"> {
+  if (!browserCanPush()) return "refused";
+  const permission =
+    Notification.permission === "default"
+      ? await Notification.requestPermission()
+      : Notification.permission;
+  if (permission !== "granted") return "refused";
+  await signUp(data, userId);
+  return "on";
 }
 
 /** Browser permission survives logout. Release a previous account's device subscription. */
@@ -196,9 +225,9 @@ export function usePush(data: SpeisData, userId?: string) {
     };
   }, [refresh]);
   const run = useCallback(
-    async (action: () => Promise<unknown>) => {
+    async <T>(action: () => Promise<T>): Promise<T> => {
       try {
-        await action();
+        return await action();
       } finally {
         await refresh();
       }
@@ -208,11 +237,7 @@ export function usePush(data: SpeisData, userId?: string) {
   return {
     state,
     /** Asks for permission, then signs up once it is granted. */
-    allow: () =>
-      run(async () => {
-        if (userId && (await Notification.requestPermission()) === "granted")
-          await signUp(data, userId);
-      }),
+    allow: () => run(async () => (userId ? register(data, userId) : "refused")),
     signUp: () => (userId ? run(() => signUp(data, userId)) : Promise.resolve()),
   };
 }

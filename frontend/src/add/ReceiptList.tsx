@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { normalizeVariant, variantFrom } from "../data/apply";
+import { normalizeVariant } from "../data/apply";
 import { createFoodCommand, creationCategories, type FoodCreation } from "../data/commands";
 import { type CategoryInfo, pendingCategory, toPendingFood } from "../data/map";
 import { useCategories, useFoods } from "../data/queries";
@@ -20,7 +20,6 @@ import {
   Checkbox,
   PrimaryButton,
   SectionTitle,
-  Spinner,
   Tile,
   useLanguage,
   useLotKind,
@@ -33,7 +32,13 @@ import { Sheet } from "./FoodSearch";
 import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
-import { canScanPackage, hintedFood, type ReceiptEvent, type ReceiptRow } from "./receipt";
+import {
+  canScanPackage,
+  hintedFood,
+  printedHint,
+  type ReceiptEvent,
+  type ReceiptRow,
+} from "./receipt";
 import { isFrozenProductName, variantMissing } from "./unpack";
 
 type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
@@ -56,6 +61,11 @@ export type GuideStep = { index: number; title: string; action: string } & (
   | { kind: "create"; render: (props: GuidePickerProps) => ReactNode }
 );
 const highlightedRow = "relative z-20 rounded-2xl bg-card ring-2 ring-inset ring-amber-line";
+/** One of the answers to a line without a food. They share one size, so each reads as a button,
+ * and only the likeliest is green: the suggestion, or "Wählen" without one. */
+const answer =
+  "pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] text-sm font-extrabold";
+const likeliest = "border-brand/35 bg-brand-soft text-brand-ink";
 
 /** The rows by section, each with its place in the receipt. */
 function sections(rows: readonly ReceiptRow[]) {
@@ -85,8 +95,7 @@ export function ReceiptList({
   onChange,
   onAdd,
   onClose,
-  onPark,
-  parking = false,
+  onLater,
   guide,
   finish,
 }: {
@@ -99,8 +108,8 @@ export function ReceiptList({
   onChange: (event: ReceiptEvent) => void;
   onAdd: () => void;
   onClose: CloseOverlay;
-  onPark?: () => void;
-  parking?: boolean;
+  /** Closes a receipt the server keeps waiting, so the member reviews it another time. */
+  onLater?: () => void;
   /** Highlight unresolved lines and put guesses first in the welcome demo. */
   guide?: {
     title: string;
@@ -116,8 +125,8 @@ export function ReceiptList({
   const lotName = useLotName();
   const language = useLanguage();
   const laterHint = useId();
-  const canPark = onPark !== undefined && !guide;
-  useOverlay(() => (parking ? false : onClose()));
+  const canLater = onLater !== undefined && !guide;
+  useOverlay(onClose);
   const catalogCategories = useCategories(householdId);
   const categories = [
     ...(catalogCategories ?? []),
@@ -150,6 +159,9 @@ export function ReceiptList({
   const lookup = step?.kind === "pick" ? step : undefined;
   const targetIsFood = target && rows[target.index]?.line.kind === "food";
   const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
+  const already = foods.filter(({ line }) => line.recent?.full);
+  const remaining = foods.filter(({ line }) => !line.recent?.full);
+  const done = already.length > 0 && !remaining.length && !needsFood.length && !count;
   const edited = foods.find(({ index }) => index === editing);
   const picked = picker && rows[picker.index];
   const covered = picker !== null || creating !== null || edited !== undefined || confirming;
@@ -215,6 +227,19 @@ export function ReceiptList({
     });
   };
 
+  const renderFood = ({ row, line, index }: FoodPlaced) => (
+    <FoodRow
+      key={index}
+      name={row.name}
+      line={line}
+      highlight={target?.index === index}
+      inactive={!!overview || (!!target && target.index !== index)}
+      onToggle={() => onChange({ type: "toggle", index })}
+      onOpen={() => setEditing(index)}
+      onPickOther={line.suggested || (!finish && !guide) ? () => openPicker(index) : undefined}
+    />
+  );
+
   return (
     <section aria-label={t("add.receipt.title")} className="unpack-page z-50 bg-canvas text-ink">
       {target && (
@@ -227,14 +252,13 @@ export function ReceiptList({
         <button
           type="button"
           onClick={onClose}
-          disabled={parking}
           aria-label={t("add.receipt.close")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-chip text-ink disabled:opacity-50"
+          className="pressable nav-button"
         >
           <Icon name="close" size={22} />
         </button>
         <div className="min-w-0">
-          <h1 className="m-0 text-xl font-extrabold leading-tight">{t("add.receipt.title")}</h1>
+          <h1 className="form-title">{t("add.receipt.title")}</h1>
           <p className="m-0 text-[13px] font-semibold text-ink-2">
             {t("add.receipt.lines", { count: rows.length })}
           </p>
@@ -248,15 +272,14 @@ export function ReceiptList({
             {guide.skip}
           </button>
         )}
-        {canPark && (
+        {canLater && (
           <button
             type="button"
-            onClick={onPark}
-            disabled={parking}
+            onClick={onLater}
             aria-describedby={laterHint}
-            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+            className="pressable ml-auto inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-brand/35 bg-brand-soft px-3.5 text-sm font-extrabold text-brand-ink"
           >
-            {parking ? <Spinner className="size-3.5" /> : <Icon name="clock" size={16} />}
+            <Icon name="clock" size={16} />
             {t("add.receipt.later")}
           </button>
         )}
@@ -267,7 +290,7 @@ export function ReceiptList({
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
       >
-        {canPark && (
+        {canLater && (
           <p
             id={laterHint}
             className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-[13px] font-semibold leading-snug text-brand-ink"
@@ -314,79 +337,83 @@ export function ReceiptList({
                 <li
                   key={index}
                   inert={!!target && !highlight}
-                  className={`flex flex-col py-1 pr-1.5 pl-3.5 ${highlight ? highlightedRow : ""}`}
+                  className={`flex flex-col px-3.5 pt-1.5 pb-3 ${highlight ? highlightedRow : ""}`}
                 >
-                  <div className="flex min-h-14 items-center gap-2">
+                  {/* A bigger target for a finger; "Wählen" is the same for the keyboard and
+                      screen readers, named after the line. */}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    disabled={!!overview || !!nonFood}
+                    onClick={() => openPicker(index)}
+                    className="flex min-h-13 min-w-0 items-center gap-3 text-left"
+                  >
+                    <span
+                      className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
+                    >
+                      <Icon name="question" size={18} />
+                    </span>
+                    <span className="min-w-0 flex-1 break-words font-bold leading-snug">
+                      {row.name}
+                      {row.units > 1 && ` ×${row.units}`}
+                    </span>
+                  </button>
+                  {suggestedCategoryInfo && quickName && (
+                    <button
+                      type="button"
+                      onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
+                      className={`${answer} mt-1 mb-1 px-3 py-1.5 leading-snug ${likeliest}`}
+                    >
+                      <Icon name="plus" size={15} className="shrink-0" />
+                      <span className="min-w-0 break-words">
+                        {t(existing ? "add.receipt.quickUse" : "add.receipt.quickCreate", {
+                          name: quickLabel,
+                          category: name(suggestedCategoryInfo.name),
+                        })}
+                      </span>
+                    </button>
+                  )}
+                  <div className="mt-1 flex gap-2">
                     <button
                       type="button"
                       disabled={!!overview || !!nonFood}
+                      aria-label={t("add.receipt.pickFoodLabel", {
+                        name: row.units > 1 ? `${row.name} ×${row.units}` : row.name,
+                      })}
                       aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
                       onClick={() => openPicker(index)}
-                      className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 text-left"
+                      className={`${answer} flex-1 px-2 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
-                      >
-                        <Icon name="search" size={18} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words font-bold leading-snug">
-                          {row.name}
-                          {row.units > 1 && ` ×${row.units}`}
-                        </span>
-                        <span className="block text-xs font-semibold text-brand-ink">
-                          {t("add.receipt.pickFood")}
-                        </span>
-                      </span>
+                      <Icon name="search" size={14} className="shrink-0" />
+                      {t("add.receipt.choose")}
                     </button>
                     <button
                       type="button"
                       disabled={!!overview || !!step}
                       aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
                       onClick={() => onChange({ type: "not_food", index })}
-                      className={`pressable min-h-11 shrink-0 rounded-xl border-[1.5px] px-2.5 text-sm font-extrabold ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line text-ink-2"}`}
+                      className={`${answer} flex-1 px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
                     >
+                      <Icon name="ban" size={14} className="shrink-0" />
                       {t("add.receipt.notFood")}
                     </button>
                   </div>
-                  {suggestedCategoryInfo && quickName && (
-                    <div className="pb-2 pl-[52px]">
-                      <button
-                        type="button"
-                        onClick={() => quickPick(index, row, suggestedCategoryInfo, existing)}
-                        className="pressable inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-xl bg-brand-soft px-3 text-left text-[13px] font-extrabold text-brand-ink"
-                      >
-                        <Icon name="plus" size={15} className="shrink-0" />
-                        <span className="truncate">
-                          {t(existing ? "add.receipt.quickUse" : "add.receipt.quickCreate", {
-                            name: quickLabel,
-                            category: name(suggestedCategoryInfo.name),
-                          })}
-                        </span>
-                      </button>
-                    </div>
-                  )}
                 </li>
               );
             })}
           </Group>
         )}
 
-        {foods.length > 0 && (
+        {remaining.length > 0 && (
           <Group title={t("add.receipt.food")} tip={targetIsFood ? target : undefined}>
-            {foods.map(({ row, line, index }) => (
-              <FoodRow
-                key={index}
-                name={row.name}
-                line={line}
-                highlight={target?.index === index}
-                inactive={!!overview || (!!target && target.index !== index)}
-                onToggle={() => onChange({ type: "toggle", index })}
-                onOpen={() => setEditing(index)}
-                onPickOther={() => openPicker(index)}
-              />
-            ))}
+            {remaining.map(renderFood)}
+          </Group>
+        )}
+
+        {already.length > 0 && (
+          <Group collapsible title={t("add.receipt.already", { count: already.length })}>
+            {already.map(renderFood)}
           </Group>
         )}
 
@@ -424,10 +451,14 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={count === 0 || parking}
+              disabled={!done && count === 0}
             >
               <span className="tabular-nums">
-                {count === 0 ? t("add.receipt.nothingChecked") : ending.label}
+                {done
+                  ? t("common.done")
+                  : count === 0
+                    ? t("add.receipt.nothingChecked")
+                    : ending.label}
               </span>
             </PrimaryButton>
           )}
@@ -567,7 +598,7 @@ export function ReceiptList({
                 ? (picked.line.suggestedName ?? undefined)
                 : undefined
             }
-            createLast
+            source="receipt"
             onPick={(food) => pick({ food })}
             onCreate={(text) => {
               if (lookup) {
@@ -690,8 +721,8 @@ function Group({
 }
 
 /**
- * A line with a food. A food Speis guessed shows the whole printed line, so the line can tell a
- * wrong guess, and its amber "Geraten" in place of the chevron picks another food.
+ * A line with a food. A food Speis guessed says so, shows the whole printed line, so the line
+ * can tell a wrong guess, and offers "Ändern" to pick another food. Tapping the row opens it.
  */
 function FoodRow({
   name: printed,
@@ -708,7 +739,7 @@ function FoodRow({
   inactive: boolean;
   onToggle: () => void;
   onOpen: () => void;
-  onPickOther: () => void;
+  onPickOther?: () => void;
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
@@ -717,19 +748,24 @@ function FoodRow({
   const { draft, checked, suggested } = line;
   const variant = normalizeVariant(draft.variant);
   const label = lotName(draft.food, variant);
-  // A variety filled in from the line already shows what the receipt printed.
-  const hint = variant === variantFrom(printed) ? null : printed;
+  const hint = printedHint(variant, printed);
   const full = hint ? `${label} · ${hint}` : label;
   const text = suggested ? "break-words" : "truncate";
-  const dimmed = checked ? "" : "opacity-55";
+  const description = useId();
+  const recent = line.recent;
+  const minutes = recent
+    ? Math.max(1, Math.floor((Date.now() - Date.parse(recent.at)) / 60000))
+    : 0;
+  const dimmed = checked || recent ? "" : "opacity-55";
   return (
     <li
       inert={inactive}
-      className={`relative flex min-h-16 items-center pr-0.5 ${highlight ? highlightedRow : ""}`}
+      className={`flex min-h-16 items-center gap-1 pr-1.5 ${highlight ? highlightedRow : ""}`}
     >
       <div className="contents" inert={highlight}>
         <Checkbox
           checked={checked}
+          describedBy={recent ? description : undefined}
           onChange={onToggle}
           label={full}
           className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
@@ -753,10 +789,31 @@ function FoodRow({
               <span className={`min-w-0 font-bold leading-snug ${text}`}>{label}</span>
               {variantMissing(draft.food, variant) && <VariantMissing />}
             </span>
+            {recent && (
+              <span
+                id={description}
+                className="block break-words text-[13px] font-semibold text-ink-2"
+              >
+                {recent.full
+                  ? t("add.receipt.recent", {
+                      name: recent.by,
+                      when:
+                        minutes >= 60
+                          ? t("add.receipt.hours", { count: Math.floor(minutes / 60) })
+                          : t("add.receipt.minutes", { count: minutes }),
+                    })
+                  : t("add.receipt.partial", { count: recent.units })}
+              </span>
+            )}
             {hint && (
-              <span className={`block text-xs font-semibold text-ink-2 ${text}`}>{hint}</span>
+              <span className="block break-words text-xs font-semibold text-ink-2">{hint}</span>
             )}
             <span className="block truncate text-xs font-semibold text-ink-2">
+              {suggested && (
+                <span className="mr-1.5 inline-block rounded-full bg-amber-fill px-1.5 text-[11px] font-extrabold leading-5 text-amber-fill-ink">
+                  {t("add.receipt.guess")}
+                </span>
+              )}
               {[
                 lotKind(draft.food, variant),
                 ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
@@ -766,31 +823,21 @@ function FoodRow({
                 .join(" · ")}
             </span>
           </span>
-          <span
-            className={
-              suggested
-                ? "-ml-1 flex w-20 shrink-0 self-stretch items-end justify-end pb-1"
-                : "shrink-0"
-            }
-          >
-            {!inactive && !highlight && (
-              <Icon name="chevronRight" size={18} className="mr-1 text-ink-3" />
-            )}
-          </span>
+          {!onPickOther && !inactive && !highlight && (
+            <Icon name="chevronRight" size={18} className="mr-1 shrink-0 text-ink-3" />
+          )}
         </button>
       </div>
-      {suggested && (
+      {onPickOther && (
         <button
           aria-describedby={highlight ? "receipt-tip" : undefined}
           type="button"
           onClick={onPickOther}
-          aria-label={t("add.receipt.guessLabel", { name: full })}
-          className={`pressable absolute top-0 right-0.5 flex min-h-11 w-20 items-center justify-end pt-1.5 ${dimmed}`}
+          aria-label={t("add.receipt.changeLabel", { name: full })}
+          className={`pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-[1.5px] border-brand/35 bg-card px-3 text-sm font-extrabold text-brand-ink ${dimmed}`}
         >
-          <span className="flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-amber-fill px-1.5 text-[11px] font-extrabold text-amber-fill-ink">
-            <Icon name="pencil" size={13} className="shrink-0" />
-            {t("add.receipt.guess")}
-          </span>
+          <Icon name="pencil" size={14} className="shrink-0" />
+          {t("add.receipt.change")}
         </button>
       )}
     </li>

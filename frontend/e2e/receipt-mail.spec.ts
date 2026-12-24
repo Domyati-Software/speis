@@ -58,6 +58,35 @@ async function forwardFrom(
   expect(response.status()).toBe(204);
 }
 
+test("a failed forward offers recovery even with no waiting receipts", async ({ page }) => {
+  const id = await signIn(page);
+  await forward(page, id, "PFAND 0,25 EURO  0,25 B *");
+  await page.goto(`/h/${id}/add`);
+  const retry = page.getByRole("button", { name: "PDF oder Foto auswählen" });
+  await expect(page.getByText(/Bon nicht lesbar/)).toBeVisible();
+  const choose = async () => {
+    const picker = page.waitForEvent("filechooser");
+    await retry.click();
+    return picker;
+  };
+  await (await choose()).setFiles({
+    name: "broken.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("broken"),
+  });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(retry).toBeEnabled();
+  await (await choose()).setFiles({
+    name: "bon.pdf",
+    mimeType: "application/pdf",
+    buffer: receiptPdf("SCHLAGSAHNE   0,99 B"),
+  });
+  await expect(page.getByRole("button", { name: "1 hinzufügen" })).toBeVisible();
+  await expect
+    .poll(async () => (await page.request.get(`/api/households/${id}/receipts/failures`)).json())
+    .toEqual([]);
+});
+
 test("a forwarded eBon waits on Eat soon until someone reviews it", async ({ page }) => {
   const householdId = await signIn(page);
   const card = page.getByRole("article", { name: "REWE-Kassenbon" });

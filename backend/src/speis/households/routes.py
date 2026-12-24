@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -7,25 +7,31 @@ from litestar import Controller, Request, Response, delete, get, patch, post, pu
 from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.exceptions import ClientException, NotFoundException
-from litestar.params import FromPath, JSONBody
-from msgspec import UNSET, Meta, Struct, UnsetType
+from litestar.params import FromPath, JSONBody, SkipValidation
+from msgspec import UNSET, Meta, Struct, UnsetType, to_builtins
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from speis.analytics import Analytics
+from speis.auth.sessions import clear_session_cookie
 from speis.config import Settings
 from speis.db.models import (
+    ClosedPrompt,
     EventRow,
     Household,
     Invite,
     Location,
     LotRow,
     Membership,
+    PushSubscription,
     ShoppingEntryRow,
     User,
 )
-from speis.domain import HomeIcon, Locale, LocationKind, LocationName, Role
+from speis.domain import HomeIcon, Locale, LocationKind, LocationName, Prompt, Role
 from speis.foods.catalog import Names
+from speis.households.first_check import cancel_on_mute
 from speis.households.guards import require_owner
 from speis.households.invites import hash_code, invite_window, new_code, normalize_code
 from speis.households.service import (
@@ -35,6 +41,7 @@ from speis.households.service import (
     create_household,
     create_household_location,
     delete_household_location,
+    delete_user,
     find_membership,
     lock_household,
     lock_member_household,
@@ -43,7 +50,10 @@ from speis.households.service import (
     reorder_household_locations,
     update_household_location,
 )
+from speis.notifications.nudges import is_paused
 
+# "Pause 2 weeks" keeps reminders off for today and this long after it.
+PAUSE = timedelta(days=13)
 HouseholdName = Annotated[str, Meta(min_length=1, max_length=60)]
 
 
@@ -60,8 +70,10 @@ class HouseholdSummary(Struct):
     icon: HomeIcon
     role: Role
     notify_expiry: bool
+    notify_check: bool
     notify_trips: bool
     member_count: int
+    owner_count: int
     can_personalize: bool
 
 
@@ -88,10 +100,16 @@ class Me(Struct):
     households: list[HouseholdSummary]
     onboarded: bool
     digest_times: DigestTimes
+    push_devices: int
+    """The browsers that receive this account's pushes."""
+    closed_prompts: list[Prompt]
+    """The offers they closed, on any device."""
+    reminders_paused_until: date | None
+    """The last day without reminders, check or trip pushes, while paused."""
 
 
 class MeUpdate(Struct):
-    """Setting `onboarded` to true completes setup. False is ignored.
+    """Setting `onboarded` to true completes setup. False is ignored. A closed prompt stays closed.
 
     Only the first completion can personalize the original owner's untouched household.
     When switching main households at setup, discard_starter_id requests removal of an
@@ -102,6 +120,9 @@ class MeUpdate(Struct):
     main_household_id: UUID | None = None
     digest_times: DigestTimes | None = None
     onboarded: bool | None = None
+    close_prompt: Prompt | None = None
+    pause_reminders: bool | None = None
+    """True pauses reminders for two weeks from today in the main household, false resumes."""
     starter_household_name: HouseholdName | None = None
     starter_household_icon: HomeIcon | None = None
     discard_starter_id: UUID | None = None
@@ -163,6 +184,7 @@ class MembershipUpdate(Struct):
 
     notify_trips: bool | UnsetType = UNSET
     notify_expiry: bool | UnsetType = UNSET
+    notify_check: bool | UnsetType = UNSET
     icon: HomeIcon | UnsetType = UNSET
 
 
@@ -192,6 +214,12 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
         .correlate(Household)
         .scalar_subquery()
     )
+    owner_count = (
+        select(func.count())
+        .where(Membership.household_id == Household.id, Membership.role == "owner")
+        .correlate(Household)
+        .scalar_subquery()
+    )
     rows = await db.execute(
         select(
             Household.id,
@@ -199,8 +227,10 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             Membership.icon,
             Membership.role,
             Membership.expiry_reminders_enabled(),
+            Membership.notify_check,
             Membership.notify_trips,
             member_count,
+            owner_count,
             Membership.can_personalize(),
         )
         .join(Membership, Membership.household_id == Household.id)
@@ -211,7 +241,16 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
     return [HouseholdSummary(*row) for row in rows]
 
 
+async def _main_today(db: AsyncSession, user: User) -> date:
+    """The day it is in the person's main household, which counts the days of a pause."""
+    timezone = await db.scalar(
+        select(Household.timezone).where(Household.id == user.main_household_id)
+    )
+    return datetime.now(ZoneInfo(timezone or "Europe/Berlin")).date()
+
+
 async def build_me(db: AsyncSession, user: User) -> Me:
+    paused_until, today = user.reminders_paused_until, await _main_today(db, user)
     return Me(
         id=user.id,
         email=user.email,
@@ -222,6 +261,20 @@ async def build_me(db: AsyncSession, user: User) -> Me:
         households=await household_summaries(db, user.id),
         onboarded=user.onboarded_at is not None,
         digest_times=[value.strftime("%H:%M") for value in user.digest_times],
+        push_devices=await db.scalar(
+            select(func.count())
+            .select_from(PushSubscription)
+            .where(PushSubscription.user_id == user.id)
+        )
+        or 0,
+        closed_prompts=list(
+            await db.scalars(
+                select(ClosedPrompt.prompt)
+                .where(ClosedPrompt.user_id == user.id)
+                .order_by(ClosedPrompt.prompt)
+            )
+        ),
+        reminders_paused_until=paused_until if is_paused(paused_until, today) else None,
     )
 
 
@@ -299,8 +352,10 @@ async def update_me(
     data: JSONBody[MeUpdate],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> Me:
     user = request.user
+    just_onboarded = False
     starter = None
     if data.main_household_id is not None:
         if (
@@ -353,14 +408,43 @@ async def update_me(
             )
         if user.onboarded_at is None:
             user.onboarded_at = datetime.now().astimezone()
+            just_onboarded = True
     if data.main_household_id is not None:
         user.main_household_id = data.main_household_id
     if data.locale is not None:
         user.locale = data.locale
+    if data.close_prompt is not None:
+        await db_session.execute(
+            insert(ClosedPrompt)
+            .values(user_id=user.id, prompt=data.close_prompt)
+            .on_conflict_do_nothing()
+        )
     if data.digest_times is not None:
         user.digest_times = sorted({time.fromisoformat(value) for value in data.digest_times})
+    if data.pause_reminders is not None:
+        user.reminders_paused_until = (
+            await _main_today(db_session, user) + PAUSE if data.pause_reminders else None
+        )
     await db_session.flush()
+    if just_onboarded:
+        analytics.capture(
+            str(user.id),
+            "onboarding_completed",
+            {"household_id": str(user.main_household_id)},
+        )
     return await build_me(db_session, user)
+
+
+@delete("/me", status_code=204)
+async def delete_me(
+    request: Request[User, Any, State],
+    db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
+) -> Response[None]:
+    user_id = str(request.user.id)
+    await delete_user(db_session, request.user.id)
+    analytics.capture(user_id, "account_deleted", {"$unset": ["email"]})
+    return Response(None, status_code=204, cookies=[clear_session_cookie(request)])
 
 
 @post("/households")
@@ -368,6 +452,7 @@ async def new_household(
     data: JSONBody[NewHousehold],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> HouseholdDetail:
     household_id = await create_household(
         db_session,
@@ -375,6 +460,9 @@ async def new_household(
         locale=request.user.locale,
         owner_id=request.user.id,
         icon=data.icon,
+    )
+    analytics.capture(
+        str(request.user.id), "household_created", {"household_id": str(household_id)}
     )
     return await household_detail(db_session, household_id, "owner")
 
@@ -424,6 +512,7 @@ async def accept_invite(
     code: FromPath[str],
     request: Request[User, Any, State],
     db_session: NamedDependency[AsyncSession],
+    analytics: NamedDependency[SkipValidation[Analytics]],
 ) -> HouseholdSummary:
     invite = await _open_invite(db_session, code, datetime.now().astimezone())
     user = request.user
@@ -440,6 +529,9 @@ async def accept_invite(
             )
         )
         await db_session.flush()
+        analytics.capture(
+            str(user.id), "invite_accepted", {"household_id": str(invite.household_id)}
+        )
     summaries = await household_summaries(db_session, user.id)
     return next(s for s in summaries if s.id == invite.household_id)
 
@@ -497,21 +589,22 @@ class HouseholdController(Controller):
             membership.user_id,
             resource=f"preferences:{membership.user_id}",
         )
-        if data.notify_trips is UNSET and data.notify_expiry is UNSET and data.icon is UNSET:
+        values: dict[str, Any] = to_builtins(data)
+        if not values:
             return await build_me(db_session, user)
         statement = update(Membership).where(
             Membership.user_id == user.id,
             Membership.household_id == membership.household_id,
         )
-        if data.notify_trips is not UNSET:
-            statement = statement.values(notify_trips=data.notify_trips)
-        if data.notify_expiry is not UNSET:
-            # Choosing the default clears the override, so it follows future moves.
-            statement = statement.where(User.id == Membership.user_id).values(
-                notify_expiry=func.nullif(data.notify_expiry, Membership.is_main())
+        if values.get("notify_expiry") is False or values.get("notify_check") is False:
+            await cancel_on_mute(
+                db_session, user.id, membership.household_id, datetime.now().astimezone()
             )
-        if data.icon is not UNSET:
-            statement = statement.values(icon=data.icon)
+        if "notify_expiry" in values:
+            # Choosing the default clears the override, so it follows future moves.
+            statement = statement.where(User.id == Membership.user_id)
+            values["notify_expiry"] = func.nullif(values["notify_expiry"], Membership.is_main())
+        statement = statement.values(**values)
         if await db_session.scalar(statement.returning(Membership.household_id)) is None:
             raise NotFoundException()
         return await build_me(db_session, user)
@@ -523,6 +616,7 @@ class HouseholdController(Controller):
         request: Request[User, Any, State],
         settings: NamedDependency[Settings],
         db_session: NamedDependency[AsyncSession],
+        analytics: NamedDependency[SkipValidation[Analytics]],
     ) -> InviteOut:
         await lock_member_household(db_session, household_id, request.user.id, owner_required=True)
         code = new_code()
@@ -535,6 +629,11 @@ class HouseholdController(Controller):
                 created_by=request.user.id,
                 expires_at=window.expires_at,
             )
+        )
+        analytics.capture(
+            str(request.user.id),
+            "invite_created",
+            {"household_id": str(household_id)},
         )
         return InviteOut(
             code=code,

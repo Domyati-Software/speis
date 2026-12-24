@@ -34,20 +34,11 @@ def test_rejects_a_missing_variable(missing: str) -> None:
         load_settings(env)
 
 
-def test_dev_login_is_allowed_on_localhost() -> None:
-    env = {**VALID_ENV, "PUBLIC_URL": "http://localhost:5173", "DEV_LOGIN": "true"}
-
-    assert load_settings(env).dev_login
-
-
-def test_dev_login_is_allowed_on_https_quick_tunnel() -> None:
-    env = {
-        **VALID_ENV,
-        "PUBLIC_URL": "https://quick-brown-fox.trycloudflare.com",
-        "DEV_LOGIN": "true",
-    }
-
-    assert load_settings(env).dev_login
+@pytest.mark.parametrize(
+    "public_url", ["http://localhost:5173", "https://quick-brown-fox.trycloudflare.com"]
+)
+def test_dev_login_is_allowed_on_localhost_and_an_https_quick_tunnel(public_url: str) -> None:
+    assert load_settings({**VALID_ENV, "PUBLIC_URL": public_url, "DEV_LOGIN": "true"}).dev_login
 
 
 @pytest.mark.parametrize(
@@ -198,3 +189,36 @@ def test_models_need_the_bucket_and_known_names(env: dict[str, str], message: st
 def test_collected_photos_are_redacted_only_when_asked() -> None:
     assert not load_settings({**VALID_ENV, **R2}).redact_receipts
     assert load_settings({**VALID_ENV, **R2, "REDACT_RECEIPTS": "true"}).redact_receipts
+
+
+def test_shortcut_icloud_url_defaults_to_none() -> None:
+    assert load_settings(VALID_ENV).shortcut_icloud_url is None
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://www.icloud.com/shortcuts/0123456789abcdefABCDEF",
+        "https://www.icloud.com/shortcuts/0123456789abcdefABCDEF/",
+    ],
+)
+def test_shortcut_icloud_url_accepts_valid_icloud_links(url: str) -> None:
+    settings = load_settings({**VALID_ENV, "SHORTCUT_ICLOUD_URL": url})
+
+    assert settings.shortcut_icloud_url == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.example/shortcuts/abc123",
+        "http://www.icloud.com/shortcuts/abc123",
+        "https://icloud.com/shortcuts/abc123",
+        "https://www.icloud.com/shortcuts/",
+        "https://www.icloud.com/shortcuts/abc123/extra",
+        "https://www.icloud.com/shortcuts/abc-123",
+    ],
+)
+def test_shortcut_icloud_url_rejects_non_icloud_links(url: str) -> None:
+    with pytest.raises(ConfigError, match="SHORTCUT_ICLOUD_URL"):
+        load_settings({**VALID_ENV, "SHORTCUT_ICLOUD_URL": url})

@@ -4,7 +4,7 @@ in the recipient's language."""
 from msgspec import Struct
 
 from speis.domain import Locale
-from speis.notifications.digest import Digest, Expiring, Unsure
+from speis.notifications.digest import Check, Digest, Expiring
 
 
 class ReceiptArrived(Struct, frozen=True, tag=True):
@@ -29,17 +29,29 @@ class TripStarted(Struct, frozen=True, tag=True):
     shopper: str
 
 
-Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted
+class FirstCheckDue(Struct, frozen=True, tag=True):
+    """The check a member booked before their next shop. `food` is the lot's food's name."""
+
+    food: str
+
+
+Message = Digest | ReceiptArrived | ForwardingRequested | TripStarted | FirstCheckDue
 
 TEXTS: dict[Locale, dict[str, str]] = {
     "en": {
         "expiring.title": "Eat soon",
-        "expiring.alone": "{first} expires by tomorrow.",
-        "expiring.more_one": "{first} and 1 more expire by tomorrow.",
-        "expiring.more_other": "{first} and {more} more expire by tomorrow.",
-        "unsure.title": "Fridge check",
-        "unsure.body_one": "1 item nobody has seen in 3 weeks. Quick check?",
-        "unsure.body_other": "{count} items nobody has seen in 3 weeks. Quick check?",
+        "expiring.title_use_by": "Past its date",
+        "expiring.yesterday": "{first} passed its date yesterday. Still good or toss it?",
+        "expiring.yesterday_use_by": (
+            "{first} passed its use-by date yesterday. Please do not eat it anymore."
+        ),
+        "expiring.today": "{first} expires today.",
+        "expiring.tomorrow": "{first} expires tomorrow.",
+        "expiring.more_one": "Plus 1 more.",
+        "expiring.more_other": "Plus {more} more.",
+        "check.title": "Fridge check",
+        "check.body_one": "Is {first} still there? 1 item to check.",
+        "check.body_other": "Is {first} still there? {count} items to check.",
         "receipt.title": "New receipt",
         "receipt.body_one": "A {store} receipt is here, 1 item. Review it?",
         "receipt.body_other": "A {store} receipt is here, {items} items. Review it?",
@@ -50,15 +62,23 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "forwarding.body": "{service} wants you to confirm forwarding to Speis.",
         "trip.title": "Shopping",
         "trip.body": "{shopper} is shopping. Anything to add?",
+        "first_check.title": "Any {food} left?",
+        "first_check.body": "Check before buying more.",
     },
     "de": {
         "expiring.title": "Bald essen",
-        "expiring.alone": "{first} läuft bis morgen ab.",
-        "expiring.more_one": "{first} und noch 1 Sache laufen bis morgen ab.",
-        "expiring.more_other": "{first} und noch {more} Sachen laufen bis morgen ab.",
-        "unsure.title": "Kühlschrank-Check",
-        "unsure.body_one": "1 Sache hat seit 3 Wochen niemand gesehen. Kurz nachschauen?",
-        "unsure.body_other": "{count} Sachen hat seit 3 Wochen niemand gesehen. Kurz nachschauen?",
+        "expiring.title_use_by": "Abgelaufen",
+        "expiring.yesterday": "{first} ist seit gestern drüber. Noch gut oder weg?",
+        "expiring.yesterday_use_by": (
+            "{first} ist seit gestern über dem Verbrauchsdatum. Bitte nicht mehr essen."
+        ),
+        "expiring.today": "{first} läuft heute ab.",
+        "expiring.tomorrow": "{first} läuft morgen ab.",
+        "expiring.more_one": "Dazu noch 1 Sache.",
+        "expiring.more_other": "Dazu noch {more} Sachen.",
+        "check.title": "Kühlschrank-Check",
+        "check.body_one": "Ist {first} noch da? 1 Sache kurz prüfen.",
+        "check.body_other": "Ist {first} noch da? {count} Sachen kurz prüfen.",
         "receipt.title": "Neuer Kassenbon",
         "receipt.body_one": "Ein {store}-Bon ist da, 1 Artikel. Jetzt durchgehen?",
         "receipt.body_other": "Ein {store}-Bon ist da, {items} Artikel. Jetzt durchgehen?",
@@ -69,6 +89,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         "forwarding.body": "{service} möchte, dass du die Weiterleitung an Speis bestätigst.",
         "trip.title": "Einkauf",
         "trip.body": "{shopper} ist einkaufen. Noch was dazu?",
+        "first_check.title": "Noch {food} da?",
+        "first_check.body": "Vor dem Einkauf kurz prüfen",
     },
 }
 
@@ -81,15 +103,19 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
     """The title and body of a push."""
     texts = TEXTS[locale]
     match message:
-        case Expiring(count=1, first=first):
-            return texts["expiring.title"], texts["expiring.alone"].format(first=first)
-        case Expiring(count=count, first=first):
-            more = count - 1
-            body = texts[f"expiring.more_{_plural(more)}"].format(first=first, more=more)
-            return texts["expiring.title"], body
-        case Unsure(count=count):
-            body = texts[f"unsure.body_{_plural(count)}"].format(count=count)
-            return texts["unsure.title"], body
+        case Expiring(count=count, first=first, first_due=first_due, first_kind=first_kind):
+            # Past a use-by date the food is unsafe, so there is nothing left to check.
+            if first_due == "yesterday" and first_kind == "use_by":
+                title, key = texts["expiring.title_use_by"], "expiring.yesterday_use_by"
+            else:
+                title, key = texts["expiring.title"], f"expiring.{first_due}"
+            body = texts[key].format(first=first)
+            if more := count - 1:
+                body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
+            return title, body
+        case Check(count=count, first=first):
+            body = texts[f"check.body_{_plural(count)}"].format(count=count, first=first)
+            return texts["check.title"], body
         case ReceiptArrived(count=1, store=None, items=items):
             body = texts[f"receipt.generic_{_plural(items)}"].format(items=items)
             return texts["receipt.title"], body
@@ -102,3 +128,5 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
             return texts["forwarding.title"], texts["forwarding.body"].format(service=service)
         case TripStarted(shopper=shopper):
             return texts["trip.title"], texts["trip.body"].format(shopper=shopper)
+        case FirstCheckDue(food=food):
+            return texts["first_check.title"].format(food=food), texts["first_check.body"]

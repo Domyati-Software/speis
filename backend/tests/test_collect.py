@@ -36,8 +36,8 @@ from speis.receipts.gemini import API
 from speis.receipts.lines import ReceiptLine
 from speis.receipts.model_read import ModelAnswer
 from speis.receipts.photo import Photo
-from speis.receipts.redact import redacted_text
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.redact import _identifiers, redacted_text
+from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_text
 from tests.conftest import PUBLIC_URL, FakeGoogle, sign_in
 from tests.stock_helpers import Home, receipt_pdf, text_pdf
 from tests.test_redact_receipt import _receipt_on_background as receipt_photo
@@ -114,7 +114,7 @@ def ocr_reads(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
         return job()
 
     monkeypatch.setattr(routes, "in_worker", run_inline)
-    monkeypatch.setattr(routes, "photo_text", lambda _: text)
+    monkeypatch.setattr(routes, "photo_read", lambda _: photo.PhotoRead(text, []))
     monkeypatch.setattr(routes, "check_photo", lambda images: list(map(jpeg, images)))
 
 
@@ -154,7 +154,7 @@ async def test_the_member_gets_the_first_model_that_reads_the_photo(
 def test_collection_refuses_oversized_ocr_before_parsing(
     text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(routes, "photo_text", lambda _: text)
+    monkeypatch.setattr(routes, "photo_read", lambda _: photo.PhotoRead(text, []))
     assert routes._capture_job([b"photo"]) == OcrRead("", None, "receipt_too_large")
 
 
@@ -473,7 +473,7 @@ async def test_a_redacted_photo_is_read_and_kept_cut_at_its_total() -> None:
     bucket = FakeBucket()
     seen: list[list[bytes]] = []
     collector = redacting(bucket, True, seen)
-    receipt = routes.parse_text(PAID_TEXT, routes.PHOTO_PARSERS)
+    receipt = parse_text(PAID_TEXT, PHOTO_PARSERS)
     assert receipt.lines[0].name == "KUNDE ANNA MUSTER"
 
     await submit(collector, OcrRead(PAID_TEXT, receipt, None))
@@ -498,7 +498,7 @@ FOOTER_TEXT = "MILCH 1,00€\nSumme 1,00 €\nVielen Dank für deinen Einkauf!"
 async def test_a_redacted_capture_stores_what_our_ocr_reads_of_the_kept_text() -> None:
     bucket = FakeBucket()
     collector = redacting(bucket, True, [])
-    receipt = routes.parse_text(FOOTER_TEXT, routes.PHOTO_PARSERS)
+    receipt = parse_text(FOOTER_TEXT, PHOTO_PARSERS)
 
     assert (await submit(collector, OcrRead(FOOTER_TEXT, receipt, None))).capture_id
     record = await written(collector, bucket)
@@ -559,6 +559,104 @@ def test_ocr_text_is_cut_after_the_total_and_the_safe_line_below_it() -> None:
         "Milch 1,19\nZwischensumme 1,19\nZu zahlen\n1,19"
     )
     assert redacted_text("Milch 1,19\nZwischensumme 1,19") is None
+
+
+def test_a_table_header_naming_its_total_column_is_not_the_total() -> None:
+    invoice = (
+        "Kundennummer 4711\n"
+        "Menge Bezeichnung MwSt. Preis/Stk. Gesamt\n"
+        "2 Linsensuppe 7% 2,49 € 4,98 €\n"
+        "1 Dinkelnudeln 7% 1,99 € 1,99 €\n"
+        "Gesamtsumme inkl. MwSt.: 6,97 €\n"
+        "IBAN DE00 1234"
+    )
+    assert redacted_text(invoice) == "\n".join(invoice.splitlines()[1:5])
+    # A total label that names columns too is still the total when its amount is the next line.
+    split = "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 €\nKartenzahlung 4111222233334444"
+    assert redacted_text(split) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 €"
+    swiss = split.replace("€", "CHF")
+    assert redacted_text(swiss) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n1,19 CHF"
+    spaced = split.replace("\n1,19 €", "\n\n1,19 €")
+    assert redacted_text(spaced) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n\n1,19 €"
+    for amount in ("1,19 € A", "1,19 €A", "1,19 € 1", "1,19 €7"):
+        coded = split.replace("1,19 €\n", f"{amount}\n") + "\nGesamt Ersparnis 0,10"
+        assert redacted_text(coded) == f"Milch 1,19\nSumme (1 Artikel inkl. MwSt.)\n{amount}"
+    # A total that counts its articles is one whatever follows it.
+    unread = split.replace("1,19 €\n", "l,l9 €\n") + "\nGesamt Ersparnis 0,10"
+    assert redacted_text(unread) == "Milch 1,19\nSumme (1 Artikel inkl. MwSt.)"
+    # A payment line holds the amount too, and is not the total's.
+    for gap in ("\n", "\n\n"):
+        paid = f"Milch 1,19\nSumme{gap}Debitkarte 4111222233334444 1,19 EUR"
+        assert redacted_text(paid) == "Milch 1,19\nSumme"
+
+
+def test_a_customer_number_is_dropped_however_it_is_printed() -> None:
+    rows = "Bezeichnung Menge Gesamt\nButter 1 1,99 €\nGesamt 1,99 €"
+    assert redacted_text(f"Kundennummer4711\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n4711\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n123 456 789\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n123.456.789\n{rows}") == rows
+    # OCR can split the number into groups, or leave a blank line below its label.
+    assert redacted_text(f"Kundennummer:\n4711\n0815\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n123\n456\n789\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n12\n345\n678\n{rows}") == rows
+    assert redacted_text(f"Kundennummer:\n\n4711\n{rows}") == f"\n{rows}"
+    # A row below a label is kept when it is no bare identifier.
+    assert redacted_text(f"Kunde:\nMilch 1,19\n{rows}") == f"Milch 1,19\n{rows}"
+
+
+def test_an_identifier_between_the_rows_and_the_total_is_dropped() -> None:
+    table = "Bezeichnung Menge Gesamt\nButter 1 1,99 €\n{}Gesamt 1,99 €"
+    for identifier in (
+        "Kundennummer:\nABC-123456",
+        "Kundennummer:\nABC-123 456",
+        "Kunden Nummer: 12345678",
+        "Kundenkarte 12345678901234",
+        "Kundenkarten-Nr. 1234 5678",
+        "Kundenkarte 123 456 789",
+        "Kundenkarte 12.345.678",
+        "Kundenkarte:\n12345678",
+        "Kundenkarte\n1234\n5678",
+        "IBAN:\nGB82 WEST 1234 5698 7654 32",
+        "Kartenzahlung 4111222233334444",
+        "Kartenzahlung 4111 2222 3333 4444",
+    ):
+        assert redacted_text(table.format(f"{identifier}\n")) == table.format("")
+    # A barcode is no card number, and goods below a label are no identifier.
+    for row in (
+        "Milch 4001234567890 1,19\n",
+        "GTIN 14001234567898 Milch 14,28 €\n",
+        "Kundenkartenrabatt -0,20 A\n",
+        "Kundenkarte Rabatt -0,20 A\n",
+        "Kundenkarte -0,20 A\n",
+        "Kundenkarte 10.00\n",
+        "Kunde:\nMEHL 500g\n",
+        "Kunde:\nMEHL 1050\n1,99 €\n",
+    ):
+        assert redacted_text(table.format(row)) == table.format(row.removeprefix("Kunde:\n"))
+
+
+def test_a_payment_line_below_the_total_is_kept_only_without_a_card_number() -> None:
+    total = "Milch 1,19\nSumme\n1,19 €"
+    for payment in (
+        "Visa 41 11 22 22 33 33 44 44",
+        "Visa ****12 34",
+        "Visa 4111 1,19 EUR",
+        "Visa •••• 12341,19 EUR",
+    ):
+        assert redacted_text(f"{total}\n{payment}") == total
+    for payment in ("Visa 1,19 EUR", "Bar 20,00", "Geg. BAR 1.020,00 EUR"):
+        assert redacted_text(f"{total}\n{payment}") == f"{total}\n{payment}"
+
+
+def test_every_fragment_of_an_identifier_is_flagged_but_not_the_count_of_the_next_row() -> None:
+    iban = ["IBAN", "DE89", "3704", "0044", "0532", "0130", "00"]
+    assert _identifiers([iban, ["2", "Milch", "1,19"]]) == [[True] * 7, [False] * 3]
+    assert _identifiers([["Kundenkarte", "1234", "5678"]]) == [[True] * 3]
+    assert _identifiers([["Kundenkartenrabatt", "-0,20", "A"]]) == [[False] * 3]
+    assert _identifiers([["IBAN", "GB82", "WEST", "1234", "56"]]) == [[True] * 5]
+    assert _identifiers([["Kundennummer:"], ["12", "345", "678"]]) == [[True], [True] * 3]
+    assert _identifiers([["Kundennummer:"], ["4711", "Filiale"]]) == [[True], [True, False]]
 
 
 @pytest.mark.ocr
@@ -770,7 +868,7 @@ async def test_request_deadline_preserves_completed_reads(
     async def local() -> OcrRead:
         if stall == "ocr":
             await anyio.sleep_forever()
-        return OcrRead(REWE_TEXT, routes.parse_text(REWE_TEXT, routes.PHOTO_PARSERS), None)
+        return OcrRead(REWE_TEXT, parse_text(REWE_TEXT, PHOTO_PARSERS), None)
 
     bucket = FakeBucket()
     collector = Collector(bucket, {"model": model}, redact)

@@ -3,12 +3,14 @@ import type { Command } from "../data/speis";
 import {
   addDays,
   type DateKind,
+  daysBetween,
   defaultLocation,
   type FoodChoice,
   type IsoDate,
   type Location,
   type MatchedScan,
   predictedShelfLife,
+  predictionAt,
   type ScanResult,
   type ShoppingItem,
   type UnknownHint,
@@ -45,6 +47,10 @@ export type Draft = {
   shoppingItem: ShoppingItem | null;
   /** Exact per-unit price in cents from an eBon PDF, if available. */
   unitPriceCents?: number | null;
+  /** The `take_receipt` of the waiting receipt this line came from. Its adds, links and list
+   * changes name it, again after an edit or an undo, so they apply only if that take got the
+   * receipt. */
+  take?: string;
 };
 
 export type Sheet =
@@ -78,6 +84,8 @@ export type SessionEntry = {
   staged?: boolean;
   /** The shopping list rows this entry came from, if any. */
   shoppingItems?: ShoppingItem[];
+  /** As on its draft. */
+  take?: string;
   undone: boolean;
 };
 
@@ -184,6 +192,32 @@ export function locationForPrinted(
   return locations.find((l) => l.kind === "freezer") ?? fallback;
 }
 
+/** An estimate this far out, for a food that keeps only a few days in the fridge, looks frozen. */
+const FROZEN_LOOKING_DAYS = 90;
+const SHORT_FRIDGE_DAYS = 7;
+
+/**
+ * The fridge and freezer to ask between when a draft's estimate only makes sense frozen, such as
+ * broccoli kept for 240 days in the pantry; `null` when nothing is worth asking. A date or a
+ * shelf life someone set is never questioned, and a household without both places has no answer.
+ */
+export function storageQuestion(
+  draft: Draft,
+  locations: readonly Location[],
+  today: IsoDate,
+): { fridge: Location; freezer: Location } | null {
+  if (draft.expiryTouched || draft.expiresOn === null || draft.location.kind === "freezer") {
+    return null;
+  }
+  if (predictionAt(draft.food, draft.location)?.source === "fixed") return null;
+  if (daysBetween(today, draft.expiresOn) < FROZEN_LOOKING_DAYS) return null;
+  const fridge = locations.find((l) => l.kind === "fridge");
+  const freezer = locations.find((l) => l.kind === "freezer");
+  if (!fridge || !freezer) return null;
+  const fridgeDays = predictedShelfLife(draft.food, fridge);
+  return fridgeDays !== null && fridgeDays <= SHORT_FRIDGE_DAYS ? { fridge, freezer } : null;
+}
+
 export function scanVariant(result: MatchedScan): string {
   return result.variant ?? describedVariant(result.food, result.productName);
 }
@@ -217,6 +251,7 @@ export function draftFor(
       | "location"
       | "scannedPackSize"
       | "unitPriceCents"
+      | "take"
     >
   > = {},
 ): Draft {
@@ -332,6 +367,7 @@ function draftFromEntry(entry: SessionEntry): Draft {
     packSize: entry.packSize,
     scannedPackSize: entry.packSize,
     shoppingItem: entry.shoppingItems?.[0] ?? null,
+    ...(entry.take ? { take: entry.take } : {}),
   };
 }
 
@@ -354,6 +390,7 @@ function sameEntry(a: SessionEntry, b: SessionEntry): boolean {
     a.barcode === b.barcode &&
     a.receiptText === b.receiptText &&
     a.unitPriceCents === b.unitPriceCents &&
+    a.take === b.take &&
     a.remembered === b.remembered
   );
 }
@@ -468,6 +505,7 @@ export function unpack(state: UnpackState, event: UnpackEvent, context: UnpackCo
               scannedPackSize: sheet.draft.scannedPackSize,
               units: sheet.draft.units,
               shoppingItem: sheet.draft.shoppingItem,
+              ...(sheet.draft.take ? { take: sheet.draft.take } : {}),
             }
           : sheet.kind === "unknown"
             ? {

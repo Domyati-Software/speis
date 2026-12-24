@@ -9,7 +9,7 @@ from msgspec import structs
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import Food, FoodHabit, LotRow, pack_size, variant_pack_size
+from speis.db.models import Food, FoodHabit, LotRow, pack_size, stock_minimum, variant_pack_size
 from speis.stock.apply import (
     MAX_UNITS,
     Discard,
@@ -158,7 +158,7 @@ async def _switch_pack_mode(
             await write_lots(db, ctx, before, after)
             lots_before = list(before.items())
 
-        current_min = habit.min_quantity if habit else 1
+        current_min = stock_minimum(food, habit)
         if current_min > 0:
             if prev_pack is not None and next_pack is None:
                 values["min_quantity"] = ceil(current_min / prev_pack)
@@ -179,7 +179,7 @@ async def set_pack_size(
     food = await require_food(db, ctx, command.food_id)
     habit = await locked_habit(db, ctx, food.id)
     previous = HabitBefore(
-        min_quantity=habit.min_quantity if habit else 1,
+        min_quantity=stock_minimum(food, habit),
         pack_settings=PackSettings(
             pack_size=habit.pack_size if habit else None,
             count_by_piece=habit.count_by_piece if habit else None,

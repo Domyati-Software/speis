@@ -2,6 +2,7 @@ from collections.abc import Mapping, Sequence
 from math import ceil
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import msgspec
 from msgspec import structs
@@ -18,13 +19,15 @@ from speis.db.models import (
     FoodHabit,
     FoodTerm,
     Location,
+    stock_minimum,
 )
 from speis.domain import EventSource
 from speis.foods.catalog import built_in_categories, tile_label, valid_food_icons
-from speis.foods.predict import remember_shelf_lives, resolve, shelf_life_layers
+from speis.foods.predict import remember_add_days, remember_shelf_lives, resolve, shelf_life_layers
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
 from speis.receipts.lines import receipt_text
+from speis.receipts.waiting import log_step, take_waiting, untake_waiting
 from speis.recipes.commands import DeleteRecipe, SaveRecipe
 from speis.recipes.service import delete_recipe, save_recipe
 from speis.stock.apply import (
@@ -33,6 +36,7 @@ from speis.stock.apply import (
     Confirm,
     Discard,
     Freeze,
+    FromReceipt,
     Gone,
     Lot,
     LotCommand,
@@ -66,8 +70,10 @@ from speis.stock.commands import (
     SetPackSize,
     SetShelfLife,
     ShoppingCommand,
+    TakeReceipt,
     Undo,
 )
+from speis.stock.events import capture_command_events
 from speis.stock.food_migration import delete_food
 from speis.stock.impact import (
     Price,
@@ -80,15 +86,23 @@ from speis.stock.impact import (
 )
 from speis.stock.links import LinkCommand, change_link, link_key, relink, replace_link
 from speis.stock.packs import lot_capacities, set_pack_size, validate_bottle_removal
-from speis.stock.shopping import fulfil_shopping, replace_entries, restock, shopping
+from speis.stock.shopping import fulfil_shopping, remove_auto, replace_entries, restock, shopping
 from speis.stock.state import (
     Context,
     HabitBefore,
     Record,
+    ShoppingEntry,
+    ShoppingKey,
     StoredState,
     stored_state,
 )
-from speis.stock.storage import lock_lots, locked_habit, require_food, write_lots
+from speis.stock.storage import (
+    lock_lots,
+    locked_habit,
+    rebuild_recent_add_days,
+    require_food,
+    write_lots,
+)
 
 
 def _resource(command: Command) -> str | None:
@@ -130,8 +144,8 @@ async def run_commands(
     """Applies commands in order, each once. A command id seen before is a duplicate."""
     resources = {_resource(command) for command in commands}
     resource = resources.pop() if len(resources) == 1 else None
-    await lock_member_household(db, household_id, user_id, resource=resource)
-    ctx = Context(household_id, user_id)
+    household, _ = await lock_member_household(db, household_id, user_id, resource=resource)
+    ctx = Context(household_id, user_id, household.timezone or "Europe/Berlin")
     results: list[CommandResult] = []
     for command in commands:
         if command.occurred_at.tzinfo is None:
@@ -154,9 +168,17 @@ async def run_commands(
         )
         if inserted is None:
             await savepoint.commit()
-            results.append(CommandResult(command.id, "duplicate", None))
+            # A retry whose first answer got lost hears what the first one did to the list.
+            payload = await db.scalar(
+                select(EventRow.payload).where(
+                    EventRow.household_id == household_id, EventRow.id == command.id
+                )
+            )
+            listed = payload is not None and _listed(command, stored_state(payload).shopping)
+            results.append(CommandResult(command.id, "duplicate", None, listed=listed))
             continue
         try:
+            await _check_condition(db, household_id, command)
             record = await _handle(db, ctx, command)
         except Rejected as rejection:
             await savepoint.rollback()
@@ -173,8 +195,49 @@ async def run_commands(
             )
         )
         await savepoint.commit()
-        results.append(CommandResult(command.id, "applied", None, record.saving))
+        listed = _listed(command, record.shopping)
+        results.append(CommandResult(command.id, "applied", None, record.saving, listed))
+    if (analytics := db.info.get("analytics")) is not None:
+        capture_command_events(analytics, user_id, household_id, commands, results, source=source)
     return results
+
+
+async def _check_condition(db: AsyncSession, household_id: UUID, command: Command) -> None:
+    """Rejects a command that depends on another one that did not apply."""
+    if (
+        isinstance(command, UseUp | Discard | Gone | CheckStock)
+        and command.after_undo is not None
+        and not await _applied(db, household_id, command.after_undo, "undo")
+    ):
+        raise Rejected("stock_changed")
+    # Only the member whose take got the receipt adds its items; the rest are rejected.
+    if (
+        isinstance(command, FromReceipt)
+        and command.receipt is not None
+        and not await _applied(db, household_id, command.receipt, "take_receipt")
+    ):
+        raise Rejected("receipt_gone")
+
+
+async def _applied(db: AsyncSession, household_id: UUID, event_id: UUID, kind: str) -> bool:
+    return bool(
+        await db.scalar(
+            select(
+                exists().where(
+                    EventRow.id == event_id,
+                    EventRow.household_id == household_id,
+                    EventRow.kind == kind,
+                )
+            )
+        )
+    )
+
+
+def _listed(command: Command, shopping: Sequence[tuple[ShoppingKey, ShoppingEntry | None]]) -> bool:
+    """Whether a stock change put its food on the list. A list change or an undo does not count."""
+    return not isinstance(command, ShoppingCommand | Undo) and any(
+        before is None for _, before in shopping
+    )
 
 
 async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
@@ -209,12 +272,16 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case SetMinQuantity():
             food = await require_food(db, ctx, command.food_id)
             habit = await locked_habit(db, ctx, food.id)
-            previous = habit.min_quantity if habit else 1
+            previous = stock_minimum(food, habit)
+            if (command.remove_auto or food.category == "leftovers") and command.min_quantity:
+                raise Rejected("invalid_entry")
             await _upsert_habit(db, ctx, food.id, min_quantity=command.min_quantity)
             return Record(
                 food_id=food.id,
                 habit=HabitBefore(min_quantity=previous),
-                shopping=await restock(db, ctx, food, command.occurred_at),
+                shopping=await remove_auto(db, ctx, food.id)
+                if command.remove_auto
+                else await restock(db, ctx, food, command.occurred_at),
             )
         case CheckStock():
             return await _check_stock(db, ctx, command)
@@ -228,6 +295,13 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
         case DeleteRecipe():
             await delete_recipe(db, ctx.household_id, command)
             return Record()
+        case TakeReceipt():
+            taken = await take_waiting(db, ctx.household_id, command.receipt_id)
+            if taken is None:
+                log_step("gone", ctx.household_id, command.receipt_id)
+                raise Rejected("receipt_gone")
+            log_step("added", ctx.household_id, command.receipt_id)
+            return Record(waiting=taken)
         case Undo():
             return await _undo(db, ctx, command)
         case _:
@@ -359,7 +433,7 @@ async def _lot_command(db: AsyncSession, ctx: Context, command: LotCommand) -> R
                 if isinstance(command, UseUp | Discard)
                 else None,
             )
-        if isinstance(command, UseUp | Discard | Gone | SetLevel):
+        if isinstance(command, UseUp):
             record.shopping = await restock(db, ctx, food, command.occurred_at)
     for key, old_price in record.prices:
         if key not in after:
@@ -389,14 +463,20 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
         raise Rejected("invalid_entry")
     before = await lock_lots(db, ctx, keys)
     for edit in command.edits:
-        if edit.lot not in before or edit.removed > before[edit.lot].units:
+        if (
+            edit.lot not in before
+            or edit.removed > before[edit.lot].units
+            or (edit.expected_units is not None and before[edit.lot].units != edit.expected_units)
+        ):
             raise Rejected("stock_changed")
         if (edit.increase and edit.removed) or (edit.gone and (edit.eaten or edit.discarded)):
             raise Rejected("invalid_entry")
     record = Record(food_id=food.id, lots=[(key, before[key]) for key in keys])
     if command.minimum:
         habit = await locked_habit(db, ctx, food.id)
-        previous = habit.min_quantity if habit else 1
+        previous = stock_minimum(food, habit)
+        if food.category == "leftovers" and command.minimum.quantity:
+            raise Rejected("invalid_entry")
         if previous != command.minimum.previous:
             raise Rejected("stock_changed")
         record.habit = HabitBefore(min_quantity=previous)
@@ -427,7 +507,7 @@ async def _check_stock(db: AsyncSession, ctx: Context, command: CheckStock) -> R
             food,
             command.occurred_at,
             purchase,
-            check_minimum=bool(command.minimum or any(edit.removed for edit in command.edits)),
+            check_minimum=bool(command.minimum or any(edit.eaten for edit in command.edits)),
         )
     for detail in (command.expiry, command.pack):
         if detail is None:
@@ -616,12 +696,16 @@ async def _remember_add(
     variant_packs = dict(habit.variant_pack_sizes) if habit else {}
     if command.pack_size is not None and command.variant is not None:
         variant_packs[command.variant] = command.pack_size
+    zone = ZoneInfo(ctx.timezone)
+    added_day = command.occurred_at.astimezone(zone).date().isoformat()
+    recent_days = remember_add_days(habit.recent_add_days if habit else [], [added_day])
     await _upsert_habit(
         db,
         ctx,
         command.food_id,
         default_location_id=command.location_id,
         recent_shelf_lives=recent,
+        recent_add_days=recent_days,
         add_count=(habit.add_count if habit else 0) + 1,
         last_added_at=command.occurred_at,
         pack_size=command.pack_size or (habit.pack_size if habit else None),
@@ -825,6 +909,9 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
         else []
     )
     links = [await replace_link(db, ctx, key, state) for key, state in stored.links]
+    if stored.waiting is not None:
+        await untake_waiting(db, ctx.household_id, stored.waiting)
+        log_step("undone", ctx.household_id, stored.waiting.id)
     if stored.children:
         await db.execute(
             update(EventRow)
@@ -832,4 +919,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
             .values(undone_by=command.id)
         )
     event.undone_by = command.id
+    if event.kind == "add" and event.food_id is not None:
+        await db.flush()
+        await rebuild_recent_add_days(db, ctx, event.food_id)
     return Record(food_id=event.food_id, lots=lots, shopping=shopping, links=links)

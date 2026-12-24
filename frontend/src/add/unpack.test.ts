@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { learnedShelfLife } from "../data/apply";
 import type { AddCommand } from "../data/commands";
 import type { Command } from "../data/speis";
+import { foodChoice } from "../test/fixtures";
 import type { FoodChoice, Location, ShoppingItem } from "../ui/model";
 import {
   addedCount,
   initialUnpack,
   isFrozenProductName,
   locationForPrinted,
+  storageQuestion,
   type UnpackEvent,
   type UnpackState,
   type UnpackStep,
@@ -27,30 +29,13 @@ function food(
   dateKind: FoodChoice["dateKind"],
   days: Record<string, number>,
 ): FoodChoice {
-  return {
-    id,
+  return foodChoice(id, {
     names: { de, en: de },
-    short: { de: "Xx", en: "Xx" },
-    icon: null,
-    category: "dairy",
-    tile: "blue",
-    locationKind: "fridge",
-    defaultLocationId: null,
     predictions: Object.fromEntries(
       Object.entries(days).map(([id, d]) => [id, { fixed: null, learned: null, built_in: d }]),
     ),
-    kindDays: {},
-    openedDays: null,
     dateKind,
-    addCount: 0,
-    minQuantity: 1,
-    custom: false,
-    homemade: false,
-    aliases: [],
-    variants: [],
-    needsVariant: false,
-    packSize: null,
-  };
+  });
 }
 
 function listed(
@@ -998,5 +983,97 @@ describe("frozen product detection and default location", () => {
     expect(
       locationForPrinted(chestBroccoli, "ja! Broccoli Röschen tiefgefroren 1kg", twoFreezers).id,
     ).toBe("chest");
+  });
+});
+
+describe("the storage question", () => {
+  const today = "2026-12-04";
+  const pantry = locations[2] as Location;
+  const broccoli = food("broccoli", "Brokkoli", "best_before", {
+    fridge: 5,
+    freezer: 240,
+    pantry: 240,
+  });
+  const open = (state: UnpackState) => {
+    if (state.sheet.kind !== "draft") throw new Error("no draft open");
+    return state.sheet.draft;
+  };
+  const asked = (events: UnpackEvent[], places: readonly Location[] = locations) =>
+    storageQuestion(open(run(events).state), places, today);
+  const inPantry: UnpackEvent[] = [
+    { type: "pick", food: broccoli },
+    { type: "set_location", location: pantry },
+  ];
+
+  it("asks fridge or freezer for short-lived food estimated months out", () => {
+    expect(asked(inPantry)).toEqual({ fridge: locations[0], freezer: locations[1] });
+  });
+
+  it("re-estimates the date from the answer, which settles the question", () => {
+    const fridge = run([...inPantry, { type: "set_location", location: locations[0] as Location }]);
+    expect(open(fridge.state).expiresOn).toBe("2026-12-09");
+    expect(storageQuestion(open(fridge.state), locations, today)).toBeNull();
+    const freezer = run([
+      ...inPantry,
+      { type: "set_location", location: locations[1] as Location },
+    ]);
+    expect(open(freezer.state).expiresOn).toBe("2027-08-01");
+    expect(storageQuestion(open(freezer.state), locations, today)).toBeNull();
+  });
+
+  it("never questions a date someone set", () => {
+    const printed: UnpackEvent = {
+      type: "set_expiry",
+      expiresOn: "2027-08-01",
+      dateKind: "best_before",
+    };
+    expect(asked([...inPantry, printed])).toBeNull();
+    const state = run([{ type: "pick", food: broccoli }, printed, ...inPantry.slice(1)]).state;
+    expect(open(state).expiresOn).toBe("2027-08-01");
+    expect(storageQuestion(open(state), locations, today)).toBeNull();
+  });
+
+  it("never questions a shelf life the household fixed", () => {
+    const fixed: FoodChoice = {
+      ...broccoli,
+      predictions: {
+        ...broccoli.predictions,
+        pantry: { fixed: 240, learned: null, built_in: null },
+      },
+    };
+    expect(asked([{ type: "pick", food: fixed }, inPantry[1] as UnpackEvent])).toBeNull();
+    const learned: FoodChoice = {
+      ...broccoli,
+      predictions: {
+        ...broccoli.predictions,
+        pantry: { fixed: null, learned: { days: 240, count: 1 }, built_in: null },
+      },
+    };
+    expect(asked([{ type: "pick", food: learned }, inPantry[1] as UnpackEvent])).not.toBeNull();
+  });
+
+  it("stays quiet for an estimate under 90 days", () => {
+    const shortPantry = food("broccoli", "Brokkoli", "best_before", { fridge: 5, pantry: 89 });
+    expect(asked([{ type: "pick", food: shortPantry }, inPantry[1] as UnpackEvent])).toBeNull();
+    const ninety = food("broccoli", "Brokkoli", "best_before", { fridge: 5, pantry: 90 });
+    expect(asked([{ type: "pick", food: ninety }, inPantry[1] as UnpackEvent])).not.toBeNull();
+  });
+
+  it("stays quiet for food that keeps more than a week in the fridge", () => {
+    const sevenDays = food("cauliflower", "Blumenkohl", "best_before", { fridge: 7, pantry: 120 });
+    const eightDays = food("pasta", "Nudeln", "best_before", { fridge: 8, pantry: 700 });
+    expect(asked([{ type: "pick", food: sevenDays }, inPantry[1] as UnpackEvent])).not.toBeNull();
+    expect(asked([{ type: "pick", food: eightDays }, inPantry[1] as UnpackEvent])).toBeNull();
+  });
+
+  it("stays quiet in the freezer, and without both a fridge and a freezer to pick", () => {
+    expect(
+      asked([
+        { type: "pick", food: broccoli },
+        { type: "set_location", location: locations[1] as Location },
+      ]),
+    ).toBeNull();
+    expect(asked(inPantry, [locations[0] as Location, pantry])).toBeNull();
+    expect(asked(inPantry, [locations[1] as Location, pantry])).toBeNull();
   });
 });

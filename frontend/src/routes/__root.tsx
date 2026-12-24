@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { useLayoutEffect, useMemo } from "react";
 import { I18nextProvider, useTranslation } from "react-i18next";
+import { useSignedInAnalytics } from "../analytics/posthog";
 import { meQuery, type Speis, SpeisContext } from "../data/queries";
 import {
   browserLanguage,
@@ -18,6 +19,7 @@ import {
   signInLanguage,
 } from "../i18n";
 import styles from "../index.css?url";
+import { manifest } from "../pwa/manifest";
 import { ThemeContext, useAppTheme } from "../ui/theme";
 import { ToastProvider } from "../ui/toast";
 import { publicLanguage } from "../welcome/publicPaths";
@@ -84,6 +86,7 @@ function Root() {
 }
 
 function Document({ isPublic }: { isPublic: boolean }) {
+  useSignedInAnalytics({ isPublic });
   const { i18n } = useTranslation();
   const hydrated = useHydrated();
   const theme = useAppTheme();
@@ -96,7 +99,7 @@ function Document({ isPublic }: { isPublic: boolean }) {
         <HeadContent />
         {!isPublic && (
           <>
-            <meta name="theme-color" content={theme.dark ? "#151a17" : "#f5f2ea"} />
+            <meta name="theme-color" content={theme.dark ? "#151a17" : manifest.background_color} />
             <meta name="robots" content="noindex" />
           </>
         )}

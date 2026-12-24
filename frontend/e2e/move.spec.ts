@@ -33,7 +33,7 @@ test("move part of a lot from the fridge to the pantry, then the rest to the fre
     has: page.getByRole("button", { name: "Kühlschrank: umräumen" }),
   });
   await expect(page.getByRole("button", { name: /^Vorratskammer: umräumen/ })).toBeVisible();
-  await inFridge.getByRole("button", { name: "Umräumen", exact: true }).click();
+  await inFridge.getByRole("button", { name: "Kühlschrank: umräumen" }).click();
   await page
     .getByRole("dialog", { name: "Wohin mit Milch?" })
     .getByRole("button", { name: "Gefrierfach" })
@@ -115,7 +115,7 @@ test("slow inventory taps open details, with actions on a separate button", asyn
   await expect(page).toHaveURL(`/h/${id}/food/${food}`);
 });
 
-test("closed cards cover their actions next to a two-line food name", async ({ page }) => {
+test("food rows keep actions aligned next to a two-line food name", async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 800 });
   const householdId = await signIn(page);
   const location = await fridge(page, householdId);
@@ -132,12 +132,14 @@ test("closed cards cover their actions next to a two-line food name", async ({ p
   const cards = page.locator(".food-grid .food-row");
   await expect(cards).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
-  for (const card of await cards.all()) {
-    const covered = await card.evaluate(
-      (row) => row.firstElementChild?.clientHeight === row.clientHeight,
-    );
-    expect(covered).toBe(true);
-  }
+  const actions = page.getByRole("button", { name: /^(Aufessen|Trinken) · / });
+  await expect(actions).toHaveText(["", ""]);
+  await expect(actions.locator("svg")).toHaveCount(2);
+  const positions = await actions.evaluateAll((nodes) =>
+    nodes.map((node) => node.getBoundingClientRect().top),
+  );
+  expect(positions).toHaveLength(2);
+  expect(positions[0]).toBe(positions[1]);
 });
 
 test("keyboard users can reveal stock actions and return to the same item", async ({ page }) => {
@@ -156,14 +158,13 @@ test("keyboard users can reveal stock actions and return to the same item", asyn
   await page.reload();
   const toggle = page.getByRole("button", { name: "Aktionen für Milch" });
   await toggle.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
+  await expect(menu.getByRole("button", { name: "Schließen" })).toBeFocused();
   await page.keyboard.press("Tab");
-  const eaten = page.getByRole("button", { name: "Gegessen" });
-  await expect(eaten).toBeFocused();
+  await expect(menu.getByRole("button", { name: "Als geöffnet markieren" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(toggle).toBeFocused();
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(eaten).toBeHidden();
+  await expect(menu).toBeHidden();
 });
 
 test("a swipe cannot swallow keyboard activation of the food link", async ({ page }) => {
@@ -181,11 +182,15 @@ test("a swipe cannot swallow keyboard activation of the food link", async ({ pag
   await page.reload();
   const toggle = page.getByRole("button", { name: "Aktionen für Milch" });
   await swipeLeft(page, "Milch", 32);
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
+  await expect(menu).toBeHidden();
   await expect(page).toHaveURL(`/h/${householdId}`);
   await swipeLeft(page, "Milch");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await toggle.press("Escape");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: "Trinken · Milch" })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(page.getByRole("link", { name: /^Milch / })).toBeFocused();
   await page.keyboard.press("Enter");
@@ -219,8 +224,14 @@ test("MHD stays to the left of the duration with or without a variety", async ({
       [/^Joghurt /, "3 Monate"],
     ] as const) {
       const card = page.getByRole("link", { name });
-      const label = await card.getByText("MHD", { exact: true }).boundingBox();
-      const pill = await card.getByText(duration, { exact: true }).boundingBox();
+      const [label, pill] = await page.evaluate(
+        (nodes) =>
+          nodes.map((node) => node?.getBoundingClientRect().toJSON() as DOMRect | undefined),
+        [
+          await card.getByText("MHD", { exact: true }).elementHandle(),
+          await card.getByText(duration, { exact: true }).elementHandle(),
+        ],
+      );
       if (!label || !pill) throw new Error("Missing best-before date");
       expect(label.x + label.width).toBeLessThan(pill.x);
       expect(Math.abs(label.y + label.height / 2 - (pill.y + pill.height / 2))).toBeLessThan(2);
@@ -265,4 +276,92 @@ test("similar yogurt flavors stay readable alongside their quantities and dates"
       await expect(link.getByText("Morgen", { exact: true })).toBeInViewport({ ratio: 1 });
     }
   }
+});
+
+test("a single food can be consumed in one tap or discarded through the menu, both with undo", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id: await foodId(page, id, "Joghurt"),
+      location_id: await fridge(page, id),
+      expires_on: day(0),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+  await page.reload();
+  const menu = page.getByRole("button", { name: "Aktionen für Joghurt" });
+  await expect(menu).toBeInViewport();
+  await expect(page.getByRole("button", { name: /Gegessen/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Aufessen · Joghurt" }).click();
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(menu).toBeVisible();
+  await menu.click();
+  await page.getByRole("button", { name: "Wegwerfen" }).click();
+  await expect(page.getByText(/Joghurt weggeworfen/)).toBeVisible();
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(menu).toBeVisible();
+});
+
+test("consume and discard choose exact quantities for packs, with undo", async ({ page }) => {
+  const id = await signIn(page);
+  const location_id = await fridge(page, id);
+  const lot = { type: "add", location_id, expires_on: day(2), date_kind: "use_by" };
+  await sendCommands(page, id, [
+    {
+      ...lot,
+      food_id: await foodId(page, id, "Hähnchenbrust"),
+      units: 3,
+      variant: "Hähnchenfilet",
+    },
+    { ...lot, food_id: await foodId(page, id, "Hähnchenschenkel"), units: 1, variant: "Bio" },
+    {
+      ...lot,
+      food_id: await foodId(page, id, "Kopfsalat"),
+      units: 2,
+      date_kind: "best_before",
+      expires_on: day(4),
+    },
+  ]);
+  await page.reload();
+  const link = page.getByRole("link", { name: /^Hähnchenbrust/ });
+  await expect(link).toContainText("×3");
+  const shots = process.env.E2E_SHOTS;
+  if (shots) await page.screenshot({ path: `${shots}/list.png` });
+  const consume = page.getByRole("button", { name: /^Aufessen · Hähnchenbrust/ });
+  const undo = page.getByRole("button", { name: "Rückgängig" });
+  await swipeLeft(page, "Hähnchenbrust");
+  const menu = page.getByRole("dialog", { name: "Weitere Aktionen" });
+  const discard = page.getByRole("dialog", { name: "Wie viele wegwerfen?" });
+  await menu.getByRole("button", { name: "Wegwerfen" }).click();
+  await expect(discard.getByRole("heading")).toBeFocused();
+  if (shots) await page.screenshot({ path: `${shots}/discard.png`, animations: "disabled" });
+  await discard.getByRole("button", { name: "2 · 1 übrig" }).click();
+  await expect(link).toBeVisible();
+  await expect(link).not.toContainText("×");
+  await expect(page.getByText(/Hähnchenfilet ×2 weggeworfen/)).toBeVisible();
+  await undo.click();
+  await expect(link).toContainText("×3");
+  await consume.click();
+  const use = page.getByRole("dialog", { name: "Wie viele davon?" });
+  if (shots) await page.screenshot({ path: `${shots}/consume.png`, animations: "disabled" });
+  await use.getByRole("button", { name: "1 · 2 übrig" }).click();
+  await expect(link).toContainText("×2");
+  await consume.click();
+  await expect(use.getByRole("button", { name: "1 · 1 übrig" })).toBeVisible();
+  await use.getByRole("button", { name: /Alle 2/ }).click();
+  await expect(link).toBeHidden();
+  await undo.click();
+  await expect(link).toContainText("×2");
+  await page.getByRole("button", { name: /^Aktionen für Hähnchenbrust/ }).click();
+  await menu.getByRole("button", { name: "Als geöffnet markieren" }).click();
+  await expect(page.getByText(/geöffnet heute/i)).toBeVisible();
+  await page.getByRole("button", { name: /^Aktionen für Hähnchenbrust/ }).click();
+  await expect(menu.getByRole("button", { name: "Wegwerfen" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Als geöffnet markieren" })).toHaveCount(0);
 });

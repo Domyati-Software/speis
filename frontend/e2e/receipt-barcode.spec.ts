@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fakeCamera } from "./camera";
-import { receiptPdf, signIn } from "./support";
+import { receiptPdf, routeOnce, signIn } from "./support";
 
 const CEREAL = "4000521040727";
 
@@ -18,7 +18,7 @@ test("a confirmed barcode teaches a receipt line only when added", async ({ page
   await upload();
   const list = page.getByRole("region", { name: "Kassenbon" });
   await list.getByRole("button", { name: /^XQZJ VWKY/ }).click();
-  await page.route(`**/barcodes/${CEREAL}/resolve`, (route) => route.abort(), { times: 1 });
+  await routeOnce(page, `**/barcodes/${CEREAL}/resolve`, (route) => route.abort());
   await page.getByRole("button", { name: "Barcode der Packung scannen" }).click();
   const dialog = page.getByRole("dialog", { name: "Barcode der Packung scannen" });
   await expect(dialog.getByText("Auf dem Bon: XQZJ VWKY")).toBeVisible();
@@ -27,8 +27,8 @@ test("a confirmed barcode teaches a receipt line only when added", async ({ page
   await dialog.getByRole("button", { name: "Noch mal versuchen" }).click();
   await expect(dialog.getByText(/Müsli/)).toBeVisible({ timeout: 20_000 });
   await dialog.getByRole("button", { name: "Für Bon verwenden" }).click();
-  const checked = list.getByRole("checkbox", { name: /^Müsli .*XQZJ VWKY/ });
-  await expect(checked).toBeChecked();
+  const cereal = list.getByRole("checkbox", { name: /^Müsli .*XQZJ VWKY/ });
+  await expect(cereal).toBeChecked();
   const codes = () =>
     page.evaluate(async (id) => {
       const links = await (await fetch(`/api/households/${id}/barcodes`)).json();
@@ -39,5 +39,7 @@ test("a confirmed barcode teaches a receipt line only when added", async ({ page
   await expect.poll(codes).toEqual([CEREAL]);
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
   await upload();
-  await expect(checked).toBeChecked();
+  await list.getByRole("button", { name: "Schon hinzugefügt · 1" }).click();
+  await expect(cereal).toBeVisible();
+  await expect(cereal).not.toBeChecked();
 });

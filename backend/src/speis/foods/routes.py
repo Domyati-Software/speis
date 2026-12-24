@@ -20,6 +20,7 @@ from speis.db.models import (
     RecipeIngredient,
     ShoppingEntryRow,
     pack_size,
+    stock_minimum,
 )
 from speis.domain import Category, DateKind, LocationKind, StockKind, TileHue
 from speis.foods.catalog import (
@@ -31,7 +32,7 @@ from speis.foods.catalog import (
     load_catalog,
 )
 from speis.foods.locations import default_location, load_category_default_locations
-from speis.foods.predict import ShelfLifeLayers, resolve, shelf_life_layers
+from speis.foods.predict import ShelfLifeLayers, cadence_days, resolve, shelf_life_layers
 from speis.foods.product_names import brand_food
 from speis.foods.terms import search_foods
 
@@ -84,6 +85,8 @@ class FoodOut(Struct):
     variant_pack_sizes: dict[str, int] = field(default_factory=dict)
     """Remembered pack sizes by variant name, such as Still -> 6 and Sprudel -> 12."""
     catalog_match_id: UUID | None = None
+    cadence_days: int | None = None
+    """Median days between distinct adds once the household has added this food on 4+ days."""
 
 
 class FoodCatalog(Struct):
@@ -116,7 +119,7 @@ def food_out(
         opened_days=food.opened_days,
         date_kind=habit.date_kind if habit and habit.date_kind is not None else food.date_kind,
         add_count=habit.add_count if habit else 0,
-        min_quantity=habit.min_quantity if habit else 1,
+        min_quantity=stock_minimum(food, habit),
         default_location_id=default_location(food, habit, locations, category_defaults),
         predictions=predictions,
         variants=food.variants,
@@ -125,6 +128,7 @@ def food_out(
         default_pack_size=(habit.pack_size if habit else None) or food.pack_size,
         variant_pack_sizes=dict(habit.variant_pack_sizes) if habit else {},
         catalog_match_id=catalog_match(food.name_de) if food.key is None else None,
+        cadence_days=cadence_days(habit.recent_add_days) if habit else None,
     )
 
 

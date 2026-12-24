@@ -1,13 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { sendCommands, signIn, signUp, toHousehold } from "./support";
 
-// The shopper's list refetches every 15 seconds while a trip runs.
+/** Lets the 15 seconds pass after which a phone that follows a running trip asks for the list. */
+const untilRefetch = (page: Page) => page.clock.fastForward("00:16");
+// A request already on its way takes that one's place and can miss the change. The next follows
+// in 15 real seconds.
 const REFETCH = { timeout: 20_000 };
+
+/** The server's answer to what a phone sends next. The other phone must not refetch
+ * before it. */
+const saved = (page: Page, method: string, path: string) =>
+  page.waitForResponse(
+    (response) =>
+      response.request().method() === method && response.url().endsWith(path) && response.ok(),
+  );
 
 test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition reaches Anna", async ({
   page: anna,
   browser,
 }) => {
+  await anna.clock.install();
   const suffix = crypto.randomUUID().slice(0, 6);
   const householdId = await signIn(anna, `Anna ${suffix}`);
   const code = await anna.evaluate(async (id) => {
@@ -20,6 +32,7 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
     hasTouch: true,
   });
   const ben = await phone.newPage();
+  await ben.clock.install();
   await signUp(ben, `Ben ${suffix}`);
   await toHousehold(ben);
   await ben.getByLabel("Mit Einladungscode beitreten").fill(code);
@@ -51,19 +64,28 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   ).toBeVisible();
 
   // Ben takes the coffee, and Anna sees it without touching her phone.
+  const claimed = saved(ben, "POST", "/commands");
   await ben.getByRole("button", { name: "Ich hole Kaffee" }).click();
   await expect(ben.getByText("Du holst das")).toBeVisible();
+  await claimed;
+  await untilRefetch(anna);
   await expect(anna.getByText(`Ben ${suffix} holt das`)).toBeVisible(REFETCH);
   await expect(anna.getByRole("button", { name: "Ich hole Kaffee" })).toBeHidden();
 
   // Ben adds candles, and they reach Anna's list while she shops.
   await ben.getByRole("combobox", { name: "Etwas hinzufügen" }).fill("Geburtstagskerzen");
+  const added = saved(ben, "POST", "/commands");
   await ben.getByRole("button", { name: "Zur Liste hinzufügen" }).click();
+  await added;
+  await untilRefetch(anna);
   await expect(anna.getByRole("checkbox", { name: /^Geburtstagskerzen/ })).toBeVisible(REFETCH);
 
   // Fertig ends the trip, and Ben's phone stops saying Anna is shopping.
+  const ended = saved(anna, "DELETE", "/shopping/trip");
   await anna.getByRole("button", { name: "Fertig" }).click();
   await expect(anna.getByRole("button", { name: "Ich bin einkaufen" })).toBeVisible();
+  await ended;
+  await untilRefetch(ben);
   await expect(ben.getByText(/ist einkaufen/)).toBeHidden(REFETCH);
 
   // A "Nein" is remembered on this phone: the next basket does not ask again.

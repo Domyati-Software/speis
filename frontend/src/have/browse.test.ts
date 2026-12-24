@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { groupByCategory } from "./browse";
+import { foodChoice } from "../test/fixtures";
+import { groupByCategory, outOfStockFoods } from "./browse";
 
 const CATEGORIES = [
   {
@@ -42,6 +43,18 @@ describe("groupByCategory", () => {
     expect(groups.map((g) => [g.key, g.items.length])).toEqual([
       ["dairy", 1],
       ["cake", 0],
+    ]);
+  });
+});
+
+describe("outOfStockFoods", () => {
+  it("returns only previously added foods that are not in stock", () => {
+    const stocked = foodChoice("milk", { addCount: 3 });
+    const emptied = foodChoice("butter", { addCount: 2 });
+    const neverAdded = foodChoice("cream", { addCount: 0 });
+
+    expect(outOfStockFoods([stocked, emptied, neverAdded], [{ foodId: stocked.id }])).toEqual([
+      emptied,
     ]);
   });
 });

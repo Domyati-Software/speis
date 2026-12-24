@@ -18,6 +18,7 @@ from speis.db.models import (
     RecipeIngredient,
     ShoppingEntryRow,
     pack_size,
+    stock_minimum,
 )
 from speis.foods.catalog import catalog_match, normalized_food_name
 from speis.foods.predict import REMEMBERED_SHELF_LIVES
@@ -35,6 +36,7 @@ from speis.stock.state import (
 )
 from speis.stock.storage import (
     locked_habit,
+    rebuild_recent_add_days,
     write_entries,
     write_lots,
 )
@@ -270,7 +272,7 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
         target_habit = await locked_habit(db, ctx, target.id)
         lots, left = await _move_lots(db, ctx, source, target, source_habit, target_habit)
         habit = await _merge_habits(db, ctx, source, target)
-        missing = shortfall(habit.min_quantity if habit else 1, pack_size(target, habit) or 1, left)
+        missing = shortfall(stock_minimum(target, habit), pack_size(target, habit) or 1, left)
         shopping = await _move_shopping(db, ctx, source.id, target.id, missing)
         await _protect_snapshots(db, ctx, source.id, lots, shopping)
         for model in (RecipeIngredient, BarcodeAlias, ReceiptAlias, EventRow):
@@ -280,4 +282,5 @@ async def delete_food(db: AsyncSession, ctx: Context, source: Food, target: Food
             if model is BarcodeAlias and _unit(source) != _unit(target):
                 statement = statement.values(pack_size=None)
             await db.execute(statement.values(food_id=target.id))
+        await rebuild_recent_add_days(db, ctx, target.id, create_if_missing=True)
     await db.delete(source)

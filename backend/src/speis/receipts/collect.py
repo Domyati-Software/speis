@@ -6,7 +6,7 @@ Images go first and record.json last, so a failed upload leaves no completion ma
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from functools import partial
@@ -23,19 +23,14 @@ from msgspec import Meta, Struct
 
 from speis.config import Settings
 from speis.receipts import gemini, haiku
-from speis.receipts.lines import NotAReceipt, fits_search_budget
+from speis.receipts.lines import NotAReceipt, NotGrocery, fits_search_budget
 from speis.receipts.model_read import ModelAnswer
 from speis.receipts.photo import OCR_LIMITER, Photo, for_models
 from speis.receipts.r2 import R2Bucket
 from speis.receipts.redact import redacted_photo, redacted_text
-from speis.receipts.stores import (
-    PHOTO_PARSERS,
-    UPLOAD_PARSERS,
-    Parsers,
-    ReceiptTooLarge,
-    StoreReceipt,
-    parse_text,
-)
+from speis.receipts.relevance import Channel, admit
+from speis.receipts.stores import OTHER, ReceiptTooLarge, StoreReceipt, read_text
+from speis.receipts.till_photo import WordBox
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +54,8 @@ MAX_REVIEW_ROWS = 200
 
 class OcrRead(Struct, frozen=True):
     """What our OCR read and the store's parser made of it. `error` is the code the route
-    answered with, such as `unsupported_receipt`, when no parser read it."""
+    answered with, such as `unsupported_receipt` or `not_a_grocery_receipt`, when no parser
+    read it."""
 
     text: str
     receipt: StoreReceipt | None
@@ -77,7 +73,7 @@ class ModelRead(Struct, frozen=True):
     billed: dict[str, Any] | None = None
 
 
-type CaptureKind = Literal["photo", "pdf", "email"]
+type CaptureKind = Channel
 
 
 class Capture(Struct, frozen=True):
@@ -103,6 +99,7 @@ OCR = "ocr"
 class Collected(Struct, frozen=True):
     receipt: StoreReceipt | None
     capture_id: UUID | None
+    error: str | None = None
 
 
 type Reader = Callable[[list[Photo]], Awaitable[ModelAnswer]]
@@ -178,25 +175,69 @@ class Write(Struct, frozen=True):
     files: list[Artifact]
 
 
+def _admitted_model_read(read: ModelRead, *, channel: Channel, raw_text: str) -> ModelRead:
+    if channel != "email" or read.receipt is None or read.receipt.store != OTHER:
+        return read
+    try:
+        admit(read.receipt, raw_text, channel="email")
+    except NotGrocery:
+        return ModelRead(
+            read.model, read.seconds, error="not_a_grocery_receipt", billed=read.billed
+        )
+    return read
+
+
 def answer(
-    order: list[str], reads: list[ModelRead], ocr: OcrRead
+    order: list[str],
+    reads: list[ModelRead],
+    ocr: OcrRead,
+    *,
+    channel: Channel = "photo",
 ) -> tuple[str, StoreReceipt] | None:
     """The read the member gets: the first in `order`, of model IDs and OCR, that has lines.
-    None when none has."""
-    receipts = {read.model: read.receipt for read in reads} | {OCR: ocr.receipt}
+    On email, unknown-store model reads pass Layer 2 before veto checks so a rejected non-grocery
+    read cannot cancel another model's `not_a_receipt` veto."""
+    admitted = [_admitted_model_read(read, channel=channel, raw_text=ocr.text) for read in reads]
+    receipts = {read.model: read.receipt for read in admitted} | {OCR: ocr.receipt}
+    model_veto = any(read.error == "not_a_receipt" for read in admitted) and not any(
+        read.receipt and read.receipt.lines for read in admitted
+    )
     for name in order:
-        if (receipt := receipts.get(name)) and receipt.lines and fits_search_budget(receipt):
-            return name, receipt
+        receipt = receipts.get(name)
+        if not receipt or not receipt.lines or not fits_search_budget(receipt):
+            continue
+        if name == OCR and model_veto and receipt.store == OTHER:
+            continue
+        return name, receipt
     return None
+
+
+def _refusal_error(ours: OcrRead, *, channel: Channel) -> str:
+    if ours.error == "receipt_too_large":
+        return "receipt_too_large"
+    if ours.error == "not_a_grocery_receipt" or (
+        ours.receipt is not None and ours.receipt.store == OTHER
+    ):
+        return "not_a_grocery_receipt"
+    if channel == "photo":
+        return "unreadable_photo"
+    return ours.error or "unsupported_receipt"
 
 
 def _folder(household_id: UUID, capture_id: UUID) -> str:
     return f"receipts/{household_id}/{capture_id}"
 
 
-def _parse_local(text: str, parsers: Parsers) -> OcrRead:
+def _parse_local(
+    text: str,
+    channel: Channel,
+    *,
+    rows: Sequence[Sequence[WordBox]] | None = None,
+) -> OcrRead:
     try:
-        receipt = parse_text(text, parsers)
+        receipt = read_text(text, channel, rows=rows)
+    except NotGrocery:
+        return OcrRead(text, None, "not_a_grocery_receipt")
     except NotAReceipt:
         return OcrRead(text, None, "unsupported_receipt")
     except ReceiptTooLarge:
@@ -204,17 +245,17 @@ def _parse_local(text: str, parsers: Parsers) -> OcrRead:
     return OcrRead(text, receipt, None)
 
 
-def ocr_read(text: str) -> OcrRead:
+def ocr_read(text: str, rows: Sequence[Sequence[WordBox]] | None = None) -> OcrRead:
     """What our OCR's `text` reads as, with the error the route answers when it reads nothing."""
-    return _parse_local(text, PHOTO_PARSERS)
+    return _parse_local(text, "photo", rows=rows)
 
 
-def pdf_read(text: str) -> OcrRead:
+def pdf_read(text: str, *, channel: Channel = "pdf") -> OcrRead:
     """What a PDF's extracted `text` reads as, with the error the route answers when it reads
     nothing."""
     if not text.strip():
         return OcrRead(text, None, "scanned_receipt")
-    return _parse_local(text, UPLOAD_PARSERS)
+    return _parse_local(text, channel)
 
 
 async def _safe_ocr(ocr: OcrRead, deadline: float) -> OcrRead | None:
@@ -296,8 +337,10 @@ class Collector:
         ours = local.result()
         reads = [task.result() for task in models]
         if prepared is None:
-            chosen = answer(self.order, reads, ours)
-            return Collected(chosen[1] if chosen else None, None)
+            chosen = answer(self.order, reads, ours, channel="photo")
+            if chosen is not None:
+                return Collected(chosen[1], None)
+            return Collected(None, None, error=_refusal_error(ours, channel="photo"))
         files = [
             Artifact(f"{number}.{image.suffix}", image.content, image.media_type)
             for number, image in enumerate(prepared, start=1)
@@ -319,24 +362,29 @@ class Collector:
         self,
         household_id: UUID,
         content: bytes,
-        ours: OcrRead,
+        local: Ocr,
         *,
-        kind: CaptureKind = "pdf",
+        kind: Channel = "pdf",
         deadline: float | None = None,
     ) -> Collected:
-        """Read a PDF with every configured PDF model concurrently within `deadline`, choose the
-        winner in configured order, and queue `receipt.pdf` + `record.json` for R2."""
-        if self._redact is not None:
-            chosen = answer([OCR], [], ours)
-            return Collected(chosen[1] if chosen else None, None)
-        received = datetime.now(UTC)
+        """Read a PDF locally and with every configured PDF model concurrently within `deadline`,
+        choose the winner in configured order, and queue `receipt.pdf` + `record.json` for R2."""
         if deadline is None:
             deadline = anyio.current_time() + READ_SECONDS
+        if self._redact is not None:
+            ours = await _ocr(local, deadline)
+            chosen = answer([OCR], [], ours, channel=kind)
+            if chosen is not None:
+                return Collected(chosen[1], None)
+            return Collected(None, None, error=_refusal_error(ours, channel=kind))
+        received = datetime.now(UTC)
         async with asyncio.TaskGroup() as tasks:
+            local_task = tasks.create_task(_ocr(local, deadline))
             models = [
                 tasks.create_task(_read(name, reader, content, deadline))
                 for name, reader in self._pdf_readers.items()
             ]
+        ours = local_task.result()
         reads = [task.result() for task in models]
         files = [Artifact("receipt.pdf", content, "application/pdf")]
         return self._finish(
@@ -353,11 +401,14 @@ class Collector:
         *,
         images: int,
         redacted: bool,
-        kind: CaptureKind = "photo",
+        kind: Channel = "photo",
         stored_ocr: OcrRead | None = None,
     ) -> Collected:
-        chosen = answer(self.order, reads, ours)
+        chosen = answer(self.order, reads, ours, channel=kind)
         winner, receipt = chosen or (None, None)
+        error = None if receipt is not None else _refusal_error(ours, channel=kind)
+        if kind == "email" and receipt is None:
+            return Collected(None, None, error=error)
         if receipt and len(receipt.lines) > MAX_REVIEW_ROWS:
             return Collected(receipt, None)
         # A review echoes the selected lines. Never invite one for removed text.
@@ -374,7 +425,7 @@ class Collector:
             models=reads,
             kind=kind,
         )
-        return Collected(receipt, self._keep(capture, files))
+        return Collected(receipt, self._keep(capture, files), error=error)
 
     def _keep(self, capture: Capture, files: list[Artifact]) -> UUID | None:
         try:

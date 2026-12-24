@@ -131,7 +131,7 @@ test("desktop Auspacken highlights dropzone on drag-over and middle-truncates lo
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/receipts", async (route) => {
+  await page.route("**/receipts?*", async (route) => {
     await held;
     await route.continue();
   });

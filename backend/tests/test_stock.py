@@ -1,31 +1,25 @@
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
 
 from speis.domain import normalize_variant
 from speis.foods.catalog import built_in_food_id
-from tests.conftest import MakeUser, main_household
+from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
     MILK,
-    NOW,
     PUDDING,
     Home,
     command,
     join,
-    receipt_pdf,
+    main_household,
     summary,
 )
 
 EGGS = str(built_in_food_id("eggs"))
-
-
-@pytest.fixture
-async def anna(make_user: MakeUser) -> Home:
-    return await Home.of(await make_user("Anna"))
 
 
 def by_variant(lots: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -164,6 +158,17 @@ async def _link_receipt_text(home: Home) -> dict[str, Any]:
     return command("link_receipt_text", text="H-MILCH", food_id=MILK)
 
 
+async def _save_recipe(home: Home) -> dict[str, Any]:
+    return command(
+        "save_recipe",
+        recipe_id=str(uuid.uuid4()),
+        name="Pfannkuchen",
+        servings=2,
+        steps="Rühren, braten.",
+        ingredients=[{"food_id": MILK, "amount": "500 ml"}],
+    )
+
+
 async def _undo(home: Home) -> dict[str, Any]:
     await home.send(add := home.add())
     return command("undo", event_id=add["id"])
@@ -191,18 +196,15 @@ SCENARIOS: dict[str, Scenario] = {
     "shopping_check": _shopping_check,
     "shopping_set_quantity": _shopping_set_quantity,
     "shopping_remove": _shopping_remove,
+    "save_recipe": _save_recipe,
     "undo": _undo,
 }
 
 
 async def observe(home: Home) -> list[Any]:
     """Everything a command can change, as the API shows it."""
-    paths = ("stock", "foods", "barcodes")
-    receipt = await home.read_receipt(receipt_pdf("H-MILCH  0,99 B"))
-    return [
-        *[(await home.client.get(f"/api/households/{home.id}/{p}")).json() for p in paths],
-        receipt.json(),
-    ]
+    paths = ("stock", "foods", "barcodes", "receipts/links", "recipes")
+    return [await home.get_json(path) for path in paths]
 
 
 @pytest.mark.parametrize("kind", SCENARIOS)
@@ -271,14 +273,19 @@ async def test_another_households_food_and_location_are_rejected(
 async def test_a_command_id_another_household_used_is_new_here(
     anna: Home, make_user: MakeUser
 ) -> None:
+    """Only a food's id is global, as it is the id of the command that created it."""
     ben = await Home.of(await make_user("Ben"))
     bens = anna.add()
-    await ben.send({**bens, "location_id": ben.fridge})
+    food = command("create_food", name="Brot", category="bread", location_kind="pantry")
+    listed = command("shopping_add", food_id=MILK)
+    await ben.send({**bens, "location_id": ben.fridge}, food, listed)
 
-    [result] = await anna.send(bens)
+    results = await anna.send(bens, food, listed)
     [again] = await anna.send(bens)
 
-    assert (result["status"], again["status"]) == ("applied", "duplicate")
+    assert [r["status"] for r in results] == ["applied", "rejected", "applied"]
+    assert again["status"] == "duplicate"
+    assert len(await anna.shopping()) == 1
     assert [lot["units"] for lot in await anna.lots()] == [1]
     assert [lot["units"] for lot in await ben.lots()] == [1]
 
@@ -374,7 +381,7 @@ async def test_gone_counts_neither_as_eaten_nor_as_thrown_away(anna: Home) -> No
     stats = (await anna.client.get(f"/api/households/{anna.id}/stats")).json()
     assert await anna.lots() == []
     assert stats["this_month"] == {"eaten": 0, "frozen": 0, "thrown_away": 0}
-    assert [entry["food_id"] for entry in await anna.shopping()] == [MILK]
+    assert await anna.shopping() == []
 
 
 async def test_the_stock_answers_304_while_unchanged(anna: Home) -> None:
@@ -396,7 +403,7 @@ async def test_using_up_the_last_one_puts_it_on_the_list(anna: Home) -> None:
 
     await anna.send(command("use_up", lot=anna.key(), units=2))
     assert await anna.shopping() == []
-    await anna.send(command("discard", lot=anna.key(expires_on="2026-12-20")))
+    await anna.send(command("use_up", lot=anna.key(expires_on="2026-12-20")))
 
     [entry] = await anna.shopping()
     assert (entry["food_id"], entry["quantity"], entry["auto"], entry["added_by"]) == (
@@ -405,6 +412,14 @@ async def test_using_up_the_last_one_puts_it_on_the_list(anna: Home) -> None:
         True,
         None,
     )
+
+
+async def test_leftovers_never_restock(anna: Home) -> None:
+    food_id = str(built_in_food_id("leftovers"))
+    await anna.send(anna.add(food_id), command("use_up", lot=anna.key(food_id)))
+    assert not await anna.shopping()
+    foods = (await anna.client.get(f"/api/households/{anna.id}/foods")).json()["foods"]
+    assert next(f["min_quantity"] for f in foods if f["id"] == food_id) == 0
 
 
 async def test_a_food_with_no_minimum_stays_off_the_list(anna: Home) -> None:
@@ -431,7 +446,7 @@ async def test_below_its_minimum_a_food_goes_on_the_list_for_the_difference(anna
     assert listed(await anna.shopping()) == [(CREAM, 2, True)]
 
     await anna.send(command("discard", lot=cream))
-    assert listed(await anna.shopping()) == [(CREAM, 3, True)]
+    assert listed(await anna.shopping()) == [(CREAM, 2, True)]
 
     await anna.send(anna.add(CREAM, units=3))
     assert await anna.shopping() == []
@@ -479,11 +494,11 @@ async def test_undo_puts_back_what_the_list_asked_for_before(anna: Home) -> None
     assert [lot["units"] for lot in await anna.lots()] == [3]
 
 
-async def test_a_nearly_empty_last_one_puts_it_on_the_list(anna: Home) -> None:
+async def test_a_nearly_empty_last_one_does_not_restock_until_used(anna: Home) -> None:
     await anna.send(anna.add())
 
     await anna.send(low := command("set_level", lot=anna.key(), level="low"))
-    assert listed(await anna.shopping()) == [(MILK, 1, True)]
+    assert await anna.shopping() == []
     await anna.send(command("undo", event_id=low["id"]))
 
     assert await anna.shopping() == []
@@ -510,7 +525,9 @@ async def test_a_nearly_empty_one_does_not_count_toward_the_minimum(anna: Home) 
 
     await anna.send(command("set_level", lot=anna.key(CREAM, expires_on="2026-12-06"), level="low"))
 
-    assert listed(await anna.shopping()) == [(CREAM, 1, True)]
+    assert await anna.shopping() == []
+    await anna.send(command("use_up", lot=anna.key(CREAM)))
+    assert listed(await anna.shopping()) == [(CREAM, 2, True)]
 
 
 async def test_nearly_empty_never_lowers_what_the_list_asks_for(anna: Home) -> None:
@@ -536,10 +553,10 @@ async def test_the_minimum_leaves_an_entry_in_the_basket_alone(anna: Home) -> No
     assert entry["checked_at"] is not None
 
 
-async def test_a_removed_entry_comes_back_only_with_the_next_level_or_take_out(
+async def test_a_removed_entry_comes_back_only_with_the_next_use(
     anna: Home,
 ) -> None:
-    await anna.send(anna.add(), command("set_level", lot=anna.key(), level="low"))
+    await anna.send(anna.add(), command("shopping_add", food_id=MILK))
     await anna.send(command("shopping_remove", food_id=MILK))
 
     await anna.send(
@@ -549,6 +566,8 @@ async def test_a_removed_entry_comes_back_only_with_the_next_level_or_take_out(
     assert await anna.shopping() == []
     await anna.send(command("set_level", lot=anna.key(location_id=anna.pantry), level="low"))
 
+    assert await anna.shopping() == []
+    await anna.send(command("use_up", lot=anna.key(location_id=anna.pantry)))
     assert listed(await anna.shopping()) == [(MILK, 1, True)]
 
 
@@ -891,10 +910,6 @@ async def test_last_explicit_label_survives_estimates_and_undated_adds(anna: Hom
     assert await milk_kind(anna) == "best_before"
 
 
-def test_now_is_a_fixed_instant() -> None:
-    assert datetime.fromisoformat(NOW).date() == date(2026, 12, 4)
-
-
 async def test_undo_restores_the_minimum_and_its_automatic_shopping_entry(anna: Home) -> None:
     await anna.send(anna.add(CREAM), command("set_min_quantity", food_id=CREAM, min_quantity=0))
     change = command("set_min_quantity", food_id=CREAM, min_quantity=3)
@@ -937,3 +952,35 @@ async def test_undo_respects_later_shopping_edits_in_a_batch(anna: Home) -> None
     )
     assert results[-1]["reason"] == "stock_changed"
     assert [item["quantity"] for item in await anna.shopping()] == [2]
+
+
+async def test_after_undo_blocks_replacement_when_undo_is_rejected_by_new_stock(
+    anna: Home, make_user: MakeUser
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    lot = {"food_id": MILK, "location_id": anna.fridge, "expires_on": "2026-12-10"}
+    await anna.send(anna.add(MILK, expires_on="2026-12-10", units=1))
+    eaten = command("use_up", lot=lot, units=1)
+    await anna.send(eaten)
+    assert not await anna.lots()
+
+    # Another member restocks the exact same lot key before Anna reclassifies.
+    await ben.send(ben.add(MILK, expires_on="2026-12-10", units=1))
+    assert [row["units"] for row in await anna.lots()] == [1]
+
+    undo_cmd = command("undo", event_id=eaten["id"])
+    reclassify = command("discard", lot=lot, units=1, after_undo=undo_cmd["id"])
+    results = await anna.send(undo_cmd, reclassify)
+    assert [r["status"] for r in results] == ["rejected", "rejected"]
+    assert [r["reason"] for r in results] == ["stock_changed", "stock_changed"]
+    # Ben's newly added unit survives untouched.
+    assert [row["units"] for row in await anna.lots()] == [1]
+
+    # When no conflicting writer exists, the conditional reclassification succeeds atomically.
+    eaten_ben = command("use_up", lot=lot, units=1)
+    await anna.send(eaten_ben)
+    undo_ok = command("undo", event_id=eaten_ben["id"])
+    discard_ok = command("discard", lot=lot, units=1, after_undo=undo_ok["id"])
+    ok_results = await anna.send(undo_ok, discard_ok)
+    assert [r["status"] for r in ok_results] == ["applied", "applied"]
+    assert not await anna.lots()

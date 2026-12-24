@@ -86,10 +86,17 @@ export type HomeScreenMode =
   | "skip"
   | { kind: "open_in"; browser: HomeBrowser };
 
-export function isIosDevice({ userAgent, maxTouchPoints }: Device): boolean {
+export function isIosDevice({
+  userAgent,
+  maxTouchPoints,
+}: Pick<Device, "userAgent" | "maxTouchPoints">): boolean {
   return (
     /iPhone|iPad|iPod/.test(userAgent) || (userAgent.includes("Macintosh") && maxTouchPoints > 1)
   );
+}
+
+export function isAppleDevice(device: Pick<Device, "userAgent" | "maxTouchPoints">): boolean {
+  return isIosDevice(device) || /Macintosh|Mac OS X/.test(device.userAgent);
 }
 
 /** Apps that open links in their own browser, which has no way onto the Home Screen. */

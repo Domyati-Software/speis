@@ -55,8 +55,8 @@ from scripts.chains import CHAINS
 from scripts.extended_receipt import EXPECTED, LABELS, receipt_files, text_receipt_files
 from speis.foods.catalog import load_catalog
 from speis.receipts.collect import Capture, Review
-from speis.receipts.lines import NotAReceipt, ParsedReceipt
-from speis.receipts.pdf import NotAPdf, pdf_text
+from speis.receipts.lines import NotAReceipt, NotGrocery, ParsedReceipt
+from speis.receipts.pdf import NotAPdf, pdf_texts
 from speis.receipts.photo import photo_text
 from speis.receipts.redact import redacted_photo, redacted_text
 from speis.receipts.stores import (
@@ -98,15 +98,28 @@ def draft_rows(capture: Capture, text: str, parsers: Parsers) -> ParsedReceipt:
 def redacted_pdf_text(content: bytes) -> str:
     """Extract text from `receipt.pdf` and cut below the total."""
     try:
-        text = pdf_text(content)
+        candidates = list(pdf_texts(content))
     except NotAPdf as error:
         raise Refused("receipt.pdf is not a valid PDF") from error
-    if not text.strip():
+    if not candidates[0].strip():
         raise Refused("receipt.pdf has no text layer (scanned receipt): cannot promote to text")
-    cut = redacted_text(text)
-    if cut is None:
+    first_cut: str | None = None
+    for candidate in candidates:
+        cut = redacted_text(candidate)
+        if cut is None:
+            continue
+        if first_cut is None:
+            first_cut = cut
+        try:
+            parse_receipt(cut, UPLOAD_PARSERS)
+            return cut
+        except NotGrocery:
+            return cut
+        except NotAReceipt:
+            continue
+    if first_cut is None:
         raise Refused("no total line found to cut below")
-    return cut
+    return first_cut
 
 
 def draft_labels(parsed: ParsedReceipt, review: Review | None) -> str:

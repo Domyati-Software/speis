@@ -64,6 +64,17 @@ describe("gateRead", () => {
     ).toEqual([40]);
   });
 
+  it("reads a held package once when the phone looks only now and then", () => {
+    expect(
+      acceptedAt([
+        [0, "A"],
+        [40, "A"],
+        [2000, "A"],
+        [2040, "A"],
+      ]),
+    ).toEqual([40]);
+  });
+
   it("reads the same code again after it left the frame", () => {
     expect(
       acceptedAt([

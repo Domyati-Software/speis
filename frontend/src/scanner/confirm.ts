@@ -25,10 +25,11 @@ export function gateRead(
   now: number,
   gapMs = 700,
 ): { gate: ReadGate; accepted: string | null } {
-  const held = gate.held !== null && now - gate.heldSeenAt > gapMs ? null : gate.held;
-  if (current !== null && current === held) {
-    return { gate: { previous: current, held, heldSeenAt: now }, accepted: null };
+  // Only a frame without the code shows that it left. A slow phone may just look rarely.
+  if (current !== null && current === gate.held) {
+    return { gate: { previous: current, held: current, heldSeenAt: now }, accepted: null };
   }
+  const held = gate.held !== null && now - gate.heldSeenAt > gapMs ? null : gate.held;
   const step = confirmRead(gate.previous, current);
   if (step.accepted !== null) {
     return {

@@ -20,6 +20,13 @@ GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
 ```
 
+To enable PostHog analytics locally, add your public `phc_` project token (and optionally a managed reverse proxy origin) to `.env`; see `.env.example` for all optional variables. Custom `POSTHOG_HOST` proxies default server-side ingestion to `https://eu.i.posthog.com` unless `POSTHOG_SERVER_HOST` is set:
+
+```sh
+POSTHOG_API_KEY=phc_...
+POSTHOG_HOST=https://eu.i.posthog.com
+```
+
 ## Run
 
 ```sh
@@ -125,11 +132,12 @@ relevant checks on that merge result. All backend runs include OCR. The selector
 in `tools/ci_scope.py` runs everything for shared files, unknown paths or an
 unavailable comparison. Update its tests when adding cross-project dependencies.
 
-Every PR with changes beyond documentation also runs the full receipt gallery
-suite in Chromium. A failure blocks `check`, including when the raw photo passes
-backend OCR but the scanner crops out an item. Install the browser once with
-`mise run install:chromium`, then run the suite with
-`mise run e2e -- receipt-corpus.spec.ts`.
+Every PR with changes beyond documentation also runs the whole Playwright suite
+in Chromium: the receipt photo reads in one job and the rest in four shards. A
+failure blocks `check`, including when the raw photo passes backend OCR but the
+scanner crops out an item. Install the browser once with
+`mise run install:chromium`, then run the receipt gallery with
+`mise run e2e -- receipt-corpus.spec.ts` or everything with `mise run e2e`.
 
 CI runs `pytest -m ocr` and `pytest -m 'not ocr'` concurrently on the same runner.
 The CI-only override in `compose/ci.yaml` puts PostgreSQL data on a 2 GiB
@@ -196,7 +204,7 @@ Docker copies only `frontend/dist/client` into the runtime image. Litestar serve
 
 Canonical links, social previews and the sitemap default to `https://speis.jsorial.com`. For another deployment, pass `--build-arg SITE_URL=https://your-domain.example` to Docker or set `SITE_URL` when running `pnpm build`. Use the same origin as the runtime `PUBLIC_URL`.
 
-The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md). The daily reminder needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. To make a pair, run `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/`: the printed Application Server Key is `VAPID_PUBLIC_KEY`, and `sed '1d;$d' private_key.pem | tr -d '\n'` is `VAPID_PRIVATE_KEY`.
+The container runs the migrations on start and serves the app on port 8000. It needs `DATABASE_URL`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `COOKIE_SECRET`. Receipts by email also needs `EMAIL_INGEST_SECRET` and `EMAIL_INGEST_MAIL_DOMAIN`, and the mail worker in [`mail/`](mail/README.md). Set the optional `SHORTCUT_ICLOUD_URL` to the iCloud link for **Bon an Speis** to show **Add to Shortcuts** in household settings. The daily reminder needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. To make a pair, run `uv run vapid --gen && uv run vapid --applicationServerKey` in `backend/`: the printed Application Server Key is `VAPID_PUBLIC_KEY`, and `sed '1d;$d' private_key.pem | tr -d '\n'` is `VAPID_PRIVATE_KEY`.
 
 **Receipt collection** is off unless you set all four of `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`. With it on, Speis queues photos and reader results for training under `receipts/<household id>/<capture id>/`. The numbered images keep their format, followed by `record.json` and, when submitted, `review.json`. **Redaction defaults to off**, so the original images can include payment details. Set `REDACT_RECEIPTS=true` to redact before sending to models or storing in R2.
 
