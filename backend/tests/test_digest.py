@@ -5,11 +5,20 @@ import msgspec
 import pytest
 
 from speis.domain import DateKind, Locale
-from speis.notifications.digest import Check, Digest, DigestLot, Expiring, digest, due_slots
+from speis.notifications.digest import (
+    Check,
+    Digest,
+    DigestLot,
+    Expiring,
+    digest,
+    due_slots,
+    slot_messages,
+)
 from speis.notifications.push import message_badge, message_push
 from speis.notifications.text import (
     TEXTS,
     ForwardingRequested,
+    LocalizedName,
     Message,
     ReceiptArrived,
     TripStarted,
@@ -164,10 +173,42 @@ def test_an_old_overdue_lot_leaves_room_for_the_fridge_check() -> None:
     assert isinstance(digest([*unsure_lots(3), lot("Alt", expires_in=-2)], TODAY, None), Check)
 
 
-def test_expiring_beats_unsure() -> None:
+def test_a_due_fridge_check_rides_along_with_expiring_lots() -> None:
     assert digest([*unsure_lots(4), lot("Milch", expires_in=2)], TODAY, None) == Expiring(
-        1, "Milch", "in_two_days", "best_before"
+        1, "Milch", "in_two_days", "best_before", also="Old 0"
     )
+
+
+def test_the_fridge_check_that_rides_along_names_a_lot_the_warning_does_not() -> None:
+    salt = lot("Salz", expires_in=0, seen_days_ago=40)
+
+    assert digest([salt, *unsure_lots(2)], TODAY, None) == Expiring(
+        1, "Salz", "today", "best_before", also="Old 0"
+    )
+    all_expiring = [
+        salt,
+        lot("Brot", expires_in=0, seen_days_ago=30),
+        lot("Käse", expires_in=0, seen_days_ago=25),
+    ]
+    assert digest(all_expiring, TODAY, None) == Expiring(3, "Salz", "today", "best_before")
+
+
+@pytest.mark.parametrize(
+    ("unsure", "nudged_days_ago", "checked_days_ago"),
+    [
+        pytest.param(2, None, None, id="fewer-than-three-unsure"),
+        pytest.param(4, 6, None, id="nudged-this-week"),
+        pytest.param(4, None, 1, id="someone-checked-yesterday"),
+    ],
+)
+def test_a_fridge_check_that_is_not_due_does_not_ride_along(
+    unsure: int, nudged_days_ago: int | None, checked_days_ago: int | None
+) -> None:
+    nudged = None if nudged_days_ago is None else TODAY - timedelta(days=nudged_days_ago)
+    checked = None if checked_days_ago is None else TODAY - timedelta(days=checked_days_ago)
+    lots = [*unsure_lots(unsure), lot("Milch", expires_in=0)]
+
+    assert digest(lots, TODAY, nudged, checked) == Expiring(1, "Milch", "today", "best_before")
 
 
 def test_digest_respects_include_expiry_and_include_check_independently() -> None:
@@ -209,6 +250,36 @@ def test_unsure_nudges_wait_a_week(nudged_days_ago: int, sends: bool) -> None:
     nudged_on = TODAY - timedelta(days=nudged_days_ago)
 
     assert (digest(unsure_lots(3), TODAY, nudged_on) is not None) is sends
+
+
+@pytest.mark.parametrize(
+    ("every_days", "nudged_days_ago", "sends"),
+    [
+        pytest.param(3, 2, False, id="3-day-cadence-too-soon"),
+        pytest.param(3, 3, True, id="3-day-cadence-due"),
+        pytest.param(14, 13, False, id="14-day-cadence-too-soon"),
+        pytest.param(14, 14, True, id="14-day-cadence-due"),
+    ],
+)
+def test_unsure_nudges_respect_custom_cadence(
+    every_days: int, nudged_days_ago: int, sends: bool
+) -> None:
+    nudged_on = TODAY - timedelta(days=nudged_days_ago)
+
+    result = digest(unsure_lots(3), TODAY, nudged_on, check_every=timedelta(days=every_days))
+    assert (result is not None) is sends
+
+
+def test_unbundled_slot_messages_emits_expiry_and_check_separately() -> None:
+    both = [*unsure_lots(4), lot("Milch", expires_in=2)]
+
+    assert slot_messages(both, TODAY, None, combine_check_with_expiry=False) == [
+        Expiring(1, "Milch", "in_two_days", "best_before"),
+        Check(count=4, first="Old 0"),
+    ]
+    assert slot_messages(
+        both, TODAY, TODAY - timedelta(days=2), combine_check_with_expiry=False
+    ) == [Expiring(1, "Milch", "in_two_days", "best_before")]
 
 
 @pytest.mark.parametrize(
@@ -367,6 +438,16 @@ def test_both_languages_have_the_same_texts() -> None:
             ("Bald essen", "Hack läuft übermorgen ab."),
         ),
         (
+            ReceiptArrived(1, "REWE", 3, automatic=True, replaced=LocalizedName("Milch", "Milk")),
+            "de",
+            ("Speis", "REWE · 3 Artikel automatisch hinzugefügt. Noch Milch von vorher da?"),
+        ),
+        (
+            ReceiptArrived(1, "REWE", 3, automatic=True, replaced=LocalizedName("Milch", "Milk")),
+            "en",
+            ("Speis", "REWE · 3 items added automatically. Still have the Milk from before?"),
+        ),
+        (
             ReceiptArrived(count=1, store=None, items=1),
             "en",
             ("New receipt", "A receipt is here, 1 item. Review it?"),
@@ -406,10 +487,20 @@ def test_both_languages_have_the_same_texts() -> None:
             "de",
             ("Kühlschrank-Check", "Ist Milch noch da? 1 Sache kurz prüfen."),
         ),
+        (
+            Expiring(2, "Joghurt", "today", "best_before", also="Milk"),
+            "en",
+            ("Eat soon", "Joghurt expires today. Plus 1 more. Also: is Milk still there?"),
+        ),
+        (
+            Expiring(1, "Brot", "today", "best_before", also="Milch"),
+            "de",
+            ("Bald essen", "Brot läuft heute ab. Und: Ist Milch noch da?"),
+        ),
     ],
 )
 def test_renders_the_message_in_the_recipients_language(
-    message: Digest, locale: Locale, words: tuple[str, str]
+    message: Message, locale: Locale, words: tuple[str, str]
 ) -> None:
     assert render(message, locale) == words
 
@@ -422,6 +513,7 @@ def test_renders_the_message_in_the_recipients_language(
         (Check(count=4, first="Milk"), None),
         (ForwardingRequested(service="Gmail"), None),
         (TripStarted(shopper="Anna"), None),
+        (Expiring(2, "Joghurt", "today", "best_before", also="Milk"), 2),
     ],
 )
 def test_message_badge_counts_only_urgent_messages(message: Message, expected: int | None) -> None:

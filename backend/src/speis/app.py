@@ -24,6 +24,7 @@ from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.db.session import committing_session
 from speis.foods.routes import FoodsController
+from speis.households.check_reminder import CheckReminderController
 from speis.households.first_check import FirstCheckController
 from speis.households.guards import membership_guard, provide_membership
 from speis.households.routes import (
@@ -150,6 +151,7 @@ def create_app(
         route_handlers=[
             HouseholdController,
             FirstCheckController,
+            CheckReminderController,
             FoodsController,
             StockController,
             ShoppingTripController,

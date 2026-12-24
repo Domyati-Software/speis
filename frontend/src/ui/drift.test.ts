@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sharedDriftCases from "../../../shared/drift-cases.json";
+import { replaces } from "../add/overlap";
 import { foodChoice, fridge, stockItem } from "../test/fixtures";
 import {
   assessStock,
@@ -143,6 +144,22 @@ describe("shared/drift-cases.json parity", () => {
       expect(entry.assessment.unsure).toBe(c.expected.unsure);
       expect(entry.assessment.eligible).toBe(c.expected.eligible);
       expect(entry.assessment.reason).toEqual(toTsReason(c.expected.reason));
+
+      if ("asked" in c.expected) {
+        expect(countQueue([entry], caseToday, "smart")).toBe(c.expected.asked ? 1 : 0);
+      }
+
+      if ("replaced" in c.expected && c.bought) {
+        // The purchase went into a lot of its own, with a date the old lot does not have.
+        const bought = {
+          food_id: entry.item.foodId,
+          location_id: entry.item.key.location_id,
+          expires_on: "2027-01-01",
+          variant: c.bought.variant,
+        };
+        const food = foods.get(entry.item.foodId);
+        expect(replaces(entry.item, bought, food, caseToday)).toBe(c.expected.replaced);
+      }
 
       if ("expected_left" in c.expected) {
         expect(expectedCountedLeft(entry.item, foods.get(entry.item.foodId), caseToday)).toBe(

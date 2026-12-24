@@ -8,8 +8,11 @@ import { formatDayMonth } from "../ui/model";
 import { Checkbox, PrimaryButton, SwitchRow, useLanguage } from "../ui/parts";
 import { ReminderTimes } from "../ui/ReminderTimes";
 import { Sheet } from "../ui/Sheet";
+import { AfterShopSetting } from "./AfterShopSetting";
+import { CheckReminderSetting } from "./CheckReminderSetting";
 import { ExpiryWarningDays } from "./ExpiryWarningDays";
 import { useServerChange } from "./parts";
+import { ReceiptPushSetting } from "./ReceiptPushSetting";
 
 const ROW = "m-0 px-3.5 py-2.5 text-note font-semibold text-ink-2";
 const ACTION =
@@ -171,6 +174,17 @@ export function Reminder({ householdId }: { householdId: string }) {
           checked={household.notifyCheck}
           onChange={(on) => act(() => updateMembership({ notify_check: on }))}
         />
+        {household.notifyCheck && (
+          <CheckReminderSetting
+            checkEveryDays={household.checkEveryDays}
+            combineCheckWithExpiry={household.combineCheckWithExpiry}
+            disabled={busy}
+            onChangeCadence={(days) => act(() => updateMembership({ check_every_days: days }))}
+            onChangeCombine={(combine) =>
+              act(() => updateMembership({ combine_check_with_expiry: combine }))
+            }
+          />
+        )}
         {(household.notifyExpiry || household.notifyCheck) && (
           <div className="overflow-hidden rounded-3xl border border-line bg-card">
             <div className="flex min-h-14 items-center gap-3 px-3.5">
@@ -196,6 +210,22 @@ export function Reminder({ householdId }: { householdId: string }) {
           line={t("flows.reminder.tripsHint", { household: household.name })}
           checked={household.notifyTrips}
           onChange={(on) => act(() => updateMembership({ notify_trips: on }))}
+        />
+        <ReceiptPushSetting
+          notifyReceipts={household.notifyReceipts}
+          receiptPushSilent={household.receiptPushSilent}
+          busy={busy}
+          onToggle={(on) => act(() => updateMembership({ notify_receipts: on }))}
+          onChangeSilent={(silent) => act(() => updateMembership({ receipt_push_silent: silent }))}
+        />
+        <AfterShopSetting
+          showAfterShop={household.showAfterShop}
+          delayMinutes={household.checkReminderDelayMinutes}
+          busy={busy}
+          onToggle={(on) => act(() => updateMembership({ show_after_shop: on }))}
+          onChangeDelay={(minutes) =>
+            act(() => updateMembership({ check_reminder_delay_minutes: minutes }))
+          }
         />
       </fieldset>
       {push.state && (

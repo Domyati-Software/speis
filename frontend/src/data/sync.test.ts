@@ -48,7 +48,14 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_expiry: true,
       expiry_warning_days: [2, 0, -1],
       notify_check: true,
+      check_every_days: 7,
+      combine_check_with_expiry: true,
+      notify_receipts: true,
+      receipt_push_silent: true,
       can_personalize: false,
+      check_remind_at: null,
+      show_after_shop: true,
+      check_reminder_delay_minutes: 60,
     })),
   };
 }
@@ -116,12 +123,21 @@ describe("restoring a saved profile", () => {
       remindersPausedUntil: null,
       digestTimes: ["19:45"],
       households: [
-        { ...households[0], notifyExpiry: true, expiryWarningDays: [2, 0, -1], notifyCheck: true },
+        {
+          ...households[0],
+          notifyExpiry: true,
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: true,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+        },
         {
           ...households[1],
           notifyExpiry: false,
           expiryWarningDays: [2, 0, -1],
           notifyCheck: false,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
         },
       ],
     });
@@ -142,8 +158,20 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
       households: [
-        { ...households[0], expiryWarningDays: [2, 0, -1], notifyCheck: false },
-        { ...households[1], expiryWarningDays: [2, 0, -1], notifyCheck: true },
+        {
+          ...households[0],
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: false,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+        },
+        {
+          ...households[1],
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: true,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -159,6 +187,8 @@ describe("restoring a saved profile", () => {
           notifyExpiry: true,
           expiryWarningDays: [7, 2, 0],
           notifyCheck: false,
+          checkEveryDays: 14,
+          combineCheckWithExpiry: false,
           notifyTrips: true,
         },
       ],

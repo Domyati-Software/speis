@@ -1,7 +1,7 @@
 """Let each member configure which days around an expiry date bring a reminder.
 
 Revision ID: d4f8e2a1b603
-Revises: c7e1b4f2a906
+Revises: c4d9e2a7b105
 Create Date: 2027-01-18 10:00:00
 """
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d4f8e2a1b603"
-down_revision: str | Sequence[str] | None = "c7e1b4f2a906"
+down_revision: str | Sequence[str] | None = "c4d9e2a7b105"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

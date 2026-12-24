@@ -174,3 +174,78 @@ test("configuring expiry warning days persists across reload", async ({ page }) 
   await expect(dayAfter).toHaveAttribute("aria-pressed", "false");
   await expect(customFive).toHaveAttribute("aria-pressed", "true");
 });
+
+test("fridge-check cadence and expiry-day bundling persist across reload", async ({ page }) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+
+  const threeDays = page.getByRole("button", { name: "3 Tage", exact: true });
+  const sevenDays = page.getByRole("button", { name: "7 Tage", exact: true });
+  const custom = page.getByRole("button", { name: "Eigene", exact: true });
+  const combined = page.getByRole("button", { name: "Zusammen", exact: true });
+  const separate = page.getByRole("button", { name: "Getrennt", exact: true });
+
+  await expect(sevenDays).toHaveAttribute("aria-pressed", "true");
+  await expect(combined).toHaveAttribute("aria-pressed", "true");
+
+  await threeDays.click();
+  await expect(threeDays).toHaveAttribute("aria-pressed", "true");
+  await separate.click();
+  await expect(separate).toHaveAttribute("aria-pressed", "true");
+
+  await page.reload();
+  await expect(threeDays).toHaveAttribute("aria-pressed", "true");
+  await expect(separate).toHaveAttribute("aria-pressed", "true");
+
+  await custom.click();
+  await page.getByLabel("Alle wie viele Tage prüfen").fill("10");
+  await page.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(page.getByRole("button", { name: "10 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "10 Tage", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(separate).toHaveAttribute("aria-pressed", "true");
+
+  // Turning fridge checks off hides the cadence and bundling controls.
+  await page.getByText("Kühlschrank-Check", { exact: true }).click();
+  await expect(sevenDays).toBeHidden();
+  await expect(separate).toBeHidden();
+});
+
+test("receipt notification switch and automatic eBon sound mode persist across reload", async ({
+  page,
+}) => {
+  const home = await signIn(page);
+  await page.goto(`/h/${home}/settings/reminder`);
+  const receipts = page.getByRole("switch", { name: /Kassenbon-Mitteilungen/ });
+  const silent = page.getByRole("button", { name: "Stumm", exact: true });
+  const sound = page.getByRole("button", { name: "Mit Ton", exact: true });
+
+  await expect(receipts).toBeChecked();
+  await expect(silent).toHaveAttribute("aria-pressed", "true");
+  await expect(sound).toHaveAttribute("aria-pressed", "false");
+
+  await sound.click();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+  await expect(silent).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(receipts).toBeChecked();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByText("Kassenbon-Mitteilungen", { exact: true }).click();
+  await expect(receipts).not.toBeChecked();
+  await expect(sound).toBeHidden();
+  await page.reload();
+  await expect(receipts).not.toBeChecked();
+  await expect(sound).toBeHidden();
+
+  await page.getByText("Kassenbon-Mitteilungen", { exact: true }).click();
+  await expect(receipts).toBeChecked();
+  await expect(sound).toHaveAttribute("aria-pressed", "true");
+});
