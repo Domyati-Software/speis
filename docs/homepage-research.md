@@ -100,7 +100,7 @@ The cards compare against ways of working, not named brands. A footnote gives th
 
 ### Price and platform are left out on purpose
 
-Speis is moving to a free plan with a paid plan above it, and to the App Store and Play Store. The homepage therefore makes no claim about price, scan limits or installing. The table above shows where a free plan would have to sit to compare well: the capped free plans reviewed allow between 3 scans a month and 5 a week, and most paid plans cost between 4 and 8 euros or dollars a month.
+Speis is moving to a free plan with a paid plan above it, and to the App Store and Play Store. The new sections therefore make no claim about price, scan limits or installing. The button “Get started free” and the answer on installing in the questions are older and stay, because both are true today. The table above shows where a free plan would have to sit to compare well: the capped free plans reviewed allow between 3 scans a month and 5 a week, and most paid plans cost between 4 and 8 euros or dollars a month.
 
 ### Not verified
 

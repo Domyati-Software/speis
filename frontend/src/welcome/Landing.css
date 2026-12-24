@@ -22,11 +22,11 @@
 .site-landing .site-login {
   --lip: 3px;
   background: var(--lime);
-  color: var(--ink);
+  color: var(--deep);
 }
 .site-landing .site-login:hover {
   background: var(--pop);
-  color: var(--ink);
+  color: var(--deep);
 }
 
 /* Shared pieces. */
@@ -41,7 +41,7 @@
 }
 .speis-public p.site-kicker {
   margin: 0;
-  color: var(--ink);
+  color: var(--deep);
   font-size: 14px;
   font-weight: 850;
   line-height: 1.3;
@@ -78,11 +78,23 @@
   margin-inline: -0.08em;
 }
 
+/* The focus ring has to show on every coloured surface. */
+.site-landing :is(.effort-fast, .site-faq details[open]) :focus-visible {
+  outline-color: var(--deep);
+}
+.site-landing :is(.site-cta, .swap-bonus) :focus-visible {
+  outline-color: #fffcf4;
+}
+.start-arrow {
+  display: inline-flex;
+}
+
 /* Hero. */
 .site-landing .pantry-hero {
   position: relative;
   margin-top: calc(-1 * var(--bar));
   padding-top: calc(var(--bar) + clamp(18px, 3vw, 44px));
+  padding-bottom: 12px;
   isolation: isolate;
 }
 .pantry-hero::before {
@@ -133,8 +145,6 @@
   background: var(--tint);
   box-shadow: var(--hard);
   rotate: var(--turn);
-  translate: calc(var(--lean-x, 0) * var(--depth) * 1px) calc(var(--lean-y, 0) * var(--depth) * 1px);
-  transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .hero-stickers .sticker:nth-child(1) {
   --tint: #ffd0c2;
@@ -228,10 +238,13 @@
   top: clamp(-76px, -5vw, -40px);
   left: clamp(8px, 3vw, 48px);
   width: clamp(92px, 10.5vw, 150px);
-  overflow: visible;
-  fill: var(--ink);
+  fill: var(--deep);
   font: 850 17px / 1 var(--font-sans);
   letter-spacing: 0.04em;
+}
+.stamp-art {
+  display: block;
+  overflow: visible;
 }
 .hero-stamp circle {
   fill: var(--pop);
@@ -245,7 +258,7 @@
 .site-landing .store-line {
   padding: 0 clamp(14px, 3vw, 40px) clamp(24px, 3vw, 38px);
   background: none;
-  color: var(--ink);
+  color: var(--deep);
 }
 .site-landing .store-line li {
   align-items: center;
@@ -322,12 +335,12 @@
 }
 .site-landing .site-faq details[open] {
   background: var(--lime);
-  color: var(--ink);
+  color: var(--deep);
   box-shadow: var(--hard);
   translate: -2px -2px;
 }
 .site-landing .site-faq details[open] :is(p, summary) {
-  color: var(--ink);
+  color: var(--deep);
 }
 @media (min-width: 900px) {
   .site-landing .site-faq {
@@ -382,7 +395,7 @@
   min-height: 64px;
   padding-inline: 32px;
   background: var(--pop);
-  color: var(--ink);
+  color: var(--deep);
   font-size: 19px;
 }
 .site-landing .site-cta img {
@@ -444,6 +457,7 @@
   }
   .site-landing .pantry-hero {
     padding-top: calc(var(--bar) + 16px);
+    padding-bottom: 60px;
   }
   .speis-public p.site-kicker {
     font-size: 12px;

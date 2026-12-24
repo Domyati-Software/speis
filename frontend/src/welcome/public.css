@@ -42,11 +42,12 @@ html:has(.speis-public[data-theme="dark"]) {
   --action: #11633f;
   --on-action: white;
   --site-width: 1240px;
-  --ink: #0d2f21;
+  --deep: #0d2f21;
   --edge: #0d2f21;
   --lime: #c9f27c;
   --pop: #ffd84f;
   --tomato: #ff6542;
+  --tomato-ink: #dc3f1c;
   --sky: #c3e3ff;
   --marker: #ffe27a;
   --slab: #f4f1e4;
@@ -70,6 +71,7 @@ html:has(.speis-public[data-theme="dark"]) {
   --edge: #050f0a;
   --marker: #5d5313;
   --slab: #17301f;
+  --tomato-ink: #ff6542;
 }
 .speis-public main {
   flex: 1;
@@ -410,7 +412,7 @@ html:has(.speis-public[data-theme="dark"]) {
   padding: 6px;
   border-radius: 50%;
   background: var(--lime);
-  color: var(--ink);
+  color: var(--deep);
 }
 .story-copy h3 {
   font: 650 clamp(32px, 3.65vw, 48px) / 1.07 var(--font-display);

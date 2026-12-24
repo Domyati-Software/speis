@@ -28,7 +28,9 @@ function StartLink({ bottom = false }: { bottom?: boolean }) {
       id={bottom ? "landing-bottom-cta" : "landing-hero-cta"}
     >
       {t(bottom ? "landing.cta.button" : "landing.hero.ctaPrimary")}
-      <Icon name="down" className="start-arrow -rotate-90" />
+      <span className="start-arrow">
+        <Icon name="down" className="-rotate-90" />
+      </span>
     </a>
   );
 }
@@ -57,27 +59,32 @@ function Stickers({ place }: { place: keyof typeof stickers }) {
 function Stamp() {
   const { t } = useTranslation();
   return (
-    <svg className="hero-stamp" viewBox="0 0 200 200" aria-hidden="true">
-      <circle cx="100" cy="100" r="96" />
-      <path id="stamp-ring" d="M100 100m-70 0a70 70 0 1 1 140 0a70 70 0 1 1 -140 0" fill="none" />
-      <text>
-        <textPath href="#stamp-ring" textLength="432" lengthAdjust="spacing">
-          {t("landing.hero.stamp")}
-        </textPath>
-      </text>
-      <text x="100" y="118" textAnchor="middle">
-        {t("landing.hero.price")}
-      </text>
-    </svg>
+    <div className="hero-stamp">
+      <svg className="stamp-art" viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="96" />
+        <path id="stamp-ring" d="M100 100m-70 0a70 70 0 1 1 140 0a70 70 0 1 1 -140 0" fill="none" />
+        <text>
+          <textPath href="#stamp-ring" textLength="432" lengthAdjust="spacing">
+            {t("landing.hero.stamp")}
+          </textPath>
+        </text>
+        <text x="100" y="118" textAnchor="middle">
+          {t("landing.hero.price")}
+        </text>
+      </svg>
+    </div>
   );
 }
 
+/** Tells the hero's stickers where the mouse is, as a share of the hero from -0.5 to 0.5. */
 function lean(event: PointerEvent<HTMLElement>) {
   if (event.pointerType !== "mouse") return;
   const hero = event.currentTarget;
+  const stickers = hero.querySelector<HTMLElement>(".hero-stickers");
+  if (!stickers) return;
   const { left, top, width, height } = hero.getBoundingClientRect();
-  hero.style.setProperty("--lean-x", ((event.clientX - left) / width - 0.5).toFixed(3));
-  hero.style.setProperty("--lean-y", ((event.clientY - top) / height - 0.5).toFixed(3));
+  stickers.style.setProperty("--lean-x", ((event.clientX - left) / width - 0.5).toFixed(3));
+  stickers.style.setProperty("--lean-y", ((event.clientY - top) / height - 0.5).toFixed(3));
 }
 
 function Questions() {

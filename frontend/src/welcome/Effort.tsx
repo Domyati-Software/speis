@@ -133,7 +133,9 @@ export function Effort() {
         <ul className="swaps">
           {swaps.map(([key, icon], index) => (
             <li key={key} className="swap" style={{ "--n": index } as CSSProperties}>
-              <Icon name={icon} size={26} className="swap-icon" />
+              <span className="swap-icon">
+                <Icon name={icon} size={24} />
+              </span>
               <p className="swap-old">
                 <span className="swap-tag">{t("landing.swap.elsewhere")}</span>{" "}
                 {t(`landing.swap.${key}Old`)}

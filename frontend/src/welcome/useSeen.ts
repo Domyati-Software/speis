@@ -11,7 +11,7 @@ function lively() {
 
 /**
  * Marks each match under the root with `data-seen` once it scrolls into view, so CSS can play its
- * entrance a single time. The root gets `data-live` first: CSS hides only what this will reveal.
+ * entrance a single time. The root gets `data-motion` first: CSS hides only what this will reveal.
  * A match already on screen is marked `data-seen="start"` and keeps still.
  */
 export function useSeen(root: RefObject<HTMLElement | null>, selector: string) {
@@ -33,7 +33,7 @@ export function useSeen(root: RefObject<HTMLElement | null>, selector: string) {
         target.setAttribute("data-seen", "start");
       } else watcher.observe(target);
     }
-    element.setAttribute("data-live", "");
+    element.setAttribute("data-motion", "");
     return () => watcher.disconnect();
   }, [root, selector]);
 }

@@ -1729,7 +1729,7 @@
   },
   "landing": {
     "metaTitle": "Speis — The pantry app that fills itself from your receipt",
-    "metaDescription": "Photograph a receipt and the whole shop lands in your shared pantry. Speis reads receipts from Aldi, Lidl, REWE, EDEKA and more, remembers your corrections and keeps the shopping list up to date.",
+    "metaDescription": "Photograph a receipt and the whole shop lands in your shared pantry. Speis reads receipts from Aldi, Lidl, REWE and EDEKA and remembers your corrections.",
     "nav": {
       "skip": "Skip to content",
       "features": "Features",

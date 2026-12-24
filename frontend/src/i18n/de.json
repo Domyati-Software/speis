@@ -1729,7 +1729,7 @@
   },
   "landing": {
     "metaTitle": "Speis – Die Vorrats-App, die sich per Kassenbon füllt",
-    "metaDescription": "Kassenbon fotografieren, und der ganze Einkauf liegt im gemeinsamen Vorrat. Speis liest Bons von Aldi, Lidl, REWE, EDEKA und weiteren Märkten, merkt sich eure Korrekturen und hält die Einkaufsliste aktuell.",
+    "metaDescription": "Kassenbon fotografieren, und der ganze Einkauf liegt im gemeinsamen Vorrat. Speis liest Bons von Aldi, Lidl, REWE und EDEKA und merkt sich eure Korrekturen.",
     "nav": {
       "skip": "Zum Inhalt",
       "features": "Funktionen",
@@ -1795,7 +1795,7 @@
       "datesBody": "Speis schätzt aus euren früheren Angaben, wie lange ein Lebensmittel an seinem Platz hält. Die Tilde zeigt eine Schätzung.",
       "restockOld": "Merken, was leer ist, und aufschreiben",
       "restockNew": "Das Letzte schreibt sich selbst auf",
-      "restockBody": "Ist die letzte Packung leer, steht sie auf der gemeinsamen Einkaufsliste. Liegt noch eine zu Hause, bleibt sie runter.",
+      "restockBody": "Ist die letzte Packung leer, steht sie auf der gemeinsamen Einkaufsliste. Liegt noch eine zu Hause, kommt sie nicht auf die Liste.",
       "botsNew": "Fragt die KI, die ihr schon nutzt",
       "botsBody": "Gemini, ChatGPT und Claude sehen in euren Vorrat, gleichen eure Rezepte ab und ergänzen die Liste.",
       "botsMore": "Beispielchat ansehen",
@@ -1892,7 +1892,7 @@
       "listLabel": "Parmesan"
     },
     "cta": {
-      "title": "Lasst den Bon",
+      "title": "Lass den Bon",
       "body": "Scanne deinen nächsten Kassenbon und lade alle ein, mit denen du kochst.",
       "button": "Haushalt starten",
       "accent": "die Arbeit machen."
