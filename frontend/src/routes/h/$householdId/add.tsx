@@ -30,6 +30,7 @@ import {
 } from "../../../add/FoodSearch";
 import { primeAudio, scanFeedback } from "../../../add/feedback";
 import { NewProduct, type NewProductAdd } from "../../../add/NewProduct";
+import { boughtRows, MAX_QUESTIONS, replacedLots } from "../../../add/overlap";
 import { DesktopReceiptPanel, ReceiptDock } from "../../../add/ReceiptDock";
 import { ReceiptImportOverlay } from "../../../add/ReceiptImportOverlay";
 import { ReceiptReviewScreen } from "../../../add/ReceiptReviewScreen";
@@ -40,6 +41,7 @@ import { SharedReceiptIntake } from "../../../add/SharedReceiptIntake";
 import { SessionList, ShoppingChoices, UnpackList } from "../../../add/UnpackLists";
 import {
   addedCount,
+  entryLot,
   initialUnpack,
   isRepeat,
   type SessionEntry,
@@ -57,11 +59,13 @@ import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
 import {
   useCommands,
+  useFoodMap,
   useFoods,
   useHousehold,
   useMailFailures,
   useResolveBarcode,
   useShopping,
+  useStock,
   useTrips,
   useWaitingReceipts,
 } from "../../../data/queries";
@@ -178,6 +182,8 @@ function Unpack({
   const today = useToday();
   const household = useHousehold(householdId).data;
   const foods = useFoods(householdId).data;
+  const foodMap = useFoodMap(householdId);
+  const stock = useStock(householdId).data;
   const shopping = useShopping(householdId).data;
   const trip = useTrips(householdId);
   const { send, undo: undoCommand } = useCommands(householdId);
@@ -241,6 +247,21 @@ function Unpack({
         : null;
   const modalRef = useRef(modalOpen);
   modalRef.current = modalOpen;
+
+  // Buying a food again asks about the older one of it, once the purchase is in the stock.
+  const replaced = useMemo(
+    () =>
+      stock && foodMap
+        ? replacedLots(
+            stock,
+            boughtRows(state.session.map((entry) => ({ ...entry, lot: entryLot(entry) }))),
+            foodMap,
+            today,
+            MAX_QUESTIONS,
+          )
+        : new Map<string, never>(),
+    [stock, foodMap, state.session, today],
+  );
 
   const context = useMemo<UnpackContext | null>(
     () =>
@@ -772,7 +793,9 @@ function Unpack({
                 >
                   {live.length > 0 && (
                     <UnpackList
+                      householdId={householdId}
                       entries={state.session}
+                      replaced={replaced}
                       onEdit={(entry) => step({ type: "edit_entry", entryId: entry.id })}
                       onNotThis={(entry) => setOverlay({ kind: "notThis", id: entry.id })}
                       onRemove={removeEntry}
