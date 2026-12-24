@@ -73,7 +73,8 @@ async def _claim(
     if not await db.scalar(select(exists().where(PushSubscription.user_id == user.id))):
         return "no_phone"
     lots = await household_lots(db, membership, user, zone)
-    check = requested_check(lots, local.date())
+    warning_days = membership.expiry_warning_days
+    check = requested_check(lots, local.date(), warning_days=warning_days)
     if check is None:
         return "checked"
     # A fridge check went out: the weekly one waits its week again.
@@ -82,7 +83,7 @@ async def _claim(
         [
             (slot, message)
             for slot in due_slots(local, user.digest_times, membership.last_digest_slot)
-            if (message := expiring(lots, slot.date())) is not None
+            if (message := expiring(lots, slot.date(), warning_days=warning_days)) is not None
         ]
         if membership.reminds_of_expiry(user)
         else []

@@ -203,6 +203,7 @@ async def digests(
             household_checked_on,
             include_expiry=membership.reminds_of_expiry(user),
             include_check=membership.notify_check,
+            warning_days=membership.expiry_warning_days,
             check_every=check_every,
             combine_check_with_expiry=membership.combine_check_with_expiry,
         )

@@ -10,6 +10,7 @@ import { ReminderTimes } from "../ui/ReminderTimes";
 import { Sheet } from "../ui/Sheet";
 import { AfterShopSetting } from "./AfterShopSetting";
 import { CheckReminderSetting } from "./CheckReminderSetting";
+import { ExpiryWarningDays } from "./ExpiryWarningDays";
 import { useServerChange } from "./parts";
 import { ReceiptPushSetting } from "./ReceiptPushSetting";
 
@@ -147,6 +148,26 @@ export function Reminder({ householdId }: { householdId: string }) {
             else act(() => updateMembership({ notify_expiry: on }));
           }}
         />
+        {household.notifyExpiry && (
+          <div className="overflow-hidden rounded-3xl border border-line bg-card">
+            <div className="flex min-h-14 items-center gap-3 px-3.5">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
+                <Icon name="calendar" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold">{t("flows.reminder.warningDaysTitle")}</span>
+                <span className="block text-xs font-semibold text-ink-2">
+                  {t("flows.reminder.warningDaysHint")}
+                </span>
+              </span>
+            </div>
+            <ExpiryWarningDays
+              days={household.expiryWarningDays}
+              disabled={busy}
+              onChange={(days) => act(() => updateMembership({ expiry_warning_days: days }))}
+            />
+          </div>
+        )}
         <SwitchRow
           title={t("flows.reminder.check")}
           line={t("flows.reminder.checkHint", { household: household.name })}

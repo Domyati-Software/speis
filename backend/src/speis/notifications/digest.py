@@ -43,28 +43,41 @@ class DigestLot(Struct, frozen=True):
     min_quantity: int = 0
 
 
-# Where a lot stands on the three days the reminder names it: the day before its date, the date
-# itself, and the day after. Earlier and later days are silent, so the reminder for a lot ends; an
-# older overdue lot is left to the in-app ExpiredPrompt.
-Due = Literal["yesterday", "today", "tomorrow"]
-_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 1: "tomorrow"}
+# Default reminder days relative to a lot's date: two days before, the date itself, and the day
+# after. Members can pick any non-empty subset in [-1, 30]; days outside their selection stay
+# silent, and older overdue lots are left to the in-app ExpiredPrompt.
+DEFAULT_WARNING_DAYS: tuple[int, ...] = (2, 0, -1)
+MIN_WARNING_DAY = -1
+MAX_WARNING_DAY = 30
+Due = Literal["yesterday", "today", "tomorrow", "in_two_days", "in_days"]
+_DUE_IN_DAYS: dict[int, Due] = {-1: "yesterday", 0: "today", 1: "tomorrow", 2: "in_two_days"}
 
 
-def due(expires_on: date | None, today: date) -> Due | None:
+def due(
+    expires_on: date | None,
+    today: date,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
+) -> Due | None:
     """When a lot's date is or was, if the reminder names the lot today."""
     if expires_on is None:
         return None
-    return _DUE_IN_DAYS.get((expires_on - today).days)
+    delta = (expires_on - today).days
+    if delta not in warning_days:
+        return None
+    if delta in _DUE_IN_DAYS:
+        return _DUE_IN_DAYS[delta]
+    return "in_days" if delta >= 3 else None
 
 
 class Expiring(Struct, frozen=True, tag=True):
-    """Lots the reminder names today. `first` is the most urgent, `first_due` its day and
-    `first_kind` the kind of its date."""
+    """Lots the reminder names today. `first` is the most urgent, `first_due` its day,
+    `first_kind` the kind of its date, and `first_days` the count for `in_days`."""
 
     count: int
     first: str
     first_due: Due
     first_kind: DateKind
+    first_days: int | None = None
     also: str | None = None
     """The lot most in doubt, when a fridge check rides along in this reminder instead of
     having a push of its own."""
@@ -84,15 +97,26 @@ def _urgency(lot: DigestLot) -> tuple[bool, date | None]:
     return lot.date_kind != "use_by", lot.expires_on
 
 
-def expiring(lots: Sequence[DigestLot], today: date) -> Expiring | None:
+def expiring(
+    lots: Sequence[DigestLot],
+    today: date,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
+) -> Expiring | None:
     """The most urgent lot the reminder names today, if any."""
     named: list[tuple[Due, DigestLot]] = [
-        (when, lot) for lot in lots if (when := due(lot.expires_on, today)) is not None
+        (when, lot)
+        for lot in lots
+        if (when := due(lot.expires_on, today, warning_days)) is not None
     ]
     if not named:
         return None
     first_due, first = min(named, key=lambda pair: _urgency(pair[1]))
-    return Expiring(len(named), first.name, first_due, first.date_kind)
+    first_days = (
+        (first.expires_on - today).days
+        if first_due == "in_days" and first.expires_on is not None
+        else None
+    )
+    return Expiring(len(named), first.name, first_due, first.date_kind, first_days)
 
 
 def assessed(lots: Sequence[DigestLot], today: date) -> list[tuple[DigestLot, DriftEntry]]:
@@ -132,7 +156,11 @@ def assessed(lots: Sequence[DigestLot], today: date) -> list[tuple[DigestLot, Dr
     return list(zip(lots, assess_stock(drift_lots, foods_by_id, today), strict=True))
 
 
-def requested_check(lots: Sequence[DigestLot], today: date) -> Check | None:
+def requested_check(
+    lots: Sequence[DigestLot],
+    today: date,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
+) -> Check | None:
     """The fridge check a member asked to be reminded of: what the check on their phone would ask
     about now. None once nothing is in real doubt, such as after someone looked."""
     pairs = assessed(lots, today)
@@ -142,7 +170,10 @@ def requested_check(lots: Sequence[DigestLot], today: date) -> Check | None:
         return None
     asked = [by_entry[entry.lot.id] for entry in queue]
     # A lot the expiry warning names today is asked about there, so another one is named here.
-    first = next((lot for lot in asked if due(lot.expires_on, today) is None), asked[0])
+    first = next(
+        (lot for lot in asked if due(lot.expires_on, today, warning_days) is None),
+        asked[0],
+    )
     return Check(count=len(queue), first=first.name)
 
 
@@ -154,13 +185,14 @@ def slot_messages(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
     check_every: timedelta = UNSURE_EVERY,
     combine_check_with_expiry: bool = True,
 ) -> list[Digest]:
     """What to say for one reminder slot: zero, one, or (when unbundled) two pushes. Expiring
     lots come first; a due fridge check either rides along in `Expiring.also` or follows as its
     own `Check` push."""
-    due_today = expiring(lots, today) if include_expiry else None
+    due_today = expiring(lots, today, warning_days) if include_expiry else None
     unsure = (
         _unsure(lots, today, unsure_nudged_on, household_checked_on, check_every)
         if include_check
@@ -171,7 +203,10 @@ def slot_messages(
     if not unsure:
         return [due_today]
     # The lots the warning names are asked about already.
-    other = next((lot.name for lot in unsure if due(lot.expires_on, today) is None), None)
+    other = next(
+        (lot.name for lot in unsure if due(lot.expires_on, today, warning_days) is None),
+        None,
+    )
     if combine_check_with_expiry:
         return [structs.replace(due_today, also=other)]
     return [due_today, Check(count=len(unsure), first=other or unsure[0].name)]
@@ -185,6 +220,7 @@ def digest(
     *,
     include_expiry: bool = True,
     include_check: bool = True,
+    warning_days: Sequence[int] = DEFAULT_WARNING_DAYS,
     check_every: timedelta = UNSURE_EVERY,
 ) -> Digest | None:
     """What to say today when combined into at most one push, or None for a quiet day."""
@@ -195,6 +231,7 @@ def digest(
         household_checked_on,
         include_expiry=include_expiry,
         include_check=include_check,
+        warning_days=warning_days,
         check_every=check_every,
         combine_check_with_expiry=True,
     )

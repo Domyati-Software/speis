@@ -59,6 +59,7 @@ export type HouseholdRef = {
   owners: number;
   notifyTrips: boolean;
   notifyExpiry: boolean;
+  expiryWarningDays: number[];
   notifyCheck: boolean;
   checkEveryDays: number;
   combineCheckWithExpiry: boolean;

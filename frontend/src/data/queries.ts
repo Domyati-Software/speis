@@ -364,6 +364,9 @@ export function createMembershipSaver(
                       ...(changes.notify_expiry !== undefined
                         ? { notifyExpiry: saved.notifyExpiry }
                         : {}),
+                      ...(changes.expiry_warning_days !== undefined
+                        ? { expiryWarningDays: saved.expiryWarningDays }
+                        : {}),
                       ...(changes.notify_check !== undefined
                         ? { notifyCheck: saved.notifyCheck }
                         : {}),

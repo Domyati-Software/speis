@@ -73,6 +73,7 @@ export function toMe(me: ApiMe): Me {
       owners: h.owner_count,
       notifyTrips: h.notify_trips,
       notifyExpiry: h.notify_expiry,
+      expiryWarningDays: h.expiry_warning_days,
       notifyCheck: h.notify_check,
       checkEveryDays: h.check_every_days,
       combineCheckWithExpiry: h.combine_check_with_expiry,

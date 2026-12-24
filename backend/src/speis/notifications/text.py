@@ -57,6 +57,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         ),
         "expiring.today": "{first} expires today.",
         "expiring.tomorrow": "{first} expires tomorrow.",
+        "expiring.in_two_days": "{first} expires in 2 days.",
+        "expiring.in_days": "{first} expires in {days} days.",
         "expiring.more_one": "Plus 1 more.",
         "expiring.more_other": "Plus {more} more.",
         "check.title": "Fridge check",
@@ -88,6 +90,8 @@ TEXTS: dict[Locale, dict[str, str]] = {
         ),
         "expiring.today": "{first} läuft heute ab.",
         "expiring.tomorrow": "{first} läuft morgen ab.",
+        "expiring.in_two_days": "{first} läuft übermorgen ab.",
+        "expiring.in_days": "{first} läuft in {days} Tagen ab.",
         "expiring.more_one": "Dazu noch 1 Sache.",
         "expiring.more_other": "Dazu noch {more} Sachen.",
         "check.title": "Kühlschrank-Check",
@@ -122,14 +126,19 @@ def render(message: Message, locale: Locale) -> tuple[str, str]:
     texts = TEXTS[locale]
     match message:
         case Expiring(
-            count=count, first=first, first_due=first_due, first_kind=first_kind, also=also
+            count=count,
+            first=first,
+            first_due=first_due,
+            first_kind=first_kind,
+            first_days=first_days,
+            also=also,
         ):
             # Past a use-by date the food is unsafe, so there is nothing left to check.
             if first_due == "yesterday" and first_kind == "use_by":
                 title, key = texts["expiring.title_use_by"], "expiring.yesterday_use_by"
             else:
                 title, key = texts["expiring.title"], f"expiring.{first_due}"
-            body = texts[key].format(first=first)
+            body = texts[key].format(first=first, days=first_days)
             if more := count - 1:
                 body += " " + texts[f"expiring.more_{_plural(more)}"].format(more=more)
             if also is not None:

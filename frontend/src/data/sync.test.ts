@@ -46,6 +46,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       role: "owner",
       notify_trips: true,
       notify_expiry: true,
+      expiry_warning_days: [2, 0, -1],
       notify_check: true,
       check_every_days: 7,
       combine_check_with_expiry: true,
@@ -125,6 +126,7 @@ describe("restoring a saved profile", () => {
         {
           ...households[0],
           notifyExpiry: true,
+          expiryWarningDays: [2, 0, -1],
           notifyCheck: true,
           checkEveryDays: 7,
           combineCheckWithExpiry: true,
@@ -132,6 +134,7 @@ describe("restoring a saved profile", () => {
         {
           ...households[1],
           notifyExpiry: false,
+          expiryWarningDays: [2, 0, -1],
           notifyCheck: false,
           checkEveryDays: 7,
           combineCheckWithExpiry: true,
@@ -155,8 +158,20 @@ describe("restoring a saved profile", () => {
       closedPrompts: ["reminder_card"],
       digestTimes: ["08:30", "20:00"],
       households: [
-        { ...households[0], notifyCheck: false, checkEveryDays: 7, combineCheckWithExpiry: true },
-        { ...households[1], notifyCheck: true, checkEveryDays: 7, combineCheckWithExpiry: true },
+        {
+          ...households[0],
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: false,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+        },
+        {
+          ...households[1],
+          expiryWarningDays: [2, 0, -1],
+          notifyCheck: true,
+          checkEveryDays: 7,
+          combineCheckWithExpiry: true,
+        },
       ],
     });
     expect(client.getQueryState(keys.me)?.isInvalidated).toBe(true);
@@ -170,6 +185,7 @@ describe("restoring a saved profile", () => {
         {
           isMain: false,
           notifyExpiry: true,
+          expiryWarningDays: [7, 2, 0],
           notifyCheck: false,
           checkEveryDays: 14,
           combineCheckWithExpiry: false,

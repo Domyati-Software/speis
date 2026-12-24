@@ -7302,6 +7302,12 @@
                     "notify_expiry": {
                         "type": "boolean"
                     },
+                    "expiry_warning_days": {
+                        "items": {
+                            "type": "integer"
+                        },
+                        "type": "array"
+                    },
                     "notify_check": {
                         "type": "boolean"
                     },
@@ -7356,6 +7362,7 @@
                     "check_remind_at",
                     "check_reminder_delay_minutes",
                     "combine_check_with_expiry",
+                    "expiry_warning_days",
                     "icon",
                     "id",
                     "member_count",
@@ -8902,6 +8909,25 @@
                             {
                                 "type": "boolean"
                             }
+                        ]
+                    },
+                    "expiry_warning_days": {
+                        "oneOf": [
+                            {
+                                "items": {
+                                    "type": "integer"
+                                },
+                                "type": "array"
+                            }
+                        ],
+                        "minItems": 1,
+                        "description": "Days relative to expiry date when reminders fire (-1 = day after, 0 = on date, 1..30 = days before).",
+                        "examples": [
+                            [
+                                2,
+                                0,
+                                -1
+                            ]
                         ]
                     },
                     "notify_check": {

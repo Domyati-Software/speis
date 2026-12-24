@@ -1409,6 +1409,7 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
             notify_expiry: boolean;
+            expiry_warning_days: number[];
             notify_check: boolean;
             check_every_days: number;
             combine_check_with_expiry: boolean;
@@ -1802,6 +1803,15 @@ export interface components {
         MembershipUpdate: {
             notify_trips?: boolean;
             notify_expiry?: boolean;
+            /**
+             * @description Days relative to expiry date when reminders fire (-1 = day after, 0 = on date, 1..30 = days before).
+             * @example [
+             *       2,
+             *       0,
+             *       -1
+             *     ]
+             */
+            expiry_warning_days?: number[];
             notify_check?: boolean;
             check_every_days?: number;
             combine_check_with_expiry?: boolean;

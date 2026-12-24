@@ -73,7 +73,9 @@ test("steps through questions one at a time and books a quick reminder", async (
   await expect(questions).toHaveCount(0);
 
   await card(page).getByRole("button", { name: "In 1 Std. erinnern" }).click();
-  await expect(card(page).getByText(/^Check-Erinnerung um \d\d:\d\d$/)).toBeVisible();
+  await expect(
+    card(page).getByText(/^Check-Erinnerung (?:um \d\d:\d\d|· .+, \d\d:\d\d)$/),
+  ).toBeVisible();
   await expect(card(page).getByRole("button", { name: "In 1 Std. erinnern" })).toBeHidden();
 
   // The booking is the server's: it is still there after a reload, and can be cancelled.

@@ -33,6 +33,7 @@ function response(
         role: "owner",
         icon: "cottage",
         notify_expiry: expiry,
+        expiry_warning_days: [2, 0, -1],
         notify_check: check,
         check_every_days: checkEveryDays,
         combine_check_with_expiry: combineCheckWithExpiry,

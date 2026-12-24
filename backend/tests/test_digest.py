@@ -60,9 +60,9 @@ def unsure_lots(count: int) -> list[DigestLot]:
     ("lots", "expected"),
     [
         pytest.param(
-            [lot("Brot", expires_in=1)],
-            Expiring(1, "Brot", "tomorrow", "best_before"),
-            id="day-before",
+            [lot("Brot", expires_in=2)],
+            Expiring(1, "Brot", "in_two_days", "best_before"),
+            id="two-days-before",
         ),
         pytest.param(
             [lot("Brot", expires_in=0)], Expiring(1, "Brot", "today", "best_before"), id="day-of"
@@ -74,7 +74,8 @@ def unsure_lots(count: int) -> list[DigestLot]:
         ),
         pytest.param([lot("Brot", expires_in=-2)], None, id="two-days-overdue-is-silent"),
         pytest.param([lot("Brot", expires_in=-30)], None, id="long-overdue-is-silent"),
-        pytest.param([lot("Brot", expires_in=2)], None, id="two-days-ahead-is-silent"),
+        pytest.param([lot("Brot", expires_in=1)], None, id="day-before-is-silent"),
+        pytest.param([lot("Brot", expires_in=3)], None, id="three-days-ahead-is-silent"),
         pytest.param([lot("Brot")], None, id="undated"),
         pytest.param(
             [
@@ -82,29 +83,30 @@ def unsure_lots(count: int) -> list[DigestLot]:
                 lot("Gestern", expires_in=-1),
                 lot("Heute", expires_in=0),
                 lot("Morgen", expires_in=1),
-                lot("Später", expires_in=2),
+                lot("Übermorgen", expires_in=2),
+                lot("Später", expires_in=3),
             ],
             Expiring(3, "Gestern", "yesterday", "best_before"),
             id="overdue-and-due-count-only-the-window",
         ),
         pytest.param(
-            [lot("Alt", expires_in=-2), lot("Milch", expires_in=1)],
-            Expiring(1, "Milch", "tomorrow", "best_before"),
+            [lot("Alt", expires_in=-2), lot("Milch", expires_in=2)],
+            Expiring(1, "Milch", "in_two_days", "best_before"),
             id="old-overdue-never-takes-first",
         ),
         pytest.param(
             [
                 lot("Joghurt", expires_in=-1, kind="best_before"),
-                lot("Hähnchen", expires_in=1, kind="use_by"),
+                lot("Hähnchen", expires_in=2, kind="use_by"),
                 lot("Hack", expires_in=0, kind="use_by"),
             ],
             Expiring(3, "Hack", "today", "use_by"),
             id="use-by-first-then-earlier-date",
         ),
         pytest.param(
-            [lot("Joghurt", expires_in=-1), lot("Hähnchen", expires_in=1, kind="use_by")],
-            Expiring(2, "Hähnchen", "tomorrow", "use_by"),
-            id="use-by-tomorrow-beats-best-before-yesterday",
+            [lot("Joghurt", expires_in=-1), lot("Hähnchen", expires_in=2, kind="use_by")],
+            Expiring(2, "Hähnchen", "in_two_days", "use_by"),
+            id="use-by-in-two-days-beats-best-before-yesterday",
         ),
         pytest.param(
             [lot("Hack", expires_in=-2, kind="use_by"), lot("Joghurt", expires_in=0)],
@@ -118,7 +120,7 @@ def unsure_lots(count: int) -> list[DigestLot]:
         ),
     ],
 )
-def test_a_lot_is_named_the_day_before_of_and_after_its_date(
+def test_a_lot_is_named_two_days_before_on_and_the_day_after_its_date(
     lots: list[DigestLot], expected: Digest | None
 ) -> None:
     assert digest(lots, TODAY, None) == expected
@@ -132,7 +134,39 @@ def test_a_lot_is_named_on_exactly_three_days() -> None:
         if digest([bread], TODAY + timedelta(days=offset), None) is not None
     ]
 
-    assert named == [-1, 0, 1]
+    # Offsets of today from the date: two days before it, the date, the day after.
+    assert named == [-2, 0, 1]
+
+
+@pytest.mark.parametrize(
+    ("warning_days", "expires_in", "expected"),
+    [
+        pytest.param(
+            (7, 3, 1),
+            7,
+            Expiring(1, "Milch", "in_days", "best_before", 7),
+            id="seven-days-before",
+        ),
+        pytest.param(
+            (7, 3, 1),
+            1,
+            Expiring(1, "Milch", "tomorrow", "best_before"),
+            id="one-day-before-when-enabled",
+        ),
+        pytest.param((7, 3, 1), 2, None, id="two-days-silent-when-disabled"),
+        pytest.param(
+            (30,),
+            30,
+            Expiring(1, "Milch", "in_days", "best_before", 30),
+            id="thirty-days-before",
+        ),
+    ],
+)
+def test_digest_honors_custom_warning_days(
+    warning_days: tuple[int, ...], expires_in: int, expected: Digest | None
+) -> None:
+    actual = digest([lot("Milch", expires_in=expires_in)], TODAY, None, warning_days=warning_days)
+    assert actual == expected
 
 
 def test_an_old_overdue_lot_leaves_room_for_the_fridge_check() -> None:
@@ -140,8 +174,8 @@ def test_an_old_overdue_lot_leaves_room_for_the_fridge_check() -> None:
 
 
 def test_a_due_fridge_check_rides_along_with_expiring_lots() -> None:
-    assert digest([*unsure_lots(4), lot("Milch", expires_in=1)], TODAY, None) == Expiring(
-        1, "Milch", "tomorrow", "best_before", also="Old 0"
+    assert digest([*unsure_lots(4), lot("Milch", expires_in=2)], TODAY, None) == Expiring(
+        1, "Milch", "in_two_days", "best_before", also="Old 0"
     )
 
 
@@ -178,13 +212,13 @@ def test_a_fridge_check_that_is_not_due_does_not_ride_along(
 
 
 def test_digest_respects_include_expiry_and_include_check_independently() -> None:
-    both = [*unsure_lots(3), lot("Milch", expires_in=1)]
+    both = [*unsure_lots(3), lot("Milch", expires_in=2)]
 
     assert digest(both, TODAY, None, include_expiry=False, include_check=True) == Check(
         count=3, first="Old 0"
     )
     assert digest(both, TODAY, None, include_expiry=True, include_check=False) == Expiring(
-        1, "Milch", "tomorrow", "best_before"
+        1, "Milch", "in_two_days", "best_before"
     )
     assert digest(unsure_lots(3), TODAY, None, include_expiry=True, include_check=False) is None
     assert digest(both, TODAY, None, include_expiry=False, include_check=False) is None
@@ -237,15 +271,15 @@ def test_unsure_nudges_respect_custom_cadence(
 
 
 def test_unbundled_slot_messages_emits_expiry_and_check_separately() -> None:
-    both = [*unsure_lots(4), lot("Milch", expires_in=1)]
+    both = [*unsure_lots(4), lot("Milch", expires_in=2)]
 
     assert slot_messages(both, TODAY, None, combine_check_with_expiry=False) == [
-        Expiring(1, "Milch", "tomorrow", "best_before"),
+        Expiring(1, "Milch", "in_two_days", "best_before"),
         Check(count=4, first="Old 0"),
     ]
     assert slot_messages(
         both, TODAY, TODAY - timedelta(days=2), combine_check_with_expiry=False
-    ) == [Expiring(1, "Milch", "tomorrow", "best_before")]
+    ) == [Expiring(1, "Milch", "in_two_days", "best_before")]
 
 
 @pytest.mark.parametrize(
@@ -298,9 +332,19 @@ def test_both_languages_have_the_same_texts() -> None:
     ("message", "locale", "words"),
     [
         (
+            Expiring(1, "Milk", "in_days", "best_before", 7),
+            "en",
+            ("Eat soon", "Milk expires in 7 days."),
+        ),
+        (
             Expiring(1, "Milk", "tomorrow", "best_before"),
             "en",
             ("Eat soon", "Milk expires tomorrow."),
+        ),
+        (
+            Expiring(1, "Milk", "in_two_days", "best_before"),
+            "en",
+            ("Eat soon", "Milk expires in 2 days."),
         ),
         (Expiring(1, "Milk", "today", "best_before"), "en", ("Eat soon", "Milk expires today.")),
         (
@@ -319,9 +363,19 @@ def test_both_languages_have_the_same_texts() -> None:
             ("Eat soon", "Bread passed its date yesterday. Still good or toss it? Plus 2 more."),
         ),
         (
+            Expiring(1, "Milch", "in_days", "best_before", 7),
+            "de",
+            ("Bald essen", "Milch läuft in 7 Tagen ab."),
+        ),
+        (
             Expiring(1, "Milch", "tomorrow", "best_before"),
             "de",
             ("Bald essen", "Milch läuft morgen ab."),
+        ),
+        (
+            Expiring(1, "Milch", "in_two_days", "best_before"),
+            "de",
+            ("Bald essen", "Milch läuft übermorgen ab."),
         ),
         (
             Expiring(1, "Milch", "today", "best_before"),
@@ -334,9 +388,9 @@ def test_both_languages_have_the_same_texts() -> None:
             ("Bald essen", "Brot ist seit gestern drüber. Noch gut oder weg?"),
         ),
         (
-            Expiring(2, "Joghurt", "tomorrow", "best_before"),
+            Expiring(2, "Joghurt", "in_two_days", "best_before"),
             "de",
-            ("Bald essen", "Joghurt läuft morgen ab. Dazu noch 1 Sache."),
+            ("Bald essen", "Joghurt läuft übermorgen ab. Dazu noch 1 Sache."),
         ),
         (
             Expiring(3, "Brot", "yesterday", "best_before"),
@@ -378,7 +432,11 @@ def test_both_languages_have_the_same_texts() -> None:
                 " Dazu noch 2 Sachen.",
             ),
         ),
-        (Expiring(1, "Hack", "tomorrow", "use_by"), "de", ("Bald essen", "Hack läuft morgen ab.")),
+        (
+            Expiring(1, "Hack", "in_two_days", "use_by"),
+            "de",
+            ("Bald essen", "Hack läuft übermorgen ab."),
+        ),
         (
             ReceiptArrived(1, "REWE", 3, automatic=True, replaced=LocalizedName("Milch", "Milk")),
             "de",
