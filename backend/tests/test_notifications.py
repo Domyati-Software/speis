@@ -374,10 +374,10 @@ def test_both_languages_have_the_same_texts() -> None:
         ),
         (
             CheckRequested(
-                Check(count=1, first="Milch"), Expiring(1, "Brot", "tomorrow", "best_before")
+                Check(count=1, first="Milch"), Expiring(1, "Brot", "today", "best_before")
             ),
             "de",
-            ("Bald essen", "Brot läuft morgen ab. Und: Ist Milch noch da?"),
+            ("Bald essen", "Brot läuft heute ab. Und: Ist Milch noch da?"),
         ),
     ],
 )
