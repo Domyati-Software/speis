@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { type PointerEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ReceiptStores, STORES } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
+import { FoodIcon } from "../ui/parts";
 import { Assistant, RecipeDemo } from "./DinnerDemo";
 import { type Scan, useDemoFoods } from "./demoFoods";
+import { Effort } from "./Effort";
 import { IntelligenceDemo, ReceiptGuide } from "./IntelligenceDemo";
 import { KitchenDemo, ShoppingDemo } from "./KitchenDemo";
 import { PublicLayout } from "./PublicLayout";
 import { useDemoList } from "./useDemoList";
 
 import "./illustrations.css";
+import "./Landing.css";
 import "./IntelligenceDemo.css";
 import "./KitchenDemo.css";
 import "./DinnerDemo.css";
@@ -26,6 +29,57 @@ function StartLink({ bottom = false }: { bottom?: boolean }) {
       <Icon name="down" className="-rotate-90" />
     </a>
   );
+}
+
+const stickers = [
+  "tomato",
+  "milk",
+  "cheese",
+  "avocado",
+  "pretzel",
+  "lemon",
+  "egg",
+  "strawberry",
+] as const;
+
+/** Groceries drifting around the headline. They lean away from a mouse. */
+function Stickers() {
+  return (
+    <div className="hero-stickers" aria-hidden="true">
+      {stickers.map((name) => (
+        <span key={name}>
+          <FoodIcon name={name} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** A round seal that turns. The headline copy already says what it does. */
+function Stamp() {
+  const { t } = useTranslation();
+  return (
+    <svg className="hero-stamp" viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="96" />
+      <path id="stamp-ring" d="M100 100m-70 0a70 70 0 1 1 140 0a70 70 0 1 1 -140 0" fill="none" />
+      <text>
+        <textPath href="#stamp-ring" textLength="432" lengthAdjust="spacing">
+          {t("landing.hero.stamp")}
+        </textPath>
+      </text>
+      <text x="100" y="118" textAnchor="middle">
+        {t("landing.hero.price")}
+      </text>
+    </svg>
+  );
+}
+
+function lean(event: PointerEvent<HTMLElement>) {
+  if (event.pointerType !== "mouse") return;
+  const hero = event.currentTarget;
+  const { left, top, width, height } = hero.getBoundingClientRect();
+  hero.style.setProperty("--lean-x", ((event.clientX - left) / width - 0.5).toFixed(3));
+  hero.style.setProperty("--lean-y", ((event.clientY - top) / height - 0.5).toFixed(3));
 }
 
 function Questions() {
@@ -55,12 +109,14 @@ export function Landing() {
   return (
     <PublicLayout path="/">
       <main id="main">
-        <section className="pantry-hero">
-          <div className="site-width">
+        <section className="pantry-hero" onPointerMove={lean}>
+          <div className="site-width hero-copy">
+            <Stickers />
+            <p className="site-kicker">{t("landing.hero.kicker")}</p>
             <h1>
-              {t("landing.hero.title")} <em>{t("landing.hero.accent")}</em>
+              <span>{t("landing.hero.title")}</span> <em>{t("landing.hero.accent")}</em>
             </h1>
-            <p>{t("landing.hero.subtitle")}</p>
+            <p className="hero-sub">{t("landing.hero.subtitle")}</p>
             <div className="hero-actions">
               <StartLink />
               <a href="#journey" id="landing-hero-secondary" className="site-how">
@@ -68,15 +124,19 @@ export function Landing() {
               </a>
             </div>
           </div>
-          <IntelligenceDemo scan={scan} setScan={setScan} />
+          <div className="hero-stage">
+            <Stamp />
+            <IntelligenceDemo scan={scan} setScan={setScan} />
+            <div className="store-line">
+              <span>
+                <Icon name="receipt" size={22} />
+                {t("landing.hero.stores")}
+              </span>
+              <ReceiptStores stores={STORES} label={t("landing.hero.stores")} />
+            </div>
+          </div>
         </section>
-        <div className="store-line">
-          <span>
-            <Icon name="receipt" size={22} />
-            {t("landing.hero.stores")}
-          </span>
-          <ReceiptStores stores={STORES} label={t("landing.hero.stores")} />
-        </div>
+        <Effort />
         <section className="site-width kitchen-story" id="journey" aria-labelledby="why">
           <h2 id="why">
             {t("landing.journey.title")} <em>{t("landing.journey.accent")}</em>
@@ -104,7 +164,9 @@ export function Landing() {
         <section className="site-cta">
           <div className="site-width">
             <div>
-              <h2>{t("landing.cta.title")}</h2>
+              <h2>
+                {t("landing.cta.title")} <em>{t("landing.cta.accent")}</em>
+              </h2>
               <p>{t("landing.cta.body")}</p>
               <StartLink bottom />
             </div>

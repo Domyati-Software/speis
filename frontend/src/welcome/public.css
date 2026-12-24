@@ -41,7 +41,16 @@ html:has(.speis-public[data-theme="dark"]) {
   --lemon: #ffedc5;
   --action: #11633f;
   --on-action: white;
-  --site-width: 1184px;
+  --site-width: 1240px;
+  --ink: #0d2f21;
+  --edge: #0d2f21;
+  --lime: #c9f27c;
+  --pop: #ffd84f;
+  --tomato: #ff6542;
+  --sky: #c3e3ff;
+  --marker: #ffe27a;
+  --slab: #f4f1e4;
+  --hard: 4px 5px 0 var(--edge);
   --header-height: calc(var(--bar) + env(safe-area-inset-top));
   --receipt-backdrop: #d3e6cf;
   --assistant-backdrop: #dce7ef;
@@ -58,6 +67,9 @@ html:has(.speis-public[data-theme="dark"]) {
   --on-action: #082718;
   --receipt-backdrop: #295139;
   --assistant-backdrop: #233c4a;
+  --edge: #050f0a;
+  --marker: #5d5313;
+  --slab: #17301f;
 }
 .speis-public main {
   flex: 1;
@@ -247,10 +259,6 @@ html:has(.speis-public[data-theme="dark"]) {
   text-align: center;
   padding-top: clamp(32px, 3.2vw, 54px);
   overflow: clip;
-  background: linear-gradient(var(--paper) 42%, #fff0bf);
-}
-[data-theme="dark"] .pantry-hero {
-  background: linear-gradient(var(--paper) 42%, #294b44);
 }
 .pantry-hero h1,
 .speis-public h2,
@@ -364,11 +372,6 @@ html:has(.speis-public[data-theme="dark"]) {
   color: var(--accent);
   margin-bottom: 16px;
 }
-.kitchen-story {
-  --marker: 46px;
-  --indent: 68px;
-  --offset: clamp(68px, 7vw, 110px);
-}
 .kitchen-story h2 {
   text-align: center;
   margin-bottom: clamp(32px, 4vw, 60px);
@@ -377,32 +380,12 @@ html:has(.speis-public[data-theme="dark"]) {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  column-gap: 6%;
-  padding-left: var(--indent);
-  align-items: start;
+  column-gap: clamp(28px, 6vw, 96px);
+  align-items: center;
+  counter-increment: stop;
 }
 .story-step:not(:last-child) {
-  padding-bottom: clamp(48px, 4vw, 68px);
-}
-.story-step::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--marker) / 2 - 1px);
-  border-left: 2px solid var(--rule);
-}
-.story-step:first-child::before {
-  top: calc(var(--offset) + var(--marker) / 2);
-}
-.story-step:last-child::before {
-  height: calc(var(--offset) + var(--marker) / 2);
-}
-.story-step:where(:first-child, :last-child) .story-copy {
-  padding-top: var(--offset);
-}
-.story-step:where(:not(:first-child, :last-child)) .story-copy {
-  align-self: center;
+  padding-bottom: clamp(56px, 8vw, 120px);
 }
 .story-copy > p {
   max-width: 35ch;
@@ -410,21 +393,24 @@ html:has(.speis-public[data-theme="dark"]) {
   line-height: 1.45;
 }
 .story-copy .feature-label {
-  min-height: var(--marker);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  padding: 5px 14px 5px 5px;
+  gap: 10px;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--forest);
+  box-shadow: 3px 3px 0 var(--edge);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 :where(.story-copy) .feature-label svg {
-  position: absolute;
-  left: 0;
-  width: var(--marker);
-  height: var(--marker);
-  padding: 11px;
-  color: var(--on-action);
-  background: var(--action);
+  width: 32px;
+  height: 32px;
+  padding: 6px;
   border-radius: 50%;
-  box-shadow: 0 0 0 6px var(--paper);
+  background: var(--lime);
+  color: var(--ink);
 }
 .story-copy h3 {
   font: 650 clamp(32px, 3.65vw, 48px) / 1.07 var(--font-display);
@@ -657,17 +643,8 @@ html:has(.speis-public[data-theme="dark"]) {
     gap: 6px;
     padding: 0 11px;
   }
-  .kitchen-story {
-    --marker: 38px;
-    --indent: 52px;
-    --offset: 28px;
-  }
   .story-step {
     grid-template-columns: minmax(0, 0.89fr) minmax(0, 1.11fr);
-    column-gap: 4%;
-  }
-  :where(.story-copy) .feature-label svg {
-    padding: 8px;
   }
   .site-landing .site-foot > div {
     gap: 3vw;
@@ -745,17 +722,6 @@ html:has(.speis-public[data-theme="dark"]) {
   }
   .site-landing main > .site-width {
     max-width: 560px;
-  }
-  .kitchen-story {
-    --marker: 28px;
-    --indent: 38px;
-    --offset: 0px;
-  }
-  .kitchen-story > ol {
-    margin-left: -12px;
-  }
-  :where(.story-copy) .feature-label svg {
-    padding: 6px;
   }
   .story-copy p {
     margin-top: 10px;
@@ -878,13 +844,6 @@ html:has(.speis-public[data-theme="dark"]) {
   }
   .site-landing .site-login {
     padding-inline: 9px;
-  }
-  .kitchen-story {
-    --marker: 22px;
-    --indent: 29px;
-  }
-  :where(.story-copy) .feature-label svg {
-    padding: 4px;
   }
   .hero-actions {
     gap: 6px;

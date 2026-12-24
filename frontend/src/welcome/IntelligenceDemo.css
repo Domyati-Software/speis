@@ -5,16 +5,6 @@
   text-align: left;
   padding: clamp(36px, 3.2vw, 52px) 0 clamp(56px, 5vw, 76px);
 }
-.pantry-art::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("/landing/fields.svg") center bottom / max(100%, 1000px) 92% no-repeat;
-  z-index: -1;
-}
-[data-theme="dark"] .pantry-art::before {
-  filter: brightness(0.58);
-}
 .pantry-art > img {
   position: absolute;
   width: min(34vw, 472px);

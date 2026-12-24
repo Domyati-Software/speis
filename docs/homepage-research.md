@@ -1,6 +1,6 @@
 # What makes Speis worth trying?
 
-Competitive review for the German and English homepages · 23 December 2026
+Competitive review for the German and English homepages · 23 December 2026, effort review added 24 December 2026
 
 **Lead with what the next person in the household gets from your last correction.** A visitor can enter a date for milk, see the estimate on Maya’s receipt, then find the same carton in the fridge three days later. The reason to keep using Speis is visible before sign-up.
 
@@ -58,6 +58,59 @@ Speis exposes [stock and dates](../backend/src/speis/mcp/tools_stock.py), [saved
 Grocy already prioritizes dishes by expiry and KitchenPal lets cooks deduct food. Finish the story with what goes back into the fridge. The cook can confirm which ingredients ran out, which have some left and how many portions to keep. That gives tomorrow’s fridge check a better starting point.
 
 See [dinner selection and stock changes](../frontend/src/recipes/model.ts) and the [finished cooking screen](../frontend/src/recipes/CookSheet.tsx). An ingredient being present doesn’t guarantee enough for every serving. The example says three of four ingredients are at home.
+
+## How much work each app asks for
+
+Second pass on 24 December 2026, for the comparison section under the hero. I read each product’s public pages for how food gets in, what a receipt scan costs and what keeps the stock current. Nothing here was tested in the apps. “Not stated” means the page doesn’t mention it.
+
+**Receipt scanning alone no longer sets Speis apart.** 11 of the 15 pantry apps advertise it. The homepage sells the work Speis takes away around the scan.
+
+| Product | How food gets in | Receipt limits on the free plan | Price |
+| --- | --- | --- | --- |
+| [Pastro](https://pastro.app/de) | Receipt photo, image, PDF, voice. No barcode scanner, no email | 5 AI requests a week per person, shared with voice and recipes | Premium €3.99 a month |
+| [Well Stockd](https://www.wellstockd.com/pricing) | Receipt photo, receipts emailed to a private address, Walmart and Target order emails, barcodes, voice | Free plan holds up to 10 foods | Pro $4.99 a month |
+| [Mealyo](https://mealyo.de/) | Receipt photo, sharing from a supermarket app, barcode, voice | 4 receipt scans a month | Premium €7.99 a month |
+| [Fango](https://fango.fi/de) | Receipt photo, or a digital receipt through the phone’s share sheet | Subscription after one free month | Shown only in the app |
+| [Expireless](https://expireless.app/) | Receipt photo or PDF, voice, typing | Receipt scanning is part of Pro | Pro $4.99 a month |
+| [SeePantry](https://seepantry.com/plans) | Receipt photo, fridge photo, barcode, voice | Subscription after a 7-day trial | Not stated |
+| [Pantry Assistant](https://pantryassistant.app/pricing) | Tapping foods, receipt or shelf photo | 3 scans a month | Plus $4.99 a month |
+| [Savera](https://savera.kitchen/en) | Shelf photo or video, receipt photo, voice | No free plan | €5 a month per household |
+| [CoPantry](https://www.copantry.com/) | Receipt photo, pasted list | No limit stated | Free; paid plan not stated |
+| [Pantry Bliss](https://pantrybliss.com/) | Barcode on the free plan, receipt and shelf scans | Scans listed under the Household plan | $34.99 a year |
+| [NoWaste](https://www.nowasteapp.com/) | Barcode, photo, receipt | Included; free plan holds 500 items | Pro $6.99 a year |
+| [Pantry Check](https://pantrycheck.com/plans/) | One barcode after another | No receipts | Free up to 200 items |
+| [KitchenPal](https://kitchenpalapp.com/en/) | Barcode, voice, text | No receipts | $3.99 a month |
+| Cooklist | US loyalty cards such as Walmart and Kroger, barcode | No receipts | Pro from $5.99 a month |
+| [Grocy](https://grocy.info/) | Typing and barcode, on your own server | No receipts | Free, open source |
+| [Bring!](https://www.getbring.com/en/home) | Shopping list only, no stock | No receipts | Core functions free |
+
+### What the homepage claims, and why it holds
+
+| Card on the homepage | Evidence | Limit of the claim |
+| --- | --- | --- |
+| One photo instead of 23 barcodes | Pantry Check, KitchenPal and Grocy add food one barcode or one typed line at a time | Fair only against apps without receipts. Pastro makes the same argument |
+| One correction teaches the whole household | Well Stockd remembers a label per device | Pastro also remembers per household, so the card doesn’t say “only Speis” |
+| E-receipts arrive by themselves | Only Well Stockd has an inbox address. No page mentions an automatic forwarding rule. Fango and Mealyo use the share sheet | Email import itself isn’t unique |
+| Specialised in Germany and Austria | No reviewed page names a German or Austrian chain. Speis has a reader per chain | Mealyo, Pastro and Fango say they read most supermarket receipts, so “the only one” would be false |
+| Dates are estimated for you | Expireless and Mealyo also propose dates | The Speis estimate learns from the household’s own package dates |
+| The list fills itself | Pastro, Well Stockd, SeePantry, Grocy and Fango restock too | True for Speis, shown as a convenience, not as a difference |
+| Ask Gemini, ChatGPT or Claude | Well Stockd, Pantry Assistant, Savera and CoPantry connect assistants as well | Shown as a bonus card |
+
+The cards compare against ways of working, not named brands. A footnote gives the date and the number of apps, and says that not every point applies to every app. The last card says when Speis is the wrong choice: for nutrition tracking, for stores outside Germany and Austria and for receipts Speis can’t read fully.
+
+### Price and platform are left out on purpose
+
+Speis is moving to a free plan with a paid plan above it, and to the App Store and Play Store. The homepage therefore makes no claim about price, scan limits or installing. The table above shows where a free plan would have to sit to compare well: the capped free plans reviewed allow between 3 scans a month and 5 a week, and most paid plans cost between 4 and 8 euros or dollars a month.
+
+### Not verified
+
+- Cooklist’s website returned only a title. Its row comes from the US App Store listing.
+- SeePantry and Fango show no prices on the web. Pantry Bliss’s free-plan details come from a page summary.
+- No app was tested with a German receipt. Statements about German and Austrian stores come from marketing pages.
+
+### Design references
+
+The layout borrows patterns that recur on homepages collected on [Mobbin](https://mobbin.com/explore), among them Yellowbird, MANA, Graza, Slush, Maxima, Superr, Busy Bee, Cash App, Wise and Duolingo: display type that fills the screen with stickers over the letters, colour-blocked sections with one dark band, rotated stamp badges, marquee dividers and oversized pill buttons. The comparison as one big number per side follows Humble, Titan, David and Pitch. From PostHog’s site come only three small touches: buttons that press down, highlighter marks and a candid note about when the product doesn’t fit.
 
 ## What to validate with visitors
 

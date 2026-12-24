@@ -1,0 +1,584 @@
+/* The homepage as a grocery poster: flat colour, hard edges, groceries that move. */
+.site-landing {
+  overflow-x: clip;
+}
+
+/* Header: one floating pill. */
+.site-landing .site-bar {
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+.site-landing .site-bar > div {
+  pointer-events: auto;
+  height: calc(var(--bar) - 18px);
+  margin-top: 12px;
+  padding-inline: 18px 10px;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--paper);
+  box-shadow: 0 4px 0 var(--edge);
+}
+.site-landing .site-login {
+  --lip: 3px;
+  background: var(--lime);
+  color: var(--ink);
+}
+.site-landing .site-login:hover {
+  background: var(--pop);
+  color: var(--ink);
+}
+
+/* Shared pieces. */
+.site-kicker {
+  display: inline-block;
+  padding: 7px 16px;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--lime);
+  box-shadow: 3px 3px 0 var(--edge);
+  rotate: -2deg;
+}
+.speis-public p.site-kicker {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 850;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+.site-landing :is(.site-start, .site-how, .site-login) {
+  border: 2px solid var(--edge);
+  box-shadow: 0 var(--lip, 5px) 0 var(--edge);
+  transition:
+    translate 0.12s,
+    box-shadow 0.12s,
+    background-color 0.18s;
+}
+.site-landing .site-how {
+  background: var(--paper);
+}
+.site-landing :is(.site-start, .site-how, .site-login):hover {
+  translate: 0 -2px;
+  box-shadow: 0 calc(var(--lip, 5px) + 2px) 0 var(--edge);
+}
+.site-landing .site-start:hover {
+  background: var(--action);
+}
+.site-landing :is(.site-start, .site-how, .site-login):active {
+  translate: 0 var(--lip, 5px);
+  box-shadow: 0 0 0 var(--edge);
+}
+.swap-title em {
+  display: inline-block;
+}
+.site-landing :is(h1, h2, .swap-title) em {
+  background: linear-gradient(transparent 58%, var(--marker) 58% 92%, transparent 92%) no-repeat;
+  padding-inline: 0.08em;
+  margin-inline: -0.08em;
+}
+
+/* Hero. */
+.site-landing .pantry-hero {
+  position: relative;
+  margin-top: calc(-1 * var(--bar));
+  padding-top: calc(var(--bar) + clamp(18px, 3vw, 44px));
+  isolation: isolate;
+}
+.pantry-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 50%;
+  top: clamp(180px, 26vw, 380px);
+  width: max(150vw, 1500px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: repeating-conic-gradient(var(--lemon) 0 7.5deg, transparent 7.5deg 15deg);
+  mask: radial-gradient(closest-side, #000 8%, transparent 62%);
+  opacity: 0.55;
+}
+.hero-copy {
+  position: relative;
+}
+.site-landing .pantry-hero h1 {
+  margin-top: clamp(14px, 1.6vw, 22px);
+  font-size: clamp(44px, min(13.2vw, 15.5svh), 164px);
+  line-height: 0.9;
+  letter-spacing: -0.062em;
+}
+.pantry-hero h1 > * {
+  display: block;
+}
+.site-landing .pantry-hero em {
+  width: fit-content;
+  margin-inline: auto;
+}
+.site-landing .hero-sub {
+  max-width: 47ch;
+  margin: clamp(16px, 2vw, 26px) auto clamp(18px, 2vw, 26px);
+  color: var(--forest);
+  font-weight: 650;
+}
+.hero-stickers span {
+  --size: clamp(46px, 6.6vw, 98px);
+  position: absolute;
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  aspect-ratio: 1;
+  border: 2px solid var(--edge);
+  border-radius: 28%;
+  background: var(--tint);
+  box-shadow: var(--hard);
+  rotate: var(--turn);
+  translate: calc(var(--lean-x, 0) * var(--depth) * 1px) calc(var(--lean-y, 0) * var(--depth) * 1px);
+  transition: translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.hero-stickers span:nth-child(1) {
+  --tint: #ffd0c2;
+  --turn: -12deg;
+  --depth: 46;
+  left: 3%;
+  top: 4%;
+}
+.hero-stickers span:nth-child(2) {
+  --tint: #c3e3ff;
+  --turn: 9deg;
+  --depth: -34;
+  right: 4%;
+  top: 0;
+}
+.hero-stickers span:nth-child(3) {
+  --tint: #ffe9a8;
+  --turn: 14deg;
+  --depth: 62;
+  left: -1%;
+  top: 43%;
+}
+.hero-stickers span:nth-child(4) {
+  --tint: #d9f2b4;
+  --turn: -8deg;
+  --depth: -58;
+  right: -1%;
+  top: 37%;
+}
+.hero-stickers span:nth-child(5) {
+  --tint: #f6dcb9;
+  --turn: -6deg;
+  --depth: 28;
+  left: 9%;
+  top: 78%;
+}
+.hero-stickers span:nth-child(6) {
+  --tint: #fff3b0;
+  --turn: 11deg;
+  --depth: -40;
+  right: 8%;
+  top: 74%;
+}
+.hero-stickers span:nth-child(7) {
+  --tint: #fff;
+  --turn: 6deg;
+  --depth: 80;
+  left: 23%;
+  top: -3%;
+  --size: clamp(38px, 4.2vw, 62px);
+}
+.hero-stickers span:nth-child(8) {
+  --tint: #ffd3dd;
+  --turn: -14deg;
+  --depth: -72;
+  right: 23%;
+  top: -1%;
+  --size: clamp(38px, 4.2vw, 62px);
+}
+
+/* The stage: the demo stands on a slab that carries the store logos. */
+.hero-stage {
+  position: relative;
+  width: min(calc(100% - 24px), 1360px);
+  margin: clamp(76px, 7vw, 104px) auto 0;
+  border: 2px solid var(--edge);
+  border-radius: clamp(28px, 4vw, 56px);
+  background:
+    radial-gradient(#0d2f2118 1.6px, transparent 1.7px) 0 0 / 20px 20px,
+    var(--lime);
+  box-shadow: 0 8px 0 var(--edge);
+}
+.site-landing .pantry-art {
+  margin-top: clamp(-96px, -6.4vw, -58px);
+  padding: 0 0 clamp(34px, 4vw, 54px);
+}
+.site-landing .intelligence-demo {
+  border: 2px solid var(--edge);
+  box-shadow: 7px 9px 0 var(--edge);
+}
+.site-landing .pantry-art .pantry-slip {
+  border: 2px solid var(--edge);
+  box-shadow: 5px 6px 0 var(--edge);
+}
+.site-landing .pantry-art .pantry-slip::after {
+  content: none;
+}
+.hero-stamp {
+  position: absolute;
+  z-index: 2;
+  top: clamp(-76px, -5vw, -40px);
+  left: clamp(8px, 3vw, 48px);
+  width: clamp(92px, 10.5vw, 150px);
+  overflow: visible;
+  fill: var(--ink);
+  font: 850 17px / 1 var(--font-sans);
+  letter-spacing: 0.04em;
+}
+.hero-stamp circle {
+  fill: var(--pop);
+  stroke: var(--edge);
+  stroke-width: 3.5;
+}
+.hero-stamp text:last-child {
+  font: 700 52px / 1 var(--font-display);
+  letter-spacing: -0.04em;
+}
+.site-landing .store-line {
+  padding: 0 clamp(14px, 3vw, 40px) clamp(24px, 3vw, 38px);
+  background: none;
+  color: var(--ink);
+}
+.site-landing .store-line li {
+  align-items: center;
+  height: clamp(36px, 3.6vw, 50px);
+  padding: 0 clamp(7px, 0.9vw, 12px);
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 2px 3px 0 var(--edge);
+}
+.site-landing .store-line ul {
+  gap: 10px clamp(8px, 1vw, 12px);
+}
+.site-landing .store-line img {
+  height: clamp(18px, 1.9vw, 26px);
+}
+
+/* The story: five numbered scenes that take turns left and right. */
+.site-landing .kitchen-story {
+  counter-reset: stop;
+}
+.site-landing .kitchen-story h2 {
+  font-size: clamp(40px, 7.4vw, 104px);
+  line-height: 0.95;
+  margin-bottom: clamp(40px, 6vw, 92px);
+}
+.site-landing .story-copy::before {
+  content: "0" counter(stop);
+  display: block;
+  margin-bottom: clamp(10px, 1.6vw, 22px);
+  color: transparent;
+  font: italic 600 clamp(64px, 9vw, 132px) / 0.8 var(--font-display);
+  letter-spacing: -0.06em;
+  -webkit-text-stroke: 2px var(--accent);
+}
+.site-landing .story-copy h3 {
+  font-size: clamp(34px, 4.4vw, 62px);
+  line-height: 1;
+}
+.site-landing .story-step > :last-child {
+  border: 2px solid var(--edge);
+  box-shadow: 8px 10px 0 var(--edge);
+  rotate: 0.8deg;
+}
+.site-landing .story-step:nth-child(even) > :last-child {
+  rotate: -0.8deg;
+}
+@media (min-width: 768px) {
+  .site-landing .story-step:nth-child(even) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+  .site-landing .story-step:nth-child(even) .story-copy {
+    order: 2;
+  }
+}
+
+/* Questions: the heading stays while the answers scroll. */
+.site-landing .site-faq {
+  max-width: none;
+}
+.site-landing .site-faq h2 {
+  font-size: clamp(40px, 6vw, 88px);
+  line-height: 0.95;
+}
+.site-landing .site-faq details {
+  margin-top: 12px;
+  padding-inline: clamp(16px, 2vw, 26px);
+  border: 2px solid var(--edge);
+  border-radius: 22px;
+  background: var(--paper);
+  transition:
+    box-shadow 0.18s,
+    translate 0.18s;
+}
+.site-landing .site-faq details[open] {
+  background: var(--lime);
+  color: var(--ink);
+  box-shadow: var(--hard);
+  translate: -2px -2px;
+}
+.site-landing .site-faq details[open] :is(p, summary) {
+  color: var(--ink);
+}
+@media (min-width: 900px) {
+  .site-landing .site-faq {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    column-gap: clamp(32px, 6vw, 96px);
+    align-items: start;
+  }
+  .site-landing .site-faq h2 {
+    grid-row: 1 / span 12;
+    position: sticky;
+    top: calc(var(--header-height) + 40px);
+    margin: 0;
+    text-align: left;
+  }
+  .site-landing .site-faq details {
+    grid-column: 2;
+  }
+  .site-landing .site-faq details:first-of-type {
+    margin-top: 0;
+  }
+}
+
+/* Closing slab and footer share one dark field. */
+.site-landing .site-cta {
+  position: relative;
+  margin-top: var(--section-space);
+  padding-top: clamp(48px, 7vw, 104px);
+  border: 2px solid var(--edge);
+  border-bottom: 0;
+  border-radius: clamp(28px, 5vw, 64px) clamp(28px, 5vw, 64px) 0 0;
+  background: #103c2a;
+  color: #fffcf4;
+}
+.site-landing .site-cta h2 {
+  font-size: clamp(42px, 8vw, 124px);
+  line-height: 0.92;
+}
+.site-landing .site-cta h2 em {
+  display: block;
+  width: fit-content;
+  --marker: #2f7a4f;
+  --accent: #c9f27c;
+}
+.site-landing .site-cta p {
+  margin-top: 22px;
+  color: #d7ead8;
+  font-size: clamp(17px, 1.5vw, 21px);
+}
+.site-landing .site-cta .site-start {
+  --edge: #050f0a;
+  min-height: 64px;
+  padding-inline: 32px;
+  background: var(--pop);
+  color: var(--ink);
+  font-size: 19px;
+}
+.site-landing .site-cta img {
+  width: min(34vw, 420px);
+  filter: drop-shadow(0 18px 0 #0000002e);
+}
+.site-landing .site-foot {
+  position: relative;
+  overflow: clip;
+}
+.foot-word {
+  grid-column: 1 / -1;
+  margin: clamp(12px, 3vw, 40px) 0 calc(-1 * clamp(42px, 5vw, 76px) - 0.19em);
+  color: transparent;
+  font: 650 min(34vw, 460px) / 0.8 var(--font-display);
+  letter-spacing: -0.06em;
+  text-align: center;
+  -webkit-text-stroke: 2px #ffffff38;
+  user-select: none;
+}
+
+@media (max-width: 767px) {
+  .site-landing .site-bar > div {
+    width: calc(100% - 16px);
+    height: calc(var(--bar) - 14px);
+    margin-top: 8px;
+    padding-inline: 10px 6px;
+  }
+  .site-landing .site-tools {
+    margin-right: 0;
+    gap: 2px;
+  }
+  .site-landing .site-login {
+    --lip: 2px;
+    min-height: 40px;
+  }
+  .site-landing .pantry-hero {
+    padding-top: calc(var(--bar) + 16px);
+  }
+  .speis-public p.site-kicker {
+    font-size: 12px;
+    padding: 5px 12px;
+  }
+  .hero-stickers span {
+    box-shadow: 3px 3px 0 var(--edge);
+  }
+  .hero-stickers span:nth-child(n + 5) {
+    display: none;
+  }
+  .hero-stickers span:nth-child(1) {
+    left: -22px;
+    top: -6px;
+  }
+  .hero-stickers span:nth-child(2) {
+    right: -20px;
+    top: -10px;
+  }
+  .hero-stickers span:nth-child(3) {
+    left: -26px;
+    top: auto;
+    bottom: 2px;
+  }
+  .hero-stickers span:nth-child(4) {
+    right: -24px;
+    top: auto;
+    bottom: 8px;
+  }
+  .hero-stage {
+    margin-top: 76px;
+  }
+  .hero-stamp {
+    top: auto;
+    left: auto;
+    right: 10px;
+    bottom: -38px;
+    width: 88px;
+  }
+  .site-landing .store-line {
+    padding-bottom: 34px;
+  }
+  .site-landing .pantry-art {
+    margin-top: -52px;
+    padding-bottom: 28px;
+  }
+  .site-landing .story-step > :last-child {
+    box-shadow: 5px 6px 0 var(--edge);
+    rotate: none;
+  }
+  .site-landing .site-cta img {
+    width: 200px;
+  }
+}
+
+@media (max-width: 375px) {
+  .site-landing .site-bar > div {
+    width: calc(100% - 10px);
+    padding-inline: 8px 2px;
+  }
+  .site-landing .site-theme,
+  .site-landing .site-menu-trigger {
+    width: 38px;
+  }
+  .site-landing .site-language {
+    min-width: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pantry-hero::before {
+    animation: turn 140s linear infinite;
+  }
+  .hero-stamp {
+    animation: turn 26s linear infinite;
+  }
+  .hero-stickers span > svg {
+    animation: bob 5.2s ease-in-out infinite alternate;
+  }
+  .hero-stickers span:nth-child(even) > svg {
+    animation-duration: 6.4s;
+    animation-direction: alternate-reverse;
+  }
+  .hero-stickers span {
+    animation: land 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+  .hero-stickers span:nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .hero-stickers span:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+  .hero-stickers span:nth-child(4) {
+    animation-delay: 0.24s;
+  }
+  .hero-stickers span:nth-child(n + 5) {
+    animation-delay: 0.32s;
+  }
+  .site-landing .pantry-hero em {
+    animation: mark 0.7s 0.25s cubic-bezier(0.3, 0.9, 0.3, 1) backwards;
+  }
+  @supports (animation-timeline: view()) {
+    .site-landing .story-step > *,
+    .effort-card,
+    .site-landing .site-faq details {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 42%;
+    }
+    @media (min-width: 768px) {
+      .swap {
+        animation: rise linear both;
+        animation-timeline: view();
+        animation-range: entry 0% entry 42%;
+      }
+    }
+    .foot-word {
+      animation: slide linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 60%;
+    }
+  }
+}
+@keyframes turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes bob {
+  from {
+    transform: translateY(-5%) rotate(-4deg);
+  }
+  to {
+    transform: translateY(5%) rotate(4deg);
+  }
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+@keyframes mark {
+  from {
+    background-size: 0 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(56px) scale(0.96);
+  }
+}
+@keyframes slide {
+  from {
+    transform: translateY(40%);
+  }
+}
