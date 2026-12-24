@@ -973,7 +973,15 @@
     },
     "scanBarcode": "Barcode",
     "showCamera": "Show the camera",
-    "hideCamera": "Hide the camera"
+    "hideCamera": "Hide the camera",
+    "replaced": {
+      "ask": "Still have the {{name}} from {{date}}?",
+      "askOpen": "Still have the open {{name}} from {{date}}?",
+      "still": "Still here",
+      "usedUp": "Used up",
+      "thrown": "Threw it out",
+      "kept": "{{name}} is still here"
+    }
   },
   "login": {
     "tagline": "Speis reads even blurry receipts and learns from your corrections.",

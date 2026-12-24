@@ -973,7 +973,15 @@
     },
     "scanBarcode": "Barcode",
     "showCamera": "Kamera zeigen",
-    "hideCamera": "Kamera ausblenden"
+    "hideCamera": "Kamera ausblenden",
+    "replaced": {
+      "ask": "Noch {{name}} vom {{date}} da?",
+      "askOpen": "Noch {{name}} vom {{date}} da? War schon offen.",
+      "still": "Noch da",
+      "usedUp": "Aufgebraucht",
+      "thrown": "Weggeworfen",
+      "kept": "{{name}} ist noch da"
+    }
   },
   "login": {
     "tagline": "Speis liest selbst unscharfe Bons und lernt aus deinen Korrekturen.",
