@@ -1051,7 +1051,8 @@ async def test_emailed_pdf_uses_collector_stores_capture_and_returns_capture_id(
 ) -> None:
     """With collection on, emailed PDFs fall back to models, store `receipt.pdf` + `record.json`
     with `kind='email'`, save `capture_id` on `WaitingReceipt`, and skip non-PDF attachments."""
-    address = await receipt_address(anna)
+    address = await enable_auto(anna)
+    await anna.send(command("link_receipt_text", text="BANANEN", food_id=MILK))
     bucket = FakeBucket()
     scanned = text_pdf()
     seen: list[bytes] = []
@@ -1123,3 +1124,13 @@ async def test_emailed_pdf_with_redact_receipts_uses_local_parser_without_models
     opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{item['id']}")
     assert opened.status_code == 200
     assert opened.json()["capture_id"] is None
+
+
+async def enable_auto(anna: Home) -> str:
+    path = f"/api/households/{anna.id}"
+    assert (await anna.client.get(path)).json()["auto_add_ebons"] is False
+    response = await anna.client.patch(path + "/auto-add-ebons", json={"auto_add_ebons": True})
+    assert response.status_code == 200, response.text
+    assert (await anna.client.get(path)).json()["auto_add_ebons"] is True
+    await anna.send(command("link_receipt_text", text="MILCH", food_id=MILK))
+    return await receipt_address(anna)

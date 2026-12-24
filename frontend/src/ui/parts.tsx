@@ -544,6 +544,7 @@ export function Spinner({ className = "size-4" }: { className?: string }) {
 /** A setting that is on or off, as a card with a title and a line under it. */
 export function SwitchRow({
   busy = false,
+  locked = false,
   title,
   line,
   checked,
@@ -553,6 +554,7 @@ export function SwitchRow({
   line: string;
   checked: boolean;
   busy?: boolean;
+  locked?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -565,18 +567,19 @@ export function SwitchRow({
         type="checkbox"
         role="switch"
         disabled={busy}
+        aria-disabled={locked || busy}
         aria-busy={busy}
         aria-checked={checked}
         checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
+        onChange={(event) => !locked && onChange(event.target.checked)}
         className="sr-only"
       />
       <span
         aria-hidden="true"
-        className={`relative ${busy ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 ${checked ? "bg-brand" : "bg-bar-off"}`}
+        className={`relative ${busy || locked ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 motion-reduce:duration-0 ${checked ? "bg-brand" : "bg-bar-off"}`}
       >
         <span
-          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm transition-[left] duration-150 ${checked ? "left-[23px]" : "left-[3px]"}`}
+          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm left-[3px] transition-transform duration-150 motion-reduce:duration-0 ${checked ? "translate-x-5" : ""}`}
         />
       </span>
     </label>

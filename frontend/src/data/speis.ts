@@ -16,6 +16,7 @@ export type ApiTrip = Schemas["Trip"];
 export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
 export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
+export type ImportedEbon = Schemas["ImportedEbon"];
 export type ApiReceipt = Schemas["Receipt"];
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
@@ -57,6 +58,11 @@ export interface SpeisData {
   readReceipt(householdId: string, pdf: Blob): Promise<ApiReceipt>;
   readReceiptPhoto(householdId: string, images: Blob[]): Promise<ApiReceipt>;
   /** Null while receipts by email is not set up on this server. */
+  autoAdd(id: string, enabled: boolean): Promise<ApiHousehold>;
+  imports(id: string): Promise<ImportedEbon[]>;
+  reviewImport(id: string, batch: string): Promise<Schemas["Add"][]>;
+  correctImport(id: string, batch: string, commands: Command[]): Promise<void>;
+  changeImport(id: string, batch: string, action: "dismiss" | "undo"): Promise<void>;
   receiptAddress(householdId: string): Promise<string | null>;
   newReceiptAddress(householdId: string): Promise<string>;
   receiptShortcut(householdId: string): Promise<ApiReceiptShortcutLink>;

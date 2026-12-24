@@ -1,16 +1,22 @@
+import { useMutation } from "@tanstack/react-query";
 import { Navigate } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EbonImports } from "../add/EbonImports";
 import { EMAIL_STORES, StoreLogo } from "../add/ReceiptStores";
 import {
   useForwardingRequests,
+  useHousehold,
+  useHouseholdAdmin,
   useMe,
   useReceiptAddress,
   useReceiptMailboxes,
 } from "../data/queries";
 import type { ApiForwardingRequest } from "../data/speis";
 import { Icon } from "../ui/Icon";
+import { SwitchRow } from "../ui/parts";
 import { useToast } from "../ui/toast";
+import { useOnline } from "../ui/useOnline";
 import { HINT_TEXT, IconButton, SMALL_BUTTON, Step, useCopy, useServerChange } from "./parts";
 
 // The names of the mail services the server knows, by their key.
@@ -284,7 +290,9 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
             })}
           </p>
         </div>
+        <AutoAdd key={householdId} householdId={householdId} />
         <OtherMailboxes householdId={householdId} />
+        <EbonImports key={`recent${householdId}`} householdId={householdId} history />
         <Forwarding householdId={householdId} email={email} guide={guide} />
         <ul className="m-0 list-none p-0">
           {EMAIL_STORES.map((store) => (
@@ -303,5 +311,31 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
         </ul>
       </div>
     </section>
+  );
+}
+
+function AutoAdd({ householdId }: { householdId: string }) {
+  const { t } = useTranslation();
+  const online = useOnline();
+  const enabled = useHousehold(householdId).data?.autoAddEbons;
+  const admin = useHouseholdAdmin(householdId);
+  const save = useMutation({ mutationFn: admin.autoAdd, retry: false });
+  if (enabled == null) return <div className="min-h-28 animate-skeleton rounded-2xl bg-chip" />;
+  return (
+    <div className="border-divider border-t">
+      <SwitchRow
+        title={t("ebon.title")}
+        line={t("ebon.help")}
+        checked={enabled}
+        locked={!online || save.isPending}
+        onChange={(value) => save.mutate(value)}
+      />
+      <div
+        role="status"
+        className={save.isError ? "px-3.5 pb-3 text-sm text-danger-ink" : "sr-only"}
+      >
+        {save.isSuccess ? t("ebon.saved") : save.isError ? t("ebon.failed") : ""}
+      </div>
+    </div>
   );
 }

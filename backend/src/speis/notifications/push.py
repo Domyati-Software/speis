@@ -141,6 +141,8 @@ class Push(Struct, frozen=True):
 def message_badge(message: Message) -> int | None:
     """The app icon badge count this push implies, or None when it leaves the badge alone."""
     match message:
+        case ReceiptArrived(automatic=True):
+            return None
         case Expiring(count=count) | ReceiptArrived(count=count):
             return count
         case Check() | ForwardingRequested() | TripStarted() | FirstCheckDue():

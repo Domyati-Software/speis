@@ -13,7 +13,7 @@ from uuid import UUID
 import anyio
 from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
 from litestar import Controller, Litestar, Request, Response, delete, get, post
-from litestar.background_tasks import BackgroundTask
+from litestar.background_tasks import BackgroundTask, BackgroundTasks
 from litestar.di import NamedDependency
 from litestar.exceptions import (
     ClientException,
@@ -23,7 +23,7 @@ from litestar.exceptions import (
 )
 from litestar.params import FromPath, HeaderParameter, JSONBody, SkipValidation
 from msgspec import Meta, Struct
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, func, select, update
 from sqlalchemy import delete as sql_delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -32,6 +32,7 @@ from speis.analytics import Analytics, capture_receipt_imported
 from speis.auth.origin import SKIP_ORIGIN_CHECK
 from speis.config import Settings
 from speis.db.models import (
+    EbonImport,
     FailedReceiptMail,
     ForwardingConfirmation,
     Household,
@@ -49,6 +50,7 @@ from speis.receipts.authorizations import (
     purge_confirmations,
     sender_ids,
 )
+from speis.receipts.automatic import RECOVERY, receive_ebon
 from speis.receipts.collect import Collector
 from speis.receipts.lines import NotAReceipt
 from speis.receipts.mail import (
@@ -326,6 +328,7 @@ class _Outcome:
     summary: str
     fields: dict[str, object] = field(default_factory=dict)
     notice: Notice | None = None
+    added: tuple[Notice, ...] = ()
 
 
 def _dropped(reason: str, **fields: object) -> _Outcome:
@@ -371,11 +374,17 @@ async def inbound_receipts(
         request, recipient, envelope_from, settings, db_session, collector, push, analytics
     )
     logger.info("%s", outcome.summary, extra=outcome.fields)
-    notice = outcome.notice
-    if notice is None or push is None:
+    notices = list(outcome.added)
+    if outcome.notice:
+        notices.append(outcome.notice)
+    if not notices or push is None:
         return Response(None, status_code=204)
     return Response(
-        None, status_code=204, background=BackgroundTask(push_quietly, sessions, notice, push)
+        None,
+        status_code=204,
+        background=BackgroundTasks(
+            [BackgroundTask(push_quietly, sessions, notice, push) for notice in notices]
+        ),
     )
 
 
@@ -649,12 +658,33 @@ async def _take_mail(
             parts=sorted({part.get_content_type() for part in message.walk()}),
         )
     arrived: list[StoreReceipt] = []
+    waiting: list[StoreReceipt] = []
+    added: list[Notice] = []
+    home = await db_session.get_one(Household, household_id)
+    recipients: list[UUID] | None = None
     for receipt, capture_id, upload in parsed:
-        kept = await keep_waiting(
-            db_session, household_id, receipt, via="mail", capture_id=capture_id, upload=upload
-        )
-        if kept.new:
-            arrived.append(receipt)
+        arrival = await receive_ebon(db_session, home, receipt, capture_id, upload, owner_ids[0])
+        if arrival is None:
+            continue
+        receipt_id, count = arrival
+        arrived.append(receipt)
+        if not count:
+            waiting.append(receipt)
+        elif push:
+            if recipients is None:
+                recipients = list(
+                    await db_session.scalars(
+                        select(Membership.user_id).where(Membership.household_id == household_id)
+                    )
+                )
+            added.append(
+                Notice(
+                    recipients,
+                    ReceiptArrived(1, STORE_NAMES[receipt.store], count, automatic=True),
+                    f"/h/{household_id}/",
+                    f"ebon:{receipt_id}",
+                )
+            )
     if not parsed:
         return _dropped(
             f"no PDF is a readable receipt: {', '.join(refused)}",
@@ -673,8 +703,8 @@ async def _take_mail(
                 item_count=len(receipt.lines),
             )
     notice = (
-        await _receipt_notice(db_session, household_id, arrived[0], len(arrived), push)
-        if arrived
+        await _receipt_notice(db_session, household_id, waiting[0], len(waiting), push)
+        if waiting
         else None
     )
     kept = ", ".join(f"{receipt.store} ({len(receipt.lines)} lines)" for receipt, _, _ in parsed)
@@ -683,6 +713,7 @@ async def _take_mail(
         f"Kept receipt mail: {kept}{refused_part}",
         {"household_id": household_id, "refused": refused},
         notice,
+        tuple(added),
     )
 
 
@@ -706,6 +737,12 @@ async def _mail_arrived(
 async def forget_old_receipts(db: AsyncSession) -> None:
     """Receipts nobody reviewed in KEEP_WAITING go away, and so do requests to confirm
     forwarding."""
+    # Keep only the fingerprints for replay protection after recovery expires.
+    await db.execute(
+        update(EbonImport)
+        .where(EbonImport.received_at < func.now() - RECOVERY, EbonImport.items != [])
+        .values(items=[], seen=[])
+    )
     for table in (FailedReceiptMail, WaitingReceipt, ForwardingConfirmation):
         await db.execute(sql_delete(table).where(table.received_at < func.now() - KEEP_WAITING))
 

@@ -854,6 +854,7 @@ export function useHouseholdAdmin(householdId: string) {
         if (before) queryClient.setQueryData(key, change(before));
         return () => queryClient.setQueryData(key, before);
       },
+      autoAdd: (enabled: boolean) => data.autoAdd(householdId, enabled).then(store),
       rename: (name: string) => data.renameHousehold(householdId, name).then(store),
       setRole: (userId: string, role: Role) =>
         data.setMemberRole(householdId, userId, role).then(store),

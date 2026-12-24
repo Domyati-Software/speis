@@ -56,7 +56,7 @@ export function LeaveReceiptSheet({
   );
 }
 
-function BottomSheet({
+export function BottomSheet({
   title,
   body,
   onCancel,
@@ -104,7 +104,7 @@ function BottomSheet({
   );
 }
 
-function DangerButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+export function DangerButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

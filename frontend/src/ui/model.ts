@@ -102,6 +102,7 @@ export type Household = {
   impactLastMonth?: MonthImpact;
   /** A member's mail has reached the receipt address, so receipts by email are set up. */
   getsReceiptMail: boolean;
+  autoAddEbons: boolean;
 };
 
 /** A generic food the user can add: from the frequent grid, search, a scan, or the shopping list. */

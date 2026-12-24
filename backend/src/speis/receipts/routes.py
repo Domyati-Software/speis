@@ -690,6 +690,35 @@ async def _match_candidate(
     return None
 
 
+async def recent_adds(db: AsyncSession, household_id: UUID, food_ids: set[UUID]) -> list[RecentAdd]:
+    # Lot timestamps lose earlier additions when identical lots merge.
+    recent = await db.execute(
+        select(
+            EventRow.food_id,
+            EventRow.payload["command"]["variant"].astext,
+            EventRow.units,
+            EventRow.payload["command"]["pack_size"].as_integer(),
+            EventRow.occurred_at,
+            User.display_name,
+        )
+        .join(User, User.id == EventRow.user_id)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "add",
+            EventRow.food_id.in_(food_ids),
+            EventRow.undone_by.is_(None),
+            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
+        )
+        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
+    )
+    return [
+        # Receipt quantities count packs. Stock events can count individual pieces.
+        RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
+        for food_id, variant, units, pack, at, name in recent
+        if food_id is not None
+    ]
+
+
 async def match_receipt(
     db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
 ) -> Receipt:
@@ -739,35 +768,9 @@ async def match_receipt(
             food_ids.add(item.match.food_id)
         elif isinstance(item.match, Suggested):
             food_ids.update(item.match.food_ids)
-    # Lot timestamps lose earlier additions when identical lots merge.
-    recent = await db.execute(
-        select(
-            EventRow.food_id,
-            EventRow.payload["command"]["variant"].astext,
-            EventRow.units,
-            EventRow.payload["command"]["pack_size"].as_integer(),
-            EventRow.occurred_at,
-            User.display_name,
-        )
-        .join(User, User.id == EventRow.user_id)
-        .where(
-            EventRow.household_id == household_id,
-            EventRow.kind == "add",
-            EventRow.food_id.in_(food_ids),
-            EventRow.undone_by.is_(None),
-            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
-        )
-        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
-    )
     return Receipt(
         items=items,
-        recent_adds=[
-            # Receipt quantities count packs. Stock events can count individual pieces.
-            RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
-            for food_id, variant, units, pack, at, name in recent
-            if food_id is not None
-        ]
-        or None,
+        recent_adds=await recent_adds(db, household_id, food_ids) or None,
         missing=parsed.missing,
         store=store,
     )

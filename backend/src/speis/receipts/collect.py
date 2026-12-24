@@ -96,6 +96,10 @@ class Capture(Struct, frozen=True):
 OCR = "ocr"
 
 
+class ModelOnlyReceipt(StoreReceipt, frozen=True):
+    """The PDF model's result was not independently confirmed by the local parser."""
+
+
 class Collected(Struct, frozen=True):
     receipt: StoreReceipt | None
     capture_id: UUID | None
@@ -387,9 +391,14 @@ class Collector:
         ours = local_task.result()
         reads = [task.result() for task in models]
         files = [Artifact("receipt.pdf", content, "application/pdf")]
-        return self._finish(
+        result = self._finish(
             household_id, received, ours, reads, files, images=0, redacted=False, kind=kind
         )
+        receipt = result.receipt
+        if kind == "email" and receipt and receipt != ours.receipt:
+            uncertain = ModelOnlyReceipt(receipt.lines, receipt.missing, store=receipt.store)
+            return Collected(uncertain, result.capture_id)
+        return result
 
     def _finish(
         self,

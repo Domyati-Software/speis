@@ -245,6 +245,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/auto-add-ebons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** AutoAdd */
+        patch: operations["ApiHouseholdsHouseholdIdAutoAddEbonsAutoAdd"];
+        trace?: never;
+    };
     "/api/households/{household_id}/locations/{location_id}": {
         parameters: {
             query?: never;
@@ -711,6 +728,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/ebon-imports/{import_id}/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct */
+        post: operations["ApiHouseholdsHouseholdIdEbonImportsImportIdCorrectCorrect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/ebon-imports/{import_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dismiss */
+        post: operations["ApiHouseholdsHouseholdIdEbonImportsImportIdDismissDismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/ebon-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent */
+        get: operations["ApiHouseholdsHouseholdIdEbonImportsRecent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/ebon-imports/{import_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review */
+        get: operations["ApiHouseholdsHouseholdIdEbonImportsImportIdReviewReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/households/{household_id}/ebon-imports/{import_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["ApiHouseholdsHouseholdIdEbonImportsImportIdUndoUndo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/receipt-address": {
         parameters: {
             query?: never;
@@ -931,6 +1033,10 @@ export interface components {
             api_key: string;
             api_host: string;
         };
+        /** AutoAddSetting */
+        AutoAddSetting: {
+            auto_add_ebons: boolean;
+        };
         /** AvoidDuplicate */
         AvoidDuplicate: {
             /** Format: uuid */
@@ -1009,6 +1115,10 @@ export interface components {
             lot: components["schemas"]["LotKey"];
             /** @constant */
             type: "confirm";
+        };
+        /** Correction */
+        Correction: {
+            commands: (components["schemas"]["Add"] | components["schemas"]["LinkReceiptText"] | components["schemas"]["LinkBarcode"] | components["schemas"]["CreateFood"] | components["schemas"]["CreateCategory"])[];
         };
         /** CreateCategory */
         CreateCategory: {
@@ -1226,6 +1336,7 @@ export interface components {
             locations: components["schemas"]["LocationOut"][];
             members: components["schemas"]["Member"][];
             receipt_mail_at: string | null;
+            auto_add_ebons: boolean;
             needs_invite: boolean;
         };
         /** HouseholdSummary */
@@ -1313,6 +1424,35 @@ export interface components {
             wasted_cents: number;
             /** @default false */
             exact?: boolean;
+        };
+        /** ImportedEbon */
+        ImportedEbon: {
+            /** Format: uuid */
+            id: string;
+            store: string;
+            store_key: string;
+            /** Format: date-time */
+            received_at: string;
+            /** Format: date-time */
+            deadline: string;
+            items: components["schemas"]["ImportedItem"][];
+            count: number;
+            seen: boolean;
+            undone: boolean;
+            can_undo: boolean;
+        };
+        /** ImportedItem */
+        ImportedItem: {
+            /** Format: uuid */
+            event_id: string;
+            /** Format: uuid */
+            food_id: string;
+            /** Format: uuid */
+            location_id: string;
+            name: string;
+            units: number;
+            expires_on: string | null;
+            variant: string | null;
         };
         /** Ingredient */
         Ingredient: {
@@ -2715,6 +2855,47 @@ export interface operations {
             };
         };
     };
+    ApiHouseholdsHouseholdIdAutoAddEbonsAutoAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoAddSetting"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdDetail"];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
     ApiHouseholdsHouseholdIdLocationsLocationIdDeleteLocation: {
         parameters: {
             query?: never;
@@ -4008,6 +4189,193 @@ export interface operations {
                 "application/json": components["schemas"]["ReviewIn"];
             };
         };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdEbonImportsImportIdCorrectCorrect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdEbonImportsImportIdDismissDismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, nothing follows */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdEbonImportsRecent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportedEbon"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdEbonImportsImportIdReviewReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Add"][];
+                };
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdEbonImportsImportIdUndoUndo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                import_id: string;
+                household_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Request fulfilled, nothing follows */
             204: {

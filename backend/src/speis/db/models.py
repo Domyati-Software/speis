@@ -26,6 +26,7 @@ from sqlalchemy import (
     text as sql_text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import UUID as UUIDType
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from speis.domain import (
@@ -173,6 +174,7 @@ class Household(Base):
     receipt_address: Mapped[str | None] = mapped_column(unique=True)
     # When mail from a member first reached the receipt address, so forwarding is set up.
     receipt_mail_at: Mapped[datetime | None]
+    auto_add_ebons: Mapped[bool] = mapped_column(server_default="false")
     # When the last push about a shopping trip went out, so one goes out at most every 30 minutes.
     trip_pushed_at: Mapped[datetime | None]
     # Households from before the first check shipped never get it.
@@ -885,3 +887,20 @@ class McpOAuthCode(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(index=True)
     used_at: Mapped[datetime | None]
+
+
+class EbonImport(Base):
+    __tablename__ = "ebon_imports"
+    __table_args__ = (UniqueConstraint("household_id", "upload_digest"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    household_id: Mapped[UUID] = mapped_column(
+        ForeignKey("households.id", ondelete="CASCADE"), index=True
+    )
+    store: Mapped[str]
+    received_at: Mapped[datetime]
+    upload_digest: Mapped[bytes]
+    content_digest: Mapped[bytes]
+    items: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
+    seen: Mapped[list[UUID]] = mapped_column(ARRAY(UUIDType()))
+    undone: Mapped[bool] = mapped_column(default=False)
