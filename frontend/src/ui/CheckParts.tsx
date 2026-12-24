@@ -9,7 +9,7 @@ import {
   type GoneLot,
   recap,
 } from "./checkSession";
-import { type CheckScope, countedRatePerDay, type DriftReason } from "./drift";
+import { countedRatePerDay, type DriftReason } from "./drift";
 import { Icon, type IconName } from "./Icon";
 import {
   type FoodChoice,
@@ -59,7 +59,7 @@ export function CheckShell({
     <>
       <div
         inert={inert}
-        className="check-shell mx-auto flex min-h-dvh max-w-(--frame-task) flex-col gap-3 bg-canvas pt-[max(16px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(16px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] [@media(max-height:42rem)]:gap-1.5"
+        className="check-shell page-enter mx-auto flex min-h-dvh max-w-(--frame-task) flex-col gap-3 bg-canvas pt-[max(16px,env(safe-area-inset-top))] pr-[max(16px,env(safe-area-inset-right))] pb-[calc(16px+env(safe-area-inset-bottom))] pl-[max(16px,env(safe-area-inset-left))] [@media(max-height:42rem)]:gap-1.5"
       >
         <div className="flex items-center justify-between gap-2">
           <button
@@ -159,14 +159,16 @@ export function FullCheckLink({
 export function CheckDone({
   householdId,
   session,
-  scope,
+  title,
+  showFullCheck,
   added,
   onStepBack,
   onReclassify,
 }: {
   householdId: string;
   session: CheckSession;
-  scope: CheckScope;
+  title: string;
+  showFullCheck: boolean;
   added: number;
   onStepBack?: () => void;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
@@ -223,7 +225,7 @@ export function CheckDone({
         >
           <Icon name="check" size={36} strokeWidth={2.5} />
         </span>
-        <h2 className="detail-title">{t("check.doneTitle")}</h2>
+        <h2 className="detail-title">{title}</h2>
         <p className="flex items-center gap-1.5 text-sm font-bold text-ink-2 tabular-nums">
           <Icon name="clock" size={16} />
           {took}
@@ -248,7 +250,7 @@ export function CheckDone({
       </div>
       {totals.gone.length > 0 && (
         <section className="mt-2 flex flex-col gap-2">
-          <h3 className="mx-1 text-base font-extrabold text-ink">
+          <h3 className="section-title mx-1">
             {t("flows.check.goneTitle", { count: totals.gone.length })}
           </h3>
           <div className="overflow-hidden surface-group shadow-xs">
@@ -307,10 +309,10 @@ export function CheckDone({
         >
           {t("flows.check.back")}
         </Link>
-        {(onStepBack || scope !== "all") && (
+        {(onStepBack || showFullCheck) && (
           <div
             className={
-              onStepBack && scope !== "all" ? "flex justify-between gap-2" : "flex justify-center"
+              onStepBack && showFullCheck ? "flex justify-between gap-2" : "flex justify-center"
             }
           >
             {onStepBack && (
@@ -319,7 +321,7 @@ export function CheckDone({
                 {t("check.backToLast")}
               </button>
             )}
-            {scope !== "all" && <FullCheckLink householdId={householdId} compact />}
+            {showFullCheck && <FullCheckLink householdId={householdId} compact />}
           </div>
         )}
       </div>

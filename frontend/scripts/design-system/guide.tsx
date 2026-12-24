@@ -687,6 +687,7 @@ function sampleLot(food: (typeof sampleFoods)[number], today: IsoDate): StockIte
     expiresOn,
     dateKind: food.dateKind,
     openedOn: null,
+    frozenOn: null,
     needsReview: false,
     estimated: false,
     homemade: false,

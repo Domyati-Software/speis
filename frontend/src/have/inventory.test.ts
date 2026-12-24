@@ -49,3 +49,11 @@ it("distinguishes no matches from restocking the last empty food", () => {
   const restocked = { ...inventory, items: [...inventory.items, stockItem("d", "butter")] };
   expect(browseInventory(restocked, filters).activeLocation.kind).toBe("all");
 });
+
+it("falls back to all places when a linked place no longer exists", () => {
+  const gone = { ...NO_FILTERS, location: { kind: "location" as const, id: "deleted-freezer" } };
+  expect(browseInventory(inventory, gone).activeLocation).toEqual({ kind: "all" });
+  expect(browseInventory({ ...inventory, locations: [] }, gone).activeLocation).toEqual(
+    gone.location,
+  );
+});

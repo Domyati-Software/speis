@@ -6,6 +6,7 @@ import { haptic } from "../ui/haptics";
 import { Icon } from "../ui/Icon";
 import { MoveSheet, useCanMove } from "../ui/MoveSheet";
 import {
+  agoLabel,
   formatDayMonth,
   isDrink,
   type Level,
@@ -199,6 +200,13 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
               }}
             />
           </div>
+        </div>
+      )}
+
+      {lot.frozenOn && (
+        <div className="flex items-center gap-1.5 text-note font-semibold text-ink-3">
+          <Icon name="snow" size={14} />
+          {t("stock.frozenWhen", { when: agoLabel(lot.frozenOn, today, t, language) })}
         </div>
       )}
 

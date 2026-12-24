@@ -56,7 +56,8 @@
     "openedWhenCap": "Geöffnet {{when}}",
     "sealed": "Verschlossen",
     "pieceCount_one": "{{count}} Stück",
-    "pieceCount_other": "{{count}} Stück"
+    "pieceCount_other": "{{count}} Stück",
+    "frozenWhen": "Eingefroren {{when}}"
   },
   "actions": {
     "eat": "Aufessen",
@@ -246,7 +247,10 @@
       "more": "Mehr übrig",
       "confirm": "Bestätigen",
       "noneLeft": "Keine mehr (Weg)"
-    }
+    },
+    "placeTitle": "{{place}} prüfen",
+    "placeNothing": "{{place}}: Heute ist hier schon alles geprüft.",
+    "placeDone": "{{place}} ist aktuell"
   },
   "detail": {
     "manage": "{{name}} verwalten",

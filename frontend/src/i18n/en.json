@@ -56,7 +56,8 @@
     "openedWhenCap": "Opened {{when}}",
     "sealed": "Sealed",
     "pieceCount_one": "{{count}} piece",
-    "pieceCount_other": "{{count}} pieces"
+    "pieceCount_other": "{{count}} pieces",
+    "frozenWhen": "Frozen {{when}}"
   },
   "actions": {
     "eat": "Eat",
@@ -246,7 +247,10 @@
       "more": "More remaining",
       "confirm": "Confirm",
       "noneLeft": "None left (Gone)"
-    }
+    },
+    "placeTitle": "Check {{place}}",
+    "placeNothing": "{{place}}: everything here was checked today.",
+    "placeDone": "{{place}} is up to date"
   },
   "detail": {
     "manage": "Manage {{name}}",
