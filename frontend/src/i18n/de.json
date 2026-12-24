@@ -1340,7 +1340,15 @@
       "duplicateBody": "Wenn ihr etwas von der Liste lasst, weil ihr noch genug zu Hause habt, zählt der Preis als Ersparnis. Speis zählt jede Sorte nur einmal pro Tag.",
       "rule2Title": "Woher kommen die Preise?",
       "rule2Body": "Speis nutzt den Bonpreis, wenn er vorliegt. Sonst schätzt Speis den Wert anhand früherer Einkäufe oder Referenzpreise.",
-      "sheetClose": "Verstanden"
+      "sheetClose": "Verstanden",
+      "spendingTitle": "Ausgaben nach Kategorie",
+      "spendingEmpty": "Fügt einen Kassenbon hinzu. Dann seht ihr hier, wofür euer Geld draufgeht.",
+      "spendingEmptyMonth": "Kein Kassenbon in diesem Monat.",
+      "spendingMonth": "{{month}}: {{amount}}",
+      "spendingOther": "Sonstiges",
+      "spendingMore_one": "{{count}} weitere Kategorie",
+      "spendingMore_other": "{{count}} weitere Kategorien",
+      "spendingNote": "Aus den Preisen eurer Kassenbons. Was ihr ohne Bon hinzufügt, zählt nicht mit."
     },
     "welcome": {
       "progress": "Schritt {{step}} von {{of}}",

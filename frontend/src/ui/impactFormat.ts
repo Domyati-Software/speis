@@ -25,3 +25,13 @@ export function formatWastedMoney(
   const formatted = formatMoney(cents, currency, language, false);
   return estimated ? `~−${formatted}` : `−${formatted}`;
 }
+
+export function formatMonthName(
+  isoDate: string,
+  language: Language,
+  style: "short" | "long",
+): string {
+  return new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(
+    new Date(`${isoDate}T00:00:00Z`),
+  );
+}

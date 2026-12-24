@@ -1420,6 +1420,7 @@ export interface components {
             biggest_saves: components["schemas"]["ImpactSave"][];
             top_wasted: components["schemas"]["ImpactWastedFood"][];
             entries: components["schemas"]["ImpactWasteEntry"][];
+            spending: components["schemas"]["SpendingMonth"][];
         };
         /** ImpactSave */
         ImpactSave: {
@@ -2255,6 +2256,18 @@ export interface components {
             new_variant?: string | null;
             /** @constant */
             type: "shopping_set_variant";
+        };
+        /** SpendingCategory */
+        SpendingCategory: {
+            category: string | null;
+            cents: number;
+        };
+        /** SpendingMonth */
+        SpendingMonth: {
+            /** Format: date */
+            month: string;
+            cents: number;
+            categories: components["schemas"]["SpendingCategory"][];
         };
         /** Stats */
         Stats: {

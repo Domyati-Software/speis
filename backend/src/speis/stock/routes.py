@@ -13,11 +13,11 @@ from litestar.datastructures import State
 from litestar.di import NamedDependency
 from litestar.params import FromPath, JSONBody, QueryParameter
 from msgspec import Meta, Struct
-from sqlalchemy import Date, Select, and_, func, select
+from sqlalchemy import ColumnElement, Date, Select, and_, func, select
 from sqlalchemy import cast as sql_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import EventImpact, EventRow, Household, User
+from speis.db.models import EventImpact, EventRow, Food, Household, User
 from speis.stock.apply import Discard, Freeze, Lot, UseUp
 from speis.stock.commands import AvoidDuplicate, Command, CommandKind, CommandResult
 from speis.stock.impact import RESCUE_WINDOW_DAYS, household_locale_settings
@@ -159,8 +159,25 @@ class ImpactWasteEntry(Struct):
     exact: bool = False
 
 
+class SpendingCategory(Struct):
+    """What a household paid for one food category. `category` is None for food that was
+    deleted since."""
+
+    category: str | None
+    cents: int
+
+
+class SpendingMonth(Struct):
+    """What a household paid for food it added in a month, by category, largest first."""
+
+    month: date
+    cents: int
+    categories: list[SpendingCategory]
+
+
 class ImpactReport(Struct):
-    """Household food value analytics for a timeframe (`month`, `3m`, `year`)."""
+    """Household food value analytics for a timeframe (`month`, `3m`, `year`). `spending` covers
+    the months of `months`, whatever the timeframe."""
 
     range: ImpactRange
     month: date
@@ -175,6 +192,7 @@ class ImpactReport(Struct):
     biggest_saves: list[ImpactSave]
     top_wasted: list[ImpactWastedFood]
     entries: list[ImpactWasteEntry]
+    spending: list[SpendingMonth]
 
 
 async def load_stock(db: AsyncSession, household_id: UUID) -> Stock:
@@ -288,6 +306,46 @@ async def load_events(
         ],
         next_before=rows[-1].id if len(rows) == limit else None,
     )
+
+
+async def _spending(
+    db: AsyncSession,
+    household_id: UUID,
+    local_month: ColumnElement[date],
+    months: list[date],
+    start: datetime,
+    end: datetime,
+) -> list[SpendingMonth]:
+    """What the household paid per month and food category, from the prices its receipts
+    printed. An add without a receipt price has no price to count, and an undone add was not
+    bought. The price is per pack, and `units` counts pieces when the add names a pack size."""
+    command = EventRow.payload["command"]
+    price = command["unit_price_cents"].as_integer()
+    pack = func.coalesce(command["pack_size"].as_integer(), 1)
+    rows = await db.execute(
+        select(local_month, Food.category, func.sum(price * ((EventRow.units + pack - 1) // pack)))
+        .outerjoin(Food, Food.id == EventRow.food_id)
+        .where(
+            EventRow.household_id == household_id,
+            EventRow.kind == "add",
+            EventRow.undone_by.is_(None),
+            EventRow.occurred_at >= start,
+            EventRow.occurred_at < end,
+            price.is_not(None),
+        )
+        .group_by(local_month, Food.category)
+    )
+    by_month: dict[date, list[SpendingCategory]] = defaultdict(list)
+    for month, category, cents in rows.all():
+        by_month[month].append(SpendingCategory(category=category, cents=int(cents)))
+    return [
+        SpendingMonth(
+            month=month,
+            cents=sum(entry.cents for entry in by_month[month]),
+            categories=sorted(by_month[month], key=lambda e: (-e.cents, e.category or "")),
+        )
+        for month in months
+    ]
 
 
 async def load_impact(
@@ -488,6 +546,9 @@ async def load_impact(
         biggest_saves=biggest_saves,
         top_wasted=top_wasted,
         entries=waste_entries[:50],
+        spending=await _spending(
+            db, household_id, local_month, trend_months, at(trend_months[0]), at(range_end)
+        ),
     )
 
 
