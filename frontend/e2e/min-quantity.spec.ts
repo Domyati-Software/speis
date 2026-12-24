@@ -57,9 +57,9 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
   await expect(
     page.getByRole("checkbox", { name: "Sahne×2 von selbst hinzugefügt", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("group", { name: "Wie viele Sahne" }).getByRole("status")).toHaveText(
-    "2",
-  );
+  await expect(
+    page.getByRole("group", { name: "Wie viele Sahne" }).locator("[aria-live]"),
+  ).toHaveText("2");
   await expect
     .poll(async () => (await page.request.get(`/api/households/${householdId}/stock`)).json())
     .toMatchObject({

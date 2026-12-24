@@ -5,7 +5,7 @@ import "./PaperReceipt.css";
 
 function MarketLogo() {
   return (
-    <div className="flex items-center justify-center gap-1.5 font-sans text-[23px] font-black tracking-[-0.055em] leading-none">
+    <div className="flex items-center justify-center gap-1.5 font-sans text-title font-black tracking-[-0.055em] leading-none">
       <svg aria-hidden="true" viewBox="0 0 32 32" className="size-7">
         <rect width="32" height="32" rx="7" fill="currentColor" />
         <g fill="#faf9f2">
@@ -34,10 +34,10 @@ export function PaperReceipt({ sample }: { sample: Receipt }) {
     >
       <div className="sample-slip font-mono tabular-nums">
         <MarketLogo />
-        <div className="mt-1 text-center text-[11px] uppercase [@media(max-height:700px)]:hidden">
+        <div className="mt-1 text-center text-micro uppercase [@media(max-height:700px)]:hidden">
           {t("flows.welcome.demo.receiptStore")} · Berlin-Mitte
         </div>
-        <div className="mt-2 flex justify-between text-[11px] uppercase">
+        <div className="mt-2 flex justify-between text-micro uppercase">
           <span>14.03.2026 17:42</span>
           <span>{t("flows.welcome.demo.receiptTill")}</span>
         </div>
@@ -49,11 +49,11 @@ export function PaperReceipt({ sample }: { sample: Receipt }) {
             </li>
           ))}
         </ul>
-        <div className="flex justify-between text-[16px] font-bold leading-tight">
+        <div className="flex justify-between text-base font-bold leading-tight">
           <span>{t("flows.welcome.demo.receiptTotal")}</span>
           <span>{total}</span>
         </div>
-        <div className="flex justify-between text-[11px] uppercase [@media(max-height:700px)]:hidden">
+        <div className="flex justify-between text-micro uppercase [@media(max-height:700px)]:hidden">
           <span>{t("flows.welcome.demo.receiptCard")}</span>
           <span>{total}</span>
         </div>
@@ -69,7 +69,7 @@ export function PaperReceipt({ sample }: { sample: Receipt }) {
             strokeDasharray="2 1 1 2 3 2 1 1 2 3 1 2 4 1 1 2 2 1 1 3 3 1 2 1 1 1 2 2 1 3 4 1 2 2 3 1 1 2 1 1 3 2 1 2 2 3 1 1 3 2"
           />
         </svg>
-        <div className="mt-1.5 text-center text-[10px] font-bold uppercase tracking-widest">
+        <div className="mt-1.5 text-center text-micro font-bold uppercase tracking-widest">
           *** {t("flows.welcome.demo.receiptLabel")} ***
         </div>
       </div>

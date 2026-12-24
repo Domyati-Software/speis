@@ -98,6 +98,10 @@ export type Household = {
   thisMonth: MonthStats;
   lastMonthDiscarded: number;
   rescuedThisWeek: number;
+  /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
+  weekStreak: number;
+  /** The week that is running already counts. */
+  weekKept: boolean;
   /** Lifetime items added by this household, or null when stats could not be loaded. */
   totalAdded: number | null;
   impactThisMonth?: MonthImpact;
@@ -244,6 +248,8 @@ export type StockItem = {
   expiresOn: IsoDate | null;
   dateKind: DateKind;
   openedOn: IsoDate | null;
+  /** The day it went into a freezer, and null anywhere else or where nobody knows. */
+  frozenOn: IsoDate | null;
   needsReview: boolean;
   /** Nobody typed the date: it is a prediction, shown with "~". */
   estimated: boolean;
@@ -257,6 +263,7 @@ export type StockItem = {
   predictions: Predictions;
   openedDays: number | null;
   addedOn: IsoDate;
+  /** For the avatar on the row. Null where nobody is recorded, and for someone living alone. */
   addedBy: MemberRef | null;
   confirmedOn: IsoDate;
   confirmedAt: string;
@@ -280,6 +287,7 @@ export type RememberedLink = LinkKey & {
   food: FoodChoice | null;
   variant: string | null;
   packSize: number | null;
+  /** Named in the row. Null when that person has left the household. */
   linkedBy: MemberRef | null;
   linkedAt: string;
   /** A member chose the food; false while it is what Speis guessed and someone kept. */
@@ -316,6 +324,34 @@ export type Remembered = { key: string; food: FoodChoice | null } & (
   | { kind: "shelf_life"; shelfLife: ShelfLife }
 );
 
+/** How much the household has taught Speis, by the four kinds the Intelligence screen names. */
+export type LearnedCounts = {
+  barcodes: number;
+  receipts: number;
+  places: number;
+  shelfLives: number;
+};
+
+const REMEMBERED_KEY: Record<Remembered["kind"], Exclude<keyof LearnedCounts, "places">> = {
+  barcode: "barcodes",
+  receipt_line: "receipts",
+  shelf_life: "shelfLives",
+};
+
+/**
+ * Counts what Speis remembers. Every food has a place Speis would guess, so only the foods the
+ * household has put away itself count as places it knows.
+ */
+export function learnedCounts(
+  remembered: readonly Pick<Remembered, "kind">[],
+  foods: readonly Pick<FoodChoice, "addCount">[],
+): LearnedCounts {
+  const counts: LearnedCounts = { barcodes: 0, receipts: 0, places: 0, shelfLives: 0 };
+  for (const { kind } of remembered) counts[REMEMBERED_KEY[kind]] += 1;
+  for (const { addCount } of foods) if (addCount > 0) counts.places += 1;
+  return counts;
+}
+
 export type ShoppingItem = {
   id: string;
   name: string;
@@ -325,6 +361,7 @@ export type ShoppingItem = {
   text: string | null;
   units: number;
   source: "auto" | "manual";
+  /** For the avatar on the row. Null where nobody is recorded, and for someone living alone. */
   addedBy: MemberRef | null;
   checked: boolean;
   /** Who said they will get it on a shopping trip. Never set for an entry in the basket. */
@@ -471,6 +508,7 @@ export type HistoryEntry = {
   id: string;
   kind: HistoryKind;
   on: IsoDate;
+  /** For the avatar on the row. Null where nobody is recorded, and for someone living alone. */
   by: MemberRef | null;
   location: string;
   level: Level | null;
@@ -543,6 +581,33 @@ export function relativeDay(
   if (days < 0 && days > -7) return t("relative.daysAgo", { count: -days });
   if (days > 0 && days < 7) return t("relative.inDays", { count: days });
   return formatDayMonth(date, language);
+}
+
+/** The day the oldest of these lots went into the freezer, or null when none remembers one. */
+export function frozenSince(lots: readonly Pick<StockItem, "frozenOn">[]): IsoDate | null {
+  let earliest: IsoDate | null = null;
+  for (const { frozenOn } of lots) {
+    if (frozenOn && (earliest === null || frozenOn < earliest)) earliest = frozenOn;
+  }
+  return earliest;
+}
+
+/**
+ * Food groups in the order a shelf lists them: by name, and in a freezer the longest frozen
+ * first. A freezer date is a rough guess, so what counts there is how long food has been in.
+ */
+export function shelfOrder<T extends { group: FoodGroup; label: string }>(
+  rows: readonly T[],
+  language: Language,
+): T[] {
+  const byName = (a: T, b: T) => a.label.localeCompare(b.label, language);
+  const inFreezer = rows.every(({ group }) =>
+    group.lots.every((lot) => lot.location.kind === "freezer"),
+  );
+  if (!inFreezer) return [...rows].sort(byName);
+  // Lots without a day sort last: nobody knows how long they have been in.
+  const since = (row: T) => frozenSince(row.group.lots) ?? "9999-12-31";
+  return [...rows].sort((a, b) => since(a).localeCompare(since(b)) || byName(a, b));
 }
 
 /** "3 weeks ago", "2 months ago": how long ago, rounded the way people say it. */

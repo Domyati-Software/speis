@@ -26,7 +26,7 @@ export function SyncStatus({ inline = false }: { inline?: boolean }) {
   return (
     <>
       {!online && (
-        <output className="mx-auto flex min-h-[calc(34px+env(safe-area-inset-top))] w-full max-w-md shrink-0 items-center justify-center gap-2 bg-offline px-2 pt-[env(safe-area-inset-top)] text-center text-[13px] font-extrabold text-offline-ink">
+        <output className="mx-auto flex min-h-[calc(34px+env(safe-area-inset-top))] w-full max-w-md shrink-0 items-center justify-center gap-2 bg-offline px-2 pt-[env(safe-area-inset-top)] text-center text-note font-extrabold text-offline-ink">
           <Icon name="wifiOff" size={16} />
           {count > 0 ? t("flows.offline.pending", { count }) : t("flows.offline.none")}
         </output>

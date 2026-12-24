@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "../add/FoodSearch";
 import { useRemoveMcpConnection, useSetMcpHouseholds } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpToken } from "../data/speis";
 import { PrimaryButton, useLanguage } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { SheetToast, useToast } from "../ui/toast";
 import { HouseholdChoice } from "./HouseholdChoice";
 import { HINT_TEXT, IconButton, useServerChange } from "./parts";
@@ -170,12 +170,11 @@ function HouseholdsSheet({
 
   return (
     <Sheet
-      label={t("household.mcp.changeHouseholdsFor", { name })}
+      title={t("household.mcp.changeTitle", { name })}
       surface="card"
       onClose={onClose}
       above={<SheetToast />}
     >
-      <h2 className="sheet-title">{t("household.mcp.changeTitle", { name })}</h2>
       <HouseholdChoice
         households={households}
         chosen={chosen.map((h) => h.id)}
@@ -206,12 +205,11 @@ function RemovalSheet({
   const others = households.filter((h) => h.id !== householdId);
   return (
     <Sheet
-      label={t("household.mcp.removeTitle", { name })}
+      title={t("household.mcp.removeTitle", { name })}
       surface="card"
       onClose={onClose}
       above={<SheetToast />}
     >
-      <h2 className="sheet-title">{t("household.mcp.removeTitle", { name })}</h2>
       <p className="m-0 break-words text-sm font-semibold text-ink-2">
         {t("household.mcp.removeBody", { name, others: quotedNames(others, language) })}
       </p>
@@ -223,7 +221,8 @@ function RemovalSheet({
           type="button"
           disabled={pending}
           onClick={() => onRemove("everywhere")}
-          className="pressable action-outline text-danger-ink"
+          data-tone="danger"
+          className="pressable action-outline"
         >
           {t("household.mcp.removeEverywhere")}
         </button>

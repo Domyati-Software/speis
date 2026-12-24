@@ -282,7 +282,7 @@ function QuickPicks({
         {picks.map((food) => (
           <button
             type="button"
-            className="pressable relative flex min-h-12 min-w-[calc(50%_-_4px)] max-w-full flex-auto items-center gap-2 surface-group py-1.5 pr-2 pl-1.5 text-left text-[13px] min-[375px]:text-sm font-bold hover:border-brand hover:bg-brand-soft"
+            className="pressable relative flex min-h-12 min-w-[calc(50%_-_4px)] max-w-full flex-auto items-center gap-2 surface-group py-1.5 pr-2 pl-1.5 text-left text-note min-[375px]:text-sm font-bold hover:border-brand hover:bg-brand-soft"
             key={food.id}
             aria-label={t("recipes.edit.addFood", { name: name(food.names) })}
             onClick={() => onPick(food)}
@@ -332,7 +332,7 @@ function Staple({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className="pressable relative flex min-h-7 items-center gap-1 min-[375px]:gap-1.5 text-left text-xs min-[375px]:text-[13px] leading-tight font-bold text-ink-2 before:absolute before:inset-x-0 before:-inset-y-1.5 aria-checked:text-brand-ink"
+      className="pressable relative flex min-h-7 items-center gap-1 min-[375px]:gap-1.5 text-left text-xs min-[375px]:text-note leading-tight font-bold text-ink-2 before:absolute before:inset-x-0 before:-inset-y-1.5 aria-checked:text-brand-ink"
     >
       <span
         className={`grid size-4 shrink-0 place-items-center rounded-[5px] border ${checked ? "border-brand bg-brand text-white" : "border-ink-2/50"}`}
