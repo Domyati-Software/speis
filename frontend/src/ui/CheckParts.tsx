@@ -126,6 +126,11 @@ export function answerToastMessage(
   return t("check.lessCounted", { name: label, left });
 }
 
+/** The whole fridge is the next step after a short check, not after the fridge or one place. */
+export function offersFullCheck(scope: CheckScope): boolean {
+  return scope === "smart" || scope === "unsure";
+}
+
 export function FullCheckLink({
   householdId,
   compact = false,
@@ -155,6 +160,7 @@ export function CheckDone({
   householdId,
   session,
   scope,
+  place,
   added,
   onStepBack,
   onReclassify,
@@ -162,6 +168,8 @@ export function CheckDone({
   householdId: string;
   session: CheckSession;
   scope: CheckScope;
+  /** The name of the one place that was checked. */
+  place?: string;
   added: number;
   onStepBack?: () => void;
   onReclassify: (lot: GoneLot, outcome: "eaten" | "discarded") => void;
@@ -218,7 +226,9 @@ export function CheckDone({
         >
           <Icon name="check" size={36} strokeWidth={2.5} />
         </span>
-        <h2 className="detail-title">{t("check.doneTitle")}</h2>
+        <h2 className="detail-title">
+          {place ? t("check.placeDone", { place }) : t("check.doneTitle")}
+        </h2>
         <p className="flex items-center gap-1.5 text-sm font-bold text-ink-2 tabular-nums">
           <Icon name="clock" size={16} />
           {took}
@@ -307,10 +317,12 @@ export function CheckDone({
         >
           {t("flows.check.back")}
         </Link>
-        {(onStepBack || scope !== "all") && (
+        {(onStepBack || offersFullCheck(scope)) && (
           <div
             className={
-              onStepBack && scope !== "all" ? "flex justify-between gap-2" : "flex justify-center"
+              onStepBack && offersFullCheck(scope)
+                ? "flex justify-between gap-2"
+                : "flex justify-center"
             }
           >
             {onStepBack && (
@@ -319,7 +331,7 @@ export function CheckDone({
                 {t("check.backToLast")}
               </button>
             )}
-            {scope !== "all" && <FullCheckLink householdId={householdId} compact />}
+            {offersFullCheck(scope) && <FullCheckLink householdId={householdId} compact />}
           </div>
         )}
       </div>

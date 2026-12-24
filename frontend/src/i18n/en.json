@@ -242,7 +242,10 @@
       "more": "More remaining",
       "confirm": "Confirm",
       "noneLeft": "None left (Gone)"
-    }
+    },
+    "placeTitle": "Check {{place}}",
+    "placeNothing": "{{place}}: everything here was checked today.",
+    "placeDone": "{{place}} is up to date"
   },
   "detail": {
     "manage": "Manage {{name}}",
