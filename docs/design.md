@@ -158,6 +158,8 @@ Settings shows the current household’s monthly summary, followed by its member
 
 The food report shows how much was eaten, frozen and thrown away for the selected period. The chart includes written counts for each outcome. Selecting a month in the six-month chart highlights that month and updates the saved and wasted amounts below it.
 
+**Spending by category.** Below that chart, the food report shows what the household paid for food, month by month: one bar per month for the last six, and under them the chosen month's total and its categories, largest first, each with its share and amount ("Dairy & eggs 38 % 16,88 €"). It opens on the newest month that has a receipt, so the first days of a month are not blank. After the five largest categories, the others fold into one row with their sum; a tap lists them. The amounts are the prices printed on receipts, so they are exact and nobody types anything. Food added without a receipt has no price and is not counted, and the section says so. A household with no receipt yet reads how the section fills.
+
 ## Recipes and "Do I have?"
 
 A new household starts with an empty Recipes tab. Choose **Write a recipe**, give it a name and set the portions. Steps and notes are optional.

@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 const GLIDE_MS = 300;
 const GROW_MS = 260;
 const LEAVE_MS = 180;
@@ -17,6 +19,19 @@ export function stillMotion() {
     typeof Element.prototype.animate !== "function" ||
     prefersReducedMotion()
   );
+}
+
+/** False until the value first changes: a number that was there from the start does not announce
+ * itself, one that changes under your finger does. A new `scope` starts over: the number then
+ * differs because it counts something else. */
+export function useChanged(value: unknown, scope?: unknown) {
+  const start = useRef({ value, scope });
+  const changed = useRef(false);
+  if (!Object.is(start.current.scope, scope)) {
+    start.current = { value, scope };
+    changed.current = false;
+  } else if (!Object.is(start.current.value, value)) changed.current = true;
+  return changed.current;
 }
 
 export type Place = { x: number; y: number };

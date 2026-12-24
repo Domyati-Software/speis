@@ -5,7 +5,7 @@ import { setShelfLifeCommand } from "../../../../data/commands";
 import { localDate } from "../../../../data/map";
 import { useFoodMap, useHousehold, useImpact } from "../../../../data/queries";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney, formatWastedMoney } from "../../../../ui/impactFormat";
+import { formatMoney, formatMonthName, formatWastedMoney } from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
 import { Back, TabPage } from "../../../../ui/Page";
 import {
@@ -19,6 +19,7 @@ import {
   useName,
 } from "../../../../ui/parts";
 import { Sheet } from "../../../../ui/Sheet";
+import { Spending } from "../../../../ui/Spending";
 import { useUndoable } from "../../../../ui/toast";
 import { type ShelfLifeFix, shorterShelfLife } from "../../../../ui/wasteFix";
 
@@ -65,9 +66,7 @@ function ImpactPage() {
   const locations = household?.locations ?? [];
 
   const monthName = (date: IsoDate, style: "short" | "long") =>
-    new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(
-      new Date(`${date}T00:00:00Z`),
-    );
+    formatMonthName(date, language, style);
   const food = (id: string | null) => (id ? foods?.get(id) : undefined);
 
   const tally = impact?.tally;
@@ -286,6 +285,8 @@ function ImpactPage() {
               )}
             </section>
           )}
+
+          <Spending householdId={householdId} months={impact.spending} currency={impact.currency} />
 
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">
