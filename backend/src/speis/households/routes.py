@@ -75,6 +75,8 @@ class HouseholdSummary(Struct):
     member_count: int
     owner_count: int
     can_personalize: bool
+    check_remind_at: datetime | None
+    """When the fridge check reminder they asked for goes out, if one is set."""
 
 
 ClockTime = Annotated[
@@ -237,6 +239,7 @@ async def household_summaries(db: AsyncSession, user_id: UUID) -> list[Household
             member_count,
             owner_count,
             Membership.can_personalize(),
+            Membership.check_remind_at,
         )
         .join(Membership, Membership.household_id == Household.id)
         .join(User, User.id == Membership.user_id)
@@ -620,6 +623,9 @@ class HouseholdController(Controller):
             await cancel_on_mute(
                 db_session, user.id, membership.household_id, datetime.now().astimezone()
             )
+        if values.get("notify_check") is False:
+            # No fridge checks means none they asked for either.
+            values["check_remind_at"] = None
         if "notify_expiry" in values:
             # Choosing the default clears the override, so it follows future moves.
             statement = statement.where(User.id == Membership.user_id)

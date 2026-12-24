@@ -144,6 +144,10 @@ describe("shared/drift-cases.json parity", () => {
       expect(entry.assessment.eligible).toBe(c.expected.eligible);
       expect(entry.assessment.reason).toEqual(toTsReason(c.expected.reason));
 
+      if ("asked" in c.expected) {
+        expect(countQueue([entry], caseToday, "smart")).toBe(c.expected.asked ? 1 : 0);
+      }
+
       if ("expected_left" in c.expected) {
         expect(expectedCountedLeft(entry.item, foods.get(entry.item.foodId), caseToday)).toBe(
           c.expected.expected_left,

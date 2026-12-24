@@ -48,6 +48,7 @@ function user(id = "anna", homes = [HOUSEHOLD]): ApiMe {
       notify_expiry: true,
       notify_check: true,
       can_personalize: false,
+      check_remind_at: null,
     })),
   };
 }
