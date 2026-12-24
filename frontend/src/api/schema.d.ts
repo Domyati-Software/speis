@@ -1460,6 +1460,7 @@ export interface components {
             wasted_cents: number;
             /** @default false */
             exact?: boolean;
+            early_location_id?: string | null;
         };
         /** ImportedEbon */
         ImportedEbon: {

@@ -2,7 +2,9 @@ import asyncio
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from speis.config import Settings
@@ -10,6 +12,10 @@ from speis.db.models import FoodReferencePrice, HouseholdImpactSettings
 from speis.foods.catalog import built_in_food_id
 from speis.receipts.kaufland import parse_kaufland
 from speis.receipts.rewe import parse_rewe
+from speis.stock.apply import Lot
+from speis.stock.commands import LotKey
+from speis.stock.routes import spoiled_early_in
+from speis.stock.state import StoredState
 from tests.stock_helpers import CREAM, MILK, NOW, Home, command
 
 EGGS = str(built_in_food_id("eggs"))
@@ -340,3 +346,70 @@ async def test_concurrent_skips_only_save_once(anna: Home) -> None:
     report = (await anna.client.get(f"/api/households/{anna.id}/impact?month=2026-12-01")).json()
     assert report["rescued_items"] == 1
     assert report["rescued_cents"] == 115
+
+
+@pytest.mark.parametrize(
+    ("throws", "expected"),
+    [
+        pytest.param([("fridge", 3)], "fridge", id="before-its-date"),
+        pytest.param([("fridge", 0)], None, id="on-its-date"),
+        pytest.param([("fridge", -2)], None, id="after-its-date"),
+        pytest.param([("fridge", None)], "fridge", id="without-a-date"),
+        pytest.param([("fridge", 3), ("fridge", -1)], "fridge", id="half-of-them-early"),
+        pytest.param([("fridge", 3), ("fridge", -1), ("fridge", -2)], None, id="most-of-them-late"),
+        pytest.param(
+            [("pantry", 3), ("pantry", 4), ("fridge", 5)], "pantry", id="where-most-were-kept"
+        ),
+    ],
+)
+def test_spoiled_early_in_picks_place_when_half_or_more_spoiled_early(
+    throws: list[tuple[str, int | None]], expected: str | None
+) -> None:
+    """Each throw is the place a pack was kept and the days it still had when thrown away."""
+    zone = ZoneInfo("Europe/Berlin")
+    now = datetime(2026, 12, 10, 12, 0, tzinfo=zone)
+    places = {
+        "fridge": UUID("00000000-0000-0000-0000-000000000001"),
+        "pantry": UUID("00000000-0000-0000-0000-000000000002"),
+    }
+    food_id = UUID(MILK)
+    rows: list[tuple[datetime, StoredState]] = []
+    for place, days_left in throws:
+        expires_on = None if days_left is None else (now + timedelta(days=days_left)).date()
+        loc = places[place]
+        key = LotKey(food_id=food_id, location_id=loc, expires_on=expires_on)
+        lot = Lot(
+            food_id=food_id,
+            location_id=loc,
+            expires_on=expires_on,
+            units=1,
+            level="full",
+            date_kind="best_before",
+            opened_on=None,
+            needs_review=False,
+            estimated=False,
+            added_by=None,
+            added_at=now - timedelta(days=4),
+            last_confirmed_at=now - timedelta(days=4),
+            last_confirmed_by=None,
+        )
+        rows.append((now, StoredState(lots=[(key, lot)])))
+
+    assert spoiled_early_in(rows, zone) == (places[expected] if expected else None)
+
+
+async def test_impact_reports_early_location_id(anna: Home) -> None:
+    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    lot = {
+        "location_id": anna.fridge,
+        "expires_on": (now + timedelta(days=3)).date().isoformat(),
+    }
+    await anna.send(
+        at(now - timedelta(days=4), anna.add(**lot)),
+        at(now, command("discard", lot=anna.key(**lot))),
+    )
+
+    report = (await anna.client.get(f"/api/households/{anna.id}/impact")).json()
+
+    [milk] = report["top_wasted"]
+    assert milk["early_location_id"] == anna.fridge

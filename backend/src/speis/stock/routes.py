@@ -1,5 +1,5 @@
 import hashlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection
 from datetime import date, datetime, time, timedelta
 from statistics import median_low
@@ -143,6 +143,9 @@ class ImpactWastedFood(Struct):
     days: int
     wasted_cents: int
     exact: bool = False
+    early_location_id: UUID | None = None
+    """Set when at least half of the lots were thrown away before their date, or had none: the
+    place most of them were kept. The date came too late there, so a shorter shelf life helps."""
 
 
 class ImpactWasteEntry(Struct):
@@ -218,12 +221,32 @@ def _add_months(month: date, months: int) -> date:
     return date(index // 12, index % 12 + 1, 1)
 
 
+def _discarded_lots(rows: list[tuple[datetime, StoredState]]) -> list[tuple[datetime, Lot]]:
+    return [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+
+
 def _waste_tip(rows: list[tuple[datetime, StoredState]]) -> tuple[Literal["opened", "days"], int]:
-    before = [(at, lot) for at, state in rows for _, lot in state.lots[:1] if lot is not None]
+    before = _discarded_lots(rows)
     opened = sum(1 for _, lot in before if lot.opened_on is not None)
     ages = [max(0, (at - lot.added_at).days) for at, lot in before]
     usual = median_low(ages) if ages else 0
     return ("opened" if before and opened * 2 >= len(before) else "days"), usual
+
+
+def spoiled_early_in(rows: list[tuple[datetime, StoredState]], zone: ZoneInfo) -> UUID | None:
+    """The place most of these thrown-away lots were kept, when at least half of them were thrown
+    away before their date or had no date. None when most were thrown away on or after their
+    date: the household was warned in time, and an earlier date would only add waste."""
+    before = _discarded_lots(rows)
+    early = sum(
+        1
+        for at, lot in before
+        if lot.expires_on is None or at.astimezone(zone).date() < lot.expires_on
+    )
+    if not before or early * 2 < len(before):
+        return None
+    places = Counter(lot.location_id for _, lot in before)
+    return min(places, key=lambda place: (-places[place], str(place)))
 
 
 async def load_events(
@@ -437,13 +460,15 @@ async def load_impact(
     )
     top_wasted: list[ImpactWastedFood] = []
     for fid, frows in ranked_wasted[:WASTE_TOP_FOODS]:
-        tip, days = _waste_tip([(at_dt, st) for at_dt, st, _, _ in frows])
+        thrown = [(at_dt, st) for at_dt, st, _, _ in frows]
+        tip, days = _waste_tip(thrown)
         top_wasted.append(
             ImpactWastedFood(
                 food_id=fid,
                 times=len(frows),
                 tip=tip,
                 days=days,
+                early_location_id=spoiled_early_in(thrown, zone),
                 wasted_cents=sum(x[2] for x in frows),
                 exact=bool(frows) and all(x[3] for x in frows),
             )

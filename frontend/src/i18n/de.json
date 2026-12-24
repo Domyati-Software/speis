@@ -1296,7 +1296,9 @@
       "times_other": "{{count}}-mal",
       "thisMonth": "Dieser Monat",
       "nothing": "Nichts weggeworfen.",
-      "thrownAway": "weggeworfen"
+      "thrownAway": "weggeworfen",
+      "shorten_one": "Künftig mit {{count}} Tag rechnen",
+      "shorten_other": "Künftig mit {{count}} Tagen rechnen"
     },
     "impact": {
       "title": "Eure Bilanz",
