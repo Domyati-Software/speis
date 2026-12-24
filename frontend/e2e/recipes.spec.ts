@@ -258,7 +258,7 @@ test("Save includes a newly named ingredient in the same request as the recipe",
   );
   await page.getByRole("button", { name: "Rezept speichern" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
-  await pickCategory(page, product, "Vorrat");
+  await pickCategory(page, product, "Backzutaten");
   const saved = page.waitForRequest(
     (request) => request.url().endsWith("/commands") && request.method() === "POST",
   );
