@@ -97,6 +97,10 @@ describe("afterShop", () => {
     expect(view({ shop: null, stock: [oldButter], remindAt: "2026-12-18T17:00:00" })).toBeNull();
   });
 
+  it("asks nothing once the receipt was undone", () => {
+    expect(view({ stock: [oldMilk, oldButter] })).toBeNull();
+  });
+
   it("shows nothing without a receipt", () => {
     expect(view({ shop: null, stock: [oldMilk, newMilk, oldButter] })).toBeNull();
   });

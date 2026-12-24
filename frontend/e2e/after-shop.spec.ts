@@ -97,3 +97,14 @@ test("a receipt with nothing to ask about shows no card", async ({ page }) => {
   await expect(page.getByText("1 Teil dazu")).toBeVisible();
   await expect(card(page)).toBeHidden();
 });
+
+test("undoing the receipt takes the card away", async ({ page }) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId);
+  await addReceipt(page);
+  await expect(card(page)).toBeVisible();
+
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+
+  await expect(card(page)).toBeHidden();
+});

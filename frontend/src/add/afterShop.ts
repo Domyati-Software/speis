@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { lotId } from "../data/apply";
 import { smartQueue } from "../ui/drift";
 import type { FoodChoice, IsoDate, StockItem } from "../ui/model";
 import { type Bought, MAX_QUESTIONS, replacedLots } from "./overlap";
@@ -74,8 +75,13 @@ export function afterShop({
   reachable: boolean;
 }): AfterShop | null {
   const bookedAt = remindAt !== null && new Date(remindAt) > now ? remindAt : null;
-  if (!shop) return bookedAt ? { questions: [], check: 0, canRemind: false, bookedAt } : null;
-  const questions = [...replacedLots(stock, shop, foods, today, MAX_QUESTIONS).values()];
+  // A receipt that was undone has nothing left to ask about.
+  const inStock = new Set(stock.map((item) => lotId(item.key)));
+  const bought = (shop ?? []).filter(({ lot }) => inStock.has(lotId(lot)));
+  if (bought.length === 0) {
+    return bookedAt ? { questions: [], check: 0, canRemind: false, bookedAt } : null;
+  }
+  const questions = [...replacedLots(stock, bought, foods, today, MAX_QUESTIONS).values()];
   const asked = new Set(questions.map((item) => item.id));
   const rest = smartQueue(stock, foods, [], today, "smart", skipped).filter(
     ({ item }) => !asked.has(item.id),
