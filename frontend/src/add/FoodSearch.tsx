@@ -1,8 +1,10 @@
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useCategoryName, useFoods } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedCompactly, namedExactly, searchFoods } from "../ui/model";
+import { useSheetExit } from "../ui/motion";
 import { type CloseOverlay, useOverlay } from "../ui/overlay";
 import { SKELETON_KEYS, Tile, useLanguage, useName } from "../ui/parts";
 
@@ -34,7 +36,16 @@ export function Sheet({
   guarded?: boolean;
 }) {
   useOverlay(onClose);
+  // Outside the page, so that no moving row or block can carry the sheet along. A modal dialog
+  // puts everything outside itself out of reach, so a sheet opened from one has to stay inside it.
+  const [host] = useState(() =>
+    typeof document === "undefined"
+      ? null
+      : ([...document.querySelectorAll<HTMLElement>("dialog:modal")].at(-1) ?? document.body),
+  );
   const dialogRef = useRef<HTMLElement>(null);
+  const backdropRef = useRef<HTMLButtonElement>(null);
+  useSheetExit(dialogRef, backdropRef);
   const previousFocusRef = useRef<HTMLElement | null | undefined>(undefined);
   if (previousFocusRef.current === undefined && typeof document !== "undefined") {
     previousFocusRef.current =
@@ -48,7 +59,8 @@ export function Sheet({
         dialog.querySelector<HTMLElement>("[data-autofocus]") ??
         dialog.querySelector<HTMLElement>(FOCUSABLE) ??
         dialog;
-      target.focus();
+      // The sheet is still below the screen edge on its way in. Scrolling to it would jerk the page.
+      target.focus({ preventScroll: true });
     }
     return () => {
       const previous = previousFocusRef.current;
@@ -86,14 +98,16 @@ export function Sheet({
     }
   };
 
-  return (
+  if (!host) return null;
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center">
       <button
+        ref={backdropRef}
         type="button"
         aria-label={label}
         tabIndex={-1}
         onClick={guarded ? undefined : onClose}
-        className={`absolute inset-0 animate-[fade-in_150ms_ease-out] ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
+        className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
       {above}
       <section
@@ -103,7 +117,7 @@ export function Sheet({
         aria-label={label}
         tabIndex={-1}
         onKeyDown={trapTab}
-        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 animate-[toast-in_180ms_ease-out] ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"
@@ -111,7 +125,8 @@ export function Sheet({
         />
         {children}
       </section>
-    </div>
+    </div>,
+    host,
   );
 }
 

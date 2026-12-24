@@ -68,7 +68,7 @@ function AssistantPage() {
   const { t } = useTranslation();
   const copy = useCopy();
   return (
-    <div className="tab-page mx-auto max-w-4xl">
+    <div className="tab-page tab-page-narrow">
       <div className="flex items-center gap-2.5">
         <BackHome
           householdId={householdId}

@@ -84,7 +84,7 @@ export function CookSheet({
     >
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className="feature-title">{t("recipes.cook.title")}</h2>
+          <h2 className="sheet-title">{t("recipes.cook.title")}</h2>
           {rows.length > 0 && (
             <p className="m-0 mt-[3px] text-[13px] font-semibold text-ink-2">
               {t("recipes.cook.hint")}
