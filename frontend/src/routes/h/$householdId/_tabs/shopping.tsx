@@ -47,6 +47,7 @@ import {
   useName,
 } from "../../../../ui/parts";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
+import { Tick } from "../../../../ui/Stepper";
 import { useUndoable } from "../../../../ui/toast";
 import { useOnline } from "../../../../ui/useOnline";
 
@@ -207,30 +208,27 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
         <>
           {!grouped && open.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>{t("shopping.toBuy", { count: open.length })}</SectionTitle>
+              <SectionTitle count={open.length}>{t("shopping.toBuy")}</SectionTitle>
               <div className="overflow-hidden surface-group">{open.map(row)}</div>
             </section>
           )}
           {groups.map(([key, rows]) => (
             <section key={key} className="flex flex-col gap-1.5">
-              <SectionTitle>
-                <span className="tabular-nums">
-                  {names.get(key) ?? t("shopping.other")} · {rows.length}
-                </span>
+              <SectionTitle count={rows.length}>
+                {names.get(key) ?? t("shopping.other")}
               </SectionTitle>
               <div className="overflow-hidden surface-group">{rows.map(row)}</div>
             </section>
           ))}
           {basket.length > 0 && (
             <section className="flex flex-col gap-1.5">
-              <SectionTitle>
-                <span className="tabular-nums">
-                  {t("shopping.basket", { count: basket.length })}
-                </span>
-              </SectionTitle>
+              <SectionTitle count={basket.length}>{t("shopping.basket")}</SectionTitle>
               <div className="overflow-hidden rounded-2xl border border-line bg-basket">
                 {basket.map(row)}
-                <p className="border-bar-off/40 border-t px-3.5 py-3 text-[13px] font-bold text-brand-ink">
+                <p
+                  data-motion
+                  className="border-bar-off/40 border-t px-3.5 py-3 text-[13px] font-bold text-brand-ink"
+                >
                   {t("shopping.unpackHint")} {t("add.receipt.skip")}
                 </p>
               </div>
@@ -411,6 +409,7 @@ function Row({
   return (
     <div
       data-shopping={item.id}
+      data-motion
       className={`border-divider border-t first:border-t-0 ${highlight ? "bg-brand-soft" : "motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out"}`}
     >
       <div className="grid min-h-16 scroll-mb-44 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 px-1 py-1 sm:px-2">
@@ -489,7 +488,7 @@ function Row({
               </span>
             </button>
             <output className="w-7 text-center text-sm font-extrabold tabular-nums" aria-live="off">
-              {item.units}
+              <Tick value={item.units} />
             </output>
             <button
               type="button"

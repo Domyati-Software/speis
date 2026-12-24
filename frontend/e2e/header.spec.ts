@@ -98,8 +98,8 @@ test.describe("scrolling header", () => {
     for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.emulateMedia({ reducedMotion });
       await expect(bar).toHaveCSS("transition-duration", "0.2s");
-      await expect(sheet).toHaveCSS("animation-name", "toast-in");
-      await expect(sheet).toHaveCSS("animation-duration", "0.18s");
+      await expect(sheet).toHaveCSS("animation-name", "sheet-in");
+      await expect(sheet).toHaveCSS("animation-duration", "0.34s");
     }
   });
 
