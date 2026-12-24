@@ -9,7 +9,7 @@ from speis.notifications.digest import Check, Digest, DigestLot, Expiring, diges
 from speis.notifications.push import message_badge, message_push
 from speis.notifications.text import (
     TEXTS,
-    CheckRequested,
+    CheckWithExpiry,
     ForwardingRequested,
     Message,
     ReceiptArrived,
@@ -350,19 +350,14 @@ def test_both_languages_have_the_same_texts() -> None:
             ("Kühlschrank-Check", "Ist Milch noch da? 1 Sache kurz prüfen."),
         ),
         (
-            CheckRequested(Check(count=4, first="Milk")),
-            "en",
-            ("Fridge check", "Is Milk still there? 4 items to check."),
-        ),
-        (
-            CheckRequested(
+            CheckWithExpiry(
                 Check(count=4, first="Milk"), Expiring(2, "Joghurt", "today", "best_before")
             ),
             "en",
             ("Eat soon", "Joghurt expires today. Plus 1 more. Also: is Milk still there?"),
         ),
         (
-            CheckRequested(
+            CheckWithExpiry(
                 Check(count=1, first="Milch"), Expiring(1, "Brot", "today", "best_before")
             ),
             "de",
@@ -384,9 +379,8 @@ def test_renders_the_message_in_the_recipients_language(
         (Check(count=4, first="Milk"), None),
         (ForwardingRequested(service="Gmail"), None),
         (TripStarted(shopper="Anna"), None),
-        (CheckRequested(Check(count=4, first="Milk")), None),
         (
-            CheckRequested(
+            CheckWithExpiry(
                 Check(count=4, first="Milk"), Expiring(2, "Joghurt", "today", "best_before")
             ),
             2,

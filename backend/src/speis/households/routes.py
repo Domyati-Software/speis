@@ -46,6 +46,7 @@ from speis.households.service import (
     lock_household,
     lock_member_household,
     pick_unused_home_icon,
+    preferences_resource,
     remove_membership,
     reorder_household_locations,
     update_household_location,
@@ -610,7 +611,7 @@ class HouseholdController(Controller):
             db_session,
             membership.household_id,
             membership.user_id,
-            resource=f"preferences:{membership.user_id}",
+            resource=preferences_resource(membership.user_id),
         )
         values: dict[str, Any] = to_builtins(data)
         if not values:
