@@ -136,6 +136,17 @@ The app shows which source an estimate came from. The add sheet, the date sheet 
 
 Open **What Speis remembers** from Eat soon or Household, or tap a shelf life on the food page. Type a number from 1 to 3,650 or use the plus and minus buttons to adjust the days. **Set** fixes the days, and every add there takes them until someone forgets them. A fixed value reads "10 days · set by you" without "~", exact to the day, in the add sheet, the date sheet and the keep line. What Speis remembers lists fixed shelf lives too, in the same sheet. **Forget** always forgets what the sheet shows: the fixed days if there are any, else the learned dates. Typed dates still teach Speis while days are fixed, so forgetting fixed days brings back what it learned, which a second **Forget** clears.
 
+### Opened shortens the date
+
+Opened milk keeps for about three days, whatever the carton says. **Opened** splits the opened unit into its own lot with the shorter date, and never makes a date later. How many days comes from:
+
+1. The household's own dates for opened lots of this food, after at least one. A date someone types for an opened lot is remembered as how long this food keeps once open, the same way a typed date for a sealed lot teaches the sealed shelf life. It takes no extra step: correcting a date is all it needs.
+2. Otherwise, the catalog's days for the food, such as 3 for milk.
+3. Otherwise, for a food the household made itself, its category's days: 3 for dairy, 2 for meat, 1 for fish. A category with no single sensible answer, such as vegetables or canned food, has none.
+4. Otherwise opening keeps the date.
+
+A catalog food without days has none on purpose. Butter and eggs sit in the category where milk keeps three days, and do not take them.
+
 ## Household overview
 
 Settings shows the current household’s monthly summary, followed by its members, places and receipt settings. On wider screens, device and account settings sit alongside the household settings. The member and place counts include everyone and every storage location in the current household.
@@ -150,6 +161,8 @@ Tap a food under **From your kitchen** to add it. Speis offers up to four foods 
 
 Enter an amount such as “500 g”, “1 can” or “4” when picking an ingredient or change it in the list. Mark staples like salt or oil **Always on hand** to leave them out of the “4 of 6 at home” count.
 
+**A started recipe is not lost by accident.** Closing the editor, the browser's Back and a swipe back ask **Leave without saving?** once something was typed, with **Keep editing** first. An untouched recipe closes at once, and so do **Save** and **Delete**, which has its own Undo.
+
 The phone matches every recipe against the stock, so matching also works offline:
 
 - An ingredient is **at home** when the food has a lot anywhere in the household. The first lot by expiry date is the one the recipe uses.
@@ -157,7 +170,7 @@ The phone matches every recipe against the stock, so matching also works offline
 - **Cook tonight** features one recipe on Recipes and Eat soon. Among recipes with ingredients expiring soon, Speis prefers one using food due today, then the most soon ingredients, the earliest date and the fewest missing ingredients. A recipe with a past use-by date never gets the featured spot. The card shows up to three ingredient illustrations, what expires soon and what’s missing.
 - The recipe page repeats the illustrated ingredients from **Cook tonight**. Each ingredient shows whether it is at home. Missing ingredients go on the shopping list one at a time or all at once.
 
-**Cook this** opens a sheet with one row per ingredient at home, each with **Used up**, **Some left**, or **Not used**. An ingredient that expires soon and is still sealed starts as Used up; everything else starts as Some left. Used up eats as many units as a plain number in the amount says, otherwise one. Some left lowers the level by one step. **Save leftovers** is on by default with half the portions: it adds a custom food named after the recipe, category leftovers, to the first fridge with a use-by date three days out, or the household's own prediction for that food. Cooking the same recipe again reuses that food. **Done cooking** shows one toast with undo for the whole meal.
+**Cook this** opens a sheet with one row per ingredient at home, each with **Used up**, **Some left**, or **Not used**. An ingredient that expires soon and is still sealed starts as Used up; everything else starts as Some left. Used up eats as many units as a plain number in the amount says, otherwise one. Some left lowers the level by one step. **Save leftovers** is on by default with half the portions: it adds a custom food named after the recipe, category leftovers, to the first fridge with a use-by date three days out, or the household's own prediction for that food. Cooking the same recipe again reuses that food. **Done cooking** shows one toast with undo for the whole meal. Once someone changed an answer in the sheet, a tap beside it no longer closes it, so a stray tap cannot throw the answers away; its close button and Back still do.
 
 **Do I have …?** is the search field of the Inventory tab. It answers each food in one of three ways:
 

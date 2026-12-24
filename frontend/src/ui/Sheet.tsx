@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   createContext,
   type ReactNode,
   type RefObject,
@@ -37,7 +38,8 @@ export function Sheet({
   lead,
   label,
   focus,
-  back = true,
+  history = true,
+  guarded = false,
   tone,
   onClose,
   children,
@@ -57,7 +59,10 @@ export function Sheet({
   label?: string;
   /** False for the question asked when someone leaves a screen: Back has just been pressed and
    * is being held by the router, so this sheet must not take Back for itself. */
-  back?: boolean;
+  history?: boolean;
+  /** A tap beside the sheet keeps it open: a stray tap must not throw away what someone chose in
+   * it. Its Close button, Escape and Back still close it. */
+  guarded?: boolean;
   /** Start on the heading instead of the first control: for a list to browse that begins with a
    * search field, where a phone would raise its keyboard over the list. */
   focus?: "title";
@@ -70,7 +75,7 @@ export function Sheet({
   above?: ReactNode;
 }) {
   const { t } = useTranslation();
-  useOverlay(onClose, back);
+  useOverlay(onClose, { history });
   const host = use(SheetHost) ?? (typeof document === "undefined" ? null : document.body);
   const titleId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -121,14 +126,7 @@ export function Sheet({
     if (!panel.current?.contains(document.activeElement)) heading.current?.focus();
   }, [title]);
 
-  /** Keeps Tab inside the sheet, and answers Escape where the overlays do not. */
-  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-    // Without a place among the overlays, the sheet answers Escape itself.
-    if (event.key === "Escape" && !back) {
-      event.preventDefault();
-      onClose();
-      return;
-    }
+  const trapTab = (event: React.KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Tab") return;
     const dialog = panel.current;
     if (!dialog) return;
@@ -164,6 +162,7 @@ export function Sheet({
         type="button"
         aria-hidden="true"
         tabIndex={-1}
+        disabled={guarded}
         onClick={onClose}
         className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
@@ -175,7 +174,7 @@ export function Sheet({
         aria-label={label}
         aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
-        onKeyDown={onKeyDown}
+        onKeyDown={trapTab}
         className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
@@ -212,6 +211,32 @@ export function Sheet({
       </section>
     </div>,
     host,
+  );
+}
+
+/** A question asked before something is lost: what happens, then the choices, the safe one first. */
+export function ConfirmSheet({
+  children,
+  ...head
+}: Pick<ComponentProps<typeof Sheet>, "title" | "subtitle" | "onClose" | "history" | "children">) {
+  return (
+    <Sheet {...head}>
+      <div className="flex flex-col gap-1">{children}</div>
+    </Sheet>
+  );
+}
+
+/** The choice of a question that throws something away. */
+export function DangerButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      data-tone="danger"
+      className="pressable action-text w-full text-base"
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 

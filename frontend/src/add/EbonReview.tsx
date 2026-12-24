@@ -7,10 +7,9 @@ import { keys, useData, useFoodMap, useHousehold, useResolveBarcode } from "../d
 import type { ImportedEbon } from "../data/speis";
 import type { FoodChoice } from "../ui/model";
 import { PrimaryButton, useToday } from "../ui/parts";
-import { SheetHost } from "../ui/Sheet";
+import { ConfirmSheet, DangerButton, SheetHost } from "../ui/Sheet";
 import { useToast } from "../ui/toast";
 import { useOnline } from "../ui/useOnline";
-import { ConfirmSheet, DangerButton } from "./AddPage";
 import { ReceiptList } from "./ReceiptList";
 import { commitReceipt, type ReceiptReview, receipt } from "./receipt";
 import { draftFor, type UnpackContext } from "./unpack";

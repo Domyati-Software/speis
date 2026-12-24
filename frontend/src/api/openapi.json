@@ -5790,6 +5790,16 @@
                     "shelf_life_days": {
                         "$ref": "#/components/schemas/ShelfLife"
                     },
+                    "opened_days": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "date_kind": {
                         "type": "string",
                         "enum": [
@@ -5813,6 +5823,7 @@
                     "key",
                     "location_kind",
                     "name",
+                    "opened_days",
                     "shelf_life_days",
                     "tile"
                 ],

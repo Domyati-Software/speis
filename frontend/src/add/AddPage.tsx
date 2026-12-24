@@ -1,9 +1,9 @@
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { useOverlay } from "../ui/overlay";
 import { PrimaryButton } from "../ui/parts";
-import { Sheet } from "../ui/Sheet";
+import { ConfirmSheet, DangerButton } from "../ui/Sheet";
 
 /** Leaving with items still in the basket loses the changes made to them. */
 export function LeaveSheet({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
@@ -13,8 +13,7 @@ export function LeaveSheet({ onKeep, onDiscard }: { onKeep: () => void; onDiscar
       title={t("add.leaveBasket")}
       subtitle={t("add.leaveBasketBody")}
       onClose={onKeep}
-      // The router holds the way out until this is answered, and Back belongs to it.
-      back={false}
+      history={false}
     >
       <PrimaryButton onClick={onKeep}>{t("add.keepUnpacking")}</PrimaryButton>
       <DangerButton onClick={onDiscard}>{t("add.leaveDiscard")}</DangerButton>
@@ -60,31 +59,6 @@ export function LeaveReceiptSheet({
         {waiting ? t("add.receipt.throwAway") : t("add.leaveDiscard")}
       </DangerButton>
     </ConfirmSheet>
-  );
-}
-
-/** A question asked before something is lost: what happens, then the choices, the safe one first. */
-export function ConfirmSheet({
-  children,
-  ...head
-}: Pick<ComponentProps<typeof Sheet>, "title" | "subtitle" | "onClose" | "back" | "children">) {
-  return (
-    <Sheet {...head}>
-      <div className="flex flex-col gap-1">{children}</div>
-    </Sheet>
-  );
-}
-
-export function DangerButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      data-tone="danger"
-      className="pressable action-text w-full text-base"
-      onClick={onClick}
-    >
-      {children}
-    </button>
   );
 }
 

@@ -1621,7 +1621,11 @@
       "addFood": "{{name}} hinzufügen",
       "stepsPlaceholder": "Wie bereitest du das Gericht zu?",
       "optional": "Optional",
-      "saveNew": "Rezept speichern"
+      "saveNew": "Rezept speichern",
+      "leave": "Rezept nicht speichern?",
+      "leaveBody": "Was du eingegeben hast, geht verloren.",
+      "keepEditing": "Weiter bearbeiten",
+      "discard": "Verwerfen"
     },
     "have": {
       "label": "Hab ich",
