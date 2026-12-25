@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
@@ -12,7 +12,8 @@ import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { CheckBody, CheckCard, useCheckOffer } from "../../../../ui/FirstCheck";
 import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
-import { homeBanner } from "../../../../ui/homeBanner";
+import { checkIsDue } from "../../../../ui/firstCheckState";
+import { type HomeBanner, homeBanners } from "../../../../ui/homeBanner";
 import { Icon } from "../../../../ui/Icon";
 import { formatMoney } from "../../../../ui/impactFormat";
 import {
@@ -43,38 +44,23 @@ function MonthlyRecap({
   household,
   today,
   language,
+  onDismiss,
 }: {
   householdId: string;
   household: Household | undefined;
   today: IsoDate;
   language: Language;
+  onDismiss: () => void;
 }) {
   const { t } = useTranslation();
-  const [year = 2026, month = 1, day = 1] = today.split("-").map(Number);
-  const key = `speis:recapDismissed:${householdId}:${year}-${month}`;
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(key) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [year = 2026, month = 1] = today.split("-").map(Number);
   const impact = household?.impactLastMonth;
-  if (dismissed || day > 3 || !impact || impact.savedCents <= 0) return null;
+  if (!impact) return null;
 
   const prevMonthName = new Intl.DateTimeFormat(language, {
     month: "long",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(year, month - 2, 1)));
-
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(key, "1");
-    } catch {
-      // Ignore storage errors.
-    }
-  };
 
   return (
     <div className="relative flex flex-col gap-1.5 surface-report p-4">
@@ -85,7 +71,7 @@ function MonthlyRecap({
         <button
           type="button"
           aria-label={t("flows.impact.recapDismiss")}
-          onClick={dismiss}
+          onClick={onDismiss}
           className="pressable -m-2 flex size-11 items-center justify-center rounded-full text-on-forest"
         >
           <Icon name="close" size={16} />
@@ -106,22 +92,11 @@ function MonthlyRecap({
   );
 }
 
-/** Whether MonthlyRecap has something to say. */
-function recapWaits(householdId: string, household: Household, today: IsoDate): boolean {
-  const [year, month, day = 1] = today.split("-").map(Number);
-  if (day > 3 || (household.impactLastMonth?.savedCents ?? 0) <= 0) return false;
-  try {
-    return localStorage.getItem(`speis:recapDismissed:${householdId}:${year}-${month}`) !== "1";
-  } catch {
-    return true;
-  }
-}
-
 /**
- * The one secondary banner under the food, picked by `homeBanner`. The offers live here, not in
- * their cards, so a card can tell whether it has something to show before it is drawn.
+ * What `homeBanners` picks to show under the food. The offers and what was closed live here, not
+ * in the cards, so the next banner follows as soon as one is done.
  */
-function SecondaryBanner({
+function SecondaryBanners({
   householdId,
   household,
   stock,
@@ -137,57 +112,70 @@ function SecondaryBanner({
   const { card, loading: cardLoading, ...reminder } = useReminderOffer(householdId, stock);
   const inCard = offersCheck(card);
   const check = useCheckOffer(householdId, inCard ? "card" : "home");
+  const [year, month, day = 1] = today.split("-").map(Number);
+  const [recapDismissed, dismissRecap] = useDismissed(
+    `speis:recapDismissed:${householdId}:${year}-${month}`,
+  );
   const reminders = card.kind !== "hidden" || check.view.kind !== "hidden";
   const [inviteDismissed, dismissInvite] = useDismissed(`speis:inviteDismissed:${householdId}`);
   const assistant = useAssistantOffer(householdId);
 
-  const banner = homeBanner({
-    // A receipt thrown away keeps the slot until its undo has passed.
-    waitingReceipts: receipts.isLoading ? undefined : (receipts.data?.length ?? 0) > 0,
-    monthlyRecap: household && recapWaits(householdId, household, today),
-    reminders: reminders || (cardLoading || check.loading ? undefined : false),
-    invite: household?.needsInvite && !inviteDismissed,
-    assistant: assistant.offered,
-  });
-  switch (banner) {
-    case "waitingReceipts":
-      return (
-        <WaitingReceipts
-          householdId={householdId}
-          onReview={(receipt) =>
-            void navigate({
-              to: "/h/$householdId/add",
-              params: { householdId },
-              search: { receipt: receipt.id },
-            })
-          }
-        />
-      );
-    case "monthlyRecap":
-      return (
-        <MonthlyRecap
-          householdId={householdId}
-          household={household}
-          today={today}
-          language={language}
-        />
-      );
-    case "reminders":
-      if (!stock) return null;
-      return card.kind === "hidden" ? (
-        <CheckCard householdId={householdId} stock={stock} offer={check} />
-      ) : (
-        <ReminderCard card={card} {...reminder}>
-          {inCard && <CheckBody householdId={householdId} stock={stock} offer={check} />}
-        </ReminderCard>
-      );
-    case "invite":
-      return <InviteBanner householdId={householdId} onDismiss={dismissInvite} />;
-    case "assistant":
-      return <AssistantCard householdId={householdId} onDismiss={assistant.dismiss} />;
-    case null:
-      return null;
-  }
+  const banners = homeBanners(
+    {
+      // A receipt thrown away keeps the slot until its undo has passed.
+      waitingReceipts: receipts.isLoading ? undefined : (receipts.data?.length ?? 0) > 0,
+      monthlyRecap:
+        household &&
+        day <= 3 &&
+        (household.impactLastMonth?.savedCents ?? 0) > 0 &&
+        !recapDismissed,
+      reminders: reminders || (cardLoading || check.loading ? undefined : false),
+      invite: household?.needsInvite && !inviteDismissed,
+      assistant: assistant.offered,
+    },
+    checkIsDue(check.view),
+  );
+  const show = (banner: HomeBanner) => {
+    switch (banner) {
+      case "waitingReceipts":
+        return (
+          <WaitingReceipts
+            householdId={householdId}
+            onReview={(receipt) =>
+              void navigate({
+                to: "/h/$householdId/add",
+                params: { householdId },
+                search: { receipt: receipt.id },
+              })
+            }
+          />
+        );
+      case "monthlyRecap":
+        return (
+          <MonthlyRecap
+            householdId={householdId}
+            household={household}
+            today={today}
+            language={language}
+            onDismiss={dismissRecap}
+          />
+        );
+      case "reminders":
+        if (!stock) return null;
+        return card.kind === "hidden" ? (
+          <CheckCard householdId={householdId} stock={stock} offer={check} />
+        ) : (
+          <ReminderCard card={card} {...reminder}>
+            {inCard && <CheckBody householdId={householdId} stock={stock} offer={check} />}
+          </ReminderCard>
+        );
+      case "invite":
+        return <InviteBanner householdId={householdId} onDismiss={dismissInvite} />;
+      case "assistant":
+        return <AssistantCard householdId={householdId} onDismiss={assistant.dismiss} />;
+    }
+  };
+  return banners.map((banner) => <Fragment key={banner}>{show(banner)}</Fragment>);
 }
 
 function InviteBanner({ householdId, onDismiss }: { householdId: string; onDismiss: () => void }) {
@@ -280,7 +268,7 @@ function EatSoon() {
       ) : (
         <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       )}
-      <SecondaryBanner
+      <SecondaryBanners
         key={householdId}
         householdId={householdId}
         household={household}

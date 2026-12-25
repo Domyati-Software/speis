@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { lotId } from "../data/apply";
 import type { ApiCheckOptions, ApiFirstCheck } from "../data/speis";
 import { stockItem } from "../test/fixtures";
-import { answersFor, type CheckViewInputs, checkView, lotOf, slotLabel } from "./firstCheckState";
+import {
+  answersFor,
+  type CheckViewInputs,
+  checkIsDue,
+  checkView,
+  lotOf,
+  slotLabel,
+} from "./firstCheckState";
 import type { StockItem } from "./model";
 
 const skyr = { food_id: "skyr", location_id: "fridge", expires_on: "2027-01-07", variant: null };
@@ -163,5 +170,19 @@ describe("the landing", () => {
     expect(answersFor(item({ counted: true, units: 2 }))).toEqual(["still", "less", "gone"]);
     expect(answersFor(item({ counted: true, units: 1 }))).toEqual(["still", "gone"]);
     expect(answersFor(item({ level: "low", units: 1 }))).toEqual(["still", "gone"]);
+  });
+});
+
+describe("checkIsDue", () => {
+  it("holds while the check can be booked or changed, and for a booking that would be dropped", () => {
+    expect(checkIsDue(checkView(inputs({})))).toBe(true);
+    expect(checkIsDue(checkView(inputs({ check: CHANGEABLE })))).toBe(true);
+    expect(checkIsDue(checkView(inputs({ check: { ...BOOKED, stale: true } })))).toBe(true);
+  });
+
+  it("ends once the booking is settled, taken by someone else or closed", () => {
+    expect(checkIsDue(checkView(inputs({ check: BOOKED })))).toBe(false);
+    expect(checkIsDue(checkView(inputs({ check: TAKEN })))).toBe(false);
+    expect(checkIsDue(checkView(inputs({ closed: true })))).toBe(false);
   });
 });

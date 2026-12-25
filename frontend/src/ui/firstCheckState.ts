@@ -72,6 +72,12 @@ export function checkView(inputs: CheckViewInputs): CheckView {
   return HIDDEN;
 }
 
+/** Whether waiting would cost the member the check: it can only be booked or changed for a few
+ * days, and a stale booking is dropped unless they act. */
+export function checkIsDue(view: CheckView): boolean {
+  return view.kind === "offer" || (view.kind === "booked" && view.stale);
+}
+
 // Spelled out, as ICU versions disagree on "Mo" and "Mo.".
 const WEEKDAYS: Record<Language, readonly string[]> = {
   de: ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."],

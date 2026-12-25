@@ -18,6 +18,7 @@ import { HOLDABLE, rightClick } from "../../../../ui/longPress";
 import {
   agoLabel,
   byFood,
+  dueBadge,
   type FoodChoice,
   type FoodGroup,
   frozenSince,
@@ -348,7 +349,12 @@ function Inventory() {
                       filter={`${shown.category} ${shown.query}`}
                       fold={
                         foldable
-                          ? { open, rows, onToggle: () => toggleFold(section.key) }
+                          ? {
+                              open,
+                              rows,
+                              onToggle: () => toggleFold(section.key),
+                              due: dueBadge(section.items, today, t, language),
+                            }
                           : undefined
                       }
                     >

@@ -14,10 +14,15 @@ export type HomeBanner = (typeof HOME_BANNERS)[number];
 export type HomeBannerState = Record<HomeBanner, boolean | undefined>;
 
 /**
- * The one banner Eat soon shows. It waits for a banner that is still loading before it falls
- * back to a later one, so a banner never appears only to be replaced a moment later.
+ * The banners Eat soon shows: the first in the order, and above it the reminder offer while its
+ * check has a deadline (`checkIsDue`), so nothing hides the check until it can no longer be
+ * booked. The check still keeps its place in the order, so the invite and the promo wait for it.
+ *
+ * The order waits for a banner that is still loading before it falls back to a later one, so a
+ * banner never appears only to be replaced a moment later.
  */
-export function homeBanner(state: HomeBannerState): HomeBanner | null {
+export function homeBanners(state: HomeBannerState, checkIsDue: boolean): HomeBanner[] {
   const first = HOME_BANNERS.find((banner) => state[banner] !== false);
-  return first && state[first] ? first : null;
+  const slot = first && state[first] ? [first] : [];
+  return checkIsDue && first !== "reminders" ? ["reminders", ...slot] : slot;
 }

@@ -1050,6 +1050,8 @@
     "noDate": "No date",
     "check": "Check it",
     "overdue": "Overdue",
+    "due_one": "{{count}} due",
+    "due_other": "{{count}} due",
     "today": "Today",
     "tomorrow": "Tomorrow"
   },

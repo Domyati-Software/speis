@@ -374,8 +374,9 @@ export function SectionTitle({
   /** What the rows were filtered by, where they can be. A count that differs because the filter
    * does is not a row coming or going, and stays still. */
   filter?: unknown;
-  /** Makes the heading a button that folds the rows with the id `rows` away. */
-  fold?: { open: boolean; rows: string; onToggle: () => void };
+  /** Makes the heading a button that folds the rows with the id `rows` away. Once they are, it
+   * shows `due`, so food that turned urgent is not out of sight. */
+  fold?: { open: boolean; rows: string; onToggle: () => void; due: ExpiryBadge | null };
   aside?: ReactNode;
 }) {
   const title = (
@@ -401,6 +402,12 @@ export function SectionTitle({
           className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 text-left"
         >
           {title}
+          {!fold.open && fold.due && (
+            <>
+              <span className="sr-only"> · </span>
+              <Pill badge={fold.due} />
+            </>
+          )}
           <Icon
             name="chevronDown"
             size={18}

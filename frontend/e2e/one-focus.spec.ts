@@ -15,33 +15,44 @@ async function shot(page: Page, name: string) {
 }
 
 const origin = (page: Page) => ({ origin: new URL(page.url()).origin });
+const waitingPath = (householdId: string) => `/api/households/${householdId}/receipts/waiting`;
+
+/** Milk and yoghurt that last well over a month, so nothing is urgent and nothing has expired. */
+async function stockUp(page: Page, householdId: string) {
+  const location_id = await fridge(page, householdId);
+  const add = async (name: string) => ({
+    type: "add",
+    food_id: await foodId(page, householdId, name),
+    location_id,
+    expires_on: day(40),
+    date_kind: "best_before",
+  });
+  await sendCommands(page, householdId, await Promise.all(["Milch", "Joghurt"].map(add)));
+}
+
+/** Leaves a receipt for later and returns its id. */
+async function parkReceipt(page: Page, householdId: string): Promise<string> {
+  const parked = await page.request.post(waitingPath(householdId), {
+    headers: origin(page),
+    data: { store: "rewe", lines: [{ name: "MILCH", text: "MILCH", units: 2 }] },
+  });
+  expect(parked.ok()).toBe(true);
+  return (await parked.json()).id;
+}
+
+async function updateMe(page: Page, data: Record<string, unknown>) {
+  expect((await page.request.put("/api/me", { headers: origin(page), data })).ok()).toBe(true);
+}
 
 test("Eat soon shows one secondary banner at a time and hands the place down", async ({ page }) => {
   // Tall enough to show everything under the food at once.
   await page.setViewportSize({ width: 390, height: 1100 });
   await fakePush(page, "default");
   const id = await signIn(page);
-  const location_id = await fridge(page, id);
-  // Past the start of next month, where the clock goes below, so nothing asks as expired.
-  await sendCommands(
-    page,
-    id,
-    await Promise.all(
-      ["Milch", "Joghurt"].map(async (name) => ({
-        type: "add",
-        food_id: await foodId(page, id, name),
-        location_id,
-        expires_on: day(40),
-        date_kind: "best_before",
-      })),
-    ),
-  );
-  const waitingPath = `/api/households/${id}/receipts/waiting`;
-  const parked = await page.request.post(waitingPath, {
-    headers: origin(page),
-    data: { store: "rewe", lines: [{ name: "MILCH", text: "MILCH", units: 2 }] },
-  });
-  expect(parked.ok()).toBe(true);
+  await stockUp(page, id);
+  const receipt = await parkReceipt(page, id);
+  // The check has a deadline and does not wait for the slot. The next test covers it.
+  await updateMe(page, { close_prompt: "first_check" });
   // The first days of a month, after one in which the household saved something.
   const [year = 0, month = 0] = day(0).split("-").map(Number);
   await page.clock.setFixedTime(new Date(year, month, 2, 12));
@@ -62,6 +73,7 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
     assistant: page.getByRole("button", { name: "Hinweis zum KI-Assistenten ausblenden" }),
   };
   const expectOnly = async (shown: keyof typeof banners | null) => {
+    await expect(page.getByRole("link", { name: /Milch/ })).toBeVisible();
     if (shown) await expect(banners[shown]).toBeVisible();
     for (const [name, banner] of Object.entries(banners)) {
       if (name !== shown) await expect(banner).toBeHidden();
@@ -77,16 +89,29 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expectOnly("receipts");
 
-  const { id: receipt } = await parked.json();
-  const gone = await page.request.delete(`${waitingPath}/${receipt}`, { headers: origin(page) });
+  const gone = await page.request.delete(`${waitingPath(id)}/${receipt}`, {
+    headers: origin(page),
+  });
   expect(gone.ok()).toBe(true);
   await page.reload();
   await expectOnly("recap");
   await shot(page, "eat-soon-next-banner");
 
+  // The next banner follows at once, also in a browser that does not let the page store that.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("Full", "QuotaExceededError");
+    };
+  });
   await banners.recap.click();
+  await expectOnly("reminders");
+  await page.reload();
+  await expectOnly("recap");
+  await banners.recap.click();
+  await expectOnly("reminders");
   await page.reload();
   await expectOnly("reminders");
+  await shot(page, "reminder-card");
 
   await banners.reminders.getByRole("button", { name: "Erinnerungsangebot schließen" }).click();
   await expectOnly("invite");
@@ -98,8 +123,51 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   await banners.assistant.click();
   await expectOnly(null);
   await page.reload();
-  await expect(page.getByRole("link", { name: /Milch/ })).toBeVisible();
   await expectOnly(null);
+});
+
+test("a waiting receipt never hides the check before the next shop while it has a deadline", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 1100 });
+  await fakePush(page, "default");
+  const id = await signIn(page);
+  await stockUp(page, id);
+  await parkReceipt(page, id);
+  await page.reload();
+  const receipts = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  const invite = page.getByRole("link", { name: "Jemanden einladen" });
+  const tick = { name: /^Vor dem Einkauf einmal nach .+ fragen\?/ };
+  const status = async () => {
+    const check = await (await page.request.get(`/api/households/${id}/first-check`)).json();
+    return `${check.status} ${check.booking?.time} ${check.stale}`;
+  };
+
+  // Not booked yet: the reminder card carries the offer.
+  const card = page.getByRole("region", { name: "Erinnerungen" });
+  await expect(card.getByRole("checkbox", tick)).not.toBeChecked();
+  await expect(receipts).toBeVisible();
+  await expect(invite).toBeHidden();
+  await shot(page, "eat-soon-check-beside-receipt");
+  await card.getByRole("checkbox", tick).check();
+  await card.getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  await expect.poll(status).toBe("booked 08:00 false");
+
+  // Booked and still open to change: the check has a card of its own.
+  await page.reload();
+  const check = page.getByRole("region", { name: "Check vor dem Einkauf" });
+  await expect(check.getByRole("checkbox", tick)).toBeChecked();
+  await expect(receipts).toBeVisible();
+  await shot(page, "check-card");
+
+  // Its time is no longer a reminder time: it would be dropped without a new one.
+  await updateMe(page, { digest_times: ["12:00"] });
+  await page.reload();
+  await expect(check).toContainText("Um 08:00 gibt es keine Erinnerung mehr.");
+  await expect(receipts).toBeVisible();
+  await shot(page, "check-card-stale");
+  await check.getByRole("group", { name: "Welche Uhrzeit" }).getByText("12:00").click();
+  await expect.poll(status).toBe("booked 12:00 false");
 });
 
 /** A fridge, a pantry and a freezer with something in each. */
@@ -180,6 +248,16 @@ test("a place in Inventory folds away, stays folded, and still answers a search"
   await page.keyboard.press("Space");
   await expect(shelf).toHaveAttribute("aria-expanded", "true");
   await expect(row(page, "Milch")).toBeVisible();
+
+  // Days later the cucumber is past its date and the tomatoes are due: the folded place says so.
+  await page.keyboard.press("Space");
+  await expect(shelf).toHaveAccessibleName("Kühlschrank · 5");
+  await page.clock.setFixedTime(new Date(`${day(5)}T12:00:00`));
+  await page.reload();
+  await expect(shelf).toHaveAccessibleName("Kühlschrank · 5 · 2 fällig");
+  await shot(page, "inventory-folded-due");
+  await shelf.click();
+  await expect(shelf).toHaveAccessibleName("Kühlschrank · 5");
 });
 
 test("Inventory's categories open on demand, and the chosen one stays in view and clears alone", async ({

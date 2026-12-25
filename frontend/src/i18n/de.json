@@ -1050,6 +1050,8 @@
     "noDate": "Ohne Datum",
     "check": "Prüfen",
     "overdue": "Abgelaufen",
+    "due_one": "{{count}} fällig",
+    "due_other": "{{count}} fällig",
     "today": "Heute",
     "tomorrow": "Morgen"
   },
