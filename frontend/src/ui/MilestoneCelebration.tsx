@@ -1,23 +1,14 @@
 import { useRouterState } from "@tanstack/react-router";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { celebratedMilestone, rememberCelebratedMilestone } from "../data/device";
 import { useHousehold } from "../data/queries";
+import type { ShareCard } from "../share/cards";
+import { ShareCardSheet } from "../share/ShareCardSheet";
 import { Icon } from "./Icon";
+import { highestMilestone, type ItemMilestone } from "./milestones";
 import { useOverlay } from "./overlay";
 import { useLanguage } from "./parts";
-
-export const ITEM_MILESTONES = [50, 100, 500, 1000] as const;
-export type ItemMilestone = (typeof ITEM_MILESTONES)[number];
-
-/** Highest milestone reached for `totalAdded`, or 0 when below the first milestone. */
-export function highestMilestone(totalAdded: number): ItemMilestone | 0 {
-  let reached: ItemMilestone | 0 = 0;
-  for (const milestone of ITEM_MILESTONES) {
-    if (totalAdded >= milestone) reached = milestone;
-  }
-  return reached;
-}
 
 const CONFETTI: readonly {
   dx: string;
@@ -84,14 +75,34 @@ export function MilestoneCelebration({ householdId }: { householdId: string }) {
 
   if (!active || active.householdId !== householdId || onAddScreen) return null;
 
-  return <MilestoneDialog milestone={active.milestone} onClose={close} />;
+  return <Celebration milestone={active.milestone} onClose={close} />;
+}
+
+/** The celebration, or its share card in its place: the design system never stacks two. */
+function Celebration({ milestone, onClose }: { milestone: ItemMilestone; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [sharing, setSharing] = useState(false);
+  const card = useMemo<ShareCard>(() => ({ kind: "milestone", milestone }), [milestone]);
+  // The sheet replaces the button that opens it, so it cannot give focus back to the page itself.
+  const [before] = useState(() => document.activeElement);
+  const close = useCallback(() => {
+    onClose();
+    if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+  }, [before, onClose]);
+  return sharing ? (
+    <ShareCardSheet card={card} title={t("shareCard.milestone.title")} onClose={close} />
+  ) : (
+    <MilestoneDialog milestone={milestone} onShare={() => setSharing(true)} onClose={close} />
+  );
 }
 
 function MilestoneDialog({
   milestone,
+  onShare,
   onClose,
 }: {
   milestone: ItemMilestone;
+  onShare: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -157,13 +168,23 @@ function MilestoneDialog({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="pressable action-primary action-compact mt-1 w-full"
-        >
-          {t("milestone.cta")}
-        </button>
+        <div className="mt-1 flex w-full flex-col gap-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="pressable action-primary action-compact w-full"
+          >
+            {t("milestone.cta")}
+          </button>
+          <button
+            type="button"
+            onClick={onShare}
+            className="pressable action-outline action-compact w-full"
+          >
+            <Icon name="share" size={18} />
+            {t("shareCard.share")}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -1,12 +1,15 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, sendCommands, signIn, stopClock } from "./support";
 
 async function setup(page: Page, counts: number[], offset = 10) {
   const id = await signIn(page);
+  const now = await stopClock(page);
   const food_id = await foodId(page, id, "Sahne");
   const location_id = await fridge(page, id);
   const path = `/api/households/${id}`;
   const read = async (endpoint: string) => (await page.request.get(`${path}/${endpoint}`)).json();
+  // Named, because the server's own month can end during the test.
+  const impact = () => read(`impact?month=${day(0, now)}`);
   await sendCommands(
     page,
     id,
@@ -16,7 +19,7 @@ async function setup(page: Page, counts: number[], offset = 10) {
       location_id,
       units,
       date_kind: "best_before",
-      expires_on: day(offset + Math.floor(index / 2)),
+      expires_on: day(offset + Math.floor(index / 2), now),
       unit_price_cents: 159,
     })),
   );
@@ -33,7 +36,7 @@ async function setup(page: Page, counts: number[], offset = 10) {
     expect(await response.json()).toMatchObject([{ status: "applied" }]);
     return response;
   };
-  return { id, food_id, read, dialog, submit };
+  return { id, now, food_id, read, impact, dialog, submit };
 }
 
 test("skipping a purchase preserves a manual request made while the sheet was open", async ({
@@ -62,11 +65,11 @@ test("an intervening addition leaves the requested replacement on the list", asy
 });
 
 test("clearing all lots without buying records no saving", async ({ page }) => {
-  const { read, dialog, submit } = await setup(page, [1, 1, 1]);
+  const { read, impact, dialog, submit } = await setup(page, [1, 1, 1]);
   await dialog.getByRole("button", { name: "Alle leer" }).click();
   await submit(/nicht kaufen/);
   expect((await read("stock")).lots).toEqual([]);
-  expect(await read("impact")).toMatchObject({ rescued_cents: 0, rescued_items: 0 });
+  expect(await impact()).toMatchObject({ rescued_cents: 0, rescued_items: 0 });
 });
 
 test("one undo preserves the newer minimum and list and reports a conflict", async ({ page }) => {
@@ -146,7 +149,7 @@ test("food and note survive navigation while stock loads", async ({ page }) => {
 });
 
 test("the toast shows credit even outside the five biggest savings", async ({ page }) => {
-  const { id, food_id, read, submit } = await setup(page, [1]);
+  const { id, now, food_id, impact, submit } = await setup(page, [1]);
   const location_id = await fridge(page, id);
   const variants = Array.from({ length: 5 }, (_, i) => `other${i}`);
   await sendCommands(
@@ -159,7 +162,7 @@ test("the toast shows credit even outside the five biggest savings", async ({ pa
         location_id,
         variant,
         date_kind: "best_before",
-        expires_on: day(10),
+        expires_on: day(10, now),
         unit_price_cents: 159,
         units: 2,
       },
@@ -169,7 +172,7 @@ test("the toast shows credit even outside the five biggest savings", async ({ pa
   const result = await submit(/1 reicht/);
   expect(await result.json()).toMatchObject([{ saving: { value_cents: 159 } }]);
   await expect(page.getByText(/Geld gespart! Sahne übersprungen · .*1,59/)).toBeVisible();
-  const report = await read("impact");
+  const report = await impact();
   expect(report.rescued_cents).toEqual(11 * 159);
   expect(report.biggest_saves).toHaveLength(5);
   expect(report.biggest_saves.map((s: { value_cents: number }) => s.value_cents)).toEqual(
@@ -178,17 +181,17 @@ test("the toast shows credit even outside the five biggest savings", async ({ pa
 });
 
 test("a repeat skip acknowledges the action without claiming a second saving", async ({ page }) => {
-  const { id, food_id, submit, read } = await setup(page, [1]);
+  const { id, food_id, submit, impact } = await setup(page, [1]);
   await sendCommands(page, id, [{ type: "avoid_duplicate", food_id }]);
   const result = await submit(/1 reicht/);
   expect((await result.json())[0]).not.toHaveProperty("saving");
   await expect(page.getByText("Sahne übersprungen", { exact: true })).toBeVisible();
-  expect(await read("impact")).toMatchObject({ rescued_cents: 159, rescued_items: 1 });
+  expect(await impact()).toMatchObject({ rescued_cents: 159, rescued_items: 1 });
 });
 
 test("running out without a reason records neither eating nor a saving", async ({ page }) => {
-  const { read, submit } = await setup(page, [1], 1);
+  const { read, impact, submit } = await setup(page, [1], 1);
   await submit(/Ja, ist alle/);
-  expect(await read("impact")).toMatchObject({ rescued_cents: 0, tally: { eaten: 0 } });
+  expect(await impact()).toMatchObject({ rescued_cents: 0, tally: { eaten: 0 } });
   expect(await read("stock")).toMatchObject({ lots: [], shopping: [{ quantity: 1 }] });
 });

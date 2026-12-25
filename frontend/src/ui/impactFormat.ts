@@ -1,3 +1,4 @@
+import type { components } from "../api/schema";
 import type { Language } from "./model";
 
 export function formatMoney(
@@ -35,4 +36,11 @@ export function formatMonthName(
   return new Intl.DateTimeFormat(language, { month: style, timeZone: "UTC" }).format(
     new Date(`${isoDate}T00:00:00Z`),
   );
+}
+
+/** How much of the food that left the kitchen was eaten or frozen, or null when none did. */
+export function usagePercent(tally: components["schemas"]["Tally"]): number | null {
+  const kept = tally.eaten + tally.frozen;
+  const total = kept + tally.thrown_away;
+  return total > 0 ? Math.round((kept / total) * 100) : null;
 }

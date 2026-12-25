@@ -139,6 +139,7 @@ export function toHousehold(
     impactLastMonth: {
       savedCents: stats?.rescued_cents_last_month ?? 0,
       currency: stats?.currency ?? "EUR",
+      month: stats?.last_month_start,
     },
     needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,

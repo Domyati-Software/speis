@@ -1,16 +1,10 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  EMAIL_STORES,
-  PHOTO_STORES,
-  RECEIPT_STORES,
-  ReceiptStores,
-  storeList,
-} from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
 import { shortNames } from "../ui/model";
-import { FoodIcon, Tile, useLanguage } from "../ui/parts";
+import { FoodIcon, Tile } from "../ui/parts";
 import { choices, products, type Receipt, type Scan } from "./demoFoods";
+import { StoryStep } from "./Story";
 
 function LearnedDate({ before, after }: { before: number; after: number }) {
   const { t } = useTranslation();
@@ -145,7 +139,7 @@ export function IntelligenceDemo({ scan, setScan }: { scan: Scan; setScan: (scan
           </div>
         ) : (
           <div className="demo-actions">
-            <a className="demo-view" href="#journey">
+            <a className="demo-view" href="#ocr">
               {t("landing.demo.continue")} <Icon name="down" size={17} />
             </a>
             <button type="button" className="demo-replay" onClick={() => show(null)}>
@@ -159,43 +153,32 @@ export function IntelligenceDemo({ scan, setScan }: { scan: Scan; setScan: (scan
   );
 }
 
-const receiptMethods = [
-  ["camera", "ocr", PHOTO_STORES],
-  ["receipt", "pdf", RECEIPT_STORES],
-  ["mail", "mail", EMAIL_STORES],
+/** The three ways a receipt reaches Speis. */
+const ways = [
+  ["camera", "photo"],
+  ["receipt", "pdf"],
+  ["mail", "mail"],
 ] as const;
 
 export function ReceiptGuide({ receipt }: { receipt: Receipt }) {
   const { t } = useTranslation();
-  const language = useLanguage();
   return (
-    <li className="story-step" id="ereceipts">
-      <div className="story-copy">
-        <span className="feature-label">
-          <Icon name="scan" />
-          {t("landing.ocr.when")}
-        </span>
-        <h3>{t("landing.ocr.title")}</h3>
-        <p>{t("landing.ocr.body")}</p>
-        {receiptMethods.map(([icon, key, stores]) => (
-          <details key={key} className="receipt-method" name="receipts">
-            <summary>
-              <Icon name={icon} />
-              {t(`landing.ereceipts.${key}Title`)}
-              <Icon name="plus" className="ml-auto" />
-            </summary>
-            <p id={`receipt-${key}`}>
-              {t(`landing.ereceipts.${key}Body`, {
-                stores: storeList(
-                  language,
-                  stores.map((store) => store.name),
-                ),
-              })}
-            </p>
-            <ReceiptStores stores={stores} label={t("landing.ereceipts.storesLabel")} />
-          </details>
-        ))}
-      </div>
+    <StoryStep
+      id="ereceipts"
+      when={t("landing.ocr.when")}
+      title={t("landing.ocr.title")}
+      body={t("landing.ocr.body")}
+      extra={
+        <ul className="receipt-ways">
+          {ways.map(([icon, way]) => (
+            <li key={way} id={`receipt-${way}`}>
+              <Icon name={icon} size={16} />
+              {t(`landing.tape.${way}`)}
+            </li>
+          ))}
+        </ul>
+      }
+    >
       <div className="receipt-scene" id="ocr">
         <div className="paper">
           <strong>{t("landing.ocr.label")}</strong>
@@ -251,6 +234,6 @@ export function ReceiptGuide({ receipt }: { receipt: Receipt }) {
           </a>
         </div>
       </div>
-    </li>
+    </StoryStep>
   );
 }

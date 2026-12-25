@@ -72,6 +72,8 @@ class Stats(Struct):
     total_added: int
     this_month: Tally
     last_month: Tally
+    # The first day of the month `last_month` counts, in the household's timezone.
+    last_month_start: date
     currency: str = "EUR"
     rescued_cents_this_month: int = 0
     rescued_cents_last_month: int = 0
@@ -136,6 +138,16 @@ class ImpactSave(Struct):
     occurred_at: datetime
 
 
+class ImpactRescuedFood(Struct):
+    """The units of one food and variety that the household ate or froze close to their date.
+    `food_id` is None for food that was deleted since."""
+
+    food_id: UUID | None
+    variant: str | None
+    eaten: int
+    frozen: int
+
+
 class ImpactWastedFood(Struct):
     food_id: UUID
     times: int
@@ -177,7 +189,8 @@ class SpendingMonth(Struct):
 
 class ImpactReport(Struct):
     """Household food value analytics for a timeframe (`month`, `3m`, `year`). `spending` covers
-    the months of `months`, whatever the timeframe."""
+    the months of `months`, whatever the timeframe. `rescued_items` is the units of
+    `rescued_foods`, most first, plus the `avoided_items` nobody bought twice."""
 
     range: ImpactRange
     month: date
@@ -185,6 +198,8 @@ class ImpactReport(Struct):
     rescued_cents: int
     wasted_cents: int
     rescued_items: int
+    avoided_items: int
+    rescued_foods: list[ImpactRescuedFood]
     exact_count: int
     estimated_count: int
     tally: Tally
@@ -346,6 +361,24 @@ async def _spending(
         )
         for month in months
     ]
+
+
+def _rescued_foods(saves: list[ImpactSave]) -> list[ImpactRescuedFood]:
+    """The units eaten and frozen by food and variety, most first. Foods rescued equally often
+    keep the order of `saves`. A purchase skipped because the food was at home rescued none."""
+    foods: dict[tuple[UUID | None, str | None], ImpactRescuedFood] = {}
+    for save in saves:
+        if save.kind == "avoid_duplicate":
+            continue
+        food = foods.setdefault(
+            (save.food_id, save.variant),
+            ImpactRescuedFood(save.food_id, save.variant, eaten=0, frozen=0),
+        )
+        if save.kind == "use_up":
+            food.eaten += save.units
+        else:
+            food.frozen += save.units
+    return sorted(foods.values(), key=lambda food: -(food.eaten + food.frozen))
 
 
 async def load_impact(
@@ -539,6 +572,8 @@ async def load_impact(
         rescued_cents=rescued_cents,
         wasted_cents=wasted_cents,
         rescued_items=rescued_items,
+        avoided_items=sum(save.units for save in saves if save.kind == "avoid_duplicate"),
+        rescued_foods=_rescued_foods(saves),
         exact_count=exact_count,
         estimated_count=estimated_count,
         tally=range_tally,
@@ -633,6 +668,7 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
         total_added=int(total_added or 0),
         this_month=await _tally(db, household_id, at(this_month), at(today) + timedelta(days=1)),
         last_month=await _tally(db, household_id, at(last_month), at(this_month)),
+        last_month_start=last_month,
         currency=currency,
         rescued_cents_this_month=saved_this_cents,
         rescued_cents_last_month=saved_last_cents,
