@@ -8,6 +8,7 @@ import type { IsoDate } from "../ui/model";
 import { listMotion } from "../ui/motion";
 import { PrimaryButton, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
+import { StorageArt } from "../ui/StorageArt";
 import {
   forgetShop,
   formatBookedAt,
@@ -26,6 +27,7 @@ import { useAfterShopView } from "./useAfterShop";
 
 const MINUTE = 60 * 1000;
 const ACTION = "pressable action-inline";
+const REMINDER = `${ACTION} action-outline min-w-max grow basis-[calc(50%-0.25rem)] px-2.5 @lg:grow-0 @lg:basis-auto`;
 
 /**
  * After a receipt was added: steps through the older lots it probably replaced one at a time, and
@@ -193,53 +195,66 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
     <section
       ref={listMotion}
       aria-label={t("afterShop.label")}
-      className="card-reveal surface-group mx-4 mt-4 flex flex-col gap-3 p-3.5"
+      className="card-reveal surface-group mx-4 mt-4 flex flex-col overflow-hidden"
     >
       {activeShop && (
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
-              <Icon name="basket" size={16} />
+        <div className="flex items-center gap-2 px-3.5 pt-1.5">
+          <Icon name="basket" size={18} className="shrink-0 text-brand-ink" />
+          <h2 className="section-label m-0 min-w-0">{t("afterShop.label")}</h2>
+          {view.questions.length > 1 && (
+            <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-chip px-2 text-xs font-extrabold text-chip-ink tabular-nums">
+              {stepIndex} / {peakCount}
             </span>
-            <h2 className="section-label m-0">{t("afterShop.label")}</h2>
-            {view.questions.length > 1 && (
-              <span className="inline-flex h-6 items-center rounded-full bg-chip px-2 text-xs font-extrabold text-chip-ink tabular-nums">
-                {stepIndex} / {peakCount}
-              </span>
-            )}
-          </div>
+          )}
           <button
             type="button"
             aria-label={t("afterShop.close")}
             onClick={() => forgetShop(householdId)}
-            className="pressable -m-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-2 pointer-hover:bg-chip"
+            className="pressable icon-button -mr-2 ml-auto"
           >
             <Icon name="close" size={16} />
           </button>
         </div>
       )}
       {hostedCandidates.length > 0 && (
-        <EbonImportList householdId={householdId} candidates={hostedCandidates} variant="inline" />
+        <div className="px-3.5 has-[article]:pt-1 has-[article]:pb-3.5">
+          <EbonImportList
+            householdId={householdId}
+            candidates={hostedCandidates}
+            variant="inline"
+          />
+        </div>
       )}
       {currentQuestion && (
         <ReplacementPrompt
           key={currentQuestion.id}
           householdId={householdId}
           item={currentQuestion}
-          className={hostedCandidates.length > 0 ? "" : "border-divider border-t pt-3"}
+          illustrated
+          className="px-3.5 pt-1 pb-3.5"
         />
       )}
       {view.check > 0 && (
-        <div data-motion className="flex flex-col gap-2.5 rounded-2xl bg-panel/70 p-3">
-          <p className="m-0 text-sm font-bold text-ink">
-            {t("afterShop.check", { count: view.check })}
-          </p>
+        <div
+          data-motion
+          className="@container flex flex-col gap-3 border-divider border-t bg-amber-soft p-3.5"
+        >
+          <div className="flex items-center gap-3">
+            <span className="w-14 shrink-0">
+              <StorageArt kind="fridge" />
+            </span>
+            <p className="m-0 min-w-0 text-base font-extrabold leading-snug text-amber-ink">
+              {t("afterShop.check", { count: view.check })}
+            </p>
+          </div>
+          {/* The check takes a row and the reminders share the next in equal halves. When a label
+              does not fit its half, each reminder takes a whole row. */}
           <div className="flex flex-wrap gap-2">
             <Link
               to="/h/$householdId/check"
               params={{ householdId }}
               onClick={() => forgetShop(householdId)}
-              className={`${ACTION} action-secondary`}
+              className={`${ACTION} action-secondary w-full @lg:w-auto`}
             >
               <Icon name="fridgeCheck" size={18} />
               {t("afterShop.now")}
@@ -252,7 +267,7 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
                   onClick={() =>
                     void act(() => change.at(new Date(Date.now() + delayMinutes * MINUTE)))
                   }
-                  className={`${ACTION} action-outline tabular-nums`}
+                  className={`${REMINDER} tabular-nums`}
                 >
                   {formatQuickDelay(delayMinutes, t)}
                 </button>
@@ -260,7 +275,7 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
                   type="button"
                   disabled={busy}
                   onClick={() => setPickingTime(true)}
-                  className={`${ACTION} action-outline`}
+                  className={REMINDER}
                 >
                   {t("afterShop.pickTime")}
                 </button>
@@ -272,7 +287,7 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
       {view.bookedAt && (
         <div
           data-motion
-          className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${activeShop ? "border-divider border-t pt-3" : ""}`}
+          className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2 ${activeShop ? "border-divider border-t" : ""}`}
         >
           <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-bold tabular-nums">
             <Icon name="bell" size={18} className="shrink-0 text-brand-ink" />
@@ -282,7 +297,7 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
             type="button"
             disabled={busy}
             onClick={() => void act(change.cancel)}
-            className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink disabled:opacity-50"
+            className="pressable action-text -mr-2 disabled:opacity-50"
           >
             {t("afterShop.cancel")}
           </button>
