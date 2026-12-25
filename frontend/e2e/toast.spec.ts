@@ -79,6 +79,8 @@ async function skipPurchase(page: Page): Promise<Held> {
   await page.goto(`/h/${id}/shopping`);
   const field = page.getByRole("combobox", { name: "Etwas hinzufügen" });
   await field.fill("Sahne");
+  // Only once the stock is loaded does the app know that there is some at home.
+  await expect(page.getByRole("option", { name: /^Sahne.*zu Hause/ })).toBeVisible();
   await field.press("Enter");
   const held = await holdAnswer(page);
   await page
