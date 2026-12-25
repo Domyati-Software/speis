@@ -13,7 +13,7 @@ import {
   toSettings,
   undoOf,
 } from "./settingsSupport";
-import { day, foodId, sendCommands } from "./support";
+import { day, foodId, sendCommands, signIn } from "./support";
 
 /** Signing out and the stock commands of this phone, in each of its phases. The changes behind a
  * toast are in `sign-out.spec.ts`, and the settings in `server-change.spec.ts`. */
@@ -94,7 +94,7 @@ async function leaveWithoutButter(page: Page) {
   await signOutButton(page).press("Enter");
   await logout.arrived(1);
   expect(asked).toEqual([QUESTION]);
-  return { ...food, ...logout };
+  return { ...food, ...logout, questions: asked };
 }
 
 for (const stock of ["still blocked", "back"] as const) {
@@ -118,6 +118,62 @@ for (const stock of ["still blocked", "back"] as const) {
     expect(sent).toEqual([["Joghurt"]]);
   });
 }
+
+/** What this phone keeps for an account: its saved answers, and its commands that wait. */
+const keptFor = (page: Page, userId: string) =>
+  page.evaluate(
+    (userId) =>
+      new Promise<{ answers: number; waiting: number }>((resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const store = open.result.transaction("keyval").objectStore("keyval");
+          const names = store.getAllKeys();
+          const outbox = store.get(`speis.outbox.${userId}`);
+          outbox.onsuccess = () => {
+            open.result.close();
+            const answers = names.result.filter((name) =>
+              String(name).startsWith(`speis.answer.${userId}.`),
+            );
+            resolve({ answers: answers.length, waiting: outbox.result?.length ?? 0 });
+          };
+        };
+      }),
+    userId,
+  );
+
+test("food kept at a sign-out waits while another account uses the phone, and goes to its own once", async ({
+  page,
+}) => {
+  const { name, sent, open, atHome, pass, stop, questions } = await leaveWithoutButter(page);
+  const { id: userId } = await get(page, "/api/me");
+  await toEatSoon(page);
+  await eat(page, "Joghurt");
+  await pass();
+  await expect(page).toHaveURL(/\/login/);
+  stop();
+  open();
+
+  const other = await signIn(page, "Ben");
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Eine Sache eintragen" })).toBeVisible();
+  // A launch with a connection takes the saved answers of everyone else, but not what waits.
+  await expect.poll(() => keptFor(page, userId)).toEqual({ answers: 0, waiting: 1 });
+  expect((await get(page, "/api/me")).id).not.toBe(userId);
+  expect(await get(page, `/api/households/${other}/stock`)).toMatchObject({ lots: [] });
+  expect(sent).toEqual([]);
+
+  await openSettings(page);
+  await signOutButton(page).press("Enter");
+  await signInAgain(page, name);
+  // Only the first sign-out asked: what waits for someone else is no reason to ask.
+  expect(questions).toEqual([QUESTION]);
+  await expect.poll(atHome).toEqual(["Butter"]);
+  await expect.poll(async () => (await keptFor(page, userId)).waiting).toBe(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Aufessen · Butter" })).toBeVisible();
+  expect(sent).toEqual([["Joghurt"]]);
+});
 
 test("both are sent in their order once signing out has stopped", async ({ page }) => {
   const { sent, open, atHome, refuse } = await leaveWithoutButter(page);

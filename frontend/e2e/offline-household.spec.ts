@@ -365,6 +365,29 @@ test("changing the reminder time takes away the household someone was removed fr
   await expectGone(context, home);
 });
 
+test("a household someone left stays gone, though only the answer to leaving it arrived", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const home = await savedMembership(page, browser);
+  await page.goto(`/h/${home.shared}/settings/households`);
+  const leave = page.getByRole("button", { name: /verlassen$/ });
+  await expect(leave).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.route("**/api/**", (route) =>
+    route.request().method() === "DELETE" ? route.continue() : route.abort("internetdisconnected"),
+  );
+  await leave.press("Enter");
+  await expect(page).toHaveURL(`/h/${home.own}`);
+  // The toast still offers undo, so nothing was sent and the device keeps the household.
+  expect((await savedAnswers(page)).households.sort()).toEqual([home.own, home.shared].sort());
+  await page.clock.fastForward(5_000);
+  await expect.poll(async () => (await savedAnswers(page)).households).toEqual([home.own]);
+  await page.close();
+  await expectGone(context, home);
+});
+
 test("nothing stays on the device once nobody is signed in, even after signing out in an earlier version", async ({
   page,
   context,
