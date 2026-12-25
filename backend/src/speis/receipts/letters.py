@@ -5,12 +5,17 @@ import re
 
 # A word that starts with a letter, unlike `2in1Shampoo`.
 _WORD = re.compile(r"(?<![^\W_])[^\W\d_][^\W_]*")
-# What makes the digit before it a size or a count, also where the till leaves out the spaces:
-# `Milch1l`, `Bio1kgRoggenmehl`.
-_UNIT = r"(?i:[mcd]?l|liter|k?g|kcal|x|er|pcs|st(?:k|ck|ück)?)(?![a-zäöüß])"
-# A `1` after two letters and before another is an `l`: `Mü11s`. After a capital it stays, as a
-# capital `L` has a foot and does not look like a `1`.
-_ONES = re.compile(rf"(?<=[^\W\d_][a-zäöüß])1+(?=[^\W\d_])(?!{_UNIT})")
+# What makes the digit before it a size or a count, whatever comes after it, as a till or OCR can
+# leave out the spaces: `Milch1l`, `Bio1kgRoggenmehl`, `Orangen1kgimNetz`.
+_UNIT = r"(?i:[mcd]?l|liter|k?g|kcal|x|er|pcs|st(?:k|ck|ück)?|bund)"
+# A `1` is an `l` where a word goes on with one and a number does not stand: after a vowel and
+# before a small consonant (`Mü11s`), after the first `l` of two (`Mul1s`, `RedBul1Winter`) and in
+# `Bruzz1kracher`. Elsewhere it can be a number without its spaces: `ab1Jahr`, `Salami1a`. After a
+# capital it stays, as a capital `L` has a foot and does not look like a `1`.
+_ONES = re.compile(
+    r"(?:(?<=[^\W\d_][aeiouyäöü]|zz)1+(?=[b-df-hj-np-tv-xzß])|(?<=[aeiouyäöü]l)1+(?=[^\W\d_]))"
+    rf"(?!{_UNIT})"
+)
 # A till prints `10x200` with the letter, as every receipt we have as exact text does.
 _TIMES = re.compile(r"(?<=\d)\u00d7(?=\d)")
 # Nothing is sold by the `m1`: after a number it is `ml`.
