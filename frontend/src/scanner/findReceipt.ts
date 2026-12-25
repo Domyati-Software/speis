@@ -113,7 +113,8 @@ export function findReceipt(image: Pixels): Found | null {
   let best: Outline | null = null;
   let fills = false;
   const printed = marked(grid);
-  // The colours that most print lies on are tried only when no sheet lies on one of two grounds.
+  // The colours that most print lies on are tried only when no sheet lies on one of two grounds,
+  // and give a sheet only when it is clear. The print's own outline beats a sheet cut by a hand.
   for (const sorted of [byGround, byCluster]) {
     if (best || fills) break;
     for (const marks of sorted(grid, printed)) {
@@ -122,7 +123,11 @@ export function findReceipt(image: Pixels): Found | null {
       const sheet = sheetAround(grid, print);
       if (sheet === "fills") {
         fills = true;
-      } else if (sheet && (!best || clearer(sheet, best))) {
+      } else if (
+        sheet &&
+        (sorted === byGround || clear(sheet)) &&
+        (!best || clearer(sheet, best))
+      ) {
         best = sheet;
       }
       fallback ??= print.quad;
@@ -137,11 +142,12 @@ type Print = { cells: number[]; near: number[]; quad: Quad; spread: number };
 type Sheet = { quad: Quad; edge: number; solid: number };
 type Outline = { quad: Quad; whole: boolean; weak: number };
 
-/** Whether `a` is more surely the sheet than `b`: whole with an edge on every side, or else with
- * the clearer weakest side. */
+/** Whether the sheet is whole with an edge on every side. */
+const clear = ({ whole, weak }: Outline): boolean => whole && weak >= CLEAR;
+
+/** Whether `a` is more surely the sheet than `b`: clear, or else with the clearer weakest side. */
 function clearer(a: Outline, b: Outline): boolean {
-  const clear = a.whole && a.weak >= CLEAR;
-  return clear === (b.whole && b.weak >= CLEAR) ? a.weak > b.weak : clear;
+  return clear(a) === clear(b) ? a.weak > b.weak : clear(a);
 }
 
 /** The sheet of paper that the print lies on, whether no hand hides part of it, "fills" when the
