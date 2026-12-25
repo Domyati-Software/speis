@@ -148,7 +148,7 @@ test("a first receipt added next to a full basket is the last one with the steps
   ]);
   await page.getByRole("link", { name: "Einkaufen" }).click();
   await page.getByRole("checkbox", { name: "Zwiebeln", exact: true }).check();
-  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Zuhause", exact: true }).click();
   await page.getByRole("link", { name: /im Korb.*Jetzt auspacken/ }).click();
   await expect(page.getByRole("button", { name: "1 Teil in den Vorrat" })).toBeVisible();
 
