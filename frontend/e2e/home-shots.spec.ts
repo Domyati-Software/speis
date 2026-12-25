@@ -121,6 +121,15 @@ test.describe("screenshots of home", () => {
     await capture(page, "recap-desktop-full", trend(page));
 
     await page.setViewportSize(PHONE);
+    // The router puts the page back where it last heard it scroll once the sheet is open, and it
+    // hears a scroll a frame after it happened. A click in the frame of the scroll would leave
+    // the top of Home behind the sheet.
+    await share.scrollIntoViewIfNeeded();
+    await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      await frame();
+      await frame();
+    });
     await share.click();
     const sheet = page.getByRole("dialog", { name: "Ersparnis teilen", exact: true });
     await capture(page, "recap-share-phone-fold", sheet.getByRole("img"));
