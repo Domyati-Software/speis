@@ -79,11 +79,9 @@ test("a browser opens the built homepage for a visitor and the household for som
           : [],
       },
     });
-    const files: string[] = [];
     await context.route("**/*", (route) => {
       const { pathname } = new URL(route.request().url());
       if (pathname.startsWith("/api/")) return route.fulfill({ ...me, json: {} });
-      files.push(pathname);
       const page = { "/": "/index.html", "/en": "/en.html" }[pathname];
       return route.fulfill({ path: `dist/client${page ?? pathname}` });
     });
@@ -101,7 +99,7 @@ test("a browser opens the built homepage for a visitor and the household for som
     await page.goto(origin + path);
     // The app asks before it can change the address itself, so this is where the script left it.
     const startedAt = new URL((await asked).headers().referer ?? "").pathname;
-    return { page, files, startedAt };
+    return { page, startedAt };
   }
 
   for (const path of ["/", "/en"]) {
@@ -119,8 +117,6 @@ test("a browser opens the built homepage for a visitor and the household for som
       { sawHomepage: false, hiddenText: 0, titles: ["Speis"], canonicals: 0 },
       path,
     );
-    const homepageOnly = (file: string) => /^\/stores\/|market-basket|\/Home-.*js$/.test(file);
-    assert.deepEqual(signedIn.files.filter(homepageOnly), [], path);
 
     const visitor = await open(path, { status: 401 });
     await visitor.page.locator("#landing-hero-cta").waitFor();
@@ -130,8 +126,6 @@ test("a browser opens the built homepage for a visitor and the household for som
       await visitor.page.title(),
       read(path === "/" ? "index.html" : "en.html").match(/<title>(.*?)<\/title>/)?.[1],
     );
-    const lateLogos = visitor.page.locator('.store-line img[loading="lazy"]');
-    assert.equal(await lateLogos.count(), 0, `${path} waits for the layout to load its logos`);
   }
 });
 

@@ -65,14 +65,7 @@ export function IntelligenceDemo({ scan, setScan }: { scan: Scan; setScan: (scan
   return (
     <div className="pantry-art" data-learned={!!scan?.days}>
       <SampleReceipt scan={scan} />
-      <img
-        loading="lazy"
-        src="/market-basket.webp"
-        alt=""
-        fetchPriority="high"
-        width="840"
-        height="560"
-      />
+      <img src="/market-basket.webp" alt="" fetchPriority="high" width="840" height="560" />
       <aside className="intelligence-demo" aria-label={t("login.scan")}>
         <div className="demo-header">
           <h2>

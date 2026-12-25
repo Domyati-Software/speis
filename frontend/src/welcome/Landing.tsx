@@ -1,7 +1,6 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
-import { preload } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { ReceiptStores, STORES, storeLogo } from "../add/ReceiptStores";
+import { ReceiptStores, STORES } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
 import { FoodIcon } from "../ui/parts";
 import { CheckDemo } from "./CheckDemo";
@@ -154,10 +153,6 @@ export function Landing() {
   const { t } = useTranslation();
   const main = useRef<HTMLElement>(null);
   const lean = useLean();
-  // The first screen's pictures are lazy so that a launch past the homepage skips them. A visitor
-  // gets them just as early through these preloads, see `scripts/build.ts`.
-  preload("/market-basket.webp", { as: "image", fetchPriority: "high" });
-  for (const store of STORES) preload(storeLogo(store), { as: "image" });
   useSeen(
     main,
     ".store-line, .effort h2, .effort-card, .kitchen-story h2, .story-list, .swap, .site-faq, .site-cta",
