@@ -49,8 +49,10 @@ export function storeList(language: Language, stores: readonly string[]) {
 }
 
 export function StoreLogo({ store, className }: { store: Store; className?: string }) {
+  // React preloads every image that is not lazy, and the homepage has 14 of these.
   return (
     <img
+      loading="lazy"
       src={`/stores/${store.key}.svg`}
       alt={store.name}
       title={store.name}
