@@ -2,10 +2,12 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { lastHousehold, welcomeStep } from "../data/device";
 import { meQuery } from "../data/queries";
 import { type ShareSearch, shareSearch } from "../pwa/sharedReceipt";
-import { activeHouseholdId, isShortcutTarget, type ShortcutTarget } from "../pwa/shortcuts";
+import { activeHouseholdId, type OpenTarget, openTarget } from "../pwa/shortcuts";
 
-function shortcutRedirect(target: ShortcutTarget, householdId: string, search: ShareSearch) {
+function openRedirect(target: OpenTarget, householdId: string, search: ShareSearch) {
   switch (target) {
+    case "home":
+      return redirect({ to: "/h/$householdId", params: { householdId } });
     case "add":
       return redirect({
         to: "/h/$householdId/add",
@@ -33,9 +35,6 @@ export const Route = createFileRoute("/open/$target")({
     const step = welcomeStep(me);
     if (step) throw redirect({ to: "/welcome", search: { step, ...search } });
     const householdId = activeHouseholdId(me, lastHousehold());
-    if (!isShortcutTarget(params.target)) {
-      throw redirect({ to: "/h/$householdId", params: { householdId } });
-    }
-    throw shortcutRedirect(params.target, householdId, search);
+    throw openRedirect(openTarget(params.target), householdId, search);
   },
 });

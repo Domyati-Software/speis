@@ -1,8 +1,9 @@
-const SHORTCUT_TARGETS = ["add", "shopping", "check"] as const;
-export type ShortcutTarget = (typeof SHORTCUT_TARGETS)[number];
+const OPEN_TARGETS = ["home", "add", "shopping", "check"] as const;
+export type OpenTarget = (typeof OPEN_TARGETS)[number];
 
-export function isShortcutTarget(value: string): value is ShortcutTarget {
-  return SHORTCUT_TARGETS.some((target) => target === value);
+/** What `/open/…` opens. An address it does not know opens the household. */
+export function openTarget(value: string): OpenTarget {
+  return OPEN_TARGETS.find((target) => target === value) ?? "home";
 }
 
 /** The household to open by default: the last one used on this device if still a member, else main. */
