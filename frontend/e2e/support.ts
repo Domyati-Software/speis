@@ -341,6 +341,9 @@ export async function addMember(browser: Browser, owner: Page, householdId: stri
   await member.getByLabel("Mit Einladungscode beitreten").fill(code);
   await member.getByRole("button", { name: "Beitreten" }).click();
   await expect(member).toHaveURL(`/invite/${code}`);
+  // The address changes before the invite shows, and the step before it has a button of the same
+  // name. A click before the invite shows lands on that one and joins nothing.
+  await expect(member.getByText("Einladung in den Haushalt")).toBeVisible();
   await member.getByRole("button", { name: "Beitreten" }).click();
   await expect(member).toHaveURL(`/h/${householdId}`);
   await phone.close();
