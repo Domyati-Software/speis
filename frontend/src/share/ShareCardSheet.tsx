@@ -87,8 +87,12 @@ export function ShareCardSheet({
         <>
           <div
             aria-busy={picture.state === "drawing"}
-            className="mx-auto max-w-full overflow-hidden rounded-2xl border border-line"
-            style={{ aspectRatio: `${CARD_WIDTH} / ${CARD_HEIGHT}`, height: "min(56dvh, 470px)" }}
+            className="mx-auto shrink-0 overflow-hidden rounded-2xl"
+            style={{
+              aspectRatio: `${CARD_WIDTH} / ${CARD_HEIGHT}`,
+              // As tall as leaves room for the heading and the buttons on a short phone.
+              width: `min(100%, 54dvh * ${CARD_WIDTH / CARD_HEIGHT})`,
+            }}
           >
             {picture.state === "ready" ? (
               <img
@@ -96,7 +100,7 @@ export function ShareCardSheet({
                 alt={cardText(card, words)}
                 width={CARD_WIDTH}
                 height={CARD_HEIGHT}
-                className="size-full object-contain"
+                className="block size-full"
               />
             ) : (
               <span className="block size-full animate-skeleton bg-chip" />

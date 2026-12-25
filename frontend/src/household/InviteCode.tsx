@@ -39,24 +39,32 @@ export function InviteCode({ invite }: { invite: Invite }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-3">
-      <span className="min-w-[140px] flex-1">
+      <span className="basis-full">
         <span className="block text-note font-bold text-ink-2">{t("household.inviteCode")}</span>
         <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
         <span className="block text-xs font-semibold text-ink-2">
           {t("household.inviteValid", { day })}
         </span>
       </span>
-      <button type="button" onClick={() => void copy(invite.url)} className={SMALL_BUTTON}>
+      <button
+        type="button"
+        onClick={() => setShowCard(true)}
+        className={`${SMALL_BUTTON} basis-full`}
+      >
+        <Icon name="qr" size={16} />
+        {t("shareCard.invite.open")}
+      </button>
+      <button
+        type="button"
+        onClick={() => void copy(invite.url)}
+        className={`${SMALL_BUTTON} grow`}
+      >
         <Icon name="copy" size={16} />
         {t("household.copyLink")}
       </button>
-      <button type="button" onClick={() => void share()} className={SMALL_BUTTON}>
+      <button type="button" onClick={() => void share()} className={`${SMALL_BUTTON} grow`}>
         <Icon name="share" size={16} />
         {t("household.share")}
-      </button>
-      <button type="button" onClick={() => setShowCard(true)} className={SMALL_BUTTON}>
-        <Icon name="qr" size={16} />
-        {t("shareCard.invite.open")}
       </button>
       {showCard && (
         <ShareCardSheet
