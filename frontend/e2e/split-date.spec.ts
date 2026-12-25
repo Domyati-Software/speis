@@ -1,10 +1,20 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, openLotDate, saveLotDate, sendCommands, signIn } from "./support";
+import {
+  day,
+  foodId,
+  fridge,
+  openLotDate,
+  saveLotDate,
+  sendCommands,
+  signIn,
+  stopClock,
+} from "./support";
 
 test("two jars in one batch get their own dates, two weeks apart by tapping +1 week twice", async ({
   page,
 }) => {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   const [milk, location] = await Promise.all([
     foodId(page, householdId, "Milch"),
     fridge(page, householdId),
@@ -14,7 +24,7 @@ test("two jars in one batch get their own dates, two weeks apart by tapping +1 w
       type: "add",
       food_id: milk,
       location_id: location,
-      expires_on: day(2),
+      expires_on: day(2, now),
       date_kind: "best_before",
       units: 2,
     },

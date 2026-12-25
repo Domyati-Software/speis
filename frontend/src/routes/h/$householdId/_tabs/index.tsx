@@ -5,6 +5,7 @@ import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
+import { ShareLastMonth } from "../../../../share/ShareSavings";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
@@ -12,7 +13,7 @@ import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney } from "../../../../ui/impactFormat";
+import { formatMoney, formatMonthName } from "../../../../ui/impactFormat";
 import {
   daysBetween,
   formatDate,
@@ -20,6 +21,7 @@ import {
   type Household,
   type IsoDate,
   type Language,
+  recapMonth,
   type StockItem,
   type UrgencyGroup,
 } from "../../../../ui/model";
@@ -48,7 +50,7 @@ function MonthlyRecap({
   language: Language;
 }) {
   const { t } = useTranslation();
-  const [year = 2026, month = 1, day = 1] = today.split("-").map(Number);
+  const [year, month] = today.split("-").map(Number);
   const key = `speis:recapDismissed:${householdId}:${year}-${month}`;
   const [dismissed, setDismissed] = useState(() => {
     try {
@@ -58,12 +60,8 @@ function MonthlyRecap({
     }
   });
   const impact = household?.impactLastMonth;
-  if (dismissed || day > 3 || !impact || impact.savedCents <= 0) return null;
-
-  const prevMonthName = new Intl.DateTimeFormat(language, {
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 2, 1)));
+  const lastMonth = recapMonth(impact, today);
+  if (dismissed || !impact || !lastMonth) return null;
 
   const dismiss = () => {
     setDismissed(true);
@@ -78,7 +76,7 @@ function MonthlyRecap({
     <div className="relative flex flex-col gap-1.5 surface-report p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-chart-eaten">
-          {t("flows.impact.recapKicker", { month: prevMonthName })}
+          {t("flows.impact.recapKicker", { month: formatMonthName(lastMonth, language, "long") })}
         </span>
         <button
           type="button"
@@ -100,6 +98,7 @@ function MonthlyRecap({
           })}
         </span>
       </Link>
+      {impact.month && <ShareLastMonth householdId={householdId} month={impact.month} />}
     </div>
   );
 }

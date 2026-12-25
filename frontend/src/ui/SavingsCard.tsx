@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiImpact } from "../data/speis";
 import { formatMoney } from "./impactFormat";
@@ -5,15 +6,18 @@ import { useLanguage } from "./parts";
 import { EmptyMosaic, RescuedMosaic } from "./RescuedMosaic";
 import { type RescuedFood, rescuedPeriod, rescuedSummary } from "./rescued";
 
-/** What the household saved in a period: the money, the rescued foods and the words for them. */
+/** What the household saved in a period: the money, the rescued foods and the words for them.
+ * `children` are the actions under them. */
 export function SavingsCard({
   report,
   foods,
   onExplain,
+  children,
 }: {
   report: ApiImpact;
   foods: ReadonlyMap<string, RescuedFood["food"]>;
   onExplain: () => void;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -65,6 +69,7 @@ export function SavingsCard({
           {avoided && <span>{avoided}</span>}
         </div>
       </div>
+      {children}
     </section>
   );
 }

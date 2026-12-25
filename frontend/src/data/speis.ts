@@ -1,5 +1,5 @@
 import type { components } from "../api/schema";
-import type { HomeIcon, Language, LocationKind } from "../ui/model";
+import type { HomeIcon, IsoDate, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
 export type ApiMe = Schemas["Me"];
@@ -53,7 +53,8 @@ export interface SpeisData {
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
   waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
-  impact(householdId: string, range: "month" | "3m" | "year"): Promise<ApiImpact>;
+  /** `month` is any day of the last month to report on, this month when left out. */
+  impact(householdId: string, range: "month" | "3m" | "year", month?: IsoDate): Promise<ApiImpact>;
   stock(householdId: string): Promise<ApiStock>;
   foods(householdId: string): Promise<ApiCatalog>;
   barcodes(householdId: string): Promise<Alias[]>;

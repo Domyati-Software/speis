@@ -2337,6 +2337,8 @@ export interface components {
             total_added: number;
             this_month: components["schemas"]["Tally"];
             last_month: components["schemas"]["Tally"];
+            /** Format: date */
+            last_month_start: string;
             /** @default EUR */
             currency?: string;
             /** @default 0 */

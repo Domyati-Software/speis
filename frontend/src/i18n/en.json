@@ -541,6 +541,8 @@
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
+    "inviteExpired": "This invite has expired.",
+    "inviteAgain": "Create a new invite",
     "inviteValid": "Anyone with the link can join until the end of {{day}}.",
     "yours": "Your households",
     "hub": {
@@ -1127,6 +1129,38 @@
     "m1000": {
       "title": "1,000 items tracked!",
       "body": "Kitchen legend. A thousand items in sight — your trash can barely knows you."
+    }
+  },
+  "shareCard": {
+    "share": "Share",
+    "save": "Save picture",
+    "copy": "Copy picture",
+    "imageCopied": "Picture copied",
+    "textCopied": "Copied as text",
+    "shareFailed": "Sharing didn't work. Save the picture and send it from there.",
+    "failed": "Couldn't create the picture.",
+    "monthly": {
+      "title": "Share your savings",
+      "saved": "saved",
+      "rescued_one": "item rescued",
+      "rescued_other": "items rescued",
+      "avoided_one": "not bought twice",
+      "avoided_other": "not bought twice",
+      "combined_one": "rescued or not bought twice",
+      "combined_other": "rescued or not bought twice",
+      "used": "eaten or frozen"
+    },
+    "milestone": {
+      "title": "Share milestone",
+      "line": "Our kitchen has no more blind spots."
+    },
+    "invite": {
+      "open": "Show QR code",
+      "title": "Invite card",
+      "subtitle": "Hold it up to be scanned, or send it.",
+      "heading": "Join our household",
+      "hint": "Scan the code with your phone camera",
+      "validUntil": "Valid until the end of {{day}}"
     }
   },
   "flows": {
