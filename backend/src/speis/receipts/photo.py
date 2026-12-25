@@ -536,26 +536,24 @@ def _names_rejoined(rows: list[list[Word]]) -> list[list[Word]]:
     """The rows of an Aldi or HOFER receipt with each split name in one of them. Where the slant
     bends within a line, the boxes of a name can come out a row apart. A 6-digit number starts
     every item, so a name in a row without one, or off the line of the name before it, goes on
-    the numbered row whose name it touches. The slant is that of the items, as a crease can tilt
-    the header alone."""
-    first = next((i for i, row in enumerate(rows) if starts_numbered(row[0].text)), 0)
-    slant = median([word.slope for row in rows[first:] for word in row if word.slope] or [0.0])
+    the numbered row whose name it touches. Rows above the first number are the header and stay."""
     found: list[list[Word]] = []
     numbered: list[list[Word]] = []
     strays: list[list[Word]] = []
     for row in rows:
         if starts_numbered(row[0].text):
-            kept, off = _on_line(row, slant)
+            kept, off = _on_line(row)
             numbered.append(kept)
             found += [kept, off]
             strays.append(off)
         else:
             found.append(row)
-            strays.append(row)
+            if numbered:
+                strays.append(row)
     for row in strays:
         while row:
             name = row[0]
-            home = next((r for r in numbered if any(_runs_on(w, name, slant) for w in r)), None)
+            home = next((r for r in numbered if any(_runs_on(w, name, r) for w in r)), None)
             if home is None or any(_overlaps_x(name, word) for word in home):
                 break
             home.append(row.pop(0))
@@ -563,7 +561,7 @@ def _names_rejoined(rows: list[list[Word]]) -> list[list[Word]]:
     return [row for row in found if row]
 
 
-def _on_line(row: list[Word], slant: float) -> tuple[list[Word], list[Word]]:
+def _on_line(row: list[Word]) -> tuple[list[Word], list[Word]]:
     """The boxes of a numbered row, and those after its first name that are name too but stand
     apart from it, on another line."""
     kept, off = row[:2], []
@@ -572,7 +570,7 @@ def _on_line(row: list[Word], slant: float) -> tuple[list[Word], list[Word]]:
         if (
             text([before, word]) == f"{before.text}  {word.text}"
             and names_on(before.text, word.text)
-            and _step(before, word, slant) > _ONE_LINE
+            and _step(before, word, row) > _ONE_LINE
         ):
             off.append(word)
         else:
@@ -580,15 +578,15 @@ def _on_line(row: list[Word], slant: float) -> tuple[list[Word], list[Word]]:
     return kept, off
 
 
-def _runs_on(a: Word, b: Word, slant: float) -> bool:
-    """True when the name in `b` goes on where `a` ends, as OCR splits one printed name into
-    boxes: they touch, on one line, and both are name."""
+def _runs_on(a: Word, b: Word, row: list[Word]) -> bool:
+    """True when the name in `b` goes on where `a` of `row` ends, as OCR splits one printed name
+    into boxes: they touch, on one line, and both are name."""
     if a.x >= b.x or a.width <= 0 or b.width <= 0:
         return False
     gap = (b.x - b.width / 2) - (a.x + a.width / 2)
     return (
         abs(gap) <= min(a.height, b.height) / 2
-        and _step(a, b, slant) <= _ONE_LINE
+        and _step(a, b, row) <= _ONE_LINE
         and names_on(a.text, b.text)
     )
 
@@ -597,9 +595,11 @@ def _runs_on(a: Word, b: Word, slant: float) -> bool:
 _ONE_LINE = 1 / 4
 
 
-def _step(a: Word, b: Word, slant: float) -> float:
-    """How far `b` is off the line of `a` where the two meet, in heights of the lower box. OCR
-    squares short boxes, which then have no slope: they have the `slant` of the photo."""
+def _step(a: Word, b: Word, row: list[Word]) -> float:
+    """How far `b` is off the line of `a`, a box of `row`, where the two meet, in heights of the
+    lower box. OCR squares short boxes, which then have no slope: they have that of the other box,
+    or of the `row`. Never that of the page, as a crease can tilt the header or the total alone."""
+    slant = a.slope or b.slope or median([word.slope for word in row if word.slope] or [0.0])
     seam = (a.x + a.width / 2 + b.x - b.width / 2) / 2
     ends = [word.y + (word.slope or slant) * (seam - word.x) for word in (a, b)]
     return abs(ends[0] - ends[1]) / min(a.height, b.height)
