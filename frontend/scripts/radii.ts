@@ -36,9 +36,10 @@ const CLASS =
 const ARBITRARY_PROPERTY = /\[(border(?:-\w+)*-radius|--radius[\w-]*):([^\]]+)\]/g;
 /** A class that ends where its string does: the rest of it comes from an expression. */
 const CUT_CLASS =
-  /(?<![\w-])(?:(rounded)-(?:[\w-]*-)?(?:[[(][^\])\s]*)?|\[(border(?:-\w+)*-radius|--radius[\w-]*):[^\]]*)$/;
+  /(?<![\w-])(?:(rounded)-(?:[\w-]*-)?(?:\[[^\]\s]*|\([^)\s]*)?|\[(border(?:-\w+)*-radius|--radius[\w-]*):[^\]]*)$/;
+/** `--radius-*` and `--*` clear the steps of the scale. */
 const DECLARATION =
-  /(?<![\w-])(border(?:-\w+)*-radius|--radius[\w-]*)\s*:\s*([^;}]+?)\s*(?:!\s*important\s*)?(?=[;}]|$)/g;
+  /(?<![\w-])(border(?:-\w+)*-radius|--radius[\w-]*\*?|--\*)\s*:\s*([^;}]+?)\s*(?:!\s*important\s*)?(?=[;}]|$)/g;
 const STYLE_PROPERTY = /^(?:border\w*Radius|--radius[\w-]*)$/;
 
 const STEP = STEPS.join("|");
@@ -46,17 +47,25 @@ const STEP = STEPS.join("|");
 const NAMED = new RegExp(`^(?:none|${STEP})$`);
 const CORNER = `(?:0(?:px)?|var\\(--radius-(?:${STEP})\\))`;
 const WRITTEN = new RegExp(`^(?:inherit|${CORNER}(?: ${CORNER})*)$`);
-const DEFINED = new RegExp(`^--radius-(?:${STEP})$`);
+const DEFINED = new RegExp(`^--radius-(?:\\*|${STEP})$`);
+/** The one block that sets the steps. A second one, or a step set twice, changes the scale. */
+const SCALE_FILE = "src/index.css";
+const SCALE_BLOCK = /@theme static\s*\{[^}]*--radius-[^}]*\}/;
+const SCALE = "the scale";
+
+/** Classes of one plain word that stand beside `rounded`. */
+const PLAIN_CLASS =
+  /^(?:rounded|border|shadow|flex|grid|block|inline|hidden|relative|absolute|fixed|sticky|truncate|underline|uppercase|italic|transition)$/;
 
 /** What is wrong with a radius, or undefined when it is on the scale. */
-export function problem({ file, kind, target, value, context }: Radius): string | undefined {
+export function problem({ kind, target, value, context }: Radius): string | undefined {
   switch (kind) {
     case "unreadable":
       return "is put together while the app runs, so it cannot be checked. Write a class of the scale";
     case "definition":
-      return file === "src/index.css" && context === "@theme static" && DEFINED.test(target)
+      return context === SCALE && DEFINED.test(target)
         ? undefined
-        : "changes the scale. Only the `@theme static` block of src/index.css sets a step";
+        : "changes the scale. Only the first `@theme static` block of src/index.css sets a step, once";
     case "class":
       return NAMED.test(value) ? undefined : "is not a step of the scale";
     default:
@@ -111,7 +120,7 @@ function classes(text: string, offset: number, context: string): Omit<Radius, "f
 }
 
 const kindOf = (target: string, kind: Radius["kind"]): Radius["kind"] =>
-  target.startsWith("--radius") ? "definition" : kind;
+  target.startsWith("--") ? "definition" : kind;
 
 function withPlace(file: string, code: string, found: Omit<Radius, "file" | "line">[]): Radius[] {
   return found
@@ -134,6 +143,14 @@ function inCss(file: string, source: string): Radius[] {
       .replace(/\s+/g, " ")
       .trim();
   };
+  const block = file === SCALE_FILE ? SCALE_BLOCK.exec(code) : null;
+  const set = new Set<string>();
+  const inScale = (at: number, target: string) => {
+    if (!block || at < block.index || at >= block.index + block[0].length) return false;
+    const first = !set.has(target);
+    set.add(target);
+    return first;
+  };
   const declared = [...code.matchAll(DECLARATION)].map((match) => {
     const value = match[2] as string;
     const start = match.index + match[0].indexOf(value, match[0].indexOf(":"));
@@ -144,13 +161,23 @@ function inCss(file: string, source: string): Radius[] {
       target: match[1] as string,
       value: value.replace(/\s+/g, " "),
       kind: kindOf(match[1] as string, "css"),
-      context: selector(match.index),
+      context: inScale(match.index, match[1] as string) ? SCALE : selector(match.index),
     };
   });
   const applied = [...code.matchAll(/@apply\s([^;}]+)/g)].flatMap((match) =>
     classes(match[1] as string, match.index + 7, selector(match.index)),
   );
   return withPlace(file, code, [...declared, ...applied]);
+}
+
+/** Whether a bare `rounded` in a string is a class, or a word such as in "A rounded rectangle". */
+function isClassList(node: ts.Node, text: string): boolean {
+  for (let at = node.parent; at; at = at.parent) {
+    if (ts.isJsxAttribute(at)) return /class(?:Name)?$/i.test(at.name.getText());
+  }
+  const words = text.trim().split(/\s+/);
+  if (words.some((word) => /^[A-Z]|[.,!?]$/.test(word))) return false;
+  return words.every((word) => PLAIN_CLASS.test(word)) || words.some((word) => /[-:[]/.test(word));
 }
 
 function inScript(file: string, code: string): Radius[] {
@@ -181,7 +208,11 @@ function inScript(file: string, code: string): Radius[] {
       const context = whole.getText(tree).slice(1, -1);
       const start = node.getStart(tree) + 1;
       const text = code.slice(start, node.getEnd()).replace(/(?:\$\{|["'`])$/, "");
-      found.push(...classes(text, start, context));
+      found.push(
+        ...classes(text, start, context).filter(
+          (radius) => radius.text !== "rounded" || isClassList(node, text),
+        ),
+      );
       const cut = CUT_CLASS.exec(text);
       if (cut) {
         found.push({

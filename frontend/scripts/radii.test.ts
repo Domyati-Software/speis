@@ -23,6 +23,9 @@ describe("the radius guard", () => {
     `<b style={{ borderRadius: "0px" }} />`,
     `<b style={{ borderRadius: "inherit" }} />`,
     `const drawing = { radius: 13, rx: 4 };`,
+    `const hint = "A rounded rectangle";`,
+    `const hint = "the rounded corner of a card";`,
+    `<img alt="A rounded, dark-green tile" />`,
   ])("lets %s pass", (code) => {
     expect(tsx(code)).toEqual([]);
   });
@@ -31,6 +34,9 @@ describe("the radius guard", () => {
     [`<b className="rounded-[18px]" />`, "rounded-[18px]"],
     [`<b className="rounded-md" />`, "rounded-md"],
     [`<b className="rounded" />`, "rounded"],
+    [`<b className={clsx("card rounded", open && "p-2")} />`, "rounded"],
+    [`const box = "border rounded";`, "rounded"],
+    [`const box = "rounded bg-card pressable";`, "rounded"],
     [`<b className="sm:rounded-tl-[26%]" />`, "rounded-tl-[26%]"],
     [`<b className="[border-radius:17px]" />`, "[border-radius:17px]"],
     [`<b className={clsx("border", open && "rounded-4xl")} />`, "rounded-4xl"],
@@ -50,6 +56,7 @@ describe("the radius guard", () => {
     ["<b style={{ borderRadius: `${n}px` }} />", "borderRadius: `${n}px`"],
     ["<b className={`border rounded-[${n}px] p-2`} />", "rounded-["],
     ["<b className={`${a} rounded-tl-[calc(${n}px)]`} />", "rounded-tl-[calc("],
+    ["<b className={`rounded-[calc(var(--gap)+${n}px)]`} />", "rounded-[calc(var(--gap)+"],
     ["<b className={`rounded-${step}`} />", "rounded-"],
     ["<b className={`rounded-t-${step} border`} />", "rounded-t-"],
     [`<b className={"rounded-[" + n + "px]"} />`, "rounded-["],
@@ -86,10 +93,21 @@ describe("the radius guard", () => {
     expect(failing("src/index.css", `${scale} .oops { --radius-2xl: 17px }`)).toEqual([
       "--radius-2xl: 17px",
     ]);
+    expect(failing("src/index.css", `${scale} @theme static { --radius-xl: 17px }`)).toEqual([
+      "--radius-xl: 17px",
+    ]);
+    expect(failing("src/index.css", `${scale} @theme static { --radius-*: initial }`)).toEqual([
+      "--radius-*: initial",
+    ]);
+    expect(
+      failing("src/index.css", "@theme static { --radius-xl: 12px; --radius-xl: 17px; }"),
+    ).toEqual(["--radius-xl: 17px"]);
     expect(failing("src/index.css", "@theme static { --radius-huge: 40px; }")).toEqual([
       "--radius-huge: 40px",
     ]);
-    expect(css(scale)).toEqual(["--radius-2xl: 16px"]);
+    expect(css(scale)).toEqual(["--radius-*: initial", "--radius-2xl: 16px"]);
+    expect(css("@theme { --radius-*: initial }")).toEqual(["--radius-*: initial"]);
+    expect(css("@theme { --*: initial }")).toEqual(["--*: initial"]);
     expect(tsx(`<b className="rounded-xl [--radius-xl:17px]" />`)).toEqual(["[--radius-xl:17px]"]);
     expect(tsx(`<b style={{ "--radius-xl": "17px" }} />`)).toEqual([`--radius-xl: "17px"`]);
     expect(tsx(`<b style={{ ["--radius-xl"]: size }} />`)).toEqual(["--radius-xl: size"]);

@@ -100,14 +100,14 @@ Every corner in the app is one of six steps, defined in the [app base](../fronte
 | --- | --- | --- |
 | `rounded-sm` | 4 px | A mark: a thin bar, a skeleton line, a 16 px tick, a store logo, the tail of a speech bubble |
 | `rounded-lg` | 8 px | A part inside a card: a tile up to 36 px, a tag, a checkbox |
-| `rounded-xl` | 12 px | A compact control under 48 px, such as `action-inline` and `field-compact`, and a tile of 38 to 48 px inside a card |
+| `rounded-xl` | 12 px | A compact control under 48 px, such as `action-inline` and `field-compact`, and a tile of 38 to 44 px, or of 48 px inside a card |
 | `rounded-2xl` | 16 px | A card or a row, a control as tall as a row (`field`, `action-primary`, anything from 48 px), a tile from 56 px, and one of 48 px at the head of a sheet |
 | `rounded-3xl` | 24 px | A sheet, a dialog, a large panel that holds other parts, and the card tile |
 | `rounded-full` | full | A pill, an avatar, a round button |
 
 A corner inside another one takes a smaller step, so the two run side by side: a 24 px sheet holds 16 px cards, a 16 px card holds 12 px tiles, rows and controls, also a button of 48 px, and a 12 px box holds 8 px buttons and tags. This is about a part that sits a few pixels inside its box. A row that runs from edge to edge, or a part far from the corners, keeps its own step. In a stylesheet, write `var(--radius-2xl)`. Side and corner classes use the same steps (`rounded-t-3xl`, `rounded-br-sm`).
 
-`pnpm check-radius`, part of `mise run lint:frontend`, fails on any other radius in a class, a stylesheet or an inline style. It also fails on a `--radius-…` set anywhere but in the scale, and on a radius it cannot read, such as `rounded-[${n}px]`. The public website and the legal pages keep their own corners. Their files are listed in [radii.ts](../frontend/scripts/radii.ts), and the check skips them.
+`pnpm check-radius`, part of `mise run lint:frontend`, fails on any other radius in a class, a stylesheet or an inline style. It also fails on a `--radius-…` that is set or cleared anywhere but in the scale, or set twice, and on a radius it cannot read, such as `rounded-[${n}px]`. The public website and the legal pages keep their own corners. Their files are listed in [radii.ts](../frontend/scripts/radii.ts), and the check skips them.
 
 ## Screens
 
