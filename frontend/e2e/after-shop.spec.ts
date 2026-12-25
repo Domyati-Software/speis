@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { daysAgo, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
 
 const CREAM = receiptPdf("SCHLAGSAHNE         0,99 B");
@@ -54,6 +54,13 @@ async function addReceipt(page: Page, pdf = CREAM, count = 1) {
     .click();
 }
 
+/** Where a control stands, in whole pixels. */
+async function boxOf(control: Locator) {
+  const box = await control.boundingBox();
+  if (!box) throw new Error("The control is not on screen");
+  return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width) };
+}
+
 const card = (page: Page) => page.getByRole("region", { name: "Nach dem Einkauf" });
 
 test("steps through questions one at a time and books a quick reminder", async ({ page }) => {
@@ -65,6 +72,8 @@ test("steps through questions one at a time and books a quick reminder", async (
   await expect(card(page).getByText("1 / 2")).toBeVisible();
   const questions = card(page).locator("fieldset");
   await expect(questions).toHaveCount(1);
+  // The question leads with the picture of the food it is about.
+  await expect(questions.locator("[data-tile] svg")).toBeVisible();
 
   await questions.getByRole("button", { name: "Aufgebraucht" }).click();
   await expect(card(page).getByText("1 / 2")).toBeHidden();
@@ -137,6 +146,41 @@ test("settings control quick delay preset and can hide the after-shop card", asy
   await page.goto(`/h/${householdId}`);
   await addReceipt(page, receiptPdf("BUTTER              1,99 B"));
   await expect(card(page)).toBeHidden();
+});
+
+test("the check and the reminders stand in even rows on a phone", async ({ page }) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId);
+  await phoneSignedUp(page);
+  await addReceipt(page);
+
+  const check = card(page).getByRole("link", { name: "Jetzt prüfen" });
+  const pick = card(page).getByRole("button", { name: "Zeit wählen" });
+  const quick = await boxOf(card(page).getByRole("button", { name: "In 1 Std. erinnern" }));
+  const row = await boxOf(check);
+  const half = await boxOf(pick);
+  expect(half.y).toBe(quick.y);
+  expect(Math.abs(half.width - quick.width)).toBeLessThanOrEqual(1);
+  expect(quick.x).toBe(row.x);
+  expect(Math.abs(half.x + half.width - (row.x + row.width))).toBeLessThanOrEqual(1);
+
+  // The longest delay does not fit in half the card, so each reminder takes a whole row.
+  const saved = await page.request.patch(`/api/households/${householdId}/membership`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { check_reminder_delay_minutes: 1439 },
+  });
+  expect(saved.ok()).toBe(true);
+  await page.reload();
+  await addReceipt(page, receiptPdf("BUTTER              1,99 B"));
+
+  const longest = await boxOf(
+    card(page).getByRole("button", { name: "In 23 Std. 59 Min. erinnern" }),
+  );
+  const whole = await boxOf(check);
+  const below = await boxOf(pick);
+  expect(longest).toEqual({ ...whole, y: longest.y });
+  expect(below).toEqual({ ...whole, y: below.y });
+  expect(below.y).toBeGreaterThan(longest.y);
 });
 
 test("without a phone signed up, the card offers the check but no reminder", async ({ page }) => {
