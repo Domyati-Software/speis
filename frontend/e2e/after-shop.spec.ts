@@ -283,6 +283,13 @@ test("the count of questions is the same on every tab, and a new receipt starts 
   await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
   await card(page).getByRole("button", { name: "Noch da" }).click();
   await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+  // Undo brings the question back, and the count with it.
+  await expect(page.getByText(/ ist noch da$/)).toBeVisible();
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
+  await card(page).getByRole("button", { name: "Noch da" }).click();
+  await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+
   const question = await card(page).locator("legend").textContent();
 
   const home = await page.getByRole("heading", { level: 1 }).textContent();
@@ -298,12 +305,6 @@ test("the count of questions is the same on every tab, and a new receipt starts 
     await expect(card(page).locator("legend")).toHaveText(question ?? "");
     await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
   }
-
-  // Undo brings the question back, and the count with it.
-  await page.getByRole("button", { name: "Rückgängig" }).click();
-  await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
-  await card(page).getByRole("button", { name: "Noch da" }).click();
-  await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
 
   await addReceipt(page, receiptPdf("BROT                2,09 B"));
   await expect(card(page).getByText("1 / 2", { exact: true })).toBeVisible();
