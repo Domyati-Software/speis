@@ -35,11 +35,13 @@ const Steps = createContext<{ open: StepId; show: (id: StepId) => void }>({
 });
 
 /** Beside the list a demo follows the page down. Where the list ends it is pushed up under the
- *  header: this scrolls it back out. */
+ *  header: this scrolls it back out and says how far the page moves. */
 function reach(stage: HTMLElement | null, behavior: ScrollBehavior) {
-  if (!stage) return;
+  if (!stage) return 0;
   const hidden = Number.parseFloat(getComputedStyle(stage).top) - stage.getBoundingClientRect().top;
-  if (hidden > 0) window.scrollBy({ top: -hidden, behavior });
+  if (!(hidden > 0)) return 0;
+  window.scrollBy({ top: -hidden, behavior });
+  return hidden;
 }
 
 /**
@@ -130,6 +132,7 @@ export function StoryStep({
   const { open, show } = useContext(Steps);
   const active = open === id;
   const stage = useRef<HTMLDivElement>(null);
+  const taught = useRef<HTMLDivElement>(null);
   const { lesson, icon, old } = steps[id];
 
   function choose({ currentTarget }: MouseEvent<HTMLButtonElement>) {
@@ -138,7 +141,10 @@ export function StoryStep({
     // On a phone a taller step above may just have closed. The heading stays under the finger.
     const moved = currentTarget.getBoundingClientRect().top - before;
     if (moved) window.scrollBy({ top: moved, behavior: "instant" });
-    reach(stage.current, lively() ? "smooth" : "instant");
+    const { bottom } = currentTarget.getBoundingClientRect();
+    const down = reach(stage.current, lively() ? "smooth" : "instant");
+    // The heading leaves the screen with the scroll. The focus goes to what is shown instead.
+    if (bottom + down > window.innerHeight) taught.current?.focus({ preventScroll: true });
     // The address names the open step, so Back returns to it. The page stays where it is.
     void navigate({
       to: ".",
@@ -172,7 +178,7 @@ export function StoryStep({
         </p>
       </div>
       <div id={`${id}-demo`} className="story-stage" ref={stage}>
-        <div className="story-lesson">
+        <div className="story-lesson" ref={taught} tabIndex={-1}>
           {art}
           <div>
             {old && <Elsewhere chore={t(old)} />}

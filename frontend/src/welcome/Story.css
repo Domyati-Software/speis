@@ -147,6 +147,11 @@
     position: sticky;
     top: calc(var(--header-height) + 10px);
   }
+  /* A demo taller than the window keeps its lower part off the screen while it follows the page,
+     and no scrolling brings a control there into view. With the keyboard in it, it stays put. */
+  .story-stage:has(> :not(.story-lesson) :focus-visible) {
+    position: static;
+  }
   .story-step:not([data-open]) .story-stage {
     visibility: hidden;
   }

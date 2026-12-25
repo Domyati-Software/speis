@@ -1,11 +1,12 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /** Opens the homepage once React runs it: a click on the server-rendered page before then opens
- * no step. The theme button turns on at that point. */
+ * no step. The theme button turns on at that point. The first page of a run waits for the dev
+ * server to build the app, which takes longer than a check on a page that already runs. */
 async function openHomepage(page: Page, path: string) {
   await page.goto(path);
   const theme = /^(Switch to (dark|light) mode|(Dunklen|Hellen) Modus aktivieren)$/;
-  await expect(page.getByRole("button", { name: theme })).toBeEnabled();
+  await expect(page.getByRole("button", { name: theme })).toBeEnabled({ timeout: 30_000 });
 }
 
 /** Picks a step of the story. Only the picked step shows its demo. */
@@ -342,6 +343,33 @@ test("on a short wide screen a step picked far down the list still shows its dem
   const { header, top } = await underHeader(page, lesson);
   expect(top, "the lesson starts below the header").toBeGreaterThanOrEqual(header);
   await expect(step.getByRole("button", { name: "Still here" })).toBeInViewport();
+});
+
+test("on a short wide screen the keyboard never leaves what it focuses off the screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openHomepage(page, "/en");
+  const focused = page.locator(":focus");
+  for (const id of ["ereceipts", "problem", "shopping", "assistant", "recipes", "check"]) {
+    const step = page.locator(`#${id}`);
+    const heading = step.locator("h3 button");
+    await heading.evaluate((button) => button.scrollIntoView({ block: "center" }));
+    await heading.press("Enter");
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(focused, `after picking ${id}`).toBeInViewport({ ratio: 1 });
+    const controls = await step.locator(".story-stage").locator("a[href], button, input").count();
+    expect(controls, `${id} has controls to reach`).toBeGreaterThan(0);
+    let reached = 0;
+    for (let tabs = 0; reached < controls && tabs < controls + 10; tabs++) {
+      await page.keyboard.press("Tab");
+      if ((await step.locator(".story-stage :focus").count()) === 0) continue;
+      reached++;
+      await expect(focused, `control ${reached} of ${id}`).toBeInViewport({ ratio: 0.9 });
+    }
+    expect(reached, `every control of ${id} takes the focus`).toBe(controls);
+  }
 });
 
 test("the menu reaches a step by keyboard with its row and its demo on the screen", async ({

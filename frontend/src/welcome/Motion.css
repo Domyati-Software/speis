@@ -181,7 +181,7 @@
   }
 
   /* The story: a step that opens lifts its text and its demo into place. */
-  .story-step[data-open] .story-stage {
+  .story-step[data-open] .story-stage > * {
     animation: lift 0.3s ease-out;
   }
   .site-landing .site-faq details[open] p {
