@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ASSISTANT_PROVIDERS } from "../ui/AssistantProviders";
 import { Icon } from "../ui/Icon";
 import { FoodIcon } from "../ui/parts";
 import { StorageArt } from "../ui/StorageArt";
 import type { Ingredients } from "./demoFoods";
+import { StoryStep } from "./Story";
 import { type DemoList, type Question, questions } from "./useDemoList";
 
 export function Assistant({
@@ -36,31 +36,17 @@ export function Assistant({
     list: t(parmesan === "you" ? "landing.assistant.packed" : "landing.assistant.listAnswer"),
   };
   return (
-    <li className="story-step" id="assistant">
-      <div className="story-copy">
-        <span className="feature-label">
-          <Icon name="sparkle" />
-          {t("landing.assistant.when")}
-        </span>
-        <h3>
+    <StoryStep
+      id="assistant"
+      when={t("landing.assistant.when")}
+      title={
+        <>
           {t("landing.assistant.title")} <em>{t("landing.assistant.accent")}</em>
-        </h3>
-        <p>{t("landing.assistant.body")}</p>
-        <ul className="assistant-services">
-          {ASSISTANT_PROVIDERS.map(({ id, name }) => (
-            <li key={id}>
-              <img
-                src={`/assistant-icons/${id}.svg`}
-                alt=""
-                loading="lazy"
-                width="22"
-                height="22"
-              />
-              {name}
-            </li>
-          ))}
-        </ul>
-      </div>
+        </>
+      }
+      body={t("landing.assistant.body")}
+      teaches="bots"
+    >
       <div className="assistant-scene">
         <div className="assistant-chat">
           <div className="assistant-chat-head">
@@ -141,7 +127,7 @@ export function Assistant({
           </fieldset>
         </div>
       </div>
-    </li>
+    </StoryStep>
   );
 }
 
@@ -163,15 +149,13 @@ export function RecipeDemo({
       ? [t("landing.recipe.readyTitle"), t("landing.recipe.readyBody")]
       : [t("landing.recipe.title"), t("landing.recipe.body")];
   return (
-    <li className="story-step" id="recipes">
-      <div className="story-copy">
-        <span className="feature-label">
-          <Icon name="book" />
-          {t(saved ? "landing.recipe.later" : "landing.recipe.when")}
-        </span>
-        <h3>{title}</h3>
-        <p>{caption}</p>
-      </div>
+    <StoryStep
+      id="recipes"
+      when={t(saved ? "landing.recipe.later" : "landing.recipe.when")}
+      title={title}
+      body={caption}
+      teaches="cook"
+    >
       <div className="recipe-scene">
         <img src="/landing/pasta.svg" alt="" width="250" height="250" loading="lazy" />
         <div className="recipe-paper">
@@ -254,6 +238,6 @@ export function RecipeDemo({
           )}
         </div>
       </div>
-    </li>
+    </StoryStep>
   );
 }

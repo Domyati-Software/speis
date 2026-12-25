@@ -43,8 +43,8 @@ Brands live in one table for every store (`backend/src/speis/foods/retail_brands
 ## 3. Frontend
 
 1. Add the store to `STORES` in `frontend/src/add/ReceiptStores.tsx` with the input types it supports, German retailers first, and the store's real logo in `frontend/public/stores/<store>.svg`, as every other store there has. Take the official SVG from Wikimedia Commons (`https://commons.wikimedia.org/wiki/Special:FilePath/<File>.svg`) or the retailer's site. Never draw a placeholder or a text badge. Check that it has no script or external link, add `<title>` with the store's name, and screenshot it next to the other logos at the 20 px height `StoreLogo` uses.
-2. Update the copy that names stores per input type in `frontend/src/i18n/de.json` and `en.json` (`hint`, `scanned_receipt`, `ocrBody`, the landing `photo.body`), then the e2e strings that quote them.
-3. Add a Playwright case in `frontend/e2e/landing.spec.ts` that shows the store for its input types and hides it for the others.
+2. Update the copy that names stores per input type in `frontend/src/i18n/de.json` and `en.json` (`hint`, `scanned_receipt`, the landing `photo.body`), then the e2e strings that quote them.
+3. Add the store to `ADVERTISED` in `frontend/e2e/landing.spec.ts`, the stores whose logo the homepage must show.
 
 ## 4. Verify
 

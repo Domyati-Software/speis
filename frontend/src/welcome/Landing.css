@@ -54,7 +54,8 @@ html:has(.site-landing) {
 .site-skip:focus {
   top: 12px;
 }
-.site-landing :is(main, section, .story-step, #ocr, #why, #shopping-list, :focus-visible) {
+.site-landing
+  :is(main, section, .story-list, .story-step, #ocr, #why, #shopping-list, :focus-visible) {
   scroll-margin-top: calc(var(--header-height) + 10px);
 }
 .site-landing main > .site-width {
@@ -153,19 +154,16 @@ html:has(.site-landing) {
   font-weight: 650;
   letter-spacing: -0.053em;
 }
-.swap-title em {
-  display: inline-block;
-}
 .site-landing :is(h2, h3) em {
   color: var(--accent);
   font-weight: 550;
 }
-.site-landing :is(h1, h2, .swap-title) em {
+.site-landing :is(h1, h2) em {
   background: linear-gradient(transparent 58%, var(--marker) 58% 92%, transparent 92%) no-repeat;
   padding-inline: 0.08em;
   margin-inline: -0.08em;
 }
-.site-landing :where(h2, .story-copy h3) + p {
+.site-landing :where(h2) + p {
   margin-top: 16px;
   text-wrap: pretty;
 }
@@ -236,14 +234,15 @@ html:has(.site-landing) {
 .site-landing :is(.effort-fast, .site-faq details[open]) :focus-visible {
   outline-color: var(--deep);
 }
-.site-landing :is(.site-cta, .swap-bonus, .site-foot) :focus-visible {
+.site-landing
+  :is(.site-cta, [data-lesson="bots"][data-open] > .story-copy, .site-foot)
+  :focus-visible {
   outline-color: var(--cream);
 }
 .start-arrow {
   display: inline-flex;
 }
 
-/* The story: five numbered scenes that take turns left and right. */
 .feature-label {
   display: inline-flex;
   align-items: center;
@@ -262,55 +261,201 @@ html:has(.site-landing) {
   line-height: 0.95;
   text-align: center;
 }
+/* The story: a list of five steps, each named with the one thing it teaches. The picked one takes
+   its lesson's colour, and the lesson and its demo stand beside the list. No row changes size when
+   it is picked, so nothing on the page moves. */
 .story-step {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  column-gap: clamp(28px, 6vw, 96px);
-  align-items: center;
-  counter-increment: stop;
+  --tint: var(--pop);
+  --ink: var(--deep);
 }
-.story-step:not(:last-child) {
-  padding-bottom: clamp(56px, 8vw, 120px);
+.story-step[data-lesson="dates"] {
+  --tint: var(--sky);
+}
+.story-step[data-lesson="restock"] {
+  --tint: var(--lime);
+}
+.story-step[data-lesson="bots"] {
+  --tint: var(--pine);
+  --ink: var(--cream);
+}
+.story-copy {
+  counter-increment: stop;
+  position: relative;
+  padding: 18px 20px 18px 84px;
+  border: 2px solid transparent;
+  border-bottom-color: var(--rule);
 }
 .story-copy::before {
   content: "0" counter(stop);
-  display: block;
-  margin-bottom: clamp(10px, 1.6vw, 22px);
+  position: absolute;
+  left: 18px;
+  top: 24px;
   color: transparent;
-  font: italic 600 clamp(64px, 9vw, 132px) / 0.8 var(--font-display);
+  font: italic 600 46px / 1 var(--font-display);
   letter-spacing: -0.06em;
-  -webkit-text-stroke: 2px var(--accent);
-}
-.story-copy > p {
-  max-width: 35ch;
-  font-size: clamp(17px, 1.55vw, 21px);
-  line-height: 1.45;
+  -webkit-text-stroke: 1.5px var(--accent);
 }
 .story-copy .feature-label {
-  margin-bottom: 14px;
-  padding: 5px 14px 5px 5px;
-  gap: 10px;
-  border: 2px solid var(--edge);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--forest);
-  box-shadow: 3px 3px 0 var(--edge);
-  font-size: 15px;
+  margin-bottom: 6px;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-:where(.story-copy) .feature-label svg {
-  width: 32px;
-  height: 32px;
-  padding: 6px;
-  border-radius: 50%;
-  background: var(--lime);
-  color: var(--deep);
-}
 .story-copy h3 {
-  font: 650 clamp(34px, 4.4vw, 62px) / 1 var(--font-display);
-  letter-spacing: -0.05em;
+  font: 650 28px / 1.08 var(--font-display);
+  letter-spacing: -0.045em;
   text-wrap: balance;
+}
+.story-copy h3 button {
+  /* Clears the floating header. */
+  scroll-margin-block: 140px 24px;
+  text-align: left;
+  letter-spacing: inherit;
+  text-wrap: inherit;
+  cursor: pointer;
+}
+.story-copy h3 button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.story-step[data-open] h3 button::after {
+  content: none;
+}
+.story-step:not([data-open]) .story-copy:hover h3 {
+  color: var(--accent);
+}
+.story-copy .story-body {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+/* How a receipt gets in: three chips in the first step. */
+.receipt-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.receipt-ways li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 11px 3px 8px;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--deep);
+  font-size: 14px;
+  font-weight: 800;
+  /* A link to one of them shows the step's heading above it. */
+  scroll-margin-top: calc(var(--header-height) + 130px);
+}
+.story-copy .story-hint {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 850;
+  line-height: 1.3;
+}
+.story-hint svg {
+  flex-shrink: 0;
+}
+.story-step:has(+ [data-open]) .story-copy {
+  border-color: transparent;
+}
+/* The picked row and its lesson keep their colour in both themes, so what sits on them keeps the
+   light theme's ink. */
+.story-step[data-open] .story-copy,
+.story-lesson {
+  border: 2px solid var(--edge);
+  border-radius: 28px;
+  background: var(--tint);
+  color: var(--ink);
+  box-shadow: var(--hard);
+  --accent: var(--pine);
+  --muted: var(--ink);
+}
+.story-lesson {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin-bottom: 22px;
+  padding: clamp(20px, 2.2vw, 30px);
+}
+.story-teaches {
+  display: block;
+  margin-block: 6px 8px;
+  font: 650 clamp(30px, 2.9vw, 40px) / 1.04 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.story-lesson .story-why {
+  font-size: 17px;
+  line-height: 1.45;
+}
+.story-step[data-lesson="bots"][data-open] .story-copy,
+.story-step[data-lesson="bots"] .story-lesson {
+  --accent: var(--lime);
+}
+.story-stage > :not(.story-lesson) {
+  border: 2px solid var(--edge);
+  border-radius: 36px;
+  box-shadow: 8px 10px 0 var(--edge);
+}
+@media (min-width: 900px) {
+  .story-list {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: clamp(24px, 3.6vw, 48px);
+  }
+  .story-step {
+    display: contents;
+  }
+  .story-copy {
+    grid-column: 1;
+  }
+  /* Every demo lies in the same cell, so the cell is as tall as the tallest of them. */
+  .story-stage {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: start;
+  }
+  .story-step:not([data-open]) .story-stage {
+    visibility: hidden;
+  }
+}
+@media (max-width: 899px) {
+  /* Under its own heading the lesson belongs to the picked row: the two make one card. */
+  .story-step[data-open] .story-copy {
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0;
+  }
+  .story-step[data-open] .story-hint {
+    display: none;
+  }
+  .story-stage {
+    padding-bottom: 32px;
+  }
+  .story-step:not([data-open]) .story-stage {
+    display: none;
+  }
+  .story-lesson {
+    /* Positioned like the row above, so it lies over that row's shadow. */
+    position: relative;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 0;
+    border-top: 0;
+    border-radius: 0 0 28px 28px;
+  }
+  .story-lesson::before {
+    content: "";
+    align-self: stretch;
+    border-top: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
+  }
 }
 .story-next {
   display: inline-flex;
@@ -325,24 +470,7 @@ html:has(.site-landing) {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.story-step > :last-child {
-  border: 2px solid var(--edge);
-  box-shadow: 8px 10px 0 var(--edge);
-  rotate: 0.8deg;
-}
-.story-step:nth-child(even) > :last-child {
-  rotate: -0.8deg;
-}
-@media (min-width: 768px) {
-  .story-step:nth-child(even) {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
-  }
-  .story-step:nth-child(even) .story-copy {
-    order: 2;
-  }
-}
-
-/* Disclosures: receipt methods and FAQ. */
+/* Disclosures: the questions. */
 .site-landing details {
   border-bottom: 1px solid var(--rule);
 }
@@ -370,24 +498,6 @@ html:has(.site-landing) {
 }
 .site-landing details:where([open]) summary svg:where(:last-child) {
   transform: rotate(45deg);
-}
-.receipt-method summary {
-  min-height: 50px;
-  font-size: 16px;
-  padding-block: 8px;
-}
-.receipt-method p {
-  scroll-margin-top: calc(var(--header-height) + 90px);
-}
-.receipt-method p,
-.receipt-method ul {
-  margin: 0 0 16px 32px;
-  font-size: 16px;
-}
-.receipt-method ul {
-  margin-bottom: 22px;
-  justify-content: flex-start;
-  gap: 10px;
 }
 
 /* Questions: the heading stays while the answers scroll. */
@@ -556,16 +666,6 @@ html:has(.site-landing) {
 .foot-top:hover {
   background: #ffffff20;
 }
-.foot-word {
-  grid-column: 1 / -1;
-  margin: clamp(12px, 3vw, 40px) 0 calc(-1 * clamp(42px, 5vw, 76px) - 0.19em);
-  color: transparent;
-  font: 650 min(34vw, 460px) / 0.8 var(--font-display);
-  letter-spacing: -0.06em;
-  text-align: center;
-  -webkit-text-stroke: 2px #ffffff38;
-  user-select: none;
-}
 
 @media (max-width: 1000px) {
   .site-landing .site-tools {
@@ -589,9 +689,6 @@ html:has(.site-landing) {
   .site-how {
     gap: 6px;
     padding: 0 11px;
-  }
-  .story-step {
-    grid-template-columns: minmax(0, 0.89fr) minmax(0, 1.11fr);
   }
   .site-landing .site-foot > div {
     gap: 3vw;
@@ -624,30 +721,33 @@ html:has(.site-landing) {
   .site-landing main > .site-width {
     max-width: 560px;
   }
-  .story-copy p {
-    margin-top: 10px;
+  .story-copy {
+    padding: 16px 14px 16px 62px;
+  }
+  .story-copy::before {
+    left: 10px;
+    font-size: 36px;
+  }
+  .story-copy h3 {
+    font-size: 23px;
+  }
+  .story-lesson {
+    margin-bottom: 16px;
+  }
+  .story-teaches {
+    font-size: 28px;
+  }
+  .story-lesson .story-why {
     font-size: 16px;
   }
-  .story-step {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-  .story-step > :last-child {
+  .story-stage > :not(.story-lesson) {
+    border-radius: 24px;
     box-shadow: 5px 6px 0 var(--edge);
-    rotate: none;
   }
   .site-landing summary {
     gap: 8px;
     font-size: 16px;
     min-height: 60px;
-  }
-  .receipt-method summary {
-    min-height: 44px;
-    font-size: 15px;
-  }
-  .receipt-method p,
-  .receipt-method ul {
-    margin-left: 0;
   }
   .site-faq h2 {
     margin-bottom: 24px;
@@ -658,6 +758,9 @@ html:has(.site-landing) {
   }
   .site-landing .site-cta > :where(div) > div {
     padding: 0;
+  }
+  .site-landing .site-cta h2 em {
+    margin-inline: auto;
   }
   .site-cta img {
     align-self: center;

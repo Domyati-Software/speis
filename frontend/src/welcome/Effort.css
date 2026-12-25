@@ -161,21 +161,14 @@
   text-underline-offset: 4px;
 }
 
-/* What changes, card by card. */
-.speis-public .swap-title {
-  margin-top: clamp(72px, 9vw, 132px);
-  font: 650 clamp(36px, 5.4vw, 76px) / 1 var(--font-display);
-  letter-spacing: -0.053em;
-}
+/* What fits no single step of the story: two chores Speis takes over, and when it is the wrong pick. */
 .swaps {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 1.6vw, 22px);
-  margin-top: clamp(28px, 4vw, 52px);
-  text-align: left;
+  margin-top: clamp(40px, 5vw, 72px);
 }
 .swap {
-  grid-column: span 2;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -186,25 +179,21 @@
   background: var(--paper);
   box-shadow: var(--hard);
 }
-.swap:is(:nth-child(1), :nth-child(2), .swap-bonus, .swap-honest) {
-  grid-column: span 3;
-}
-.swap:nth-child(1) {
-  background: var(--pop);
-  color: var(--deep);
-}
-.swap:nth-child(3) {
+.swap[data-swap="stores"] {
   background: var(--sky);
   color: var(--deep);
 }
-.swap.swap-bonus {
-  background: var(--pine);
-  color: var(--cream);
+.swaps > li > .swap {
+  height: 100%;
 }
 .swap.swap-honest {
   border-style: dashed;
   background: none;
   box-shadow: none;
+}
+.swap-icon,
+.swap-bots {
+  flex-shrink: 0;
 }
 .swap-icon {
   display: grid;
@@ -234,7 +223,9 @@
   text-transform: uppercase;
 }
 .swap-new {
-  font-size: clamp(24px, 2.5vw, 34px);
+  display: block;
+  margin-block: 6px;
+  font-size: clamp(24px, 2.2vw, 30px);
   text-wrap: balance;
 }
 .speis-public .swap-body {
@@ -269,20 +260,10 @@
   margin-top: 3px;
   color: var(--tomato-ink);
 }
-.speis-public .effort-note {
-  max-width: 62ch;
-  margin: 26px auto 0;
-  font-size: 13px;
-  line-height: 1.5;
-  opacity: 0.85;
-}
 
-@media (max-width: 900px) {
-  .swap:nth-child(n) {
-    grid-column: span 3;
-  }
-  .swap.swap-honest {
-    grid-column: span 6;
+@media (max-width: 899px) {
+  .swaps {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (max-width: 767px) {
@@ -295,18 +276,5 @@
   }
   .effort-shelf {
     grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .swaps {
-    display: flex;
-    margin-inline: calc(-1 * var(--gap));
-    padding: 4px var(--gap) 14px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--gap);
-    scrollbar-width: none;
-  }
-  .swap:nth-child(n) {
-    flex: 0 0 min(82%, 340px);
-    scroll-snap-align: start;
   }
 }

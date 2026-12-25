@@ -2,7 +2,7 @@
 
 Competitive review for the German and English homepages · 23 December 2026, effort review added 24 December 2026
 
-**Lead with what the next person in the household gets from your last correction.** A visitor can enter a date for milk, see the estimate on Maya’s receipt, then find the same carton in the fridge three days later. The reason to keep using Speis is visible before sign-up.
+**Lead with what the next person in the household gets from your last correction.** A visitor can enter a date for milk, see the estimate on the household’s next receipt, then find the same carton in the fridge three days later. The reason to keep using Speis is visible before sign-up.
 
 ## What other apps already do
 
@@ -41,15 +41,15 @@ A printed date and an empty carton answer different questions. The milk could ke
 
 Speis [learns the usual interval](../backend/src/speis/foods/predict.py) after at least four distinct stocking dates. The [fridge check](../frontend/src/ui/drift.ts) also considers when someone last confirmed the item, whether it was opened and whether the answer affects the list. The story assumes an established household. People confirm what is actually left.
 
-### Tuesday afternoon · Maya starts shopping
+### Tuesday afternoon · The household shops
 
-Bring! covers coordination, SeePantry covers duplicates and Grocy covers minimums. Follow one carton through all three decisions. One is the household’s chosen minimum. Using the last carton adds milk to the list. Maya sees a separate carton of oat milk at home and leaves it on the shelf. Confirming a matching purchase reduces or clears the outstanding quantity.
+Bring! covers coordination, SeePantry covers duplicates and Grocy covers minimums. Follow one carton through all three decisions. One is the household’s chosen minimum. Using the last carton adds milk to the list. The list shows a separate carton of oat milk at home, so it stays on the shelf. Confirming a matching purchase reduces or clears the outstanding quantity.
 
 See [restocking and purchase matching](../backend/src/speis/stock/shopping.py) and [shopping trips](../backend/src/speis/stock/trips.py). The replenishment example requires a configured minimum. A store visit starts when someone signals that they’re shopping.
 
 ### Before checkout · Ask in a familiar chat
 
-NoWaste, CoPantry and Pantry Bliss already integrate with external assistants. Give the visitor an outcome they can verify. Ask which saved dish uses today’s tomatoes, then ask for Parmesan. The same item appears on Maya’s list and in the recipe. A second request keeps one entry in the example.
+NoWaste, CoPantry and Pantry Bliss already integrate with external assistants. Give the visitor an outcome they can verify. Ask which saved dish uses today’s tomatoes, then ask for Parmesan. The same item appears on the shared list and in the recipe. A second request keeps one entry in the example.
 
 Speis exposes [stock and dates](../backend/src/speis/mcp/tools_stock.py), [saved recipes and ingredient availability](../backend/src/speis/mcp/tools_recipes.py) and [shopping list changes](../backend/src/speis/mcp/tools_shopping.py). The homepage runs a scripted example locally. The product requires a connected assistant.
 
@@ -94,9 +94,12 @@ Second pass on 24 December 2026, for the comparison section under the hero. I re
 | Specialised in Germany and Austria | No reviewed page names a German or Austrian chain. Speis has a reader per chain | Mealyo, Pastro and Fango say they read most supermarket receipts, so “the only one” would be false |
 | Dates are estimated for you | Expireless and Mealyo also propose dates | The Speis estimate learns from the household’s own package dates |
 | The list fills itself | Pastro, Well Stockd, SeePantry, Grocy and Fango restock too | True for Speis, shown as a convenience, not as a difference |
+| Cooking updates your kitchen | After cooking, Speis asks for each ingredient whether it is used up, and can store the leftover portions | No other app was checked for this, so the card makes no comparison |
 | Ask Gemini, ChatGPT or Claude | Well Stockd, Pantry Assistant, Savera and CoPantry connect assistants as well | Shown as a bonus card |
 
-The cards compare against ways of working, not named brands. A footnote gives the date and the number of apps, and says that not every point applies to every app. The last card says when Speis is the wrong choice: for nutrition tracking, for stores outside Germany and Austria and for receipts Speis can’t read fully.
+Each step of the story is named with one of these cards, and the picked step shows it in full above its demo: corrections with the receipt, dates with the kitchen, the list with the shop, assistants with the chat and cooking with the recipe. The cards that fit no single step, email and store coverage, stand below the story with the one on when Speis is the wrong choice.
+
+The cards compare against ways of working, not named brands. The last card says when Speis is the wrong choice: for nutrition tracking, for stores outside Germany and Austria and for receipts Speis can’t read fully.
 
 ### Price and platform are left out on purpose
 
@@ -110,8 +113,8 @@ Speis is moving to a free plan with a paid plan above it, and to the App Store a
 
 ### Design references
 
-The layout borrows patterns that recur on homepages collected on [Mobbin](https://mobbin.com/explore), among them Yellowbird, MANA, Graza, Slush, Maxima, Superr, Busy Bee, Cash App, Wise and Duolingo: display type that fills the screen with stickers over the letters, colour-blocked sections with one dark band, rotated stamp badges, marquee dividers and oversized pill buttons. The comparison as one big number per side follows Humble, Titan, David and Pitch. From PostHog’s site come only three small touches: buttons that press down, highlighter marks and a candid note about when the product doesn’t fit.
+The layout borrows patterns that recur on homepages collected on [Mobbin](https://mobbin.com/explore), among them Yellowbird, MANA, Graza, Slush, Maxima, Superr, Busy Bee, Cash App, Wise and Duolingo: display type that fills the screen with stickers over the letters, colour-blocked sections with one dark band, rotated stamp badges, marquee dividers and oversized pill buttons. The comparison as one big number per side follows Humble, Titan, David and Pitch. From PostHog’s site come only three small touches: buttons that press down, highlighter marks and a candid note about when the product doesn’t fit. The story as a list of steps beside one demo follows [Mural](https://mobbin.com/sites/sections/94100049-8b7d-4b4a-a114-bde6f6dd71f5), [Lyssna](https://mobbin.com/sites/sections/44e1eb5f-e08c-43ef-9f88-7dadf21e8160), [1Password](https://mobbin.com/sites/sections/9c7a270b-d8e5-4856-adc0-92907d5ede8b) and [incident.io](https://mobbin.com/sites/sections/0e8ee7bc-4aa3-4f1b-805f-89117f5d5d68).
 
 ## What to validate with visitors
 
-After one pass through the demo, ask what Maya sees on her next scan, why Speis asks about milk before its date and where the Parmesan ends up. If people recall only a receipt scanner or a chatbot, the household benefit needs to be clearer. Treat these as research questions until tested with users.
+After one pass through the demo, ask what the household sees on its next scan, why Speis asks about milk before its date and where the Parmesan ends up. If people recall only a receipt scanner or a chatbot, the household benefit needs to be clearer. Treat these as research questions until tested with users.

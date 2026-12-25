@@ -1,19 +1,3 @@
-.assistant-services {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 24px;
-  margin-top: 24px;
-}
-.assistant-services li {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  font-size: 15px;
-  font-weight: 830;
-}
-[data-theme="dark"] .assistant-services img[src$="chatgpt.svg"] {
-  filter: invert(1);
-}
 .assistant-scene {
   padding: clamp(26px, 3vw, 48px);
   border-radius: 36px;
@@ -259,13 +243,6 @@
   }
 }
 @media (max-width: 1000px) {
-  .assistant-services {
-    gap: 8px 12px;
-  }
-  .assistant-services li {
-    font-size: 13px;
-    gap: 4px;
-  }
   .recipe-paper,
   .assistant-chat {
     padding: 18px 16px;
