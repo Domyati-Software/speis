@@ -78,6 +78,8 @@ const answer =
 const likeliest = "border-brand/35 bg-brand-soft text-brand-ink";
 
 /** The rows by section, each with its place in the receipt. */
+const NO_LINKS: ReturnType<typeof linksToSave> = new Map();
+
 function sections(rows: readonly ReceiptRow[]) {
   const needsFood: Placed[] = [];
   const foods: FoodPlaced[] = [];
@@ -197,7 +199,8 @@ export function ReceiptList({
 
   const correction = ending.correction;
   const empty = count === 0 && !correction && !done;
-  const links = linksToSave({ rows, linked });
+  // A review with nothing to add cannot be sent, so no choice in it is saved either.
+  const links = empty ? NO_LINKS : linksToSave({ rows, linked });
   const explains = done ? undefined : steps;
   const unavailable = needsFood.some(
     ({ row }) => row.line.kind === "needs_food" && row.line.unavailable,

@@ -63,11 +63,14 @@ export function useReceiptSteps(
   householdId: string,
   totalAdded: number | null | undefined,
 ): { onClose: () => void } | undefined {
-  const [closed, setClosed] = useState(() => receiptStepsMark(householdId).isSet());
-  if (closed || !awaitsFirstReceipt(householdId, totalAdded)) return undefined;
+  // The marks are read on every render: taking a first receipt back clears them while the next
+  // review is open. The state only makes closing show at once.
+  const [closed, setClosed] = useState(false);
+  const steps = receiptStepsMark(householdId);
+  if (closed || steps.isSet() || !awaitsFirstReceipt(householdId, totalAdded)) return undefined;
   return {
     onClose: () => {
-      receiptStepsMark(householdId).set();
+      steps.set();
       setClosed(true);
     },
   };
