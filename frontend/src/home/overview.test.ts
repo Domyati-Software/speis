@@ -116,6 +116,13 @@ describe("Home progress", () => {
     expect(progress({ ...empty, lastMonthDiscarded: 3 }, today)).toBeNull();
   });
 
+  it("claims no fewer discards before the month has an outcome", () => {
+    const quiet = { ...empty, lastMonthDiscarded: 3, rescuedThisWeek: 2 };
+    expect(progress(quiet, today)?.fewer).toBeNull();
+    const eaten = { ...quiet, thisMonth: { ...empty.thisMonth, eaten: 1 } };
+    expect(progress(eaten, today)?.fewer).toEqual({ count: 3, month: "2025-12-03" });
+  });
+
   it("keeps rescues from earlier this week with or without a recap", () => {
     const household = { ...empty, rescuedThisWeek: 3 };
     expect(progress(household, today)?.rescued).toBe(3);

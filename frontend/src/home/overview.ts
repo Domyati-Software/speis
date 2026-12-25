@@ -49,7 +49,8 @@ export function progress(household: Summary, today: IsoDate): Progress | null {
       : null;
   const rescued = household.rescuedThisWeek;
   if (!outcomes && !saved && !recap && !rescued) return null;
-  const difference = household.lastMonthDiscarded - thisMonth.discarded;
+  // A month in which nothing has happened yet has not beaten the one before.
+  const difference = outcomes ? household.lastMonthDiscarded - thisMonth.discarded : 0;
   const fewer = difference > 0 ? { count: difference, month: previousMonth } : null;
   return { outcomes, saved, recap, rescued, fewer };
 }
