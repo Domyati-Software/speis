@@ -259,6 +259,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   ).toBeVisible();
   await expect(orangeJuiceHint).toBeHidden();
   await expect(cakeHint).toBeHidden();
+  await settledShot(page, "practice-recognized");
   await list.getByRole("button", { name: "4 Artikel prüfen" }).click();
   await expect(orangeJuiceHint).toBeVisible();
   await expect(cakeHint).toBeHidden();
