@@ -7,7 +7,16 @@ from PIL import Image, ImageDraw
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import PhotoLine, Word, lines, recover_total, reseated, text
+from speis.receipts.lines import ReceiptLine
+from speis.receipts.photo import (
+    PhotoLine,
+    Word,
+    lines,
+    page_lines,
+    recover_total,
+    reseated,
+    text,
+)
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
@@ -120,6 +129,76 @@ def test_a_quantity_that_touches_a_name_keeps_its_own_row(quantity: str) -> None
         "BROT  1,58 B",
         f"{quantity}  0,79",
         "SUMME EUR 1,58",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("words", "names"),
+    [
+        # The weight stands level with `Eis`, but on the line of the chocolate.
+        (
+            [
+                Word("123456", x=98, y=1012.5, height=32, width=96),
+                Word("ja!", x=186, y=1034.5, height=32, width=48),
+                Word("Zartbitter-Schokolade", x=394, y=1086.5, height=32, width=336, slope=0.25),
+                Word("100g", x=610, y=1140.5, height=32, width=64),
+                Word("345678", x=98, y=1056.5, height=32, width=96),
+                Word("Eis", x=186, y=1078.5, height=32, width=48),
+                Word("1,99 A", x=866, y=1160.5, height=32, width=96),
+                Word("1,99 A", x=866, y=1204.5, height=32, width=96),
+                Word("1,99 A", x=866, y=1248.5, height=32, width=96),
+            ],
+            ["123456 ja! Zartbitter-Schokolade 100g", "345678 Eis"],
+        ),
+        # OCR squared the numbers, so only the photo's slant shows the line they are on.
+        (
+            [
+                Word("123456", x=98, y=996.5, height=32, width=96),
+                Word("Butter 250g", x=250, y=1034.5, height=32, width=176, slope=0.25),
+                Word("345678", x=98, y=1032.5, height=32, width=96),
+                Word("Zwieback", x=226, y=1064.5, height=32, width=128, slope=0.25),
+            ],
+            ["123456 Butter 250g", "345678 Zwieback"],
+        ),
+    ],
+    ids=["in-the-row-of-another-number", "in-rows-without-a-number"],
+)
+def test_names_a_tilt_took_off_their_rows_go_back_to_their_article_numbers(
+    words: list[Word], names: list[str]
+) -> None:
+    rows = [" ".join(word.text for word in row if "," not in word.text) for row in lines(words)]
+
+    assert [row for row in rows if row] == names
+
+
+@pytest.mark.parametrize("header", [True, False], ids=["with-header", "without-header"])
+def test_a_dm_item_that_touches_the_name_above_it_stays_an_item(header: bool) -> None:
+    """dm prints the count and the price of one before a name, so on a tilted photo the name can
+    start where the short name above it ends."""
+    till = Word(
+        "16.12.2026  18:24  D1NA/3  000103/26  6609",
+        x=250,
+        y=100,
+        height=32,
+        width=445,
+        slope=-0.25,
+    )
+    words = [
+        Word("SEIFE", x=90, y=200, height=32, width=80),
+        Word("1,25 1", x=420, y=117.5, height=32, width=100, slope=-0.25),
+        Word("2x 1,95", x=90, y=222.5, height=32, width=80, slope=-0.25),
+        Word("AXE Deo", x=180, y=200, height=32, width=100),
+        Word("3,90 1", x=420, y=140, height=32, width=100, slope=-0.25),
+        Word("SUMME EUR 5,15", x=250, y=220, height=32, width=284, slope=-0.25),
+    ]
+    page = page_lines([till] * header + words, 400, cut_top=False, cut_bottom=False)
+
+    receipt = parse_receipt("\n".join(line.text for line in page), PHOTO_PARSERS)
+
+    assert (receipt.store, receipt.missing) == ("dm", None)
+    assert receipt.lines == [
+        ReceiptLine("SEIFE", "SEIFE", 1, 125),
+        ReceiptLine("AXE DEO", "AXE DEO", 2, 195),
     ]
 
 

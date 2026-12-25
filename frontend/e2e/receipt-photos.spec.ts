@@ -169,7 +169,8 @@ const PHOTOS: Photo[] = [
     file: "aldi-sued-rossdorf-2026-12-07-2.jpg",
     store: "aldi",
     rows: ALDI_ROSSDORF,
-    wrong: "All 33 rows read right but one: OCR reads MÜLLS. as MÜ11S.",
+    wrong:
+      "All 33 rows read right but two: OCR reads MÜLLS. as MÜ11S. and the X of 10X200 as ×.",
   },
   {
     file: "aldi-sued-rossdorf-2026-12-07-3.jpg",

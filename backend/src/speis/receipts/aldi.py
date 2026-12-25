@@ -62,6 +62,7 @@ _NORD_EACH = re.compile(
 _NORD_WEIGHT = re.compile(r"(?i:kg\b.*|.*/kg\b.*)")
 _NORD_WEIGHT_HEADING = re.compile(r"(?i:kg\s+\S+/kg\b.*)")
 _NORD_CANCEL = re.compile(r".*\sMINUS\b.*")
+_COLUMN = re.compile(r"\S+(?: \S+)*")
 _GAP = re.compile(r"\s{2,}")
 
 
@@ -224,7 +225,7 @@ def _nord_items(lines: list[str]) -> list[ReceiptLine]:
         if count_line := _NORD_EACH.fullmatch(line):
             each = count_line
             continue
-        name, _ = _name_and_rest(line)
+        name = receipt_text(column[0]) if (column := _COLUMN.match(line)) else ""
         if _NORD_WEIGHT.fullmatch(line) or not named(name):
             continue
         amount = found[0] if (found := _AMOUNT.search(line)) else ""

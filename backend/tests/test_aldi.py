@@ -110,7 +110,16 @@ def test_a_name_ocr_split_into_boxes_reads_whole(words: list[Word]) -> None:
         ("616398 Bio Kompostbeutel  BB", "BIO KOMPOSTBEUTEL"),
         ("191940  2,99 A", "191940"),
         ("200021 BIO-Kefir  500ml 1,29 A", "BIO-KEFIR 500ML"),
+        ("200021 BIO-Kefir 500ml 1,29 A", "BIO-KEFIR 500ML"),
         ("616398 Bio  Kompostbeutel  BB 1,19 B", "BIO KOMPOSTBEUTEL"),
+        ("123456 Cola 6x1,25l  8,94 B", "COLA 6X1,25L"),
+        ("123456 Cola  6 x 0,33 l  3,98 A", "COLA 6 X 0,33 L"),
+        ("123456 0,33  L Cola  0,59 A", "0,33 L COLA"),
+        ("734782 Lenor WSP Basis  71  4,45 B", "LENOR WSP BASIS 71"),
+        ("123456 Brot  2 x 1,99  3,98 A", "BROT"),
+        ("123456 Brot  2  1,99  3,98 A", "BROT"),
+        ("123456 Brot  BB  3,98 A", "BROT"),
+        ("123456 Brot  80000472  Einweg Pfand  3,98 A", "BROT"),
     ],
     ids=[
         "every-word-apart",
@@ -123,7 +132,16 @@ def test_a_name_ocr_split_into_boxes_reads_whole(words: list[Word]) -> None:
         "tax-letters-of-two-rows",
         "name-lost",
         "price-in-the-last-box",
+        "price-in-the-only-box",
         "two-fields-in-one-box",
+        "pack-size",
+        "pack-size-apart",
+        "size-cut-at-its-unit",
+        "number-of-the-name-apart",
+        "quantity",
+        "quantity-without-its-x",
+        "tax-letters",
+        "deposit",
     ],
 )
 def test_an_aldi_name_runs_up_to_the_price_column(line: str, name: str) -> None:
@@ -148,22 +166,6 @@ def test_aldi_items_end_at_the_total_the_banner_the_payment_or_the_photo(end: st
     assert parse_aldi(text).lines == expected
 
 
-@pytest.mark.parametrize(
-    ("line", "field"),
-    [
-        ("123456 Brot  2 x 1,99  3,98 A", "2 X"),
-        ("123456 Brot  BB  3,98 A", "BB"),
-        ("123456 Brot  80000472  Einweg Pfand  3,98 A", "PFAND"),
-        ("200021 BIO-Kefir  500ml 1,29 A", "1,29"),
-    ],
-    ids=["quantity", "tax-letters", "deposit", "price-in-the-last-box"],
-)
-def test_no_other_field_of_the_row_becomes_part_of_an_aldi_name(line: str, field: str) -> None:
-    [item] = parse_aldi(f"ALDI SÜD\n{line}").lines
-
-    assert field not in item.name
-
-
 def test_an_aldi_name_that_starts_with_a_size_reads_with_and_without_the_header() -> None:
     line = "123456 0,33 L Cola  0,59 A"
     cola = ReceiptLine("ALDI 123456", "0,33 L COLA", 1)
@@ -173,10 +175,21 @@ def test_an_aldi_name_that_starts_with_a_size_reads_with_and_without_the_header(
     assert article_line("123456 0,33 L Cola") == (cola.text, cola.name)
 
 
-def test_an_aldi_refund_with_two_tax_letters_is_no_purchase() -> None:
-    text = "ALDI SÜD\n123456 Brot  1,99BB\n123456 Brot  -1,99BB"
+@pytest.mark.parametrize(
+    "refund",
+    [
+        "Brot  -1,99BB",
+        "Cola 6x1,25l  -8,94 B",
+        "Cola  6x1,25l  -8,94 B",
+        "0,33  L Cola  -0,59 A",
+        "BIO-Kefir  500ml -1,29 A",
+    ],
+    ids=["two-tax-letters", "pack-size", "pack-size-apart", "size-cut-at-its-unit", "in-the-name"],
+)
+def test_an_aldi_refund_is_no_purchase(refund: str) -> None:
+    text = f"ALDI SÜD\n234567 Milch  1,09 A\n123456 {refund}"
 
-    assert parse_aldi(text).lines == [ReceiptLine("ALDI 123456", "BROT", 1)]
+    assert parse_aldi(text).lines == [ReceiptLine("ALDI 234567", "MILCH", 1)]
 
 
 def test_an_aldi_nord_cancellation_in_the_box_of_a_split_name_takes_the_item_back() -> None:
@@ -284,7 +297,7 @@ def test_an_aldi_nord_receipt_without_article_numbers_reads_names_counts_and_wei
     kg  EURO/kg  EURO
     1,422  0,99  1,41
     0,20  C
-    SCHLAUFEN  TRAGETASCHE  0,20 D
+    SCHLAUFEN TRAGETASCHE  0,20 D
     DESIGN-DRAHTKÖRBE  39,99 D
     DESIGN-DRAHTKÖRBE  MINUS  39,99- D
     MANDARINEN  1.45 C
