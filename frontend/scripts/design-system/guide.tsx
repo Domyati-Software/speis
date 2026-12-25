@@ -3,9 +3,11 @@ import "./guide.css";
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { I18nextProvider, useTranslation } from "react-i18next";
+import { Figure, type Part, Shares, Title } from "../../src/home/Tiles";
 import { createI18n } from "../../src/i18n";
 import { RecipePot } from "../../src/recipes/RecipePot";
 import { Icon } from "../../src/ui/Icon";
+import { formatMoney, formatMonthName } from "../../src/ui/impactFormat";
 import { addDays, expiryBadge, type IsoDate, type StockItem } from "../../src/ui/model";
 import { listMotion } from "../../src/ui/motion";
 import {
@@ -541,6 +543,28 @@ function Patterns() {
   const matches = sampleFoods.filter((food) =>
     food[language].toLowerCase().includes(q.trim().toLowerCase()),
   );
+  const places = [
+    ["fridge", 8, "bg-bar-on"],
+    ["freezer", 4, "bg-chart-frozen"],
+    ["pantry", 8, "bg-amber-fill"],
+  ] as const;
+  const stock: Part[] = places.map(([kind, value, color]) => ({
+    key: kind,
+    value,
+    color,
+    label: `${t(`landing.kitchen.${kind}`)} ${value}`,
+  }));
+  const results = [
+    ["eaten", 5, "bg-chart-eaten"],
+    ["frozen", 1, "bg-chart-frozen"],
+    ["thrown", 1, "bg-chart-discarded"],
+  ] as const;
+  const outcomes: Part[] = results.map(([kind, value, color]) => ({
+    key: kind,
+    value,
+    color,
+    label: t(`flows.waste.legend.${kind}`, { count: value }),
+  }));
   return (
     <Section
       title="Patterns"
@@ -621,6 +645,27 @@ function Patterns() {
           </div>
         </article>
       </div>
+      <article className="demo">
+        <h3 className="section-title">Summary tiles</h3>
+        <p>
+          One tile answers one question with one figure. The label names the place or the period,
+          the bar under the figure shows how it splits, and the whole tile opens the page that holds
+          the detail. A result takes the report tone. Leave a figure out when nobody has data for
+          it.
+        </p>
+        <div className="guide-tiles">
+          <div className="stat-tile">
+            <Title>{t("tabs.inventory")}</Title>
+            <Figure value={20} unit={t("home.atHome", { count: 20 })} />
+            <Shares parts={stock} />
+          </div>
+          <div className="stat-tile" data-tone="report">
+            <Title tone="text-on-forest">{formatMonthName(today, language, "long")}</Title>
+            <Figure value={formatMoney(1444, "EUR", language)} unit={t("home.month.saved")} />
+            <Shares parts={outcomes} />
+          </div>
+        </div>
+      </article>
       <div className="guide-note">
         <Icon name="calendar" size={24} />
         <p>
