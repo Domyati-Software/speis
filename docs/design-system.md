@@ -139,9 +139,12 @@ A toast says what an action did and offers to undo it. `useToast` shows one. `us
 
 - Every toast stands in the same place: at the top of the screen, below the notch, over every page and sheet. The server can change a toast while a finger is on its way to undo, and pages and sheets change underneath. Undo stays where it is through all of that because its place depends on none of it. Do not give a page or a sheet a place for toasts.
 - The buttons are the last row, undo on the right with its arrow. A longer message or a second button makes the toast grow upwards. The server's answer may change the message, the second button and the colours.
-- A button acts only on a press that began on it. A finger on the toast keeps it there, and so does the focus of a keyboard or a screen reader.
+- A button acts only on a press that began on it and stayed a tap. Each finger on the toast keeps it there until that finger lifts, and so does the focus of a keyboard or a screen reader. A press does not move focus, so focus on the toast is always there on purpose.
+- A swipe up or to either side sends the toast away. The card goes with the finger, so no button moves under it, and a small grip on its lower edge shows that it can. The change is kept, as when the time runs out. A shorter pull or one downwards lets the card go back and runs nothing. There is no close button: it would be a second small target right beside undo.
+- Tab goes from an open sheet on to the buttons of the toast and back. Escape closes only the sheet.
+- A change that waits until nobody can undo it any more is the toast's `commit`. Only the toast sends it, and it goes in the same step, so undo never stands there for a change that is on its way. Signing out ends the toast first with `useEndToast`. The request needs `OUTLIVES_PAGE` in `data/api.ts`, or a reload drops it.
 - A message takes at most three lines and then ends with “…”. The name comes first in most messages, so a very long name can cut off what happened to it.
-- A toast stays for five seconds, and starts them again when the server changes it or a finger leaves it. For that time it may cover the top 130 px below the notch: the header, a title and part of Back or Close. Anything someone needs right after an action belongs further down.
+- A toast stays for five seconds, and starts them again when the server changes it or a finger leaves it. For that time it may cover the top 130 px below the notch: the header, a title, Back or Close. Anything someone needs right after an action belongs further down.
 - A sheet that is open while a toast appears passes `toasts`. It then ends below that place, so a toast never covers its heading or its Close button.
 
 ### Empty lists

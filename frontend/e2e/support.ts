@@ -371,22 +371,24 @@ export async function holdAnswer(page: Page, { reject = false } = {}) {
   return { sent, answer, arrived: () => expect.poll(() => answered).toBe(true) };
 }
 
-type Point = { x: number; y: number };
+export type Point = { x: number; y: number };
 
 /** A finger on the screen. Its click goes to whatever is under it when it lifts, as on a phone. */
 export async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const touch = (
     type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
-    ...touchPoints: Point[]
+    ...touchPoints: (Point & { id: number })[]
   ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
   return {
     /** Puts the finger down, and a second one if it says where. */
     down: async (at: Point, second?: Point) => {
-      await touch("touchStart", at);
-      if (second) await touch("touchStart", at, second);
+      await touch("touchStart", { ...at, id: 0 });
+      if (second) await touch("touchStart", { ...at, id: 0 }, { ...second, id: 1 });
     },
-    move: (to: Point) => touch("touchMove", to),
+    move: (to: Point) => touch("touchMove", { ...to, id: 0 }),
+    /** Lifts the second finger. The first one stays down. */
+    liftSecond: (at: Point) => touch("touchEnd", { ...at, id: 1 }),
     up: () => touch("touchEnd"),
     cancel: () => touch("touchCancel"),
   };
