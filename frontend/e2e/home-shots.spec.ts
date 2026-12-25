@@ -4,6 +4,9 @@ import { chooseLanguage, seedLivedInHousehold, signIn } from "./support";
 const SHOTS = process.env.E2E_SHOTS;
 
 async function capture(page: Page, name: string) {
+  await expect(
+    page.getByRole("link", { name: /^(Jemanden einladen|Invite someone)$/ }),
+  ).toBeVisible();
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
   // Otherwise the fixed tabs sit across the middle of a full-page phone capture.
