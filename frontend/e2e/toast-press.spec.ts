@@ -508,6 +508,8 @@ for (const [how, activate] of Object.entries({
     await answer();
     await activate(stopOf(page));
     await expect(cardOf(page)).toContainText("automatisches Nachkaufen aus");
+    // Undone before it is sent, it would just be dropped.
+    await expect.poll(() => sent).toEqual(["use_up", "set_min_quantity"]);
     await activate(undoOf(page));
     await expect(cardOf(page)).toBeHidden();
     await eat(page, "Butter");
