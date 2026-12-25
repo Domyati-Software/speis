@@ -49,6 +49,50 @@ describe("the radius guard", () => {
   });
 
   it.each([
+    `<b className="rounded!" />`,
+    `<b className="rounded border!" />`,
+    `<b className="Card rounded" />`,
+    `<b className="rounded-2xl! sm:rounded" />`,
+    `<b className={open ? "Card rounded" : "border"} />`,
+    `<b className={open && "Card rounded"} />`,
+    "<b className={`Card rounded ${open ? 'p-2' : ''}`} />",
+    "<b className={`${size} Card rounded`} />",
+    `<Tile boxClassName="Card rounded" />`,
+    `<Step title={<b className="Card rounded" />} />`,
+    `<b className={clsx("Card rounded", open && "p-2")} />`,
+    `const box = cn("Card rounded", open && "p-2");`,
+    `const SIZE = { sm: { className: "Card rounded" } };`,
+    `const BOX = "Card rounded"; <b className={BOX} />`,
+    "const BOX = 'Card rounded'; <b className={`${BOX} p-2`} />",
+    `const SIZE = { sm: "Card rounded" }; <b className={SIZE[size]} />`,
+    "const BOX = 'Card rounded'; const WIDE = `${BOX} w-full`; <b className={open ? WIDE : ''} />",
+    `const box = (open: boolean) => (open ? "Card rounded" : ""); <b className={box(true)} />`,
+    `function box() { return "Card rounded"; } <b className={box()} />`,
+  ])("fails the bare class in %s, whatever stands beside it", (code) => {
+    expect(tsx(code)).toEqual(["rounded"]);
+  });
+
+  it.each([
+    `<img alt="slightly rounded corners" />`,
+    `<img alt="rounded" />`,
+    `<img alt="a rounded-off corner" />`,
+    `<b placeholder="rounded-corner-box" />`,
+    `<b title="slightly rounded corners" />`,
+    `<b aria-label="border with rounded corners" />`,
+    "<b aria-label={`${n} rounded corners`} />",
+    `<b aria-label={open ? "rounded" : "square"} />`,
+    `<b className="rounded-xl" title="slightly rounded corners" />`,
+    `<b>slightly rounded corners</b>`,
+    `const en = { corner: "slightly rounded corners" };`,
+    `const hint = "slightly rounded corners"; <b className="border" title={hint} />`,
+    `const card = { title: "slightly rounded corners" }; <b className={card.title ? "p-2" : ""} />`,
+    `const roundedTotal = "roundedTotal";`,
+    `// a rounded card\nconst card = "border";`,
+  ])("reads the word in %s as text", (code) => {
+    expect(tsx(code)).toEqual([]);
+  });
+
+  it.each([
     [`const borderRadius = 13; <b style={{ borderRadius }} />`, "borderRadius"],
     [`<b style={{ borderRadius: size }} />`, "borderRadius: size"],
     [`<b style={{ borderRadius: inherit }} />`, "borderRadius: inherit"],
@@ -83,6 +127,8 @@ describe("the radius guard", () => {
     [".a { border-start-start-radius: 50% }", "border-start-start-radius: 50%"],
     [".a { border-radius: var(--radius-new) }", "border-radius: var(--radius-new)"],
     [".a { @apply rounded-md border; }", "rounded-md"],
+    [".a { @apply rounded px-2!; }", "rounded"],
+    [".a { @apply Card rounded!; }", "rounded"],
   ])("fails %s in a stylesheet", (code, text) => {
     expect(css(code)).toEqual([text]);
   });
