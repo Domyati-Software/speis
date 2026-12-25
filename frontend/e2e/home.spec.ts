@@ -165,6 +165,36 @@ test("the statistics name their period and each preview opens the report", async
   await expect(page.getByRole("heading", { name: "Eure Bilanz" })).toBeVisible();
 });
 
+test("a reload brings what happened on another device into the statistics too", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await seedLivedInHousehold(page, id);
+  await page.goto(`/h/${id}`);
+  const spinach = page
+    .getByRole("article")
+    .filter({ hasText: "Am häufigsten weggeworfen" })
+    .locator("[data-motion]")
+    .filter({ hasText: "Spinat" });
+  await expect(spinach).toHaveText("SpinatMeist 2 Tage nach dem Einkauf−1,99 €1-mal");
+
+  // The report Home has just read is still in its cache when the page comes back.
+  const lot = {
+    food_id: await foodId(page, id, "Spinat"),
+    location_id: await fridge(page, id),
+    expires_on: day(-1),
+  };
+  await sendCommands(page, id, [
+    { type: "add", ...lot, date_kind: "best_before", units: 1, unit_price_cents: 199 },
+  ]);
+  await sendCommands(page, id, [{ type: "discard", lot, units: 1 }]);
+  await page.reload();
+  await expect(
+    page.getByText(`Bisher 1 weniger weggeworfen als im ganzen ${monthName(1)}.`),
+  ).toBeVisible();
+  await expect(spinach).toHaveText(/^Spinat.*−3,98\s€2-mal$/);
+});
+
 test("a wide screen puts the food beside the statistics and shows every pressing lot", async ({
   page,
 }) => {

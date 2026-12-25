@@ -190,6 +190,9 @@ export function useImpact(householdId: string, range: "month" | "3m" | "year") {
   return useQuery({
     queryKey: keys.impact(householdId, range),
     queryFn: () => data.impact(householdId, range),
+    // Home shows the report beside the household's own figures, which are read on every visit.
+    // A copy restored from the cache a moment ago would contradict them.
+    refetchOnMount: "always",
   });
 }
 
