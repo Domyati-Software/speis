@@ -7,6 +7,7 @@ import { useServerChange } from "../household/parts";
 import type { Receipt, ScanResult } from "../ui/model";
 import { useToast } from "../ui/toast";
 import { LeaveReceiptSheet } from "./AddPage";
+import { useReceiptSteps } from "./firstReceipt";
 import { ReceiptList } from "./ReceiptList";
 import {
   commitReceipt,
@@ -29,6 +30,7 @@ export function ReceiptReviewScreen({
   original,
   context,
   householdId,
+  totalAdded,
   resolveBarcode,
   hasStaged,
   onAdd,
@@ -39,6 +41,8 @@ export function ReceiptReviewScreen({
   original?: ReceiptReview;
   context: UnpackContext;
   householdId: string;
+  /** What the household has tracked so far, which says whether this can be its first receipt. */
+  totalAdded: number | null | undefined;
   resolveBarcode: (code: string) => Promise<ScanResult>;
   /** Leaving the page would lose a staged basket. */
   hasStaged: () => boolean;
@@ -50,6 +54,7 @@ export function ReceiptReviewScreen({
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
   const change = useServerChange();
+  const steps = useReceiptSteps(householdId, totalAdded);
   const [review, setReview] = useState(() => {
     const current = receiptReview(read, context);
     return original
@@ -115,11 +120,13 @@ export function ReceiptReviewScreen({
     <>
       <ReceiptList
         rows={review.rows}
+        linked={review.linked}
         pendingCreates={review.pendingCreates}
         missing={review.missing}
         householdId={householdId}
         locations={context.locations}
         resolveBarcode={resolveBarcode}
+        steps={steps}
         onMove={
           moves.home && waitingId
             ? { name: moves.home.name, open: () => moves.open({ id: waitingId, review }) }

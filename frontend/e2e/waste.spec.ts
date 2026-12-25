@@ -1,3 +1,4 @@
+/// <reference lib="esnext.temporal" />
 import { expect, test } from "@playwright/test";
 import {
   day,

@@ -284,7 +284,7 @@ test("client", async () => {
         key="learned"
         taught={foods.slice(0, 2).map((food, index) => ({
           key: index === 0 ? "orangeJuice" : "cake",
-          original: index === 0 ? "unknown" : "suggested",
+          before: index === 0 ? { kind: "unknown" } : { kind: "suggested", food, variant: null },
           printed: food.names.de,
           food,
         }))}
@@ -320,6 +320,8 @@ test("client", async () => {
       me: async () => null,
       foods: async () => ({ foods: [], categories: [], frequent: [] }),
       recipes: async () => [],
+      barcodes: async () => [],
+      receiptLinks: async () => [],
       send: async (_home: string, commands: Command[]) => {
         if (delay) await new Promise((r) => setTimeout(r, delay));
         return commands.map(({ id }) => ({ id, status: "applied" as const, reason: null }));

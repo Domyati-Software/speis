@@ -63,8 +63,8 @@ export function Page({
   );
 }
 
-export function Heading({ title, body, icon }: { title: string; body: string; icon?: ReactNode }) {
-  const paragraphs = body.split("\n");
+export function Heading({ title, body, icon }: { title: string; body?: string; icon?: ReactNode }) {
+  const paragraphs = body?.split("\n") ?? [];
   return (
     <div>
       <div className="flex items-center gap-3.5">

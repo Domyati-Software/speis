@@ -169,6 +169,7 @@ function Editor({
     <>
       <ReceiptList
         rows={review.rows}
+        linked={review.linked}
         pendingCreates={review.pendingCreates}
         householdId={householdId}
         locations={context.locations}

@@ -10,6 +10,7 @@ import { type ShareSearch, shareSearch } from "../pwa/sharedReceipt";
 import type { Me } from "../ui/model";
 import { PrimaryButton } from "../ui/parts";
 import { CreateOrJoin } from "../welcome/CreateOrJoin";
+import type { PracticeOutcome } from "../welcome/Demo";
 import { HomeScreen } from "../welcome/HomeScreen";
 import { Intro } from "../welcome/Intro";
 import { InviteStep } from "../welcome/InviteStep";
@@ -117,19 +118,24 @@ function WelcomeSteps({ me }: { me: Me }) {
     lockBriefly();
     void navigate({ ...destination, replace: true });
   };
-  const advance = () => {
+  const complete = (outcome?: PracticeOutcome) => {
     // Past the Home Screen or reminder step, this browser has its device steps behind it, even
     // when setup then leaves through an invite.
     if (step === "home" || step === "notify") rememberDeviceWelcomed();
-    captureAnalyticsEvent("onboarding_step_completed", { step }, me.id);
+    captureAnalyticsEvent(
+      "onboarding_step_completed",
+      { step, ...(outcome && { outcome }) },
+      me.id,
+    );
     if (next) go(next);
     else finish();
   };
+  const advance = () => complete();
 
   const content = (() => {
     if (step === "intro") return <Intro me={me} progress={progress} onDone={advance} />;
     if (step === "demo" && practice.kind !== "omitted") {
-      return <Practice state={practice} progress={progress} onBack={onBack} onDone={advance} />;
+      return <Practice state={practice} progress={progress} onBack={onBack} onDone={complete} />;
     }
     if (!household) {
       return (
