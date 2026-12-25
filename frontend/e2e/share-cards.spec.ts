@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import type { ShareCard } from "../src/share/cards";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { foodId, fridge, sendCommands, signIn } from "./support";
 
 const wasm = readFileSync(
   createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm"),
@@ -294,36 +294,44 @@ test("a milestone is shared from its celebration", async ({ page }) => {
   await expect(celebration).toBeHidden();
 });
 
-type Stats = {
-  rescued_cents_this_month: number;
-  last_month_start: string;
-};
-
-/** What the server counts for the household, and the month it is in. Every other date of a test
- * comes from this month: the runner or the phone can already be in the next one. */
-async function serverCount(page: Page, householdId: string) {
+/** The month the household is in, read once. Every date of a test comes from it, so midnight at the
+ * end of a month can fall anywhere in the test. */
+async function householdMonth(page: Page, householdId: string): Promise<Temporal.PlainDate> {
   const response = await page.request.get(`/api/households/${householdId}/stats`);
-  const stats: Stats = await response.json();
-  const month = Temporal.PlainDate.from(stats.last_month_start).add({ months: 1 });
-  return { stats, month };
+  const { last_month_start }: { last_month_start: string } = await response.json();
+  return Temporal.PlainDate.from(last_month_start).add({ months: 1 });
 }
 
-/** Eats three things in time and throws one away, so nothing is left to ask about later. */
-async function rescueFood(page: Page, householdId: string) {
+/** Sets the phone to the start of `month`, eats three things in time and throws one away, so
+ * nothing is left to ask about later. */
+async function rescueFood(page: Page, householdId: string, month: Temporal.PlainDate) {
+  const start = month.toZonedDateTime("Europe/Berlin");
+  await page.clock.setFixedTime(start.epochMilliseconds);
   const location_id = await fridge(page, householdId);
-  const [milk, bread] = [
-    await foodId(page, householdId, "Milch"),
-    await foodId(page, householdId, "Brot"),
-  ];
-  const lot = (food_id: string) => ({ food_id, location_id, expires_on: day(1) });
-  const add = { type: "add", date_kind: "best_before", unit_price_cents: 189 };
+  const expires_on = month.add({ days: 1 }).toString();
+  const milk = { food_id: await foodId(page, householdId, "Milch"), location_id, expires_on };
+  const bread = { food_id: await foodId(page, householdId, "Brot"), location_id, expires_on };
+  const occurred_at = start.toString({ timeZoneName: "never" });
+  const add = { type: "add", occurred_at, date_kind: "best_before", unit_price_cents: 189 };
   await sendCommands(page, householdId, [
-    { ...add, ...lot(milk), units: 3 },
-    { ...add, ...lot(bread), units: 1 },
-    { type: "use_up", lot: lot(milk), units: 2 },
-    { type: "use_up", lot: lot(bread), units: 1 },
-    { type: "discard", lot: lot(milk), units: 1 },
+    { ...add, ...milk, units: 3 },
+    { ...add, ...bread, units: 1 },
+    { type: "use_up", occurred_at, lot: milk, units: 2 },
+    { type: "use_up", occurred_at, lot: bread, units: 1 },
+    { type: "discard", occurred_at, lot: milk, units: 1 },
   ]);
+}
+
+/** What the server counts once `month` is the household's last month. */
+async function statsAfter(page: Page, householdId: string, month: Temporal.PlainDate) {
+  const household = `/api/households/${householdId}`;
+  const stats = await (await page.request.get(`${household}/stats`)).json();
+  const report = await (await page.request.get(`${household}/impact?month=${month}`)).json();
+  return {
+    ...stats,
+    rescued_cents_last_month: report.rescued_cents,
+    last_month_start: month.toString(),
+  };
 }
 
 const monthName = (month: Temporal.PlainDate) =>
@@ -334,8 +342,14 @@ test("a month's savings are shared from the balance with the figures it shows", 
 }) => {
   await phoneShareSheet(page, "sends");
   const householdId = await signIn(page);
-  await rescueFood(page, householdId);
-  const { month } = await serverCount(page, householdId);
+  const month = await householdMonth(page, householdId);
+  await rescueFood(page, householdId, month);
+  // The page asks for the running month, and by now the server can be in the next one.
+  await page.route("**/impact?*", (route) => {
+    const url = new URL(route.request().url());
+    url.searchParams.set("month", month.toString());
+    return route.continue({ url: url.href });
+  });
   await page.goto(`/h/${householdId}/waste`);
   const hero = page.locator("section", { hasText: "Eure Ersparnis" });
   await expect(hero).toContainText("5,67 €");
@@ -357,20 +371,15 @@ test("a month's savings are shared from the balance with the figures it shows", 
   expect(file?.text).toBeUndefined();
 });
 
-/** An hour of the first day after `month` on a phone in this zone. The server is still in `month`,
- * so the report the recap asks for is the one of the food rescued today. */
+/** An hour of the first day after `month` on a phone in this zone. */
 const firstDayAfter = (month: Temporal.PlainDate, timeZone: string, hour: number) =>
   month.add({ months: 1 }).toZonedDateTime({ timeZone, plainTime: { hour } }).epochMilliseconds;
 
 test("the recap at the start of a month shares the month before", async ({ page }) => {
   const householdId = await signIn(page);
-  await rescueFood(page, householdId);
-  const { stats, month } = await serverCount(page, householdId);
-  const turned = {
-    ...stats,
-    rescued_cents_last_month: stats.rescued_cents_this_month,
-    last_month_start: month.toString(),
-  };
+  const month = await householdMonth(page, householdId);
+  await rescueFood(page, householdId, month);
+  const turned = await statsAfter(page, householdId, month);
   await page.route("**/stats", (route) => route.fulfill({ json: turned }));
   await page.clock.setFixedTime(firstDayAfter(month, "Europe/Berlin", 12));
   await page.goto(`/h/${householdId}`);
@@ -388,10 +397,16 @@ test.describe("on a phone in Tokyo with a household in Berlin", () => {
 
   test("the recap waits until the household's month has turned", async ({ page }) => {
     const householdId = await signIn(page);
-    await rescueFood(page, householdId);
-    const { stats, month } = await serverCount(page, householdId);
+    const month = await householdMonth(page, householdId);
+    await rescueFood(page, householdId, month);
+    const turned = await statsAfter(page, householdId, month);
     // Until midnight in Berlin the server's last month is the one before the month that just ended.
-    let answer: object = { ...stats, rescued_cents_last_month: 1000, week_streak: 7 };
+    let answer: object = {
+      ...turned,
+      rescued_cents_last_month: 1000,
+      last_month_start: month.subtract({ months: 1 }).toString(),
+      week_streak: 7,
+    };
     await page.route("**/stats", (route) => route.fulfill({ json: answer }));
     // 5:00 in Tokyo is 21:00 or 22:00 of the day before in Berlin, and 12:00 is past its midnight.
     await page.clock.setFixedTime(firstDayAfter(month, "Asia/Tokyo", 5));
@@ -401,11 +416,7 @@ test.describe("on a phone in Tokyo with a household in Berlin", () => {
     const recap = page.locator(".surface-report", { hasText: "-Rückblick" });
     await expect(recap).toHaveCount(0);
 
-    answer = {
-      ...stats,
-      rescued_cents_last_month: stats.rescued_cents_this_month,
-      last_month_start: month.toString(),
-    };
+    answer = turned;
     await page.clock.setFixedTime(firstDayAfter(month, "Asia/Tokyo", 12));
     await page.reload();
     await expect(recap).toContainText(`${month.toLocaleString("de", { month: "long" })}-Rückblick`);
@@ -421,8 +432,9 @@ test.describe("on a phone in Tokyo with a household in Berlin", () => {
 
 test("the recap offers no card when its month has nothing to show", async ({ page }) => {
   const householdId = await signIn(page);
-  const { stats, month } = await serverCount(page, householdId);
-  const turned = { ...stats, rescued_cents_last_month: 567, last_month_start: month.toString() };
+  const month = await householdMonth(page, householdId);
+  const stats = await statsAfter(page, householdId, month);
+  const turned = { ...stats, rescued_cents_last_month: 567 };
   await page.route("**/stats", (route) => route.fulfill({ json: turned }));
   await page.clock.setFixedTime(firstDayAfter(month, "Europe/Berlin", 12));
   const answered = page.waitForResponse("**/impact?*");

@@ -1,6 +1,6 @@
 import uuid
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -534,8 +534,19 @@ async def test_the_history_of_a_food_pages_backwards(anna: Home) -> None:
     )
 
 
-async def test_stats_count_rescued_eaten_frozen_and_thrown_away(anna: Home) -> None:
+async def test_stats_count_rescued_eaten_frozen_and_thrown_away(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
     now = datetime.now().astimezone()
+
+    class ServerClock(datetime):
+        """Counts from the moment the food was eaten, also when midnight comes in between."""
+
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return now.astimezone(tz)
+
+    monkeypatch.setattr("speis.stock.routes.datetime", ServerClock)
     today = now.date()
 
     def at(cmd: dict[str, Any]) -> dict[str, Any]:
