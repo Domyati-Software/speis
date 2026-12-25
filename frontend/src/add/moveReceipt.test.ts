@@ -9,6 +9,7 @@ import {
   milk,
   milkLine,
   review,
+  water,
   waterLine,
 } from "../test/receipt";
 import type { FoodChoice } from "../ui/model";
@@ -169,6 +170,29 @@ describe("moving an edited review", () => {
     expect(fixed.rows[0]?.line).toMatchObject({
       checked: false,
       draft: { food: cream, expiresOn: "2027-01-02" },
+    });
+  });
+
+  it("takes along what was added by hand, or asks for its food when the household lacks it", () => {
+    const source = review(
+      [milkLine],
+      [
+        { type: "add_manual", food: water },
+        { type: "set_units", index: 1, units: 3 },
+      ],
+    );
+    const moved = reopen(source, [milk, cream, water]);
+    expect(moved.rows[1]).toMatchObject({ manual: true, text: null, units: 3 });
+    expect(commitReceipt(moved, cabin).send).toContainEqual(
+      expect.objectContaining({ type: "add", food_id: water.id, units: 3 }),
+    );
+
+    const lacking = reopen(source, [milk, cream]);
+    expect(lacking.rows[1]).toMatchObject({
+      manual: true,
+      name: water.names.de,
+      units: 3,
+      line: { kind: "needs_food" },
     });
   });
 });

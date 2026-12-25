@@ -259,6 +259,13 @@ export function createApiData(
           params: { path: { household_id: id, receipt_id: receiptId } },
         }),
       ),
+    receiptPhoto: (id, receiptId, photoId) =>
+      ok(
+        api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}/photos/{photo_id}", {
+          params: { path: { household_id: id, receipt_id: receiptId, photo_id: photoId } },
+          parseAs: "blob",
+        }),
+      ),
     throwAwayReceipt: async (id, receiptId) => {
       await ok(
         api.DELETE("/api/households/{household_id}/receipts/waiting/{receipt_id}", {

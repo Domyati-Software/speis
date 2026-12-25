@@ -2,6 +2,12 @@ import type { components } from "../api/schema";
 import type { HomeIcon, IsoDate, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
+/** An answer as openapi-fetch types it: it reads a tuple, such as a point, as a plain array. */
+type Answer<T> = T extends (infer E)[]
+  ? Answer<E>[]
+  : T extends object
+    ? { [K in keyof T]: Answer<T[K]> }
+    : T;
 export type ApiMe = Schemas["Me"];
 export type ApiAnalyticsConfig = Schemas["AnalyticsEnabled"] | Schemas["AnalyticsDisabled"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
@@ -17,7 +23,7 @@ export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
 export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ImportedEbon = Schemas["ImportedEbon"];
-export type ApiReceipt = Schemas["Receipt"];
+export type ApiReceipt = Answer<Schemas["Receipt"]>;
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiMoveReceipt = Schemas["MoveReceipt"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
@@ -108,6 +114,7 @@ export interface SpeisData {
     lines?: ApiMoveReceipt["lines"],
   ): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
+  receiptPhoto(householdId: string, receiptId: string, photoId: string): Promise<Blob>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */
   reviewCapture(householdId: string, captureId: string, lines: ApiReviewedLine[]): Promise<void>;

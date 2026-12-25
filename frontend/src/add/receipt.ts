@@ -14,8 +14,10 @@ import type {
   Location,
   MatchedScan,
   Missing,
+  PhotoBox,
   Receipt,
   ReceiptItem,
+  ReceiptPhotos,
   ReviewEdits,
   UnknownHint,
 } from "../ui/model";
@@ -65,6 +67,10 @@ export type ReceiptRow = {
   unitPriceCents?: number | null;
   /** Kept for the review of a collected photo, which says what the member changed. */
   offered: ReceiptItem["offered"];
+  boxes?: readonly PhotoBox[];
+  /** An item that Speis missed and the member added. Nothing printed is known of it: `text` is
+   * null, so it links nothing, and `name` is its food's. */
+  manual?: true;
   line:
     | {
         kind: "food";
@@ -93,6 +99,20 @@ export function unitsToAdd(rows: readonly ReceiptRow[]): number {
   );
 }
 
+/**
+ * What is still missing once the member added items by hand. They have no price, so the first one
+ * settles a missing amount.
+ */
+export function stillMissing({
+  rows,
+  missing,
+}: Pick<ReceiptReview, "missing"> & { rows: readonly ReceiptRow[] }): Missing | null {
+  const found = unitsToAdd(rows.filter((row) => row.manual));
+  if (missing === null || found === 0) return missing;
+  if (missing.type === "amount_missing" || found >= missing.count) return null;
+  return { ...missing, count: missing.count - found };
+}
+
 export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
@@ -107,21 +127,24 @@ export type ReceiptReview = {
   captureId: string | null;
   /** The waiting receipt it is saved as, which adding takes off the list. */
   waitingId: string | null;
+  photos?: ReceiptPhotos;
+};
+
+/** The food for a line, or for an item added by hand, as the food search and New product give it. */
+export type FoodPick = {
+  food: FoodChoice;
+  variant?: string | null;
+  create?: CreateFoodCommand;
+  createCategory?: CreateCategoryCommand;
+  location?: Location;
+  expiry?: { expiresOn: IsoDate; dateKind: DateKind } | null;
 };
 
 export type ReceiptEvent =
   | { type: "toggle"; index: number }
   | { type: "confirm_scan"; index: number; result: MatchedScan }
-  | {
-      type: "pick";
-      index: number;
-      food: FoodChoice;
-      variant?: string | null;
-      create?: CreateFoodCommand;
-      createCategory?: CreateCategoryCommand;
-      location?: Location;
-      expiry?: { expiresOn: IsoDate; dateKind: DateKind } | null;
-    }
+  | ({ type: "pick"; index: number } & FoodPick)
+  | ({ type: "add_manual" } & FoodPick)
   | { type: "not_food"; index: number }
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
@@ -141,15 +164,24 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store, captureId, waitingId, recentAdds }: Receipt,
+  { items, missing, store, captureId, waitingId, recentAdds, photos }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
   // Allocate just once at review creation. Refetches never reset the member's choices.
   const allocate = recentAllocator(recentAdds);
-  const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
+  const rows = items.map((item): ReceiptRow => {
+    const { text, name, units, match, unitPriceCents, offered, boxes, manual } = item;
     const price = unitPriceCents == null ? {} : { unitPriceCents };
-    const row = { text, name, units, offered, ...price };
+    const row = {
+      text,
+      name,
+      units,
+      offered,
+      ...price,
+      ...(boxes && { boxes }),
+      ...(manual && { manual }),
+    };
     if (match.kind === "unknown") {
       return {
         ...row,
@@ -213,45 +245,49 @@ export function receiptReview(
     pendingCreates: [],
     captureId,
     waitingId,
+    photos,
   };
 }
 
 export function moveLines(review: ReceiptReview) {
-  return review.rows.map(({ text, name, units, unitPriceCents, edits, offered }) => ({
+  return review.rows.map(({ text, name, units, unitPriceCents, edits, offered, manual }) => ({
     text,
     name,
     // Automatic deductions belong to the source household only.
     units: edits?.units_changed ? units : offered.units,
     unit_price_cents: unitPriceCents ?? null,
     edits,
+    ...(manual && { manual }),
   }));
 }
 
-/** How the member left each line when they added the receipt, for its capture. */
+/** How the member left each line that was read when they added the receipt, for its capture. */
 export function reviewedLines({ rows }: ReceiptReview): ApiReviewedLine[] {
-  return rows.map(({ text, name, units, offered, line }) => {
-    const food = line.kind === "food" ? line.draft.food : null;
-    return {
-      text,
-      name,
-      read_units: offered.units,
-      units,
-      offered: offered.kind,
-      offered_food_id: offered.foodId,
-      offered_variant: offered.variant,
-      outcome:
-        line.kind === "food"
-          ? line.checked
-            ? "added"
-            : "unchecked"
-          : line.kind === "not_food"
-            ? "not_food"
-            : "no_food",
-      food_id: food?.id ?? null,
-      food_name: food?.names.de ?? null,
-      variant: line.kind === "food" ? normalizeVariant(line.draft.variant) : null,
-    };
-  });
+  return rows
+    .filter((row) => !row.manual)
+    .map(({ text, name, units, offered, line }) => {
+      const food = line.kind === "food" ? line.draft.food : null;
+      return {
+        text,
+        name,
+        read_units: offered.units,
+        units,
+        offered: offered.kind,
+        offered_food_id: offered.foodId,
+        offered_variant: offered.variant,
+        outcome:
+          line.kind === "food"
+            ? line.checked
+              ? "added"
+              : "unchecked"
+            : line.kind === "not_food"
+              ? "not_food"
+              : "no_food",
+        food_id: food?.id ?? null,
+        food_name: food?.names.de ?? null,
+        variant: line.kind === "food" ? normalizeVariant(line.draft.variant) : null,
+      };
+    });
 }
 
 function pickedLine(row: ReceiptRow, draft: Draft): Extract<ReceiptRow["line"], { kind: "food" }> {
@@ -341,6 +377,18 @@ export function receipt(
   context: UnpackContext,
 ): ReceiptReview {
   const { rows } = review;
+  if (event.type === "add_manual") {
+    const row: ReceiptRow = {
+      text: null,
+      name: event.food.names.de,
+      units: 1,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+      manual: true,
+      line: { kind: "needs_food" },
+    };
+    const index = rows.length;
+    return receipt({ ...review, rows: [...rows, row] }, { ...event, type: "pick", index }, context);
+  }
   const target = rows[event.index];
   if (!target) return review;
   const pick = (
@@ -368,7 +416,8 @@ export function receipt(
       ...(selection.type === "confirm_scan" && { pack_size: draft.packSize }),
     };
     const line = pickedLine(row, draft);
-    return { ...row, edits, line: old ? applyEdits(line, edits, context) : line };
+    const name = row.manual ? draft.food.names.de : row.name;
+    return { ...row, name, edits, line: old ? applyEdits(line, edits, context) : line };
   };
   const sameText = (change: (row: ReceiptRow) => ReceiptRow) =>
     rows.map((row) =>
@@ -432,6 +481,7 @@ export function receipt(
       };
     }
     case "not_food":
+      if (target.manual) return withRows(rows.filter((row) => row !== target));
       return withRows(
         sameText((row) => ({
           ...row,
