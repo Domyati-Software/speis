@@ -395,7 +395,7 @@ export function SectionTitle({
   );
   if (fold) {
     return (
-      <h2 className="section-title -my-2 text-ink-3">
+      <h2 className="section-title -my-2">
         <button
           type="button"
           aria-expanded={fold.open}

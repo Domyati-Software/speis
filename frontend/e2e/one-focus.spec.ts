@@ -420,6 +420,32 @@ test("a place in Inventory folds away, stays folded, and still answers a search"
   await expect(shelf).toHaveAccessibleName("Kühlschrank · 5");
 });
 
+test("a place that folds has the same heading as any other group, in light and dark", async ({
+  page,
+}) => {
+  await stockedPlaces(page);
+  const heading = page.getByRole("heading", { name: "Kühlschrank" });
+  const fold = heading.getByRole("button");
+  /** How the words themselves are drawn, whatever element holds them. */
+  const text = () =>
+    heading.evaluate((el) => {
+      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode();
+      const { color, fontSize, fontWeight } = getComputedStyle(words?.parentElement as Element);
+      return { color, fontSize, fontWeight };
+    });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await expect(page.locator("html")).toHaveAttribute("data-app-theme", colorScheme);
+    // What a search finds never folds, so the same place has a plain heading.
+    await page.getByRole("searchbox").fill("Milch");
+    await expect(fold).toBeHidden();
+    const plain = await text();
+    await page.getByRole("searchbox").clear();
+    await expect(fold).toBeVisible();
+    await expect.poll(text).toEqual(plain);
+  }
+});
+
 test("Inventory's categories open on demand, and the chosen one stays in view and clears alone", async ({
   page,
 }) => {
