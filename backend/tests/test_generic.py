@@ -812,3 +812,58 @@ def test_till_repair_rungs_and_2d_column_splitter() -> None:
         ],
     ]
     assert split_2d_columns(rows) == [None, None, "Brot"]
+
+
+def test_prices_and_deposits_under_a_crease_reconcile() -> None:
+    text = (
+        "Kekse  3,38/€\n2 x 1,69 €\nChips  209 €\nPralinen  1 99 €\nNachos  1,997€\n"
+        "Cola  1.39 €\nPrand  A× 0,25 €\nPfand  1x/0.25€\nGesamt  11,34 €"  # noqa: RUF001
+    )
+    assert [
+        (line.name, line.units, line.unit_price_cents) for line in parse_generic(text).lines
+    ] == [
+        ("KEKSE", 2, 169),
+        ("CHIPS", 1, 209),
+        ("PRALINEN", 1, 199),
+        ("NACHOS", 1, 199),
+        ("COLA", 1, 139),
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("11,34", "11,35"))
+
+
+def test_net_and_tax_make_up_for_a_total_that_ocr_lost() -> None:
+    text = (
+        "Kekse  3,38 €\nPfund Mehl  1,25 €\nGesamt\nenthaltene MwSt.  0,30 €\nNettobetrag  4,33 €"
+    )
+    assert [line.name for line in parse_generic(text).lines] == ["KEKSE", "PFUND MEHL"]
+    for wrong in (
+        text.replace("4,33", "4,32"),
+        text.replace("Gesamt\n", ""),
+        text.replace("Nettobetrag", "Betrag"),
+    ):
+        with pytest.raises(NotAReceipt):
+            parse_generic(wrong)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The first of two VAT rates makes no total, or the shampoo is lost.
+        "Shampoo  2,99 €\nKekse  3,38 €\nMehl  1,25 €\nGesamt\nMwSt. 7 %  0,30 €\n"
+        "Netto 7 %  4,33 €\nMwSt. 19 %  0,48 €\nNetto 19 %  2,51 €\nKartenzahlung  7,62 €",
+        # A column of unit prices is no crease.
+        "Milch  1,29 €  2,58 €\nBrot  1,99 €  1,99 €\nSumme  4,57 €",
+        # A tax line above the total is no item.
+        "Milch  1,19 €\nBrot  1,99 €\ndavon 7 %  021 €\nSumme  3,39 €",
+    ],
+)
+def test_a_crease_repair_does_not_reconcile_other_columns(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_generic(text)
+
+
+@pytest.mark.parametrize("gap", [" ", "  "])
+def test_a_branch_number_beside_the_currency_heading_is_no_price(gap: str) -> None:
+    text = f"Filiale  1234{gap}EUR\nMilch  1,19\nSumme  1,19\nBar  1,19"
+    assert [line.name for line in parse_generic(text).lines] == ["MILCH"]
