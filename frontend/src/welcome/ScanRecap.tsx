@@ -19,7 +19,7 @@ function SpongeIcon() {
   );
 }
 
-const GREY_TILE = { sm: "size-[34px] rounded-[10px]", md: "size-[38px] rounded-[11px]" };
+const GREY_TILE = { sm: "size-[34px] rounded-lg", md: "size-[38px] rounded-xl" };
 
 /** The tile of what a fixed line is now: its food, or a grey one for something that is not food. */
 export function TaughtTile({

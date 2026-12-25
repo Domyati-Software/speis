@@ -87,11 +87,30 @@ Do not write a size in square brackets on a screen. A [test](../frontend/src/ui/
 Use one page heading. Use `section-label` for short uppercase labels. Keep amounts aligned with tabular numerals. Let a recipe name or an illustrated welcome heading take more space when it is the focus of the task.
 
 - Start with a 4 px grid. Use 8 px between related rows, 12 px from tile to name, 16 px at phone edges and 24 px between form sections. Wide layouts can use 32 px insets.
-- Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Where a pill's label can wrap, use `rounded-3xl` instead of `rounded-full`: one line looks the same, and the corner of a taller one does not cut into the words. Back and Close use circular targets.
+- Take every corner from the [radius scale](#corners). Reserve pills for choices and short states. Back and Close use circular targets.
 - On phones, stack sections and leave room for the bottom tabs or fixed action and the device safe area. At 768 px, `food-grid` can show two columns. At 1024 px, move tabs into the header and place ingredients beside recipe details. Keep reading and keyboard order coherent.
 - Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Home, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
 - A focused task is one centred column of `--frame-task` at every width. That is deliberate: a task that is done step by step reads better as a column than spread across a desktop. Add or scan is the exception, with the receipt beside the food search from 1024 px.
 - A page outside the tabs, such as one food or one recipe, is a `DetailPage`. From 1024 px it keeps the household bar and the tabs. A phone shows only Back. A `wide` detail page lays its two children out as two columns from 1024 px: use the extra width for a second column before you stretch a row. A `narrow` one stays one column, for a page that is read from top to bottom, such as a recipe.
+
+### Corners
+
+Every corner in the app is one of six steps, defined in the [app base](../frontend/src/index.css). Tailwind's other steps, such as `rounded-md`, are switched off. Pick the step by what the element is, not by the nearest number.
+
+| Step | Size | For |
+| --- | --- | --- |
+| `rounded-sm` | 4 px | A mark: a thin bar, a skeleton line, a 16 px tick, a store logo, the tail of a speech bubble |
+| `rounded-lg` | 8 px | A part inside a card: a tile up to 36 px, a tag, a checkbox |
+| `rounded-xl` | 12 px | A compact control under 48 px, such as `action-inline` and `field-compact`, and a tile of 38 to 44 px, or of 48 px inside a card |
+| `rounded-2xl` | 16 px | A card or a row, a control as tall as a row (`field`, `action-primary`, anything from 48 px), a tile from 56 px, and one of 48 px at the head of a sheet |
+| `rounded-3xl` | 24 px | A sheet, a dialog, a large panel that holds other parts, the card tile, and a pill whose label can wrap |
+| `rounded-full` | full | A pill, an avatar, a round button |
+
+Where a pill's label can wrap, as in `Choice`, use `rounded-3xl` instead of `rounded-full`. At the ordinary text size one line looks the same, and the corner of a taller one does not cut into the words.
+
+A corner inside another one takes a smaller step, so the two run side by side: a 24 px sheet holds 16 px cards, a 16 px card holds 12 px tiles, rows and controls, also a button of 48 px, and a 12 px box holds 8 px buttons and tags. For a 12 px box with buttons in it, use `surface-inset`: it gives its `action-inline` buttons the 8 px. This is about a part that sits a few pixels inside its box. A row that runs from edge to edge, or a part far from the corners, keeps its own step. In a stylesheet, write `var(--radius-2xl)`. Side and corner classes use the same steps (`rounded-t-3xl`, `rounded-br-sm`).
+
+`pnpm check-radius`, part of `mise run lint:frontend`, fails on any other radius in a class, a stylesheet or an inline style. It also fails on a `--radius-…` that is set or cleared anywhere but in the scale, or set twice, and on a radius it cannot read, such as `rounded-[${n}px]`. It reads every string in the code as classes, so a text with the word "rounded" belongs in the i18n files; only a plain `alt`, `title`, `placeholder` or `aria-…` may hold it. The public website and the legal pages keep their own corners. Their files are listed in [radii.ts](../frontend/scripts/radii.ts), and the check skips them.
 
 ## Screens
 
