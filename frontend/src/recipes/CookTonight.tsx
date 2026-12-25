@@ -22,7 +22,7 @@ export function CookTonight({ householdId }: { householdId: string }) {
     <Link
       to="/h/$householdId/recipe/$recipeId"
       params={{ householdId, recipeId: best.recipe.id }}
-      className="pressable flex items-center gap-3 rounded-[18px] bg-forest-card px-3.5 py-3 text-white no-underline"
+      className="pressable flex items-center gap-3 rounded-2xl bg-forest-card px-3.5 py-3 text-white no-underline"
     >
       <span
         aria-hidden="true"

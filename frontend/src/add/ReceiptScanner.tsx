@@ -501,7 +501,7 @@ function Check({
             type="button"
             onClick={() => (source === "gallery" ? picker.current?.click() : onRetake())}
             disabled={busy !== null}
-            className="pressable flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[16px] bg-white/15 px-3 text-sm font-extrabold disabled:opacity-50"
+            className="pressable flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-white/15 px-3 text-sm font-extrabold disabled:opacity-50"
           >
             <Icon name={SOURCES[source].icon} size={18} />
             {t(SOURCES[source].again)}
@@ -511,7 +511,7 @@ function Check({
             onClick={onPark}
             disabled={busy !== null || !valid}
             aria-describedby={laterHint}
-            className="pressable flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-[16px] border border-white/25 bg-white/15 px-3 text-sm font-extrabold text-white disabled:opacity-50"
+            className="pressable flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl border border-white/25 bg-white/15 px-3 text-sm font-extrabold text-white disabled:opacity-50"
           >
             {busy === "park" ? <Spinner /> : <Icon name="clock" size={18} />}
             {t("add.scan.later")}

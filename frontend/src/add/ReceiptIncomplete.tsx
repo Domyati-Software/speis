@@ -183,7 +183,7 @@ export function AddAnywaySheet({
         <button
           type="button"
           onClick={onAdd}
-          className="pressable flex min-h-[58px] items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
+          className="pressable flex min-h-[58px] items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
         >
           {anyway}
         </button>
@@ -225,7 +225,7 @@ export function AddMissingPanel({
       role="dialog"
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="sheet-panel flex h-[46dvh] min-h-[270px] shrink-0 flex-col gap-2.5 rounded-t-[28px] border-line border-t bg-canvas px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl outline-none"
+      className="sheet-panel flex h-[46dvh] min-h-[270px] shrink-0 flex-col gap-2.5 rounded-t-3xl border-line border-t bg-canvas px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-2xl outline-none"
     >
       <header className="sheet-header">
         <h2 id={titleId} className="sheet-title min-w-0 flex-1 self-center">

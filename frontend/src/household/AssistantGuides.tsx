@@ -106,7 +106,7 @@ function CopyLink({ n, endpointUrl }: { n: number; endpointUrl: string }) {
   const copy = useCopy();
   return (
     <Step n={n} title={t("household.mcp.step1Title")}>
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
+      <div className="surface-inset flex flex-wrap items-center gap-2 border border-line bg-canvas px-3 py-2">
         <span className="min-w-0 grow basis-52 break-all font-mono text-xs font-bold text-ink">
           {endpointUrl}
         </span>

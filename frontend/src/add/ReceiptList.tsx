@@ -570,7 +570,7 @@ export function ReceiptList({
                       onChange({ type: "not_food", index: edited.index });
                       setEditing(null);
                     }}
-                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
+                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
                   >
                     {t(edited.row.manual ? "add.receipt.remove" : "add.receipt.notFood")}
                   </button>

@@ -219,11 +219,11 @@ function ImpactPage() {
                     >
                       <span className="flex h-[82px] items-end gap-1">
                         <span
-                          className="w-3 rounded-t-md bg-brand transition-opacity"
+                          className="w-3 rounded-t-sm bg-brand transition-opacity"
                           style={{ height: `${savedH}px`, opacity: active ? 1 : 0.45 }}
                         />
                         <span
-                          className="w-2.5 rounded-t-md bg-chart-discarded transition-opacity"
+                          className="w-2.5 rounded-t-sm bg-chart-discarded transition-opacity"
                           style={{ height: `${wastedH}px`, opacity: active ? 1 : 0.45 }}
                         />
                       </span>

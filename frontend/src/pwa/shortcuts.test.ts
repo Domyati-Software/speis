@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { activeHouseholdId, isShortcutTarget } from "./shortcuts";
+import { activeHouseholdId, openTarget } from "./shortcuts";
 
-describe("isShortcutTarget", () => {
-  it("accepts the targets of the manifest's /open/ shortcuts and rejects unknown strings", () => {
-    expect(["add", "shopping", "check"].filter(isShortcutTarget)).toEqual([
-      "add",
-      "shopping",
-      "check",
-    ]);
-    expect(isShortcutTarget("settings")).toBe(false);
-    expect(isShortcutTarget("")).toBe(false);
+describe("openTarget", () => {
+  it("knows the targets of the manifest's /open/ shortcuts and opens the household otherwise", () => {
+    expect(["add", "shopping", "check"].map(openTarget)).toEqual(["add", "shopping", "check"]);
+    expect(["home", "settings", ""].map(openTarget)).toEqual(["home", "home", "home"]);
   });
 });
 

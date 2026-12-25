@@ -450,7 +450,7 @@ export function CreateRow({
         onClick={onClick}
         className={`flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-extrabold text-brand-ink ${tip ? guidedChoice : ""}`}
       >
-        <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-brand-soft">
+        <span className="flex size-[38px] items-center justify-center rounded-xl bg-brand-soft">
           <Icon name="plus" />
         </span>
         {label}

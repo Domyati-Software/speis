@@ -61,10 +61,6 @@
   --target-size: 44px;
   --field-size: 50px;
   --action-size: 56px;
-  --radius-control: 12px;
-  --radius-row: 16px;
-  --radius-action: 18px;
-  --radius-feature: 24px;
 }
 
 :root[data-app-theme] {
@@ -246,21 +242,26 @@
   .surface-group,
   .food-row {
     @apply border border-line bg-card;
-    border-radius: var(--radius-row);
+    border-radius: var(--radius-2xl);
   }
 
   .food-row {
     @apply transition-colors pointer-hover:border-green-line;
   }
 
+  /* A box inside a card. The buttons in it take the next smaller corner. */
+  .surface-inset {
+    border-radius: var(--radius-xl);
+  }
+
   .surface-feature {
     @apply bg-brand-soft text-brand-ink;
-    border-radius: var(--radius-feature);
+    border-radius: var(--radius-3xl);
   }
 
   .surface-report {
     @apply bg-forest-card text-white;
-    border-radius: var(--radius-feature);
+    border-radius: var(--radius-3xl);
     --focus: #fff;
   }
 
@@ -268,7 +269,7 @@
      the link to the page behind the figure. */
   .stat-tile {
     @apply flex min-w-0 flex-col gap-2 border border-line bg-card p-3.5 text-ink no-underline transition-colors pointer-hover:border-green-line max-[360px]:p-2.5;
-    border-radius: var(--radius-row);
+    border-radius: var(--radius-2xl);
   }
   .stat-tile[data-tone="report"] {
     @apply border-forest-card bg-forest-card text-white pointer-hover:border-chart-eaten;
@@ -283,7 +284,7 @@
   .action-camera {
     @apply inline-flex items-center justify-center gap-2 px-4 py-1.5 text-center text-lead font-extrabold leading-snug no-underline;
     min-height: var(--action-size);
-    border-radius: var(--radius-action);
+    border-radius: var(--radius-2xl);
     overflow-wrap: anywhere;
   }
 
@@ -309,7 +310,7 @@
 
   .action-compact {
     @apply min-h-12 text-control;
-    border-radius: var(--radius-row);
+    border-radius: var(--radius-2xl);
   }
 
   /* One of several things a sheet offers: an icon, what it does, and a chevron where it leads on. */
@@ -334,7 +335,11 @@
   .action-inline {
     @apply gap-1.5 px-3.5 text-sm;
     min-height: var(--target-size);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-xl);
+  }
+
+  .surface-inset .action-inline {
+    border-radius: var(--radius-lg);
   }
 
   .nav-button {
@@ -354,7 +359,7 @@
   .field,
   .field-frame {
     @apply min-w-0 border border-line bg-card text-ink-2;
-    border-radius: var(--radius-row);
+    border-radius: var(--radius-2xl);
   }
 
   .field {
@@ -374,7 +379,7 @@
 
   .field-compact {
     min-height: var(--target-size);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-xl);
   }
 }
 
