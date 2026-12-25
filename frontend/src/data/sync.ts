@@ -41,7 +41,7 @@ const householdKeys = {
 
 export const keys = { me: ["me"] as const, ...householdKeys };
 
-function householdOf(key: readonly unknown[]) {
+export function householdOf(key: readonly unknown[]) {
   return typeof key[0] === "string" &&
     Object.hasOwn(householdKeys, key[0]) &&
     typeof key[1] === "string"
@@ -208,7 +208,7 @@ export function createSync(
     }
     for (const id of ids) revoked.delete(id);
     for (const id of known) if (!ids.has(id)) forget(id);
-    queryClient.setQueryData(keys.me, toMe(me));
+    queryClient.setQueryData(keys.me, toMe(me), { updatedAt: Date.now() });
   }
 
   // Session queries, offline startup and recovery after a 404 share one request.
@@ -274,10 +274,11 @@ export function createSync(
     if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
     if (revision !== revisions.get(householdId)) return readStock(householdId);
-    queryClient.setQueryData(keys.stock(householdId), stock);
-    if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
-    if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes);
-    for (const [key, list] of links) queryClient.setQueryData(key, list);
+    const now = { updatedAt: Date.now() };
+    queryClient.setQueryData(keys.stock(householdId), stock, now);
+    if (foods) queryClient.setQueryData(keys.foods(householdId), foods, now);
+    if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes, now);
+    for (const [key, list] of links) queryClient.setQueryData(key, list, now);
     if (contained.size === 0) return stock;
     // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
     // the waiting list before its take leaves the outbox, which hides it until now.

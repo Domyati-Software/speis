@@ -1,11 +1,11 @@
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import type { QueryClient } from "@tanstack/react-query";
 import { persistQueryClient } from "@tanstack/react-query-persist-client";
-import { del, get, set } from "idb-keyval";
+import { del, get, update } from "idb-keyval";
 import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
 import type { Speis } from "./queries";
-import { createSavedAnswers } from "./savedAnswers";
+import { createSavedAnswers, gaveUp } from "./savedAnswers";
 import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
 
@@ -82,18 +82,25 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
     active: () => active,
     answered: () => {
       answeredAt = Date.now();
+      refresh();
     },
     expired: () => void expire(),
   });
   const sync = createSync(data, queryClient, userId, !!me);
   const key = cacheKey(userId);
-  const isSavedAnswer = createSavedAnswers();
+  const answers = createSavedAnswers(queryClient);
   const [unpersist, restored] = persistQueryClient({
     queryClient,
     persister: createAsyncStoragePersister({
       storage: {
         getItem: get,
-        setItem: (name, value) => (active ? set(name, value) : Promise.resolve()),
+        // One transaction reads and writes, so tabs that save at the same moment take turns.
+        setItem: async (name, own) => {
+          if (!active) return;
+          await update<string>(name, (saved) =>
+            JSON.stringify(answers.merge(saved && JSON.parse(saved), JSON.parse(own))),
+          );
+        },
         removeItem: del,
       },
       key,
@@ -109,7 +116,7 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
     buster: "6",
     dehydrateOptions: {
       shouldDehydrateQuery: (query) =>
-        isSavedAnswer(query) && !nonPersistedKeys.has(String(query.queryKey[0])),
+        answers.keeps(query) && !nonPersistedKeys.has(String(query.queryKey[0])),
     },
   });
   await Promise.all([restored.catch(() => undefined), sync.load()]);
@@ -119,11 +126,18 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   if (me) sync.applyAccount(me);
   const stop = sync.start();
 
+  // Without a connection at launch, TanStack Query never notices that one returns.
+  function refresh() {
+    void queryClient.refetchQueries({ type: "active", predicate: gaveUp });
+  }
+  window.addEventListener("online", refresh);
+
   async function close(disposition: "retain" | "discard") {
     if (!active) return;
     active = false;
     stop();
     unpersist();
+    window.removeEventListener("online", refresh);
     window.removeEventListener("storage", changed);
     channel?.close();
     if (lastAccount() === userId) rememberAccount(null);

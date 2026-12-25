@@ -13,6 +13,9 @@ export class ApiError extends Error {
   }
 }
 
+/** The person may not have what they asked for, for example after they left the household. */
+export const isRefusal = (status: number) => [401, 403, 404].includes(status);
+
 function detailOf(error: unknown): string | null {
   if (error && typeof error === "object" && "detail" in error) return String(error.detail);
   return null;
@@ -54,7 +57,7 @@ export function createApiData(
       },
       onResponse({ response }) {
         if (!session.active()) throw new ApiError(401, null);
-        if (response.ok) session.answered();
+        if (response.ok || isRefusal(response.status)) session.answered();
         if (response.status === 401) session.expired();
       },
     });
