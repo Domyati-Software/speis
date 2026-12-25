@@ -133,9 +133,9 @@ export function findReceipt(image: Pixels): Found | null {
 }
 
 type Print = { cells: number[]; near: number[]; quad: Quad; spread: number };
-/** An outline of a flood, how much the colour changes across it overall (`edge`) and across its
- * faintest side (`weak`), and the share of it that the flood fills (`solid`). */
-type Sheet = { quad: Quad; edge: number; weak: number; solid: number };
+/** An outline of a flood, how much the colour changes across it overall (`edge`) and across each of
+ * its sides in view (`sides`), and the share of it that the flood fills (`solid`). */
+type Sheet = { quad: Quad; edge: number; sides: number[]; solid: number };
 
 /** The sheet of paper that the print lies on, whether no hand hides part of it, "fills" when the
  * paper fills the frame, or null when no patch around the print is a sheet. */
@@ -165,9 +165,10 @@ function sheetAround(
   // A hand can hide part of a sheet. A fuller patch carries more evidence of its outline.
   const whole = sheets.filter((sheet) => sheet.solid >= SOLID);
   const full = whole.length ? whole : sheets;
-  // A sheet ends at an edge on every side. A flood that stops where the paper bends into shade has
-  // a side with none, and `edge` hides it behind the other three.
-  const ended = full.filter((sheet) => sheet.weak >= CLEAR);
+  // A sheet ends at an edge on every side in view. A flood that stops where the paper bends into
+  // shade has a side with none, and `edge` hides it behind the other three. A side out of view
+  // tells nothing.
+  const ended = full.filter((sheet) => sheet.sides.every((step) => step >= CLEAR));
   const candidates = ended.length ? ended : full;
   const clearest = Math.max(...candidates.map((sheet) => sheet.edge));
   const clear = candidates.filter((sheet) => sheet.edge >= clearest * 0.85);
@@ -188,7 +189,7 @@ function sheetAround(
   if (holds(grid, outline, print.cells) < HOLDS) return null;
   // The weakest side is the flood's own: `toFrame` can extend a weak side to the frame border and
   // hide that the flood stopped mid-floor.
-  return { quad: outline, whole: whole.length > 0, weak: best.weak };
+  return { quad: outline, whole: whole.length > 0, weak: weakestSide(best.sides) };
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on
@@ -667,7 +668,7 @@ function paperQuad(
   const chosen = fits ? sides : quad;
   const edge = contrast(grid, chosen);
   if (edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
-  return { quad: chosen, edge, weak: weakestSide(grid, chosen), solid };
+  return { quad: chosen, edge, sides: sidesInView(grid, chosen), solid };
 }
 
 /** The share of the `cells` whose middle lies in the quad. */
@@ -700,15 +701,18 @@ function contrast(grid: Grid, quad: Quad): number {
   return steps.length ? median(steps) : 0;
 }
 
-/** The median colour step of the quad's weakest visible side (with at least 4 samples inside
- * the frame), or 0 when fewer than two sides are visible inside the frame. A patterned floor
- * jammed into a corner of the frame borrows only one edge of the receipt. */
-function weakestSide(grid: Grid, quad: Quad): number {
-  const sides: number[] = [];
-  quad.forEach((a, i) => {
-    const steps = sideSteps(grid, a, quad[(i + 1) % 4] as Point);
-    if (steps.length >= 4) sides.push(median(steps));
-  });
+/** The median colour step across each side of the quad that has at least 4 samples inside the
+ * frame. */
+function sidesInView(grid: Grid, quad: Quad): number[] {
+  return quad
+    .map((a, i) => sideSteps(grid, a, quad[(i + 1) % 4] as Point))
+    .filter((steps) => steps.length >= 4)
+    .map(median);
+}
+
+/** The step across the weakest of the `sides` in view, or 0 when fewer than two are. A patterned
+ * floor jammed into a corner of the frame borrows only one edge of the receipt. */
+function weakestSide(sides: number[]): number {
   return sides.length >= 2 ? Math.min(...sides) : 0;
 }
 

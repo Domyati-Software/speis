@@ -122,6 +122,14 @@ const DIM_RIGHT_EDGE: Point[] = [
   { x: 198, y: 360 },
 ];
 
+/** The photo rewe-frankfurt-2022-05-21 at the size the app looks at, without its top two rows: the
+ * receipt runs off the bottom of the frame, and a thumb lies across its lower left. */
+const HELD_RECEIPT = "./held-receipt.png";
+const HELD_BOTTOM: Point[] = [
+  { x: 225, y: 358 },
+  { x: 52, y: 358 },
+];
+
 function quadOf(found: Found | null): Quad {
   if (!found) throw new Error("no receipt found");
   return found.quad;
@@ -245,6 +253,13 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found).slice(1, 3), DIM_RIGHT_EDGE, 8);
+  });
+
+  it("follows a receipt that runs out of view past the thumb that lies across it", () => {
+    const found = findReceipt(png(HELD_RECEIPT));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found).slice(2), HELD_BOTTOM, 12);
   });
 
   it("finds the corners of a sheet that a thumb lies across", () => {
