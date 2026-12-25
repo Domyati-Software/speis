@@ -147,9 +147,7 @@ test("a milestone is shared from its celebration", async ({ page }) => {
   await phoneShareSheet(page, "sends");
   const householdId = await signIn(page);
   const stats = await (await page.request.get(`/api/households/${householdId}/stats`)).json();
-  await page.route("**/stats", (route) =>
-    route.fulfill({ json: { ...stats, total_added: 104 } }),
-  );
+  await page.route("**/stats", (route) => route.fulfill({ json: { ...stats, total_added: 104 } }));
   await page.reload();
   const celebration = page.getByRole("dialog", { name: "100 Dinge im Blick!" });
   await celebration.getByRole("button", { name: "Teilen" }).click();

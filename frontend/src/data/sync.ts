@@ -23,7 +23,8 @@ const householdKeys = {
   recipes: (h: string) => ["recipes", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
-  impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
+  impact: (h: string, range: "month" | "3m" | "year", month?: string) =>
+    ["impact", h, range, month ?? "now"] as const,
   receiptShortcut: (h: string) => ["receiptShortcut", h] as const,
   imports: (h: string) => ["imports", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
