@@ -46,7 +46,7 @@ export function CategoryField({
         aria-describedby={chosen ? undefined : "new-product-category-hint"}
         disabled={disabled}
         onClick={onOpen}
-        className={`pressable flex min-h-[56px] w-full items-center gap-3 rounded-[14px] border-[1.5px] bg-card px-3 py-2 text-left focus:border-focus disabled:opacity-50 ${
+        className={`pressable flex min-h-[56px] w-full items-center gap-3 rounded-2xl border-[1.5px] bg-card px-3 py-2 text-left focus:border-focus disabled:opacity-50 ${
           chosen
             ? "border-line pointer-hover:border-brand/60"
             : "border-amber-line pointer-hover:border-brand"
@@ -67,7 +67,7 @@ export function CategoryField({
           <>
             <span
               aria-hidden="true"
-              className="flex size-[34px] shrink-0 items-center justify-center rounded-[10px] bg-amber-fill/20 text-amber-ink"
+              className="flex size-[34px] shrink-0 items-center justify-center rounded-lg bg-amber-fill/20 text-amber-ink"
             >
               <Icon name="box" size={18} />
             </span>

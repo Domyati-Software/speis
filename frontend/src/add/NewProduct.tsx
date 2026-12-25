@@ -239,7 +239,7 @@ export function NewProduct({
       }
     >
       {barcode && (
-        <div className="flex items-center gap-2.5 rounded-[14px] bg-track px-3 py-2.5 text-note font-semibold text-ink-3">
+        <div className="flex items-center gap-2.5 rounded-2xl bg-track px-3 py-2.5 text-note font-semibold text-ink-3">
           <Icon name="scan" size={20} />
           <span>{t("flows.manual.barcodeNew", { code: barcode })}</span>
         </div>

@@ -70,7 +70,7 @@
 
   .storage-filter {
     @apply relative flex min-w-0 max-w-full grow shrink-0 snap-start flex-col items-center gap-1.5 px-0.5 pt-1.5 pb-3.5 text-[13px] font-bold text-ink-2 focus-visible:-outline-offset-4 max-[360px]:text-xs sm:text-base;
-    @apply lg:flex-row lg:justify-center lg:gap-1.5 lg:rounded-(--radius-action) lg:bg-chip lg:px-2 lg:py-4 lg:text-control lg:font-extrabold lg:text-ink xl:gap-2 xl:text-base;
+    @apply lg:flex-row lg:justify-center lg:gap-1.5 lg:rounded-2xl lg:bg-chip lg:px-2 lg:py-4 lg:text-control lg:font-extrabold lg:text-ink xl:gap-2 xl:text-base;
   }
 
   .storage-filter > svg {
@@ -163,7 +163,7 @@
   }
 
   .intelligence-notebook {
-    border-radius: 5px 18px 18px 5px;
+    border-radius: var(--radius-sm) var(--radius-2xl) var(--radius-2xl) var(--radius-sm);
     box-shadow:
       5px 5px 0 -1px var(--canvas),
       5px 5px 0 0 var(--line),

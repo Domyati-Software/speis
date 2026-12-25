@@ -78,7 +78,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     const save = page.getByRole("button", { name: "Rezept speichern" });
     await expect(save).toBeDisabled();
     await expect(save).toHaveCSS("height", "56px");
-    await expect(save).toHaveCSS("border-radius", "18px");
+    await expect(save).toHaveCSS("border-radius", "16px");
     await page.getByLabel("Rezeptname").fill("Kartoffelsuppe");
     await expect(save).toBeEnabled();
     await expect(save).toHaveCSS("background-color", "rgb(46, 106, 76)");

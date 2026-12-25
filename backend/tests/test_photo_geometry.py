@@ -548,8 +548,13 @@ def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
     assert seen == [(440, 380)]
     parsed = parse_receipt("\n".join(entry.text for entry in retry), PHOTO_PARSERS)
     assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
-    assert photo.retry_photo(image, names, retry) == retry
-    assert seen == [(440, 380)]
+
+    found = [word for line in retry for word in line.words]
+    monkeypatch.setattr(photo, "upright", lambda _: (found, image))
+    assert photo.photo_read([b""]) == photo.PhotoRead(
+        "\n".join(line.text for line in retry), [line.words for line in retry]
+    )
+    assert seen == [(440, 380)], "a photo that a parser reads is not detected again"
 
 
 def test_touching_decimal_boxes_on_a_slanted_row_form_one_amount() -> None:
