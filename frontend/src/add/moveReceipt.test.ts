@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { toReceipt } from "../data/map";
+import { createFoodCommand } from "../data/commands";
+import { toPendingFood, toReceipt } from "../data/map";
 import {
   bagLine,
   context,
@@ -12,8 +13,15 @@ import {
   water,
   waterLine,
 } from "../test/receipt";
-import type { FoodChoice } from "../ui/model";
-import { commitReceipt, moveLines, type ReceiptReview, receipt, receiptReview } from "./receipt";
+import type { FoodChoice, ReceiptItem } from "../ui/model";
+import {
+  commitReceipt,
+  moveLines,
+  type ReceiptReview,
+  receipt,
+  receiptReview,
+  restoredReview,
+} from "./receipt";
 
 describe("moving an edited review", () => {
   const cabin = {
@@ -194,5 +202,47 @@ describe("moving an edited review", () => {
       units: 3,
       line: { kind: "needs_food" },
     });
+  });
+});
+
+describe("undoing a move", () => {
+  const create = createFoodCommand("Bizzl", {
+    category: "drinks",
+    location_kind: "pantry",
+    date_kind: "best_before",
+  });
+  const butter: ReceiptItem = {
+    text: null,
+    name: "Butter",
+    units: 1,
+    offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+    match: { kind: "unknown" },
+    manual: true,
+  };
+  const original = review(
+    [milkLine, waterLine],
+    [{ type: "pick", index: 1, food: toPendingFood(create), create }],
+  );
+  const saved = (items: ReceiptItem[]) => ({
+    items,
+    incomplete: null,
+    store: "rewe",
+    captureId: null,
+    waitingId: "waiting-1",
+  });
+
+  it("restores the review, with the new food that only this household knows", () => {
+    const restored = restoredReview(saved([milkLine, waterLine]), context(), original);
+    expect(restored.waitingId).toBe("waiting-1");
+    expect(commitReceipt(restored, context()).send).toContainEqual(
+      expect.objectContaining({ type: "create_food", id: create.id }),
+    );
+  });
+
+  it("shows the receipt as saved once an item was added to it in between", () => {
+    const read = saved([milkLine, waterLine, butter]);
+    const restored = restoredReview(read, context(), original);
+    expect(restored).toEqual(receiptReview(read, context()));
+    expect(restored.rows.map((row) => row.name)).toEqual(["H-MILCH", "NATURELLE", "Butter"]);
   });
 });

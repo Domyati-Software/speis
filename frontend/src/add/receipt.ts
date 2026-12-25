@@ -231,6 +231,22 @@ export function receiptReview(
   };
 }
 
+/**
+ * The review of a receipt that came back from an undone move: the `original` with all its choices,
+ * or the receipt as saved. Moving saved every row of the original, so another count means that the
+ * receipt changed in between.
+ */
+export function restoredReview(
+  read: Receipt,
+  context: UnpackContext,
+  original?: ReceiptReview,
+): ReceiptReview {
+  const current = receiptReview(read, context);
+  if (original?.rows.length !== read.items.length) return current;
+  const { linked, captureId, waitingId } = current;
+  return { ...original, linked, captureId, waitingId };
+}
+
 export function moveLines(review: ReceiptReview) {
   return review.rows.map(({ text, name, units, unitPriceCents, edits, offered, manual }) => ({
     text,

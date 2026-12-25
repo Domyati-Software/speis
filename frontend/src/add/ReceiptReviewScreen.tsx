@@ -14,7 +14,7 @@ import {
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
-  receiptReview,
+  restoredReview,
   reviewedLines,
 } from "./receipt";
 import type { SessionEntry, UnpackContext } from "./unpack";
@@ -55,18 +55,7 @@ export function ReceiptReviewScreen({
   const reviewCapture = useReviewCapture(householdId);
   const change = useServerChange();
   const steps = useReceiptSteps(householdId, totalAdded);
-  const [review, setReview] = useState(() => {
-    const current = receiptReview(read, context);
-    // Moving saved every row of it, so another count means the receipt changed in between.
-    return original?.rows.length === read.items.length
-      ? {
-          ...original,
-          linked: current.linked,
-          captureId: current.captureId,
-          waitingId: current.waitingId,
-        }
-      : current;
-  });
+  const [review, setReview] = useState(() => restoredReview(read, context, original));
   const [edited, setEdited] = useState(!!review.pendingCreates?.length);
   const [confirmingClose, setConfirmingClose] = useState(false);
   const added = useRef(false);
