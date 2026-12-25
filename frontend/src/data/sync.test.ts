@@ -974,7 +974,7 @@ describe("while the server ends the session", () => {
     await sync.undo(HOUSEHOLD, add.id);
     expect(ends).toEqual([
       { status: "too_late", ids: ["a", "b"] },
-      { status: "too_late", ids: [add.id] },
+      { status: "not_undone", id: add.id },
     ]);
     expect(sync.entries().map(({ command }) => command.id)).toEqual([add.id]);
     offline = false;

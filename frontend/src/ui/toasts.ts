@@ -33,8 +33,8 @@ export type NewToast = Omit<Content, "message" | "lines"> & { message: string };
 export type SigningOut = "saving" | "ending" | null;
 
 /** The one toast on the screen, the changes that toasts have sent, and signing out, which waits
- * for them. */
-export function createToasts() {
+ * for them. `arrived` says whether the server has every stock command of this page. */
+export function createToasts(arrived = () => true) {
   let current: Toast | null = null;
   let lastId = 0;
   let signingOut: SigningOut = null;
@@ -78,6 +78,11 @@ export function createToasts() {
     else put({ tone: "error", lines: next });
   }
 
+  /** Undone while the server ends the session. Nothing is taken back, so the page keeps showing it. */
+  function notUndone(what: Name) {
+    tell({ change: { what }, state: { kind: arrived() ? "stays" : "not_undone" } });
+  }
+
   return {
     subscribe(read: () => void) {
       readers.add(read);
@@ -98,9 +103,10 @@ export function createToasts() {
     /** The time can run out just before the page shows it. The change is sent then. */
     undo(id: number) {
       if (current?.id !== id) return;
-      const { undo } = current;
+      const { undo, message = "" } = current;
       set(null);
-      undo?.();
+      if (tooLate()) notUndone(() => message);
+      else undo?.();
     },
     /** Takes away the toast about a command that something else has undone. */
     dismissCommand(commandId: string) {
@@ -112,6 +118,7 @@ export function createToasts() {
     turnDown(what: Name) {
       tell({ change: { what }, state: { kind: "too_late" } });
     },
+    notUndone,
 
     signingOut: () => signingOut,
     setSigningOut(next: SigningOut) {

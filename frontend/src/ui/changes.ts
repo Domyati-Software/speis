@@ -6,8 +6,11 @@ import type { Deferred } from "../data/unsaved";
  * before that. */
 export type Name = (t: TFunction) => string;
 
+/** What a message says of a change: its name, and what else is true once nobody knows how it ended. */
+type Words = { what: Name; lost?: Name };
+
 /** A change that something else sends, now or once nobody can undo it any more. */
-export type Change = Deferred & { what: Name };
+export type Change = Deferred & Words;
 
 /** How a change stands while a message names it. */
 export type State =
@@ -15,10 +18,14 @@ export type State =
   /** Its request is still on its way, so it can still be saved. */
   | { kind: "running" }
   /** It was not sent, because the server was already ending the session. */
-  | { kind: "too_late" };
+  | { kind: "too_late" }
+  /** For the same reason it was not undone. The server has it, so it stays. */
+  | { kind: "stays" }
+  /** It was not undone either, and nobody knows yet whether the server has it. */
+  | { kind: "not_undone" };
 
 /** One change in a message, which follows it until it has ended. */
-export type Line = { change: Pick<Change, "what">; state: State };
+export type Line = { change: Words; state: State };
 
 /** For a form whose second try would do something else, such as make a second place. It is done once
  * its change may be saved. An edit is the same when it is sent again, so its form keeps what was

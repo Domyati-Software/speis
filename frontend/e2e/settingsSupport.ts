@@ -53,6 +53,9 @@ export const stillRunning = (...changes: string[]) =>
   `Nicht bestätigt: ${changes.join(" und ")}. Das kann noch gespeichert werden.`;
 /** It began when the server was already ending the session. */
 export const tooLate = (change: string) => `Nicht gespeichert: ${change}. Das Abmelden lief schon.`;
+/** What was done is undone too late. It `stays` when the server has it. */
+export const notUndone = (done: string, stays: boolean) =>
+  `Nicht rückgängig gemacht: ${done}. Das Abmelden lief schon${stays ? ", die Änderung bleibt" : ""}.`;
 export const PANTRY = "„Vorratskammer“ löschen";
 export const FRIDGE = "„Kühlschrank“ löschen";
 export const REFUSED = `Ging nicht: ${PANTRY}. Da liegt noch etwas drin.`;

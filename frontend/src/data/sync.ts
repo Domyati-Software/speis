@@ -15,9 +15,12 @@ export type SyncData = Pick<
   "stock" | "foods" | "recipes" | "barcodes" | "receiptLinks" | "send" | "me"
 >;
 
-/** What became of commands: the server's result for one, or that this phone did not take them, as
- * the server was already ending the session. */
-export type CommandEnd = CommandResult | { status: "too_late"; ids: readonly string[] };
+/** What became of commands: the server's result for one, or that this phone did not take them, or
+ * did not undo one, as the server was already ending the session. */
+export type CommandEnd =
+  | CommandResult
+  | { status: "too_late"; ids: readonly string[] }
+  | { status: "not_undone"; id: string };
 
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
@@ -214,8 +217,8 @@ export function createSync(
   }
 
   /** Whoever sent them may only now say that it is done, and this has to follow that. */
-  function turnDown(...ids: string[]) {
-    queueMicrotask(() => tell({ status: "too_late", ids }));
+  function turnDown(end: CommandEnd) {
+    queueMicrotask(() => tell(end));
   }
 
   /** The server refused the request, so there is no result that says why. */
@@ -526,7 +529,8 @@ export function createSync(
 
     enqueue(householdId: string, items: readonly { command: Command; before?: Snapshot }[]) {
       if (revoked.has(householdId)) return;
-      if (leaving) return turnDown(...items.map(({ command }) => command.id));
+      if (leaving)
+        return turnDown({ status: "too_late", ids: items.map(({ command }) => command.id) });
       for (const { command, before } of items) if (before) snapshots.set(command.id, before);
       const added = items.map(({ command }) => ({ householdId, command }));
       outbox.append(added);
@@ -538,7 +542,7 @@ export function createSync(
      * Resolves once the local cancellation or compensation is reflected in `entries()`. */
     undo(householdId: string, commandId: string): Promise<void> {
       if (leaving) {
-        turnDown(commandId);
+        turnDown({ status: "not_undone", id: commandId });
         return Promise.resolve();
       }
       const entry = entries.find(

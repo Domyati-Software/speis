@@ -33,6 +33,10 @@ function useServerAnswers(toasts: Toasts) {
           toasts.turnDown((t) => done || t("ended.change.stock"));
           return;
         }
+        if (result.status === "not_undone") {
+          toasts.notUndone((t) => t("ended.change.stock"));
+          return;
+        }
         if (result.status === "rejected") {
           const { reason } = result;
           // Every line of a receipt someone else took is rejected at once: say it once.
@@ -96,7 +100,8 @@ const ToastContext = createContext<Toasts | null>(null);
  * its undo button stays where it is, whatever the server answers and whatever opens underneath.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts] = useState(createToasts);
+  const { sync } = useSpeis();
+  const [toasts] = useState(() => createToasts(() => sync.entries().every(({ sent }) => sent)));
   const toast = useSyncExternalStore(toasts.subscribe, toasts.current, toasts.current);
   const signingOut = useSyncExternalStore(toasts.subscribe, toasts.signingOut, toasts.signingOut);
   useServerAnswers(toasts);

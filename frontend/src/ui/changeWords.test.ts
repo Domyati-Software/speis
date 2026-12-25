@@ -52,6 +52,39 @@ describe("toastWords", () => {
     );
   });
 
+  test("what was undone too late says whether it stays, as far as anyone knows", () => {
+    const late: [string, State][] = [
+      ["Milch gegessen", { kind: "stays" }],
+      ["Brot gegessen", { kind: "not_undone" }],
+    ];
+    expect(words("de", ...late)).toBe(
+      "! Nicht rückgängig gemacht: Milch gegessen. Das Abmelden lief schon, die Änderung bleibt. " +
+        "Nicht rückgängig gemacht: Brot gegessen. Das Abmelden lief schon.",
+    );
+    expect(words("en", ...late)).toBe(
+      "! Not undone: Milch gegessen. You were already signing out, so the change stays. " +
+        "Not undone: Brot gegessen. You were already signing out.",
+    );
+  });
+
+  test("a key whose answer is lost also says that it cannot be shown again", () => {
+    const key = (language: Language, state: State) => {
+      const { t } = createI18n(language);
+      const change = { what: () => "A", lost: (say: typeof t) => say("ended.keyLost") };
+      return toastWords({ lines: [{ change, state }] }, t, language);
+    };
+    expect(key("de", unknown)).toBe(
+      "Nicht bestätigt: A. Sobald der Server antwortet, zeigt die App, was gilt. " +
+        "Falls der Schlüssel erstellt wurde, lässt er sich nicht mehr anzeigen.",
+    );
+    expect(key("en", unknown)).toBe(
+      "Not confirmed: A. Once the server answers, the app shows what was saved. " +
+        "If the key was created, it cannot be shown again.",
+    );
+    // Its answer can still come.
+    expect(key("en", running)).toBe("Not confirmed: A. It may still be saved.");
+  });
+
   test("the same no twice is said once", () => {
     expect(words("en", ["A", refused(null)], ["A", refused(null)], ["B", refused(null)])).toBe(
       "! Did not work: A. Please try again. Did not work: B. Please try again.",

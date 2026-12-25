@@ -48,12 +48,17 @@ export function useCopy() {
 /**
  * Sends a change that nobody can undo, named by `what`. It answers how the change ended, and a toast
  * says so unless it was saved. Signing out waits for it. `undo` takes back what the page showed
- * before the server's yes.
+ * before the server's yes. `lost` is what the toast adds when the answer is lost.
  */
 export function useServerChange() {
   const { send } = useToasts();
   const client = useQueryClient();
-  return (what: Name, request: () => Promise<unknown>, undo = () => {}): Promise<State> => {
+  return (
+    what: Name,
+    request: () => Promise<unknown>,
+    undo = () => {},
+    lost?: Name,
+  ): Promise<State> => {
     const save = async () => {
       const outcome = await outcomeOf(request);
       if (outcome.kind !== "saved") undo();
@@ -61,7 +66,7 @@ export function useServerChange() {
       if (outcome.kind === "unknown") void client.invalidateQueries();
       return outcome;
     };
-    return send({ what, save, undo });
+    return send({ what, save, undo, lost });
   };
 }
 

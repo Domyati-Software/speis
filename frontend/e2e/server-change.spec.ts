@@ -259,6 +259,14 @@ const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 const open = (page: Page, id: string, section: string) => page.goto(`/h/${id}/settings/${section}`);
 
+const KEY_LOST = "Falls der Schlüssel erstellt wurde, lässt er sich nicht mehr anzeigen.";
+const keys = (page: Page) => page.getByText("Andere App? Mit Schlüssel verbinden");
+async function newKey(page: Page) {
+  await keys(page).click();
+  await page.getByLabel(/Name/).fill("Codex");
+  return press(button(page, "Schlüssel erstellen"));
+}
+
 const lastIcon = (page: Page) => page.getByRole("dialog").locator("[aria-pressed]").last();
 
 async function mountainHut(page: Page) {
@@ -522,21 +530,12 @@ const SMALL: Record<string, Small> = {
     what: "Schlüssel für „Codex“",
     make: async (page, id) => {
       await page.goto(`/h/${id}/assistant`);
-      await page.getByText("Andere App? Mit Schlüssel verbinden").click();
-      await page.getByLabel(/Name/).fill("Codex");
-      return press(button(page, "Schlüssel erstellen"));
+      return newKey(page);
     },
-    // The key itself is lost with the answer, so it says what to do before there is another.
+    words: (what) => `${notConfirmed(what)} ${KEY_LOST}`,
     shown: async (page) => {
-      await expect(page.getByText("Schlüssel für „Codex“ nicht bestätigt")).toBeVisible();
-      await expect(button(page, "Schlüssel erstellen")).toBeHidden();
-      await button(page, "Codex trennen").press("Enter");
-      await expect(button(page, "Codex trennen")).toBeHidden();
-      await button(page, "Neuer Schlüssel").press("Enter");
-      await expect(page.getByLabel(/Name/)).toHaveValue("Codex");
-      await button(page, "Schlüssel erstellen").press("Enter");
-      await expect(page.getByText("Schlüssel für Codex erstellt")).toBeVisible();
       await expect(button(page, "Codex trennen")).toHaveCount(1);
+      await expect(button(page, "Schlüssel erstellen")).toBeHidden();
     },
   },
   "disconnecting an assistant": {
@@ -626,6 +625,40 @@ for (const [name, { what, make, shown, words = notConfirmed }] of Object.entries
     await garble(page, await make(page, id, browser));
     await expect(alertOf(page).filter({ hasText: what })).toHaveText(words(what));
     await shown(page);
+  });
+}
+
+for (const [what, after] of [
+  ["the server has", true],
+  ["never arrived", false],
+] as const) {
+  test(`a second key that ${what} closes its form too, and the list shows what holds once the server answers again`, async ({
+    page,
+  }) => {
+    const id = await signIn(page);
+    await page.goto(`/h/${id}/assistant`);
+    await (await newKey(page))();
+    await expect(page.getByText("Schlüssel für Codex erstellt")).toBeVisible();
+    await page.getByLabel(/Name/).fill("Codex");
+    const { lose } = await holdWrites(page);
+    let down = true;
+    await page.route("**/mcp-tokens", (route) =>
+      down && route.request().method() === "GET" ? route.abort() : route.fallback(),
+    );
+    await button(page, "Schlüssel erstellen").press("Enter");
+    await lose({ after });
+    await expect(alertOf(page)).toHaveText(`${notConfirmed("Schlüssel für „Codex“")} ${KEY_LOST}`);
+    await expectWhole(page);
+    await expect(button(page, "Schlüssel erstellen")).toBeHidden();
+    await expect(button(page, "Codex trennen")).toHaveCount(1);
+    down = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(button(page, "Codex trennen")).toHaveCount(after ? 2 : 1);
+
+    // The first key can still be copied, and the form begins afresh.
+    await keys(page).click();
+    await expect(button(page, "Schlüssel kopieren")).toBeVisible();
+    await expect(page.getByLabel(/Name/)).toHaveValue("");
   });
 }
 

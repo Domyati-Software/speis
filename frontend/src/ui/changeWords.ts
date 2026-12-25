@@ -26,7 +26,7 @@ export function knownError(t: TFunction, detail: string | null): string | null {
 
 /** How changes stand that were not saved, each by its name: "Nicht gespeichert: Ben entfernen." */
 export function changeWords(lines: readonly Line[], t: TFunction, language: Language): string {
-  const together = (kind: "unknown" | "running" | "not_sent" | "too_late") => {
+  const together = (kind: Exclude<State["kind"], "saved" | "refused">) => {
     const names = lines
       .filter(({ state }) => state.kind === kind)
       .map(({ change }) => change.what(t));
@@ -49,10 +49,19 @@ export function changeWords(lines: readonly Line[], t: TFunction, language: Lang
         ),
       ),
     ],
-    unknown: together("unknown"),
+    unknown: [
+      ...together("unknown"),
+      ...new Set(
+        lines.flatMap(({ change: { lost }, state }) =>
+          state.kind === "unknown" && lost ? [lost(t)] : [],
+        ),
+      ),
+    ],
     running: together("running"),
     not_sent: together("not_sent"),
     too_late: together("too_late"),
+    stays: together("stays"),
+    not_undone: together("not_undone"),
   } satisfies Record<State["kind"], string[]>;
   return Object.values(words).flat().join(" ");
 }

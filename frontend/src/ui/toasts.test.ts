@@ -180,4 +180,19 @@ describe("signing out", () => {
     expect(toasts.current()?.message).toBe("Still signed in.");
     expect(linesOf(toasts)).toHaveLength(2);
   });
+
+  test.each([
+    ["stays", true],
+    ["not_undone", false],
+  ])("undoes nothing while the server ends the session, and says so: %s", (kind, arrived) => {
+    const toasts = createToasts(() => arrived);
+    toasts.setSigningOut("saving");
+    const undo = vi.fn();
+    toasts.show({ message: "Milk eaten", undo });
+    toasts.setSigningOut("ending");
+    toasts.undo(toasts.current()?.id ?? 0);
+    expect(undo).not.toHaveBeenCalled();
+    expect(linesOf(toasts)).toEqual([["Milk eaten", { kind }]]);
+    expect(toasts.current()?.undo).toBeUndefined();
+  });
 });

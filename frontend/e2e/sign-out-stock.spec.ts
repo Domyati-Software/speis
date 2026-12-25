@@ -6,6 +6,7 @@ import {
   get,
   holdAnswer,
   holdWrites,
+  notUndone,
   OPEN,
   openPlaces,
   removePlace,
@@ -305,6 +306,46 @@ for (const [then, refused] of [
       expect(await atHome()).toEqual(["Butter", "Joghurt"]);
       expect(sent).toEqual([]);
     }
+  });
+}
+
+// The message names what the toast said last. The server's answer can have changed that.
+for (const [which, arrived, said] of [
+  ["the server has", true, "Joghurt zur Einkaufsliste hinzugefügt"],
+  ["has not arrived", false, "Joghurt gegessen"],
+] as const) {
+  test(`an undo while the server ends the session is not done and says so, for food that ${which}`, async ({
+    page,
+  }) => {
+    const { name, sent, open, atHome } = await twoFoods(page);
+    if (arrived) open();
+    await openSettings(page);
+    await openPlaces(page);
+    await removePlace(page, "Vorratskammer");
+    await toSettings(page);
+    const asked = answer(page, true);
+    const place = await holdWrites(page, "**/locations/*");
+    const logout = await holdWrites(page, LOGOUT);
+    await signOutButton(page).press("Enter");
+    await place.arrived(1);
+    await toEatSoon(page);
+    await eat(page, "Joghurt");
+    if (arrived) await expect.poll(atHome).toEqual(["Butter"]);
+    await place.pass();
+    await logout.arrived(1);
+    expect(asked).toEqual(arrived ? [] : [QUESTION]);
+    await expect(page.getByRole("status").getByText(said)).toBeVisible();
+    await undoOf(page).press("Enter");
+    await expect(alertOf(page)).toHaveText(notUndone(said, arrived));
+    await expectWhole(page);
+    await expect(eatButton(page, "Joghurt")).toBeHidden();
+    await logout.pass();
+    await expect(page).toHaveURL(/\/login/);
+    await expect(alertOf(page)).toHaveText(notUndone(said, arrived));
+    open();
+    await comeBack(page, name);
+    expect(await atHome()).toEqual(arrived ? ["Butter"] : ["Butter", "Joghurt"]);
+    expect(sent).toEqual(arrived ? [["Joghurt"]] : []);
   });
 }
 
