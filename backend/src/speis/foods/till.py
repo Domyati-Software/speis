@@ -268,6 +268,8 @@ _TILL_PHRASES = {
     r"galbani[. ]+ger": "Galbani Reibekäse",
     r"kart(?=[. ]+(?:vorw[. ]+)?(?:festk|mehlig))": "Kartoffeln",
     r"maxi[. ]+mix[. ]+kalender": "Kinder Maxi Mix",
+    # OCR reads the second O of `Cookies` in a crease as a G.
+    r"cogkies?": "Cookies",
     # OCR reads `Powerbar` on a blurry photo as `Poverbar`, `Povertar` or `Povertrar`.
     r"pover(?:b|tr?)ar": "PowerBar",
     r"prot[. ]+pulver": "Proteinpulver",
