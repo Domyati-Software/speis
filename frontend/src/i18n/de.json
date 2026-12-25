@@ -464,9 +464,18 @@
       "lastSeen_one": "Zuletzt vor {{count}} Tag gesehen",
       "lastSeen_other": "Zuletzt vor {{count}} Tagen gesehen"
     },
+    "mode": {
+      "left_one": "Noch {{count}}",
+      "left_other": "Noch {{count}}",
+      "allInBasket": "Alles im Korb",
+      "doneTitle": "Du hast alles",
+      "doneBody": "Pack zu Hause aus, dann steht es im Vorrat.",
+      "forgot": "Noch was vergessen?"
+    },
     "trip": {
       "start": "Ich bin einkaufen",
       "startHint": "Die anderen bekommen Bescheid und können noch was dazuschreiben.",
+      "aloneHint": "Zeigt die Liste groß, zum Abhaken im Laden.",
       "offline": "Ich bin einkaufen · geht nur mit Netz",
       "you": "Du bist einkaufen, seit {{time}}",
       "others_one": "{{names}} ist einkaufen, seit {{time}}",

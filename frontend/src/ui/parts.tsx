@@ -571,11 +571,13 @@ export function Checkbox({
   checked,
   onChange,
   label,
+  size = "md",
   className,
   children,
 }: {
   checked: boolean;
   onChange: () => void;
+  size?: "md" | "lg";
   describedBy?: string;
   /** For a checkbox without visible text. */
   label?: string;
@@ -587,9 +589,11 @@ export function Checkbox({
       <span className="relative flex shrink-0">
         <span
           aria-hidden="true"
-          className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
+          className={`flex items-center justify-center border-2 transition-colors duration-150 ${size === "lg" ? "size-8 rounded-[10px]" : "size-6 rounded-lg"} ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
         >
-          {checked && <Icon name="check" size={16} strokeWidth={3} className="pop-in" />}
+          {checked && (
+            <Icon name="check" size={size === "lg" ? 21 : 16} strokeWidth={3} className="pop-in" />
+          )}
         </span>
         <input
           type="checkbox"
