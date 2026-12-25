@@ -25,10 +25,12 @@ export function FirstCheck({
   householdId,
   stock,
   place,
+  otherwise = null,
 }: {
   householdId: string;
   stock: readonly StockItem[];
   place: Place;
+  otherwise?: ReactNode;
 }) {
   const { t } = useTranslation();
   const me = useMe().data;
@@ -71,7 +73,7 @@ export function FirstCheck({
     setWaiting(null);
     void act(true, () => change.book(waiting));
   });
-  if (view.kind === "hidden") return null;
+  if (view.kind === "hidden") return otherwise;
 
   const cancel = () => void act(false, change.cancel);
   // Unticked, the choice stays on screen as it was, to tick again.

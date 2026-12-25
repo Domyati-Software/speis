@@ -95,11 +95,7 @@ function ImpactPage() {
     <TabPage width="narrow">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <Back
-            householdId={householdId}
-            to="/h/$householdId/settings"
-            label={t("flows.waste.back")}
-          />
+          <Back householdId={householdId} to="/h/$householdId" />
           <h1 className="detail-title">{t("flows.impact.title")}</h1>
         </div>
         <div className="w-full sm:w-auto sm:min-w-72">

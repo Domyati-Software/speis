@@ -36,10 +36,10 @@
   "tabs": {
     "unpack": "Auspacken",
     "label": "Hauptmenü",
-    "eatSoon": "Bald essen",
     "inventory": "Vorrat",
     "shopping": "Einkaufen",
-    "add": "Auspacken oder scannen"
+    "add": "Auspacken oder scannen",
+    "home": "Zuhause"
   },
   "level": {
     "full": "Voll",
@@ -127,11 +127,6 @@
   },
   "home": {
     "replayReceipt": "Bon-Scan üben",
-    "headline_one": "{{count}} Sache heute aufbrauchen",
-    "headline_other": "{{count}} Sachen heute aufbrauchen",
-    "headlineSoon_one": "Heute nichts. {{count}} Sache in den nächsten 3 Tagen",
-    "headlineSoon_other": "Heute nichts. {{count}} Sachen in den nächsten 3 Tagen",
-    "restCanWait": "Der Rest kann warten.",
     "rescued_one": "Diese Woche {{count}} Sache gerettet.",
     "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
     "streak_one": "Serie: {{count}} Woche",
@@ -141,19 +136,8 @@
     "more": "+ {{count}} mehr",
     "basket_one": "{{count}} Sache wartet im Korb",
     "basket_other": "{{count}} Sachen warten im Korb",
-    "groups": {
-      "today": "Heute & überfällig",
-      "next3": "Nächste 3 Tage",
-      "week": "Diese Woche",
-      "later": "Später"
-    },
     "empty": {
-      "title": "Nichts dringend, schön.",
-      "goodFor_one": "Alles hält noch mindestens {{count}} Tag.",
-      "goodFor_other": "Alles hält noch mindestens {{count}} Tage.",
-      "comingUp": "Kommt später",
-      "fridgeCheck": "Schneller Kühlschrank-Check",
-      "fridgeCheckHint": "Dauert etwa eine Minute",
+      "title": "Heute eilt nichts",
       "noDates": "Nichts davon hat ein Datum, das drängt."
     },
     "reminder": {
@@ -165,7 +149,24 @@
       "homeScreen": "Auf dem iPhone kommen Erinnerungen nur vom Home-Bildschirm",
       "done": "Erinnerungen um {{time}} sind an",
       "close": "Erinnerungsangebot schließen"
-    }
+    },
+    "eatSoon": "Bald essen",
+    "headline": {
+      "today_one": "{{count}} Sache heute aufbrauchen",
+      "today_other": "{{count}} Sachen heute aufbrauchen",
+      "overdue_one": "Heute 1 Sache prüfen",
+      "overdue_other": "Heute {{count}} Sachen prüfen",
+      "next3_one": "1 Sache in den nächsten 3 Tagen",
+      "next3_other": "{{count}} Sachen in den nächsten 3 Tagen"
+    },
+    "next3": "Nächste 3 Tage",
+    "less": "Weniger",
+    "stock": "Im Vorrat",
+    "viewAll": "Alle ansehen",
+    "later": "Später · {{name}}",
+    "shopping": "Einkaufsliste",
+    "saved": "{{money}} gespart",
+    "recap": "Im {{month}} habt ihr {{money}} gespart."
   },
   "assistantPromo": {
     "cta": "KI-Assistenten verbinden",
@@ -184,8 +185,7 @@
       "stock": "Dein Vorrat",
       "expiring": "Bald essen",
       "shopping": "Einkaufsliste"
-    },
-    "otherApps": "Und weitere KI-Apps"
+    }
   },
   "inventory": {
     "title": "Vorrat",
@@ -491,10 +491,6 @@
   "household": {
     "title": "Haushalt",
     "thisMonth": "Diesen Monat",
-    "stats": "{{eaten}} gegessen, {{frozen}} eingefroren, {{discarded}} weggeworfen",
-    "fewerThrown_one": "{{count}} weniger weggeworfen als letzten Monat.",
-    "fewerThrown_other": "{{count}} weniger weggeworfen als letzten Monat.",
-    "streakNote": "Eine ruhige Woche bricht sie nicht.",
     "members": "Mitglieder",
     "you": "du",
     "role": {
@@ -671,7 +667,7 @@
     },
     "receiptMail": {
       "title": "Kassenbons per E-Mail",
-      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, oder von einem Postfach, das du unten hinzufügst, an diese Adresse weiter. Gmail, Outlook und Yahoo können sie auch automatisch weiterleiten. Der Kassenbon wartet standardmäßig unter Bald essen, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
+      "hint": "Leite eine eBon-Mail von {{email}}, der Adresse, mit der du dich anmeldest, oder von einem Postfach, das du unten hinzufügst, an diese Adresse weiter. Gmail, Outlook und Yahoo können sie auch automatisch weiterleiten. Der Kassenbon wartet standardmäßig unter „Zuhause“, bis ihn jemand ansieht. Mails von anderen Adressen kommen nicht an.",
       "forwarding": {
         "asks": "{{service}} fragt, bevor {{email}} Mails hierher weiterleitet.",
         "confirm": "In {{service}} bestätigen",
@@ -680,7 +676,7 @@
       },
       "gmail": {
         "title": "Gmail einrichten",
-        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten standardmäßig unter Bald essen, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an, außer du fügst sie unten hinzu.",
+        "intro": "Lass Gmail deine eBons von {{email}} automatisch hierher weiterleiten. Sie warten standardmäßig unter „Zuhause“, bis jemand sie ansieht. Mails von anderen Adressen kommen nicht an, außer du fügst sie unten hinzu.",
         "add": "Speis als Weiterleitungsadresse hinzufügen",
         "addHow": "Geht nur am Computer, nicht in der Gmail-App auf dem Handy. Öffne „Weiterleitung und POP/IMAP“, klicke auf „Weiterleitungsadresse hinzufügen“, füge die Adresse oben ein, dann „Weiter“ und „Fortfahren“.",
         "openSettings": "Gmail-Einstellungen öffnen",
@@ -742,7 +738,7 @@
       },
       "copyUrl": "URL kopieren",
       "prompt": "Prompt",
-      "intro": "Du brauchst ein iPhone mit Apple Intelligence. Speis erhält nur die erkannten Daten. Die Artikel prüfst du unter „Bald essen“.",
+      "intro": "Du brauchst ein iPhone mit Apple Intelligence. Speis erhält nur die erkannten Daten. Die Artikel prüfst du unter „Zuhause“.",
       "actions": {
         "photo": "Foto aufnehmen",
         "model": "Modell verwenden",
@@ -1294,11 +1290,10 @@
       "goneTitle_other": "Die {{count}}, die weg waren",
       "whatHappened": "Was ist mit {{name}} passiert",
       "optional": "Freiwillig. Lässt du es aus, zählt es als unbekannt, nicht als weggeworfen.",
-      "back": "Zurück zu Bald essen"
+      "back": "Zurück zur Startseite"
     },
     "waste": {
       "title": "Weggeworfen",
-      "back": "Zurück zum Haushalt",
       "month": "Monat",
       "soFar": "Dieser Monat bisher",
       "headline": "{{eaten}} gegessen, {{thrown}} weggeworfen",
@@ -1354,10 +1349,6 @@
       "savedAvoided": "Doppelkauf vermieden",
       "exactTag": "eBon",
       "estTag": "~ca.",
-      "recapKicker": "{{month}}-Rückblick",
-      "recapTitle": "{{money}} gespart durch rechtzeitiges Aufbrauchen oder vermiedene Doppelkäufe",
-      "recapDismiss": "Rückblick ausblenden",
-      "settingsSummary": "Warenwert {{money}}",
       "settingsLink": "Eure Bilanz & Weggeworfen",
       "sheetTitle": "So schätzt Speis eure Bilanz",
       "sheetIntro": "Ein ~ kennzeichnet Schätzwerte.",
@@ -1651,7 +1642,7 @@
       "view": "Zum Rezept"
     },
     "settings": "Haushalt und Einstellungen",
-    "backHome": "Zurück zu Bald essen",
+    "backHome": "Zurück zur Startseite",
     "detail": {
       "edit": "Rezept bearbeiten",
       "soon_one": "verbraucht {{count}} Sache, die bald abläuft",
@@ -2323,7 +2314,7 @@
     "count_one": "1 Teil ist jetzt im Vorrat.",
     "count_other": "{{count}} Teile sind jetzt im Vorrat.",
     "first": "Zuerst dran: {{name}}, {{when}}",
-    "body": "Auf „Bald essen“ steht immer oben, was zuerst weg muss.",
+    "body": "Unter „Zuhause“ steht ganz oben, was zuerst weg muss.",
     "dismiss": "Hinweis schließen"
   }
 }

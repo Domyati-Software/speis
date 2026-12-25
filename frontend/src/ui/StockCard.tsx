@@ -222,7 +222,7 @@ export function StockCard({
     <div
       {...swipe}
       data-motion
-      className={`food-row @container flex min-w-0 touch-pan-y flex-col justify-between max-md:rounded-none max-md:border-0 max-md:border-divider max-md:not-first:border-t ${HOLDABLE}`}
+      className={`food-row @container flex min-w-0 touch-pan-y flex-col justify-between rounded-none border-0 border-divider not-first:border-t ${HOLDABLE}`}
     >
       <Link
         to="/h/$householdId/food/$foodId"
@@ -230,12 +230,12 @@ export function StockCard({
         aria-describedby={metaId}
         draggable={false}
         {...hold}
-        className="flex flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-2xl px-3 pt-3.5 pb-1 text-ink no-underline focus-visible:-outline-offset-3"
+        className="flex flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-2xl px-3 pt-3 pb-1 text-ink no-underline focus-visible:-outline-offset-3"
       >
         <StockIdentity item={item} />
         <ExpiryStack item={item} layout="row" />
       </Link>
-      <div className="flex items-center gap-1 pr-1 pb-1 pl-3">
+      <div className="flex items-center gap-1 pr-1 pb-2 pl-3">
         <div id={metaId} className="min-w-0 flex-1">
           <StockMeta item={item} />
         </div>
@@ -246,7 +246,7 @@ export function StockCard({
           aria-label={`${primary} · ${name}`}
           aria-describedby={metaId}
           title={primary}
-          className="pressable action-text min-w-11 shrink-0"
+          className="pressable action-secondary action-inline min-w-11 shrink-0 px-2"
         >
           {expired ? primary : <Icon name={isDrink(item) ? "drink" : "utensils"} size={22} />}
         </button>

@@ -329,7 +329,7 @@ function Layout() {
           </div>
           <strong>Several columns</strong>
           <p>
-            Eat soon, the inventory and the settings hub fill the frame:{" "}
+            Home, the inventory and the settings hub fill the frame:{" "}
             <code>{'<TabPage width="wide">'}</code>.
           </p>
         </article>
@@ -754,7 +754,7 @@ function Motion() {
                 )
               }
             >
-              {t("tabs.eatSoon")}
+              {t("home.eatSoon")}
             </SectionTitle>
             {left.length > 0 ? (
               <ul className="surface-group guide-list">
