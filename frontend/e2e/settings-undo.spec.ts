@@ -236,6 +236,23 @@ test("signing out right after replacing the receipt link still replaces it", asy
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
+for (const [how, go] of Object.entries({
+  "a reload": (page: Page) => page.reload(),
+  "going to another site": (page: Page) => page.goto("about:blank"),
+})) {
+  test(`${how} right after deleting a place still deletes it`, async ({ page }) => {
+    const id = await signIn(page);
+    await page.goto(`/h/${id}/settings`);
+    await openPlaces(page);
+    await removePlace(page, "Vorratskammer");
+    await go(page);
+    const household = `/api/households/${id}`;
+    const places = async () =>
+      (await (await page.request.get(household)).json()).locations.length as number;
+    await expect.poll(places).toBe(2);
+  });
+}
+
 /** Someone with two households, on the settings page of the one just made. */
 async function twoHouseholds(page: Page) {
   const { id: first, household } = await settings(page);
