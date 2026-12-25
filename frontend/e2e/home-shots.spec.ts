@@ -5,6 +5,7 @@ import {
   day,
   foodId,
   fridge,
+  readReceipt,
   seedLivedInHousehold,
   sendCommands,
   signIn,
@@ -119,6 +120,42 @@ test.describe("screenshots of home", () => {
     await capture(page, "stock-empty-phone-full", saved);
     await page.setViewportSize({ width: 1280, height: 900 });
     await capture(page, "stock-empty-desktop-full", saved);
+  });
+
+  test("a basket to unpack and a receipt to look at", async ({ page }) => {
+    const householdId = await signIn(page, person());
+    await seedLivedInHousehold(page, householdId);
+    await sendCommands(page, householdId, [
+      { type: "shopping_check", food_id: await foodId(page, householdId, "Tomaten") },
+      { type: "shopping_check", food_id: await foodId(page, householdId, "Bananen") },
+    ]);
+    await page.reload();
+    // A receipt that was read and not added waits on Home.
+    await readReceipt(page, "H-MILCH MINUS L     3,78 B", "     2 Stk x    1,89");
+    await page.goto(`/h/${householdId}`);
+    const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+    await capture(page, "notices-phone-fold", waiting);
+    await capture(page, "notices-phone-full", waiting);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "notices-desktop-full", waiting);
+  });
+
+  test("the day of the first receipt", async ({ page }) => {
+    await signIn(page, person());
+    const list = await readReceipt(
+      page,
+      "H-MILCH MINUS L     3,78 B",
+      "     2 Stk x    1,89",
+      "SCHLAGSAHNE  0,99 B",
+    );
+    await list.getByRole("button", { name: "3 hinzufügen" }).click();
+    const recap = page.getByRole("region", { name: "Dein erster Bon ist drin" });
+    await expect(recap).toBeVisible();
+    // The toast that offers to take the receipt back would cover the tiles.
+    await expect(page.getByRole("button", { name: "Rückgängig" })).toBeHidden({ timeout: 15_000 });
+    await capture(page, "first-receipt-phone-full", recap);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "first-receipt-desktop-full", recap);
   });
 
   test("a household that has nothing yet", async ({ page }) => {
