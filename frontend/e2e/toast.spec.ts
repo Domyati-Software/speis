@@ -188,6 +188,7 @@ for (const [place, start] of Object.entries({
       const arrow = undo.locator("svg");
       const before = [await boxOf(undo), await boxOf(arrow)];
       await answer();
+      await expect(arrow).toBeVisible();
       expect([await boxOf(undo), await boxOf(arrow)]).toEqual(before);
     });
   }
