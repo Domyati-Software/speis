@@ -13,13 +13,11 @@ _NUTRIENT = (
 )
 _SENSITIVE = re.compile(
     rf"{_NUTRIENT}|frei(?!land|lauf)|free|reduz|wenig|zero|light|keto|paleo|carb|allerg|diabet"
-    r"|haltig|(?<!oester)(?<!frank)reich(?:e[mnrs]?)?$|pflanz|vitamin|^milch$|mager|vega|vege|veggi"
+    r"|haltig|(?<!oester)(?<!frank)reich(?:e[mnrs]?)?$|pflanz|vitamin|^milch$|vollmilch|mager|vega|vege|veggi"
     r"|halal|kosch|kosher|^bio|bio$|^gezuck|^ohne|^kein|^nicht"
     r"|^un(?!d|gar|ser|ter)|^ent(?!en)|^sans$|^(?!(?:w|f|d|al|ch|schw)arm)\w+arm(?:e[mnrs]?)?$"
     r"|(?<!kern)(?<!stein)(?<!knochen)(?<!graeten)los(?:e[mnrs]?)?$"
 )
-# Says how fat a milk is, but is a kind of chocolate, where the catalog lists it.
-_FULL_FAT = "vollmilch"
 # Says all of its claim in one word, wherever it stands on the line.
 _WHOLE_CLAIM = re.compile(
     r"\w{2,}(?:frei|arm|reduziert)(?:e[mnrs]?)?|(?:bio|halal|koscher|vegan|vegetarisch)(?:e[mnrs]?)?"
@@ -32,6 +30,7 @@ _CODES = {
     "zuckerfrei": r"\bzf\b",
     "fettreduziert": r"\bfett?[.\s-]*red\b",
     "entkoffeiniert": r"\bentkoff\b",
+    "vollmilch": r"\bvollm(?:ilch\w*)?\b",
 }
 # From here on a line may say what the food is without, or has less of.
 _LIMITS = re.compile(
@@ -59,13 +58,14 @@ def unsupported_claims(printed: str, usual: Sequence[str], variety: str) -> list
     same word. A percentage has to be one of the food's `usual` varieties."""
     line, text = fold(printed), fold(variety)
     said = [word for word in words(variety) if is_sensitive(word)]
-    if _FULL_FAT in words(variety) and _FULL_FAT not in map(fold, usual):
-        said.append(_FULL_FAT)
     percentages = {figure.replace(",", ".") for figure in _PERCENT.findall(text)}
     listed = {figure.replace(",", ".") for kind in usual for figure in _PERCENT.findall(fold(kind))}
     faults = [f"{figure} %" for figure in sorted(percentages - listed)]
     # `Gluten & laktosefrei` and `Vegan mit Zucker` say more than their words do.
     if said and _JOINED.search(_PERCENT.sub(" ", text)):
+        return [*faults, variety]
+    # `VEGGIE/VEGAN WURST` does not say which.
+    if "vegan" in map(_plain, said) and re.search(r"\bveg(?:gie|etarisch)", line):
         return [*faults, variety]
     codes = {claim for claim, code in _CODES.items() if re.search(code, line)}
     claims = set() if _NEGATED.search(line) else {_plain(word) for word in words(line)} | codes
@@ -74,7 +74,7 @@ def unsupported_claims(printed: str, usual: Sequence[str], variety: str) -> list
         word
         for word in said
         if (_plain(word) not in claims if _WHOLE_CLAIM.fullmatch(word) else word not in before)
-        and not (word == "entkoffeiniert" and word in claims)
+        and not (word in _CODES and word in claims)
         and not (word == "zero" and "zero" in words(line))
     ]
 

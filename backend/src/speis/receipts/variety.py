@@ -14,6 +14,8 @@ _LITTLE_WORDS = frozenset(
     {"alla", "am", "auf", "aus", "im", "in", "mit", "und", "vom", "von", "zum"}
     | {"dr", "edition", "sport"}
 )
+# On a line, short for no word of a variety either: "Rispentomaten ca. 500g".
+_FILLERS = frozenset({"al", "ca", "din", "go", "la", "to"})
 _ABBREVIATED = re.compile(r"\b(?!(?:Dr|Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
 _SHOUTED = re.compile(r"\b[A-ZÄÖÜ]{5,}\b")
 # With the count of a multipack: the 2 of `2x1L` is no 2 %.
@@ -23,22 +25,33 @@ _SIZE = re.compile(
 )
 
 
+# What a line may print instead of the word our catalog has.
+_SYNONYMS = (
+    ("halbbitter", "zartbitter"),
+    ("blaubeer", "heidelbeere"),
+    ("heidelbeer", "blaubeere"),
+    ("mix", "gemischt"),
+)
+# An article code such as `M22S`, and a letter that is not short for a word: the `H` of `H-MILCH`,
+# but not the `R` of `R.-HACKFL.`.
+_NO_WORD = re.compile(r"\b(?:[a-z]+\d+[a-z]+\b|[a-z]\b(?!\.))")
+
+
 def letters(text: str) -> str:
     return re.sub(r"[\W\d_]", "", fold(text))
 
 
 def stands_for(printed: str, word: str) -> bool:
-    """Whether the till may have cut `word` to `printed`: `KERNL` and `LF`, but also `ROMA` in one
-    word with another."""
+    """Whether the till may have cut `word` to `printed`: `KERNL`, but also `Roma` in
+    `ROMATOMATEN`."""
     if not printed or not word:
         return False
     rest = iter(word)
     cut = printed[0] == word[0] and all(letter in rest for letter in printed)
-    # `SCHAFKAESEWUERFE` ends in a cut `Wuerfel`.
-    ends_in_it = any(printed.endswith(word[:length]) for length in range(4, len(word)))
     # The last part of a longer word says too little: `MILCH` is no `Magermilch`.
     only_its_end = word != printed and len(printed) > 2 and word.endswith(printed)
-    return not only_its_end and (cut or (len(word) > 2 and word in printed) or ends_in_it)
+    # Nor is `BUCHWEIZEN` any `Weizen`: a longer printed word only stands for what it begins with.
+    return not only_its_end and (cut or (len(word) > 2 and printed.startswith(word)))
 
 
 def _explains(token: str, first: str, second: str) -> bool:
@@ -51,16 +64,6 @@ def _explains(token: str, first: str, second: str) -> bool:
 
 def _figures(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ".")))
-
-
-def _names_another(tokens: Sequence[str], usual: Sequence[str], variety: str) -> bool:
-    """Whether the line names a `usual` variety, but not this one. It may name none at all:
-    `HALBBITTER` is `Zartbitter`."""
-
-    def named(kind: str) -> bool:
-        return any(len(token) > 2 and stands_for(token, letters(kind)) for token in tokens)
-
-    return not named(variety) and any(named(kind) for kind in usual)
 
 
 def variety_faults(
@@ -83,17 +86,17 @@ def variety_faults(
         faults.append("has a control character")
     # A size's unit is no word: the `G` of `500G` does not stand for `Glutenfrei`.
     unsized = _SIZE.sub(" ", printed)
-    tokens = [letters(token) for token in words(unsized)]
     if not _figures(variety) <= _figures(unsized):
         faults.append("has a figure that is not the one the line names")
-    given = [kind for kind in usual if re.search(rf"(?<!\w){re.escape(kind)}(?!\w)", variety)]
-    if any(letters(kind) and _names_another(tokens, usual, kind) for kind in given):
-        faults.append("is not the one the line names")
-    given_words = {letters(word) for kind in given for word in kind.split()}
     unsaid = unsupported_claims(unsized, usual, variety)
     # `OHNE GRAETEN` is no sign of `Mit Gräten`, and `HEFEFREI` none of `Mit Hefe`.
-    tokens = [letters(token) for token in words(evidence(unsized)) if not is_sensitive(token)]
-    known = _LITTLE_WORDS | given_words | {letters(store)}
+    tokens = [
+        letters(token)
+        for token in words(_NO_WORD.sub(" ", evidence(unsized)))
+        if not is_sensitive(token) and token not in _LITTLE_WORDS | _FILLERS
+    ]
+    tokens += [other for token in tokens for name, other in _SYNONYMS if token.startswith(name)]
+    known = _LITTLE_WORDS | {letters(store)}
     # Without the claims, which are checked above: `Bio-Haselnuss` still has to name the nut.
     others = [
         letters("".join(piece for piece in words(word) if not is_sensitive(piece)))
