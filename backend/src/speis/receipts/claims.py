@@ -28,6 +28,29 @@ _THINGS = frozenset(
 )
 _FREE_CODES = {"lf": "laktose", "lfr": "laktose", "gf": "gluten", "gfr": "gluten", "zf": "zucker"}
 _DIETS = ("bio", "halal", "koscher", "vegan", "vegetarisch")
+# What only a line that says it may support, in no other word and by no looser cut.
+_NUTRIENTS = (
+    "koffein",
+    "zucker",
+    "laktos",
+    "gluten",
+    "alkohol",
+    "fett",
+    "protein",
+    "eiweiss",
+    "salz",
+)
+_AMOUNT = re.compile(
+    r"(?P<less>(?<![^\s(,;])[-\u2010-\u2013\u2212](?=\d))?(?P<figure>\d+(?:[.,]\d+)?)\s*%"
+    r"\s*(?P<of>(?:weniger |reduziert(?:er|es)? |mehr |i\. ?)?[^\W\d_]*)"
+)
+_MEASURED = re.compile(
+    r"fett|frucht|fruechte|kakao|saft|fleisch|fisch|vol\b|alk|anteil|gehalt|zubereitung|weniger|mehr|reduziert|"
+    + "|".join(_NUTRIENTS)
+)
+_EXCLUDES = re.compile(
+    r"\b(?:o|ohne|kein\w*|zero|sans|senza|without|non?|nicht|free|lfr?|gfr?|zf)\b|frei|free|\b0(?:[.,]0)?\s*%"
+)
 _ENDING = "(?:e[mnrs]?)?"
 _FREE = re.compile(rf"(?:frei|free){_ENDING}")
 _FREE_OF = re.compile(rf"(?P<of>.{{2,}}?)(?:(?:frei|free|los){_ENDING})")
@@ -37,13 +60,14 @@ _WITHOUT = re.compile(rf"o|ohne|kein{_ENDING}")
 # `Kernlos` is no matter of diet.
 _HARMLESS = re.compile(rf"(?:kern|stein|knochen|graeten|naht)los{_ENDING}")
 _NEGATED = frozenset({"nicht", "nie", "weder", "not", "non", "without", "sans", "un"})
+_FROM = ("von", "from", "of")
 _AND = frozenset({"und", "u", "oder"})
 _MARKS = frozenset("&+/,;()|")
 _TOKEN = re.compile(r"[^\W\d_]+-?|[&+/,;()|]")
 # A word that is no claim of a known shape but sounds like one.
 _SUSPECT = re.compile(
     r"frei(?!land|lauf)|free|ohne|vegan|veget|veggie|halal|kosch|kosher|laktos|lactos|gluten"
-    r"|zero|light|keto|paleo|carb|allerg|diabet"
+    r"|zero|light|keto|paleo|carb|allerg|diabet|pflanzlich|haltig"
 )
 
 
@@ -60,6 +84,43 @@ class Claims(NamedTuple):
 
 def sounds_like_a_claim(word: str) -> bool:
     return _SUSPECT.search(word) is not None
+
+
+def amounts(text: str) -> set[tuple[str, str]]:
+    """The percentages with what they measure: `12 % Frucht` is no `12 % Fett`, and `-30 % Zucker`
+    or `30 % weniger Zucker` no `30 % Zucker`. A flavour or brand after one is not measured."""
+    found: set[tuple[str, str]] = set()
+    for amount in _AMOUNT.finditer(fold(text)):
+        of = amount["of"].strip()
+        less = "weniger " if amount["less"] else ""
+        # `1,5% fettarm`, `40% Vol` and `75% gesalzen` measure what the food is known by.
+        plain = re.search(r"(?:frei|arm)\w{0,2}$|^ge|^vol$", of)
+        measured = of if _MEASURED.search(of) and not plain else ""
+        found.add((amount["figure"].replace(",", "."), less + measured))
+    return found
+
+
+def unsupported_nutrients(line: str, variety: str, others: list[str]) -> list[str]:
+    """The words of a variety that name a nutrient the line does not clearly contain. Beside
+    anything it is without, only `mit` says so: `ZERO SUGAR ZERO KOFFEIN` is not `Mit Koffein`."""
+    printed = fold(line)
+    excluding = _EXCLUDES.search(printed) is not None
+
+    def contained(word: str) -> bool:
+        if excluding:
+            return re.search(rf"\bmit {re.escape(word)}", printed) is not None
+        return any(
+            word in token or (len(token) > 3 and word.startswith(token)) for token in _tokens(line)
+        )
+
+    return [
+        word
+        for word in others
+        # `Gesalzen` is about the taste and has a check of its own.
+        if (any(nutrient in word for nutrient in _NUTRIENTS) and "gesalz" not in word)
+        or (excluding and _thing(word) in _THINGS)
+        if not contained(word)
+    ]
 
 
 def _thing(word: str) -> str:
@@ -81,7 +142,7 @@ def _tokens(text: str) -> list[str]:
     text = fold(text)
     # `0 % Zucker` and `Zero Zucker` are without. No other figure is part of a claim.
     text = re.sub(r"(?<![\d.,])0(?:[.,]0+)?\s*%\s*(?!\w*frei)(?=[^\W\d_]{3})", " ohne ", text)
-    text = re.sub(r"\bzero (?=zucker|sugar)", "zero ohne ", text)
+    text = re.sub(rf"\bzero (?=sugar|(?:{'|'.join(sorted(_THINGS))})\b)", "zero ohne ", text)
     text = re.sub(r"\d+(?:[.,]\d+)*\s*(?:%(?:\s*fett\b)?)?", " ", text)
     text = re.sub(r"\b(nicht|non|un)-", r"\1 ", text)
     text = re.sub(r"[-\u2010-\u2013]ohne\b", " ohne", text)
@@ -131,7 +192,7 @@ class _Reader:
         """How the word ends in a claim, as (what it says, of what, tokens used)."""
         if code := _FREE_CODES.get(word):
             return "frei", code, 1
-        if _FREE.fullmatch(following) and self.peek(2) != "von" and word not in _DIETS:
+        if _FREE.fullmatch(following) and self.peek(2) not in _FROM and word not in _DIETS:
             return "frei", _thing(word), 2
         if _thing(word) in ("laktose", "gluten") and following == "fr":
             return "frei", _thing(word), 2
@@ -178,7 +239,7 @@ class _Reader:
                     self.others.append(rest)
                     self.left.append(word)
                 return True
-            if word.endswith(diet) and not word.startswith("un"):
+            if word in (f"dm{diet}", f"ener{diet}", f"rewe{diet}"):
                 self.made.add(("diet", diet))
                 self.others.append(word.removesuffix(diet))
                 self.left.append(word)
@@ -204,7 +265,7 @@ class _Reader:
             elif _WITHOUT.fullmatch(word):
                 self.at += 1
                 self._without_list()
-            elif _FREE.fullmatch(word) and self.peek(1) in ("von", "from", "of"):
+            elif _FREE.fullmatch(word) and self.peek(1) in _FROM:
                 self.at += 2
                 self._without_list()
             elif word.startswith("ohne"):

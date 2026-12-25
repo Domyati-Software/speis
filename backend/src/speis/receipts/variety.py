@@ -7,7 +7,13 @@ from itertools import pairwise
 
 from speis.domain import VARIANT_LENGTH
 from speis.foods.product_text import fold, words
-from speis.receipts.claims import excludes, read_claims, sounds_like_a_claim
+from speis.receipts.claims import (
+    amounts,
+    excludes,
+    read_claims,
+    sounds_like_a_claim,
+    unsupported_nutrients,
+)
 
 # Words that claim nothing about the product, also in a brand's name: "Dr. Oetker", "Ritter Sport".
 _LITTLE_WORDS = frozenset(
@@ -85,6 +91,18 @@ def _figures(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ".")))
 
 
+def _same_amounts(printed: str, variety: str) -> bool:
+    """A percentage has to measure what the line's does. One the line prints bare stays bare, and a
+    till may leave out the sign: `H-MILCH 1,5` is `1,5 %`."""
+    line = amounts(printed)
+    signed = {figure for figure, _ in line}
+
+    def bare(figure: str) -> bool:
+        return figure not in signed or (figure, "fett") in line or figure == "100"
+
+    return all((figure, of) in line or (not of and bare(figure)) for figure, of in amounts(variety))
+
+
 def _names_another(tokens: Sequence[str], usual: Sequence[str], variety: str) -> bool:
     """Whether the line names a `usual` variety, but not this one. It may name none at all:
     `HALBBITTER` is `Zartbitter`."""
@@ -122,11 +140,14 @@ def variety_faults(
     if any(letters(kind) and _names_another(tokens, usual, kind) for kind in given):
         faults.append("is not the one the line names")
     given_words = {letters(word) for kind in given for word in kind.split()}
+    if not _same_amounts(unsized, variety):
+        faults.append("measures something the line does not")
     unsaid = _unsaid_claims(unsized, variety)
     others = read_claims(variety).others
     # What the line says it is without is no sign of it: `OHNE KOFFEIN` is not `Mit Koffein`.
     line = read_claims(unsized)
     tokens = [token for token in tokens if any(token in word for word in line.left)]
+    unsaid += unsupported_nutrients(unsized, variety, others)
     known = _LITTLE_WORDS | given_words | {letters(store)}
     pairs = list(pairwise(others))
     for index, word in enumerate(others):
