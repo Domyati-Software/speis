@@ -239,6 +239,8 @@
     "noMatches": "No matching items",
     "searchAll": "Search all foods",
     "emptyLocation": "Nothing here.",
+    "filterByCategory": "Filter by category",
+    "removeFilter": "Remove the {{name}} filter",
     "clearFilters": "Clear filters"
   },
   "check": {
@@ -1132,6 +1134,10 @@
     "noDate": "No date",
     "check": "Check it",
     "overdue": "Overdue",
+    "due_one": "{{count}} due",
+    "due_other": "{{count}} due",
+    "toCheck_one": "{{count}} to check",
+    "toCheck_other": "{{count}} to check",
     "today": "Today",
     "tomorrow": "Tomorrow"
   },

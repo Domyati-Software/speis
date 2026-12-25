@@ -58,7 +58,7 @@ Aim for a contrast ratio of at least 4.5:1 for regular text. Check the actual fo
 
 ## Type and layout
 
-Use sentence case. Write the action as a verb and name the object when the surrounding content leaves it unclear. Keep both languages in the app dictionaries. A long German label should wrap before it pushes a control off screen.
+Use sentence case. Write the action as a verb and name the object when the surrounding content leaves it unclear. Keep both languages in the app dictionaries. A long German label should wrap before it pushes a control off screen, also at twice the browser's text size.
 
 | Role | Typeface | Phone | From 640 px |
 | --- | --- | --- | --- |
@@ -103,8 +103,10 @@ Every corner in the app is one of six steps, defined in the [app base](../fronte
 | `rounded-lg` | 8 px | A part inside a card: a tile up to 36 px, a tag, a checkbox |
 | `rounded-xl` | 12 px | A compact control under 48 px, such as `action-inline` and `field-compact`, and a tile of 38 to 44 px, or of 48 px inside a card |
 | `rounded-2xl` | 16 px | A card or a row, a control as tall as a row (`field`, `action-primary`, anything from 48 px), a tile from 56 px, and one of 48 px at the head of a sheet |
-| `rounded-3xl` | 24 px | A sheet, a dialog, a large panel that holds other parts, and the card tile |
+| `rounded-3xl` | 24 px | A sheet, a dialog, a large panel that holds other parts, the card tile, and a pill whose label can wrap |
 | `rounded-full` | full | A pill, an avatar, a round button |
+
+Where a pill's label can wrap, as in `Choice`, use `rounded-3xl` instead of `rounded-full`. At the ordinary text size one line looks the same, and the corner of a taller one does not cut into the words.
 
 A corner inside another one takes a smaller step, so the two run side by side: a 24 px sheet holds 16 px cards, a 16 px card holds 12 px tiles, rows and controls, also a button of 48 px, and a 12 px box holds 8 px buttons and tags. For a 12 px box with buttons in it, use `surface-inset`: it gives its `action-inline` buttons the 8 px. This is about a part that sits a few pixels inside its box. A row that runs from edge to edge, or a part far from the corners, keeps its own step. In a stylesheet, write `var(--radius-2xl)`. Side and corner classes use the same steps (`rounded-t-3xl`, `rounded-br-sm`).
 
@@ -194,10 +196,10 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | One of several steps in a sheet | `option-row`. |
 | Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
-| Selection | `Choice` for a filter or a preset, `Segmented` for one of two or three values, `SwitchRow` for an independent setting and `Stepper` for a count. A `role="switch"` in a toolbar draws `SwitchMark` with `size="sm"`. |
+| Selection | `Choice` for a filter or a preset (a long label wraps inside it, clear of the 24 px corner), `Segmented` for one of two or three values, `SwitchRow` for an independent setting and `Stepper` for a count. A `role="switch"` in a toolbar draws `SwitchMark` with `size="sm"`. |
 | A topic of settings | `SettingCard`: the `SwitchRow` first and, while it is on, its options below as `SettingOption`. `PresetNumber` offers a few numbers and any other. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
-| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
+| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. Pass `fold` where a group can be folded away: the whole heading becomes the button and the count stays in view. Give it `dueBadge` as `due`, so a folded group still says how much of it is due or past its date, or how much to check when only best-before dates have passed. A long name breaks, and the badge moves under it where the line is full. |
 | Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. In Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
 | Sheet | `Sheet` with a `title` that names the food or asks the question, and the food's `Tile` as `lead`. Keep the display typeface for pages. |
 | Short uppercase label | `section-label`. |
@@ -208,7 +210,7 @@ Give each field a label independent of its placeholder. Aim for 44 px touch targ
 
 The [recipe editor](../frontend/src/recipes/RecipeForm.tsx) shows how the pieces fit together. A name enables Save, Enter moves from the name to ingredient search, and quantities stay beside each ingredient. The [ingredient picker](../frontend/src/recipes/IngredientEditor.tsx) supports keyboard selection and adding an unfamiliar food.
 
-The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row. In a row narrower than 320 px the badge moves under the name.
+The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. The categories open from the filter button beside the search and close once one is chosen. The chosen one stays under the places as a chip that clears only itself. Under “All”, with stock in at least two places and no search or category, a tap on a place's heading folds it, and this device remembers that. Otherwise the heading is plain. A folded heading shows how many items are due today or past their date (“2 due”), in the shared badge. When all of them are past a best-before date, it asks to check them instead (“2 to check”). A search or a category opens every place, so a match is never folded away. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row. In a row narrower than 320 px the badge moves under the name.
 
 ## Motion
 

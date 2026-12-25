@@ -215,7 +215,9 @@ The phone matches every recipe against the stock, so matching also works offline
 
 Without a query the screen shows the last three foods asked about on this device and the kinds of food in stock, with a red clock when something of that kind expires today and an amber clock for the next three days. A kind opens every lot of it in every place, soonest first, one group per food and variety: Gewürze lists Zimt and Pfeffer.
 
-Typing in Inventory filters the list by food, alias or variety. Enter or the arrow opens the full **Do I have …?** answer. Choose a place in the row below search and a category beside the field. Each filter counts the matches allowed by the others. **Clear filters** resets all three.
+Typing in Inventory filters the list by food, alias or variety. Enter or the arrow opens the full **Do I have …?** answer. Choose a place in the row below search. The filter button beside the field opens the categories, and they close once one is chosen. The chosen one stays in view as a chip that takes back only itself. Each filter counts the matches allowed by the others. **Clear filters** resets all three.
+
+Under **All**, a tap on a place's heading folds it away, and this device remembers that. This is offered while at least two places hold food and neither a search nor a category is set. The heading keeps its count and says how many items are due ("2 due"), or how many to check once only best-before dates have passed ("3 to check"). A search or a category shows its matches in folded places too.
 
 ## Data model
 

@@ -62,6 +62,10 @@ test("food frozen today and taken out again shows only its date", async ({ page 
   await sendCommands(page, householdId, [{ type: "move", lot: iced, to_location_id: cold }]);
   await page.reload();
 
-  await expect(page.getByRole("button", { name: /^Kühlschrank · 1/ })).toBeVisible();
+  await expect(
+    page
+      .getByRole("group", { name: "Ort", exact: true })
+      .getByRole("button", { name: /^Kühlschrank · 1/ }),
+  ).toBeVisible();
   await expect(row).not.toContainText("Eingefroren");
 });
