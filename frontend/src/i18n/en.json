@@ -541,6 +541,8 @@
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
+    "inviteExpired": "This invite has expired.",
+    "inviteAgain": "Create a new invite",
     "inviteValid": "Anyone with the link can join until the end of {{day}}.",
     "yours": "Your households",
     "hub": {

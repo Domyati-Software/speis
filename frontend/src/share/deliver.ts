@@ -4,6 +4,10 @@ export function canShareFile(file: File): boolean {
   return typeof navigator.share === "function" && navigator.canShare?.({ files: [file] }) === true;
 }
 
+/** The same before there is a picture, so its actions stand still while it is drawn. */
+export const canSharePictures = () =>
+  canShareFile(new File(["-"], "speis.png", { type: "image/png" }));
+
 /** Opens the share sheet. Closing it without sending is a choice, not a failure. */
 export async function shareFile(
   file: File,

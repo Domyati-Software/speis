@@ -6,8 +6,6 @@ import { type MosaicLayout, type MosaicSlot, mosaicLayout, type RescuedFood } fr
 
 /** The rescued foods as a picture, and as a list for a screen reader. */
 export function RescuedMosaic({ foods }: { foods: readonly RescuedFood[] }) {
-  const { t } = useTranslation();
-  const name = useName();
   const layout = mosaicLayout(foods);
   if (layout.tiles.length === 0) return null;
   return (
@@ -27,13 +25,24 @@ export function RescuedMosaic({ foods }: { foods: readonly RescuedFood[] }) {
           />
         )}
       />
-      <ul className="sr-only">
-        {layout.tiles.map(({ item: { food, units } }) => (
-          <li key={food.id}>{`${name(food.names)} ×${units}`}</li>
-        ))}
-        {layout.more && <li>{t("flows.impact.rescued.more", { count: layout.more.count })}</li>}
-      </ul>
+      <RescuedFoodList foods={foods} />
     </>
+  );
+}
+
+/** What a mosaic of these foods shows, for a screen reader. */
+export function RescuedFoodList({ foods }: { foods: readonly RescuedFood[] }) {
+  const { t } = useTranslation();
+  const name = useName();
+  const { tiles, more } = mosaicLayout(foods);
+  if (tiles.length === 0) return null;
+  return (
+    <ul className="sr-only">
+      {tiles.map(({ item: { food, units } }) => (
+        <li key={food.id}>{`${name(food.names)} ×${units}`}</li>
+      ))}
+      {more && <li>{t("flows.impact.rescued.more", { count: more.count })}</li>}
+    </ul>
   );
 }
 

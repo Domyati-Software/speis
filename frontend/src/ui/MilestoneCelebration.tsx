@@ -94,10 +94,16 @@ function Celebration({ milestone, onClose }: { milestone: ItemMilestone; onClose
   const { t } = useTranslation();
   const [sharing, setSharing] = useState(false);
   const card = useMemo<ShareCard>(() => ({ kind: "milestone", milestone }), [milestone]);
+  // The sheet replaces the button that opens it, so it cannot give focus back to the page itself.
+  const [before] = useState(() => document.activeElement);
+  const close = useCallback(() => {
+    onClose();
+    if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+  }, [before, onClose]);
   return sharing ? (
-    <ShareCardSheet card={card} title={t("shareCard.milestone.title")} onClose={onClose} />
+    <ShareCardSheet card={card} title={t("shareCard.milestone.title")} onClose={close} />
   ) : (
-    <MilestoneDialog milestone={milestone} onShare={() => setSharing(true)} onClose={onClose} />
+    <MilestoneDialog milestone={milestone} onShare={() => setSharing(true)} onClose={close} />
   );
 }
 

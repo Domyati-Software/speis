@@ -1,23 +1,35 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { components } from "../api/schema";
+import { useCreateInvite } from "../data/queries";
 import type { ShareCard } from "../share/cards";
 import { ShareCardSheet } from "../share/ShareCardSheet";
 import { Icon } from "../ui/Icon";
 import { type IsoDate, relativeDay, todayIso } from "../ui/model";
-import { useLanguage } from "../ui/parts";
+import { PrimaryButton, useLanguage } from "../ui/parts";
+import { Sheet } from "../ui/Sheet";
 import { SMALL_BUTTON, useCopy } from "./parts";
 
 type Invite = components["schemas"]["InviteOut"];
 
 /** A created invite: its code, until when anyone can join with it, its link to copy or share, and a
- * card with its QR code for someone in the same room. */
-export function InviteCode({ invite }: { invite: Invite }) {
+ * card with its QR code for someone in the same room. Once it has expired, nothing sends it any
+ * more and a new one takes its place. */
+export function InviteCode({
+  householdId,
+  invite: created,
+}: {
+  householdId: string;
+  invite: Invite;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const copyText = useCopy();
   const copy = (text: string) => copyText(text, t("household.copied"));
   const [showCard, setShowCard] = useState(false);
+  const renewal = useCreateInvite(householdId);
+  const invite = renewal.data ?? created;
+  const expired = useExpired(invite.expires_at);
   const card = useMemo<ShareCard>(
     () => ({
       kind: "invite",
@@ -36,6 +48,46 @@ export function InviteCode({ invite }: { invite: Invite }) {
       await copy(invite.url);
     }
   };
+
+  const renewalFailed = renewal.isError && (
+    <p role="alert" className="m-0 text-note font-semibold text-danger-ink">
+      {t("household.inviteFailed")}
+    </p>
+  );
+
+  if (expired)
+    return (
+      <div className="flex flex-col gap-2.5 px-3.5 py-3">
+        <p className="m-0 text-control font-semibold text-ink-2">{t("household.inviteExpired")}</p>
+        <button
+          type="button"
+          disabled={renewal.isPending}
+          onClick={() => renewal.mutate()}
+          className={SMALL_BUTTON}
+        >
+          <Icon name="plus" size={16} />
+          {t("household.inviteAgain")}
+        </button>
+        {!showCard && renewalFailed}
+        {showCard && (
+          <Sheet
+            title={t("shareCard.invite.title")}
+            subtitle={t("household.inviteExpired")}
+            surface="card"
+            onClose={() => setShowCard(false)}
+          >
+            <PrimaryButton
+              icon="plus"
+              disabled={renewal.isPending}
+              onClick={() => renewal.mutate()}
+            >
+              {t("household.inviteAgain")}
+            </PrimaryButton>
+            {renewalFailed}
+          </Sheet>
+        )}
+      </div>
+    );
 
   return (
     <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-3">
@@ -76,4 +128,21 @@ export function InviteCode({ invite }: { invite: Invite }) {
       )}
     </div>
   );
+}
+
+/** Turns true at the moment `at`, also when the phone slept through it. */
+function useExpired(at: string): boolean {
+  const [ended, setEnded] = useState<string | null>(null);
+  useEffect(() => {
+    const left = () => Date.parse(at) - Date.now();
+    const look = () => left() <= 0 && setEnded(at);
+    look();
+    const timer = setTimeout(() => setEnded(at), Math.max(0, left()));
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [at]);
+  return ended === at;
 }

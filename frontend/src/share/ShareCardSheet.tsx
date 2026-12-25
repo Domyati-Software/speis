@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { PrimaryButton, useLanguage } from "../ui/parts";
+import { RescuedFoodList } from "../ui/RescuedMosaic";
 import { Sheet } from "../ui/Sheet";
 import { SheetToast, useToast } from "../ui/toast";
 import { CARD_HEIGHT, CARD_WIDTH, cardText, messageWith, type ShareCard } from "./cards";
-import { canShareFile, copyFile, saveFile, shareFile } from "./deliver";
+import { canShareFile, canSharePictures, copyFile, saveFile, shareFile } from "./deliver";
 
 type Picture =
   | { state: "drawing" }
@@ -57,7 +58,7 @@ export function ShareCardSheet({
 
   const words = { t, language };
   const file = picture.state === "ready" ? picture.file : null;
-  const shares = file !== null && canShareFile(file);
+  const shares = file ? canShareFile(file) : canSharePictures();
   const share = async () => {
     if (file && (await shareFile(file, messageWith(card, words))) === "failed")
       toast({ message: t("shareCard.shareFailed"), tone: "error" });
@@ -76,6 +77,7 @@ export function ShareCardSheet({
       title={title}
       subtitle={subtitle}
       surface="card"
+      focus="close"
       onClose={onClose}
       above={<SheetToast />}
     >
@@ -87,7 +89,7 @@ export function ShareCardSheet({
         <div className="-mx-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-1 pb-1">
           <div
             aria-busy={picture.state === "drawing"}
-            className="mx-auto shrink-0 overflow-hidden rounded-2xl"
+            className="relative mx-auto shrink-0 overflow-hidden rounded-2xl"
             style={{
               aspectRatio: `${CARD_WIDTH} / ${CARD_HEIGHT}`,
               // What the heading and the buttons leave of the sheet. A code much smaller than this is
@@ -96,43 +98,57 @@ export function ShareCardSheet({
             }}
           >
             {picture.state === "ready" ? (
-              <img
-                src={picture.src}
-                alt={cardText(card, words)}
-                width={CARD_WIDTH}
-                height={CARD_HEIGHT}
-                className="block size-full"
-              />
+              <>
+                <img
+                  src={picture.src}
+                  alt={cardText(card, words)}
+                  width={CARD_WIDTH}
+                  height={CARD_HEIGHT}
+                  className="block size-full"
+                />
+                {card.kind === "monthly" && <RescuedFoodList foods={card.rescued.foods} />}
+              </>
             ) : (
               <span className="block size-full animate-skeleton bg-chip" />
             )}
           </div>
           {shares ? (
-            <PrimaryButton icon="share" onClick={() => void share()}>
-              {t("shareCard.share")}
-            </PrimaryButton>
+            <div className="menu-list shrink-0">
+              {(
+                [
+                  ["share", "shareCard.share", () => void share()],
+                  ["down", "shareCard.save", save],
+                  ["copy", "shareCard.copy", () => void copy()],
+                ] as const
+              ).map(([icon, label, act]) => (
+                <button
+                  type="button"
+                  key={icon}
+                  disabled={!file}
+                  onClick={act}
+                  className="pressable menu-row disabled:text-ink-2"
+                >
+                  <Icon name={icon} size={20} />
+                  {t(label)}
+                </button>
+              ))}
+            </div>
           ) : (
-            <PrimaryButton icon="down" disabled={!file} onClick={save}>
-              {t("shareCard.save")}
-            </PrimaryButton>
-          )}
-          <div className="flex flex-wrap justify-center gap-x-2">
-            {shares && (
-              <button type="button" onClick={save} className="pressable action-text">
-                <Icon name="down" size={18} />
+            <>
+              <PrimaryButton icon="down" disabled={!file} onClick={save}>
                 {t("shareCard.save")}
+              </PrimaryButton>
+              <button
+                type="button"
+                disabled={!file}
+                onClick={() => void copy()}
+                className="pressable action-text self-center"
+              >
+                <Icon name="copy" size={18} />
+                {t("shareCard.copy")}
               </button>
-            )}
-            <button
-              type="button"
-              disabled={!file}
-              onClick={() => void copy()}
-              className="pressable action-text"
-            >
-              <Icon name="copy" size={18} />
-              {t("shareCard.copy")}
-            </button>
-          </div>
+            </>
+          )}
         </div>
       )}
     </Sheet>

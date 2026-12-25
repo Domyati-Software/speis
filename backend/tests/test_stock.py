@@ -2,6 +2,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -564,6 +565,8 @@ async def test_stats_count_rescued_eaten_frozen_and_thrown_away(anna: Home) -> N
     assert stats["rescued_this_week"] == 2
     assert stats["this_month"] == {"eaten": 3, "frozen": 1, "thrown_away": 1}
     assert stats["last_month"] == {"eaten": 0, "frozen": 0, "thrown_away": 0}
+    last_month = datetime.now(ZoneInfo("Europe/Berlin")).replace(day=1) - timedelta(days=1)
+    assert stats["last_month_start"] == f"{last_month:%Y-%m}-01"
 
 
 @pytest.fixture

@@ -541,6 +541,8 @@
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
+    "inviteExpired": "Diese Einladung ist abgelaufen.",
+    "inviteAgain": "Neue Einladung erstellen",
     "inviteValid": "Alle mit dem Link können bis {{day}}, 24 Uhr beitreten.",
     "yours": "Deine Haushalte",
     "hub": {

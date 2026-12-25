@@ -72,6 +72,8 @@ class Stats(Struct):
     total_added: int
     this_month: Tally
     last_month: Tally
+    # The first day of the month `last_month` counts, in the household's timezone.
+    last_month_start: date
     currency: str = "EUR"
     rescued_cents_this_month: int = 0
     rescued_cents_last_month: int = 0
@@ -658,6 +660,7 @@ async def load_stats(db: AsyncSession, household_id: UUID) -> Stats:
         total_added=int(total_added or 0),
         this_month=await _tally(db, household_id, at(this_month), at(today) + timedelta(days=1)),
         last_month=await _tally(db, household_id, at(last_month), at(this_month)),
+        last_month_start=last_month,
         currency=currency,
         rescued_cents_this_month=saved_this_cents,
         rescued_cents_last_month=saved_last_cents,
