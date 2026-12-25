@@ -161,7 +161,8 @@ run = "pnpm vitest run"
 depends = ["test:backend", "test:frontend"]
 
 [tasks."check:frontend"]
-depends = ["lint:frontend", "test:frontend", "build"]
+# The build check opens the built homepage in a browser.
+depends = ["lint:frontend", "test:frontend", "build", "install:chromium"]
 dir = "frontend"
 run = "pnpm check-build"
 

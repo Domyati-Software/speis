@@ -1,22 +1,23 @@
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
-/** In display order. Each key names a backend parser and a logo in public/stores. */
+/** In display order. Each key names a backend parser and a logo in public/stores. `ratio` is the
+ * logo's width to its height. */
 export const STORES = [
-  { key: "aldi", name: "Aldi", pdf: false, photo: true, byEmail: false },
-  { key: "lidl", name: "Lidl", pdf: false, photo: true, byEmail: false },
-  { key: "netto", name: "Netto", pdf: false, photo: true, byEmail: false },
-  { key: "kaufland", name: "Kaufland", pdf: true, photo: false, byEmail: false },
-  { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
-  { key: "nahkauf", name: "Nahkauf", pdf: true, photo: true, byEmail: true },
-  { key: "edeka", name: "EDEKA", pdf: true, photo: true, byEmail: true },
-  { key: "dm", name: "dm", pdf: true, photo: true, byEmail: false },
-  { key: "rossmann", name: "Rossmann", pdf: true, photo: true, byEmail: false },
-  { key: "billa", name: "BILLA", pdf: true, photo: true, byEmail: false },
-  { key: "spar", name: "SPAR", pdf: false, photo: true, byEmail: false },
-  { key: "hofer", name: "HOFER", pdf: false, photo: true, byEmail: false },
-  { key: "wolt", name: "Wolt Market", pdf: true, photo: false, byEmail: true },
-  { key: "flink", name: "Flink", pdf: true, photo: false, byEmail: true },
+  { key: "aldi", name: "Aldi", ratio: 0.833, pdf: false, photo: true, byEmail: false },
+  { key: "lidl", name: "Lidl", ratio: 1, pdf: false, photo: true, byEmail: false },
+  { key: "netto", name: "Netto", ratio: 2.265, pdf: false, photo: true, byEmail: false },
+  { key: "kaufland", name: "Kaufland", ratio: 1, pdf: true, photo: false, byEmail: false },
+  { key: "rewe", name: "REWE", ratio: 2.878, pdf: true, photo: true, byEmail: true },
+  { key: "nahkauf", name: "Nahkauf", ratio: 2.104, pdf: true, photo: true, byEmail: true },
+  { key: "edeka", name: "EDEKA", ratio: 0.824, pdf: true, photo: true, byEmail: true },
+  { key: "dm", name: "dm", ratio: 1.511, pdf: true, photo: true, byEmail: false },
+  { key: "rossmann", name: "Rossmann", ratio: 1, pdf: true, photo: true, byEmail: false },
+  { key: "billa", name: "BILLA", ratio: 2.35, pdf: true, photo: true, byEmail: false },
+  { key: "spar", name: "SPAR", ratio: 5.04, pdf: false, photo: true, byEmail: false },
+  { key: "hofer", name: "HOFER", ratio: 0.833, pdf: false, photo: true, byEmail: false },
+  { key: "wolt", name: "Wolt Market", ratio: 1, pdf: true, photo: false, byEmail: true },
+  { key: "flink", name: "Flink", ratio: 2.99, pdf: true, photo: false, byEmail: true },
 ] as const;
 
 export type Store = (typeof STORES)[number];
@@ -48,12 +49,16 @@ export function storeList(language: Language, stores: readonly string[]) {
   return new Intl.ListFormat(language, { type: "conjunction" }).format(stores);
 }
 
+export const storeLogo = (store: Store) => `/stores/${store.key}.svg`;
+
 export function StoreLogo({ store, className }: { store: Store; className?: string }) {
-  // React preloads every image that is not lazy, and the homepage has 14 of these.
   return (
     <img
       loading="lazy"
-      src={`/stores/${store.key}.svg`}
+      src={storeLogo(store)}
+      // Holds the logo's place until it is there. The classes set the size.
+      width={Math.round(store.ratio * 1000)}
+      height={1000}
       alt={store.name}
       title={store.name}
       className={`block h-5 w-auto shrink-0 rounded-[4px] ${className ?? ""}`}

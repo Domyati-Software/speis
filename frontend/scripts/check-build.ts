@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { chromium } from "@playwright/test";
 
 const read = (file: string) => readFileSync(`dist/client/${file}`, "utf8");
 
@@ -44,15 +45,93 @@ test("the deployed files contain six localized public documents and a private SP
   assert.ok(worker.includes("app.html"));
 });
 
-test("the homepage opens with the app's own page for someone signed in", () => {
-  const app = read("app.html");
-  const styles = app.match(/\/assets\/index-[\w-]+\.css/g);
-  assert.ok(styles?.length);
+test("the homepage describes itself before its script", () => {
   for (const file of ["index.html", "en.html"]) {
-    const first = read(file).match(/^<!DOCTYPE html><html[^>]*><head><script>(.*?)<\/script>/)?.[1];
-    assert.match(first ?? "", /localStorage\.getItem\("speis\.account"\)/, file);
-    for (const style of styles) assert.ok(first?.includes(style), `${file} lacks ${style}`);
-    assert.ok(first?.includes("plaintext hidden"), file);
+    const html = read(file);
+    // The HTML standard wants the charset within the first 1,024 bytes.
+    assert.ok(html.slice(0, 1024).includes('<meta charSet="utf-8"/>'), file);
+    const beforeScript = html.slice(0, html.indexOf("<script"));
+    for (const tag of [
+      "<title>",
+      'name="description"',
+      'property="og:title"',
+      'property="og:image"',
+      'rel="canonical"',
+    ]) {
+      assert.ok(beforeScript.includes(tag), `${file} has ${tag} after its script`);
+    }
+  }
+});
+
+test("a browser opens the built homepage for a visitor and the household for someone signed in", async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  /** Opens a page of the build. The test answers for the server, so it needs none. */
+  async function open(path: string, me: { status: number }, account?: string) {
+    const origin = "https://speis.test";
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: "block",
+      storageState: {
+        cookies: [],
+        origins: account
+          ? [{ origin, localStorage: [{ name: "speis.account", value: account }] }]
+          : [],
+      },
+    });
+    const files: string[] = [];
+    await context.route("**/*", (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname.startsWith("/api/")) return route.fulfill({ ...me, json: {} });
+      files.push(pathname);
+      const page = { "/": "/index.html", "/en": "/en.html" }[pathname];
+      return route.fulfill({ path: `dist/client${page ?? pathname}` });
+    });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      const look = () => {
+        if (document.querySelector("#landing-hero-cta")?.checkVisibility()) {
+          document.documentElement.dataset.sawHomepage = "";
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    const asked = page.waitForRequest("**/api/me");
+    await page.goto(origin + path);
+    // The app asks before it can change the address itself, so this is where the script left it.
+    const startedAt = new URL((await asked).headers().referer ?? "").pathname;
+    return { page, files, startedAt };
+  }
+
+  for (const path of ["/", "/en"]) {
+    // Without an answer the app stays on the address and says so, which only its own code can do.
+    const signedIn = await open(path, { status: 503 }, "someone");
+    await signedIn.page.getByRole("alert").waitFor();
+    assert.equal(signedIn.startedAt, "/open/home");
+    assert.deepEqual(
+      await signedIn.page.evaluate(() => ({
+        sawHomepage: "sawHomepage" in document.documentElement.dataset,
+        hiddenText: document.querySelectorAll("plaintext").length,
+        titles: [...document.querySelectorAll("title")].map((title) => title.textContent),
+        canonicals: document.querySelectorAll('[rel="canonical"]').length,
+      })),
+      { sawHomepage: false, hiddenText: 0, titles: ["Speis"], canonicals: 0 },
+      path,
+    );
+    const homepageOnly = (file: string) => /^\/stores\/|market-basket|\/Home-.*js$/.test(file);
+    assert.deepEqual(signedIn.files.filter(homepageOnly), [], path);
+
+    const visitor = await open(path, { status: 401 });
+    await visitor.page.locator("#landing-hero-cta").waitFor();
+    assert.equal(new URL(visitor.page.url()).pathname, path);
+    assert.equal(await visitor.page.locator("plaintext").count(), 0, path);
+    assert.equal(
+      await visitor.page.title(),
+      read(path === "/" ? "index.html" : "en.html").match(/<title>(.*?)<\/title>/)?.[1],
+    );
+    const lateLogos = visitor.page.locator('.store-line img[loading="lazy"]');
+    assert.equal(await lateLogos.count(), 0, `${path} waits for the layout to load its logos`);
   }
 });
 

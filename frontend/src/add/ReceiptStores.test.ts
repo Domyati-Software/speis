@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { storeName } from "./ReceiptStores";
+import { STORES, storeLogo, storeName } from "./ReceiptStores";
 
 describe("storeName", () => {
   it("names the stores read from a PDF and from a photo", () => {
@@ -19,5 +20,18 @@ describe("storeName", () => {
 
   it("knows no name for a store the backend does not know", () => {
     expect(storeName("other")).toBeNull();
+  });
+});
+
+describe("the logos", () => {
+  // A logo of another shape would change size when it arrives and push its neighbours.
+  it.each(STORES)("$name holds a place of the logo's own shape", (store) => {
+    const svg = readFileSync(`public${storeLogo(store)}`, "utf8").match(/<svg[^>]*>/)?.[0] ?? "";
+    const size = (name: string) => Number.parseFloat(svg.match(`\\s${name}="([^"]+)"`)?.[1] ?? "");
+    const [, , wide = 0, high = 0] = (svg.match(/viewBox="([^"]+)"/)?.[1] ?? "")
+      .split(/[ ,]+/)
+      .map(Number);
+    const own = size("width") / size("height") || wide / high;
+    expect(Math.abs(store.ratio - own)).toBeLessThan(0.001);
   });
 });
