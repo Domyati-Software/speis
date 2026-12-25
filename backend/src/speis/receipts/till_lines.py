@@ -127,8 +127,10 @@ _CREASED_PRICE = re.compile(
     rf"^(?P<name>.+?)\s{{2,}}(?P<amount>\d{{1,3}}[.,]\d\d(?=[\d/|\\]\s*{CURR_SYM}$)"
     rf"|\d{{1,3}} ?\d\d(?=\s*{CURR_SYM}$))"
 )
-# `Pfand` whose `f` OCR misread or lost, alone or with its count: `Prand  Ax`.
-_MISREAD_DEPOSIT = re.compile(r"(?i)P\w?AND(?:\s+\w?[x×*]\W?)?")  # noqa: RUF001
+# `Pfand` whose `f` OCR misread or lost, alone or with its count: `Prand  Ax`. At the amount of
+# one deposit its last letter may be misread too: `Prana  Ax`.
+_MISREAD_DEPOSIT = re.compile(r"(?i)P\w?AN(?:(?P<d>D)|\w)(?:\s+\w?[x×*]\W?)?")  # noqa: RUF001
+_ONE_DEPOSIT = (8, 15, 25)
 _NET = re.compile(r"(?i)\bnetto(?:betrag|summe)?\b")
 _PAYMENT_AMOUNT = re.compile(rf"(?P<amount>{MONEY_ANY}|-?{NUMBER_ANY})")
 
@@ -295,9 +297,9 @@ def _lex_item(index: int, raw: str, pat: GrammarPatterns) -> LineNode | None:
     if not (match := pat.item.fullmatch(raw)):
         return None
     raw_nm = match["name"]
-    if _MISREAD_DEPOSIT.fullmatch(raw_nm):
-        raw_nm = "Pfand"
     amt = amount_cents(match["amount"])
+    if (deposit := _MISREAD_DEPOSIT.fullmatch(raw_nm)) and (deposit["d"] or amt in _ONE_DEPOSIT):
+        raw_nm = "Pfand"
     cnt_s = match["count"] or match["count2"]
     prc_s = match["price"] or match["price2"]
     cnt = int(cnt_s) if cnt_s else None
@@ -363,8 +365,18 @@ def _lex_control_line(index: int, raw: str, pat: GrammarPatterns) -> LineNode | 
 
 def _lex_fallback(index: int, raw: str, pat: GrammarPatterns, *, allow_ocr3: bool) -> LineNode:
     """Recognize OCR-damaged priced lines, metadata, tax lines, and bare product names."""
+    mended = None
     if match := _TRAILING_NOISE_DIGITS.fullmatch(raw):
-        inner = lex_line(index, match["base"].rstrip(), pat, allow_ocr3=allow_ocr3)
+        mended = match["base"].rstrip()
+    elif (match := _CREASED_PRICE.match(raw)) and not (
+        TAX_WORD.search(raw) or _TAX_LINE.match(raw)
+    ):
+        cents = amount_cents(match["amount"])
+        mended = f"{match['name']}  {cents // 100},{cents % 100:02d} €"
+    if mended is not None:
+        inner = lex_line(index, mended, pat, allow_ocr3=allow_ocr3)
+        if inner.role == "count":
+            return inner._replace(raw=raw)
         if inner.role == "item" and inner.cents is not None:
             return inner._replace(
                 raw=raw,
@@ -384,20 +396,6 @@ def _lex_fallback(index: int, raw: str, pat: GrammarPatterns, *, allow_ocr3: boo
                 raw_name_unstripped=match["name"],
                 misread_cents=amount_cents(match["base"]),
             )
-    if (
-        (match := _CREASED_PRICE.match(raw))
-        and (base_nm := clean_name(match["name"]))
-        and not TAX_WORD.search(match["name"])
-        and not _TAX_LINE.match(raw)
-    ):
-        return LineNode(
-            index,
-            raw,
-            "name",
-            name=base_nm,
-            raw_name_unstripped=match["name"],
-            misread_cents=amount_cents(match["amount"]),
-        )
     if HEADER_META.search(raw):
         return LineNode(index, raw, "meta", name=raw)
     if _TAX_LINE.match(raw):

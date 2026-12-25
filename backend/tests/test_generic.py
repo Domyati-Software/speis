@@ -880,3 +880,28 @@ def test_a_voided_item_whose_name_ocr_read_apart_is_taken_back() -> None:
 def test_a_coupon_of_an_items_price_takes_nothing_back() -> None:
     text = "Haferflocken  0,95\nKekse  1,25\nPayback Coupon  -0,95\nSumme EUR  1,25"
     assert [line.name for line in parse_generic(text).lines] == ["HAFERFLOCKEN", "KEKSE"]
+
+
+@pytest.mark.parametrize(
+    "counted",
+    ["2x 1,95 Kekse  390 €", "Kekse 2 x 1,95  3 90 €", "Kekse  3,90 €\n2 Stk x  1,95/€"],
+)
+def test_a_creased_price_keeps_the_count_on_its_row(counted: str) -> None:
+    lines = parse_generic(f"Mehl  1,25 €\n{counted}\nSumme  5,15 €").lines
+    assert [(line.name, line.units) for line in lines] == [("MEHL", 1), ("KEKSE", 2)]
+
+
+@pytest.mark.parametrize(
+    ("row", "bought"),
+    [
+        ("Prana  Ax0,25 €", False),
+        ("Pfano  0,15 €", False),
+        ("Prand  0,50 €", False),
+        ("Prana  2,49 €", True),
+        ("Panda Keks  0,25 €", True),
+    ],
+)
+def test_a_misread_deposit_is_known_by_its_amount(row: str, bought: bool) -> None:
+    cents = int(row.split()[-2][-4:].replace(",", ""))
+    text = f"Mehl  1,25 €\nCola  1,00 €\n{row}\nSumme  {(225 + cents) / 100:.2f} €"
+    assert len(parse_generic(text).lines) == 2 + bought
