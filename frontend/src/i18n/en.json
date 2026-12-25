@@ -2347,7 +2347,8 @@
     "dropped": {
       "time": "There is no reminder at {{time}} any more, so the check will not go out.",
       "paused": "Your reminders are paused until then, so the check will not go out.",
-      "muted": "Reminders for this household are off, so the check will not go out.",
+      "expiry": "Expiry reminders are off for this household, so the check will not go out.",
+      "fridgeCheck": "Fridge check reminders are off for this household, so the check before shopping will not go out.",
       "device": "None of your devices gets reminders right now, so the check will not go out."
     },
     "settings": "Change reminders",

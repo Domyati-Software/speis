@@ -48,7 +48,8 @@ export function useCheckOffer(householdId: string, place: Place) {
     place,
     pushOn,
     pausedUntil: me?.remindersPausedUntil ?? null,
-    muted: !household?.notifyExpiry || !household.notifyCheck,
+    expiry: household?.notifyExpiry ?? true,
+    fridgeCheck: household?.notifyCheck ?? true,
     closed,
   });
   const view = answer.kind === "offer" && ticked !== null ? { ...answer, checked: ticked } : answer;

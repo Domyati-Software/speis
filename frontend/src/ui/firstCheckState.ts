@@ -8,10 +8,11 @@ export type Place = "card" | "home" | "settings";
 
 /**
  * Why the server would drop a booking when its time comes, as far as the app can tell ahead: its
- * time is no longer one of the person's reminder times, reminders are paused past its day or off
- * for this household, or no device receives them. The server decides in `due_checks.py`.
+ * time is no longer one of the person's reminder times, reminders are paused past its day, the
+ * household has expiry reminders or fridge checks off, which the check needs both, or no device
+ * receives them. The server decides in `due_checks.py`.
  */
-export type DropReason = "time" | "paused" | "muted" | "device";
+export type DropReason = "time" | "paused" | "expiry" | "fridgeCheck" | "device";
 
 /**
  * What to show of the household's check. "offer" is the opt-in, from the lots, days and times of
@@ -47,8 +48,10 @@ export type CheckViewInputs = {
   pushOn: boolean;
   /** The last day the person's reminders are paused on. */
   pausedUntil: IsoDate | null;
-  /** This household sends the person no expiry reminders or no fridge checks. */
-  muted: boolean;
+  /** This household sends the person expiry reminders. */
+  expiry: boolean;
+  /** This household sends the person fridge checks. */
+  fridgeCheck: boolean;
   /** The person closed the offer on this visit. */
   closed: boolean;
 };
@@ -70,7 +73,8 @@ function dropReason(
 ): DropReason | null {
   if (stale) return "time";
   if (inputs.pausedUntil !== null && day <= inputs.pausedUntil) return "paused";
-  if (inputs.muted) return "muted";
+  if (!inputs.expiry) return "expiry";
+  if (!inputs.fridgeCheck) return "fridgeCheck";
   return inputs.pushOn ? null : "device";
 }
 

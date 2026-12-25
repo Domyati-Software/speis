@@ -43,7 +43,8 @@ const inputs = (more: Partial<CheckViewInputs>): CheckViewInputs => ({
   place: "card",
   pushOn: false,
   pausedUntil: null,
-  muted: false,
+  expiry: true,
+  fridgeCheck: true,
   closed: false,
   ...more,
 });
@@ -195,7 +196,8 @@ describe("a booking the server would drop", () => {
   it("says why, the time first", () => {
     expect(dropped({})).toBeNull();
     expect(dropped({ pushOn: false })).toBe("device");
-    expect(dropped({ muted: true, pushOn: false })).toBe("muted");
+    expect(dropped({ expiry: false, pushOn: false })).toBe("expiry");
+    expect(dropped({ fridgeCheck: false, pushOn: false })).toBe("fridgeCheck");
     expect(dropped({ pausedUntil: booking.day })).toBe("paused");
     expect(dropped({ pausedUntil: "2026-12-22" })).toBeNull();
     expect(dropped({ check: { ...BOOKED, stale: true }, pushOn: false })).toBe("time");

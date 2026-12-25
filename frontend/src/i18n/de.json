@@ -2347,7 +2347,8 @@
     "dropped": {
       "time": "Um {{time}} gibt es keine Erinnerung mehr, so entfällt der Check.",
       "paused": "Bis dahin pausieren deine Erinnerungen, so entfällt der Check.",
-      "muted": "Erinnerungen für diesen Haushalt sind aus, so entfällt der Check.",
+      "expiry": "Für diesen Haushalt sind die Ablauferinnerungen aus, so entfällt der Check.",
+      "fridgeCheck": "Für diesen Haushalt ist die Erinnerung an den Kühlschrank-Check aus, so entfällt der Check vor dem Einkauf.",
       "device": "Gerade bekommt keins deiner Geräte Erinnerungen, so entfällt der Check."
     },
     "settings": "Erinnerungen ändern",

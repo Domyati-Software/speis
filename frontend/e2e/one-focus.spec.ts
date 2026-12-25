@@ -53,32 +53,38 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   const receipt = await parkReceipt(page, id);
   // The check has a deadline and does not wait for the slot. The next test covers it.
   await updateMe(page, { close_prompt: "first_check" });
-  // Bread eaten today is what the household saved this month, for the recap and its card.
+  // Bread eaten now is what the household saved this month, for the recap and its card. Every month
+  // below counts from this one moment, so a run may cross midnight into the next month.
+  const eaten = Temporal.Now.zonedDateTimeISO("Europe/Berlin");
+  const monthStart = eaten.toPlainDate().with({ day: 1 });
   const bread = {
     food_id: await foodId(page, id, "Brot"),
     location_id: await fridge(page, id),
-    expires_on: day(1),
+    expires_on: eaten.toPlainDate().add({ days: 1 }).toString(),
   };
+  const occurred_at = eaten.toString({ timeZoneName: "never", smallestUnit: "millisecond" });
   await sendCommands(page, id, [
-    { type: "add", ...bread, date_kind: "best_before", unit_price_cents: 235 },
-    { type: "use_up", lot: bread, units: 1 },
+    { type: "add", ...bread, date_kind: "best_before", unit_price_cents: 235, occurred_at },
+    { type: "use_up", lot: bread, units: 1, occurred_at },
   ]);
   // The phone is in the first days of next month. At first the household is not, so what the
   // server calls last month is still the one before.
-  const [year = 0, month = 0] = day(0).split("-").map(Number);
-  await page.clock.setFixedTime(new Date(year, month, 2, 12));
+  const phone = eaten.with({ day: 2, hour: 12, minute: 0 }).add({ months: 1 });
+  await page.clock.setFixedTime(phone.epochMilliseconds);
   let monthTurned = false;
   await page.route(`**/api/households/${id}/stats*`, async (route) => {
     const response = await route.fetch();
     const stats = await response.json();
-    const turned = { last_month_start: `${day(0).slice(0, 7)}-01` };
     await route.fulfill({
       response,
       json: {
         ...stats,
         week_streak: 7,
         rescued_cents_last_month: 235,
-        ...(monthTurned && turned),
+        last_month_start: (monthTurned
+          ? monthStart
+          : monthStart.subtract({ months: 1 })
+        ).toString(),
       },
     });
   });
@@ -246,10 +252,23 @@ test("a booking no device would receive says so beside a waiting receipt", async
   await expect(receipts).toBeVisible();
   expect(await status()).toBe("booked");
 
+  // Expiry reminders follow the main household. The check needs them, so it says which are off.
+  const added = await page.request.post("/api/households", {
+    headers: origin(page),
+    data: { name: "Ferienwohnung" },
+  });
+  expect(added.ok()).toBe(true);
+  await updateMe(page, { main_household_id: (await added.json()).id });
+  await page.reload();
+  const check = page.getByRole("region", { name: "Check vor dem Einkauf" });
+  await expect(check).toContainText("Für diesen Haushalt sind die Ablauferinnerungen aus");
+  await expect(receipts).toBeVisible();
+  await shot(page, "check-expiry-off");
+  await updateMe(page, { main_household_id: id });
+
   // A pause past the check's day would drop it too, and the way to end it is one tap away.
   await updateMe(page, { pause_reminders: true });
   await page.reload();
-  const check = page.getByRole("region", { name: "Check vor dem Einkauf" });
   await expect(check).toContainText("Bis dahin pausieren deine Erinnerungen");
   await expect(receipts).toBeVisible();
   await shot(page, "check-paused");
