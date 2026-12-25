@@ -1118,6 +1118,15 @@
     "textCopied": "Copied as text",
     "shareFailed": "Sharing didn't work. Save the picture and send it from there.",
     "failed": "Couldn't create the picture.",
+    "monthly": {
+      "title": "Share your savings",
+      "saved": "saved",
+      "rescued_one": "item rescued",
+      "rescued_other": "items rescued",
+      "avoided_one": "not bought twice",
+      "avoided_other": "not bought twice",
+      "used": "eaten or frozen"
+    },
     "milestone": {
       "title": "Share milestone",
       "line": "Our kitchen has no more blind spots."

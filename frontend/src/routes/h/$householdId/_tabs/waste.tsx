@@ -4,8 +4,14 @@ import { useTranslation } from "react-i18next";
 import { setShelfLifeCommand } from "../../../../data/commands";
 import { localDate } from "../../../../data/map";
 import { useFoodMap, useHousehold, useImpact } from "../../../../data/queries";
+import { ShareSavings } from "../../../../share/ShareSavings";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney, formatMonthName, formatWastedMoney } from "../../../../ui/impactFormat";
+import {
+  formatMoney,
+  formatMonthName,
+  formatWastedMoney,
+  usagePercent,
+} from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
 import { Back, TabPage } from "../../../../ui/Page";
 import {
@@ -73,10 +79,7 @@ function ImpactPage() {
 
   const tally = impact?.tally;
   const totalOutcomes = tally ? tally.eaten + tally.frozen + tally.thrown_away : 0;
-  const usagePct =
-    tally && totalOutcomes > 0
-      ? Math.round(((tally.eaten + tally.frozen) / totalOutcomes) * 100)
-      : 0;
+  const usagePct = tally ? usagePercent(tally) : null;
   const currentMonthTally = impact?.months.at(-1)?.tally;
   const before = impact?.months.at(-2);
   const thrown = impact?.months.map((m) => m.tally.thrown_away) ?? [];
@@ -169,6 +172,7 @@ function ImpactPage() {
                 {summary.avoided && <span>{summary.avoided}</span>}
               </div>
             </div>
+            {impact.rescued_items > 0 && <ShareSavings report={impact} foods={foods} />}
           </section>
           {before &&
             currentMonthTally &&
@@ -184,7 +188,7 @@ function ImpactPage() {
           <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-card p-4">
             <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
             <span className="text-xl font-extrabold leading-tight">
-              {totalOutcomes > 0
+              {usagePct !== null
                 ? t("flows.impact.usageHeadline", { pct: usagePct })
                 : t("flows.waste.headline", {
                     eaten: tally.eaten,

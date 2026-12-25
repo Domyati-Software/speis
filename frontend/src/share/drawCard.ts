@@ -1,19 +1,24 @@
 import { encode } from "uqr";
 import { FOOD_ICONS, type FoodIconName } from "../ui/foodIcons.gen";
+import { resolveIllustration } from "../ui/foodModifiers";
+import type { TileHue } from "../ui/model";
+import { type MosaicSlot, mosaicLayout, type RescuedFood } from "../ui/rescued";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
   type CardWords,
   cardFileName,
+  monthlyFigures,
+  periodName,
   type ShareCard,
+  savedMoney,
   validUntil,
 } from "./cards";
 import { circle, DISPLAY, type Ink, illustration, roundRect, SANS, text } from "./paint";
 
 /** A card looks the same whatever theme its sender uses: it is read in someone else's chat. These
  * are the light theme's colours from `system.css`. */
-const COLOR = {
-  canvas: "#f8f8f3",
+export const COLOR = {
   card: "#ffffff",
   panel: "#e6f0df",
   ink: "#192e24",
@@ -21,6 +26,22 @@ const COLOR = {
   brand: "#2e6a4c",
   brandInk: "#185335",
   brandSoft: "#e1efdf",
+  forest: "#1f4d36",
+  onForest: "#e2ece3",
+};
+
+/** The light tiles of `index.css`: a tile's ground and its letters. */
+export const TILE: Record<TileHue, { ground: string; letters: string }> = {
+  cream: { ground: "#f3ebdd", letters: "#6b5530" },
+  green: { ground: "#ddebd8", letters: "#2e5a2a" },
+  peach: { ground: "#f6e0d5", letters: "#7a3b22" },
+  lilac: { ground: "#e8e6f0", letters: "#444066" },
+  blue: { ground: "#e3eef4", letters: "#2f5266" },
+  red: { ground: "#f7dcd6", letters: "#8a2e22" },
+  butter: { ground: "#fbf0c9", letters: "#6b5410" },
+  amber: { ground: "#fbebd0", letters: "#7a4a00" },
+  grey: { ground: "#eeeae0", letters: "#5f655e" },
+  tin: { ground: "#e2e6ec", letters: "#3b4656" },
 };
 
 const MARGIN = 80;
@@ -36,6 +57,9 @@ export async function drawCard(card: ShareCard, words: CardWords): Promise<File>
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2d canvas");
   switch (card.kind) {
+    case "monthly":
+      drawMonthly(ctx, card, words);
+      break;
     case "milestone":
       drawMilestone(ctx, card, words);
       break;
@@ -43,7 +67,8 @@ export async function drawCard(card: ShareCard, words: CardWords): Promise<File>
       drawInvite(ctx, card, words);
       break;
   }
-  drawFooter(ctx, logo, COLOR.ink, COLOR.ink2);
+  if (card.kind === "monthly") drawFooter(ctx, logo, COLOR.card, COLOR.onForest);
+  else drawFooter(ctx, logo, COLOR.ink, COLOR.ink2);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("the canvas gave no picture");
   return new File([blob], cardFileName(card), { type: "image/png" });
@@ -51,7 +76,7 @@ export async function drawCard(card: ShareCard, words: CardWords): Promise<File>
 
 /** A canvas does not wait for a web font: text drawn before it has loaded stays in the fallback. */
 async function loadFonts() {
-  const letters = "AZaz09äöüß€%~✓";
+  const letters = "AZaz09äöüß€%~×–";
   await Promise.allSettled([
     document.fonts.load(`650 80px ${DISPLAY}`, letters),
     document.fonts.load(`800 40px ${SANS}`, letters),
@@ -83,6 +108,106 @@ function drawFooter(ctx: Ink, logo: HTMLImageElement, ink: string, quiet: string
     color: quiet,
     align: "right",
     width: 500,
+  });
+}
+
+const GAP = 20;
+
+/** A period's savings over the mosaic of its foods, on the dark green of the Impact page. */
+function drawMonthly(ctx: Ink, card: Extract<ShareCard, { kind: "monthly" }>, words: CardWords) {
+  const { t, language } = words;
+  ctx.fillStyle = COLOR.forest;
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  const { columns, rows, tiles, more } = mosaicLayout(card.rescued.foods);
+  const cell = (INNER - (columns - 1) * GAP) / columns;
+  const mosaic = Math.max(0, rows * (cell + GAP) - GAP);
+  // A short mosaic would leave its hole at the bottom. Half of it goes above the period.
+  const top = 100 + (4 * (cell + GAP) - GAP - mosaic) / 2;
+
+  const line = { family: SANS, color: COLOR.onForest, width: INNER };
+  text(ctx, periodName(card, language), MARGIN, top + 20, { ...line, weight: 800, size: 42 });
+  text(ctx, savedMoney(card, language), MARGIN, top + 160, {
+    ...line,
+    weight: 650,
+    size: 140,
+    family: DISPLAY,
+    color: COLOR.card,
+  });
+  text(ctx, t("shareCard.monthly.saved"), MARGIN, top + 222, { ...line, weight: 800, size: 42 });
+
+  const at = ({ x, y, w, h }: MosaicSlot) => ({
+    x: MARGIN + x * (cell + GAP),
+    y: top + 276 + y * (cell + GAP),
+    width: w * (cell + GAP) - GAP,
+    height: h * (cell + GAP) - GAP,
+  });
+  for (const { slot, item } of tiles) drawFood(ctx, item, at(slot), language);
+  if (more) {
+    const { x, y, width, height } = at(more.slot);
+    roundRect(ctx, x, y, width, height, 28, "rgb(255 255 255 / 0.15)");
+    text(ctx, `+${more.count}`, x + width / 2, y + height / 2 + 16, {
+      ...line,
+      weight: 800,
+      size: 46,
+      align: "center",
+      width: width - 16,
+    });
+  }
+
+  const figures = monthlyFigures(card, words);
+  const column = (INNER - (figures.length - 1) * GAP * 2) / figures.length;
+  figures.forEach(({ value, label }, index) => {
+    const x = MARGIN + index * (column + GAP * 2);
+    const y = top + 276 + mosaic + 74;
+    text(ctx, value, x, y, {
+      ...line,
+      weight: 650,
+      size: 64,
+      family: DISPLAY,
+      color: COLOR.card,
+      width: column,
+    });
+    text(ctx, label, x, y + 42, { ...line, weight: 700, size: 32, width: column, lines: 2 });
+  });
+}
+
+function drawFood(
+  ctx: Ink,
+  { food, variant, units }: RescuedFood,
+  place: { x: number; y: number; width: number; height: number },
+  language: CardWords["language"],
+) {
+  const { x, y, width, height } = place;
+  const { ground, letters } = TILE[food.tile];
+  roundRect(ctx, x, y, width, height, 28, ground);
+  const size = Math.min(width, height) * 0.72;
+  if (food.icon) {
+    const { nodes } = resolveIllustration(food.icon, variant, false);
+    illustration(ctx, nodes, x + (width - size) / 2, y + (height - size) / 2, size);
+  } else {
+    text(ctx, food.short[language] || food.short.de, x + width / 2, y + height / 2 + size * 0.18, {
+      weight: 800,
+      size: size * 0.5,
+      family: SANS,
+      color: letters,
+      align: "center",
+      width: width - 16,
+    });
+  }
+  if (units < 2) return;
+  // On the corner and not in it, as on the app's tiles, so it does not cover a small picture.
+  const badge = { width: 26 + 17 * `×${units}`.length, height: 42 };
+  const left = x + width - badge.width + 12;
+  const top = y - 14;
+  roundRect(ctx, left - 5, top - 5, badge.width + 10, badge.height + 10, 26, COLOR.forest);
+  roundRect(ctx, left, top, badge.width, badge.height, 21, COLOR.brand);
+  text(ctx, `×${units}`, left + badge.width / 2, top + 31, {
+    weight: 800,
+    size: 28,
+    family: SANS,
+    color: COLOR.card,
+    align: "center",
+    width: badge.width,
   });
 }
 

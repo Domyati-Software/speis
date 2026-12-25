@@ -1,9 +1,10 @@
+/// <reference lib="esnext.temporal" />
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import type { ShareCard } from "../src/share/cards";
-import { signIn } from "./support";
+import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const wasm = readFileSync(
   createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm"),
@@ -58,7 +59,28 @@ async function invite(page: Page, householdId: string): Promise<string> {
   return (await (await created).json()).url;
 }
 
+const food = (id: string, icon: "milk" | "carrot" | null, tile: "blue" | "peach" | "cream") => ({
+  food: { id, names: { de: id, en: id }, short: { de: "Ab", en: "Ab" }, icon, tile, homemade: false },
+  variant: null,
+  units: 3,
+});
+
 const CARDS: ShareCard[] = [
+  {
+    kind: "monthly",
+    month: "2026-12-01",
+    savedCents: 2340,
+    currency: "EUR",
+    estimated: true,
+    usedPercent: 92,
+    rescued: {
+      range: "month",
+      eaten: 7,
+      frozen: 2,
+      avoided: 1,
+      foods: [food("a", "milk", "blue"), food("b", "carrot", "peach"), food("c", null, "cream")],
+    },
+  },
   { kind: "milestone", milestone: 1000 },
   {
     kind: "invite",
@@ -167,4 +189,68 @@ test("a milestone is shared from its celebration", async ({ page }) => {
   await counted;
   await expect(page.getByRole("link", { name: "Vorrat", exact: true })).toBeVisible();
   await expect(celebration).toBeHidden();
+});
+
+/** Eats and freezes food in time, skips a purchase and throws one thing away. */
+async function rescueFood(page: Page, householdId: string) {
+  const location_id = await fridge(page, householdId);
+  const [milk, bread] = [
+    await foodId(page, householdId, "Milch"),
+    await foodId(page, householdId, "Brot"),
+  ];
+  const lot = (food_id: string) => ({ food_id, location_id, expires_on: day(1) });
+  const add = { type: "add", date_kind: "best_before", unit_price_cents: 189 };
+  await sendCommands(page, householdId, [
+    { ...add, ...lot(milk), units: 3 },
+    { ...add, ...lot(bread), units: 2 },
+    { type: "use_up", lot: lot(milk), units: 2 },
+    { type: "use_up", lot: lot(bread), units: 1 },
+    { type: "discard", lot: lot(milk), units: 1 },
+  ]);
+}
+
+const MONTH = new Intl.DateTimeFormat("de", { month: "long", year: "numeric" });
+
+test("a month's savings are shared from the balance with the figures it shows", async ({
+  page,
+}) => {
+  await phoneShareSheet(page, "sends");
+  const householdId = await signIn(page);
+  await rescueFood(page, householdId);
+  await page.goto(`/h/${householdId}/waste`);
+  const hero = page.locator("section", { hasText: "Eure Ersparnis" });
+  await expect(hero).toContainText("5,67 €");
+  await expect(page.getByText("75 % gegessen oder eingefroren")).toBeVisible();
+  await hero.getByRole("button", { name: "Teilen" }).click();
+
+  const sheet = page.getByRole("dialog", { name: "Ersparnis teilen" });
+  await expect(sheet.getByRole("img")).toHaveAccessibleName(
+    `${MONTH.format(new Date())}: 5,67 € gespart, 3 Artikel gerettet, 75 % gegessen oder eingefroren`,
+  );
+  await sheet.getByRole("button", { name: "Teilen", exact: true }).click();
+  const [file] = await sharedFiles(page);
+  expect(file).toMatchObject({ name: `speis-${day(0).slice(0, 7)}.png`, type: "image/png" });
+  expect(file?.text).toBeUndefined();
+});
+
+test("the recap at the start of a month shares the month before", async ({ page }) => {
+  const householdId = await signIn(page);
+  await rescueFood(page, householdId);
+  const stats = await (await page.request.get(`/api/households/${householdId}/stats`)).json();
+  await page.route("**/stats", (route) =>
+    route.fulfill({
+      json: { ...stats, rescued_cents_last_month: stats.rescued_cents_this_month },
+    }),
+  );
+  // The browser is in the next month, so the report it asks for is the one of the rescues above.
+  const now = Temporal.Now.zonedDateTimeISO();
+  await page.clock.setFixedTime(now.with({ day: 1 }).add({ months: 1 }).epochMilliseconds);
+  await page.goto(`/h/${householdId}`);
+  const recap = page.locator(".surface-report", { hasText: "-Rückblick" });
+  await expect(recap).toContainText("5,67 €");
+  await recap.getByRole("button", { name: "Teilen" }).click();
+  const sheet = page.getByRole("dialog", { name: "Ersparnis teilen" });
+  await expect(sheet.getByRole("img")).toHaveAccessibleName(
+    `${MONTH.format(now.epochMilliseconds)}: 5,67 € gespart, 3 Artikel gerettet, 75 % gegessen oder eingefroren`,
+  );
 });

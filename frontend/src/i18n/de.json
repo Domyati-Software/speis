@@ -1118,6 +1118,15 @@
     "textCopied": "Als Text kopiert",
     "shareFailed": "Teilen ging nicht. Speichere das Bild und verschick es dann.",
     "failed": "Das Bild ließ sich nicht erstellen.",
+    "monthly": {
+      "title": "Ersparnis teilen",
+      "saved": "gespart",
+      "rescued_one": "Artikel gerettet",
+      "rescued_other": "Artikel gerettet",
+      "avoided_one": "nicht doppelt gekauft",
+      "avoided_other": "nicht doppelt gekauft",
+      "used": "gegessen oder eingefroren"
+    },
     "milestone": {
       "title": "Meilenstein teilen",
       "line": "Unser Vorrat hat keine blinden Flecken mehr."
