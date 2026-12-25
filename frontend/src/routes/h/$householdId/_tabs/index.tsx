@@ -3,9 +3,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
-import { useFoodMap, useHousehold, useImpact, useStock } from "../../../../data/queries";
+import { useHousehold, useStock } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
-import { ShareSavings } from "../../../../share/ShareSavings";
+import { ShareLastMonth } from "../../../../share/ShareSavings";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
@@ -101,18 +101,9 @@ function MonthlyRecap({
           })}
         </span>
       </Link>
-      <ShareLastMonth
-        householdId={householdId}
-        month={new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10) as IsoDate}
-      />
+      <ShareLastMonth householdId={householdId} today={today} />
     </div>
   );
-}
-
-/** The recap knows only last month's euro total. Its card needs the whole report. */
-function ShareLastMonth({ householdId, month }: { householdId: string; month: IsoDate }) {
-  const report = useImpact(householdId, "month", month).data;
-  return <ShareSavings report={report} foods={useFoodMap(householdId)} />;
 }
 
 /** The reminder offer, with the check before the next shop inside it or in its place. */

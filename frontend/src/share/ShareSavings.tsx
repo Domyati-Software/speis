@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { components } from "../api/schema";
+import { useFoodMap, useImpact } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import type { IsoDate } from "../ui/model";
 import type { RescuedFood } from "../ui/rescued";
 import { monthlyCard, type ShareCard } from "./cards";
 import { ShareCardSheet } from "./ShareCardSheet";
@@ -38,4 +40,13 @@ export function ShareSavings({
       )}
     </>
   );
+}
+
+/** The share action of the recap, which knows only last month's euro total. The card needs the
+ * whole report. */
+export function ShareLastMonth({ householdId, today }: { householdId: string; today: IsoDate }) {
+  const [year = 0, month = 1] = today.split("-").map(Number);
+  const lastMonth = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10) as IsoDate;
+  const report = useImpact(householdId, "month", lastMonth).data;
+  return <ShareSavings report={report} foods={useFoodMap(householdId)} />;
 }
