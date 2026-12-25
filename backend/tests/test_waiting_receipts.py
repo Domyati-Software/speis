@@ -154,12 +154,15 @@ async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
         routes,
         "in_worker",
         AsyncMock(
-            return_value=parse_text(
-                "REWE\nEUR\n"
-                "H-MILCH MINUS L     1,89 B\n"
-                "SCHLAGSAHNE         0,99 B\n"
-                "SUMME EUR           2,88\n",
-                PHOTO_PARSERS,
+            return_value=(
+                parse_text(
+                    "REWE\nEUR\n"
+                    "H-MILCH MINUS L     1,89 B\n"
+                    "SCHLAGSAHNE         0,99 B\n"
+                    "SUMME EUR           2,88\n",
+                    PHOTO_PARSERS,
+                ),
+                [],
             )
         ),
     )
@@ -187,7 +190,7 @@ async def test_parking_an_empty_photo_is_rejected(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
+        routes, "in_worker", AsyncMock(return_value=(StoreReceipt(store="rewe", lines=[]), []))
     )
     photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
 
@@ -332,7 +335,7 @@ async def test_a_photo_without_lines_is_not_saved(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
+        routes, "in_worker", AsyncMock(return_value=(StoreReceipt(store="rewe", lines=[]), []))
     )
     photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
 
@@ -360,7 +363,7 @@ async def test_a_second_photo_of_the_same_receipt_finds_the_first(
     read = parse_text(
         "REWE\nEUR\nH-MILCH MINUS L     1,89 B\nSUMME EUR           1,89\n", PHOTO_PARSERS
     )
-    monkeypatch.setattr(routes, "in_worker", AsyncMock(return_value=read))
+    monkeypatch.setattr(routes, "in_worker", AsyncMock(return_value=(read, [])))
     ids = []
     for corpus in ("rewe-torn-single-item", "aldi-sued"):
         photo = (CORPUS / corpus / "1.jpg").read_bytes()

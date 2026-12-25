@@ -155,7 +155,7 @@ def test_collection_refuses_oversized_ocr_before_parsing(
     text: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(routes, "photo_read", lambda _: photo.PhotoRead(text, []))
-    assert routes._capture_job([b"photo"]) == OcrRead("", None, "receipt_too_large")
+    assert routes._capture_job([b"photo"])[0] == OcrRead("", None, "receipt_too_large")
 
 
 async def test_a_model_reads_a_photo_no_parser_reads(
@@ -235,11 +235,11 @@ async def test_the_models_read_while_our_ocr_does(
         model_started.set()
         return ModelAnswer(MODEL_READ, {})
 
-    async def read_ours(images: list[bytes]) -> OcrRead:
+    async def in_worker(*_: object) -> tuple[OcrRead, routes.Rows]:
         ocr_saw_it.append(await anyio.to_thread.run_sync(model_started.wait, 5))
-        return collect.ocr_read(REWE_TEXT)
+        return collect.ocr_read(REWE_TEXT), []
 
-    monkeypatch.setattr(routes, "read_ours", read_ours)
+    monkeypatch.setattr(routes, "in_worker", in_worker)
     monkeypatch.setattr(routes, "check_photo", lambda images: list(map(jpeg, images)))
     async with member(settings, fake_google, Collector(bucket, {"model": model}), "cleo") as home:
         response = await home.read_receipt_photo(b"photo")

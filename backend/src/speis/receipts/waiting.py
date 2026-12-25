@@ -4,6 +4,10 @@ Every receipt Speis reads for a household waits here: one read in the app, maile
 the shortcut. Adding it takes it off the list through the `take_receipt` command, so it is added
 once; throwing it away deletes it. Each step logs one `waiting_receipt` record without lines,
 prices or store, so the log drain can count how many were saved, opened, added or thrown away.
+
+A photo that was read incompletely waits with its receipt, so that whoever opens it, on any
+device, can find what is missing. A photo and the places of the lines on it are saved and replaced
+together, and both go when the receipt goes. Undoing an add brings back only the receipt.
 """
 
 import hashlib
@@ -19,9 +23,10 @@ from sqlalchemy import and_, delete, false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from speis.db.models import WaitingReceipt
+from speis.db.models import WaitingReceipt, WaitingReceiptPhoto
 from speis.households.service import lock_household
 from speis.receipts.lines import AmountMissing, ItemsMissing
+from speis.receipts.locate import PhotoBox
 from speis.stock.state import WaitingBefore
 
 logger = logging.getLogger(__name__)
@@ -45,6 +50,15 @@ class Kept(NamedTuple):
     receipt: WaitingReceipt
     # False when the receipt already waited, so nobody hears of it twice.
     new: bool
+    # Whether the photos it waits with, if any, are the ones uploaded now.
+    same_photos: bool = True
+
+
+class PhotoPage(NamedTuple):
+    """A JPEG to keep, and where each line of the receipt is on it."""
+
+    content: bytes
+    boxes: list[list[PhotoBox]]
 
 
 class WaitingReceiptSource(Protocol):
@@ -125,10 +139,11 @@ async def keep_waiting(
     via: Via,
     capture_id: UUID | None = None,
     upload: bytes | None = None,
+    photos: Sequence[PhotoPage] = (),
 ) -> Kept:
     """Saves the receipt to wait, or finds it already waiting from the same upload, or with the
-    same lines read within REPEAT_WINDOW. Arrivals of one household take turns, so two at once
-    cannot both miss each other."""
+    same lines read within REPEAT_WINDOW. Then its photos give way to these. Arrivals of one
+    household take turns, so two at once cannot both miss each other."""
     row = waiting_receipt(household_id, receipt, capture_id, upload)
     await lock_household(db, household_id, resource="waiting-receipts")
     repeat = await db.scalar(
@@ -151,9 +166,31 @@ async def keep_waiting(
         await db.flush()
     else:
         row = repeat
+    same_upload = upload is not None and row.upload_digest == upload
+    if photos and (repeat is None or not same_upload):
+        await _replace_photos(db, row.id, photos)
+        # The same photo again has to find the boxes that belong to it.
+        row.upload_digest = upload
+        same_upload = True
     step: Step = "saved" if repeat is None else "repeated"
     log_step(step, household_id, row.id, via=via, lines=len(row.lines))
-    return Kept(row, new=repeat is None)
+    return Kept(row, new=repeat is None, same_photos=same_upload)
+
+
+async def _replace_photos(db: AsyncSession, receipt_id: UUID, photos: Sequence[PhotoPage]) -> None:
+    await db.execute(
+        delete(WaitingReceiptPhoto).where(WaitingReceiptPhoto.receipt_id == receipt_id)
+    )
+    db.add_all(
+        WaitingReceiptPhoto(
+            receipt_id=receipt_id,
+            page=page,
+            content=photo.content,
+            boxes=[msgspec.to_builtins([box.corners for box in line]) for line in photo.boxes],
+        )
+        for page, photo in enumerate(photos)
+    )
+    await db.flush()
 
 
 async def take_waiting(

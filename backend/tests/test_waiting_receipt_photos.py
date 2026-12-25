@@ -1,0 +1,329 @@
+"""Tests for the photo of an incompletely read receipt: when it waits with the receipt, who sees
+it, and that it never outlives the receipt or shows places measured on another photo."""
+
+from collections.abc import Awaitable, Callable, Sequence
+from io import BytesIO
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from PIL import Image
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from speis.receipts import routes
+from speis.receipts.inbound import forget_old_receipts
+from speis.receipts.lines import ItemsMissing, ReceiptLine
+from speis.receipts.locate import PhotoBox
+from speis.receipts.photo import Word
+from speis.receipts.stores import StoreReceipt
+from tests.conftest import MakeUser
+from tests.stock_helpers import Home, command, join, receipt_pdf
+
+type Sessions = async_sessionmaker[AsyncSession]
+type Reads = Callable[..., None]
+
+MILK_LINE = ReceiptLine(text="H-MILCH", name="H-MILCH", units=1, unit_price_cents=189)
+CREAM_LINE = ReceiptLine(text="SCHLAGSAHNE", name="SCHLAGSAHNE", units=1, unit_price_cents=99)
+INCOMPLETE = StoreReceipt(store="rewe", lines=[MILK_LINE, CREAM_LINE], missing=ItemsMissing(2))
+COMPLETE = StoreReceipt(store="rewe", lines=[MILK_LINE, CREAM_LINE])
+
+
+def jpeg(shade: int = 255) -> bytes:
+    out = BytesIO()
+    Image.new("RGB", (60, 80), (shade, shade, shade)).save(out, "JPEG")
+    return out.getvalue()
+
+
+def printed(name: str, top: float, page: int = 0) -> list[Word]:
+    corners = ((0.1, top), (0.5, top), (0.5, top + 0.02), (0.1, top + 0.02))
+    return [Word(name, 0, 0, 0, boxes=(PhotoBox(page, corners),))]
+
+
+@pytest.fixture
+def reads(monkeypatch: pytest.MonkeyPatch) -> Reads:
+    """`reads(receipt, *rows)` is what our reader finds on every photo from then on."""
+
+    def set_read(receipt: StoreReceipt, *rows: Sequence[Word]) -> None:
+        async def in_worker(*_: object) -> object:
+            return receipt, rows
+
+        monkeypatch.setattr(routes, "in_worker", in_worker)
+
+    return set_read
+
+
+async def scan(home: Home, *images: bytes, save: bool = True) -> dict[str, Any]:
+    response = await home.client.post(
+        f"/api/households/{home.id}/receipts/photo",
+        params={"save": str(save).lower()},
+        files=[("file", ("bon.jpg", image, "image/jpeg")) for image in images],
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def waiting_url(home_id: str, receipt_id: str) -> str:
+    return f"/api/households/{home_id}/receipts/waiting/{receipt_id}"
+
+
+async def reopened(home: Home, receipt_id: str) -> dict[str, Any]:
+    return await home.get_json(f"receipts/waiting/{receipt_id}")
+
+
+def tops(receipt: dict[str, Any]) -> list[list[tuple[int, float]]]:
+    """The page and top edge of each item's boxes."""
+    return [
+        [(box["page"], box["corners"][0][1]) for box in item.get("boxes", [])]
+        for item in receipt["items"]
+    ]
+
+
+async def saved_photos(sessions: Sessions) -> int:
+    async with sessions() as db:
+        return (await db.execute(text("select count(*) from waiting_receipt_photos"))).scalar_one()
+
+
+async def test_every_member_reopens_an_incomplete_receipt_with_its_photo(
+    anna: Home, make_user: MakeUser, reads: Reads
+) -> None:
+    ben = await join(anna, await make_user("Ben"))
+    reads(INCOMPLETE, printed("H-MILCH", 0.3), printed("SCHLAGSAHNE", 0.2, page=1))
+    pages = [jpeg(200), jpeg(100)]
+
+    scanned = await scan(anna, *pages)
+    opened = await reopened(ben, scanned["waiting_id"])
+
+    assert tops(scanned) == [[(0, 0.3)], [(1, 0.2)]]
+    assert opened == scanned
+    assert len(opened["photos"]) == 2
+    for photo_id, page in zip(opened["photos"], pages, strict=True):
+        shown = await ben.client.get(
+            f"{waiting_url(ben.id, scanned['waiting_id'])}/photos/{photo_id}"
+        )
+        assert shown.status_code == 200
+        assert shown.content == page
+        assert shown.headers["content-type"] == "image/jpeg"
+        assert shown.headers["cache-control"] == "private, no-store"
+        assert shown.headers["x-content-type-options"] == "nosniff"
+
+
+async def test_a_photo_answers_strangers_like_an_unknown_receipt(
+    anna: Home, make_user: MakeUser, reads: Reads
+) -> None:
+    stranger = await Home.of(await make_user("Mallory"))
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    scanned = await scan(anna, jpeg())
+    receipt_id, (photo_id,) = scanned["waiting_id"], scanned["photos"]
+
+    unknown = await stranger.client.get(f"{waiting_url(anna.id, str(uuid4()))}/photos/{uuid4()}")
+    assert unknown.status_code == 404
+    for path in (waiting_url(anna.id, receipt_id), waiting_url(stranger.id, receipt_id)):
+        answer = await stranger.client.get(f"{path}/photos/{photo_id}")
+        assert (answer.status_code, answer.json()) == (404, unknown.json())
+    # The address of a page holds only under its own receipt.
+    elsewhere = await anna.client.get(f"{waiting_url(anna.id, str(uuid4()))}/photos/{photo_id}")
+    assert elsewhere.status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("receipt", "rows"),
+    [
+        (COMPLETE, [printed("H-MILCH", 0.3)]),
+        (INCOMPLETE, [printed("Danke", 0.3)]),
+        (INCOMPLETE, []),
+    ],
+    ids=["nothing missing", "no line found on the photo", "no words"],
+)
+async def test_a_photo_that_helps_nobody_is_not_kept(
+    receipt: StoreReceipt, rows: list[list[Word]], anna: Home, reads: Reads, sessions: Sessions
+) -> None:
+    reads(receipt, *rows)
+
+    scanned = await scan(anna, jpeg())
+
+    assert await saved_photos(sessions) == 0
+    opened = await reopened(anna, scanned["waiting_id"])
+    assert opened == scanned
+    assert "photos" not in opened
+    assert all("boxes" not in item for item in opened["items"])
+
+
+async def test_a_photo_read_without_saving_leaves_nothing_behind(
+    anna: Home, reads: Reads, sessions: Sessions
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+
+    scanned = await scan(anna, jpeg(), save=False)
+
+    assert await saved_photos(sessions) == 0
+    assert "photos" not in scanned
+
+
+async def add(home: Home, receipt_id: str, _: Sessions) -> None:
+    taken = command("take_receipt", receipt_id=receipt_id)
+    await home.send(taken, home.add(receipt=taken["id"]))
+
+
+async def throw_away(home: Home, receipt_id: str, _: Sessions) -> None:
+    assert (await home.client.delete(waiting_url(home.id, receipt_id))).status_code == 204
+
+
+async def wait_two_weeks(_: Home, __: str, sessions: Sessions) -> None:
+    async with sessions.begin() as db:
+        await db.execute(text("update waiting_receipts set received_at = now() - interval '15 d'"))
+        await forget_old_receipts(db)
+
+
+async def delete_account(home: Home, _: str, __: Sessions) -> None:
+    assert (await home.client.delete("/api/me")).status_code == 204
+
+
+@pytest.mark.parametrize("end", [add, throw_away, wait_two_weeks, delete_account])
+async def test_the_photo_goes_with_the_receipt(
+    end: Callable[[Home, str, Sessions], Awaitable[None]],
+    anna: Home,
+    reads: Reads,
+    sessions: Sessions,
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    scanned = await scan(anna, jpeg())
+    assert await saved_photos(sessions) == 1
+
+    await end(anna, scanned["waiting_id"], sessions)
+
+    assert await saved_photos(sessions) == 0
+
+
+async def test_undoing_an_add_brings_the_receipt_back_without_its_photo(
+    anna: Home, reads: Reads
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    receipt_id = (await scan(anna, jpeg()))["waiting_id"]
+    taken = command("take_receipt", receipt_id=receipt_id)
+    await anna.send(taken)
+
+    await anna.send(command("undo", event_id=taken["id"]))
+
+    opened = await reopened(anna, receipt_id)
+    assert [item["name"] for item in opened["items"]] == ["H-MILCH", "SCHLAGSAHNE"]
+    assert opened["missing"] == {"type": "items_missing", "count": 2}
+    assert "photos" not in opened
+    assert tops(opened) == [[], []]
+
+
+async def test_the_same_photo_again_finds_its_saved_places(anna: Home, reads: Reads) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    first = await scan(anna, jpeg())
+    reads(INCOMPLETE, printed("H-MILCH", 0.9))
+
+    assert await scan(anna, jpeg()) == first
+
+
+async def test_another_photo_of_the_receipt_replaces_photo_and_places_together(
+    anna: Home, reads: Reads, sessions: Sessions
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3), printed("SCHLAGSAHNE", 0.4))
+    first = await scan(anna, jpeg(200), jpeg(201))
+    reads(INCOMPLETE, printed("H-MILCH", 0.6))
+
+    second = await scan(anna, jpeg(100))
+
+    assert second["waiting_id"] == first["waiting_id"]
+    assert tops(second) == [[(0, 0.6)], []]
+    assert await reopened(anna, first["waiting_id"]) == second
+    assert await scan(anna, jpeg(100)) == second
+    assert await saved_photos(sessions) == 1
+    url = waiting_url(anna.id, first["waiting_id"])
+    # A device that still shows the first photo's places cannot load the second one under them.
+    for outdated in first["photos"]:
+        assert (await anna.client.get(f"{url}/photos/{outdated}")).status_code == 404
+    shown = await anna.client.get(f"{url}/photos/{second['photos'][0]}")
+    assert shown.content == jpeg(100)
+
+
+async def test_another_photo_without_places_shows_none_and_keeps_the_saved_ones(
+    anna: Home, reads: Reads
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    first = await scan(anna, jpeg(200))
+    reads(INCOMPLETE)
+
+    second = await scan(anna, jpeg(100))
+
+    assert second["waiting_id"] == first["waiting_id"]
+    assert "photos" not in second
+    assert tops(second) == [[], []]
+    assert await reopened(anna, first["waiting_id"]) == first
+
+
+async def test_a_pdf_of_the_receipt_shows_no_photo(anna: Home) -> None:
+    response = await anna.client.post(
+        f"/api/households/{anna.id}/receipts",
+        params={"save": "true"},
+        files={"file": ("b.pdf", receipt_pdf("H-MILCH  1,89 B"), "application/pdf")},
+    )
+
+    assert "photos" not in response.json()
+
+
+async def test_photo_and_items_added_by_hand_move_with_the_receipt(
+    anna: Home, reads: Reads
+) -> None:
+    cabin = (await anna.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    there = await Home.of(anna.client, cabin)
+    reads(INCOMPLETE, printed("H-MILCH", 0.3), printed("SCHLAGSAHNE", 0.4))
+    scanned = await scan(anna, jpeg())
+    receipt_id, (photo_id,) = scanned["waiting_id"], scanned["photos"]
+    lines = [
+        {"text": item["text"], "name": item["name"], "units": item["units"]}
+        for item in scanned["items"]
+    ]
+    butter = {"text": None, "name": "Butter", "units": 2, "manual": True}
+    move = f"{waiting_url(anna.id, receipt_id)}/move"
+
+    moved = await anna.client.post(move, json={"destination_id": cabin, "lines": [*lines, butter]})
+
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["lines"] == 3
+    opened = await reopened(there, receipt_id)
+    assert [(i["name"], i["units"], i.get("manual")) for i in opened["items"]] == [
+        ("H-MILCH", 1, None),
+        ("SCHLAGSAHNE", 1, None),
+        ("Butter", 2, True),
+    ]
+    assert tops(opened) == [[(0, 0.3)], [(0, 0.4)], []]
+    shown = await anna.client.get(f"{waiting_url(cabin, receipt_id)}/photos/{photo_id}")
+    assert shown.content == jpeg()
+    gone = await anna.client.get(f"{waiting_url(anna.id, receipt_id)}/photos/{photo_id}")
+    assert gone.status_code == 404
+
+    # Moving back with another item by hand, and without the first, replaces them.
+    salt = {"text": None, "name": "Salz", "units": 1, "manual": True}
+    back = await anna.client.post(
+        f"{waiting_url(cabin, receipt_id)}/move",
+        json={"destination_id": anna.id, "lines": [*lines, salt]},
+    )
+    assert back.status_code == 200, back.text
+    returned = await reopened(anna, receipt_id)
+    assert [item["name"] for item in returned["items"]] == ["H-MILCH", "SCHLAGSAHNE", "Salz"]
+    assert returned["photos"] == [photo_id]
+
+
+async def test_a_move_refuses_more_items_by_hand_than_a_receipt_has(
+    anna: Home, reads: Reads
+) -> None:
+    cabin = (await anna.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    reads(INCOMPLETE)
+    receipt_id = (await scan(anna, jpeg()))["waiting_id"]
+    lines = [{"text": name, "name": name, "units": 1} for name in ("H-MILCH", "SCHLAGSAHNE")]
+    by_hand = {"text": None, "name": "Butter", "units": 1, "manual": True}
+    many = [by_hand] * (routes.MAX_SEARCH_KEYS + 1)
+
+    refused = await anna.client.post(
+        f"{waiting_url(anna.id, receipt_id)}/move",
+        json={"destination_id": cabin, "lines": [*lines, *many]},
+    )
+
+    assert refused.status_code == 413
+    assert len((await reopened(anna, receipt_id))["items"]) == 2
