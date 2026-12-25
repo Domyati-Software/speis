@@ -6,20 +6,9 @@ import { useHousehold } from "../data/queries";
 import type { ShareCard } from "../share/cards";
 import { ShareCardSheet } from "../share/ShareCardSheet";
 import { Icon } from "./Icon";
+import { highestMilestone, type ItemMilestone } from "./milestones";
 import { useOverlay } from "./overlay";
 import { useLanguage } from "./parts";
-
-export const ITEM_MILESTONES = [50, 100, 500, 1000] as const;
-export type ItemMilestone = (typeof ITEM_MILESTONES)[number];
-
-/** Highest milestone reached for `totalAdded`, or 0 when below the first milestone. */
-export function highestMilestone(totalAdded: number): ItemMilestone | 0 {
-  let reached: ItemMilestone | 0 = 0;
-  for (const milestone of ITEM_MILESTONES) {
-    if (totalAdded >= milestone) reached = milestone;
-  }
-  return reached;
-}
 
 const CONFETTI: readonly {
   dx: string;

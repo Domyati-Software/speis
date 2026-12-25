@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import type { ShareCard } from "../src/share/cards";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { foodId, fridge, keepMonth, sendCommands, signIn, signUp, toHousehold } from "./support";
 
 const wasm = readFileSync(
   createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm"),
@@ -174,6 +174,10 @@ test("the keyboard stays in the sheet while the card is drawn", async ({ page })
   await expect(opener).toBeFocused();
 });
 
+/** Moves the phone's installed clock on to `time`. */
+const phoneAt = async (page: Page, time: number) =>
+  page.clock.fastForward(time - (await page.evaluate(() => Date.now())));
+
 test("an invite that expires while its card is open is replaced, not sent", async ({ page }) => {
   await phoneShareSheet(page, "sends");
   const householdId = await signIn(page);
@@ -183,12 +187,10 @@ test("an invite that expires while its card is open is replaced, not sent", asyn
   const sheet = page.getByRole("dialog", { name: "Einladung als Karte" });
   await expect(sheet.getByRole("img")).toBeVisible();
 
-  const phoneAt = async (time: number) =>
-    page.clock.fastForward(time - (await page.evaluate(() => Date.now())));
   const end = Date.parse(first.expires_at);
-  await phoneAt(end - 60_000);
+  await phoneAt(page, end - 60_000);
   await expect(sheet.getByRole("button", { name: "Teilen", exact: true })).toBeEnabled();
-  await phoneAt(end + 1000);
+  await phoneAt(page, end + 1000);
   await expect(sheet.getByText("Diese Einladung ist abgelaufen.")).toBeVisible();
   await expect(sheet.getByRole("img")).toBeHidden();
   await expect(page.getByRole("button", { name: /Teilen|teilen|kopieren|speichern/ })).toHaveCount(
@@ -207,7 +209,59 @@ test("an invite that expires while its card is open is replaced, not sent", asyn
   const [sent] = await qrText(Buffer.from(file?.bytes ?? []));
   expect(sent).toContain("/invite/");
   expect(sent).not.toBe(first.url);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "QR-Code zeigen" })).toBeFocused();
 });
+
+for (const [place, makeInvite] of [
+  ["settings", async (page: Page) => void (await invite(page, await signIn(page)))],
+  [
+    "the welcome",
+    async (page: Page) => {
+      await signUp(page);
+      await toHousehold(page);
+      await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+      await page.getByRole("button", { name: "Jemanden einladen" }).click();
+    },
+  ],
+] as const) {
+  test(`in ${place}, closing the card of an expired or renewed invite puts focus on its button`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let end = Date.now();
+    await page.route("**/invites", async (route) => {
+      const response = await route.fetch();
+      end += 86_400_000;
+      const expires_at = new Date(end).toISOString();
+      await route.fulfill({ response, json: { ...(await response.json()), expires_at } });
+    });
+    await makeInvite(page);
+    const show = page.getByRole("button", { name: "QR-Code zeigen" });
+    const renew = page.getByRole("button", { name: "Neue Einladung erstellen" });
+    const sheet = page.getByRole("dialog", { name: "Einladung als Karte" });
+    const expireWithCardOpen = async () => {
+      await show.click();
+      await expect(sheet.getByRole("img")).toBeVisible();
+      await phoneAt(page, end + 1000);
+      await expect(sheet.getByText("Diese Einladung ist abgelaufen.")).toBeVisible();
+    };
+
+    await expireWithCardOpen();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(renew).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expireWithCardOpen();
+    await sheet.getByRole("button", { name: "Neue Einladung erstellen" }).click();
+    await expect(sheet.getByRole("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(show).toBeFocused();
+  });
+}
 
 test("closing the share sheet without sending is not an error", async ({ page }) => {
   await phoneShareSheet(page, "closes");
@@ -294,37 +348,50 @@ test("a milestone is shared from its celebration", async ({ page }) => {
   await expect(celebration).toBeHidden();
 });
 
-type Stats = {
-  rescued_cents_this_month: number;
-  last_month_start: string;
-};
-
-/** What the server counts for the household, and the month it is in. Every other date of a test
- * comes from this month: the runner or the phone can already be in the next one. */
-async function serverCount(page: Page, householdId: string) {
+/** The month the household is in, read once. Every date of a test comes from it, so midnight at the
+ * end of a month can fall anywhere in the test. */
+async function householdMonth(page: Page, householdId: string): Promise<Temporal.PlainDate> {
   const response = await page.request.get(`/api/households/${householdId}/stats`);
-  const stats: Stats = await response.json();
-  const month = Temporal.PlainDate.from(stats.last_month_start).add({ months: 1 });
-  return { stats, month };
+  const { last_month_start }: { last_month_start: string } = await response.json();
+  return Temporal.PlainDate.from(last_month_start).add({ months: 1 });
 }
 
-/** Eats three things in time and throws one away, so nothing is left to ask about later. */
-async function rescueFood(page: Page, householdId: string) {
+/** Sets the phone to the start of `month`, eats three things in time and throws one away, so
+ * nothing is left to ask about later. */
+async function rescueFood(page: Page, householdId: string, month: Temporal.PlainDate) {
+  const start = month.toZonedDateTime("Europe/Berlin");
+  await page.clock.setFixedTime(start.epochMilliseconds);
   const location_id = await fridge(page, householdId);
-  const [milk, bread] = [
-    await foodId(page, householdId, "Milch"),
-    await foodId(page, householdId, "Brot"),
-  ];
-  const lot = (food_id: string) => ({ food_id, location_id, expires_on: day(1) });
-  const add = { type: "add", date_kind: "best_before", unit_price_cents: 189 };
+  const expires_on = month.add({ days: 1 }).toString();
+  const milk = { food_id: await foodId(page, householdId, "Milch"), location_id, expires_on };
+  const bread = { food_id: await foodId(page, householdId, "Brot"), location_id, expires_on };
+  const occurred_at = start.toString({ timeZoneName: "never" });
+  const add = { type: "add", occurred_at, date_kind: "best_before", unit_price_cents: 189 };
   await sendCommands(page, householdId, [
-    { ...add, ...lot(milk), units: 3 },
-    { ...add, ...lot(bread), units: 1 },
-    { type: "use_up", lot: lot(milk), units: 2 },
-    { type: "use_up", lot: lot(bread), units: 1 },
-    { type: "discard", lot: lot(milk), units: 1 },
+    { ...add, ...milk, units: 3 },
+    { ...add, ...bread, units: 1 },
+    { type: "use_up", occurred_at, lot: milk, units: 2 },
+    { type: "use_up", occurred_at, lot: bread, units: 1 },
+    { type: "discard", occurred_at, lot: milk, units: 1 },
   ]);
 }
+
+/** What the server counts once `month` is the household's last month. */
+async function statsAfter(page: Page, householdId: string, month: Temporal.PlainDate) {
+  const household = `/api/households/${householdId}`;
+  const stats = await (await page.request.get(`${household}/stats`)).json();
+  const report = await (await page.request.get(`${household}/impact?month=${month}`)).json();
+  return {
+    ...stats,
+    rescued_cents_last_month: report.rescued_cents,
+    last_month_start: month.toString(),
+  };
+}
+
+/** The month the next Impact report is asked for. Without one the server reports on its own month,
+ * which here has the same figures. */
+const askedMonth = async (page: Page) =>
+  new URL((await page.waitForRequest("**/impact?*")).url()).searchParams.get("month");
 
 const monthName = (month: Temporal.PlainDate) =>
   month.toLocaleString("de", { month: "long", year: "numeric" });
@@ -334,8 +401,9 @@ test("a month's savings are shared from the balance with the figures it shows", 
 }) => {
   await phoneShareSheet(page, "sends");
   const householdId = await signIn(page);
-  await rescueFood(page, householdId);
-  const { month } = await serverCount(page, householdId);
+  const month = await householdMonth(page, householdId);
+  await rescueFood(page, householdId, month);
+  await keepMonth(page, month.toZonedDateTime("Europe/Berlin"));
   await page.goto(`/h/${householdId}/waste`);
   const hero = page.locator("section", { hasText: "Eure Ersparnis" });
   await expect(hero).toContainText("5,67 €");
@@ -357,25 +425,22 @@ test("a month's savings are shared from the balance with the figures it shows", 
   expect(file?.text).toBeUndefined();
 });
 
-/** An hour of the first day after `month` on a phone in this zone. The server is still in `month`,
- * so the report the recap asks for is the one of the food rescued today. */
+/** An hour of the first day after `month` on a phone in this zone. */
 const firstDayAfter = (month: Temporal.PlainDate, timeZone: string, hour: number) =>
   month.add({ months: 1 }).toZonedDateTime({ timeZone, plainTime: { hour } }).epochMilliseconds;
 
 test("the recap at the start of a month shares the month before", async ({ page }) => {
   const householdId = await signIn(page);
-  await rescueFood(page, householdId);
-  const { stats, month } = await serverCount(page, householdId);
-  const turned = {
-    ...stats,
-    rescued_cents_last_month: stats.rescued_cents_this_month,
-    last_month_start: month.toString(),
-  };
+  const month = await householdMonth(page, householdId);
+  await rescueFood(page, householdId, month);
+  const turned = await statsAfter(page, householdId, month);
   await page.route("**/stats", (route) => route.fulfill({ json: turned }));
   await page.clock.setFixedTime(firstDayAfter(month, "Europe/Berlin", 12));
+  const asked = askedMonth(page);
   await page.goto(`/h/${householdId}`);
   const recap = page.locator(".surface-report", { hasText: "-Rückblick" });
   await expect(recap).toContainText("5,67 €");
+  expect(await asked).toBe(month.toString());
   await recap.getByRole("button", { name: "Teilen" }).click();
   const sheet = page.getByRole("dialog", { name: "Ersparnis teilen" });
   await expect(sheet.getByRole("img")).toHaveAccessibleName(
@@ -388,10 +453,16 @@ test.describe("on a phone in Tokyo with a household in Berlin", () => {
 
   test("the recap waits until the household's month has turned", async ({ page }) => {
     const householdId = await signIn(page);
-    await rescueFood(page, householdId);
-    const { stats, month } = await serverCount(page, householdId);
+    const month = await householdMonth(page, householdId);
+    await rescueFood(page, householdId, month);
+    const turned = await statsAfter(page, householdId, month);
     // Until midnight in Berlin the server's last month is the one before the month that just ended.
-    let answer: object = { ...stats, rescued_cents_last_month: 1000, week_streak: 7 };
+    let answer: object = {
+      ...turned,
+      rescued_cents_last_month: 1000,
+      last_month_start: month.subtract({ months: 1 }).toString(),
+      week_streak: 7,
+    };
     await page.route("**/stats", (route) => route.fulfill({ json: answer }));
     // 5:00 in Tokyo is 21:00 or 22:00 of the day before in Berlin, and 12:00 is past its midnight.
     await page.clock.setFixedTime(firstDayAfter(month, "Asia/Tokyo", 5));
@@ -401,15 +472,13 @@ test.describe("on a phone in Tokyo with a household in Berlin", () => {
     const recap = page.locator(".surface-report", { hasText: "-Rückblick" });
     await expect(recap).toHaveCount(0);
 
-    answer = {
-      ...stats,
-      rescued_cents_last_month: stats.rescued_cents_this_month,
-      last_month_start: month.toString(),
-    };
+    answer = turned;
     await page.clock.setFixedTime(firstDayAfter(month, "Asia/Tokyo", 12));
+    const asked = askedMonth(page);
     await page.reload();
     await expect(recap).toContainText(`${month.toLocaleString("de", { month: "long" })}-Rückblick`);
     await expect(recap).toContainText("5,67 €");
+    expect(await asked).toBe(month.toString());
     await recap.getByRole("button", { name: "Teilen" }).click();
     await expect(
       page.getByRole("dialog", { name: "Ersparnis teilen" }).getByRole("img"),
@@ -421,8 +490,9 @@ test.describe("on a phone in Tokyo with a household in Berlin", () => {
 
 test("the recap offers no card when its month has nothing to show", async ({ page }) => {
   const householdId = await signIn(page);
-  const { stats, month } = await serverCount(page, householdId);
-  const turned = { ...stats, rescued_cents_last_month: 567, last_month_start: month.toString() };
+  const month = await householdMonth(page, householdId);
+  const stats = await statsAfter(page, householdId, month);
+  const turned = { ...stats, rescued_cents_last_month: 567 };
   await page.route("**/stats", (route) => route.fulfill({ json: turned }));
   await page.clock.setFixedTime(firstDayAfter(month, "Europe/Berlin", 12));
   const answered = page.waitForResponse("**/impact?*");

@@ -360,8 +360,9 @@ describe("toStockItems", () => {
     needs_review: false,
     estimated: false,
     added_by: ANNA,
-    added_at: "2026-12-01T10:00:00+01:00",
-    last_confirmed_at: "2026-12-03T10:00:00+01:00",
+    // Noon on the phone's own clock: the app shows the day it was there, in any time zone.
+    added_at: new Date(2026, 11, 1, 12).toISOString(),
+    last_confirmed_at: new Date(2026, 11, 3, 12).toISOString(),
     last_confirmed_by: BEN,
   };
 
