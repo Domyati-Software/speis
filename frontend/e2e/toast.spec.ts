@@ -551,6 +551,19 @@ test("a finger on the toast keeps it past its five seconds, until it lifts", asy
   await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
 });
 
+test("a toast a screen reader rests on stays past its five seconds", async ({ page }) => {
+  await page.clock.install();
+  const { answer } = await eatLastYoghurt(page);
+  await answer();
+  // A screen reader moves the focus without a key press or a touch.
+  await stopOf(page).focus();
+  await page.clock.fastForward(20_000);
+  await expect(stopOf(page)).toBeVisible();
+  await stopOf(page).blur();
+  await page.clock.fastForward(5000);
+  await expect(cardOf(page)).toBeHidden();
+});
+
 test("a refusal that replaces the toast during a touch on undo runs nothing", async ({ page }) => {
   const id = await signIn(page);
   await sendCommands(page, id, [

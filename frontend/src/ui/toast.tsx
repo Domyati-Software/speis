@@ -115,8 +115,7 @@ function ToastCard({
 }) {
   const { t } = useTranslation();
   const [pointer, setPointer] = useState<number>();
-  // A toast that got shorter under a finger would let its click through to the page.
-  const [touchedHeight, setTouchedHeight] = useState<number>();
+  const [touched, setTouched] = useState<{ id: number; height: number }>();
   const [hover, setHover] = useState<number>();
   const [focus, setFocus] = useState<number>();
   const paused =
@@ -149,19 +148,20 @@ function ToastCard({
       key={toast.id}
       onPointerDown={(e) => {
         setPointer(e.pointerId);
-        setTouchedHeight(e.currentTarget.offsetHeight);
+        setTouched({ id: toast.id, height: e.currentTarget.offsetHeight });
       }}
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") setHover(toast.id);
       }}
       onPointerLeave={() => setHover(undefined)}
       onFocus={(e) => {
-        // A click leaves its focus behind and would stop the time for good.
-        if (e.target.matches(":focus-visible")) setFocus(toast.id);
+        // A touch or click leaves its focus behind, which would stop the time for good.
+        if (touched?.id !== toast.id || e.target.matches(":focus-visible")) setFocus(toast.id);
       }}
       onBlur={() => setFocus(undefined)}
       role={toast.tone === "error" ? "alert" : "status"}
-      style={{ minHeight: touchedHeight }}
+      // A toast that got shorter under a finger would let its click through to the page.
+      style={{ minHeight: touched?.height }}
       className={`pointer-events-auto relative flex min-h-14 w-full flex-wrap content-end items-center gap-x-2.5 overflow-hidden rounded-2xl py-1.5 pr-1.5 pl-4 text-control font-bold leading-snug shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] ${tone.card}`}
     >
       <div

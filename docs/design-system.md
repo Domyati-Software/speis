@@ -139,7 +139,7 @@ A toast says what an action did and offers to undo it. `useToast` shows one. `us
 
 - Every toast stands in the same place: at the top of the screen, below the notch, over every page and sheet. The server can change a toast while a finger is on its way to undo, and pages and sheets change underneath. Undo stays where it is through all of that because its place depends on none of it. Do not give a page or a sheet a place for toasts.
 - The buttons are the last row, undo on the right with its arrow. A longer message or a second button makes the toast grow upwards. The server's answer may change the message, the second button and the colours.
-- A button acts only on a press that began on it. A finger on the toast keeps it there.
+- A button acts only on a press that began on it. A finger on the toast keeps it there, and so does the focus of a keyboard or a screen reader.
 - A message takes at most three lines and then ends with “…”. The name comes first in most messages, so a very long name can cut off what happened to it.
 - A toast stays for five seconds, and starts them again when the server changes it or a finger leaves it. For that time it may cover the top 130 px below the notch: the header, a title and part of Back or Close. Anything someone needs right after an action belongs further down.
 - A sheet that is open while a toast appears passes `toasts`. It then ends below that place, so a toast never covers its heading or its Close button.
