@@ -168,6 +168,15 @@ function avatarOf(household: Household, userId: string | null): MemberRef | null
   return household.members.length > 1 ? memberRef(household, userId) : null;
 }
 
+/** The places in the order of `ids`. One that `ids` does not know, such as a new one, stays last. */
+export function inOrder<Place extends { id: string }>(
+  places: readonly Place[],
+  ids: readonly string[],
+): Place[] {
+  const known = ids.flatMap((id) => places.filter((place) => place.id === id));
+  return [...known, ...places.filter((place) => !ids.includes(place.id))];
+}
+
 /** Its units are pieces or portions that go one at a time, not packs with a fill level. */
 export function isCounted(food: Pick<FoodChoice, "homemade" | "packSize">): boolean {
   return food.homemade || food.packSize !== null;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type FoodChoice, householdShelfLives, type Location, predictionAt } from "../ui/model";
 import type { Lot } from "./apply";
 import {
+  inOrder,
   piecesIn,
   shoppingId,
   toCategories,
@@ -154,6 +155,24 @@ describe("toHousehold", () => {
     expect(household.thisMonth).toEqual({ eaten: 4, frozen: 1, discarded: 1 });
     expect(household.lastMonth).toEqual({ eaten: 2, frozen: 0, discarded: 3 });
     expect([household.weekStreak, household.weekKept]).toEqual([5, true]);
+  });
+});
+
+describe("inOrder", () => {
+  const places = ["fridge", "pantry", "new"].map((id) => ({ id }));
+
+  it("keeps a place that was added since, after the ordered ones", () => {
+    expect(inOrder(places, ["pantry", "fridge"]).map(({ id }) => id)).toEqual([
+      "pantry",
+      "fridge",
+      "new",
+    ]);
+  });
+
+  it("does not bring back a place that is gone, and changes nothing the second time", () => {
+    const once = inOrder(places, ["gone", "new", "pantry", "fridge"]);
+    expect(once.map(({ id }) => id)).toEqual(["new", "pantry", "fridge"]);
+    expect(inOrder(once, ["gone", "new", "pantry", "fridge"])).toEqual(once);
   });
 });
 

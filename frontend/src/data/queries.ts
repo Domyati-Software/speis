@@ -1,7 +1,5 @@
 import {
-  hashKey,
   type QueryClient,
-  type QueryKey,
   queryOptions,
   useMutation,
   useQuery,
@@ -34,6 +32,7 @@ import { useLanguage, useName } from "../ui/parts";
 import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
+  inOrder,
   toCategories,
   toFoods,
   toHistory,
@@ -49,7 +48,6 @@ import {
   withPendingLinks,
 } from "./map";
 import { applyAll, prepareBatch } from "./optimistic";
-import { type Outcome, outcomeOf } from "./outcome";
 import type {
   Alias,
   ApiCatalog,
@@ -63,6 +61,7 @@ import type {
   SpeisData,
 } from "./speis";
 import { keys, type Sync } from "./sync";
+import { unsavedChanges, useUnsaved } from "./unsaved";
 
 export { keys };
 
@@ -80,95 +79,12 @@ export function useData(): SpeisData {
   return useSpeis().data;
 }
 
-/** A change that is shown at once and sent later: `save` sends it, `undo` takes it back. */
-export type Deferred = { save: () => Promise<Outcome>; undo: () => void };
-
-/** Calls `then` once the server has answered the query again, or nobody needs it any more. */
-function onNextAnswer(client: QueryClient, queryHash: string, then: () => void) {
-  const stop = client.getQueryCache().subscribe((event) => {
-    if (event.query.queryHash !== queryHash) return;
-    const answered =
-      event.type === "updated" && event.action.type === "success" && !event.action.manual;
-    if (!answered && event.type !== "removed") return;
-    stop();
-    then();
-  });
-}
-
-/**
- * Changes a page shows while their toast still offers to undo them, each made to the data of one
- * query. They stay out of the cache, which holds only what the server said, and each reader makes
- * them to that. So an answer that arrives in the meantime cannot bring back what someone just
- * removed.
- */
-function unsavedChanges<T>() {
-  type Unsaved = { queryHash: string; change: (shown: T) => T };
-  let list: readonly Unsaved[] = [];
-  const readers = new Set<() => void>();
-  const update = (next: typeof list) => {
-    list = next;
-    for (const read of readers) read();
-  };
-  return {
-    list: () => list,
-    subscribe(read: () => void) {
-      readers.add(read);
-      return () => void readers.delete(read);
-    },
-    add(
-      client: QueryClient,
-      queryKey: QueryKey,
-      change: (shown: T) => T,
-      request: () => Promise<unknown>,
-    ): Deferred {
-      const unsaved = { queryHash: hashKey(queryKey), change };
-      const drop = () => update(list.filter((other) => other !== unsaved));
-      const ask = () => void client.invalidateQueries({ queryKey, exact: true });
-      const undo = () => {
-        drop();
-        ask();
-      };
-      update([...list, unsaved]);
-      const save = async () => {
-        const outcome = await outcomeOf(request);
-        if (outcome.kind === "unknown") {
-          // The server may have it. It stays as it is shown until the server says what holds.
-          onNextAnswer(client, unsaved.queryHash, drop);
-          ask();
-          return outcome;
-        }
-        if (outcome.kind === "saved")
-          client.setQueryData<T>(queryKey, (saved) => saved && change(saved));
-        undo();
-        return outcome;
-      };
-      return { save, undo };
-    },
-  };
-}
-
 const unsavedHouseholds = unsavedChanges<Household>();
 const unsavedMe = unsavedChanges<Me | null>();
 const unsavedMailboxes = unsavedChanges<string[]>();
 const unsavedReceipts = unsavedChanges<WaitingReceipt[]>();
 const unsavedAddresses = unsavedChanges<string | null>();
 const unsavedShortcuts = unsavedChanges<ApiReceiptShortcutLink>();
-
-/** The unsaved changes to a query's data: `pending` when there are any, `apply` makes them. */
-function useUnsaved<T>(
-  { subscribe, list }: ReturnType<typeof unsavedChanges<T>>,
-  queryKey: QueryKey,
-) {
-  const all = useSyncExternalStore(subscribe, list, list);
-  const queryHash = hashKey(queryKey);
-  return useMemo(() => {
-    const changes = all.filter((unsaved) => unsaved.queryHash === queryHash);
-    return {
-      pending: changes.length > 0,
-      apply: (saved: T) => changes.reduce((shown, { change }) => change(shown), saved),
-    };
-  }, [all, queryHash]);
-}
 
 export const meQuery = (data: SpeisData) =>
   queryOptions({
@@ -988,7 +904,7 @@ export function useHouseholdAdmin(householdId: string) {
         defer(
           (shown) => ({
             ...shown,
-            locations: locationIds.flatMap((id) => shown.locations.filter((l) => l.id === id)),
+            locations: inOrder(shown.locations, locationIds),
           }),
           () => data.orderLocations(householdId, locationIds).then(store),
         ),
