@@ -140,6 +140,9 @@ test.describe("screenshots of home", () => {
       await route.fulfill({ status: 503 });
     });
     await page.goto(`/h/${householdId}`);
+    // The held request keeps the network busy, so the page counts as whole once its last part,
+    // the offer, has arrived. A capture before that measures a page that is still growing.
+    await expect(invite(page)).toBeVisible();
     await capture(page, "statistics-loading-phone-full", page.locator("[aria-busy=true]"), {
       settled: false,
     });
