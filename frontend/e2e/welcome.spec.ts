@@ -232,22 +232,31 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   const sample = page.getByRole("img", { name: "Beispiel-Kassenbon" });
   await expect(sample).toContainText("KÄSEKUCHEN");
   await expect(sample).toContainText("KORNMARKT");
-  await expect(sample.locator("li")).toHaveCount(7);
-  await expect(sample).toContainText(/SUMME EUR\s*12,93/);
+  await expect(sample.locator("li")).toHaveCount(11);
+  await expect(sample).toContainText(/SUMME EUR\s*20,59/);
   const initialSize = page.viewportSize();
-  await page.setViewportSize({ width: 320, height: 640 });
-  await expect(sample).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Beispielbon scannen" })).toBeInViewport({
-    ratio: 1,
-  });
-  await expect(page.getByRole("button", { name: "Überspringen" })).toBeInViewport({ ratio: 1 });
+  for (const size of [
+    { width: 320, height: 640 },
+    { width: 360, height: 760 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect(sample).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Beispielbon scannen" })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByRole("button", { name: "Überspringen" })).toBeInViewport({ ratio: 1 });
+    // Nothing scrolls: the whole step fits beside the receipt.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
+  }
   if (initialSize) await page.setViewportSize(initialSize);
   await page.getByRole("button", { name: "Beispielbon scannen" }).click();
 
   const list = page.getByRole("region", { name: "Kassenbon" });
   const orangeJuiceHint = list.getByText(/ORANG\.SFT steht für Orangensaft/);
   const cakeHint = list.getByText("Käsekuchen oder Käse?");
-  await expect(list.getByText("Speis hat alle 7 Artikel gelesen")).toBeVisible();
+  await expect(
+    list.getByRole("heading", { name: "Speis hat 7 von 11 Artikeln erkannt" }),
+  ).toBeVisible();
   await expect(orangeJuiceHint).toBeHidden();
   await expect(cakeHint).toBeHidden();
   await list.getByRole("button", { name: "4 Artikel prüfen" }).click();
@@ -338,7 +347,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(sponge).toHaveAccessibleDescription(/Spülschwamm/);
   await sponge.click();
   await expect(list.getByRole("button", { name: "Kein Lebensmittel · 1" })).toBeVisible();
-  await expect(list.getByRole("checkbox")).toHaveCount(6);
+  await expect(list.getByRole("checkbox")).toHaveCount(10);
   await expect(list.getByText("Braucht ein Lebensmittel")).toBeHidden();
   await expect(list.getByRole("checkbox", { name: /^Weintrauben · Grün/ })).toBeChecked();
   await expect(list.getByRole("checkbox", { name: /^Kuchen · KÄSEKUCHEN/ })).toBeChecked();
@@ -530,6 +539,105 @@ test("analytics tell a skipped practice from a finished one", async ({ page }) =
   ]);
 });
 
+/** Opens the sample review as someone new, with the writes sent since. */
+async function scanSample(page: Page) {
+  await signUp(page);
+  await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
+  const sent = writes(page);
+  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await expect(list.getByRole("button", { name: "4 Artikel prüfen" })).toBeVisible();
+  return { list, sent };
+}
+
+/** Finds a food in the ordinary search that the open line leads to. */
+async function searchAndPick(page: Page, dialog: string, query: string, food: RegExp) {
+  const picker = page.getByRole("dialog", { name: dialog });
+  await picker.getByRole("searchbox").fill(query);
+  await picker.getByRole("button", { name: food }).first().click();
+  await expect(picker).toBeHidden();
+}
+
+test("someone who knows what to do fixes lines without the guide, which then covers the rest", async ({
+  page,
+}) => {
+  const { list, sent } = await scanSample(page);
+  const recognized = list.getByRole("heading", { name: "Speis hat 7 von 11 Artikeln erkannt" });
+  await expect(recognized).toBeInViewport({ ratio: 1 });
+  await expect(
+    list.getByRole("img", {
+      name: "Milch, Tomaten, Bananen, Joghurt, Eier, Butter und Nudeln",
+      exact: true,
+    }),
+  ).toBeInViewport({ ratio: 1 });
+  const milk = list.getByRole("checkbox", { name: /^Milch/ });
+  await milk.click();
+  await expect(milk).not.toBeChecked();
+  await milk.click();
+  await expect(milk).toBeChecked();
+
+  await list.getByRole("button", { name: /^ORANG\.SFT 1L/ }).click();
+  await searchAndPick(page, "Welches Lebensmittel ist das?", "Orangensaft", /^Orangensaft /);
+  await expect(list.getByRole("checkbox", { name: /^Orangensaft/ })).toBeChecked();
+  await expect(list.getByRole("button", { name: "3 Artikel prüfen" })).toBeVisible();
+
+  const sponge = list.getByRole("listitem").filter({ hasText: "SPÜLSCHWAMM" });
+  // On a short phone the line is below the fold. After the fix the page moves by no more than the
+  // line that left.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await sponge.getByRole("button", { name: "Kein Lebensmittel" }).scrollIntoViewIfNeeded();
+  const scroller = list.locator(".overflow-y-auto");
+  const lineHeight = (await sponge.boundingBox())?.height ?? 0;
+  const before = await scroller.evaluate((element) => element.scrollTop);
+  expect(before).toBeGreaterThan(0);
+  await sponge.getByRole("button", { name: "Kein Lebensmittel" }).click();
+  const start = list.getByRole("button", { name: "2 Artikel prüfen" });
+  await expect(start).toBeVisible();
+  const after = await scroller.evaluate((element) => element.scrollTop);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(lineHeight);
+  expect(after).toBeGreaterThan(0);
+  await expect(list.getByText("Käsekuchen oder Käse?")).toBeHidden();
+  await expect(recognized).toHaveCount(1);
+
+  await start.click();
+  await expect(recognized).toHaveCount(0);
+  await expect(list.getByText("Käsekuchen oder Käse?")).toBeVisible();
+  await expect(list.getByText("ORANG.SFT steht für Orangensaft")).toHaveCount(0);
+  await expect(list.getByRole("button", { name: /^Lebensmittel ändern: Käse/ })).toBeInViewport();
+  expect(sent).toEqual([]);
+});
+
+test("fixing every line directly ends the review without the guide", async ({ page }) => {
+  const { list, sent } = await scanSample(page);
+  await list.getByRole("button", { name: /^Lebensmittel ändern: Käse/ }).click();
+  await searchAndPick(page, "Anderes Lebensmittel wählen", "Kuchen", /^Kuchen /);
+  await expect(list.getByRole("button", { name: "3 Artikel prüfen" })).toBeVisible();
+  await list.getByRole("button", { name: /^WEINTRAUBEN GRÜN/ }).click();
+  await searchAndPick(page, "Welches Lebensmittel ist das?", "Weintrauben", /^Weintrauben /);
+  await expect(list.getByRole("button", { name: "2 Artikel prüfen" })).toBeVisible();
+  const spongeLine = list.getByRole("listitem").filter({ hasText: "SPÜLSCHWAMM" });
+  await spongeLine.getByRole("button", { name: "Kein Lebensmittel" }).click();
+  await expect(list.getByRole("button", { name: "1 Artikel prüfen" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Fertig" })).toHaveCount(0);
+  await expect(list.getByText(/^Tipp auf eine Zeile/)).toBeVisible();
+  await list.getByRole("button", { name: /^ORANG\.SFT 1L/ }).click();
+  await searchAndPick(page, "Welches Lebensmittel ist das?", "Orangensaft", /^Orangensaft /);
+
+  await expect(list.getByRole("button", { name: /Artikel prüfen/ })).toHaveCount(0);
+  await expect(
+    list.getByRole("heading", { name: "Speis hat 7 von 11 Artikeln erkannt" }),
+  ).toBeVisible();
+  await expect(list.getByText(/^Tipp auf eine Zeile/)).toHaveCount(0);
+  await list.getByRole("button", { name: "Fertig" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Einmal korrigieren. Speis merkt es sich." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: /Beim nächsten Scan dieses Bons.*4 Artikeln/ }),
+  ).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
 test("home replays just the receipt and lets a solo owner finish inviting", async ({ page }) => {
   const id = await signIn(page);
   const home = new URL(`/h/${id}`, page.url()).href;
@@ -539,7 +647,9 @@ test("home replays just the receipt and lets a solo owner finish inviting", asyn
   const sent = writes(page);
   await replay.click();
   await page.getByRole("button", { name: "Beispielbon scannen" }).click();
-  await expect(page.getByText("Speis hat alle 7 Artikel gelesen")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Speis hat 7 von 11 Artikeln erkannt" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Kassenbon schließen", exact: true }).click();
   await page.getByRole("button", { name: "Überspringen" }).click();
   await expect(page).toHaveURL(home);
