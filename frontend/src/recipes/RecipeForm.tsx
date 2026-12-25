@@ -5,6 +5,7 @@ import { NewProduct, type NewProductAdd } from "../add/NewProduct";
 import { creationCategories, creationCommands } from "../data/commands";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import type { FoodChoice } from "../ui/model";
 import { PrimaryButton } from "../ui/parts";
 import { ConfirmSheet, DangerButton } from "../ui/Sheet";
@@ -107,7 +108,7 @@ export function RecipeForm({
     send(deleteRecipeCommand(recipeId));
     settled.current = true;
     toast({
-      message: t("recipes.edit.deleted", { name: recipe.name }),
+      message: t("recipes.edit.deleted", { name: nameIn(recipe.name) }),
       undo: () => send(saveRecipeCommand(recipeId, recipe)),
     });
     void navigate({ to: "/h/$householdId/recipes", params: { householdId }, replace: true });

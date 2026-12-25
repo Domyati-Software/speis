@@ -9,7 +9,9 @@ import {
   fridge,
   holdAnswer,
   middleOf,
+  openLotDate,
   type Point,
+  saveLotDate,
   sendCommands,
   signIn,
 } from "./support";
@@ -400,13 +402,14 @@ const LONG_NAME =
   "Selbstgemachte Hühnersuppe mit Gemüse, Nudeln, Petersilie und ganz viel Liebdran";
 const LONG_VARIETY = "nach dem Rezept von Oma Erika aus Husum!";
 
-for (const { language, eaten, stop, off, fine, label } of [
+for (const { language, eaten, stop, off, fine, again, label } of [
   {
     language: "Deutsch",
     eaten: "Gegessen",
     stop: "Nicht nachkaufen",
-    off: "Automatisches Nachkaufen für Hähnchenbrust deaktiviert",
+    off: "Hähnchenbrust: automatisches Nachkaufen aus",
     fine: /^Noch gut/,
+    again: ": wir fragen in 2 Tagen nochmal",
     label: "Datum vorbei",
   },
   {
@@ -415,6 +418,7 @@ for (const { language, eaten, stop, off, fine, label } of [
     stop: "Don’t restock",
     off: "Automatic restocking off for Chicken breast",
     fine: /^Still fine/,
+    again: ": we ask again in 2 days",
     label: "Past its date",
   },
 ] as const) {
@@ -454,11 +458,63 @@ for (const { language, eaten, stop, off, fine, label } of [
     expect(await expectReadable(page, off)).toEqual({ cut: false });
     await sheet.getByRole("button", { name: fine }).click();
     await expect(sheet.getByRole("heading", { name: /Joghurt|Yogurt/ })).toBeVisible();
-    expect(await expectReadable(page, LONG_NAME)).toEqual({ cut: true });
+    expect(await expectReadable(page, again)).toEqual({ cut: false });
     const withToast = await boxOf(sheet);
     await page.clock.fastForward(5000);
     await expect(cardOf(page)).toBeHidden();
     expect(await boxOf(sheet)).toEqual(withToast);
+  });
+}
+
+for (const screen of [PHONE, SMALL_PHONE]) {
+  test(`a name of 80 letters hides no word of what happened, ${screen.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(screen);
+    const id = await signIn(page);
+    const food_id = crypto.randomUUID();
+    const place = "Kellerregal hinten links neben der Tuere";
+    const made = await page.evaluate(
+      async ({ path, name }) => {
+        const headers = { "content-type": "application/json" };
+        const body = JSON.stringify({ name, kind: "pantry" });
+        return (await fetch(path, { method: "POST", headers, body })).ok;
+      },
+      { path: `/api/households/${id}/locations`, name: place },
+    );
+    expect(made).toBe(true);
+    await sendCommands(page, id, [
+      {
+        type: "create_food",
+        id: food_id,
+        name: LONG_NAME,
+        category: "dairy",
+        location_kind: "fridge",
+      },
+      await addOf(page, id, "Joghurt", { food_id }),
+    ]);
+    const says = async (words: string) => {
+      expect(await expectReadable(page, words)).toEqual({ cut: false });
+      // The name is there too, as far as it goes.
+      await expect(cardOf(page)).toContainText(LONG_NAME);
+    };
+    await page.goto(`/h/${id}/food/${food_id}`);
+    await page.getByRole("button", { name: "Auf die Einkaufsliste" }).click();
+    await says("steht auf der Einkaufsliste");
+    await undoOf(page).click();
+    const setDate = await openLotDate(page, page.getByRole("button", { name: "Datum ändern" }));
+    await setDate.getByRole("button", { name: "+1 Woche" }).click();
+    await saveLotDate(page);
+    await says("hält sich ~ 1 Woche");
+    await page.getByRole("button", { name: "Kühlschrank: umräumen" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: place }).click();
+    await says(": jetzt ");
+
+    await page.getByRole("button", { name: "Gegessen", exact: true }).click();
+    await expect(stopOf(page)).toBeVisible();
+    await says("zur Einkaufsliste hinzugefügt");
+    await stopOf(page).click();
+    await says("automatisches Nachkaufen aus");
   });
 }
 
@@ -476,7 +532,7 @@ test("the end of a check stays put beside a long toast, 320 px", async ({ page }
   await answer();
   await clear();
   await stopOf(page).click();
-  const off = "Automatisches Nachkaufen für Alkoholfreie Spirituose deaktiviert";
+  const off = "Alkoholfreie Spirituose: automatisches Nachkaufen aus";
   expect(await expectReadable(page, off)).toEqual({ cut: false });
   await clear();
 });
@@ -1042,7 +1098,7 @@ for (const [how, activate] of Object.entries({
     const { sent, answer } = await eatLastYoghurt(page);
     await answer();
     await activate(stopOf(page));
-    await expect(cardOf(page)).toContainText("deaktiviert");
+    await expect(cardOf(page)).toContainText("automatisches Nachkaufen aus");
     await activate(undoOf(page));
     await expect(cardOf(page)).toBeHidden();
     await eat(page, "Butter");
@@ -1061,18 +1117,6 @@ test("leaving the app deletes a storage place for good, so its undo goes too", a
   await leaveAndComeBack(page);
   await deleted;
   await expect(cardOf(page)).toBeHidden();
-});
-
-test("the tallest toast stays below an iPhone's notch", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  const cdp = await page.context().newCDPSession(page);
-  const notch = 47;
-  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: notch } });
-  const { answer } = await finishCheck(page, "Alkoholfreie Spirituose");
-  await answer();
-  await stopOf(page).click();
-  await expect(cardOf(page)).toContainText("deaktiviert");
-  expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(notch);
 });
 
 test("close stands in the same place in a short toast without undo, and works", async ({
@@ -1114,7 +1158,7 @@ test("close works beside two actions and three lines under a notch, 320 px", asy
   await page.reload();
   await eat(page, LONG_NAME);
   await expect(stopOf(page)).toBeVisible();
-  expect(await expectReadable(page, LONG_NAME.slice(0, 20))).toEqual({ cut: true });
+  expect(await expectReadable(page, "zur Einkaufsliste hinzugefügt")).toEqual({ cut: false });
   expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(notch);
   await closeOf(page).tap();
   await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);

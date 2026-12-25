@@ -4,6 +4,7 @@ import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { DisclosurePanel } from "../food/Disclosure";
 import { Icon } from "./Icon";
+import { nameIn } from "./messageName";
 import {
   abandoned,
   addDays,
@@ -120,7 +121,7 @@ export function ExpiredSheet({
   const stillFine = () => {
     undoable(
       setExpiryCommand(item, addDays(today, 2), item.dateKind, { estimated: true }),
-      t("flows.expired.checkAgain", { name: foodName }),
+      t("flows.expired.checkAgain", { name: nameIn(foodName) }),
     );
     onDone();
   };
@@ -129,7 +130,7 @@ export function ExpiredSheet({
     send(setExpiryCommand(item, item.expiresOn, kind, { estimated: item.estimated }));
     toast({
       message: t(useBy ? "flows.expired.markedBestBefore" : "flows.expired.markedUseBy", {
-        name: foodName,
+        name: nameIn(foodName),
       }),
     });
   };
@@ -150,7 +151,7 @@ export function ExpiredSheet({
               units: choice.units,
             }),
             t("flows.setDate.saved", {
-              name: partName(foodName, item, choice.units),
+              name: partName(nameIn(foodName), item, choice.units),
             }),
           );
           if (choice.expiresOn >= today && choice.units === item.units) onDone();

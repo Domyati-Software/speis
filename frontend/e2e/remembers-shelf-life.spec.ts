@@ -81,7 +81,7 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
   const setDate = await openLotDate(page, page.getByRole("button", { name: "Datum ändern" }));
   await setDate.getByRole("button", { name: "+1 Woche" }).click();
   await saveLotDate(page);
-  await expect(page.getByText(/^Speis hat dazugelernt/)).toBeVisible();
+  await expect(page.getByText(/^Dazugelernt/)).toBeVisible();
 
   // In the app, not by reloading: a reload can restore the catalog cached before the save.
   await page.getByRole("button", { name: "Zurück" }).click();
@@ -96,7 +96,7 @@ test("a learned shelf life is listed with what Speis remembers, and forgetting i
   const row = learned.getByRole("button", { name: /^Milch · Kühlschrank/ });
   await expect(row).toContainText("~ 1 Woche · gelernt aus deinem letzten Eintrag");
   if (SHOTS) {
-    await expect(page.getByText(/^Speis hat dazugelernt/)).toBeHidden({ timeout: 10_000 });
+    await expect(page.getByText(/^Dazugelernt/)).toBeHidden({ timeout: 10_000 });
     await page.screenshot({ path: `${SHOTS}/remembers-shelf-lives.png` });
   }
 

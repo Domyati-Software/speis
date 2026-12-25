@@ -42,7 +42,7 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
   await setDate.getByRole("button", { name: "+1 Woche" }).click();
   await saveLotDate(page);
   await expect(
-    page.getByText("Speis hat dazugelernt: Milch hält sich ~ 1 Woche (Kühlschrank)"),
+    page.getByText("Dazugelernt: Milch hält sich ~ 1 Woche (Kühlschrank)"),
   ).toBeVisible();
   await expect(keeps).toHaveText(
     "Kühlschrank: hält sich ~ 1 Woche · gelernt aus deinem letzten Eintrag",
@@ -64,9 +64,7 @@ test("a typed date teaches the estimate, and Speis says what it learned", async 
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await setDate.getByRole("button", { name: /^Speichern/ }).click();
   await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
-  await expect(
-    page.getByText("Speis hat dazugelernt: Milch hält sich ~ 2 Tage (Kühlschrank)"),
-  ).toBeVisible();
+  await expect(page.getByText("Dazugelernt: Milch hält sich ~ 2 Tage (Kühlschrank)")).toBeVisible();
 });
 
 test("the toast teaches the days to the date saved for part of a lot", async ({ page }) => {
@@ -94,9 +92,7 @@ test("the toast teaches the days to the date saved for part of a lot", async ({ 
   await setDate.getByRole("button", { name: "+2 Tage" }).click();
   await saveLotDate(page);
 
-  await expect(
-    page.getByText("Speis hat dazugelernt: Milch hält sich ~ 9 Tage (Kühlschrank)"),
-  ).toBeVisible();
+  await expect(page.getByText("Dazugelernt: Milch hält sich ~ 9 Tage (Kühlschrank)")).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(2);
   await expect(page.getByText("9 Tage", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^Einstellungen/ }).click();

@@ -12,6 +12,7 @@ import {
   useRecipeMatches,
 } from "../../../recipes/parts";
 import { Icon } from "../../../ui/Icon";
+import { nameIn } from "../../../ui/messageName";
 import { isOnShoppingList } from "../../../ui/model";
 import { Back, DetailPage } from "../../../ui/Page";
 import { Pill, SectionTitle, SkeletonList, useBadge } from "../../../ui/parts";
@@ -222,7 +223,7 @@ function IngredientRow({
             onClick={() =>
               undoable(
                 shoppingAddCommand({ food_id: match.ingredient.foodId }),
-                t("recipes.detail.addedOne", { name }),
+                t("recipes.detail.addedOne", { name: nameIn(name) }),
               )
             }
             className="pressable action-outline action-inline"

@@ -5,6 +5,7 @@ import { useVariantChips } from "../add/variants";
 import { normalizeVariant } from "../data/apply";
 import { setVariantCommand } from "../data/commands";
 import { useFoodMap } from "../data/queries";
+import { nameIn } from "./messageName";
 import type { Names, StockItem } from "./model";
 import { PrimaryButton, useLotName, useName, useVariantLabel } from "./parts";
 import { Sheet } from "./Sheet";
@@ -33,7 +34,7 @@ export function VariantSheet({
         onClose();
         undoable(
           setVariantCommand(item, variant),
-          t("variant.changed", { name: lotName(item, variant) }),
+          t("variant.changed", { name: nameIn(lotName(item, variant)) }),
         );
       }}
       onClose={onClose}

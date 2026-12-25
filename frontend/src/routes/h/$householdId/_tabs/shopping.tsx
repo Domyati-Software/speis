@@ -29,6 +29,7 @@ import {
   useLiveChanges,
   useStableList,
 } from "../../../../ui/LiveShopping";
+import { nameIn } from "../../../../ui/messageName";
 import type { FoodChoice, ShoppingItem, ShoppingTrip } from "../../../../ui/model";
 import {
   Avatar,
@@ -426,7 +427,7 @@ function ShoppingItemSheet({
     onClose();
     undoable(
       shoppingVariantCommand(item, variant),
-      t("variant.changed", { name: lotName(food, variant) }),
+      t("variant.changed", { name: nameIn(lotName(food, variant)) }),
     );
   };
 
@@ -485,7 +486,10 @@ function ShoppingItemSheet({
           type="button"
           onClick={() => {
             onClose();
-            undoable(shoppingRemoveCommand(item), t("shopping.removed", { name: item.name }));
+            undoable(
+              shoppingRemoveCommand(item),
+              t("shopping.removed", { name: nameIn(item.name) }),
+            );
           }}
           data-tone="danger"
           className="pressable action-outline action-compact w-full"

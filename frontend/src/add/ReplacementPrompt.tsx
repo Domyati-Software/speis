@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { answerToastMessage } from "../ui/CheckParts";
 import { answerCommand } from "../ui/checkSession";
+import { nameIn } from "../ui/messageName";
 import { formatDayMonth, type StockItem } from "../ui/model";
 import { useLanguage, useLotName } from "../ui/parts";
 import { useUndoable } from "../ui/toast";
@@ -36,7 +37,7 @@ export function ReplacementPrompt({
     undoable(
       command,
       effect.kind === "still"
-        ? t("add.replaced.kept", { name })
+        ? t("add.replaced.kept", { name: nameIn(name) })
         : answerToastMessage(t, name, item, effect),
     );
   };

@@ -73,6 +73,7 @@ import {
 import type { Command } from "../../../data/speis";
 import { type ShareSearch, shareSearch } from "../../../pwa/sharedReceipt";
 import { Icon } from "../../../ui/Icon";
+import { nameIn } from "../../../ui/messageName";
 import {
   type Category,
   type DateKind,
@@ -329,7 +330,7 @@ function Unpack({
   const removeEntry = (entry: SessionEntry) => {
     undoEntry(entry);
     toast({
-      message: t("flows.add.removed", { name: lotName(entry.food, entry.variant) }),
+      message: t("flows.add.removed", { name: nameIn(lotName(entry.food, entry.variant)) }),
       undo: () => step({ type: entry.staged ? "restore_entry" : "re_add", entry }),
     });
   };
@@ -373,7 +374,7 @@ function Unpack({
         toast({
           message:
             learnedByAdding(committed?.send) ??
-            t("add.addedOnClose", { name: lotName(open.draft.food, added.variant) }),
+            t("add.addedOnClose", { name: nameIn(lotName(open.draft.food, added.variant)) }),
           undo: () => {
             for (const id of [...sentIds].reverse()) undoCommand(id);
             step({
@@ -424,7 +425,7 @@ function Unpack({
     const added = stateRef.current.session.at(-1);
     const sentIds = result?.send.map((c) => c.id) ?? [];
     toast({
-      message: t("add.addedFromList", { name: lotName(food, item.variant) }),
+      message: t("add.addedFromList", { name: nameIn(lotName(food, item.variant)) }),
       undo:
         added && sentIds.length > 0
           ? () => {
@@ -574,7 +575,7 @@ function Unpack({
     step({ type: "set_entry_food", entryId: entry.id, food });
     const command = stateRef.current.session.find((e) => e.id === entry.id)?.commands.at(-1);
     toast({
-      message: t("fix.moved", { name: fixingName, food: name(food.names) }),
+      message: t("fix.moved", { name: nameIn(fixingName), food: nameIn(name(food.names)) }),
       undo: () => {
         if (command) undoCommand(command);
         step({ type: "restore_entry", entry });

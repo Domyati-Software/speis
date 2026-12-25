@@ -6,6 +6,7 @@ import { keys, useData, useMe } from "../data/queries";
 import type { ApiMoveReceipt } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import { HomeIconBadge } from "../ui/HomeIcon";
+import { nameIn } from "../ui/messageName";
 import type { HouseholdRef } from "../ui/model";
 import { Sheet } from "../ui/Sheet";
 import { useDismissToast, useToast } from "../ui/toast";
@@ -73,7 +74,7 @@ export function useReceiptMoves(
     undoKey.current = `move-${id}`;
     toast({
       commandId: undoKey.current,
-      message: t("add.waiting.moved", { name: to.name }),
+      message: t("add.waiting.moved", { name: nameIn(to.name) }),
       undo: () => {
         setBusy(true);
         void change(async () => {

@@ -11,6 +11,7 @@ import {
 } from "./checkSession";
 import { countedRatePerDay, type DriftReason } from "./drift";
 import { Icon, type IconName } from "./Icon";
+import { nameIn } from "./messageName";
 import {
   type FoodChoice,
   formatDayMonth,
@@ -111,27 +112,28 @@ export function answerToastMessage(
   item: StockItem,
   effect: Exclude<AnswerEffect, { kind: "still" }>,
 ): string {
+  const name = nameIn(label);
   if (effect.kind === "gone") {
     if (effect.outcome === "eaten") {
-      return t(isDrink(item) ? "actions.done.drunk" : "actions.done.eaten", { name: label });
+      return t(isDrink(item) ? "actions.done.drunk" : "actions.done.eaten", { name });
     }
     if (effect.outcome === "discarded") {
-      return t("actions.done.discarded", { name: label });
+      return t("actions.done.discarded", { name });
     }
-    return t("check.goneDone", { name: label });
+    return t("check.goneDone", { name });
   }
   if (effect.outcome.kind === "gone") {
-    return t("check.goneDone", { name: label });
+    return t("check.goneDone", { name });
   }
   if (effect.outcome.kind === "level") {
     return t("check.lessDone", {
-      name: label,
+      name,
       level: t(`level.${effect.outcome.next}`).toLowerCase(),
     });
   }
   const left =
     countLabel(t, { ...item, units: effect.outcome.left }) ?? String(effect.outcome.left);
-  return t("check.lessCounted", { name: label, left });
+  return t("check.lessCounted", { name, left });
 }
 
 export function FullCheckLink({

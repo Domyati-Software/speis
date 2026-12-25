@@ -44,7 +44,7 @@ test("cream kept at four goes on the list for what is missing", async ({ page })
   await stop.focus();
   await page.waitForTimeout(5100);
   await stop.click();
-  await expect(page.getByText("Automatisches Nachkaufen für Sahne deaktiviert")).toBeVisible();
+  await expect(page.getByText("Sahne: automatisches Nachkaufen aus")).toBeVisible();
   await expect(keep.getByText("0", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(keep.getByText("4", { exact: true })).toBeVisible();

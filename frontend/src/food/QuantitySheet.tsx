@@ -10,6 +10,7 @@ import {
 } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { Icon, type IconName } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import { isDrink, type StockItem, UNEXPLAINED } from "../ui/model";
 import {
   canEditLotPackSize,
@@ -56,16 +57,17 @@ export function QuantitySheet({
     outcome: RemovalOutcome,
     expiry: ReturnType<typeof setExpiryCommand> | null,
   ): string | null {
-    if (change > 0) return t("detail.addedMore", { name, count: change });
+    const marked = nameIn(name);
+    if (change > 0) return t("detail.addedMore", { name: marked, count: change });
     if (change < 0) {
       return typeof outcome === "object"
         ? t("flows.waste.headline", { eaten: outcome.eaten, thrown: removed - outcome.eaten })
-        : t(`actions.done.${outcome}`, { name: removed > 1 ? `${name} ×${removed}` : name });
+        : t(`actions.done.${outcome}`, { name: removed > 1 ? `${marked} ×${removed}` : marked });
     }
     if (!expiry) return null;
     return (
       learned(expiry, lot) ??
-      t("flows.setDate.saved", { name: partName(name, lot, expiry.units ?? undefined) })
+      t("flows.setDate.saved", { name: partName(marked, lot, expiry.units ?? undefined) })
     );
   }
   function save(outcome: RemovalOutcome = "gone") {

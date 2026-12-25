@@ -497,7 +497,7 @@
       "savedAmount": "Nice save! {{price}} saved — skipped {{name}}",
       "skipped": "Skipped {{name}}",
       "updated": "Updated stock for {{name}}",
-      "removed": "{{count}} {{name}} removed from stock, added to list",
+      "removed": "{{count}} {{name}} removed from stock, added to list",
       "lastSeen_one": "Last seen {{count}} day ago",
       "lastSeen_other": "Last seen {{count}} days ago"
     },
@@ -1268,7 +1268,7 @@
       "more": "One more",
       "bestBeforeInfo": "Best before is about quality, not safety — look, smell, and taste after the date.",
       "useByInfo": "Health risk past this date — harmful bacteria can grow even if it looks and smells fine.",
-      "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
+      "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
     },
     "add": {
       "fromList_one": "{{count}} of {{total}} from your list",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import { addDays, formatDayMonth, relativeDay, shortNames } from "../ui/model";
 import { Segmented, Tile, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
@@ -63,7 +64,7 @@ export function CookSheet({
     send(...commands);
     const undoable = commands.filter((c) => c.type !== "create_food").reverse();
     toast({
-      message: t("recipes.cook.cooked", { name: match.recipe.name }),
+      message: t("recipes.cook.cooked", { name: nameIn(match.recipe.name) }),
       undo:
         undoable.length > 0
           ? () => {

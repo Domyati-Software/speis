@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useRemoveMcpConnection, useSetMcpHouseholds } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpToken } from "../data/speis";
+import { nameIn } from "../ui/messageName";
 import { PrimaryButton, useLanguage } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { useToast } from "../ui/toast";
@@ -122,7 +123,7 @@ function useRemoval({ householdId, connection, onDisconnected }: ConnectionProps
   const change = useServerChange();
   const removal = useRemoveMcpConnection(householdId, connection.id);
   const { name, households } = connection;
-  const household = households.find((h) => h.id === householdId)?.name;
+  const household = households.find((h) => h.id === householdId)?.name ?? "";
 
   const remove = async (from: "here" | "everywhere") => {
     if (removal.isPending || !(await change(() => removal.mutateAsync(from)))) return;
@@ -130,8 +131,8 @@ function useRemoval({ householdId, connection, onDisconnected }: ConnectionProps
     toast({
       message:
         from === "everywhere"
-          ? t("household.mcp.revoked", { name })
-          : t("household.mcp.removed", { name, household }),
+          ? t("household.mcp.revoked", { name: nameIn(name) })
+          : t("household.mcp.removed", { name: nameIn(name), household: nameIn(household) }),
     });
   };
   return { pending: removal.isPending, remove };
@@ -162,8 +163,11 @@ function HouseholdsSheet({
     onClose();
     toast({
       message: t("household.mcp.householdsSaved", {
-        name,
-        households: quotedNames(chosen, language),
+        name: nameIn(name),
+        households: quotedNames(
+          chosen.map((h) => ({ name: nameIn(h.name) })),
+          language,
+        ),
       }),
     });
   };

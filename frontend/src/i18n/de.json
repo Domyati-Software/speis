@@ -434,7 +434,7 @@
   },
   "shopping": {
     "stop": "Nicht nachkaufen",
-    "off": "Automatisches Nachkaufen für {{name}} deaktiviert",
+    "off": "{{name}}: automatisches Nachkaufen aus",
     "restocked": "{{name}} zur Einkaufsliste hinzugefügt",
     "emptyTitle": "Deine Liste ist leer",
     "autoEntry": "{{name}} von selbst hinzugefügt",
@@ -497,7 +497,7 @@
       "savedAmount": "Geld gespart! {{name}} übersprungen · {{price}}",
       "skipped": "{{name}} übersprungen",
       "updated": "Vorrat für {{name}} aktualisiert",
-      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt",
+      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt",
       "lastSeen_one": "Zuletzt vor {{count}} Tag gesehen",
       "lastSeen_other": "Zuletzt vor {{count}} Tagen gesehen"
     },
@@ -1268,7 +1268,7 @@
       "more": "Eins mehr",
       "bestBeforeInfo": "MHD ist kein Verfallsdatum – danach einfach schauen, riechen, probieren.",
       "useByInfo": "Gesundheitsrisiko nach Ablauf – gefährliche Keime sieht und riecht man nicht.",
-      "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
+      "learned": "Dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
       "fromList_one": "{{count}} von {{total}} aus deiner Liste",
