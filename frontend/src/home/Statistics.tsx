@@ -117,7 +117,9 @@ function Previews({ householdId, figures }: { householdId: string; figures: Figu
     <>
       {trend && <TrendCard householdId={householdId} trend={trend} currency={currency} />}
       {(saves.length > 0 || wasted.length > 0) && (
-        <div className="grid gap-3 @min-[36rem]:grid-cols-2">
+        <div
+          className={`grid gap-3 ${saves.length > 0 && wasted.length > 0 ? "@min-[36rem]:grid-cols-2" : ""}`}
+        >
           {saves.length > 0 && (
             <Preview
               householdId={householdId}

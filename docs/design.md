@@ -175,7 +175,7 @@ The statistics load after the page, so the food, the stock and the month never w
 
 **Quiet days.** If nothing presses, the card says so, names the first food dated beyond the next three days and offers a fridge check. A tilde marks an estimated date. After the last lot leaves an established kitchen, the card asks for the next shop with **Unpack shopping**, the stock tile goes away and the month takes its width. The shopping list stays in reach, including any automatic restock. A new household keeps its [first steps](#the-first-minutes) and sees no tile and no statistics.
 
-**Wide screens.** From 768 px Home is a dashboard of two columns. The food to act on and the offer keep the left. The tiles and the statistics fill the right, with three tiles in one row and the two lists side by side once they fit. Settings always keeps a plain link to the report.
+**Wide screens.** From 768 px Home is a dashboard of two columns. The food to act on and the offer keep the left. The tiles and the statistics fill the right, with three tiles in one row and the two lists side by side once they fit. A list on its own takes the whole width. Settings always keeps a plain link to the report.
 
 **Offers.** Home shows one offer at a time, after everything else on a phone and under the food on a wide screen. It waits for reminder and first check eligibility before showing an invitation or an assistant suggestion. Closing an offer leaves the spot empty for that visit. The browser remembers a dismissed invitation for that household. The first receipt recap and the basket keep their places above **Eat soon**, waiting receipts and automatic imports below it, even when the shelves are empty. The question about food past its date still opens as a sheet.
 
