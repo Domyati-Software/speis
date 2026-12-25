@@ -3,13 +3,14 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery } from "../data/queries";
 import type { Language } from "../i18n";
+import type { OpenTarget } from "../pwa/shortcuts";
 import { FoodIcon, useLanguage } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
 import "./-login.css";
 
 /** Opens the household or the welcome steps. "/" gets there too, but only once the whole public
  * homepage has loaded, which leaves someone who just signed in looking at it on a slow phone. */
-const SIGNED_IN = "/open/home";
+const SIGNED_IN: `/open/${OpenTarget}` = "/open/home";
 
 type LoginSearch = { error?: "sign_in_failed"; redirect?: string };
 
