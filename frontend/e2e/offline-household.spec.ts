@@ -115,13 +115,16 @@ async function useOlderTab(page: Page) {
   await page.clock.fastForward(4_000);
 }
 
+// Installing the clock takes two steps, and between them it reads 1970. On a page of the app, an answer
+// saved in between would count as decades old. Each test moves the clock from here on.
+test.beforeEach(({ page }) => page.clock.install());
+
 test("the household and its stock still show on the second and third launch without a connection", async ({
   page,
   context,
 }) => {
   await savedHome(page);
   await cutOff(context);
-  await page.clock.install();
   for (const path of ["/open/home", "/", "/open/home"]) {
     await openWithoutConnection(page, path);
   }
@@ -137,7 +140,7 @@ test("a household the server has not confirmed for a week is gone, whatever was 
   await context.route("**/ebon-imports", (route) => route.fulfill({ status: 404, json: {} }));
   const confirmed = HOME.filter((name) => name !== "imports");
   const now = Date.now();
-  await page.clock.install({ time: now + 6 * DAY_MS });
+  await page.clock.setSystemTime(now + 6 * DAY_MS);
   await openWithoutConnection(page, "/open/home", confirmed);
   expect(await savedNames(page)).toEqual(confirmed);
   await page.clock.setSystemTime(now + 8 * DAY_MS);
@@ -203,7 +206,6 @@ for (const [clock, offset] of [
   }) => {
     const home = await savedMembership(page, browser);
     await cutOff(page);
-    await page.clock.install();
     await asksInVain(page, ["household", "stock"], 4, () => page.reload());
     await expect(food(page, "Kerzen")).toBeVisible();
 
@@ -224,18 +226,11 @@ for (const [clock, offset] of [
   });
 }
 
-test("a household someone was removed from while Speis was rolled back stays gone after the update", async ({
-  page,
-  context,
-  browser,
-}) => {
-  const home = await savedMembership(page, browser);
-  await cutOff(page);
-  await home.remove();
-  // The version before this one opens with a connection. It saves every answer as one text, beside
-  // the records of this version, which it does not know.
-  await page.evaluate(
-    (own) =>
+/** The version before this one saves every answer as one text, beside the records of this version,
+ * which it does not know. Its profile lists these households, or is missing after a failed request. */
+const saveAsEarlierVersion = (page: Page, households: string[] | null) =>
+  page.evaluate(
+    (households) =>
       new Promise<void>((resolve, reject) => {
         const open = indexedDB.open("keyval-store");
         open.onerror = () => reject(open.error);
@@ -246,10 +241,9 @@ test("a household someone was removed from while Speis was rolled back stays gon
           const profile = saved.get(`speis.answer.${account}.["me"]`);
           profile.onsuccess = () => {
             const { queryKey, data } = profile.result;
-            const households = data.households.filter((h: { id: string }) => h.id === own);
-            const queries = [
-              { queryKey, state: { status: "success", data: { ...data, households } } },
-            ];
+            const listed = households?.map((id) => ({ ...data.households[0], id }));
+            const me = { status: "success", data: { ...data, households: listed } };
+            const queries = listed ? [{ queryKey, state: me }] : [];
             const copy = { buster: "6", timestamp: Date.now(), clientState: { queries } };
             saved.put(JSON.stringify(copy), `speis.cache.${account}`);
           };
@@ -260,11 +254,43 @@ test("a household someone was removed from while Speis was rolled back stays gon
           };
         };
       }),
-    home.own,
+    households,
   );
-  await page.close();
-  await expectGone(context, home);
-});
+
+for (const [heard, lists] of [
+  ["heard of it", ({ own }) => [own]],
+  ["heard of it, and then an older tab of it saved again", ({ own, shared }) => [own, shared]],
+  ["heard of it, and then ran without a connection", () => null],
+] as [string, (home: { own: string; shared: string }) => string[] | null][]) {
+  test(`a household someone was removed from during a rollback stays gone, when the earlier version ${heard}`, async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const home = await savedMembership(page, browser);
+    await cutOff(page);
+    await home.remove();
+    await saveAsEarlierVersion(page, lists(home));
+    await page.close();
+
+    await cutOff(context);
+    const fresh = await context.newPage();
+    await fresh.goto(home.list);
+    await expect(fresh.getByText("Something went wrong!")).toBeVisible();
+    await expect(food(fresh, "Kerzen")).toBeHidden();
+    expect(await savedNames(fresh)).toEqual([]);
+
+    // One launch with a connection brings everything back that they may still see.
+    await context.unroute("**/api/**");
+    await fresh.goto(home.list);
+    await expect(fresh).toHaveURL(`/h/${home.own}`);
+    await expect
+      .poll(() => savedNames(fresh))
+      .toEqual(expect.arrayContaining(["household", "me", "stock"]));
+    await fresh.close();
+    await expectGone(context, home);
+  });
+}
 
 test("changing the reminder time takes away the household someone was removed from", async ({
   page,
@@ -385,10 +411,16 @@ test("food seen on day six still shows without a connection on day eight, even w
   const householdId = await signIn(page);
   await add(page, householdId, "Milch", 9);
   await page.reload();
-  await expect(page.getByRole("link", { name: /Milch/ })).toBeVisible();
-  await expect.poll(() => savedNames(page)).toEqual(expect.arrayContaining(["me", "stock"]));
+  const date = Temporal.PlainDate.from(day(9)).toLocaleString("de", {
+    day: "numeric",
+    month: "short",
+  });
+  const next = page.getByRole("link", { name: `Nächstes Datum Milch ${date}`, exact: true });
+  await expect(next).toBeVisible();
+  // Home asks for recipes once food is in its last three days.
+  await expect.poll(() => savedNames(page)).toEqual(HOME.filter((name) => name !== "recipes"));
   const now = Date.now();
-  await page.clock.install({ time: now + 6 * DAY_MS });
+  await page.clock.setSystemTime(now + 6 * DAY_MS);
   await cutOff(page);
   await page.reload();
   await expect(food(page, "Milch")).toBeVisible();
@@ -423,7 +455,6 @@ for (const [when, happens] of [
     context,
   }) => {
     const householdId = await savedHome(page);
-    await page.clock.install();
     await cutOff(page);
     await openWithoutConnection(page, "/open/home");
 

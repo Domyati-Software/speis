@@ -278,6 +278,15 @@ test("answers of an unknown age are not shown", async () => {
   expect(await saved(stock)).toEqual([undefined]);
 });
 
+test("an answer that is not saved starts the week again too", async () => {
+  const tab = await openTab();
+  await tab.ask(stock, "milk");
+  at(6 * DAY);
+  await tab.ask(["invite", "code"], "secret");
+  at(8 * DAY);
+  expect(await saved(stock)).toEqual(["milk"]);
+});
+
 test("nothing about a lost household stays, whatever screen asked for it", async () => {
   const tab = await openTab();
   await tab.ask(["firstCheckLanding", "shared", "nudge"], "their milk");
@@ -386,83 +395,40 @@ describe("a copy saved by an earlier version", () => {
     expect(await get(blob)).toBeUndefined();
   });
 
-  // After a rollback, or with an old tab left open, that version saves beside this one. Nothing
-  // tells which of the two heard from the server last, so a household stays only if both list it.
+  // After a rollback, or with an old tab left open, that version saves beside this one. A tab of it
+  // can save what it held before, over what another one heard, so no copy tells who may see what.
   describe("saved after this version ran", () => {
-    const profile = (main: string, ...ids: string[]) => ({
-      ...meIn(...ids),
-      mainHouseholdId: main,
-    });
-    /** This version heard of these households, the earlier one saves its copy, and a tab opens. */
-    async function open(ours: object, text: string, seconds = 0) {
-      const tab = await openTab();
-      await tab.ask(me, ours);
-      await tab.ask(stock, "milk");
-      await tab.ask(shared, "their list");
-      await set(blob, text);
-      at(seconds);
-      const first = await saved(me, stock, shared);
-      expect(await get(blob)).toBeUndefined();
-      expect(await saved(me, stock, shared)).toEqual(first);
-      return first;
-    }
-    const both = profile("home", "home", "shared");
-    const nothing = [undefined, undefined, undefined];
-
-    test("takes away the household it learned is gone", async () => {
-      const text = copy([[me, profile("home", "home"), "success"]]);
-      expect(await open(both, text)).toEqual([profile("home", "home"), "milk", undefined]);
-    });
-
-    test("takes it away however old it is", async () => {
-      const text = copy([[me, profile("home", "home"), "success"]], START - 8 * DAY * 1000);
-      expect(await open(both, text)).toEqual([profile("home", "home"), "milk", undefined]);
-    });
-
-    test("leaves a main household that is still there", async () => {
-      const text = copy([[me, profile("home", "home"), "success"]]);
-      const ours = profile("shared", "home", "shared");
-      expect(await open(ours, text)).toEqual([profile("home", "home"), "milk", undefined]);
-    });
-
-    test("does not bring back the household this version learned is gone", async () => {
-      const text = copy([
-        [me, both, "success"],
-        [shared, "their list", "success"],
-      ]);
-      const ours = profile("home", "home");
-      const tab = await openTab();
-      await tab.ask(me, both);
-      await tab.ask(shared, "their list");
-      await tab.ask(stock, "milk");
-      await tab.ask(me, ours);
-      await set(blob, text);
-      expect(await saved(me, stock, shared)).toEqual([ours, "milk", undefined]);
-    });
-
-    test("does not replace the answers of a household both list", async () => {
-      const text = copy([
-        [me, both, "success"],
-        [stock, "old milk", "success"],
-      ]);
-      expect(await open(both, text)).toEqual([both, "milk", "their list"]);
-    });
-
     test.each([
-      ["lists none of the same households", copy([[me, profile("new", "new"), "success"]])],
+      ["lists the same households", copy([[me, meIn("home", "shared"), "success"]])],
+      ["lists fewer households", copy([[me, meIn("home"), "success"]])],
       ["lost its profile to a missing connection", copy([[stock, "old milk", "success"]])],
       ["is empty", copy([])],
       ["is damaged", '{"buster":"6"'],
-      ["has a shape the app no longer reads", copy([[me, both, "success"]], START, "2")],
-    ])("leaves nothing when it %s", async (_, text) => {
-      expect(await open(both, text)).toEqual(nothing);
+      ["is over a week old", copy([[me, meIn("home"), "success"]], START - 8 * DAY * 1000)],
+      ["has a shape the app no longer reads", copy([[me, meIn("home"), "success"]], START, "2")],
+    ])("leaves nothing until the server answers, when it %s", async (_, text) => {
+      const tab = await openTab();
+      await tab.ask(me, meIn("home", "shared"));
+      await tab.ask(stock, "milk");
+      await tab.ask(shared, "their list");
+      await set(blob, text);
+      expect(await saved(me, stock, shared)).toEqual([undefined, undefined, undefined]);
+      expect(await get(blob)).toBeUndefined();
+
+      const connected = await openTab();
+      await connected.ask(me, meIn("home"));
+      await connected.ask(stock, "oats");
+      expect(await saved(me, stock, shared)).toEqual([meIn("home"), "oats", undefined]);
     });
 
-    test("does not come back once this version's own answers are over a week old", async () => {
-      const text = copy([[me, both, "success"]], START + 8 * DAY * 1000);
-      expect(await open(profile("home", "home"), text, 8 * DAY)).toEqual(nothing);
+    test("is not taken for the first one once this version's answers are over a week old", async () => {
+      await (await openTab()).ask(me, meIn("home"));
+      at(8 * DAY);
+      const text = copy([[me, meIn("home", "shared"), "success"]], START + 8 * DAY * 1000);
       await set(blob, text);
-      expect(await saved(me, stock, shared)).toEqual(nothing);
+      expect(await saved(me)).toEqual([undefined]);
+      await set(blob, text);
+      expect(await saved(me)).toEqual([undefined]);
     });
   });
 

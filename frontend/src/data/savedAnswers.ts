@@ -75,12 +75,7 @@ function parseEarlier(text: string | undefined) {
         data: query?.state?.data,
       }))
       .filter(isReadable);
-    const profile = answers.find(({ queryKey }) => queryKey[0] === keys.me[0])?.data as Me;
-    return {
-      answeredAt: timestamp as number,
-      answers,
-      households: new Set(profile?.households.map((h) => h.id)),
-    };
+    return { answeredAt: timestamp as number, answers };
   } catch {
     return null;
   }
@@ -89,9 +84,10 @@ function parseEarlier(text: string | undefined) {
 const dataOf = (answer: SavedAnswer | undefined) => (isReadable(answer) ? answer.data : undefined);
 
 /**
- * Keeps the server's answers on the device, one record each. A record changes only when a request
- * for it completes or a change to it is confirmed, and only by what the server said. A tab that hears
- * nothing writes nothing, so it cannot undo what another tab heard. No two answers are ever compared.
+ * Keeps the server's answers on the device, one record each. While the app runs, a record changes only
+ * when a request for it completes or a change to it is confirmed, and only by what the server said. A
+ * tab that hears nothing writes nothing, so it cannot undo what another tab heard. No two answers are
+ * ever compared.
  */
 export function createSavedAnswers(
   client: QueryClient,
@@ -121,7 +117,10 @@ export function createSavedAnswers(
     };
   }
 
-  /** Saves what the server said. The week begins again in the same step, or not at all. */
+  /**
+   * Saves what the server said. The week begins again in the same step, or not at all. It also begins
+   * again for an answer that is not saved, since the device did hear from the server.
+   */
   function save(saved: IDBObjectStore, queryKey: QueryKey, data: unknown) {
     put(saved, queryKey, data);
     saved.put(Date.now(), answeredKey(userId));
@@ -148,43 +147,26 @@ export function createSavedAnswers(
     }
   });
 
-  /** Takes over the copy of an earlier version, and removes what may no longer be shown. */
+  /**
+   * Removes what may no longer be shown. A copy of an earlier version is taken over once. When one
+   * appears later, that version ran again, after a rollback or in a tab still open. It may have heard
+   * that a household is gone and then saved what an older tab held, so no copy can be trusted until
+   * the server answers.
+   */
   function settle(saved: IDBObjectStore) {
     const answered = saved.get(answeredKey(userId));
     const earlier = saved.get(earlierKey(userId));
-    const profile = saved.get(nameOf(keys.me));
-    profile.onsuccess = () => {
+    earlier.onsuccess = () => {
+      if (isFresh(answered.result) && earlier.result === undefined) return;
       saved.delete(earlierKey(userId));
-      if (isFresh(answered.result)) {
-        if (earlier.result !== undefined) {
-          keepShared(saved, dataOf(profile.result) as Me | undefined, parseEarlier(earlier.result));
-        }
-        return;
-      }
       saved.delete(answersOf(userId));
-      // The time stays, so that a later copy of an earlier version is not taken for the first one.
+      // The time stays and tells that this version ran.
       if (answered.result !== undefined) return;
       const copy = parseEarlier(earlier.result);
       if (!copy || !isFresh(copy.answeredAt)) return;
       for (const answer of copy.answers) saved.put(answer, nameOf(answer.queryKey));
       saved.put(copy.answeredAt, answeredKey(userId));
     };
-  }
-
-  /**
-   * An earlier version saved a copy after this one ran: after a rollback, or in a tab still open.
-   * It saves without hearing from the server, so nothing tells which of the two heard last. Either
-   * may have learned that a household is gone, so only one that both list stays.
-   */
-  function keepShared(
-    saved: IDBObjectStore,
-    me: Me | undefined,
-    copy: ReturnType<typeof parseEarlier>,
-  ) {
-    const households = me?.households.filter((h) => copy?.households.has(h.id)) ?? [];
-    const main = households.find((h) => h.id === me?.mainHouseholdId) ?? households[0];
-    if (main) put(saved, keys.me, { ...me, households, mainHouseholdId: main.id });
-    else saved.delete(answersOf(userId));
   }
 
   async function read(): Promise<SavedAnswer[]> {
