@@ -112,6 +112,12 @@ describe("afterShop", () => {
       expect(last).toMatchObject({ questions: [], total: 3 });
     });
 
+    it("asks nothing more once more than three were answered", () => {
+      const answered = new Set(["one", "two", "three", "four"]);
+      const shown = view({ ...receipt, stock: [milk, butter, ...bought], answered });
+      expect(shown?.questions).toEqual([]);
+    });
+
     it("leaves out of the count what was settled outside the card", () => {
       const stock = [milk, cheese, ...bought];
       expect(view({ ...receipt, stock })).toMatchObject({ questions: [milk, cheese], total: 2 });

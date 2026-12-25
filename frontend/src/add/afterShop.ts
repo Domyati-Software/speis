@@ -211,7 +211,7 @@ export function afterShop({
   // elsewhere.
   const settled = answered.size - replaced.filter((item) => answered.has(item.id)).length;
   // An answer makes no room for one more question: three is the limit for the whole shop.
-  const questions = replaced.slice(0, MAX_QUESTIONS - settled);
+  const questions = replaced.slice(0, Math.max(0, MAX_QUESTIONS - settled));
   const open = new Set(questions.map((item) => item.id));
   const rest = smartQueue(stock, foods, [], today, "smart", skipped).filter(
     ({ item }) => !open.has(item.id),
