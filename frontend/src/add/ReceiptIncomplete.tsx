@@ -1,33 +1,30 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
-import { formatMoney } from "../ui/impactFormat";
 import type { FoodChoice, Missing } from "../ui/model";
 import { useOverlay } from "../ui/overlay";
-import { PrimaryButton, useLanguage } from "../ui/parts";
+import { PrimaryButton } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { FoodSearchPanel } from "./FoodSearch";
-import type { ReceiptRow, ReceiptSums } from "./receipt";
+import { useEuro } from "./ReceiptRows";
+import type { ReceiptRow } from "./receipt";
+import type { ReceiptSums } from "./receiptSums";
 
 /** "2 Artikel auf dem Bon wurden nicht gelesen", or the amount the total has over the rows. */
 function MissingText({ missing }: { missing: Missing }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const money = useEuro();
   if (missing.type === "items_missing") return t("add.receipt.unread", { count: missing.count });
-  return t("add.receipt.amountMissing", {
-    amount: formatMoney(missing.cents, "EUR", language, false),
-  });
+  return t("add.receipt.amountMissing", { amount: money(missing.cents) });
 }
 
 /** What is missing still, in few words: "0,40 € fehlen", or that the member added it. */
 function LeftText({ sums: { missing, byHand } }: { sums: ReceiptSums }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const money = useEuro();
   if (missing === null) return t("add.receipt.manualCount", { count: byHand });
   if (missing.type === "items_missing") return t("add.receipt.itemsLeft", { count: missing.count });
-  return t("add.receipt.amountLeft", {
-    amount: formatMoney(missing.cents, "EUR", language, false),
-  });
+  return t("add.receipt.amountLeft", { amount: money(missing.cents) });
 }
 
 const sumRow = "m-0 flex items-baseline justify-between gap-3 px-2.5";
@@ -36,9 +33,8 @@ const sumRow = "m-0 flex items-baseline justify-between gap-3 px-2.5";
  * A figure that is not known has no row. */
 export function SumCard({ sums, picture }: { sums: ReceiptSums; picture?: ReactNode }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const money = useEuro();
   const { readCents, totalCents, missing, byHand } = sums;
-  const money = (cents: number) => formatMoney(cents, "EUR", language, false);
   return (
     <div className="flex shrink-0 items-center gap-2.5 rounded-2xl bg-card p-3">
       {picture}
@@ -83,9 +79,8 @@ export function SumCard({ sums, picture }: { sums: ReceiptSums; picture?: ReactN
 /** What is missing, under the photo, with the button that adds it. */
 export function MissingBar({ sums, onAdd }: { sums: ReceiptSums; onAdd: () => void }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const money = useEuro();
   const { readCents, totalCents, missing } = sums;
-  const money = (cents: number) => formatMoney(cents, "EUR", language, false);
   return (
     <div className="mt-2 flex items-center gap-2 rounded-2xl bg-card py-1.5 pr-1.5 pl-3.5">
       <div role="status" className="min-w-0 flex-1 tabular-nums">

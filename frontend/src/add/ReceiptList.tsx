@@ -9,10 +9,9 @@ import { Icon, type IconName } from "../ui/Icon";
 import {
   type Category,
   type FoodChoice,
+  type Incomplete,
   type Location,
-  type Missing,
   predictionAt,
-  type ReceiptPhotos,
   type ScanResult,
   UNEXPLAINED,
 } from "../ui/model";
@@ -32,7 +31,15 @@ import {
   SumCard,
 } from "./ReceiptIncomplete";
 import { PhotoButton, ReceiptPhotoView } from "./ReceiptPhotoView";
-import { type FoodLine, FoodRow, Group, NeedsFoodRow, NotFoodRow } from "./ReceiptRows";
+import {
+  type FoodLine,
+  FoodRow,
+  Group,
+  LineDetail,
+  NeedsFoodRow,
+  NotFoodRow,
+  type RowActions,
+} from "./ReceiptRows";
 import { ReceiptSteps } from "./ReceiptSteps";
 import {
   canScanPackage,
@@ -41,10 +48,10 @@ import {
   type ReceiptEvent,
   type ReceiptReview,
   type ReceiptRow,
-  receiptSums,
   teaches,
   unitsToAdd,
 } from "./receipt";
+import { receiptSums } from "./receiptSums";
 import { isFrozenProductName } from "./unpack";
 import { useSwipe } from "./useSwipe";
 
@@ -97,9 +104,7 @@ export function ReceiptList({
   linked,
   pendingCreates = [],
   resolveBarcode,
-  missing,
-  totalCents,
-  photos,
+  incomplete,
   householdId,
   locations,
   onChange,
@@ -116,11 +121,7 @@ export function ReceiptList({
   linked: ReceiptReview["linked"];
   pendingCreates?: readonly FoodCreation[];
   resolveBarcode?: (code: string) => Promise<ScanResult>;
-  missing: Missing | null;
-  /** The total the receipt prints, to show beside what is missing. */
-  totalCents?: number | null;
-  /** Shown beside the list when something is missing and the lines read have a place on it. */
-  photos?: ReceiptPhotos;
+  incomplete: Incomplete | null;
   householdId: string;
   locations: readonly Location[];
   onChange: (event: ReceiptEvent) => void;
@@ -178,12 +179,12 @@ export function ReceiptList({
   const [view, setView] = useState<"list" | "photo">("list");
   const [marked, setMarked] = useState<number | null>(null);
   const [addingMissing, setAddingMissing] = useState(false);
-  const sums = guide ? null : receiptSums({ rows, missing, totalCents });
+  const sums = incomplete && receiptSums(rows, incomplete);
   const unread = sums?.missing ?? null;
-  const pages = sums && rows.some((row) => row.boxes?.length) ? photos : undefined;
-  const photo = view === "photo" ? pages : undefined;
+  const photos = incomplete?.photos ?? null;
+  const showsPhoto = photos !== null && view === "photo";
   const swipe = useSwipe((direction) => {
-    if (pages) setView(direction === "left" ? "photo" : "list");
+    if (photos) setView(direction === "left" ? "photo" : "list");
   });
 
   const { needsFood, foods, notFood } = sections(rows);
@@ -202,6 +203,10 @@ export function ReceiptList({
   const done = already.length > 0 && !remaining.length && !needsFood.length && !count;
   const edited = foods.find(({ index }) => index === editing);
   const picked = picker && rows[picker.index];
+  // Everything was added before, so nothing is left to add without the missing items.
+  const asks = needsFood.length > 0 || (unread !== null && !done);
+  const selected = addingMissing ? null : marked;
+  const selectedRow = selected === null ? undefined : rows[selected];
   const covered = picker !== null || creating !== null || edited !== undefined || confirming;
   const ending: ReceiptFinish = finish ?? {
     label: t("add.receipt.add", { count }),
@@ -276,6 +281,14 @@ export function ReceiptList({
     });
   };
 
+  const actions = (index: number): RowActions => ({
+    toggle: () => onChange({ type: "toggle", index }),
+    edit: () => setEditing(index),
+    pickFood: () => openPicker(index),
+    notFood: () => onChange({ type: "not_food", index }),
+    isFood: () => onChange({ type: "is_food", index }),
+  });
+
   const renderFood = ({ row, line, index }: FoodPlaced) => (
     <FoodRow
       key={index}
@@ -284,11 +297,8 @@ export function ReceiptList({
       remembered={teaches(row, links)}
       highlight={target?.index === index}
       inactive={!!correction?.locked || (!!target && target.index !== index)}
-      onToggle={() => onChange({ type: "toggle", index })}
-      onOpen={() => setEditing(index)}
-      onPickOther={
-        line.suggested || correction || (!finish && !guide) ? () => openPicker(index) : undefined
-      }
+      actions={actions(index)}
+      offersOther={line.suggested || !!correction || (!finish && !guide)}
     />
   );
 
@@ -349,7 +359,7 @@ export function ReceiptList({
         </button>
       )}
 
-      {pages && !(photo && addingMissing) && (
+      {photos && !(showsPhoto && addingMissing) && (
         <div inert={covered} className="shrink-0 px-4 pb-3">
           <Segmented
             label={t("add.receipt.viewMode")}
@@ -378,7 +388,7 @@ export function ReceiptList({
           />
         </div>
       )}
-      {photo && (
+      {showsPhoto && (
         <div
           inert={covered}
           {...swipe}
@@ -386,16 +396,18 @@ export function ReceiptList({
         >
           <ReceiptPhotoView
             householdId={householdId}
-            photos={photo}
+            photos={photos}
             rows={rows}
-            selected={addingMissing ? null : marked}
-            onSelect={setMarked}
-            onToggle={(index) => onChange({ type: "toggle", index })}
-            onEdit={setEditing}
-            onPickFood={openPicker}
-            onNotFood={(index) => onChange({ type: "not_food", index })}
-            onIsFood={(index) => onChange({ type: "is_food", index })}
+            selected={selected}
+            onSelect={addingMissing ? undefined : setMarked}
           />
+          {selectedRow && selected !== null && (
+            <LineDetail
+              row={selectedRow}
+              actions={actions(selected)}
+              onClose={() => setMarked(null)}
+            />
+          )}
           {sums && (
             // Hidden and not gone behind the search, which gives focus back to its button here.
             <div hidden={addingMissing} className="shrink-0">
@@ -407,8 +419,8 @@ export function ReceiptList({
 
       {/* Hidden and not gone behind the photo, so it stays scrolled where it was. */}
       <div
-        inert={covered}
-        hidden={photo !== undefined}
+        inert={covered || addingMissing}
+        hidden={showsPhoto}
         {...swipe}
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
@@ -418,10 +430,10 @@ export function ReceiptList({
           <SumCard
             sums={sums}
             picture={
-              pages && (
+              photos && (
                 <PhotoButton
                   householdId={householdId}
-                  photos={pages}
+                  photos={photos}
                   onOpen={() => setView("photo")}
                 />
               )
@@ -449,9 +461,8 @@ export function ReceiptList({
                   inactive={!!target && !highlight}
                   nonFood={nonFood}
                   onlyPick={!!step}
-                  onPick={() => openPicker(index)}
+                  actions={actions(index)}
                   onQuickPick={(info, existing) => quickPick(index, row, info, existing)}
-                  onNotFood={() => onChange({ type: "not_food", index })}
                 />
               );
             })}
@@ -478,7 +489,7 @@ export function ReceiptList({
                 key={index}
                 row={row}
                 remembered={teaches(row, links)}
-                onIsFood={() => onChange({ type: "is_food", index })}
+                actions={actions(index)}
               />
             ))}
           </Group>
@@ -515,7 +526,7 @@ export function ReceiptList({
               size="lg"
               icon={ending.icon}
               disabled={correction?.disabled || empty}
-              onClick={() => (needsFood.length > 0 || unread ? setConfirming(true) : onAdd())}
+              onClick={() => (asks ? setConfirming(true) : onAdd())}
             >
               <span className="tabular-nums">
                 {done ? t("common.done") : empty ? t("add.receipt.nothingChecked") : ending.label}

@@ -10,14 +10,13 @@ import type { ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
+  Incomplete,
   IsoDate,
   Location,
   MatchedScan,
-  Missing,
   PhotoBox,
   Receipt,
   ReceiptItem,
-  ReceiptPhotos,
   ReviewEdits,
   UnknownHint,
 } from "../ui/model";
@@ -99,66 +98,11 @@ export function unitsToAdd(rows: readonly ReceiptRow[]): number {
   );
 }
 
-/**
- * What is still missing once the member added items by hand. They have no price, so the first one
- * settles a missing amount.
- */
-export function stillMissing({
-  rows,
-  missing,
-}: Pick<ReceiptReview, "missing"> & { rows: readonly ReceiptRow[] }): Missing | null {
-  const found = unitsToAdd(rows.filter((row) => row.manual));
-  if (missing === null || found === 0) return missing;
-  if (missing.type === "amount_missing" || found >= missing.count) return null;
-  return { ...missing, count: missing.count - found };
-}
-
-/** What the receipt prints and what of it was read. A figure that is not known is null. */
-export type ReceiptSums = {
-  readCents: number | null;
-  totalCents: number | null;
-  /** What is still missing, null once the member added it. */
-  missing: Missing | null;
-  /** The packs added by hand. */
-  byHand: number;
-};
-
-/**
- * What was read of a receipt that Speis read incompletely, null when nothing was missing. The
- * amount read is the printed total less what it is short, so discounts and deposits, which are no
- * rows, count too.
- */
-export function receiptSums({
-  rows,
-  missing,
-  totalCents = null,
-}: Pick<ReceiptReview, "missing" | "totalCents"> & {
-  rows: readonly ReceiptRow[];
-}): ReceiptSums | null {
-  if (missing === null) return null;
-  const read =
-    missing.type === "amount_missing" && totalCents !== null ? totalCents - missing.cents : -1;
-  return {
-    readCents: read < 0 ? null : read,
-    totalCents,
-    missing: stillMissing({ rows, missing }),
-    byHand: unitsToAdd(rows.filter((row) => row.manual)),
-  };
-}
-
-/** What the line cost, null when no price was read. */
-export function linePrice({ unitPriceCents, units }: ReceiptRow): number | null {
-  return unitPriceCents == null ? null : unitPriceCents * units;
-}
-
 export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
-  /** What the receipt itself shows was not read. */
-  missing: Missing | null;
-  /** The total it prints, null when none was read. */
-  totalCents?: number | null;
+  incomplete: Incomplete | null;
   /** The store that printed it, so its links say where a line came from. */
   store: string;
   /** Custom foods created during review; sent only when the receipt is actually added. */
@@ -167,7 +111,6 @@ export type ReceiptReview = {
   captureId: string | null;
   /** The waiting receipt it is saved as, which adding takes off the list. */
   waitingId: string | null;
-  photos?: ReceiptPhotos;
 };
 
 /** The food for a line, or for an item added by hand, as the food search and New product give it. */
@@ -204,7 +147,7 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, totalCents, store, captureId, waitingId, recentAdds, photos }: Receipt,
+  { items, incomplete, store, captureId, waitingId, recentAdds }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
@@ -280,13 +223,11 @@ export function receiptReview(
   return {
     rows: reconciled,
     linked,
-    missing,
-    totalCents,
+    incomplete,
     store,
     pendingCreates: [],
     captureId,
     waitingId,
-    photos,
   };
 }
 

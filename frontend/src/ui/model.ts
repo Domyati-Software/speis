@@ -461,19 +461,25 @@ export type Missing =
   | { type: "items_missing"; count: number }
   | { type: "amount_missing"; cents: number };
 
+/** What Speis knows of a receipt that it read incompletely. */
+export type Incomplete = {
+  missing: Missing;
+  /** The total it prints, null when none was read. */
+  totalCents: number | null;
+  /** Null when no line that was read has a place on the photo. */
+  photos: ReceiptPhotos | null;
+};
+
 /** `store` is the parser that read it: rewe, aldi, ... `captureId` is the photo's capture when
  * receipt collection kept it, which takes the review once the receipt is added. */
 export type Receipt = {
   recentAdds?: components["schemas"]["RecentAdd"][];
   items: ReceiptItem[];
-  missing: Missing | null;
-  /** The total it prints, null when none was read. */
-  totalCents?: number | null;
+  incomplete: Incomplete | null;
   store: string;
   captureId: string | null;
   /** The waiting receipt it is saved as, until someone adds it or throws it away. */
   waitingId: string | null;
-  photos?: ReceiptPhotos;
 };
 
 /** A receipt that waits until someone adds it or throws it away. */

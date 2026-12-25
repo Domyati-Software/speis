@@ -29,7 +29,7 @@ describe("moving an edited review", () => {
     const read = toReceipt(
       {
         store: source.store,
-        missing: source.missing ?? null,
+        missing: source.incomplete?.missing ?? null,
         items: lines.map(({ edits, ...line }) => ({
           ...line,
           edits: edits ?? undefined,
@@ -47,7 +47,7 @@ describe("moving an edited review", () => {
       items: [milkLine],
       captureId: null,
       waitingId: "receipt",
-      missing: null,
+      incomplete: null,
       recentAdds: [
         {
           food_id: milk.id,

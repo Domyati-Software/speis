@@ -70,6 +70,27 @@ async function read(page: Page, unreadable: Unreadable) {
   return { review, receipt };
 }
 
+function printedAt(y: number): ApiReceipt["items"][number]["boxes"] {
+  const corners = [
+    [0.2, y],
+    [0.8, y],
+    [0.8, y + 0.02],
+    [0.2, y + 0.02],
+  ];
+  return [{ page: 0, corners }];
+}
+
+/** Uploads a photo that the server reads as `answer`. */
+async function readAs(page: Page, answer: ApiReceipt, button = "Bon lesen") {
+  await page.route("**/receipts/photo?*", (route) => route.fulfill({ json: answer }));
+  const jpeg = await paintedOver(page, COMPLETE);
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles({ name: "bon.jpg", mimeType: "image/jpeg", buffer: jpeg });
+  await page.getByRole("button", { name: button }).click();
+}
+
 /** The outlines on the photo, which only a line that was read has. */
 const outlines = (review: Locator) => review.locator("svg [role=button]");
 const photo = (review: Locator) => review.getByRole("img", { name: "Bon-Foto 1" });
@@ -100,6 +121,13 @@ async function expectFits(page: Page, review: Locator) {
   );
   expect(cut).toEqual([]);
   await page.setViewportSize(PHONE);
+}
+
+/** Taps where the target is, whether or not it takes the tap. */
+async function tapAt(page: Page, target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("nothing to tap");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 /** The figures on the card over the list, or on the bar under the photo. */
@@ -210,17 +238,6 @@ for (const { locale, labels } of [
     });
     await page.reload();
     const name = "BIO-HAEHNCHENBRUSTFILETSTREIFEN MARINIERT PAPRIKA 1000G";
-    const line = (y: number): ApiReceipt["items"][number]["boxes"] => [
-      {
-        page: 0,
-        corners: [
-          [0.2, y],
-          [0.8, y],
-          [0.8, y + 0.02],
-          [0.2, y + 0.02],
-        ],
-      },
-    ];
     const answer: ApiReceipt = {
       store: "spar",
       items: [
@@ -229,7 +246,7 @@ for (const { locale, labels } of [
           name,
           units: 12,
           unit_price_cents: 12999,
-          boxes: line(0.2),
+          boxes: printedAt(0.2),
           match: {
             type: "suggested",
             food_ids: [await foodId(page, householdId, "Garnelen")],
@@ -241,7 +258,7 @@ for (const { locale, labels } of [
           name: `${name} XQZJ`,
           units: 3,
           unit_price_cents: 45999,
-          boxes: line(0.3),
+          boxes: printedAt(0.3),
           match: { type: "unknown", product: null },
         },
       ],
@@ -250,13 +267,7 @@ for (const { locale, labels } of [
       waiting_id: crypto.randomUUID(),
       photos: [crypto.randomUUID()],
     };
-    await page.route("**/receipts/photo?*", (route) => route.fulfill({ json: answer }));
-    const jpeg = await paintedOver(page, COMPLETE);
-    await page
-      .locator("input[type=file]")
-      .first()
-      .setInputFiles({ name: "bon.jpg", mimeType: "image/jpeg", buffer: jpeg });
-    await page.getByRole("button", { name: labels.read }).click();
+    await readAs(page, answer, labels.read);
     const review = page.getByRole("region", { name: labels.receipt, exact: true });
     await expect(figures(review)).toBeVisible();
     await expectFits(page, review);
@@ -322,6 +333,79 @@ test("missing items are added beside the photo, and adding the receipt asks whil
   await review.getByRole("button", { name: /^\d+ hinzufügen$/ }).click();
   await expect(review).toBeHidden();
   await expect(page.getByText(/\d+ Teile dazu/)).toBeVisible();
+});
+
+test("while the search for a missing item is open, no row or outline opens, and the photo scrolls", async ({
+  page,
+}) => {
+  const householdId = await openAdd(page);
+  const food_id = await foodId(page, householdId, "Garnelen");
+  await readAs(page, {
+    store: "spar",
+    items: [
+      {
+        text: "GARNELEN",
+        name: "GARNELEN",
+        units: 1,
+        boxes: printedAt(0.1),
+        match: { type: "known", food_id, variant: null },
+      },
+    ],
+    missing: { type: "items_missing", count: 1 },
+    waiting_id: crypto.randomUUID(),
+    photos: [crypto.randomUUID()],
+  });
+  const review = page.getByRole("region", { name: "Kassenbon", exact: true });
+  const addMissing = review.getByRole("button", { name: "Fehlenden Artikel hinzufügen" });
+  const search = page.getByRole("dialog", { name: "Fehlenden Artikel hinzufügen" });
+  await addMissing.click();
+  await tapAt(page, review.getByText("Garnelen").first());
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await search.getByRole("button", { name: "Schließen" }).click();
+  await expect(addMissing).toBeFocused();
+
+  await review.getByRole("button", { name: "Foto", exact: true }).click();
+  await expect(photo(review)).toBeVisible();
+  await addMissing.click();
+  await tapAt(page, outlines(review));
+  const top = async () => (await photo(review).boundingBox())?.y ?? 0;
+  const before = await top();
+  await page.mouse.wheel(0, 150);
+  await expect.poll(top).toBeLessThan(before);
+  await search.getByRole("button", { name: "Schließen" }).click();
+  await expect(addMissing).toBeFocused();
+  await expect(outlines(review)).toHaveAttribute("aria-pressed", "false");
+});
+
+test("an incomplete receipt that was added before closes without a question", async ({ page }) => {
+  const householdId = await openAdd(page);
+  const review = page.getByRole("region", { name: "Kassenbon", exact: true });
+  const open = async () => {
+    const waits = await page.request.post(`/api/households/${householdId}/receipts/waiting`, {
+      headers: { Origin: new URL(page.url()).origin },
+      data: {
+        store: "aldi",
+        lines: [{ name: "MILCH", text: "MILCH", units: 1 }],
+        missing: { type: "items_missing", count: 1 },
+      },
+    });
+    expect(waits.ok()).toBeTruthy();
+    await page.reload();
+    await page
+      .getByRole("region", { name: "Kassenbons zum Ansehen" })
+      .getByRole("button", { name: "Ansehen" })
+      .click();
+    await expect(figures(review)).toHaveText("1 Artikel fehlt");
+  };
+  await open();
+  await review.getByRole("button", { name: "1 hinzufügen" }).click();
+  await page.getByRole("button", { name: "Trotzdem 1 hinzufügen" }).click();
+  await expect(page.getByText("1 Teil dazu")).toBeVisible();
+
+  await open();
+  await review.getByRole("button", { name: "Fertig" }).click();
+  await expect(review).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 test("a swipe to the side switches between list and photo, and one from the edge or down does not", async ({

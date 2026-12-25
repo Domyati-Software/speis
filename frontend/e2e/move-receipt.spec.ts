@@ -122,6 +122,46 @@ test("an item added by hand moves with its receipt, which waits there with it", 
   await expect(page.getByText("2 Teile dazu")).toBeVisible();
 });
 
+test("a review does not move once somebody else added an item to its receipt", async ({ page }) => {
+  const { source, destination } = await homes(page);
+  const path = (id: string) => `/api/households/${id}/receipts/waiting`;
+  const post = async (url: string, data: object) => {
+    const headers = { Origin: new URL(page.url()).origin };
+    const response = await page.request.post(url, { headers, data });
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  };
+  const milk = { name: "MILCH", text: "MILCH", units: 1 };
+  const { id } = await post(path(source), {
+    store: "aldi",
+    lines: [milk],
+    missing: { type: "items_missing", count: 2 },
+  });
+  await page.goto(`/h/${source}/add`);
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByRole("checkbox")).toHaveCount(1);
+
+  await post(`${path(source)}/${id}/move`, {
+    destination_id: destination,
+    lines: [milk, { name: "Butter", text: null, units: 1, manual: true }],
+    opened_lines: 1,
+  });
+  await post(`${path(destination)}/${id}/move`, { destination_id: source });
+
+  await list.getByRole("button", { name: /Verschieben/ }).click();
+  const dialog = page.getByRole("dialog", { name: "In welchen Haushalt verschieben?" });
+  await dialog.getByRole("button", { name: "Ferienhaus" }).click();
+  await expect(
+    page.getByText("Dieser Bon wurde inzwischen geändert. Schließ ihn und öffne ihn neu."),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await list.getByRole("button", { name: "Später prüfen" }).click();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+  await expect(list.getByText("Butter")).toBeVisible();
+});
+
 test("a fresh PDF can go straight to another household during review", async ({ page }) => {
   const { source, destination } = await homes(page);
   await page.goto(`/h/${source}/add`);

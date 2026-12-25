@@ -659,8 +659,11 @@ export function useReadReceipt(householdId: string) {
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
       const receipt = toReceipt(answer, map, links);
       // The images are here already, so the review shows them without loading them again.
-      return receipt.photos && upload.kind === "photo"
-        ? { ...receipt, photos: { kind: "local", files: upload.files } }
+      return receipt.incomplete?.photos && upload.kind === "photo"
+        ? {
+            ...receipt,
+            incomplete: { ...receipt.incomplete, photos: { kind: "local", files: upload.files } },
+          }
         : receipt;
     },
     [speis, queryClient, householdId],

@@ -3,7 +3,6 @@ import { useRouter } from "@tanstack/react-router";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { keys, useData, useMe } from "../data/queries";
-import type { ApiMoveReceipt } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import { HomeIconBadge } from "../ui/HomeIcon";
 import type { HouseholdRef } from "../ui/model";
@@ -18,7 +17,9 @@ export type PreviousReview = {
   destination: string | null;
 };
 
-type Move = { id: string; review?: ReceiptReview };
+/** `openedLines` is how many lines the receipt had when its review was opened, so the server can
+ * refuse a review that no longer knows all of them. */
+type Move = { id: string; reviewed?: { review: ReceiptReview; openedLines: number } };
 
 export function useReceiptMoves(
   householdId: string,
@@ -34,9 +35,17 @@ export function useReceiptMoves(
   const [busy, setBusy] = useState(false);
   const data = useData();
   const client = useQueryClient();
-  const move = async (from: string, to: string, id: string, lines?: ApiMoveReceipt["lines"]) => {
+  const move = async (from: string, to: string, { id, reviewed }: Move) => {
     try {
-      await data.moveWaitingReceipt(from, id, to, lines);
+      await data.moveWaitingReceipt(
+        from,
+        id,
+        to,
+        reviewed && {
+          lines: moveLines(reviewed.review),
+          opened_lines: reviewed.openedLines,
+        },
+      );
     } finally {
       // A lost response can still mean the server committed the move.
       for (const home of [from, to])
@@ -77,7 +86,7 @@ export function useReceiptMoves(
       undo: () => {
         setBusy(true);
         void change(async () => {
-          await move(to.id, from, id);
+          await move(to.id, from, { id });
           const original = previousReview.current;
           if (original && original.id === id && original.householdId === from)
             original.destination = null;
@@ -105,13 +114,13 @@ export function useReceiptMoves(
     setBusy(true);
     try {
       await change(async () => {
-        await move(householdId, to.id, picker.id, picker.review && moveLines(picker.review));
-        if (picker.review) {
+        await move(householdId, to.id, picker);
+        if (picker.reviewed) {
           // Pending food creations belong only to the source. Never send their commands across.
           previousReview.current = {
             householdId,
             id: picker.id,
-            review: picker.review,
+            review: picker.reviewed.review,
             destination: to.id,
           };
           // Keep unsaved basket items in their own household.
@@ -135,7 +144,9 @@ export function useReceiptMoves(
   };
   const sheet = picker && (
     <Sheet title={t("add.waiting.moveTitle")} onClose={close} above={<SheetToast />}>
-      {picker.review && <p className="text-sm font-bold text-ink-2">{t("add.waiting.moveHint")}</p>}
+      {picker.reviewed && (
+        <p className="text-sm font-bold text-ink-2">{t("add.waiting.moveHint")}</p>
+      )}
       <div className="min-h-0 overflow-y-auto rounded-2xl bg-card">
         {destinations.map((h) => (
           <button

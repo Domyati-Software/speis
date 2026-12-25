@@ -766,13 +766,15 @@ export function toReceipt(
             : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
       };
     }),
-    missing,
-    totalCents: total_cents ?? null,
+    incomplete: missing && {
+      missing,
+      totalCents: total_cents ?? null,
+      photos: photos && waiting_id ? { kind: "saved", receiptId: waiting_id, ids: photos } : null,
+    },
     store,
     ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,
     waitingId: waiting_id ?? null,
-    ...(photos && waiting_id && { photos: { kind: "saved", receiptId: waiting_id, ids: photos } }),
   };
 }
 

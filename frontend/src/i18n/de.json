@@ -670,7 +670,8 @@
       "check_reminder_time": "Diese Uhrzeit geht nicht. Versuch es bitte nochmal.",
       "check_reminder_no_phone": "Schalte erst Erinnerungen ein, dann klappt die Erinnerung.",
       "check_reminder_muted": "Kühlschrank-Checks sind für diesen Haushalt aus.",
-      "check_reminder_paused": "Erinnerungen sind gerade pausiert."
+      "check_reminder_paused": "Erinnerungen sind gerade pausiert.",
+      "receipt_changed": "Dieser Bon wurde inzwischen geändert. Schließ ihn und öffne ihn neu."
     },
     "mcp": {
       "step1Title": "Speis-Link kopieren",

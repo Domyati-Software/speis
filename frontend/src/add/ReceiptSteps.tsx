@@ -44,7 +44,7 @@ export function ReceiptSteps({
       {open && (
         <div className="px-3.5 pt-1 pb-2">
           <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {steps.map(({ kind, open, done, current }, index) => (
+            {steps.map(({ kind, open: left, done, current }, index) => (
               <li key={kind} className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
@@ -58,13 +58,13 @@ export function ReceiptSteps({
                     <span className="shrink-0 tabular-nums">
                       {done
                         ? t("add.receipt.steps.done")
-                        : t(`add.receipt.steps.${kind}Open`, { count: open })}
+                        : t(`add.receipt.steps.${kind}Open`, { count: left })}
                     </span>
                   </div>
                   {current && (
                     <p className="mt-0.5 mb-0 text-note font-semibold text-ink-2">
                       {/* With nothing checked the button adds nothing, so the step says that. */}
-                      {open === 0
+                      {left === 0
                         ? t("add.receipt.steps.addNone")
                         : t(`add.receipt.steps.${kind}Body`)}
                     </p>

@@ -15,10 +15,20 @@ import {
   useName,
 } from "../ui/parts";
 import { useExpiryLine, VariantMissing } from "./DraftForm";
-import { hintedFood, linePrice, printedHint, type ReceiptRow } from "./receipt";
+import { hintedFood, printedHint, type ReceiptRow } from "./receipt";
+import { linePrice } from "./receiptSums";
 import { variantMissing } from "./unpack";
 
 export type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
+
+/** What a member can do with one line, wherever the review shows it. */
+export type RowActions = {
+  toggle: () => void;
+  edit: () => void;
+  pickFood: () => void;
+  notFood: () => void;
+  isFood: () => void;
+};
 
 const highlightedRow = "relative z-20 rounded-2xl bg-card ring-2 ring-inset ring-amber-line";
 /** One of the answers to a line without a food. They share one size, so each reads as a button,
@@ -26,6 +36,10 @@ const highlightedRow = "relative z-20 rounded-2xl bg-card ring-2 ring-inset ring
 const answer =
   "pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border-[1.5px] text-sm font-extrabold";
 const likeliest = "border-brand/35 bg-brand-soft text-brand-ink";
+
+function printedLine({ name, units }: ReceiptRow): string {
+  return units > 1 ? `${name} ×${units}` : name;
+}
 
 function revealTip(element: HTMLDivElement | null) {
   element?.scrollIntoView({ block: "start" });
@@ -104,9 +118,8 @@ export function NeedsFoodRow({
   inactive,
   nonFood,
   onlyPick,
-  onPick,
+  actions,
   onQuickPick,
-  onNotFood,
 }: {
   row: ReceiptRow;
   categories: readonly CategoryInfo[];
@@ -117,9 +130,8 @@ export function NeedsFoodRow({
   nonFood: boolean;
   /** The guide asks for a food. */
   onlyPick: boolean;
-  onPick: () => void;
+  actions: RowActions;
   onQuickPick: (info: CategoryInfo, existing?: FoodChoice) => void;
-  onNotFood: () => void;
 }) {
   const { t } = useTranslation();
   const name = useName();
@@ -144,7 +156,7 @@ export function NeedsFoodRow({
         tabIndex={-1}
         aria-hidden="true"
         disabled={nonFood}
-        onClick={onPick}
+        onClick={actions.pickFood}
         className="flex min-h-13 min-w-0 items-center gap-3 text-left"
       >
         <span
@@ -153,8 +165,7 @@ export function NeedsFoodRow({
           <Icon name="question" size={18} />
         </span>
         <span className="min-w-0 flex-1 break-words font-bold leading-snug">
-          {row.name}
-          {row.units > 1 && ` ×${row.units}`}
+          {printedLine(row)}
         </span>
         <LinePrice row={row} />
       </button>
@@ -178,10 +189,10 @@ export function NeedsFoodRow({
           type="button"
           disabled={nonFood}
           aria-label={t("add.receipt.pickFoodLabel", {
-            name: row.units > 1 ? `${row.name} ×${row.units}` : row.name,
+            name: printedLine(row),
           })}
           aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
-          onClick={onPick}
+          onClick={actions.pickFood}
           className={`${answer} flex-1 px-2 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
         >
           <Icon name="search" size={14} className="shrink-0" />
@@ -191,7 +202,7 @@ export function NeedsFoodRow({
           type="button"
           disabled={onlyPick}
           aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
-          onClick={onNotFood}
+          onClick={actions.notFood}
           className={`${answer} flex-1 px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
         >
           <Icon name="ban" size={14} className="shrink-0" />
@@ -206,11 +217,11 @@ export function NeedsFoodRow({
 export function NotFoodRow({
   row,
   remembered,
-  onIsFood,
+  actions,
 }: {
   row: ReceiptRow;
   remembered: boolean;
-  onIsFood: () => void;
+  actions: RowActions;
 }) {
   const { t } = useTranslation();
   return (
@@ -220,22 +231,25 @@ export function NotFoodRow({
         {remembered && <Remembered />}
       </span>
       <LinePrice row={row} />
-      <button type="button" onClick={onIsFood} className="pressable action-text shrink-0">
+      <button type="button" onClick={actions.isFood} className="pressable action-text shrink-0">
         {t("add.receipt.isFood")}
       </button>
     </li>
   );
 }
 
-/** The line's price, as printed for all its packs. A line without one leaves it out. */
-export function LinePrice({ row }: { row: ReceiptRow }) {
+export function useEuro(): (cents: number) => string {
   const language = useLanguage();
+  return (cents) => formatMoney(cents, "EUR", language, false);
+}
+
+/** The line's price, as printed for all its packs. A line without one leaves it out. */
+function LinePrice({ row }: { row: ReceiptRow }) {
+  const money = useEuro();
   const cents = linePrice(row);
   if (cents === null) return null;
   return (
-    <span className="shrink-0 text-base font-bold leading-snug tabular-nums">
-      {formatMoney(cents, "EUR", language, false)}
-    </span>
+    <span className="shrink-0 text-base font-bold leading-snug tabular-nums">{money(cents)}</span>
   );
 }
 
@@ -245,7 +259,7 @@ function rowHint(row: ReceiptRow, line: FoodLine, manual: string): string | null
 }
 
 /** A food line's name with its printed line, for a control that acts on it. */
-export function useFoodLabel(): (row: ReceiptRow, line: FoodLine) => string {
+function useFoodLabel(): (row: ReceiptRow, line: FoodLine) => string {
   const { t } = useTranslation();
   const lotName = useLotName();
   return (row, line) => {
@@ -257,7 +271,7 @@ export function useFoodLabel(): (row: ReceiptRow, line: FoodLine) => string {
 
 /** The food of a line: its picture, its name, whether Speis guessed it, the printed line, and when
  * and where it goes. */
-export function FoodSummary({
+function FoodSummary({
   row,
   line,
   remembered = false,
@@ -340,18 +354,17 @@ export function FoodRow({
   remembered,
   highlight,
   inactive,
-  onToggle,
-  onOpen,
-  onPickOther,
+  actions,
+  offersOther,
 }: {
   row: ReceiptRow;
   line: FoodLine;
   remembered: boolean;
   highlight: boolean;
   inactive: boolean;
-  onToggle: () => void;
-  onOpen: () => void;
-  onPickOther?: () => void;
+  actions: RowActions;
+  /** Another food can be picked right here, and not only once the row is open. */
+  offersOther: boolean;
 }) {
   const { t } = useTranslation();
   const label = useFoodLabel()(row, line);
@@ -367,14 +380,14 @@ export function FoodRow({
         <Checkbox
           checked={checked}
           describedBy={recent ? description : undefined}
-          onChange={onToggle}
+          onChange={actions.toggle}
           label={label}
           className="relative z-10 flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
         />
         {/* The button covers the row, so the price opens it too. */}
         <button
           type="button"
-          onClick={onOpen}
+          onClick={actions.edit}
           className={`flex min-w-0 flex-1 items-start gap-3 py-1 text-left after:absolute after:inset-0 after:rounded-2xl ${dimmed}`}
         >
           <FoodSummary row={row} line={line} remembered={remembered} recentId={description} />
@@ -382,11 +395,11 @@ export function FoodRow({
       </div>
       <div className={`flex shrink-0 flex-col items-end self-stretch pt-1 pl-2 ${dimmed}`}>
         <LinePrice row={row} />
-        {onPickOther ? (
+        {offersOther ? (
           <button
             aria-describedby={highlight ? "receipt-tip" : undefined}
             type="button"
-            onClick={onPickOther}
+            onClick={actions.pickFood}
             aria-label={t("add.receipt.changeLabel", { name: label })}
             className="pressable relative z-10 mt-auto -mr-2 -mb-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-extrabold text-brand-ink"
           >
@@ -401,5 +414,109 @@ export function FoodRow({
         )}
       </div>
     </li>
+  );
+}
+
+/** What the tapped line became, and the answers to it, joined to the lower edge of the photo. */
+export function LineDetail({
+  row,
+  actions,
+  onClose,
+}: {
+  row: ReceiptRow;
+  actions: RowActions;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const foodLabel = useFoodLabel();
+  const { line } = row;
+  const label = line.kind === "food" ? foodLabel(row, line) : row.name;
+  // Three answers fit one row of a phone, without their icons on a small one. Where even that is
+  // too wide, they wrap.
+  const answerSize = "pressable action-inline grow gap-1 whitespace-nowrap px-1.5 text-note";
+  const answerIcon = "shrink-0 max-[389px]:hidden";
+  return (
+    <section
+      aria-label={row.name}
+      className="shrink-0 rounded-b-2xl border border-line border-t-0 bg-card px-3 pt-1.5 pb-3"
+    >
+      <div className="-mx-1 flex items-start">
+        {line.kind === "food" ? (
+          <>
+            <Checkbox
+              checked={line.checked}
+              onChange={actions.toggle}
+              label={label}
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
+            />
+            <div
+              className={`flex min-w-0 flex-1 items-start gap-3 py-1 pl-1 ${line.checked ? "" : "opacity-55"}`}
+            >
+              <FoodSummary row={row} line={line} />
+            </div>
+          </>
+        ) : (
+          <div className="min-w-0 flex-1 py-1 pl-1">
+            <p className="m-0 break-words font-bold leading-snug">{printedLine(row)}</p>
+            <p className="m-0 text-xs font-semibold text-ink-2">
+              {t(line.kind === "needs_food" ? "add.receipt.needsFood" : "add.receipt.notFood")}
+            </p>
+          </div>
+        )}
+        <div className="flex shrink-0 flex-col-reverse items-end pl-2 min-[360px]:flex-row min-[360px]:items-start">
+          <span className="pt-1 pr-1 min-[360px]:pr-0">
+            <LinePrice row={row} />
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("common.close")}
+            className="pressable icon-button -mt-1.5 -mr-1"
+          >
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {line.kind === "food" && (
+          <button type="button" onClick={actions.edit} className={`action-secondary ${answerSize}`}>
+            <Icon name="pencil" size={15} className={answerIcon} />
+            {t("add.receipt.editItem")}
+          </button>
+        )}
+        {line.kind === "not_food" ? (
+          <button
+            type="button"
+            onClick={actions.isFood}
+            className={`action-secondary ${answerSize}`}
+          >
+            <Icon name="plus" size={15} className={answerIcon} />
+            {t("add.receipt.isFood")}
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={actions.pickFood}
+              aria-label={
+                line.kind === "food" ? t("add.receipt.changeLabel", { name: label }) : undefined
+              }
+              className={`${line.kind === "food" ? "action-outline" : "action-secondary"} ${answerSize}`}
+            >
+              <Icon name="search" size={15} className={answerIcon} />
+              {t(line.kind === "food" ? "add.receipt.change" : "add.receipt.pickFood")}
+            </button>
+            <button
+              type="button"
+              onClick={actions.notFood}
+              data-tone="quiet"
+              className={`action-outline ${answerSize}`}
+            >
+              {t("add.receipt.notFood")}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
   );
 }

@@ -57,7 +57,8 @@ export function ReceiptReviewScreen({
   const steps = useReceiptSteps(householdId, totalAdded);
   const [review, setReview] = useState(() => {
     const current = receiptReview(read, context);
-    return original
+    // Moving saved every row of it, so another count means the receipt changed in between.
+    return original?.rows.length === read.items.length
       ? {
           ...original,
           linked: current.linked,
@@ -66,7 +67,7 @@ export function ReceiptReviewScreen({
         }
       : current;
   });
-  const [edited, setEdited] = useState(!!original?.pendingCreates?.length);
+  const [edited, setEdited] = useState(!!review.pendingCreates?.length);
   const [confirmingClose, setConfirmingClose] = useState(false);
   const added = useRef(false);
   const blocker = useBlocker({
@@ -122,16 +123,21 @@ export function ReceiptReviewScreen({
         rows={review.rows}
         linked={review.linked}
         pendingCreates={review.pendingCreates}
-        missing={review.missing}
-        totalCents={review.totalCents}
-        photos={review.photos}
+        incomplete={review.incomplete}
         householdId={householdId}
         locations={context.locations}
         resolveBarcode={resolveBarcode}
         steps={steps}
         onMove={
           moves.home && waitingId
-            ? { name: moves.home.name, open: () => moves.open({ id: waitingId, review }) }
+            ? {
+                name: moves.home.name,
+                open: () =>
+                  moves.open({
+                    id: waitingId,
+                    reviewed: { review, openedLines: read.items.length },
+                  }),
+              }
             : undefined
         }
         onChange={edit}

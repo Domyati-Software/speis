@@ -19,16 +19,12 @@ import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
-  linePrice,
   linksToSave,
   printedHint,
-  type ReceiptEvent,
   type ReceiptReview,
   receipt,
   receiptReview,
-  receiptSums,
   reviewedLines,
-  stillMissing,
 } from "./receipt";
 import { type UnpackState, unpack } from "./unpack";
 
@@ -93,10 +89,11 @@ describe("receipt review list", () => {
       offered: { kind: "suggested", foodId: cream.id, variant: null, units: 1 },
       match: { kind: "suggested", food: cream, variant: null },
     };
+    const missing = { type: "items_missing", count: 2 } as const;
     const state = receiptReview(
       {
         items: [aldi],
-        missing: { type: "items_missing", count: 2 },
+        incomplete: { missing, totalCents: 1299, photos: null },
         store: "aldi",
         captureId: null,
         waitingId: null,
@@ -105,7 +102,7 @@ describe("receipt review list", () => {
     );
 
     expect(state.rows[0]).toMatchObject({ text: "ALDI 665935", name: "SCHMAND LF 24%" });
-    expect(state.missing).toEqual({ type: "items_missing", count: 2 });
+    expect(state.incomplete).toEqual({ missing, totalCents: 1299, photos: null });
     expect(added(state)).toEqual([
       "add cream×1 fridge SCHMAND LF 24%",
       "link ALDI 665935=cream SCHMAND LF 24%",
@@ -567,7 +564,7 @@ describe("receipt review list", () => {
     const ctx = context();
     const read = {
       items: [milkLine],
-      missing: null,
+      incomplete: null,
       store: "rewe",
       captureId: "capture-1",
       waitingId: null,
@@ -702,7 +699,7 @@ describe("receipt review list", () => {
     const start = receiptReview(
       {
         items: [frozenBroccoli, freshBroccoli, unknownTk],
-        missing: null,
+        incomplete: null,
         store: "rewe",
         captureId: null,
         waitingId: null,
@@ -725,7 +722,13 @@ describe("receipt review list", () => {
     });
 
     const withoutFreezer = receiptReview(
-      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null, waitingId: null },
+      {
+        items: [frozenBroccoli],
+        incomplete: null,
+        store: "rewe",
+        captureId: null,
+        waitingId: null,
+      },
       context(),
     );
     expect(withoutFreezer.rows[0]?.line).toMatchObject({
@@ -835,18 +838,17 @@ describe("printedHint", () => {
 });
 
 describe("commitReceipt for a waiting receipt", () => {
+  const waits = (items: ReceiptItem[], waitingId = "waiting-1") => ({
+    items,
+    incomplete: null,
+    store: "rewe",
+    captureId: null,
+    waitingId,
+  });
+
   it("sends one take first and names it in every other command", () => {
     const ctx = context();
-    const waiting = receiptReview(
-      {
-        items: [milkLine, creamLine],
-        missing: null,
-        store: "rewe",
-        captureId: null,
-        waitingId: "waiting-1",
-      },
-      ctx,
-    );
+    const waiting = receiptReview(waits([milkLine, creamLine]), ctx);
 
     const [take, ...rest] = commitReceipt(waiting, ctx).send;
 
@@ -857,10 +859,7 @@ describe("commitReceipt for a waiting receipt", () => {
 
   it("keeps naming the take when an added line is edited, re-added or given another food", () => {
     const ctx = context();
-    const waiting = receiptReview(
-      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
-      ctx,
-    );
+    const waiting = receiptReview(waits([milkLine]), ctx);
     const {
       entries: [entry],
       send: [take],
@@ -883,10 +882,7 @@ describe("commitReceipt for a waiting receipt", () => {
     const ctx = context();
     const bought = ["waiting-1", "waiting-2"].map((waitingId) => {
       const { entries, send } = commitReceipt(
-        receiptReview(
-          { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId },
-          ctx,
-        ),
+        receiptReview(waits([milkLine], waitingId), ctx),
         ctx,
       );
       const [entry] = entries;
@@ -912,10 +908,7 @@ describe("commitReceipt for a waiting receipt", () => {
 
   it("names the take when the package of an added line is scanned again", () => {
     const ctx = context();
-    const waiting = receiptReview(
-      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
-      ctx,
-    );
+    const waiting = receiptReview(waits([milkLine]), ctx);
     const {
       entries: [entry],
       send: [take],
@@ -993,90 +986,5 @@ describe("items added by hand", () => {
     });
     const removed = receipt(changed, { type: "not_food", index: 1 }, context());
     expect(removed.rows.map((row) => row.name)).toEqual(["H-MILCH"]);
-  });
-
-  it("counts missing items down by what was added and is still checked", () => {
-    const missing = { type: "items_missing", count: 3 } as const;
-    const left = (events: ReceiptEvent[]) =>
-      stillMissing({ rows: review([milkLine], events).rows, missing });
-    const add: ReceiptEvent = { type: "add_manual", food: water };
-    expect(left([])).toEqual(missing);
-    expect(left([add])).toEqual({ ...missing, count: 2 });
-    expect(left([add, { type: "set_units", index: 1, units: 2 }])).toEqual({
-      ...missing,
-      count: 1,
-    });
-    expect(left([add, { type: "toggle", index: 1 }])).toEqual(missing);
-    expect(left([add, add, add])).toBeNull();
-    expect(left([add, add, add, add])).toBeNull();
-  });
-
-  it("settles a missing amount with the first item, as its price is unknown", () => {
-    const missing = { type: "amount_missing", cents: 199 } as const;
-    const { rows } = review([milkLine], [{ type: "add_manual", food: water }]);
-    expect(stillMissing({ rows: rows.slice(0, 1), missing })).toEqual(missing);
-    expect(stillMissing({ rows, missing })).toBeNull();
-    expect(stillMissing({ rows, missing: null })).toBeNull();
-  });
-});
-
-describe("the sums of an incomplete receipt", () => {
-  const cents = { type: "amount_missing", cents: 40 } as const;
-  const items = { type: "items_missing", count: 2 } as const;
-  const byHand: ReceiptEvent = { type: "add_manual", food: water };
-  const sums = (
-    missing: ReceiptReview["missing"],
-    totalCents: number | null | undefined,
-    events: ReceiptEvent[] = [],
-  ) => receiptSums({ rows: review([milkLine], events).rows, missing, totalCents });
-
-  it("has none when nothing is missing", () => {
-    expect(sums(null, 856)).toBeNull();
-    expect(sums(null, 856, [byHand])).toBeNull();
-  });
-
-  it("takes what was read from the printed total", () => {
-    expect(sums(cents, 856)).toEqual({
-      readCents: 816,
-      totalCents: 856,
-      missing: cents,
-      byHand: 0,
-    });
-  });
-
-  it("keeps the amounts once the missing item is added by hand", () => {
-    expect(sums(cents, 856, [byHand])).toEqual({
-      readCents: 816,
-      totalCents: 856,
-      missing: null,
-      byHand: 1,
-    });
-  });
-
-  it("says how many are left when only some were added", () => {
-    expect(sums(items, 856, [byHand])).toMatchObject({
-      missing: { ...items, count: 1 },
-      byHand: 1,
-    });
-  });
-
-  it("makes up no amount without a total, or when only a count is missing", () => {
-    expect(sums(cents, null)).toMatchObject({ readCents: null, totalCents: null });
-    expect(sums(cents, undefined)).toMatchObject({ readCents: null, totalCents: null });
-    expect(sums(items, 856)).toMatchObject({ readCents: null, totalCents: 856 });
-  });
-});
-
-describe("linePrice", () => {
-  it("is the price of all packs, and none for a line without a price or added by hand", () => {
-    const { rows } = review(
-      [{ ...milkLine, unitPriceCents: 189 }, waterLine],
-      [{ type: "add_manual", food: cream }],
-    );
-    expect(rows.map((row) => [row.units, linePrice(row)])).toEqual([
-      [2, 378],
-      [waterLine.units, null],
-      [1, null],
-    ]);
   });
 });
