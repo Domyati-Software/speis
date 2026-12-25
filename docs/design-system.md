@@ -9,6 +9,7 @@ Speis helps a household decide what to eat, what to buy and what to put away. Le
 3. One main action. A view has one filled button. Everything else is soft, outlined or a text link.
 4. One hand on a phone, both columns on a desk. Tabs and the main action stay within thumb reach, and a wide screen gets a second column before a row gets stretched.
 5. The app answers. A tap gives under the finger, a row glides to its new place, and nothing makes anyone wait.
+6. What waits for you comes first. A notice or a to-do stands above everything else on its page. See [Notices and to-dos](#notices-and-to-dos).
 
 ## Open the interactive guide
 
@@ -112,11 +113,23 @@ A lot is drawn the same way wherever it is listed:
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
 - Use `ExpiryStack` for the date badge and its caption. Inventory uses `layout="row"` and the compact Home row uses `layout="home"`.
 
+### Notices and to-dos
+
+A notice tells the household that something came in: a receipt by mail, an automatic import, a basket to unpack. A to-do waits for someone to act: a receipt to review, a fridge check that is due, the questions after a shop. Both have the highest priority on a page.
+
+- Put them directly under the page heading, above the lists, tiles and statistics. They may push that content off the first screen. Nothing else may push them down.
+- Keep that place at every width. On a wide screen they lead the first column. The order in the document is the same as on a phone, so the keyboard and a screen reader reach them first too.
+- Order them by what they change. What came in goes first, because it changes the stock: receipts to review, then automatic imports. What went stale follows: a fridge check that is due. A notice of one row, such as the basket, comes after both.
+- Show one only while it applies. Never show an empty one or one that counts zero. It leaves once it is dealt with or dismissed.
+- Keep each to one row with one way to act. A list, such as several receipts, gets a heading with its count and can be collapsed.
+- Say a thing once. While a to-do stands at the top, the content below does not offer the same action again.
+- An offer is not a notice. An invitation, the assistant or the offer of reminders asks for nothing that waits, so it goes last on the page.
+
 ### Home
 
 Home is the household's page. Use the household's name as the `page-title` and put `AvatarStack` beside it as the link to the members. The date and `WeekStreak` sit on the line above the name on a phone and at the far end of its line from 768 px.
 
-Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. Without anything that came in, all three fit. What came in or went stale goes above the card and may push the answers down: receipts to look at and automatic imports first, then a fridge check that is due, then a notice of one row such as the basket. The offer goes last.
+Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. Without a notice or a to-do, all three fit. [Notices and to-dos](#notices-and-to-dos) go above the card: receipts to look at and automatic imports first, then a fridge check that is due, then the first receipt recap and the basket. The offer goes last.
 
 **Eat soon** is one `surface-group`. Its head is a `section-label` heading with the count chip, and under it one `text-lead` line that counts what is due. Its rows are compact:
 
@@ -219,3 +232,4 @@ Nothing is listed right now. When you find a screen that breaks a rule above and
 4. Regenerate the guide after changing a shared role. Check its samples against the app and update the documented sizes or colours in the same change.
 5. After changing motion, open the guide's Motion section and try the list, the sheet and the four curves, once with reduced motion on. Run `motion.spec.ts`.
 6. After changing a long list or how the page moves, try it with 300 rows and a slowed CPU, as described under Speed.
+7. After changing a page that can show a notice or a to-do, check that it still stands above everything else there, on a phone and on a wide screen.
