@@ -181,13 +181,16 @@ export function writesFrom(page: Page) {
   return writes;
 }
 
-/** Every error the page shows from now on, also one that is gone again at once. */
+/** Every error the page shows from now on, also one that is gone again at once or is told twice. */
 export async function errorsFrom(page: Page) {
   const seen = await page.evaluateHandle(() => {
     const texts: string[] = [];
+    let last: Element | null = null;
     new MutationObserver(() => {
-      const text = document.querySelector("[data-toasts] [role=alert]")?.textContent;
-      if (text && text !== texts.at(-1)) texts.push(text);
+      const card = document.querySelector("[data-toasts] [role=alert]");
+      const text = card?.textContent;
+      if (text && (card !== last || text !== texts.at(-1))) texts.push(text);
+      last = card;
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
     return texts;
   });

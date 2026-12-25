@@ -6,6 +6,7 @@ import {
   type Request,
   test,
 } from "@playwright/test";
+import { errorsFrom } from "./settingsSupport";
 import {
   chooseLanguage,
   day,
@@ -450,11 +451,15 @@ test("an answer whose undo the server refuses still counts", async ({ page, brow
   await sendCommands(second, householdId, [
     { type: "add", ...milk, date_kind: "best_before", units: 1 },
   ]);
+  const errors = await errorsFrom(page);
+  const refused = untilSaved(page);
   await undo.click();
 
   await expect(page.getByText(STOCK_CHANGED)).toBeVisible();
+  await refused();
   await expect(card(page).getByRole("group", { name: /^Noch Butter vom / })).toBeVisible();
   await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+  expect(await errors()).toEqual([expect.stringContaining(STOCK_CHANGED)]);
   await second.context().close();
 });
 
@@ -478,11 +483,15 @@ test("an answer the server refuses does not count", async ({ page, browser }) =>
   await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
 
   await sendCommands(second, householdId, [{ type: "use_up", lot: milk, units: 1 }]);
+  const errors = await errorsFrom(page);
+  const refused = untilSaved(page);
   await card(page).getByRole("button", { name: "Aufgebraucht" }).click();
 
   await expect(page.getByText(STOCK_CHANGED)).toBeVisible();
+  await refused();
   await expect(card(page).getByRole("group", { name: /^Noch Butter vom / })).toBeVisible();
   await expect(card(page).getByText("1 / 2", { exact: true })).toBeVisible();
+  expect(await errors()).toEqual([expect.stringContaining(STOCK_CHANGED)]);
   await second.context().close();
 });
 

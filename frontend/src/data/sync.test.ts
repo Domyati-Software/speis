@@ -1035,6 +1035,45 @@ describe("a refused command", () => {
     expect(sync.entries()).toEqual([]);
   });
 
+  const refusals: Record<string, SyncData["send"]> = {
+    "in its answer": async (_, commands) =>
+      commands.map(({ id }) => ({ id, status: "rejected", reason: "stock_changed" })),
+    "as one it cannot read": async () => {
+      throw new ApiError(422, null);
+    },
+    "for good": async () => {
+      throw new ApiError(410, null);
+    },
+  };
+
+  it.each(Object.entries(refusals))(
+    "%s is told once and stops counting, and one whose undo is refused counts again",
+    async (_, refuse) => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      let send: SyncData["send"] = async (_, commands) =>
+        commands.map(({ id }) => ({ id, status: "applied", reason: null }));
+      const sync = tab({ ...api, send: (id, commands) => send(id, commands) });
+      sync.enqueue(HOUSEHOLD, [{ command: add }]);
+      await sync.settled();
+      const ends = endsOf(sync);
+      send = refuse;
+
+      sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "refused" } }]);
+      expect(sync.stands("refused")).toBe(true);
+      await sync.settled();
+      expect(sync.stands("refused")).toBe(false);
+      expect(ends).toEqual([expect.objectContaining({ id: "refused", status: "rejected" })]);
+
+      await sync.undo(HOUSEHOLD, add.id);
+      expect(sync.stands(add.id)).toBe(false);
+      const undo = sync.entries()[0]?.command.id;
+      await sync.settled();
+      expect(sync.stands(add.id)).toBe(true);
+      expect(ends.slice(1)).toEqual([expect.objectContaining({ id: undo, status: "rejected" })]);
+    },
+  );
+
   it("is not told when it only could not be sent", async () => {
     const sync = tab({
       ...api,
@@ -1071,6 +1110,7 @@ describe("while the server ends the session", () => {
       { status: "not_undone", id: add.id },
     ]);
     expect(sync.entries().map(({ command }) => command.id)).toEqual([add.id]);
+    expect(["a", "b", add.id].map(sync.stands)).toEqual([false, false, true]);
     offline = false;
     await sync.flush();
     expect(send).toHaveBeenLastCalledWith(HOUSEHOLD, [add]);
