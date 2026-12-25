@@ -16,6 +16,7 @@ from speis.barcodes.rules import OffFood, specific_by_name_word
 from speis.domain import Category, normalize_variant
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_text import clean_name, clean_words, fold, raw_tokens, words
+from speis.foods.substitutes import names_substitute
 from speis.foods.till import expand_till_name, till_of, without_till_prefix
 
 BrandKind = Literal[
@@ -3143,6 +3144,15 @@ def _animal_foods() -> frozenset[UUID]:
     ) | {*_PLANT_VERSIONS, _FROZEN_CHICKEN}
 
 
+@cache
+def _dairy_foods() -> frozenset[UUID]:
+    """Milk, cream and cheese. Butter, spreads and protein products are sold as plant ones too."""
+    kinds = _food_kinds()
+    return frozenset(food for food, kind in kinds.items() if kind in ("dairy", "cheese")) - _ids(
+        "butter margarine protein_drink protein_yogurt"
+    )
+
+
 def _brand_match_with_kind(name: str) -> tuple[ProductMatch, str] | None:
     """An unknown brand allows ordinary search. A known but ambiguous one excludes flavours."""
     if curated := _brand_prefix_raw(name, _curated_brands()):
@@ -3346,6 +3356,30 @@ def _is_plant_based_brand(name: str) -> bool:
     return curated is not None and curated[0].plant_based
 
 
+def _substitute(match: ProductMatch) -> ProductMatch:
+    """The match of a title that names a substitute for meat, fish or dairy: never what it
+    imitates, but its plant version or the shelf that has it."""
+    imitated = match.preferred
+    ruled_out = _animal_foods() | _dairy_foods()
+    if imitated is not None and imitated not in ruled_out:
+        return match
+    plant, shelf = None, match.suggested_category
+    if imitated is None:
+        shelf = "plant_protein" if shelf in ("meat", "cold_cuts", "fish") else shelf
+    elif imitated in _animal_foods():
+        plant, shelf = _PLANT_VERSIONS.get(imitated), "plant_protein"
+    elif _food_kinds()[imitated] == "cheese":
+        plant = _PLANT_CHEESE
+    # A plant egg is as often made of chocolate: "ZQX VEGAN HAZELNUT EGGS".
+    elif imitated not in _ids("eggs"):
+        plant, shelf = _PLANT_DAIRY.get(imitated), "plant_milk"
+    if plant is not None:
+        return ProductMatch(plant)
+    return msgspec.structs.replace(
+        match, preferred=None, excluded=match.excluded | ruled_out, suggested_category=shelf
+    )
+
+
 def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     """Return search hints for a receipt line, or skip search for a non-food product."""
     match = _receipt_hints(name, store)
@@ -3371,6 +3405,8 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     plant_based = _is_plant_based_brand(name)
     if plant_based and match.preferred is not None and match.preferred in _animal_foods():
         match = msgspec.structs.replace(match, preferred=_PLANT_VERSIONS.get(match.preferred))
+    if names_substitute(name) or _plant_words(clean_words(name)) - _VEGETARIAN_WORDS:
+        match = _substitute(match)
     if match.preferred is None:
         excluded = match.excluded | _UNSEARCHED
         if plant_based or _seasoning_for(clean_words(name)):

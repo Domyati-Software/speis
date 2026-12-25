@@ -22,6 +22,7 @@ from speis.barcodes.rules import SUGGESTIONS
 from speis.config import Settings
 from speis.db.models import IdentifiedLine, WaitingReceipt
 from speis.foods.catalog import built_in_food_id, catalog_food_ids, load_catalog
+from speis.foods.product_names import receipt_match
 from speis.households.service import lock_household
 from speis.receipts import gemini, haiku, identifying
 from speis.receipts.identify import NewFoodAnswer, parse_answer
@@ -590,6 +591,47 @@ def test_the_initial_of_a_store_names_no_ingredient() -> None:
     assert not variety_faults("R.-HACKFLEISCH", "kaufland", "Hackfleisch", [], "Rind")
 
 
+@pytest.mark.parametrize(
+    ("line", "food"),
+    [
+        ("LEBERWURST SOJA", "veggie_spread"),
+        ("AUFSCHNITT TYP HAEHNCHEN", "veggie_slices"),
+        ("ZQX NO MILK 3,5%", None),
+        ("LIKE HACK", "veggie_mince"),
+        ("LIKE MILK 3,5%", "oat_milk"),
+        ("TEEWURST AUS LINSEN", "veggie_sausage"),
+        ("AUFSCHNITT OHNE FLEISCH", "veggie_slices"),
+        ("ERBSEN-HACK", "veggie_mince"),
+        ("GOUDA TASTE", "plant_cheese"),
+        ("TRUTHAHN-SALAMI MIT PFLANZLICHEM FETT", "salami"),
+        ("WEIZENMEHL TYPE 550", "flour"),
+        ("LACHS MIT SOJA SAUCE", "salmon"),
+    ],
+)
+def test_a_substitute_is_not_the_food_it_imitates(line: str, food: str | None) -> None:
+    match = receipt_match(line)
+
+    assert match is not None
+    assert match.preferred == (food and built_in_food_id(food))
+
+
+@pytest.mark.parametrize(
+    ("line", "answer"),
+    [
+        ("AUFSCHNITT TYP LYONER", "lyoner"),
+        ("AUFSCHNITT TYP PAPRIKA-LYONER", "lyoner|Paprika"),
+        ("ZQX NO MILK 3,5%", "milk|3,5 %"),
+    ],
+)
+async def test_a_model_cannot_turn_a_substitute_into_what_it_imitates(
+    db: AsyncSession, line: str, answer: str
+) -> None:
+    [item] = (await match(db, [line], FakeModel({line: answer}))).items
+
+    food_ids = item.match.food_ids if isinstance(item.match, Suggested) else []
+    assert built_in_food_id(answer.split("|")[0]) not in food_ids
+
+
 async def test_an_invented_claim_reaches_no_household(db: AsyncSession) -> None:
     line = "H-MILCH OHNE LAKTOSE MIT MILCHEIWEISS"
     model = FakeModel({line: "uht_milk|Ohne Laktose & Milcheiweiß"})
@@ -795,6 +837,13 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ),
         ("PUDDING HASELNUSS GESCHMACK", "pudding", "Haselnuss-Geschmack", None),
         ("H-MILCH 1L", "uht_milk", "Hafer", "does not say"),
+        ("AUFSTRICH TYP LEBERWURST", "veggie_spread", "Leberwurst", "leaves out"),
+        ("LEBERWURST SOJA", "veggie_spread", "Leberwurst", "leaves out"),
+        ("LACHSFILET PRAKTISCH GRAETENFREI", "salmon", "Grätenfrei", "does not say"),
+        ("LACHSFILET GRAETENFREI", "salmon", "Grätenfrei", None),
+        ("FEIGE MIT FEINER SENFNOTE", "jam", "Feige mit Senf", "leaves out"),
+        ("WEIZENMEHL TYPE 550", "flour", "550", None),
+        ("SOJADRINK VANILLE", "soy_milk", "Vanille", None),
         ("SCHNITZEL WIENER ART", "ham", "Wiener", "leaves out"),
         ("R.-HACKFLEISCH", "minced_meat", "Rind", None),
         ("ERDMANDELMEHL", "flour", "Mandelmehl", "does not say"),

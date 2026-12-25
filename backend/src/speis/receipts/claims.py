@@ -44,13 +44,14 @@ _QUALIFIERS = tuple(
     re.compile(stems)
     for stems in (
         r"\bveg(?:an|et|gi|\b)|pflanz|plant\W?based",
-        r"alternativ|altern\b|ersatz|imitat",
-        r"geschm|aroma\b|flavou?r",
+        r"alternativ|altern\b|ersatz|imitat|\blike\b|\btype?\b(?!\W*\d)",
+        r"seitan|tofu|linsen|erbsen|soja(?!\W?so(?:ss|sauc))",
+        r"geschm|aroma\b|flavou?r|note\b|taste\b",
         # `SCHNITZEL WIENER ART` is not from veal.
-        r"\bart\b|\bstyle\b|\bwie\b",
+        r"\bart\b|\bnach \w+art\b|\bstyle\b|\bwie\b",
     )
 )
-_NEGATED = re.compile(r"\b(?:nicht|non|not|un)\b")
+_NEGATED = re.compile(r"\b(?:nicht|non|not|un|praktisch|nahezu|fast|beinahe)\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 _JOINED = re.compile(r"\b(?:und|oder|mit)\b|[&+,;/]|-(?!\w)")
 
@@ -91,10 +92,10 @@ def unsupported_claims(printed: str, usual: Sequence[str], variety: str) -> list
     ]
 
 
-def leaves_out_a_qualifier(printed: str, variety: str) -> bool:
-    return any(
-        stems.search(fold(printed)) and not stems.search(fold(variety)) for stems in _QUALIFIERS
-    )
+def leaves_out_a_qualifier(printed: str, food_name: str, variety: str) -> bool:
+    """The food's own name may keep the word: `Veggie-Wurst` with the variety "Salami"."""
+    label = fold(f"{food_name} {variety}")
+    return any(stems.search(fold(printed)) and not stems.search(label) for stems in _QUALIFIERS)
 
 
 def is_sensitive(word: str) -> bool:

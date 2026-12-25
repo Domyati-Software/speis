@@ -96,7 +96,7 @@ def variety_faults(
     unsized = _SIZE.sub(" ", printed)
     if not _figures(variety) <= _figures(unsized):
         faults.append("has a figure that is not the one the line names")
-    if variety and leaves_out_a_qualifier(printed, variety):
+    if variety and leaves_out_a_qualifier(printed, food_name, variety):
         faults.append("leaves out what makes it another food")
     unsaid = unsupported_claims(unsized, usual, variety)
     # `OHNE GRAETEN` is no sign of `Mit Gräten`, and `HEFEFREI` none of `Mit Hefe`.
