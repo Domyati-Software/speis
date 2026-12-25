@@ -26,7 +26,7 @@ export default function EbonReview(props: Props) {
   const home = useHousehold(householdId);
   const today = useToday();
   const original = useQuery({
-    queryKey: ["importReview", householdId, batch.id],
+    queryKey: keys.importReview(householdId, batch.id),
     queryFn: () => api.reviewImport(householdId, batch.id),
     retry: false,
   });

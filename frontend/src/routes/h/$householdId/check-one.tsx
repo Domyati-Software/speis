@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCommands, useData, useFoodMap, useStock } from "../../../data/queries";
+import { keys, useCommands, useData, useFoodMap, useStock } from "../../../data/queries";
 import { answerCommand } from "../../../ui/checkSession";
 import { type Answer, answersFor, lotOf } from "../../../ui/firstCheckState";
 import { Icon } from "../../../ui/Icon";
@@ -28,7 +28,7 @@ function CheckOne() {
   const data = useData();
   // Opening it records when the check landed. The server keeps the first time.
   const landing = useQuery({
-    queryKey: ["firstCheckLanding", householdId, nudge],
+    queryKey: keys.firstCheckLanding(householdId, nudge),
     queryFn: () => data.landFirstCheck(householdId, nudge ?? ""),
     enabled: nudge !== undefined,
     staleTime: Number.POSITIVE_INFINITY,

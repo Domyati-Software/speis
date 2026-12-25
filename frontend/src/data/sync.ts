@@ -38,6 +38,8 @@ const householdKeys = {
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpConnections: (h: string) => ["mcpConnections", h] as const,
   firstCheck: (h: string) => ["firstCheck", h] as const,
+  firstCheckLanding: (h: string, nudge?: string) => ["firstCheckLanding", h, nudge] as const,
+  importReview: (h: string, id: string) => ["importReview", h, id] as const,
 };
 
 export const keys = { me: ["me"] as const, ...householdKeys };
@@ -117,6 +119,19 @@ export function restoreCachedMe(client: QueryClient) {
   const cached = client.getQueryData<CachedMe | null>(keys.me);
   if (cached) client.setQueryData<Me>(keys.me, upgradeProfile(cached));
   void client.invalidateQueries({ queryKey: keys.me });
+}
+
+/**
+ * Shows and saves a profile the server returned for a change. `change` takes over only what was
+ * changed, as other settings may be saving at the same moment. Once a household is missing from the
+ * profile, all of it counts: the person may no longer see that household.
+ */
+export function receiveProfile(client: QueryClient, me: Me, change: (current: Me) => Me) {
+  const listed = new Set(me.households.map((h) => h.id));
+  receive<Me | null>(client, keys.me, (current) => {
+    if (current?.id !== me.id) return current;
+    return current.households.every((h) => listed.has(h.id)) ? change(current) : me;
+  });
 }
 
 /** A batch the server will never take: drop it instead of retrying forever. */

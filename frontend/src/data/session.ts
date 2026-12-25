@@ -1,9 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { del } from "idb-keyval";
 import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
 import type { Speis } from "./queries";
-import { createSavedAnswers, forgetAnswers, outdated } from "./savedAnswers";
+import { createSavedAnswers, forgetOthers, outdated } from "./savedAnswers";
 import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
 
@@ -63,13 +62,11 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   }
   const userId = me === undefined ? previous : (me?.id ?? null);
   if (me !== undefined) {
-    if (previous && previous !== userId) {
-      void forgetAnswers(previous).catch(() => undefined);
-    }
     rememberAccount(userId);
     void releasePreviousDevice(userId).catch(() => undefined);
-    // The old shared cache can contain forwarding codes. Unattributed legacy edits are never sent.
-    void del("speis.cache").catch(() => undefined);
+    // Also what an account left that signed out in an earlier version, and the old shared cache,
+    // which can contain forwarding codes. Unattributed legacy edits are never sent.
+    void forgetOthers(userId).catch(() => undefined);
   }
   if (!userId) return guest;
 
@@ -81,19 +78,13 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   const data = createApiData("", {
     userId,
     active: () => active,
-    answered: (succeeded) => {
-      if (succeeded) answers.renew();
-      refresh();
-    },
+    answered: refresh,
     expired: () => void expire(),
   });
   const sync = createSync(data, queryClient, userId, !!me);
   await Promise.all([answers.load(), sync.load()]);
   restoreCachedMe(queryClient);
-  if (me) {
-    answers.renew();
-    sync.applyAccount(me);
-  }
+  if (me) sync.applyAccount(me);
   const stop = sync.start();
 
   // Without a connection at launch, TanStack Query never notices that one returns.

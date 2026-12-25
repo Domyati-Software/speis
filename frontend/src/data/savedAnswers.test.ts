@@ -1,10 +1,12 @@
 import "fake-indexeddb/auto";
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
-import { clear, get, set } from "idb-keyval";
+import { clear, del, get, keys as savedKeys, set } from "idb-keyval";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { Me } from "../ui/model";
 import { ApiError } from "./api";
 import { receive } from "./receive";
-import { createSavedAnswers, outdated } from "./savedAnswers";
+import { createSavedAnswers, forgetOthers, outdated } from "./savedAnswers";
+import { receiveProfile } from "./sync";
 
 const START = Date.parse("2026-12-25T12:00:00Z");
 const DAY = 24 * 60 * 60;
@@ -39,7 +41,6 @@ async function openTab() {
     shows: (key: QueryKey) => client.getQueryData(key),
     /** Asks the server. An error is a request that failed. */
     async ask(queryKey: QueryKey, answer: unknown) {
-      if (!(answer instanceof Error)) answers.renew();
       const queryFn = () => (answer instanceof Error ? Promise.reject(answer) : answer);
       await client.fetchQuery({ queryKey, queryFn, staleTime: 0 }).catch(() => undefined);
     },
@@ -237,6 +238,112 @@ test("closing the account leaves nothing, whatever still arrives", async () => {
   expect(await saved(stock)).toEqual([undefined]);
 });
 
+test.each([
+  ["is empty", null],
+  ["has no data", { version: "6", queryKey: me }],
+  ["has no key", { version: "6", data: meIn("home") }],
+  ["is a profile without households", { version: "6", queryKey: me, data: {} }],
+  ["was written by a later version", { version: "7", queryKey: me, data: meIn("home") }],
+])("a record that %s costs only itself", async (_, record) => {
+  const tab = await openTab();
+  await tab.ask(me, meIn("home"));
+  await tab.ask(stock, "milk");
+  await set('speis.answer.anna.["me"]', record);
+  expect(await saved(me, stock)).toEqual([undefined, "milk"]);
+});
+
+test("an answer that could not be saved does not start the week again", async () => {
+  const tab = await openTab();
+  await tab.ask(stock, "milk");
+  at(6 * DAY);
+  const original = IDBObjectStore.prototype.put;
+  const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(function (
+    this: IDBObjectStore,
+    ...[value, name]: Parameters<typeof original>
+  ) {
+    const request = original.call(this, value, name);
+    if (String(name).startsWith("speis.answer.")) this.transaction.abort();
+    return request;
+  });
+  await tab.ask(stock, "bread");
+  put.mockRestore();
+  expect(await saved(stock)).toEqual(["milk"]);
+  at(8 * DAY);
+  expect(await saved(stock)).toEqual([undefined]);
+});
+
+test("answers of an unknown age are not shown", async () => {
+  await (await openTab()).ask(stock, "milk");
+  await del("speis.answered.anna");
+  expect(await saved(stock)).toEqual([undefined]);
+});
+
+test("nothing about a lost household stays, whatever screen asked for it", async () => {
+  const tab = await openTab();
+  await tab.ask(["firstCheckLanding", "shared", "nudge"], "their milk");
+  await tab.ask(["importReview", "shared", "receipt"], "their receipt");
+  await tab.ask(me, meIn("home"));
+  expect(await savedKeys()).toEqual(['speis.answer.anna.["me"]', "speis.answered.anna"]);
+});
+
+test("a profile returned for another change takes away the household it no longer lists", async () => {
+  const tab = await openTab();
+  const profile = (language: string, ...ids: string[]) =>
+    ({ id: "anna", language, mainHouseholdId: "home", ...meIn(...ids) }) as Me;
+  await tab.ask(me, profile("de", "home", "shared"));
+  await tab.ask(shared, "their list");
+  receiveProfile(tab.client, profile("en", "home"), (current) => ({ ...current, language: "en" }));
+  expect(tab.shows(me)).toEqual(profile("en", "home"));
+  expect(await saved(me, shared)).toEqual([profile("en", "home"), undefined]);
+});
+
+describe("answers of an account that is not signed in", () => {
+  const names = (user: string) => [
+    `speis.answer.${user}.["me"]`,
+    `speis.answered.${user}`,
+    `speis.cache.${user}`,
+  ];
+  const others = ["speis.outbox.anna", "sharedReceipt"];
+
+  test.each([
+    ["nobody is", null, []],
+    ["someone else is", "ben", names("ben")],
+  ])("are gone once %s", async (_, userId, stay) => {
+    for (const name of [...names("anna"), ...names("ben"), "speis.cache", ...others]) {
+      await set(name, "saved");
+    }
+    await forgetOthers(userId);
+    expect(await savedKeys()).toEqual([...others, ...stay].sort());
+  });
+});
+
+describe("without a database", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test.each([
+    ["is missing", undefined],
+    [
+      "refuses to open",
+      {
+        open() {
+          throw new DOMException("Denied", "SecurityError");
+        },
+      },
+    ],
+  ])("the app runs when it %s", async (_, database) => {
+    vi.resetModules();
+    vi.stubGlobal("indexedDB", database);
+    const fresh = await import("./savedAnswers");
+    const client = new QueryClient();
+    const answers = fresh.createSavedAnswers(client, "anna", { maxAge: 1, skipped: new Set() });
+    await answers.load();
+    client.setQueryData(stock, "milk");
+    expect(await client.fetchQuery({ queryKey: stock, queryFn: () => "bread" })).toBe("bread");
+    await expect(fresh.forgetOthers(null)).rejects.toThrow();
+    await answers.close();
+  });
+});
+
 describe("a copy saved by an earlier version", () => {
   const blob = "speis.cache.anna";
   const copy = (answers: [QueryKey, unknown, string][], timestamp = START, buster = "6") =>
@@ -279,10 +386,90 @@ describe("a copy saved by an earlier version", () => {
     expect(await get(blob)).toBeUndefined();
   });
 
-  test("does not replace newer answers when a tab still running that version saves again", async () => {
-    await (await openTab()).ask(stock, "bread");
-    await set(blob, copy([[shared, "their list", "success"]]));
-    expect(await saved(stock, shared)).toEqual(["bread", undefined]);
+  // After a rollback, or with an old tab left open, that version saves beside this one. Nothing
+  // tells which of the two heard from the server last, so a household stays only if both list it.
+  describe("saved after this version ran", () => {
+    const profile = (main: string, ...ids: string[]) => ({
+      ...meIn(...ids),
+      mainHouseholdId: main,
+    });
+    /** This version heard of these households, the earlier one saves its copy, and a tab opens. */
+    async function open(ours: object, text: string, seconds = 0) {
+      const tab = await openTab();
+      await tab.ask(me, ours);
+      await tab.ask(stock, "milk");
+      await tab.ask(shared, "their list");
+      await set(blob, text);
+      at(seconds);
+      const first = await saved(me, stock, shared);
+      expect(await get(blob)).toBeUndefined();
+      expect(await saved(me, stock, shared)).toEqual(first);
+      return first;
+    }
+    const both = profile("home", "home", "shared");
+    const nothing = [undefined, undefined, undefined];
+
+    test("takes away the household it learned is gone", async () => {
+      const text = copy([[me, profile("home", "home"), "success"]]);
+      expect(await open(both, text)).toEqual([profile("home", "home"), "milk", undefined]);
+    });
+
+    test("takes it away however old it is", async () => {
+      const text = copy([[me, profile("home", "home"), "success"]], START - 8 * DAY * 1000);
+      expect(await open(both, text)).toEqual([profile("home", "home"), "milk", undefined]);
+    });
+
+    test("leaves a main household that is still there", async () => {
+      const text = copy([[me, profile("home", "home"), "success"]]);
+      const ours = profile("shared", "home", "shared");
+      expect(await open(ours, text)).toEqual([profile("home", "home"), "milk", undefined]);
+    });
+
+    test("does not bring back the household this version learned is gone", async () => {
+      const text = copy([
+        [me, both, "success"],
+        [shared, "their list", "success"],
+      ]);
+      const ours = profile("home", "home");
+      const tab = await openTab();
+      await tab.ask(me, both);
+      await tab.ask(shared, "their list");
+      await tab.ask(stock, "milk");
+      await tab.ask(me, ours);
+      await set(blob, text);
+      expect(await saved(me, stock, shared)).toEqual([ours, "milk", undefined]);
+    });
+
+    test("does not replace the answers of a household both list", async () => {
+      const text = copy([
+        [me, both, "success"],
+        [stock, "old milk", "success"],
+      ]);
+      expect(await open(both, text)).toEqual([both, "milk", "their list"]);
+    });
+
+    test.each([
+      ["lists none of the same households", copy([[me, profile("new", "new"), "success"]])],
+      ["lost its profile to a missing connection", copy([[stock, "old milk", "success"]])],
+      ["is empty", copy([])],
+      ["is damaged", '{"buster":"6"'],
+      ["has a shape the app no longer reads", copy([[me, both, "success"]], START, "2")],
+    ])("leaves nothing when it %s", async (_, text) => {
+      expect(await open(both, text)).toEqual(nothing);
+    });
+
+    test("does not come back once this version's own answers are over a week old", async () => {
+      const text = copy([[me, both, "success"]], START + 8 * DAY * 1000);
+      expect(await open(profile("home", "home"), text, 8 * DAY)).toEqual(nothing);
+      await set(blob, text);
+      expect(await saved(me, stock, shared)).toEqual(nothing);
+    });
+  });
+
+  test("leaves nothing when it is damaged and this version never ran", async () => {
+    await set(blob, "{");
+    expect(await saved(stock)).toEqual([undefined]);
+    expect(await get(blob)).toBeUndefined();
   });
 });
 

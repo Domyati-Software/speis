@@ -1,4 +1,11 @@
-import { type BrowserContext, expect, type Page, type Request, test } from "@playwright/test";
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page,
+  type Request,
+  test,
+} from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const MINUTE_MS = 60 * 1000;
@@ -20,7 +27,7 @@ const food = (page: Page, name: string) => page.getByText(name, { exact: true })
 const cutOff = (target: Page | BrowserContext) =>
   target.route("**/api/**", (route) => route.abort("internetdisconnected"));
 
-/** The answers saved on the device: which, and for which households. */
+/** The answers saved on the device, for any account: which, and for which households. */
 async function savedAnswers(page: Page) {
   const keys = await page.evaluate(
     () =>
@@ -28,12 +35,13 @@ async function savedAnswers(page: Page) {
         const open = indexedDB.open("keyval-store");
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
-          const prefix = `speis.answer.${localStorage.getItem("speis.account")}.`;
           const names = open.result.transaction("keyval").objectStore("keyval").getAllKeys();
           names.onsuccess = () => {
             open.result.close();
-            const answers = names.result.map(String).filter((name) => name.startsWith(prefix));
-            resolve(answers.map((name) => JSON.parse(name.slice(prefix.length))));
+            const answers = names.result
+              .map(String)
+              .filter((name) => /^speis\.answer\./.test(name));
+            resolve(answers.map((name) => JSON.parse(name.slice(name.indexOf("[")))));
           };
         };
       }),
@@ -136,6 +144,51 @@ test("a household the server has not confirmed for a week is gone, whatever was 
   await expect(food(page, "Milch")).toBeHidden();
 });
 
+const ask = (from: Page, method: string, path: string) =>
+  from.evaluate(
+    async ([method, path]) => {
+      const response = await fetch(path as string, { method });
+      if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+      return response.status === 204 ? null : response.json();
+    },
+    [method, path],
+  );
+
+/** Leaves someone on the saved shopping list of a household they joined. `remove` takes them out. */
+async function savedMembership(page: Page, browser: Browser) {
+  const owner = await browser.newPage();
+  const shared = await signIn(owner);
+  await sendCommands(owner, shared, [{ type: "shopping_add", text: "Kerzen", quantity: 1 }]);
+  const { code } = await ask(owner, "POST", `/api/households/${shared}/invites`);
+  const own = await signIn(page);
+  await ask(page, "POST", `/api/invites/${code}/accept`);
+  const { id } = await ask(page, "GET", "/api/me");
+  await page.goto(`/h/${shared}/shopping`);
+  await expect(food(page, "Kerzen")).toBeVisible();
+  await expect
+    .poll(async () => (await savedAnswers(page)).households.sort())
+    .toEqual([own, shared].sort());
+  return {
+    own,
+    shared,
+    list: `/h/${shared}/shopping`,
+    async remove() {
+      await ask(owner, "DELETE", `/api/households/${shared}/members/${id}`);
+      await owner.close();
+    },
+  };
+}
+
+/** Opens the list of a household the device knows is gone, without a connection. */
+async function expectGone(context: BrowserContext, { own, list }: { own: string; list: string }) {
+  await cutOff(context);
+  const fresh = await context.newPage();
+  await fresh.goto(list);
+  await expect(fresh).toHaveURL(`/h/${own}`);
+  await expect(fresh.getByRole("link", { name: "Vorrat" })).toBeVisible();
+  expect((await savedAnswers(fresh)).households).toEqual([own]);
+}
+
 for (const [clock, offset] of [
   ["runs on", 2 * MINUTE_MS],
   ["is set back", 0],
@@ -146,53 +199,122 @@ for (const [clock, offset] of [
     context,
     browser,
   }) => {
-    const owner = await browser.newPage();
-    const shared = await signIn(owner);
-    await sendCommands(owner, shared, [{ type: "shopping_add", text: "Kerzen", quantity: 1 }]);
-    const ask = (from: Page, method: string, path: string) =>
-      from.evaluate(
-        async ([method, path]) => {
-          const response = await fetch(path as string, { method });
-          if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-          return response.status === 204 ? null : response.json();
-        },
-        [method, path],
-      );
-    const { code } = await ask(owner, "POST", `/api/households/${shared}/invites`);
-    const own = await signIn(page);
-    await ask(page, "POST", `/api/invites/${code}/accept`);
-    const { id } = await ask(page, "GET", "/api/me");
-
-    await page.goto(`/h/${shared}/shopping`);
-    await expect(food(page, "Kerzen")).toBeVisible();
-    await expect.poll(async () => (await savedAnswers(page)).households).toContain(shared);
+    const home = await savedMembership(page, browser);
     await cutOff(page);
     await page.clock.install();
     await asksInVain(page, ["household", "stock"], 4, () => page.reload());
     await expect(food(page, "Kerzen")).toBeVisible();
 
-    await ask(owner, "DELETE", `/api/households/${shared}/members/${id}`);
+    await home.remove();
     // The device learns of it a minute later. Its tabs share one clock.
     const before = await page.evaluate(() => Date.now());
     await page.clock.setSystemTime(before + MINUTE_MS);
     const connected = await context.newPage();
     await connected.goto("/open/home");
-    await expect(connected).toHaveURL(`/h/${own}`);
+    await expect(connected).toHaveURL(`/h/${home.own}`);
     await expect(connected.getByRole("link", { name: "Vorrat" })).toBeVisible();
-    await expect.poll(async () => (await savedAnswers(connected)).households).toEqual([own]);
+    await expect.poll(async () => (await savedAnswers(connected)).households).toEqual([home.own]);
     await connected.close();
 
     await page.clock.setSystemTime(before + offset);
     await useOlderTab(page);
-    await cutOff(context);
-    const fresh = await context.newPage();
-    await fresh.goto(`/h/${shared}/shopping`);
-    await expect(fresh).toHaveURL(`/h/${own}`);
-    await expect(fresh.getByRole("link", { name: "Vorrat" })).toBeVisible();
-    expect((await savedAnswers(fresh)).households).toEqual([own]);
-    await owner.close();
+    await expectGone(context, home);
   });
 }
+
+test("a household someone was removed from while Speis was rolled back stays gone after the update", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const home = await savedMembership(page, browser);
+  await cutOff(page);
+  await home.remove();
+  // The version before this one opens with a connection. It saves every answer as one text, beside
+  // the records of this version, which it does not know.
+  await page.evaluate(
+    (own) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const account = localStorage.getItem("speis.account");
+          const transaction = open.result.transaction("keyval", "readwrite");
+          const saved = transaction.objectStore("keyval");
+          const profile = saved.get(`speis.answer.${account}.["me"]`);
+          profile.onsuccess = () => {
+            const { queryKey, data } = profile.result;
+            const households = data.households.filter((h: { id: string }) => h.id === own);
+            const queries = [
+              { queryKey, state: { status: "success", data: { ...data, households } } },
+            ];
+            const copy = { buster: "6", timestamp: Date.now(), clientState: { queries } };
+            saved.put(JSON.stringify(copy), `speis.cache.${account}`);
+          };
+          transaction.onabort = () => reject(transaction.error);
+          transaction.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    home.own,
+  );
+  await page.close();
+  await expectGone(context, home);
+});
+
+test("changing the reminder time takes away the household someone was removed from", async ({
+  page,
+  context,
+  browser,
+}) => {
+  const home = await savedMembership(page, browser);
+  await page.goto(`/h/${home.own}/settings/reminder`);
+  const noon = page.getByRole("button", { name: /12:00/ }).first();
+  await expect(noon).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // Only the answer to the change reaches the device.
+  await page.route("**/api/**", (route) =>
+    route.request().method() === "PUT" ? route.continue() : route.abort("internetdisconnected"),
+  );
+  await home.remove();
+  await noon.click();
+  await expect.poll(async () => (await savedAnswers(page)).households).toEqual([home.own]);
+  await page.close();
+  await expectGone(context, home);
+});
+
+test("nothing stays on the device once nobody is signed in, even after signing out in an earlier version", async ({
+  page,
+  context,
+}) => {
+  await savedHome(page);
+  // That version forgets who was signed in and leaves the records, which it does not know.
+  await page.goto("/logo.svg");
+  await page.evaluate(() => localStorage.removeItem("speis.account"));
+  await context.clearCookies();
+  expect(await savedNames(page)).toEqual(HOME);
+  await page.goto("/login");
+  await expect.poll(() => savedNames(page)).toEqual([]);
+});
+
+test("Speis runs with a connection, and says so without one, when the browser refuses its database", async ({
+  page,
+  context,
+}) => {
+  await savedHome(page);
+  await context.addInitScript(() => {
+    IDBFactory.prototype.open = () => {
+      throw new DOMException("Denied", "SecurityError");
+    };
+  });
+  await page.reload();
+  await expect(food(page, "Milch")).toBeVisible();
+  await cutOff(context);
+  await page.reload();
+  await expect(page.getByText("Something went wrong!")).toBeVisible();
+});
 
 test("food the server refuses stays gone, even when another tab heard of it in the same millisecond", async ({
   page,
@@ -209,7 +331,11 @@ test("food the server refuses stays gone, even when another tab heard of it in t
   const other = await context.newPage();
   await other.route("**/stock", (route) => route.fulfill({ status: 404, json: {} }));
   await other.clock.setFixedTime(moment);
+  const refused = other.waitForResponse("**/stock");
   await other.goto("/open/home");
+  await (await refused).finished();
+  // Without this, a version that saves on a timer would never get to save the refusal.
+  await other.clock.setSystemTime(moment + 1_000);
   const rest = HOME.filter((name) => name !== "stock");
   await expect.poll(() => savedNames(other)).toEqual(rest);
   await other.close();

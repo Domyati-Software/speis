@@ -39,7 +39,7 @@ export function createApiData(
   baseUrl = "",
   session?: {
     userId: string;
-    answered: (succeeded: boolean) => void;
+    answered: () => void;
     expired: () => void;
     active: () => boolean;
   },
@@ -57,7 +57,7 @@ export function createApiData(
       },
       onResponse({ response }) {
         if (!session.active()) throw new ApiError(401, null);
-        if (response.ok || isRefusal(response.status)) session.answered(response.ok);
+        if (response.ok || isRefusal(response.status)) session.answered();
         if (response.status === 401) session.expired();
       },
     });
