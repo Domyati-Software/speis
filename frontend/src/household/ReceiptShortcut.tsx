@@ -28,11 +28,9 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
   const { url: shortcutUrl, icloud_url: iCloudUrl } = shortcut.data;
 
   const renew = () => {
-    const { save, undo } = replace();
     toast({
       message: t("household.receiptShortcut.replaced"),
-      undo,
-      change: { what: t("ended.change.link"), save },
+      change: { what: t("ended.change.link"), ...replace() },
     });
   };
 

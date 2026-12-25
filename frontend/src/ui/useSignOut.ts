@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { shutdownAnalytics } from "../analytics/posthog";
 import { outcomeOf } from "../data/outcome";
@@ -7,45 +7,61 @@ import { useSpeis } from "../data/queries";
 import { keys } from "../data/sync";
 import { applyAppBadge } from "../pwa/badge";
 import { signOff } from "../pwa/push";
-import { endedWords } from "./changeWords";
-import { useLanguage } from "./parts";
-import { givenUp } from "./sentChanges";
+import { givenUp, type Line } from "./changes";
 import { useToasts } from "./toast";
 
 /** A connection can also stay open and never answer. */
 const GIVE_UP_MS = 10_000;
 
+async function patiently<T>(wait: (gaveUp: AbortSignal) => Promise<T>): Promise<T> {
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), GIVE_UP_MS);
+  try {
+    return await wait(patience.signal);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Why the person is still signed in, or null where they said so themselves. */
+type Stay = { message: string; lines?: readonly Line[] } | null;
+
 /**
- * Signs out, and answers whether it did. What a toast still offers to undo is saved first, because
- * that needs the session. If that fails, or signing out does, the person stays signed in and reads
- * why, and nothing tries to sign out again later.
+ * Signs out, and answers whether it did. It happens once for the whole app, so `leaving` is true on
+ * every screen until it ends. Every change is saved first, because that needs the session. If that
+ * fails, or signing out does, the person stays signed in and reads why, and nothing tries to sign
+ * out again later.
  */
 export function useSignOut() {
   const { data, sync, close } = useSpeis();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
-  const language = useLanguage();
   const toasts = useToasts();
-  const [leaving, setLeaving] = useState(false);
+  const leaving = useSyncExternalStore(toasts.subscribe, toasts.signingOut, toasts.signingOut);
+  const stay = (why: "offline" | "silent" | "refused" | "change", lines: readonly Line[] = []) => ({
+    message: t(`household.stillSignedIn.${why}`),
+    lines,
+  });
 
-  /** Answers why the person is still signed in, or null once they are not. */
-  const endSession = async (gaveUp: AbortSignal): Promise<string | null> => {
-    const stay = (why: "offline" | "silent" | "refused" | "change") =>
-      t(`household.stillSignedIn.${why}`);
-    const ended = await toasts.end(gaveUp);
-    const offline = !navigator.onLine || ended.some(({ outcome }) => outcome.kind === "not_sent");
-    if (ended.length > 0) {
-      const why = stay(offline ? "offline" : gaveUp.aborted ? "silent" : "change");
-      return `${why} ${endedWords(ended, t, language)}`;
-    }
-    // Signing off ends this phone's reminders. Nobody who stays may lose them.
-    if (offline) return stay("offline");
-    await Promise.race([givenUp(gaveUp), signOff(data).catch(() => undefined)]);
-    if (gaveUp.aborted) return stay("silent");
-    const session = await outcomeOf(() => data.signOut(gaveUp));
-    switch (session.kind) {
-      case "saved":
-        return null;
+  const endSession = async (): Promise<Stay | "signed out"> => {
+    const { lines, failed, open } = await patiently((gaveUp) => toasts.settle(gaveUp, sync.flush));
+    // From here on a change that starts is turned down: it would need the session.
+    toasts.setSigningOut("ending");
+    if (!navigator.onLine || lines.some(({ state }) => state.kind === "not_sent"))
+      return stay("offline", lines);
+    if (open) return stay("silent", lines);
+    if (lines.length > 0 || failed) return stay("change", lines);
+    const discard = await sync.hasUnsent();
+    if (discard && !window.confirm(t("household.discardPending"))) return null;
+
+    const session = await patiently(async (gaveUp) => {
+      // It ends this phone's reminders. Nobody who stays may lose them, so it comes last.
+      await Promise.race([givenUp(gaveUp), signOff(data).catch(() => undefined)]);
+      return gaveUp.aborted ? null : outcomeOf(() => data.signOut(gaveUp));
+    });
+    switch (session?.kind) {
+      case undefined:
+        return stay("silent");
       case "not_sent":
         return stay("offline");
       case "refused":
@@ -53,30 +69,27 @@ export function useSignOut() {
       case "unknown":
         // Only the server knows. If the session is over, its answer leads to the sign-in page.
         void queryClient.invalidateQueries({ queryKey: keys.me });
-        return t("household.signOutUnknown");
+        return { message: t("household.signOutUnknown") };
+      case "saved":
+        await applyAppBadge(navigator, 0);
+        shutdownAnalytics();
+        // Food booked since that question waits here for this person's next sign-in.
+        await close(!discard && (await sync.hasUnsent()) ? "retain" : "discard");
+        return "signed out";
     }
   };
 
   const signOut = async () => {
-    if (leaving) return false;
-    setLeaving(true);
-    if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) {
-      setLeaving(false);
+    if (toasts.signingOut()) return false;
+    toasts.setSigningOut("saving");
+    try {
+      const end = await endSession();
+      if (end === "signed out") return true;
+      if (end) toasts.stay(end);
       return false;
+    } finally {
+      toasts.setSigningOut(null);
     }
-    const waiting = new AbortController();
-    const timer = setTimeout(() => waiting.abort(), GIVE_UP_MS);
-    const message = await endSession(waiting.signal);
-    clearTimeout(timer);
-    if (message !== null) {
-      toasts.show({ tone: "error", message });
-      setLeaving(false);
-      return false;
-    }
-    await applyAppBadge(navigator, 0);
-    shutdownAnalytics();
-    await close();
-    return true;
   };
-  return { signOut, leaving };
+  return { signOut, leaving: leaving !== null };
 }

@@ -65,7 +65,13 @@ import { unsavedChanges, useUnsaved } from "./unsaved";
 
 export { keys };
 
-export type Speis = { data: SpeisData; sync: Sync; close: () => Promise<void> };
+export type Speis = {
+  data: SpeisData;
+  sync: Sync;
+  /** Ends the session on this phone. Commands that were not sent are discarded, or kept for the next
+   * time this person signs in here. */
+  close: (unsent?: "discard" | "retain") => Promise<void>;
+};
 
 export const SpeisContext = createContext<Speis | null>(null);
 

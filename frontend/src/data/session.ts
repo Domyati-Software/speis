@@ -140,9 +140,9 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   return {
     data: { ...data, me: sync.me },
     sync,
-    close: async () => {
+    close: async (unsent = "discard") => {
       channel?.postMessage(userId);
-      await close("discard");
+      await close(unsent);
     },
   };
 }

@@ -29,7 +29,7 @@ export function Locations({ household }: { household: Household }) {
     const [moved] = ids.splice(index, 1);
     if (!moved) return;
     ids.splice(index + by, 0, moved);
-    void send({ what: t("ended.change.order"), save: admin.orderLocations(ids).save });
+    void send({ what: t("ended.change.order"), ...admin.orderLocations(ids) });
   };
 
   const remove = (location: Location) => {
@@ -46,11 +46,9 @@ export function Locations({ household }: { household: Household }) {
       toast({ message: t("household.errors.last_location"), tone: "error" });
       return;
     }
-    const { save, undo } = admin.deleteLocation(location.id);
     toast({
       message: t("household.locations.deleted", { name }),
-      undo,
-      change: { what: t("ended.change.place", { name }), save },
+      change: { what: t("ended.change.place", { name }), ...admin.deleteLocation(location.id) },
     });
   };
 

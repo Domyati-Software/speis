@@ -73,13 +73,11 @@ function MemberActions({
     if (await change(() => admin.setRole(member.id, role))) onDone();
   };
   const remove = () => {
-    const { save, undo } = admin.removeMember(member.id);
     const name = nameIn(member.name);
     onDone();
     toast({
       message: t("household.removed", { name }),
-      undo,
-      change: { what: t("ended.change.person", { name }), save },
+      change: { what: t("ended.change.person", { name }), ...admin.removeMember(member.id) },
     });
   };
 

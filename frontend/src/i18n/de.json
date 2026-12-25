@@ -582,7 +582,7 @@
     "signOut": "Abmelden",
     "stillSignedIn": {
       "offline": "Noch angemeldet: Abmelden geht nur mit Internet.",
-      "silent": "Noch angemeldet: Der Server antwortet nicht.",
+      "silent": "Noch angemeldet: Der Server hat zu lange gebraucht.",
       "refused": "Noch angemeldet: Abmelden ging nicht.",
       "change": "Noch angemeldet."
     },
@@ -673,6 +673,7 @@
       "last_location": "Ein Ort muss bleiben.",
       "failed": "Das hat nicht geklappt. Versuch es noch einmal.",
       "offline": "Das geht nur mit Internet.",
+      "too_late": "Nicht gespeichert. Das Abmelden lief schon.",
       "too_many_mailboxes": "Euer Haushalt hat schon 5 andere Postfächer. Entfernt eins, um ein anderes hinzuzufügen.",
       "too_many_mcp_tokens": "Einer der Haushalte hat schon 20 verbundene Assistenten. Trenne dort erst einen.",
       "first_check_taken": "Jemand anderes hat den Check schon gebucht.",
@@ -824,7 +825,9 @@
   "ended": {
     "not_sent": "Nicht gespeichert: {{what}}.",
     "refused": "Ging nicht: {{what}}. {{why}}",
-    "unknown": "Nicht bestätigt: {{what}}. Das kann noch gespeichert werden.",
+    "unknown": "Nicht bestätigt: {{what}}. Sobald der Server antwortet, zeigt die App, was gilt.",
+    "running": "Nicht bestätigt: {{what}}. Das kann noch gespeichert werden.",
+    "too_late": "Nicht gespeichert: {{what}}. Das Abmelden lief schon.",
     "tryAgain": "Versuch es noch einmal.",
     "change": {
       "place": "„{{name}}“ löschen",

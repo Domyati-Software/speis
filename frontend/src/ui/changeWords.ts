@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
-import type { Outcome } from "../data/outcome";
 import type { Language } from "../i18n";
+import type { Line, State } from "./changes";
 
 /** The reasons for a no that Speis has its own words for. */
 const KNOWN_ERRORS = [
@@ -23,32 +23,37 @@ export function knownError(t: TFunction, detail: string | null): string | null {
   return known ? t(`household.errors.${known}`) : null;
 }
 
-/** `what` names a change in a sentence about how it ended: "„Vorratskammer“ löschen". */
-export type Ended = { what: string; outcome: Outcome };
-
-/** How changes ended that were not saved, each by its name: "Nicht gespeichert: Ben entfernen." */
-export function endedWords(ended: readonly Ended[], t: TFunction, language: Language): string {
-  const together = (kind: "unknown" | "not_sent") => {
-    const names = ended.filter(({ outcome }) => outcome.kind === kind).map(({ what }) => what);
+/** How changes stand that were not saved, each by its name: "Nicht gespeichert: Ben entfernen." */
+export function changeWords(lines: readonly Line[], t: TFunction, language: Language): string {
+  const together = (kind: "unknown" | "running" | "not_sent" | "too_late") => {
+    const names = lines.filter(({ state }) => state.kind === kind).map(({ change }) => change.what);
     const what = new Intl.ListFormat(language).format(new Set(names));
     return names.length > 0 ? [t(`ended.${kind}`, { what })] : [];
   };
   const words = {
     saved: [],
-    refused: ended.flatMap(({ what, outcome }) =>
-      outcome.kind === "refused"
-        ? [t("ended.refused", { what, why: knownError(t, outcome.detail) ?? t("ended.tryAgain") })]
+    refused: lines.flatMap(({ change: { what }, state }) =>
+      state.kind === "refused"
+        ? [t("ended.refused", { what, why: knownError(t, state.detail) ?? t("ended.tryAgain") })]
         : [],
     ),
     unknown: together("unknown"),
+    running: together("running"),
     not_sent: together("not_sent"),
-  } satisfies Record<Outcome["kind"], string[]>;
+    too_late: together("too_late"),
+  } satisfies Record<State["kind"], string[]>;
   return Object.values(words).flat().join(" ");
 }
 
-/** The same as a message of its own, which also says what a change that was not sent needs. */
-export function endedAlone(ended: readonly Ended[], t: TFunction, language: Language): string {
-  const words = endedWords(ended, t, language);
-  const offline = ended.some(({ outcome }) => outcome.kind === "not_sent");
-  return offline ? `${words} ${t("household.errors.offline")}` : words;
+/** All that a toast says. A message that is only about changes also says what one needs that was not
+ * sent. */
+export function toastWords(
+  { message, lines = [] }: { message?: string; lines?: readonly Line[] },
+  t: TFunction,
+  language: Language,
+): string {
+  const words = changeWords(lines, t, language);
+  const offline = lines.some(({ state }) => state.kind === "not_sent");
+  const needs = message === undefined && offline ? t("household.errors.offline") : "";
+  return [message, words, needs].filter(Boolean).join(" ");
 }

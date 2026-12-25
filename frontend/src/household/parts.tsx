@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { useSetLanguage } from "../data/queries";
 import type { Language } from "../i18n";
+import { TooLate } from "../ui/changes";
 import { knownError } from "../ui/changeWords";
 import { Icon } from "../ui/Icon";
 import { Segmented, useLanguage } from "../ui/parts";
-import { useToast } from "../ui/toast";
+import { useToast, useToasts } from "../ui/toast";
 
 export const ROW =
   "flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0";
@@ -44,23 +45,21 @@ export function useCopy() {
   };
 }
 
-/** Runs a server change and says in one line what went wrong, in kitchen words. */
+/** Runs a server change and says in one line what went wrong, in kitchen words. Signing out waits
+ * for it. */
 export function useServerChange() {
   const { t } = useTranslation();
-  const toast = useToast();
+  const { show: toast, run } = useToasts();
   return async (change: () => Promise<unknown>, onError?: () => void): Promise<boolean> => {
     try {
-      await change();
+      await run(change);
       return true;
     } catch (error) {
       onError?.();
       const detail = error instanceof ApiError ? error.detail : null;
-      toast({
-        tone: "error",
-        message:
-          knownError(t, detail) ??
-          t(error instanceof ApiError ? "household.errors.failed" : "household.errors.offline"),
-      });
+      const why =
+        error instanceof TooLate ? "too_late" : error instanceof ApiError ? "failed" : "offline";
+      toast({ tone: "error", message: knownError(t, detail) ?? t(`household.errors.${why}`) });
       return false;
     }
   };

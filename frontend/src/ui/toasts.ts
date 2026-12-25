@@ -1,14 +1,13 @@
-import type { Outcome } from "../data/outcome";
 import type { CommandResult } from "../data/speis";
-import type { Ended } from "./changeWords";
-import { type Change, sentChanges } from "./sentChanges";
+import { type Change, createChanges, givenUp, type Line } from "./changes";
 
 export type Toast = {
   id: number;
   /** Counts the server's answers that changed it. Each one starts its time again. */
   round: number;
-  /** What it says, or how changes ended. Those are put into words when it is shown. */
-  message: string | readonly Ended[];
+  message?: string;
+  /** Changes and how they stand, after the message. They are put into words when it is shown. */
+  lines?: readonly Line[];
   /** An error is red with a warning sign, so a failure never looks like a success. */
   tone?: "success" | "error";
   /** Why the server rejected the command this toast is about. */
@@ -23,21 +22,36 @@ export type Toast = {
   change?: Change;
 };
 
-export type NewToast = Omit<Toast, "id" | "round">;
+type Content = Omit<Toast, "id" | "round">;
+export type NewToast = Omit<Content, "message" | "lines"> & { message: string };
 
-/** The one toast on the screen, and the changes that earlier ones have sent. */
+/**
+ * Signing out, which belongs to the session and not to the button that began it. While "saving" it
+ * waits for every change on its way, also for one that starts meanwhile. While "ending" the server
+ * ends the session, and a change that starts is turned down at once.
+ */
+export type SigningOut = "saving" | "ending" | null;
+
+/** The one toast on the screen, the changes that toasts have sent, and signing out, which waits
+ * for them. */
 export function createToasts() {
   let current: Toast | null = null;
   let lastId = 0;
+  let signingOut: SigningOut = null;
+  /** What was not saved since signing out began. Its message tells it. */
+  let unsaved: Line[] = [];
+  /** A request without a name failed since then. Whoever ran it says why. */
+  let failed = false;
   const readers = new Set<() => void>();
-  const changes = sentChanges((last) => {
-    const before = current && typeof current.message !== "string" ? current.message : [];
-    show({ tone: "error", message: [...before, last] });
-  });
+  const tooLate = () => signingOut === "ending";
+  const changes = createChanges(tell, tooLate);
 
+  function emit() {
+    for (const read of readers) read();
+  }
   function set(next: Toast | null) {
     current = next;
-    for (const read of readers) read();
+    emit();
   }
   /** The next one takes its place, and its change is sent. */
   function replace(next: Toast | null) {
@@ -45,11 +59,24 @@ export function createToasts() {
     set(next);
     if (change) void changes.send(change);
   }
-  function show(next: NewToast) {
+  function put(next: Content) {
     lastId += 1;
-    replace({ ...next, id: lastId, round: 0 });
+    replace({ undo: next.change?.undo, ...next, id: lastId, round: 0 });
   }
   const dismiss = () => replace(null);
+
+  /** A message that names the change follows it. Otherwise one that was not saved is news. */
+  function tell(line: Line) {
+    const lines = current?.lines ?? [];
+    const named = lines.some(({ change }) => change === line.change);
+    if (!named && line.state.kind === "saved") return;
+    if (!named && signingOut === "saving") return void unsaved.push(line);
+    const next = named
+      ? lines.map((old) => (old.change === line.change ? line : old))
+      : [...lines, line];
+    if (current?.lines) set({ ...current, lines: next, round: current.round + 1 });
+    else put({ tone: "error", lines: next });
+  }
 
   return {
     subscribe(read: () => void) {
@@ -57,7 +84,11 @@ export function createToasts() {
       return () => void readers.delete(read);
     },
     current: () => current,
-    show,
+    show(next: NewToast) {
+      // Turned down, it is taken back at once and never offers an undo.
+      if (next.change && tooLate()) void changes.send(next.change);
+      else put(next);
+    },
     dismiss,
     /** It stays the same toast with the same undo button: a finger may be down on it right now. */
     update(answer: Pick<Toast, "message" | "stop" | "tone">) {
@@ -75,12 +106,47 @@ export function createToasts() {
       if (current?.commandId === commandId) set(null);
     },
     /** Sends a change that nobody can undo, and says how it ended unless it was saved. */
-    send: (change: Change): Promise<Outcome> => changes.send(change),
-    /** Ends the toast now, as its time would, and answers with the changes that were not saved. It
-     * waits for those on their way until `gaveUp`. The caller says how these ended. */
-    end(gaveUp: AbortSignal): Promise<Ended[]> {
+    send: changes.send,
+    /** Runs any other request that changes something, so that signing out waits for it too. */
+    async run<T>(request: () => Promise<T>): Promise<T> {
+      try {
+        return await changes.run(request);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    },
+
+    signingOut: () => signingOut,
+    setSigningOut(next: SigningOut) {
+      signingOut = next;
+      emit();
+    },
+    /**
+     * Ends the toast now, as its time would, and waits until nothing is on its way any more,
+     * `gaveUp` at the longest. `sendRest` sends the stock commands that wait on this phone.
+     * Answers with the changes that are not saved, whether a request without a name failed, and
+     * whether something is still on its way.
+     */
+    async settle(gaveUp: AbortSignal, sendRest: () => Promise<unknown>) {
+      unsaved = [];
+      failed = false;
       dismiss();
-      return changes.collect(gaveUp);
+      do {
+        await Promise.race([changes.over(), givenUp(gaveUp)]);
+        await Promise.race([sendRest(), givenUp(gaveUp)]);
+        if (current?.change) dismiss();
+      } while (changes.open() && !gaveUp.aborted);
+      return { lines: [...unsaved, ...changes.running()], failed, open: changes.open() };
+    },
+    /** Says why the person is still signed in, before the error that is on the screen. */
+    stay({ message, lines = [] }: { message: string; lines?: readonly Line[] }) {
+      const error = current?.tone === "error" ? current : undefined;
+      put({
+        tone: "error",
+        message: error?.message ? `${message} ${error.message}` : message,
+        lines: [...(error?.lines ?? []), ...lines],
+      });
     },
   };
 }

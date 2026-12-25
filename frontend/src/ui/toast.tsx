@@ -17,7 +17,7 @@ import { nameIn } from "./messageName";
 import { durationLabel, type StockItem } from "./model";
 import { useLotName, useName } from "./parts";
 import { ToastCard } from "./ToastCard";
-import { createToasts, type Toast, type Toasts } from "./toasts";
+import { createToasts, type NewToast, type Toasts } from "./toasts";
 
 /** Tells in the toast what the server answered to a command. */
 function useServerAnswers(toasts: Toasts) {
@@ -57,8 +57,8 @@ function useServerAnswers(toasts: Toasts) {
   );
 }
 
-/** The app may not come back, and a session can end by itself. Then nobody can undo anything any
- * more, so what a toast deferred happens now. */
+/** The app may not come back, and a session can end. Then nobody can undo anything any more, so what
+ * a toast deferred happens now. A toast that only says something stays. */
 function useLeaving(toasts: Toasts) {
   useEffect(() => {
     const leave = () => {
@@ -78,7 +78,7 @@ function useLeaving(toasts: Toasts) {
     select: (me) => me === null,
   });
   useEffect(() => {
-    if (signedOut) toasts.dismiss();
+    if (signedOut && toasts.current()?.undo) toasts.dismiss();
   }, [signedOut, toasts]);
 }
 
@@ -176,7 +176,7 @@ export function useUndoable(householdId: string) {
   return useCallback(
     (
       next: Command | readonly Command[],
-      message: string | Pick<Toast, "message" | "onSaving">,
+      message: string | Pick<NewToast, "message" | "onSaving">,
       before: readonly Command[] = [],
     ) => {
       const list: readonly Command[] = Array.isArray(next) ? next : [next];

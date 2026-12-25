@@ -582,7 +582,7 @@
     "signOut": "Sign out",
     "stillSignedIn": {
       "offline": "Still signed in: signing out needs an internet connection.",
-      "silent": "Still signed in: the server is not answering.",
+      "silent": "Still signed in: the server took too long.",
       "refused": "Still signed in: signing out did not work.",
       "change": "Still signed in."
     },
@@ -673,6 +673,7 @@
       "last_location": "One place has to stay.",
       "failed": "That did not work. Please try again.",
       "offline": "This needs an internet connection.",
+      "too_late": "Not saved. You were already signing out.",
       "too_many_mailboxes": "Your household already has 5 other mailboxes. Remove one to add another.",
       "too_many_mcp_tokens": "One of the households already has 20 connected assistants. Disconnect one there first.",
       "first_check_taken": "Someone else already booked the check.",
@@ -824,7 +825,9 @@
   "ended": {
     "not_sent": "Not saved: {{what}}.",
     "refused": "Did not work: {{what}}. {{why}}",
-    "unknown": "Not confirmed: {{what}}. It may still be saved.",
+    "unknown": "Not confirmed: {{what}}. Once the server answers, the app shows what was saved.",
+    "running": "Not confirmed: {{what}}. It may still be saved.",
+    "too_late": "Not saved: {{what}}. You were already signing out.",
     "tryAgain": "Please try again.",
     "change": {
       "place": "deleting “{{name}}”",

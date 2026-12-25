@@ -56,9 +56,8 @@ export function WaitingReceipts({
     setFolded(!folded);
   };
   const discard = (receipt: WaitingReceipt) => {
-    const { save, undo } = throwAway(receipt.id);
-    const what = throwAwayWords(t, receipt.store);
-    toast({ message: t("add.waiting.thrownAway"), undo, change: { what, save } });
+    const change = { what: throwAwayWords(t, receipt.store), ...throwAway(receipt.id) };
+    toast({ message: t("add.waiting.thrownAway"), change });
   };
   return (
     <section aria-label={t("add.waiting.label")} className="flex flex-col gap-2">

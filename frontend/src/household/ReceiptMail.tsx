@@ -117,12 +117,10 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
     if (await change(() => add.mutateAsync(trimmed))) setAddress("");
   };
   const drop = (mailbox: string) => {
-    const { save, undo } = remove(mailbox);
     const name = nameIn(mailbox);
     toast({
       message: t("household.receiptMail.mailboxes.removed", { email: name }),
-      undo,
-      change: { what: t("ended.change.mailbox", { name }), save },
+      change: { what: t("ended.change.mailbox", { name }), ...remove(mailbox) },
     });
   };
   return (
@@ -232,11 +230,9 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
   const guide = guideFor(email);
 
   const renew = () => {
-    const { save, undo } = replace();
     toast({
       message: t("household.receiptMail.replaced"),
-      undo,
-      change: { what: t("ended.change.address"), save },
+      change: { what: t("ended.change.address"), ...replace() },
     });
   };
 

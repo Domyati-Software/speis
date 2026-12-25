@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { endedAlone } from "./changeWords";
+import { toastWords } from "./changeWords";
 import { Icon } from "./Icon";
 import { Message } from "./messageName";
 import { type Place, pictureOf, stillMotion } from "./motion";
@@ -102,8 +102,6 @@ export function ToastCard({
     };
   }, []);
 
-  const { message } = toast;
-  const text = typeof message === "string" ? message : endedAlone(message, t, language);
   const tone = TOAST_TONE[toast.tone ?? "plain"];
   const button = `pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold ${tone.action}`;
   return (
@@ -147,7 +145,7 @@ export function ToastCard({
         <span
           className={`${toast.undo ? "line-clamp-3" : ""} min-w-0 hyphens-auto [overflow-wrap:anywhere]`}
         >
-          <Message text={text} />
+          <Message text={toastWords(toast, t, language)} />
         </span>
       </div>
       {toast.undo && (
