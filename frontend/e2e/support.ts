@@ -152,6 +152,22 @@ export function textPdf(...lines: string[]): Buffer {
   return Buffer.from(pdf, "latin1");
 }
 
+/**
+ * Opens the add page from wherever the tabs show and reads a REWE receipt with these item lines.
+ * Returns the list it opens as, which waits on Home for as long as nobody adds it.
+ */
+export async function readReceipt(page: Page, ...items: string[]): Promise<Locator> {
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByLabel("Kassenbon einlesen").setInputFiles({
+    name: "ebon.pdf",
+    mimeType: "application/pdf",
+    buffer: receiptPdf(...items),
+  });
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list).toBeVisible();
+  return list;
+}
+
 /** Signs in a new person and opens the page that adds what they bought; returns their household
  * id. */
 export async function openAdd(page: Page): Promise<string> {

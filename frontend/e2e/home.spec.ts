@@ -8,6 +8,7 @@ import {
   foodId,
   fridge,
   monthName,
+  readReceipt,
   seedLivedInHousehold,
   sendCommands,
   signIn,
@@ -18,6 +19,12 @@ const stock = (page: Page) => page.getByRole("link", { name: /^Vorrat \d+ Sachen
 /** The tile of the month `months` before this one. */
 const month = (page: Page, months = 0) =>
   page.getByRole("link", { name: new RegExp(`^${monthName(months)} `) });
+/** Where a part of Home sits on the page. */
+async function box(part: Locator) {
+  const found = await part.boundingBox();
+  if (!found) throw new Error("Home is missing a part");
+  return found;
+}
 const range = (page: Page, name: string) =>
   page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name, exact: true });
 
@@ -205,11 +212,6 @@ test("a wide screen puts the food beside the statistics and shows every pressing
   for (const name of ["Aufessen · Paprika", "Aufessen · Sahne"])
     await expect(eat(page, name)).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: /^Alle \d+ ansehen$/ })).toBeHidden();
-  const box = async (part: Locator) => {
-    const found = await part.boundingBox();
-    if (!found) throw new Error("Home is missing a part");
-    return found;
-  };
   const food = await box(page.getByRole("heading", { name: "Bald essen · 5" }));
   const inventory = await box(stock(page));
   const result = await box(month(page));
@@ -223,6 +225,36 @@ test("a wide screen puts the food beside the statistics and shows every pressing
   expect(shopping.x).toBeGreaterThan(result.x);
   expect(trend.y).toBeGreaterThan(inventory.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
+});
+
+test("a receipt that waits follows the three answers on a phone and stands under the food on a wide screen", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await seedLivedInHousehold(page, id);
+  await readReceipt(page, "H-MILCH MINUS L     3,78 B", "     2 Stk x    1,89");
+  await page.goto(`/h/${id}`);
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
+
+  // The third lot, the stock and the month still end above the tabs.
+  const tabs = await box(page.getByRole("navigation", { name: "Hauptmenü" }));
+  for (const answer of [eat(page, "Trinken · Milch"), stock(page), month(page)]) {
+    const part = await box(answer);
+    expect(part.y + part.height).toBeLessThanOrEqual(tabs.y);
+  }
+  const shopping = page.getByRole("link", { name: /^Einkaufsliste 7 offen/ });
+  const statistics = page.getByRole("heading", { name: "Eure Bilanz", exact: true });
+  expect((await box(waiting)).y).toBeGreaterThan((await box(shopping)).y);
+  expect((await box(waiting)).y).toBeLessThan((await box(statistics)).y);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect
+    .poll(async () => (await box(waiting)).x)
+    .toBeLessThan((await box(stock(page))).x - 300);
+  const food = await box(page.getByRole("heading", { name: "Bald essen · 5" }));
+  expect((await box(waiting)).y).toBeGreaterThan(food.y);
+  await expect(waiting).toHaveCount(1);
 });
 
 test("a calm Home says so, names the next date and keeps the overview", async ({ page }) => {
