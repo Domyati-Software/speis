@@ -28,7 +28,10 @@ const at = (seconds: number) => vi.setSystemTime(START + seconds * 1000);
 /** A tab that starts from what the device holds. */
 async function openTab() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const answers = createSavedAnswers(client, "anna");
+  const answers = createSavedAnswers(client, "anna", {
+    maxAge: 7 * DAY * 1000,
+    skipped: new Set(["invite"]),
+  });
   await answers.load();
   return {
     client,
@@ -93,6 +96,13 @@ test("a request that never succeeded saves nothing", async () => {
   await tab.ask(stock, noConnection);
   await tab.ask(me, null);
   expect(await saved(stock, me)).toEqual([undefined, undefined]);
+});
+
+test("an answer that must stay in memory is not saved", async () => {
+  const tab = await openTab();
+  await tab.ask(["invite"], "code");
+  expect(tab.shows(["invite"])).toBe("code");
+  expect(await saved(["invite"])).toEqual([undefined]);
 });
 
 /** A tab that was open when the shared household was saved, and heard nothing since. */

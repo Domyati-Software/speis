@@ -1,7 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
-import { WEEK_MS } from "./data/savedAnswers";
-import { openSession } from "./data/session";
+import { openSession, WEEK_MS } from "./data/session";
 import { listenForInstall } from "./pwa/install";
 import { keepUpdated } from "./pwa/update";
 import { routeTree } from "./routeTree.gen";

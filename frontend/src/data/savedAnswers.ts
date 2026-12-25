@@ -5,19 +5,8 @@ import { ApiError, isRefusal } from "./api";
 import { type Change, savers } from "./receive";
 import { householdOf, keys } from "./sync";
 
-export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** Raise it when the app can no longer read what it saved. Older answers are then thrown away. */
 const VERSION = "6";
-const nonPersistedKeys = new Set([
-  "analyticsConfig",
-  "invite",
-  "forwardingRequests",
-  "receiptMailboxes",
-  "receiptAddress",
-  "receiptShortcut",
-  "mailFailures",
-  "waitingReceipts",
-]);
 
 type SavedAnswer = { version: string; queryKey: QueryKey; data: unknown };
 
@@ -28,7 +17,6 @@ const answersOf = (userId: string) =>
   IDBKeyRange.bound(prefixOf(userId), `${prefixOf(userId)}\uffff`);
 /** Where versions before this one kept every answer, as one text. */
 const earlierKey = (userId: string) => `speis.cache.${userId}`;
-const isFresh = (answeredAt = 0) => Date.now() - answeredAt <= WEEK_MS;
 
 const refusedBy = (error: unknown) => error instanceof ApiError && isRefusal(error.status);
 
@@ -57,8 +45,13 @@ export function forgetAnswers(userId: string): Promise<void> {
  * says something, at that moment, and only by what it said. A tab that hears nothing writes nothing,
  * so it cannot undo what another tab heard. No two answers are ever compared.
  */
-export function createSavedAnswers(client: QueryClient, userId: string) {
+export function createSavedAnswers(
+  client: QueryClient,
+  userId: string,
+  { maxAge, skipped }: { maxAge: number; skipped: ReadonlySet<string> },
+) {
   let active = false;
+  const isFresh = (answeredAt = 0) => Date.now() - answeredAt <= maxAge;
   const nameOf = (queryKey: QueryKey) => prefixOf(userId) + hashKey(queryKey);
 
   function write(act: (saved: IDBObjectStore) => void) {
@@ -70,7 +63,7 @@ export function createSavedAnswers(client: QueryClient, userId: string) {
   }
 
   function put(saved: IDBObjectStore, queryKey: QueryKey, data: unknown) {
-    if (data == null || nonPersistedKeys.has(String(queryKey[0]))) return;
+    if (data == null || skipped.has(String(queryKey[0]))) return;
     saved.put({ version: VERSION, queryKey, data } satisfies SavedAnswer, nameOf(queryKey));
     if (queryKey[0] !== keys.me[0]) return;
     // The profile lists the households the person may see. Nothing of any other one stays.
@@ -109,7 +102,7 @@ export function createSavedAnswers(client: QueryClient, userId: string) {
     }
   });
 
-  /** What the device holds, unless the server has not answered for a week. */
+  /** What the device holds, unless the server last answered longer than `maxAge` ago. */
   function read(): Promise<SavedAnswer[]> {
     return store("readwrite", (saved) => {
       const answeredAt = saved.get(answeredKey(userId));
@@ -152,7 +145,7 @@ export function createSavedAnswers(client: QueryClient, userId: string) {
       }
       active = true;
     },
-    /** The server gave an answer that succeeded. What the device holds is good for another week. */
+    /** The server gave an answer that succeeded. What the device holds is good for another `maxAge`. */
     renew: () => write((saved) => saved.put(Date.now(), answeredKey(userId))),
     async close() {
       active = false;

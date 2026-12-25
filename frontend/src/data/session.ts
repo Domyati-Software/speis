@@ -7,7 +7,18 @@ import { createSavedAnswers, forgetAnswers, outdated } from "./savedAnswers";
 import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
 
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const ACCOUNT = "speis.account";
+const nonPersistedKeys = new Set([
+  "analyticsConfig",
+  "invite",
+  "forwardingRequests",
+  "receiptMailboxes",
+  "receiptAddress",
+  "receiptShortcut",
+  "mailFailures",
+  "waitingReceipts",
+]);
 
 function lastAccount() {
   try {
@@ -63,7 +74,10 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   if (!userId) return guest;
 
   let active = true;
-  const answers = createSavedAnswers(queryClient, userId);
+  const answers = createSavedAnswers(queryClient, userId, {
+    maxAge: WEEK_MS,
+    skipped: nonPersistedKeys,
+  });
   const data = createApiData("", {
     userId,
     active: () => active,
