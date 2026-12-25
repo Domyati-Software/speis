@@ -6,6 +6,18 @@ export function isImpactRange(value: unknown): value is ImpactRange {
   return value === "month" || value === "3m" || value === "year";
 }
 
+type Outcomes = { eaten: number; frozen: number; thrown_away: number };
+
+/**
+ * Whether a month's discards can be measured against the month before. A month in which nothing
+ * has happened yet has not beaten the last one, a month without any outcome is nothing to be
+ * measured against, and two months without a discard have nothing to compare.
+ */
+export function comparable(month: Outcomes, before: Outcomes): boolean {
+  const recorded = (tally: Outcomes) => tally.eaten + tally.frozen + tally.thrown_away > 0;
+  return recorded(month) && recorded(before) && month.thrown_away + before.thrown_away > 0;
+}
+
 /** How a food was saved, as the report names it. */
 export const SAVE_LABELS = {
   use_up: "flows.impact.savedEaten",

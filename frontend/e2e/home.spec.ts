@@ -232,6 +232,9 @@ test("last month stands in under its own name until this month has a result", as
   await expect(page.getByText(/(weniger|mehr) weggeworfen als/)).toHaveCount(0);
   await month(page, 1).click();
   await expect(range(page, "3M")).toHaveAttribute("aria-pressed", "true");
+  // The report agrees once it has loaded: no praise for a month without an outcome.
+  await expect(page.getByText("Gerettet vs. weggeworfen")).toBeVisible();
+  await expect(page.getByText(/(weniger|mehr) als im|Genauso viel wie im/)).toHaveCount(0);
 
   await page.getByRole("link", { name: "Zuhause", exact: true }).click();
   await eat(page, "Trinken · Milch").click();

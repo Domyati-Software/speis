@@ -7,6 +7,7 @@ import { useFoodMap, useHousehold, useImpact } from "../../../../data/queries";
 import { FoodRow } from "../../../../ui/FoodRow";
 import { Icon } from "../../../../ui/Icon";
 import {
+  comparable,
   formatMoney,
   formatMonthName,
   formatWastedMoney,
@@ -151,16 +152,14 @@ function ImpactPage() {
               </p>
             )}
           </section>
-          {before &&
-            currentMonthTally &&
-            (currentMonthTally.thrown_away > 0 || before.tally.thrown_away > 0) && (
-              <Trend
-                thrown={currentMonthTally.thrown_away}
-                before={before.tally.thrown_away}
-                beforeName={monthName(before.month as IsoDate, "long")}
-                streak={streakDown(thrown)}
-              />
-            )}
+          {before && currentMonthTally && comparable(currentMonthTally, before.tally) && (
+            <Trend
+              thrown={currentMonthTally.thrown_away}
+              before={before.tally.thrown_away}
+              beforeName={monthName(before.month as IsoDate, "long")}
+              streak={streakDown(thrown)}
+            />
+          )}
 
           <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-card p-4">
             <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
