@@ -142,8 +142,8 @@ class ImpactRescuedFood(Struct):
 
     food_id: UUID | None
     variant: str | None
-    eaten: int = 0
-    frozen: int = 0
+    eaten: int
+    frozen: int
 
 
 class ImpactWastedFood(Struct):
@@ -512,7 +512,8 @@ async def load_impact(
                 cmd_type = UseUp if row.kind == "use_up" else Freeze
                 variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
                 rescued = rescued_by_food.setdefault(
-                    (row.food_id, variant), ImpactRescuedFood(row.food_id, variant)
+                    (row.food_id, variant),
+                    ImpactRescuedFood(row.food_id, variant, eaten=0, frozen=0),
                 )
                 if row.kind == "use_up":
                     rescued.eaten += row.units

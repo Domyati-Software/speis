@@ -7549,17 +7549,17 @@
                         ]
                     },
                     "eaten": {
-                        "type": "integer",
-                        "default": 0
+                        "type": "integer"
                     },
                     "frozen": {
-                        "type": "integer",
-                        "default": 0
+                        "type": "integer"
                     }
                 },
                 "type": "object",
                 "required": [
+                    "eaten",
                     "food_id",
+                    "frozen",
                     "variant"
                 ],
                 "title": "ImpactRescuedFood"

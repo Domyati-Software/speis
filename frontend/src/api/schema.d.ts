@@ -1463,10 +1463,8 @@ export interface components {
         ImpactRescuedFood: {
             food_id: string | null;
             variant: string | null;
-            /** @default 0 */
-            eaten?: number;
-            /** @default 0 */
-            frozen?: number;
+            eaten: number;
+            frozen: number;
         };
         /** ImpactSave */
         ImpactSave: {

@@ -18,6 +18,8 @@ import {
   useLotName,
   useName,
 } from "../../../../ui/parts";
+import { EmptyMosaic, RescuedMosaic } from "../../../../ui/RescuedMosaic";
+import { rescuedPeriod, rescuedSummary } from "../../../../ui/rescued";
 import { Sheet } from "../../../../ui/Sheet";
 import { Spending } from "../../../../ui/Spending";
 import { useUndoable } from "../../../../ui/toast";
@@ -90,6 +92,8 @@ function ImpactPage() {
   const maxTrendCents = impact
     ? Math.max(100, ...impact.months.map((m) => Math.max(m.saved_cents, m.wasted_cents)))
     : 100;
+  const rescued = impact && rescuedPeriod(impact, foods ?? new Map());
+  const summary = rescued && rescuedSummary(rescued, t, language);
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
     <TabPage width="narrow">
@@ -116,7 +120,7 @@ function ImpactPage() {
         </div>
       </div>
 
-      {!impact || !tally ? (
+      {!impact || !tally || !rescued || !summary ? (
         <SkeletonList count={4} />
       ) : (
         <>
@@ -134,25 +138,36 @@ function ImpactPage() {
               </button>
             </div>
 
-            {impact.rescued_items > 0 ? (
-              <>
-                <div>
-                  <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
-                    {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
+            <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] sm:grid-rows-[auto_1fr] sm:gap-x-6">
+              <div className="flex flex-col gap-3">
+                {impact.rescued_items > 0 && (
+                  <div>
+                    <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
+                      {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
+                    </div>
+                    <div className="mt-1 text-xs font-bold text-on-forest">
+                      {t("flows.impact.saved")}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs font-bold text-on-forest">
-                    {t("flows.impact.saved")}
-                  </div>
+                )}
+                <div className="flex flex-col gap-0.5 text-sm font-semibold text-on-forest">
+                  <h2 className="m-0 text-base font-extrabold text-white">{summary.headline}</h2>
+                  {summary.detail && <span>{summary.detail}</span>}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-on-forest">
-                  <span>{t("flows.impact.rescuedItems", { count: impact.rescued_items })}</span>
-                </div>
-              </>
-            ) : (
-              <p className="m-0 text-sm font-semibold text-on-forest">
-                {t("flows.impact.emptyHero")}
-              </p>
-            )}
+              </div>
+              <div className="empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1">
+                {impact.rescued_items > 0 ? (
+                  <RescuedMosaic foods={rescued.foods} />
+                ) : (
+                  <EmptyMosaic />
+                )}
+              </div>
+              <div className="flex flex-col gap-0.5 text-sm font-semibold text-on-forest empty:hidden">
+                {impact.rescued_items === 0 && <span>{t("flows.impact.emptyHero")}</span>}
+                {summary.names && <span>{summary.names}</span>}
+                {summary.avoided && <span>{summary.avoided}</span>}
+              </div>
+            </div>
           </section>
           {before &&
             currentMonthTally &&
