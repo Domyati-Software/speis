@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { NotStarted } from "../data/outcome";
 import type { SpeisData } from "../data/speis";
 import { currentDevice, isIosDevice } from "./install";
 
@@ -138,7 +139,8 @@ function workerReady(): Promise<ServiceWorkerRegistration> {
   });
 }
 
-async function subscribe(data: PushClient, userId: string): Promise<void> {
+/** This browser's address for pushes, made with the server's key. */
+async function pushAddress(data: PushClient) {
   const key = await data.pushKey();
   if (!key) throw new Error("Push is off on this server");
   const { pushManager } = await workerReady();
@@ -150,8 +152,15 @@ async function subscribe(data: PushClient, userId: string): Promise<void> {
   });
   const { endpoint, keys } = subscription.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) throw new Error("The browser gave no keys");
-  await data.signUpForPush({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
-  remember({ endpoint, userId });
+  return { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } };
+}
+
+async function subscribe(data: PushClient, userId: string): Promise<void> {
+  const address = await pushAddress(data).catch((cause) => {
+    throw new NotStarted(cause);
+  });
+  await data.signUpForPush(address);
+  remember({ endpoint: address.endpoint, userId });
   checked.add(data);
   for (const listener of listeners) listener();
 }

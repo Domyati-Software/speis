@@ -4,6 +4,7 @@ import { useCreateMcpKey } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpTokenCreated } from "../data/speis";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import { HouseholdChoice } from "./HouseholdChoice";
 import { HINT_TEXT, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
@@ -29,11 +30,14 @@ export function AssistantKey({
     event.preventDefault();
     if (create.isPending) return;
     const label = name.trim() || t("household.mcp.defaultName");
-    await change(async () => {
-      onCreated(await create.mutateAsync({ name: label, chosen }));
-      setName("");
-      setChosen([householdId]);
-    });
+    await change(
+      (t) => t("ended.change.key", { name: nameIn(label) }),
+      async () => {
+        onCreated(await create.mutateAsync({ name: label, chosen }));
+        setName("");
+        setChosen([householdId]);
+      },
+    );
   };
 
   return (

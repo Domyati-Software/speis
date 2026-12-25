@@ -60,16 +60,18 @@ function flyOff(card: HTMLElement, { x, y }: Place) {
 }
 
 /**
- * The card and its five seconds. They stand still while a finger, the mouse or focus is on it, and
- * begin again after. What it remembers of each ends with its cause: a press with its own lift,
- * focus when it moves on, the mouse when it leaves.
+ * The card and its five seconds. They stand still while a finger, the mouse or focus is on it, or
+ * while something else asks to `keep` it, and begin again after. What it remembers of each ends with
+ * its cause: a press with its own lift, focus when it moves on, the mouse when it leaves.
  */
 export function ToastCard({
   toast,
+  keep,
   onUndo,
   onEnd,
 }: {
   toast: Toast;
+  keep: boolean;
   onUndo: () => void;
   onEnd: () => void;
 }) {
@@ -83,7 +85,7 @@ export function ToastCard({
   const [hover, setHover] = useState<number>();
   const [focus, setFocus] = useState<number>();
   const cameFrom = useRef<HTMLElement>(null);
-  const paused = held || (hover === toast.id && !!toast.stop) || focus === toast.id;
+  const paused = keep || held || (hover === toast.id && !!toast.stop) || focus === toast.id;
   const run = paused ? null : `${toast.id}.${toast.round}`;
 
   useEffect(() => {

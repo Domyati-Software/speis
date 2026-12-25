@@ -24,6 +24,11 @@ export function FailedReceiptMail({
   const selected = useRef<{ id: string; trigger: HTMLButtonElement } | null>(null);
   const { failures } = mail;
   if (!failures.length) return null;
+  const dismiss = (id: string) =>
+    change(
+      (t) => t("ended.change.hint"),
+      () => mail.dismiss(id),
+    );
   function choose(id: string, trigger: HTMLButtonElement) {
     selected.current = { id, trigger };
     input.current?.click();
@@ -31,7 +36,7 @@ export function FailedReceiptMail({
   async function recover(files: File[]) {
     const row = selected.current;
     if (!row) return;
-    if (await onImport(files)) await change(() => mail.dismiss(row.id));
+    if (await onImport(files)) await dismiss(row.id);
     else requestAnimationFrame(() => row.trigger.focus());
   }
   return (
@@ -64,7 +69,7 @@ export function FailedReceiptMail({
               data-tone="quiet"
               className="pressable action-text ml-auto -mx-2"
               onClick={async () => {
-                if (!(await change(() => mail.dismiss(failure.id)))) return;
+                if ((await dismiss(failure.id)).kind !== "saved") return;
                 requestAnimationFrame(() => {
                   const rows =
                     section.current?.querySelectorAll<HTMLButtonElement>("[data-recover]");

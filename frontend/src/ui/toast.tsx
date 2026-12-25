@@ -92,6 +92,7 @@ const ToastContext = createContext<Toasts | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts] = useState(createToasts);
   const toast = useSyncExternalStore(toasts.subscribe, toasts.current, toasts.current);
+  const signingOut = useSyncExternalStore(toasts.subscribe, toasts.signingOut, toasts.signingOut);
   useServerAnswers(toasts);
   useLeaving(toasts);
   return (
@@ -103,7 +104,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex min-h-(--toast-place) max-w-md items-end px-4 pt-[calc(6px+env(safe-area-inset-top))]"
       >
         {toast && (
-          <ToastCard toast={toast} onEnd={toasts.dismiss} onUndo={() => toasts.undo(toast.id)} />
+          <ToastCard
+            toast={toast}
+            // Signing out can lead to another page, and its waiting change is saved before that.
+            keep={signingOut !== null && !toast.change}
+            onEnd={toasts.dismiss}
+            onUndo={() => toasts.undo(toast.id)}
+          />
         )}
       </div>
     </ToastContext>

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useRemoveMcpConnection, useSetMcpHouseholds } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpToken } from "../data/speis";
+import { mayBeSaved } from "../ui/changes";
 import { nameIn } from "../ui/messageName";
 import { PrimaryButton, useLanguage } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
@@ -126,7 +127,12 @@ function useRemoval({ householdId, connection, onDisconnected }: ConnectionProps
   const household = households.find((h) => h.id === householdId)?.name ?? "";
 
   const remove = async (from: "here" | "everywhere") => {
-    if (removal.isPending || !(await change(() => removal.mutateAsync(from)))) return;
+    if (removal.isPending) return;
+    const { kind } = await change(
+      (t) => t("ended.change.disconnect", { name: nameIn(name) }),
+      () => removal.mutateAsync(from),
+    );
+    if (kind !== "saved") return;
     if (from === "everywhere" || households.length === 1) onDisconnected();
     toast({
       message:
@@ -159,8 +165,13 @@ function HouseholdsSheet({
 
   const submit = async () => {
     const ids = chosen.map((h) => h.id);
-    if (save.isPending || !(await change(() => save.mutateAsync(ids)))) return;
-    onClose();
+    if (save.isPending) return;
+    const state = await change(
+      (t) => t("ended.change.access", { name: nameIn(name) }),
+      () => save.mutateAsync(ids),
+    );
+    if (mayBeSaved(state)) onClose();
+    if (state.kind !== "saved") return;
     toast({
       message: t("household.mcp.householdsSaved", {
         name: nameIn(name),

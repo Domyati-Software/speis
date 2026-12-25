@@ -24,6 +24,7 @@ import {
   rest,
   SILENT,
   settings,
+  signInAgain,
   signOutButton,
   stillRunning,
   tooLate,
@@ -462,9 +463,7 @@ const placesOnServer = async (page: Page, household: string) => {
 
 /** Signs in again as the person `name` and answers with the household's places. */
 async function placesAfterSignIn(page: Page, name: string, household: string) {
-  await page.getByLabel("Dein Name").fill(name);
-  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
-  await expect(page).toHaveURL(/\/h\//);
+  await signInAgain(page, name);
   return placesOnServer(page, household);
 }
 
@@ -515,7 +514,7 @@ test("a rename that fails while signing out waits stops it", async ({ page }) =>
   await arrived(2);
   await pass();
   await lose();
-  await expect(alertOf(page)).toHaveText(`${OPEN} Das geht nur mit Internet.`);
+  await expect(alertOf(page)).toHaveText(`${OPEN} ${notConfirmed("„Kühlschrank“ umbenennen")}`);
   await expect(page).toHaveURL(/\/settings\//);
 });
 
@@ -604,9 +603,7 @@ test("food eaten while the server ends the session is booked after the next sign
   await pass();
   await expect(page).toHaveURL(/\/login/);
   await page.unroute("**/commands");
-  await page.getByLabel("Dein Name").fill(name);
-  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
-  await expect(page).toHaveURL(/\/h\//);
+  await signInAgain(page, name);
   const lots = async () => (await get(page, `/api/households/${id}/stock`)).lots.length;
   await expect.poll(lots).toBe(0);
 });

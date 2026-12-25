@@ -6,10 +6,17 @@ export type Outcome =
   | { kind: "saved" }
   /** The phone was offline, so the change never left it. */
   | { kind: "not_sent" }
-  /** The server answered no. */
+  /** The server answered no, or a step on this phone failed before anything was sent. */
   | { kind: "refused"; detail: string | null }
   /** It left, and no answer says how it ended. It may be saved, or still be. */
   | { kind: "unknown" };
+
+/** A step that a change needs first failed on this phone. */
+export class NotStarted extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : undefined, { cause });
+  }
+}
 
 /**
  * Whether the server turned the change down. A 5xx does not say so: a proxy answers for a server
@@ -25,6 +32,7 @@ export async function outcomeOf(request: () => Promise<unknown>): Promise<Outcom
     await request();
     return { kind: "saved" };
   } catch (error) {
+    if (error instanceof NotStarted) return { kind: "refused", detail: null };
     return isNo(error) ? { kind: "refused", detail: error.detail } : { kind: "unknown" };
   }
 }

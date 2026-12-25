@@ -13,6 +13,7 @@ import {
   useReceiptMailboxes,
 } from "../data/queries";
 import type { ApiForwardingRequest } from "../data/speis";
+import { mayBeSaved } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import { nameIn } from "../ui/messageName";
 import { SwitchRow } from "../ui/parts";
@@ -114,13 +115,21 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
     event.preventDefault();
     const trimmed = address.trim();
     if (!trimmed || add.isPending) return;
-    if (await change(() => add.mutateAsync(trimmed))) setAddress("");
+    if (
+      mayBeSaved(
+        await change(
+          (t) => t("ended.change.mailboxAdd", { name: nameIn(trimmed) }),
+          () => add.mutateAsync(trimmed),
+        ),
+      )
+    )
+      setAddress("");
   };
   const drop = (mailbox: string) => {
     const name = nameIn(mailbox);
     toast({
       message: t("household.receiptMail.mailboxes.removed", { email: name }),
-      change: { what: t("ended.change.mailbox", { name }), ...remove(mailbox) },
+      change: { what: (t) => t("ended.change.mailbox", { name }), ...remove(mailbox) },
     });
   };
   return (
@@ -184,7 +193,12 @@ function Forwarding({
   const card = (request: ApiForwardingRequest) => (
     <ForwardingRequest
       request={request}
-      done={() => void change(() => done.mutateAsync(request.id))}
+      done={() =>
+        void change(
+          (t) => t("ended.change.forwarding"),
+          () => done.mutateAsync(request.id),
+        )
+      }
       pending={done.isPending}
     />
   );
@@ -232,7 +246,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
   const renew = () => {
     toast({
       message: t("household.receiptMail.replaced"),
-      change: { what: t("ended.change.address"), ...replace() },
+      change: { what: (t) => t("ended.change.address"), ...replace() },
     });
   };
 

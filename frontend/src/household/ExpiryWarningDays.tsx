@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { mayBeSaved, type State } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import { Choice } from "../ui/parts";
 import { CustomNumber, SettingOption } from "./SettingCard";
@@ -32,7 +33,7 @@ export function ExpiryWarningDays({
 }: {
   days: number[];
   disabled: boolean;
-  onChange: (days: number[]) => Promise<boolean>;
+  onChange: (days: number[]) => Promise<State>;
 }) {
   const { t } = useTranslation();
   const [adding, setAdding] = useState(false);
@@ -90,7 +91,7 @@ export function ExpiryWarningDays({
           disabled={disabled}
           problem={(day) => (days.includes(day) ? t("flows.reminder.duplicateWarningDay") : null)}
           onSave={async (day) => {
-            if (await onChange(normalizeWarningDays([...days, day]))) setAdding(false);
+            if (mayBeSaved(await onChange(normalizeWarningDays([...days, day])))) setAdding(false);
           }}
         />
       )}

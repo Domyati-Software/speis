@@ -27,17 +27,28 @@ export function knownError(t: TFunction, detail: string | null): string | null {
 /** How changes stand that were not saved, each by its name: "Nicht gespeichert: Ben entfernen." */
 export function changeWords(lines: readonly Line[], t: TFunction, language: Language): string {
   const together = (kind: "unknown" | "running" | "not_sent" | "too_late") => {
-    const names = lines.filter(({ state }) => state.kind === kind).map(({ change }) => change.what);
+    const names = lines
+      .filter(({ state }) => state.kind === kind)
+      .map(({ change }) => change.what(t));
     const what = new Intl.ListFormat(language).format(new Set(names));
     return names.length > 0 ? [t(`ended.${kind}`, { what })] : [];
   };
   const words = {
     saved: [],
-    refused: lines.flatMap(({ change: { what }, state }) =>
-      state.kind === "refused"
-        ? [t("ended.refused", { what, why: knownError(t, state.detail) ?? t("ended.tryAgain") })]
-        : [],
-    ),
+    refused: [
+      ...new Set(
+        lines.flatMap(({ change: { what }, state }) =>
+          state.kind === "refused"
+            ? [
+                t("ended.refused", {
+                  what: what(t),
+                  why: knownError(t, state.detail) ?? t("ended.tryAgain"),
+                }),
+              ]
+            : [],
+        ),
+      ),
+    ],
     unknown: together("unknown"),
     running: together("running"),
     not_sent: together("not_sent"),

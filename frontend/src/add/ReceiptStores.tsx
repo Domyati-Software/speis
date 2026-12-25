@@ -1,5 +1,5 @@
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import type { Name } from "../ui/changes";
 import type { Language } from "../ui/model";
 
 /** In display order. Each key names a backend parser and a logo in public/stores. */
@@ -45,9 +45,9 @@ export function storeName(key: string): string | null {
 }
 
 /** Names the change that throws a receipt away, for a message about how it ended. */
-export function throwAwayWords(t: TFunction, key: string | null) {
+export function throwAwayWords(key: string | null): Name {
   const store = key && storeName(key);
-  return store ? t("ended.change.receipt", { store }) : t("ended.change.receiptOther");
+  return (t) => (store ? t("ended.change.receipt", { store }) : t("ended.change.receiptOther"));
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */

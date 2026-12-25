@@ -7,7 +7,7 @@ import { useSpeis } from "../data/queries";
 import { keys } from "../data/sync";
 import { applyAppBadge } from "../pwa/badge";
 import { signOff } from "../pwa/push";
-import { givenUp, type Line } from "./changes";
+import { givenUp, type Line, type State } from "./changes";
 import { useToasts } from "./toast";
 
 /** A connection can also stay open and never answer. */
@@ -44,15 +44,19 @@ export function useSignOut() {
   });
 
   const endSession = async (): Promise<Stay | "signed out"> => {
-    const { lines, failed, open } = await patiently((gaveUp) => toasts.settle(gaveUp, sync.flush));
+    const { lines, rejected } = await patiently((gaveUp) => toasts.settle(gaveUp, sync.flush));
     // From here on a change that starts is turned down: it would need the session.
     toasts.setSigningOut("ending");
-    if (!navigator.onLine || lines.some(({ state }) => state.kind === "not_sent"))
-      return stay("offline", lines);
-    if (open) return stay("silent", lines);
-    if (lines.length > 0 || failed) return stay("change", lines);
-    const discard = await sync.hasUnsent();
-    if (discard && !window.confirm(t("household.discardPending"))) return null;
+    // One of the changes was to delete the account.
+    if (queryClient.getQueryData(keys.me) === null) return "signed out";
+    const some = (kind: State["kind"]) => lines.some(({ state }) => state.kind === kind);
+    if (!navigator.onLine || some("not_sent")) return stay("offline", lines);
+    if (some("running")) return stay("silent", lines);
+    if (lines.length > 0 || rejected) return stay("change", lines);
+    if (await sync.hasUnsent()) {
+      if (!window.confirm(t("household.discardPending"))) return null;
+      sync.hold();
+    }
 
     const session = await patiently(async (gaveUp) => {
       // It ends this phone's reminders. Nobody who stays may lose them, so it comes last.
@@ -61,20 +65,24 @@ export function useSignOut() {
     });
     switch (session?.kind) {
       case undefined:
+        sync.release();
         return stay("silent");
       case "not_sent":
+        sync.release();
         return stay("offline");
       case "refused":
+        sync.release();
         return stay("refused");
       case "unknown":
         // Only the server knows. If the session is over, its answer leads to the sign-in page.
+        sync.releaseOnceConfirmed();
         void queryClient.invalidateQueries({ queryKey: keys.me });
         return { message: t("household.signOutUnknown") };
       case "saved":
         await applyAppBadge(navigator, 0);
         shutdownAnalytics();
         // Food booked since that question waits here for this person's next sign-in.
-        await close(!discard && (await sync.hasUnsent()) ? "retain" : "discard");
+        await close("retain");
         return "signed out";
     }
   };

@@ -56,7 +56,7 @@ export function WaitingReceipts({
     setFolded(!folded);
   };
   const discard = (receipt: WaitingReceipt) => {
-    const change = { what: throwAwayWords(t, receipt.store), ...throwAway(receipt.id) };
+    const change = { what: throwAwayWords(receipt.store), ...throwAway(receipt.id) };
     toast({ message: t("add.waiting.thrownAway"), change });
   };
   return (

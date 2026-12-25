@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHouseholdAdmin, useStock } from "../data/queries";
+import { mayBeSaved } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import { nameIn } from "../ui/messageName";
 import type { Household, Location } from "../ui/model";
@@ -29,7 +30,7 @@ export function Locations({ household }: { household: Household }) {
     const [moved] = ids.splice(index, 1);
     if (!moved) return;
     ids.splice(index + by, 0, moved);
-    void send({ what: t("ended.change.order"), ...admin.orderLocations(ids) });
+    void send({ what: (t) => t("ended.change.order"), ...admin.orderLocations(ids) });
   };
 
   const remove = (location: Location) => {
@@ -48,7 +49,10 @@ export function Locations({ household }: { household: Household }) {
     }
     toast({
       message: t("household.locations.deleted", { name }),
-      change: { what: t("ended.change.place", { name }), ...admin.deleteLocation(location.id) },
+      change: {
+        what: (t) => t("ended.change.place", { name }),
+        ...admin.deleteLocation(location.id),
+      },
     });
   };
 
@@ -65,12 +69,12 @@ export function Locations({ household }: { household: Household }) {
                 submitLabel={t("common.save")}
                 onCancel={() => setRenaming(null)}
                 onSubmit={async (name) => {
-                  if (
-                    name === location.name ||
-                    (await change(() => admin.renameLocation(location.id, name)))
-                  ) {
-                    setRenaming(null);
-                  }
+                  if (name === location.name) return setRenaming(null);
+                  const state = await change(
+                    (t) => t("ended.change.rename", { name: nameIn(location.name) }),
+                    () => admin.renameLocation(location.id, name),
+                  );
+                  if (mayBeSaved(state)) setRenaming(null);
                 }}
               />
             </div>
@@ -131,7 +135,15 @@ export function Locations({ household }: { household: Household }) {
             <NewLocation
               onCancel={() => setAdding(false)}
               onSubmit={async (name, kind) => {
-                if (await change(() => admin.addLocation(name, kind))) setAdding(false);
+                if (
+                  mayBeSaved(
+                    await change(
+                      (t) => t("ended.change.add", { name: nameIn(name) }),
+                      () => admin.addLocation(name, kind),
+                    ),
+                  )
+                )
+                  setAdding(false);
               }}
             />
           </div>

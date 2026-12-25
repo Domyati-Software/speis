@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { State } from "../ui/changes";
 import { PresetNumber } from "./SettingCard";
 
 /** After how long in the freezer a food is mentioned, and how often it is mentioned again. */
@@ -12,8 +13,8 @@ export function FreezerReminderSetting({
   afterMonths: number;
   everyDays: number;
   disabled: boolean;
-  onChangeMonths: (months: number) => Promise<boolean>;
-  onChangeDays: (days: number) => Promise<boolean>;
+  onChangeMonths: (months: number) => Promise<State>;
+  onChangeDays: (days: number) => Promise<State>;
 }) {
   const { t } = useTranslation();
   return (

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { mayBeSaved, type State } from "../ui/changes";
 import { Choice } from "../ui/parts";
 
 /** One topic of a settings page: its switch first and, while that is on, its options below. */
@@ -45,7 +46,7 @@ type NumberRange = {
   unit: string;
 };
 
-/** Types a number the presets do not offer. It stays open when saving fails. */
+/** Types a number the presets do not offer. It stays open when it was not saved. */
 export function CustomNumber({
   min,
   max,
@@ -123,13 +124,13 @@ export function PresetNumber({
   value: number;
   format: (value: number) => string;
   disabled: boolean;
-  onSave: (value: number) => Promise<boolean>;
+  onSave: (value: number) => Promise<State>;
 }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const custom = !presets.includes(value);
   const save = async (next: number) => {
-    if (next === value || (await onSave(next))) setEditing(false);
+    if (next === value || mayBeSaved(await onSave(next))) setEditing(false);
   };
   return (
     <SettingOption label={label}>

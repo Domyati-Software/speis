@@ -5,7 +5,7 @@ import { toastWords } from "./changeWords";
 
 const lines = (...states: [what: string, state: State][]) =>
   states.map(([what, state]) => ({
-    change: { what, save: async () => ({ kind: "saved" as const }), undo: () => {} },
+    change: { what: () => what, save: async () => ({ kind: "saved" as const }), undo: () => {} },
     state,
   }));
 const words = (language: Language, ...states: [what: string, state: State][]) =>
@@ -49,6 +49,12 @@ describe("toastWords", () => {
     );
     expect(words("en", ...three({ kind: "too_late" }))).toBe(
       "! Not saved: A and B. You were already signing out.",
+    );
+  });
+
+  test("the same no twice is said once", () => {
+    expect(words("en", ["A", refused(null)], ["A", refused(null)], ["B", refused(null)])).toBe(
+      "! Did not work: A. Please try again. Did not work: B. Please try again.",
     );
   });
 

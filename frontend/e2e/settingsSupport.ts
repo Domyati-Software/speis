@@ -65,8 +65,9 @@ export async function putFoodIn(page: Page, id: string, place: string | undefine
 }
 
 /** Holds everything this page changes in a household. `pass` lets the server have it and `lose`
- * drops it. With `lose({ after: true })` the server has it, and only its answer is lost. */
-export async function holdWrites(page: Page, path = "**/api/households/**") {
+ * drops it. With `lose({ after: true })` the server has it, and only its answer is lost. With
+ * `garble` a gateway answers for the server, which has it. With `refuse` the server says no. */
+export async function holdWrites(page: Page, path: string | RegExp = "**/api/households/**") {
   const asked: string[] = [];
   const held: Route[] = [];
   await page.route(path, async (route) => {
@@ -87,6 +88,19 @@ export async function holdWrites(page: Page, path = "**/api/households/**") {
       const route = await next();
       if (after) expect((await route.fetch()).ok()).toBe(true);
       await route.abort("connectionreset");
+    },
+    garble: async () => {
+      const route = await next();
+      expect((await route.fetch()).ok()).toBe(true);
+      await route.fulfill({ status: 503, body: "upstream connect error" });
+    },
+    refuse: async (status = 429, detail?: string) =>
+      (await next()).fulfill({ status, json: { detail } }),
+    /** The server's no to each stock command of a request. */
+    reject: async (reason: string) => {
+      const route = await next();
+      const commands: { id: string }[] = route.request().postDataJSON();
+      await route.fulfill({ json: commands.map(({ id }) => ({ id, status: "rejected", reason })) });
     },
   };
 }
@@ -139,6 +153,13 @@ export const OFFLINE = "Noch angemeldet: Abmelden geht nur mit Internet.";
 export const SILENT = "Noch angemeldet: Der Server hat zu lange gebraucht.";
 export const OPEN = "Noch angemeldet.";
 export const signOutButton = (page: Page) => page.getByRole("button", { name: "Abmelden" });
+/** On the sign-in page, as someone who was here before. */
+export async function signInAgain(page: Page, name: string) {
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel("Dein Name").fill(name);
+  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await expect(page).toHaveURL(/\/h\//);
+}
 export const alertOf = (page: Page) => page.getByRole("alert");
 
 /** Every request from now on that would change something. */

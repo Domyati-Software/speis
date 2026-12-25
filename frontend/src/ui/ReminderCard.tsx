@@ -87,7 +87,12 @@ function Offer({
   const close = () => {
     setAttempt("closed");
     // Once reminders are on, the account no longer gets the offer anyway.
-    if (card.kind !== "done") void change(() => updateMe({ close_prompt: "reminder_card" }));
+    if (card.kind === "done") return;
+    void change(
+      (t) => t("ended.change.hint"),
+      () => updateMe({ close_prompt: "reminder_card" }),
+      () => setAttempt("idle"),
+    );
   };
 
   return (

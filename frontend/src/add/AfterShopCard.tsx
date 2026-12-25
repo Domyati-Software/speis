@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeCheckReminder } from "../data/checkReminder";
 import { useServerChange } from "../household/parts";
+import { mayBeSaved, type Name, type State } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import type { IsoDate } from "../ui/model";
 import { listMotion } from "../ui/motion";
@@ -63,8 +64,8 @@ function PickReminderTimeSheet({
   delayMinutes: number;
   busy: boolean;
   onClose: () => void;
-  onBookNext: () => Promise<boolean>;
-  onBookAt: (at: Date) => Promise<boolean>;
+  onBookNext: () => Promise<State>;
+  onBookAt: (at: Date) => Promise<State>;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(() => defaultCustomTime(delayMinutes));
@@ -81,7 +82,7 @@ function PickReminderTimeSheet({
       return;
     }
     setError(false);
-    if (await onBookAt(chosen)) onClose();
+    if (mayBeSaved(await onBookAt(chosen))) onClose();
   };
 
   return (
@@ -95,7 +96,7 @@ function PickReminderTimeSheet({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void onBookNext().then((ok) => ok && onClose())}
+          onClick={() => void onBookNext().then((state) => mayBeSaved(state) && onClose())}
           className="pressable action-secondary action-compact w-full"
         >
           <Icon name="bell" size={18} />
@@ -178,13 +179,14 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
     ? (imports ?? []).filter((row) => activeShop?.importIds.includes(row.id) && !row.undone)
     : [];
 
-  const act = async (action: () => Promise<unknown>): Promise<boolean> => {
+  const act = async (
+    action: () => Promise<unknown>,
+    what: Name = (t) => t("ended.change.checkReminder"),
+  ): Promise<State> => {
     setBusy(true);
-    try {
-      return await server(action);
-    } finally {
-      setBusy(false);
-    }
+    const state = await server(what, action);
+    setBusy(false);
+    return state;
   };
   const next = view.canRemind ? nextReminderClock(me.digestTimes, now) : null;
   const delayMinutes = household.checkReminderDelayMinutes;
@@ -281,7 +283,7 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
           <button
             type="button"
             disabled={busy}
-            onClick={() => void act(change.cancel)}
+            onClick={() => void act(change.cancel, (t) => t("ended.change.checkReminderCancel"))}
             className="pressable min-h-11 px-1 text-sm font-extrabold text-brand-ink disabled:opacity-50"
           >
             {t("afterShop.cancel")}

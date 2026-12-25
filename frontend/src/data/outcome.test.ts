@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { ApiError } from "./api";
-import { outcomeOf } from "./outcome";
+import { NotStarted, outcomeOf } from "./outcome";
 
 afterEach(() => vi.unstubAllGlobals());
 const online = (onLine: boolean) => vi.stubGlobal("navigator", { onLine });
@@ -22,6 +22,16 @@ describe("outcomeOf", () => {
     online(true);
     const no = () => Promise.reject(new ApiError(status, "location_not_empty"));
     expect(await outcomeOf(no)).toEqual({ kind: "refused", detail: "location_not_empty" });
+  });
+
+  test("a step that failed on this phone was not sent, whatever its reason", async () => {
+    online(true);
+    const failed = new NotStarted(new DOMException("push service error", "AbortError"));
+    expect(await outcomeOf(() => Promise.reject(failed))).toEqual({
+      kind: "refused",
+      detail: null,
+    });
+    expect(failed.message).toBe("push service error");
   });
 
   test.each([

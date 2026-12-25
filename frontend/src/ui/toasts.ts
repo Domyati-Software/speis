@@ -40,8 +40,8 @@ export function createToasts() {
   let signingOut: SigningOut = null;
   /** What was not saved since signing out began. Its message tells it. */
   let unsaved: Line[] = [];
-  /** A request without a name failed since then. Whoever ran it says why. */
-  let failed = false;
+  /** The server rejected a stock command since then. The error on the screen says why. */
+  let rejected = false;
   const readers = new Set<() => void>();
   const tooLate = () => signingOut === "ending";
   const changes = createChanges(tell, tooLate);
@@ -85,6 +85,7 @@ export function createToasts() {
     },
     current: () => current,
     show(next: NewToast) {
+      if (next.rejected && signingOut === "saving") rejected = true;
       // Turned down, it is taken back at once and never offers an undo.
       if (next.change && tooLate()) void changes.send(next.change);
       else put(next);
@@ -107,15 +108,6 @@ export function createToasts() {
     },
     /** Sends a change that nobody can undo, and says how it ended unless it was saved. */
     send: changes.send,
-    /** Runs any other request that changes something, so that signing out waits for it too. */
-    async run<T>(request: () => Promise<T>): Promise<T> {
-      try {
-        return await changes.run(request);
-      } catch (error) {
-        failed = true;
-        throw error;
-      }
-    },
 
     signingOut: () => signingOut,
     setSigningOut(next: SigningOut) {
@@ -125,19 +117,19 @@ export function createToasts() {
     /**
      * Ends the toast now, as its time would, and waits until nothing is on its way any more,
      * `gaveUp` at the longest. `sendRest` sends the stock commands that wait on this phone.
-     * Answers with the changes that are not saved, whether a request without a name failed, and
-     * whether something is still on its way.
+     * Answers with the changes that are not saved, or not yet, and whether the server rejected a
+     * stock command.
      */
     async settle(gaveUp: AbortSignal, sendRest: () => Promise<unknown>) {
       unsaved = [];
-      failed = false;
+      rejected = false;
       dismiss();
       do {
         await Promise.race([changes.over(), givenUp(gaveUp)]);
         await Promise.race([sendRest(), givenUp(gaveUp)]);
         if (current?.change) dismiss();
-      } while (changes.open() && !gaveUp.aborted);
-      return { lines: [...unsaved, ...changes.running()], failed, open: changes.open() };
+      } while (changes.running().length > 0 && !gaveUp.aborted);
+      return { lines: [...unsaved, ...changes.running()], rejected };
     },
     /** Says why the person is still signed in, before the error that is on the screen. */
     stay({ message, lines = [] }: { message: string; lines?: readonly Line[] }) {

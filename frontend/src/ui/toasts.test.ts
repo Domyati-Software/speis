@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import type { Outcome } from "../data/outcome";
-import { TooLate } from "./changes";
+import { createI18n } from "../i18n";
+import type { Change } from "./changes";
 import { createToasts } from "./toasts";
 
 const refused: Outcome = { kind: "refused", detail: null };
@@ -17,15 +18,24 @@ function change(what: string) {
         end = resolve;
       }),
   );
-  return { what, save, undo: vi.fn(), end: (outcome: Outcome) => end(outcome) };
+  return {
+    name: what,
+    what: () => what,
+    save,
+    undo: vi.fn(),
+    end: (outcome: Outcome) => end(outcome),
+  };
 }
 const settled = () => new Promise((resolve) => setTimeout(resolve));
 const noRest = async () => {};
 const never = new AbortController().signal;
 
+const { t } = createI18n("de");
+const nameOf = (change: Change) => change.what(t);
+
 /** What the toast says of each change. */
 const linesOf = (toasts: ReturnType<typeof createToasts>) =>
-  toasts.current()?.lines?.map(({ change, state }) => [change.what, state]);
+  toasts.current()?.lines?.map(({ change, state }) => [nameOf(change), state]);
 
 describe("createToasts", () => {
   test("a change is sent once its toast is replaced or goes, and not when it is undone", () => {
@@ -97,12 +107,11 @@ describe("signing out", () => {
     expect(third.save).toHaveBeenCalledOnce();
     expect(over).not.toHaveBeenCalled();
     third.end(unknown);
-    const { lines, open } = await waited;
-    expect(lines.map(({ change, state }) => [change.what, state])).toEqual([
+    const { lines } = await waited;
+    expect(lines.map(({ change, state }) => [nameOf(change), state])).toEqual([
       ["A", refused],
       ["C", unknown],
     ]);
-    expect(open).toBe(false);
     expect(toasts.current()).toBeNull();
   });
 
@@ -113,8 +122,7 @@ describe("signing out", () => {
     const patience = new AbortController();
     const waited = toasts.settle(patience.signal, noRest);
     patience.abort();
-    const { lines, open } = await waited;
-    expect(open).toBe(true);
+    const { lines } = await waited;
     toasts.setSigningOut(null);
     toasts.stay({ message: "Still signed in.", lines });
     expect(linesOf(toasts)).toEqual([
@@ -141,19 +149,16 @@ describe("signing out", () => {
     expect(linesOf(toasts)).toEqual([["C", unknown]]);
   });
 
-  test("waits for other requests, and knows when one failed", async () => {
+  test("knows when the server rejected a stock command, whose message says why", async () => {
     const toasts = leaving();
-    let fail = () => {};
-    const request = toasts.run(
-      () =>
-        new Promise((_, reject) => {
-          fail = () => reject(new Error("no"));
-        }),
-    );
-    const waited = toasts.settle(never, noRest);
-    fail();
-    await expect(request).rejects.toThrow("no");
-    expect(await waited).toEqual({ lines: [], failed: true, open: false });
+    const answer = await toasts.settle(never, async () => {
+      toasts.show({ message: "The stock changed.", tone: "error", rejected: "stock_changed" });
+    });
+    expect(answer).toEqual({ lines: [], rejected: true });
+    toasts.stay({ message: "Still signed in." });
+    expect(toasts.current()?.message).toBe("Still signed in. The stock changed.");
+    // The next time it starts afresh.
+    expect(await toasts.settle(never, noRest)).toEqual({ lines: [], rejected: false });
   });
 
   test("turns a change down while the server ends the session, and takes it back", async () => {
@@ -162,9 +167,7 @@ describe("signing out", () => {
     const [shown, sent] = [change("A"), change("B")];
     toasts.show({ message: "A", change: shown });
     await toasts.send(sent);
-    const request = vi.fn(async () => {});
-    await expect(toasts.run(request)).rejects.toThrow(TooLate);
-    for (const begun of [shown.save, sent.save, request]) expect(begun).not.toHaveBeenCalled();
+    for (const { save } of [shown, sent]) expect(save).not.toHaveBeenCalled();
     for (const { undo } of [shown, sent]) expect(undo).toHaveBeenCalledOnce();
     expect(linesOf(toasts)).toEqual([
       ["A", { kind: "too_late" }],

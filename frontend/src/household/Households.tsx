@@ -64,7 +64,12 @@ export function Households({ current }: { current: Household }) {
           <div className="flex flex-col gap-1.5 border-divider border-t px-3.5 py-3">
             <button
               type="button"
-              onClick={() => void change(() => mine.setMain(current.id))}
+              onClick={() =>
+                void change(
+                  (t) => t("ended.change.main", { name: nameIn(current.name) }),
+                  () => mine.setMain(current.id),
+                )
+              }
               className={`${SMALL_BUTTON} self-start`}
             >
               <Icon name="home" size={16} />
@@ -134,7 +139,7 @@ export function Leave({ household }: { household: Household }) {
           params: { householdId: household.id },
         });
       },
-      change: { what: t("ended.change.household", { name }), ...left },
+      change: { what: (t) => t("ended.change.household", { name }), ...left },
     });
   };
 

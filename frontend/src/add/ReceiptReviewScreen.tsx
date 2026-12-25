@@ -99,7 +99,7 @@ export function ReceiptReviewScreen({
 
   const throwAway = () => {
     if (waitingId) {
-      const what = throwAwayWords(t, review.store);
+      const what = throwAwayWords(review.store);
       void send({ what, ...throwAwayReceipt(waitingId) }).then(({ kind }) => {
         if (kind === "saved") toast({ message: t("add.waiting.thrownAway") });
       });

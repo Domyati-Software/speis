@@ -77,9 +77,15 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
   const change = useServerChange();
   const [busy, setBusy] = useState(false);
   const [leftTrip, setLeftTrip] = useState<string | null>(null);
-  const changeTrip = (action: () => Promise<unknown>) => {
+  const startTrip = async () => {
     setBusy(true);
-    return change(action).finally(() => setBusy(false));
+    await change((t) => t("ended.change.tripStart"), start);
+    setBusy(false);
+  };
+  const endTrip = async () => {
+    setBusy(true);
+    await change((t) => t("ended.change.tripEnd"), end);
+    setBusy(false);
   };
 
   const live = together && trips.length > 0 && <LiveNotice notice={notice} items={items} />;
@@ -96,12 +102,12 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
           busy={busy}
           onDone={() => {
             // Without a connection the trip runs on, but the list must not be a trap.
-            void changeTrip(end).then(() => {
+            void endTrip().then(() => {
               setLeftTrip(mine.startedAt);
               window.scrollTo({ top: 0, behavior: "instant" });
             });
           }}
-          onUnpack={() => void changeTrip(end)}
+          onUnpack={() => void endTrip()}
         />
       </AnchoredShopping>
     );
@@ -118,8 +124,8 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
         together={together}
         live={live}
         busy={busy}
-        onStart={() => void changeTrip(start)}
-        onEnd={() => void changeTrip(end)}
+        onStart={() => void startTrip()}
+        onEnd={() => void endTrip()}
       />
     </AnchoredShopping>
   );

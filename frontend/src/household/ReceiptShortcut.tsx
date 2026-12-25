@@ -30,7 +30,7 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
   const renew = () => {
     toast({
       message: t("household.receiptShortcut.replaced"),
-      change: { what: t("ended.change.link"), ...replace() },
+      change: { what: (t) => t("ended.change.link"), ...replace() },
     });
   };
 

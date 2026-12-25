@@ -1,10 +1,10 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "../data/api";
+import { outcomeOf } from "../data/outcome";
 import { useSetLanguage } from "../data/queries";
 import type { Language } from "../i18n";
-import { TooLate } from "../ui/changes";
-import { knownError } from "../ui/changeWords";
+import type { Name, State } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import { Segmented, useLanguage } from "../ui/parts";
 import { useToast, useToasts } from "../ui/toast";
@@ -45,23 +45,23 @@ export function useCopy() {
   };
 }
 
-/** Runs a server change and says in one line what went wrong, in kitchen words. Signing out waits
- * for it. */
+/**
+ * Sends a change that nobody can undo, named by `what`. It answers how the change ended, and a toast
+ * says so unless it was saved. Signing out waits for it. `undo` takes back what the page showed
+ * before the server's yes.
+ */
 export function useServerChange() {
-  const { t } = useTranslation();
-  const { show: toast, run } = useToasts();
-  return async (change: () => Promise<unknown>, onError?: () => void): Promise<boolean> => {
-    try {
-      await run(change);
-      return true;
-    } catch (error) {
-      onError?.();
-      const detail = error instanceof ApiError ? error.detail : null;
-      const why =
-        error instanceof TooLate ? "too_late" : error instanceof ApiError ? "failed" : "offline";
-      toast({ tone: "error", message: knownError(t, detail) ?? t(`household.errors.${why}`) });
-      return false;
-    }
+  const { send } = useToasts();
+  const client = useQueryClient();
+  return (what: Name, request: () => Promise<unknown>, undo = () => {}): Promise<State> => {
+    const save = async () => {
+      const outcome = await outcomeOf(request);
+      if (outcome.kind !== "saved") undo();
+      // The toast says that the app will show what holds.
+      if (outcome.kind === "unknown") void client.invalidateQueries();
+      return outcome;
+    };
+    return send({ what, save, undo });
   };
 }
 
@@ -99,6 +99,7 @@ export function LanguagePicker() {
     if (language === next || setLanguage.isPending) return;
     void i18n.changeLanguage(next);
     void change(
+      (t) => t("ended.change.language"),
       () => setLanguage.mutateAsync(next),
       () => void i18n.changeLanguage(language),
     );
