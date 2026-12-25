@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fridge, stockItem } from "../test/fixtures";
 import { addDays, type Location } from "../ui/model";
-import { overview, progress } from "./overview";
+import { overview, progress, savingsTrend } from "./overview";
 
 const today = "2026-01-03";
 const pantry: Location = { id: "p", name: "Shelf", kind: "pantry" };
@@ -86,22 +86,71 @@ describe("Home", () => {
 });
 
 describe("Home progress", () => {
-  const empty = { thisMonth: { eaten: 0, frozen: 0, discarded: 0 } };
+  const empty = {
+    rescuedThisWeek: 0,
+    lastMonthDiscarded: 0,
+    thisMonth: { eaten: 0, frozen: 0, discarded: 0 },
+  };
   const saved = { currency: "EUR", savedCents: 159 };
   it("skips empty charts even when a duplicate purchase was avoided", () => {
     expect(progress(empty, today)).toBeNull();
     expect(progress({ ...empty, impactThisMonth: saved }, today)).toEqual({
       outcomes: null,
+      rescued: 0,
+      fewer: null,
       saved,
       recap: null,
     });
     const thisMonth = { eaten: 1, frozen: 0, discarded: 0 };
-    expect(progress({ thisMonth }, today)?.outcomes).toEqual(thisMonth);
+    expect(progress({ ...empty, thisMonth }, today)?.outcomes).toEqual(thisMonth);
+  });
+
+  it("compares discards with the whole previous month only when the count went down", () => {
+    const household = { ...empty, thisMonth: { ...empty.thisMonth, discarded: 1 } };
+    expect(progress({ ...household, lastMonthDiscarded: 3 }, today)?.fewer).toEqual({
+      count: 2,
+      month: "2025-12-03",
+    });
+    for (const n of [0, 1])
+      expect(progress({ ...household, lastMonthDiscarded: n }, today)?.fewer).toBeNull();
+    expect(progress({ ...empty, lastMonthDiscarded: 3 }, today)).toBeNull();
+  });
+
+  it("keeps rescues from earlier this week with or without a recap", () => {
+    const household = { ...empty, rescuedThisWeek: 3 };
+    expect(progress(household, today)?.rescued).toBe(3);
+    expect(progress({ ...household, impactLastMonth: saved }, today)).toMatchObject({
+      rescued: 3,
+      recap: { impact: saved },
+      outcomes: null,
+    });
   });
 
   it("includes last month's savings for the first three days, across New Year", () => {
     const household = { ...empty, impactLastMonth: saved };
     expect(progress(household, today)?.recap).toEqual({ month: "2025-12-03", impact: saved });
     expect(progress(household, "2026-01-04")).toBeNull();
+  });
+});
+
+describe("monthly savings trend", () => {
+  const months = (...values: number[]) =>
+    values.map((saved_cents, i) => ({
+      month: `2026-0${i + 1}-01`,
+      saved_cents,
+    }));
+
+  it("waits for two months with savings", () => {
+    for (const input of [[], months(0, 0), months(0, 2, 0)])
+      expect(savingsTrend(input)).toEqual([]);
+  });
+
+  it("keeps a gap for zero months and scales every value by the same peak", () => {
+    expect(savingsTrend(months(0, 2, 0, 4, 2))).toEqual([
+      { month: "2026-02-01", share: 0.5 },
+      { month: "2026-03-01", share: 0 },
+      { month: "2026-04-01", share: 1 },
+      { month: "2026-05-01", share: 0.5 },
+    ]);
   });
 });

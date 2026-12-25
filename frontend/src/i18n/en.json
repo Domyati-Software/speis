@@ -167,6 +167,7 @@
     "shoppers": "At the store · {{names}}",
     "shopping": "Shopping list",
     "saved": "{{money}} saved",
+    "fewer": "{{count}} fewer thrown away so far than in all of {{month}}.",
     "recap": "You saved {{money}} in {{month}}."
   },
   "assistantPromo": {

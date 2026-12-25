@@ -78,13 +78,7 @@ function Home() {
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           {!firstRun && <Supplies householdId={householdId} supplies={supplies} />}
-          {summary && (
-            <Progress
-              householdId={householdId}
-              summary={summary}
-              rescued={household.rescuedThisWeek}
-            />
-          )}
+          {summary && <Progress householdId={householdId} summary={summary} />}
           <Offer household={household} stock={items} />
         </div>
       </div>

@@ -167,6 +167,7 @@
     "shoppers": "Gerade einkaufen · {{names}}",
     "shopping": "Einkaufsliste",
     "saved": "{{money}} gespart",
+    "fewer": "Bisher {{count}} weniger weggeworfen als im ganzen {{month}}.",
     "recap": "Im {{month}} habt ihr {{money}} gespart."
   },
   "assistantPromo": {

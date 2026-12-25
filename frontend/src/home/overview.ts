@@ -26,22 +26,41 @@ export type Supplies = {
 };
 
 export type Progress = {
+  rescued: number;
+  fewer: { count: number; month: IsoDate } | null;
   outcomes: MonthStats | null;
   saved: MonthImpact | null;
   recap: { month: IsoDate; impact: MonthImpact } | null;
 };
 
-type Summary = Pick<Household, "thisMonth" | "impactThisMonth" | "impactLastMonth">;
+type Summary = Pick<
+  Household,
+  "thisMonth" | "impactThisMonth" | "impactLastMonth" | "lastMonthDiscarded" | "rescuedThisWeek"
+>;
 
 export function progress(household: Summary, today: IsoDate): Progress | null {
   const { thisMonth, impactThisMonth, impactLastMonth } = household;
   const outcomes = thisMonth.eaten + thisMonth.frozen + thisMonth.discarded > 0 ? thisMonth : null;
   const saved = impactThisMonth && impactThisMonth.savedCents > 0 ? impactThisMonth : null;
+  const previousMonth = addMonths(today, -1);
   const recap =
     Number(today.slice(-2)) <= 3 && impactLastMonth && impactLastMonth.savedCents > 0
-      ? { month: addMonths(today, -1), impact: impactLastMonth }
+      ? { month: previousMonth, impact: impactLastMonth }
       : null;
-  return outcomes || saved || recap ? { outcomes, saved, recap } : null;
+  const rescued = household.rescuedThisWeek;
+  if (!outcomes && !saved && !recap && !rescued) return null;
+  const difference = household.lastMonthDiscarded - thisMonth.discarded;
+  const fewer = difference > 0 ? { count: difference, month: previousMonth } : null;
+  return { outcomes, saved, recap, rescued, fewer };
+}
+
+export function savingsTrend(months: readonly { month: IsoDate; saved_cents: number }[]) {
+  const first = months.findIndex((month) => month.saved_cents > 0);
+  if (first === -1 || first === months.findLastIndex((month) => month.saved_cents > 0)) return [];
+  const peak = Math.max(...months.map((month) => month.saved_cents));
+  return months
+    .slice(first)
+    .map(({ month, saved_cents }) => ({ month, share: saved_cents / peak }));
 }
 
 export function overview(
