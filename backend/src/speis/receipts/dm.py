@@ -2,7 +2,6 @@
 
 import re
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 
 from speis.receipts.lines import (
     INVOICE,
@@ -11,13 +10,14 @@ from speis.receipts.lines import (
     ReceiptLine,
     bought,
     cents,
+    most_alike,
     named,
     receipt_text,
     stripped,
     unit_cents,
     units,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 _AMOUNT = r"-?\d{1,4}[.,]\d\d"
 # The eBon has no name above the items, as the logo is an image. Its first line is the till's:
@@ -77,9 +77,9 @@ def parse_dm(text: str, *, photo: bool = False) -> ParsedReceipt:
         amount_cents = cents(amount)
         paid += amount_cents
         if cancelling and amount.startswith("-"):
-            same = [i for i, item in enumerate(items) if cents(item.amount) == -amount_cents]
-            if same:
-                items.pop(max(same, key=lambda i: (_likeness(items[i].name, name), i)))
+            same = {i: x.name for i, x in enumerate(items) if cents(x.amount) == -amount_cents}
+            if (taken := most_alike(name, same)) is not None:
+                del items[taken]
         elif bought(name, amount):
             items.append(_Item(name, amount, units(int(row["count"] or 1))))
     total_cents = cents(total[1])
@@ -87,9 +87,10 @@ def parse_dm(text: str, *, photo: bool = False) -> ParsedReceipt:
         header is None and (len(items) < 2 or total_cents != paid or not _dm_layout(rows))
     ):
         raise NotAReceipt
-    return ParsedReceipt(
+    return checked(
         [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
-        amount_missing(total_cents, paid),
+        total_cents,
+        paid,
     )
 
 
@@ -104,7 +105,3 @@ def _dm_layout(rows: list[re.Match[str]]) -> bool:
         row["count"] and 0 < cents(row["price"]) * int(row["count"]) == cents(row["amount"])
         for row in rows
     )
-
-
-def _likeness(a: str, b: str) -> float:
-    return SequenceMatcher(None, a, b).ratio()

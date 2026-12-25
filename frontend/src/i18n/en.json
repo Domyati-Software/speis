@@ -36,10 +36,10 @@
   "tabs": {
     "unpack": "Add or scan",
     "label": "Main",
-    "eatSoon": "Eat soon",
     "inventory": "Inventory",
     "shopping": "Shopping",
-    "add": "Add or scan"
+    "add": "Add or scan",
+    "home": "Home"
   },
   "level": {
     "full": "Full",
@@ -126,36 +126,22 @@
     "ask": "Which one? e.g. cinnamon"
   },
   "home": {
+    "checkDue_one": "{{count}} item to check",
+    "checkDue_other": "{{count}} items to check",
     "replayReceipt": "Replay receipt demo",
-    "headline_one": "{{count}} thing to use up today",
-    "headline_other": "{{count}} things to use up today",
-    "headlineSoon_one": "Nothing today. {{count}} thing in the next 3 days",
-    "headlineSoon_other": "Nothing today. {{count}} things in the next 3 days",
-    "restCanWait": "The rest can wait.",
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",
     "streak_one": "Streak: {{count}} week",
     "streak_other": "Streak: {{count}} weeks",
     "streakKept": "This week already counts.",
     "streakOpen": "This week counts as soon as something is unpacked, used up or checked.",
-    "more": "+ {{count}} more",
+    "showAll": "Show all {{count}}",
     "basket_one": "{{count}} item is waiting in your basket",
     "basket_other": "{{count}} items are waiting in your basket",
-    "groups": {
-      "today": "Today & overdue",
-      "next3": "Next 3 days",
-      "week": "This week",
-      "later": "Later"
-    },
-    "empty": {
-      "title": "Nothing urgent, nice.",
-      "goodFor_one": "Everything you have is good for at least {{count}} more day.",
-      "goodFor_other": "Everything you have is good for at least {{count}} more days.",
-      "comingUp": "Coming up later",
-      "fridgeCheck": "Quick fridge check",
-      "fridgeCheckHint": "Takes about a minute",
-      "noDates": "Nothing here has a date that presses."
-    },
+    "calm": "Nothing urgent today",
+    "emptyStock": "Your stock is empty",
+    "emptyBody": "After your next shop, this shows what wants eating first.",
+    "unpack": "Unpack shopping",
     "reminder": {
       "label": "Reminders",
       "offer": "Remind me when needed at {{time}}",
@@ -165,6 +151,55 @@
       "homeScreen": "On iPhone, reminders only come from the Home Screen app",
       "done": "Reminders at {{time}} are on",
       "close": "Close reminder offer"
+    },
+    "dismissInvite": "Dismiss invitation suggestion",
+    "eatSoon": "Eat soon",
+    "headline": {
+      "today_one": "{{count}} thing to use up today",
+      "today_other": "{{count}} things to use up today",
+      "overdue_one": "1 item to check today",
+      "overdue_other": "{{count}} items to check today",
+      "next3_one": "1 item in the next 3 days",
+      "next3_other": "{{count}} items in the next 3 days"
+    },
+    "less": "Show less",
+    "nextDate": "Next expiry",
+    "shoppers": "At the store · {{names}}",
+    "shopping": "Shopping list",
+    "shoppingEmpty": "Nothing to buy",
+    "open_one": "to buy",
+    "open_other": "to buy",
+    "members": "Members: {{names}}",
+    "atHome_one": "item at home",
+    "atHome_other": "items at home",
+    "otherPlaces": "Other places",
+    "month": {
+      "saved": "saved",
+      "used": "{{used}} of {{total}}",
+      "usedLabel": "eaten or frozen",
+      "noneThrown": "nothing thrown away",
+      "pending": "{{month}}: nothing recorded yet",
+      "none": "Nothing recorded yet. What you eat, freeze or throw away counts here."
+    },
+    "fewer": "{{count}} fewer thrown away so far than in all of {{month}}.",
+    "moreThrown": "{{count}} more thrown away so far than in all of {{month}}.",
+    "report": "View report",
+    "trend": {
+      "title": "Trend",
+      "total_other": "{{parts}} in {{count}} months",
+      "saved": "{{money}} saved",
+      "wasted": "{{money}} wasted",
+      "month": "{{month}}: {{parts}}",
+      "noValue": "no value"
+    },
+    "saves": "Biggest saves",
+    "wasted": "Thrown away most",
+    "last3": "last 3 months",
+    "receipts": "Receipts in {{month}}",
+    "receiptsNote": "Only what came home with a receipt.",
+    "stats": {
+      "failed": "The trend and lists could not be loaded.",
+      "retry": "Try again"
     }
   },
   "assistantPromo": {
@@ -184,8 +219,7 @@
       "stock": "Your stock",
       "expiring": "Eat soon",
       "shopping": "Shopping list"
-    },
-    "otherApps": "And other AI apps"
+    }
   },
   "inventory": {
     "title": "Inventory",
@@ -464,9 +498,18 @@
       "lastSeen_one": "Last seen {{count}} day ago",
       "lastSeen_other": "Last seen {{count}} days ago"
     },
+    "mode": {
+      "left_one": "{{count}} to go",
+      "left_other": "{{count}} to go",
+      "allInBasket": "All in the basket",
+      "doneTitle": "You've got everything",
+      "doneBody": "Unpack at home and it goes into your stock.",
+      "forgot": "Forgot something?"
+    },
     "trip": {
       "start": "I'm shopping",
       "startHint": "The others get a heads-up and can still add to the list.",
+      "aloneHint": "Shows the list large, to tick off at the store.",
       "offline": "I'm shopping · needs a connection",
       "you": "You're shopping, since {{time}}",
       "others_one": "{{names}} is shopping, since {{time}}",
@@ -490,11 +533,6 @@
   },
   "household": {
     "title": "Household",
-    "thisMonth": "This month",
-    "stats": "{{eaten}} eaten, {{frozen}} frozen, {{discarded}} thrown away",
-    "fewerThrown_one": "{{count}} fewer thrown away than last month.",
-    "fewerThrown_other": "{{count}} fewer thrown away than last month.",
-    "streakNote": "One quiet week does not break it.",
     "members": "Members",
     "you": "you",
     "role": {
@@ -541,6 +579,8 @@
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
+    "inviteExpired": "This invite has expired.",
+    "inviteAgain": "Create a new invite",
     "inviteValid": "Anyone with the link can join until the end of {{day}}.",
     "yours": "Your households",
     "hub": {
@@ -630,7 +670,8 @@
       "check_reminder_time": "That time does not work. Please try again.",
       "check_reminder_no_phone": "Turn on reminders first, then ask for the reminder.",
       "check_reminder_muted": "Fridge checks are off for this home.",
-      "check_reminder_paused": "Reminders are paused right now."
+      "check_reminder_paused": "Reminders are paused right now.",
+      "receipt_changed": "This receipt has changed since. Close it and open it again."
     },
     "mcp": {
       "step1Title": "Copy your Speis link",
@@ -671,7 +712,7 @@
     },
     "receiptMail": {
       "title": "Receipts by email",
-      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. By default, the receipt waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. By default, the receipt waits on Home until someone reviews it. Mail from other addresses is dropped.",
       "forwarding": {
         "asks": "{{service}} asks before {{email}} forwards mail here.",
         "confirm": "Confirm in {{service}}",
@@ -680,7 +721,7 @@
       },
       "gmail": {
         "title": "Set up Gmail",
-        "intro": "Let Gmail forward your eBons from {{email}} here automatically. By default, they wait on Eat soon until someone reviews them. Mail from other addresses is dropped unless you add them below.",
+        "intro": "Let Gmail forward your eBons from {{email}} here automatically. By default, they wait on Home until someone reviews them. Mail from other addresses is dropped unless you add them below.",
         "add": "Add Speis as a forwarding address",
         "addHow": "Only on a computer, not in the Gmail app on a phone. Open “Forwarding and POP/IMAP”, click “Add a forwarding address”, paste the address above, then “Next” and “Proceed”.",
         "openSettings": "Open Gmail settings",
@@ -742,7 +783,7 @@
       },
       "copyUrl": "Copy URL",
       "prompt": "Prompt",
-      "intro": "You’ll need an iPhone with Apple Intelligence. Speis receives only the extracted data. Review the items in Eat soon.",
+      "intro": "You’ll need an iPhone with Apple Intelligence. Speis receives only the extracted data. Review the items on Home.",
       "actions": {
         "photo": "Take Photo",
         "model": "Use Model",
@@ -900,6 +941,7 @@
       "quickCreate": "Create “{{name}}” ({{category}})",
       "guessed": "Guessed, check it",
       "guess": "Guessed",
+      "remembered": "Remembered for the next receipt",
       "change": "Change",
       "changeLabel": "Change food: {{name}}",
       "changeFood": "Change food",
@@ -918,9 +960,33 @@
       "skipBody_other": "These lines won’t be added:",
       "addAnyway_one": "Add {{count}} item anyway",
       "addAnyway_other": "Add {{count}} items anyway",
-      "unread_one": "{{count}} item on the receipt was not read. Please check it.",
-      "unread_other": "{{count}} items on the receipt were not read. Please check them.",
-      "amountMissing": "Items worth {{amount}} are missing from the screenshots. Please check them.",
+      "unread_one": "{{count}} item on the receipt was not read.",
+      "unread_other": "{{count}} items on the receipt were not read.",
+      "amountMissing": "Items worth {{amount}} are missing.",
+      "sumRead": "Read",
+      "sumMissing": "Missing",
+      "sumTotal": "Total",
+      "itemsLeft_one": "{{count}} item is missing",
+      "itemsLeft_other": "{{count}} items are missing",
+      "amountLeft": "{{amount}} missing",
+      "readOf": "{{read}} of {{total}} read",
+      "manualCount": "Added by hand: {{count}}",
+      "viewMode": "Receipt view",
+      "viewPhoto": "Photo",
+      "viewList": "List",
+      "inspectPhoto": "Inspect receipt photo",
+      "blurRead": "Blur read",
+      "pageAlt": "Receipt photo {{number}}",
+      "photoLoading": "Loading the photo…",
+      "photoFailed": "The photo could not be loaded.",
+      "photoGone": "This photo is gone. Open the receipt again.",
+      "addMissing": "Add missing item",
+      "addMissingShort": "Item",
+      "manual": "Added by hand",
+      "remove": "Remove",
+      "editItem": "Edit",
+      "missingConfirmTitle": "Receipt looks incomplete",
+      "missingConfirmBody": "Continue anyway, or go back to add the missing items first.",
       "errors": {
         "unsupported_receipt": "Speis found no items in this PDF that add up to its total. It reads every eBon from {{stores}}.",
         "not_a_grocery_receipt": "This does not look like a grocery receipt.",
@@ -934,7 +1000,26 @@
         "offline": "Reading a receipt needs internet.",
         "failed": "That did not work. Try again."
       },
-      "useFood": "Use for receipt"
+      "useFood": "Use for receipt",
+      "steps": {
+        "title": "How this works",
+        "progress": "Step {{step}} of {{total}}",
+        "close": "Close how this works",
+        "done": "Done",
+        "matchTitle": "Match missing foods",
+        "matchBody": "On each open line, tap “Choose” or “Not food”.",
+        "checkTitle": "Check guesses",
+        "checkBody": "Read the full line. If the food is wrong, tap “Change”.",
+        "addTitle": "Add to stock",
+        "addBody": "Select the items you want, then tap “Add”.",
+        "addNone": "Nothing here is selected for the stock.",
+        "matchOpen_one": "{{count}} open",
+        "matchOpen_other": "{{count}} open",
+        "checkOpen_one": "{{count}} guessed",
+        "checkOpen_other": "{{count}} guessed",
+        "addOpen_one": "{{count}} item",
+        "addOpen_other": "{{count}} items"
+      }
     },
     "scan": {
       "title": "Photograph a receipt",
@@ -1075,8 +1160,7 @@
     "offline": "The invite can't be loaded right now. Are you online?",
     "home": "Go to the app",
     "enterCode": "Join with an invite code",
-    "codePlaceholder": "e.g. 4KQ7-M2XD-9HBF-T3WC",
-    "go": "Continue"
+    "codeHint": "The others find the code under Settings › Members."
   },
   "firstRun": {
     "title": "What might you buy twice?",
@@ -1108,6 +1192,38 @@
     "m1000": {
       "title": "1,000 items tracked!",
       "body": "Kitchen legend. A thousand items in sight — your trash can barely knows you."
+    }
+  },
+  "shareCard": {
+    "share": "Share",
+    "save": "Save picture",
+    "copy": "Copy picture",
+    "imageCopied": "Picture copied",
+    "textCopied": "Copied as text",
+    "shareFailed": "Sharing didn't work. Save the picture and send it from there.",
+    "failed": "Couldn't create the picture.",
+    "monthly": {
+      "title": "Share your savings",
+      "saved": "saved",
+      "rescued_one": "item rescued",
+      "rescued_other": "items rescued",
+      "avoided_one": "not bought twice",
+      "avoided_other": "not bought twice",
+      "combined_one": "rescued or not bought twice",
+      "combined_other": "rescued or not bought twice",
+      "used": "eaten or frozen"
+    },
+    "milestone": {
+      "title": "Share milestone",
+      "line": "Our kitchen has no more blind spots."
+    },
+    "invite": {
+      "open": "Show QR code",
+      "title": "Invite card",
+      "subtitle": "Hold it up to be scanned, or send it.",
+      "heading": "Join our household",
+      "hint": "Scan the code with your phone camera",
+      "validUntil": "Valid until the end of {{day}}"
     }
   },
   "flows": {
@@ -1275,11 +1391,10 @@
       "goneTitle_other": "The {{count}} that were gone",
       "whatHappened": "What happened to {{name}}",
       "optional": "Optional. Skip it and they are logged as unknown, not as waste.",
-      "back": "Back to Eat soon"
+      "back": "Back to Home"
     },
     "waste": {
       "title": "Waste log",
-      "back": "Back to Household",
       "month": "Month",
       "soFar": "This month so far",
       "headline": "{{eaten}} eaten, {{thrown}} thrown away",
@@ -1300,7 +1415,7 @@
       "same": "As many as in {{month}}.",
       "more_one": "{{count}} more than {{month}}. The list below shows what went.",
       "more_other": "{{count}} more than {{month}}. The list below shows what went.",
-      "top": "Thrown away most · last 3 months",
+      "top": "Thrown away most",
       "tipOpened": "Opened, then forgotten",
       "tipDays_one": "Usually {{count}} day after buying",
       "tipDays_other": "Usually {{count}} days after buying",
@@ -1310,19 +1425,43 @@
       "nothing": "Nothing thrown away.",
       "thrownAway": "thrown away",
       "shorten_one": "Expect {{count}} day from now on",
-      "shorten_other": "Expect {{count}} days from now on"
+      "shorten_other": "Expect {{count}} days from now on",
+      "tipDays_zero": "Usually on the day you bought it"
     },
     "impact": {
       "title": "Food value and waste",
       "rangeLabel": "Timeframe",
       "rangeMonth": "Month",
-      "range3m": "3M",
+      "range3m": "3 months",
       "rangeYear": "Year",
       "rescuedKicker": "Your savings",
       "howCalculated": "How it's calculated",
       "saved": "Food value",
-      "rescuedItems_one": "{{count}} item saved or skipped",
-      "rescuedItems_other": "{{count}} items saved or skipped",
+      "rescued": {
+        "period": {
+          "month": "this month",
+          "3m": "in the last 3 months",
+          "year": "in the last 12 months"
+        },
+        "pastPeriod": {
+          "month": "in {{month}}",
+          "3m": "in the 3 months to {{month}}",
+          "year": "in the 12 months to {{month}}"
+        },
+        "headline_one": "{{count}} item rescued {{period}}",
+        "headline_other": "{{count}} items rescued {{period}}",
+        "combined_one": "{{count}} item rescued or not bought twice {{period}}",
+        "combined_other": "{{count}} items rescued or not bought twice {{period}}",
+        "onlyAvoided_one": "{{count}} item not bought twice {{period}}",
+        "onlyAvoided_other": "{{count}} items not bought twice {{period}}",
+        "none": "Nothing rescued yet {{period}}",
+        "nonePast": "Nothing rescued {{period}}",
+        "avoided_one": "Plus {{count}} item not bought twice",
+        "avoided_other": "Plus {{count}} items not bought twice",
+        "including": "Including {{names}}",
+        "more_one": "{{count}} more food",
+        "more_other": "{{count}} more foods"
+      },
       "emptyHero": "Eat or freeze food near expiry, or skip a purchase you already have at home, to see your savings here.",
       "usageTitle": "What happened to your food",
       "usageHeadline": "{{pct}}% eaten or frozen",
@@ -1338,7 +1477,6 @@
       "recapKicker": "{{month}} wrap-up",
       "recapTitle": "You saved {{money}} by using food in time or skipping double-buys",
       "recapDismiss": "Dismiss recap",
-      "settingsSummary": "Food value {{money}}",
       "settingsLink": "Food value and waste log",
       "sheetTitle": "How food value is calculated",
       "sheetIntro": "A ~ marks an estimate.",
@@ -1380,16 +1518,12 @@
       "defaultName": "Home",
       "create": "Create household",
       "or": "or",
-      "joinLabel": "Join with an invite code",
-      "join": "Join",
-      "joinHint": "Your partner finds the code under Household.",
       "failed": "That did not work. Try again.",
       "demo": {
         "loading": "Loading the sample receipt…",
         "loadFailed": "Couldn’t load the sample receipt. Check your connection and try again.",
         "title": "Try it with our sample receipt",
-        "body": "See how Speis reads a receipt and learns from your corrections.",
-        "scan": "Show me the items",
+        "scan": "Scan the sample receipt",
         "scanning": "Scanning…",
         "receiptLabel": "Sample receipt",
         "receiptStore": "Store 024",
@@ -1397,9 +1531,10 @@
         "receiptCard": "Card",
         "receiptTotal": "TOTAL EUR",
         "skip": "Skip",
-        "reviewTitle": "Speis read all 7 items",
-        "reviewBody": "Speis matched milk, tomatoes and yogurt. Check the guess, match two foods and leave out one household item.",
-        "reviewStart": "Review 4 items",
+        "recognized": "Speis recognized {{known}} of {{total}} items",
+        "fixOrGuide": "Tap a line to fix it now, or let the guide show you how.",
+        "reviewStart_one": "Review {{count}} item",
+        "reviewStart_other": "Review {{count}} items",
         "nonFoodTitle": "Skip household items",
         "nonFoodAction": "Tap “Not food” to keep the kitchen sponge out of your stock.",
         "nonFoodBody": "Tap “Not food” for items like sponges or washing-up liquid.",
@@ -1420,30 +1555,29 @@
         "unknownTap": "Tap “Orange juice” in the results.",
         "guessedTap": "Tap “Cake” in the results.",
         "skipGuide": "Skip guide",
+        "finish": "Done",
         "learnedTitle": "Speis Intelligence",
         "correctOnce": "Correct it once.",
         "remembers": "Speis remembers.",
-        "learnedBody": "One correction today means less work on every future scan.",
-        "cheeseGuess": "Cheese",
-        "pauseRecap": "Pause corrections",
-        "resumeRecap": "Resume corrections",
-        "reviewCount_one": "{{count}} item to review next time",
-        "reviewCount_other": "{{count}} items to review next time",
+        "learnedBody": "What you correct today, Speis recognises by itself on your next receipt.",
+        "today": "Today",
+        "nextTime": "Next time",
+        "beforeUnknown": "Not recognized",
+        "beforeGuess": "Guessed: {{name}}",
+        "beforeKnown": "Recognized: {{name}}",
+        "corrected_one": "{{count}} corrected",
+        "corrected_other": "{{count}} corrected",
+        "toCheck_one": "{{count}} to check",
+        "toCheck_other": "{{count}} to check",
         "scanSummary_one": "Next scan of this receipt. From {{count}} item to review to zero.",
         "scanSummary_other": "Next scan of this receipt. From {{count}} items to review to zero.",
         "checklist": "Your receipt checklist",
-        "matchTitle": "Match missing foods",
         "matchBody": "Tap each line under “Needs a food” and pick the right food.",
-        "checkTitle": "Check guesses",
-        "checkBody": "Read the full line. If the food is wrong, tap “Change”.",
-        "addTitle": "Add to stock",
-        "addBody": "Select the items you want, then tap “Add”.",
-        "finish": "Done",
         "next": "Next"
       },
       "invite": {
         "title": "Who else lives with you?",
-        "body": "Share a shopping list and see what’s in the fridge. When one person corrects a receipt, Speis remembers it for everyone.\nYou can also invite people later under Household.",
+        "body": "Share a shopping list and see what’s in the fridge. When one person corrects a receipt, Speis remembers it for everyone.\nYou can also invite people later under Settings › Members.",
         "skip": "Skip",
         "later": "Invite later",
         "next": "Next"
@@ -1508,7 +1642,7 @@
         "customLabel": "Choose time",
         "allow": "Allow notifications",
         "notNow": "Not now",
-        "confirm": "Your phone asks once more to confirm. Change it any time under Household."
+        "confirm": "Your phone asks once more to confirm. Change it any time in Settings."
       }
     },
     "reminder": {
@@ -1527,9 +1661,7 @@
       "warningDaysBefore_other": "{{count}} days before",
       "warningDayOnDate": "On the day",
       "warningDayAfter": "Day after",
-      "addCustomWarningDay": "Custom days",
       "customWarningDayLabel": "Days before expiry (1–30)",
-      "customWarningDayHint": "Between 1 and 30 days before a food’s date.",
       "duplicateWarningDay": "That day is already selected.",
       "removeWarningDay": "Remove {{label}}",
       "at": "Reminder times",
@@ -1549,13 +1681,7 @@
       "check": "Fridge check",
       "checkHint": "Reminds you to check older items in {{household}}.",
       "checkFrequency": "Frequency",
-      "checkDays_one": "{{count}} day",
-      "checkDays_other": "{{count}} days",
-      "checkCustom": "Custom",
       "checkCustomLabel": "Check every how many days",
-      "checkCustomUnit": "days",
-      "checkCustomSave": "Save",
-      "checkCustomRange": "1 to 60 days",
       "checkOnExpiryDays": "On expiry days",
       "checkCombined": "Combined",
       "checkSeparate": "Separate",
@@ -1589,15 +1715,14 @@
       "afterShopPresetHours_one": "{{count}} hr",
       "afterShopPresetHours_other": "{{count}} hrs",
       "afterShopCustomLabel": "Custom minutes (15–1440)",
-      "afterShopCustomUnit": "min",
-      "afterShopCustomSave": "Save",
-      "afterShopCustomRange": "Choose between 15 and 1440 minutes.",
       "receipts": "Receipt notifications",
       "receiptsHint": "Notify when receipts wait for review or eBons are added automatically.",
       "receiptAutoLabel": "Automatic eBons",
       "receiptAutoSilent": "Silent",
       "receiptAutoSound": "With sound",
-      "receiptAutoHint": "Choose whether automatically added eBons arrive silently or with sound."
+      "receiptAutoHint": "Choose whether automatically added eBons arrive silently or with sound.",
+      "customRange": "Choose a number from {{min}} to {{max}}.",
+      "minutesUnit": "min"
     },
     "install": {
       "title": "Install Speis",
@@ -1633,7 +1758,7 @@
       "view": "View recipe"
     },
     "settings": "Household and settings",
-    "backHome": "Back to Eat soon",
+    "backHome": "Back to Home",
     "detail": {
       "edit": "Edit recipe",
       "soon_one": "uses {{count}} thing that expires soon",
@@ -1744,7 +1869,9 @@
       "addText": "Put “{{query}}” on the list",
       "categorySub": "{{items}}, all places · soonest first",
       "backToHave": "Back to Do I have",
-      "nothing": "None of this at home."
+      "nothing": "None of this at home.",
+      "emptyTitle": "Nothing at home yet",
+      "emptyBody": "What you unpack is listed here by kind. You can already search."
     }
   },
   "takeOut": {
@@ -1752,7 +1879,6 @@
       "eaten": "How many packs to use up?",
       "discarded": "How many packs to throw away?"
     },
-    "menu": "More actions",
     "eaten": "How many to use up?",
     "discarded": "How many to throw away?",
     "remaining_zero": "None left",
@@ -1869,8 +1995,6 @@
       "fastMore": "Or none at all: let e-receipts arrive by email"
     },
     "swap": {
-      "title": "What you can",
-      "accent": "stop doing.",
       "elsewhere": "Elsewhere",
       "learnOld": "Fix the same receipt shorthand again next week",
       "learnNew": "Correct it once, for everyone",
@@ -1887,10 +2011,12 @@
       "restockOld": "Remember what ran out and write it down",
       "restockNew": "The last one lists itself",
       "restockBody": "Use up the last carton and it is on the shared shopping list. A spare at home keeps it off.",
+      "cookNew": "Cooking updates your kitchen",
+      "cookBody": "When dinner is done, say what ran out and what is left. Speis adjusts your stock and can put the leftovers in the fridge.",
       "botsNew": "Ask the AI you already use",
       "botsBody": "Gemini, ChatGPT and Claude can check your stock, match your recipes and add to the list.",
-      "botsMore": "See an example chat",
-      "note": "Compared with the public product pages of 16 pantry and shopping apps on 24 December 2026. Not every point applies to every app.",
+      "syncNew": "Speis asks before it is wrong",
+      "syncBody": "A kitchen changes without anyone telling the app. Speis asks about food nobody has confirmed for a while. One tap answers: still here, less or gone.",
       "notTitle": "When Speis isn’t the right pick",
       "notNutrition": "You want calories, macros or a weekly meal plan. Speis tracks what’s at home.",
       "notStores": "You shop outside Germany and Austria. Other receipts only work when Speis can read every price.",
@@ -1912,9 +2038,9 @@
       "defaultEstimate": "Est. {{days}} days",
       "dateQuestion": "When’s the best-before date?",
       "inDays": "In {{days}} days",
-      "nextReceipt": "Maya’s next receipt",
+      "nextReceipt": "Your next receipt",
       "matched": "Learned for your fridge",
-      "continue": "See Maya’s receipt",
+      "continue": "See the next receipt",
       "estimate": "~{{days}} days"
     },
     "journey": {
@@ -1923,31 +2049,22 @@
     },
     "ocr": {
       "when": "Saturday · 11:20 am",
-      "title": "Maya unpacks. You scan the receipt.",
-      "body": "Speis remembers your match on Maya’s next receipt.",
+      "title": "You unpack. Speis reads the receipt.",
+      "body": "Speis recognises your match from last time on this receipt.",
       "mockHeader": "Receipt read · {{count}} items",
-      "label": "Maya’s receipt",
+      "label": "Saturday’s receipt",
       "viewStock": "See what’s left three days later",
       "fridgeEstimate": "Fridge · ~{{days}} days",
       "fromDates": "From your dates"
     },
-    "ereceipts": {
-      "ocrTitle": "Photograph a receipt",
-      "ocrBody": "Speis reads photos of receipts from {{stores}}. You can also use a screenshot from the EDEKA app or a Lidl Plus receipt.",
-      "pdfTitle": "Upload a PDF receipt",
-      "pdfBody": "Save the digital receipt from your supermarket app and open the PDF in Speis. This works with {{stores}}.",
-      "mailTitle": "Forward by email",
-      "mailBody": "Send digital receipts from {{stores}} to your household’s Speis address. Set up an email forwarding rule to do this automatically.",
-      "storesLabel": "Supported stores"
-    },
     "shopping": {
       "when": "Tuesday · 5:42 pm",
-      "title": "Maya stops at the store.",
-      "body": "Her list knows what’s still at home.",
+      "title": "You stop at the store.",
+      "body": "Your list knows what’s still at home.",
       "packed": "Picked up by you",
-      "mockStatus": "Maya’s at the store",
+      "mockStatus": "Shared list · live",
       "apples": "Apples",
-      "maya": "Picked up by Maya",
+      "inCart": "Already in the cart",
       "bread": "Sourdough bread",
       "needed": "Still needed",
       "basil": "Fresh basil",
@@ -1956,7 +2073,7 @@
       "mockSaved": "~€1.79 saved",
       "progress": "{{have}} of {{count}} packed",
       "recipeItem": "From your recipe",
-      "restocked": "The milk you finished is already on her list.",
+      "restocked": "This morning’s milk is already on your list.",
       "ask": "Plan tonight’s dinner",
       "minimum": "Auto-added · 0 of 1 left",
       "skip": "Skip"
@@ -1965,15 +2082,15 @@
       "when": "Tuesday · 5:45 pm",
       "title": "What’s for",
       "accent": "dinner?",
-      "body": "Ask your usual AI before Maya checks out.",
+      "body": "Ask your usual AI before checkout.",
       "examples": "Example questions",
       "mockConnected": "Example chat with Speis",
       "dinnerQuestion": "What can we make with those tomatoes?",
       "stockQuestion": "Do we still have milk?",
       "stockAnswer": "Yes, there’s whole milk with about {{time}} left.",
       "listQuestion": "Can you add Parmesan to the list?",
-      "listAnswer": "Parmesan added to Maya’s list.",
-      "outOfMilk": "You used the last carton. Milk is on Maya’s list.",
+      "listAnswer": "Parmesan added to your shared list.",
+      "outOfMilk": "You used the last carton. Milk is on your shared list.",
       "packed": "You’ve already packed the Parmesan.",
       "saved": "Your recipes",
       "missing": "Missing",
@@ -1999,7 +2116,7 @@
     },
     "kitchen": {
       "when": "Tuesday · 8:10 am",
-      "title": "What do we",
+      "title": "What do you",
       "accent": "still have?",
       "body": "The last of the milk goes into your coffee.",
       "name": "Our kitchen",
@@ -2013,7 +2130,7 @@
       "pasta": "Penne",
       "garlic": "Garlic",
       "oatMilk": "Oat milk",
-      "empty": "The empty carton is on Maya’s list.",
+      "empty": "The empty carton is on your shopping list.",
       "stillMilk": "Any milk left?",
       "usually": "You buy milk every 3 days",
       "sat": "Sat",
@@ -2029,7 +2146,7 @@
       "cheese": "Parmesan",
       "view": "View shopping list",
       "readyTitle": "Pasta it is.",
-      "readyBody": "Maya gets the Parmesan. You save tomorrow’s lunch.",
+      "readyBody": "Parmesan is on the list. You save tomorrow’s lunch.",
       "lunch": "Lunch is ready, too.",
       "saved": "One portion of pasta goes back into the fridge.",
       "save": "Save a portion for tomorrow",
@@ -2037,6 +2154,22 @@
       "portion": "1 portion · Tomorrow",
       "used": "Used up",
       "back": "Back to recipe"
+    },
+    "check": {
+      "when": "Sunday · 10:15 am",
+      "title": "Is that",
+      "accent": "still right?",
+      "body": "Someone ate the yogurt and told nobody. Speis asks, you tap.",
+      "yogurt": "Yogurt",
+      "gone": "Gone",
+      "again": "Check again",
+      "also": "Speis also asks",
+      "shopWhen": "After a shop",
+      "shopAsk": "Still have the open milk from Saturday?",
+      "pushWhen": "In your reminder",
+      "pushAsk": "Yogurt expires today. Also: is the milk still there?",
+      "freezerWhen": "From the freezer",
+      "freezerAsk": "Ice cream has been frozen for 4 months. Eat it this week?"
     },
     "faq": {
       "title": "Common questions",
@@ -2083,7 +2216,7 @@
       "pantryHeading": "4. Household, Inventory & Shopping Data",
       "pantryBody": "Items you add to your fridge, freezer, pantry, recipes, and shared shopping list (including live 'I'm shopping' trips) are stored for your household so all invited members stay in sync (Art. 6(1)(b) GDPR).",
       "receiptsHeading": "5. Receipt OCR, PDF Import & Email Forwarding",
-      "receiptsBody": "When you upload a receipt photo, import an eBon PDF, or forward digital receipts to your household's Speis address, the file or email content is processed to extract grocery items. To do this, we may send item lines and the store's name to the AI services Google Gemini and Anthropic Claude. Forwarded emails are accepted only from your sign-in address and mailboxes you explicitly authorize (Art. 6(1)(b) GDPR).",
+      "receiptsBody": "When you upload a receipt photo, import an eBon PDF, or forward digital receipts to your household's Speis address, the file or email content is processed to extract grocery items. To do this, we may send item lines and the store's name to the AI services Google Gemini and Anthropic Claude. Forwarded emails are accepted only from your sign-in address and mailboxes you explicitly authorize (Art. 6(1)(b) GDPR). If a receipt photo could not be read completely, we keep the photo with the waiting receipt so you can find the missing items on it. All members of your household can see it. It is deleted as soon as someone adds the receipt or throws it away, and after 14 days at the latest.",
       "cookiesHeading": "6. Cookies, Offline Cache & Push Notifications",
       "cookiesBody": "Public pages do not use any tracking or advertising cookies. Speis uses a strictly necessary session cookie to keep you signed in (§ 25(2) TDDDG). Your browser's local storage (IndexedDB) caches household data for offline use. Optional signed-in browser analytics (PostHog) runs in memory without tracking cookies and stores only a local opt-out flag when disabled. Optional daily expiry reminders via Web Push are sent only with your explicit consent (Art. 6(1)(a) GDPR) and can be disabled anytime in Settings.",
       "analyticsHeading": "7. Signed-in Usage Analytics (PostHog)",
@@ -2305,7 +2438,7 @@
     "count_one": "1 item is now in your stock.",
     "count_other": "{{count}} items are now in your stock.",
     "first": "First up: {{name}}, {{when}}",
-    "body": "Eat soon always shows on top what has to go first.",
+    "body": "Home shows what needs using first.",
     "dismiss": "Close this note"
   }
 }

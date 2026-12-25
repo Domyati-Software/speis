@@ -4,9 +4,11 @@ import pickle
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import AsyncExitStack
+from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
 
 import anyio
 import anyio.to_process
@@ -368,6 +370,21 @@ async def make_user(
 @pytest.fixture
 async def anna(make_user: MakeUser) -> Home:
     return await Home.of(await make_user("Anna"))
+
+
+@pytest.fixture
+def now(monkeypatch: pytest.MonkeyPatch) -> datetime:
+    """The moment of a test, on a household's clock. The routes that count stock by week and month
+    get the same moment, so midnight cannot fall between what a test records and what it reads."""
+    moment = datetime.now(ZoneInfo("Europe/Berlin"))
+
+    class ServerClock(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> datetime:
+            return moment.astimezone(tz)
+
+    monkeypatch.setattr("speis.stock.routes.datetime", ServerClock)
+    return moment
 
 
 @pytest.fixture

@@ -102,7 +102,7 @@ export function ShoppingStockSheet({
       lead={
         <div className="relative shrink-0 uppercase">
           <Tile
-            size="category"
+            size="sheet"
             short={food.short}
             icon={single ? food.icon : null}
             variant={lots[0]?.variant}

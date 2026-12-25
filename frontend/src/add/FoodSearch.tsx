@@ -94,7 +94,10 @@ export function FoodSearchPanel({
   source = "catalog",
   onClose,
   standalone = false,
+  autoFocus = true,
 }: FoodSearchProps & {
+  /** False where the keyboard would cover what someone is looking at while they search. */
+  autoFocus?: boolean;
   /** Outside a sheet nothing else closes the search, so it brings its own Cancel. */
   standalone?: boolean;
 }) {
@@ -105,7 +108,10 @@ export function FoodSearchPanel({
   const input = useRef<HTMLInputElement>(null);
 
   const prompt = !query.trim() ? guide?.prompt : undefined;
-  useEffect(() => input.current?.focus(), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the field that opens takes focus
+  useEffect(() => {
+    if (autoFocus) input.current?.focus();
+  }, []);
 
   return (
     <>
@@ -444,7 +450,7 @@ export function CreateRow({
         onClick={onClick}
         className={`flex min-h-14 w-full items-center gap-3 px-3.5 text-left text-base font-extrabold text-brand-ink ${tip ? guidedChoice : ""}`}
       >
-        <span className="flex size-[38px] items-center justify-center rounded-[11px] bg-brand-soft">
+        <span className="flex size-[38px] items-center justify-center rounded-xl bg-brand-soft">
           <Icon name="plus" />
         </span>
         {label}

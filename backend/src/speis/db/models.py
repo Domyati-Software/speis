@@ -788,7 +788,7 @@ class FailedReceiptMail(Base):
 class WaitingReceipt(Base):
     """A receipt that arrived by email or the shortcut, or was read in the app, and waits until
     someone adds it or throws it away. Only the lines read from it and two fingerprints, never
-    the mail, PDF, or photo."""
+    the mail or PDF. A photo that was read incompletely waits beside it in WaitingReceiptPhoto."""
 
     __tablename__ = "waiting_receipts"
 
@@ -800,11 +800,31 @@ class WaitingReceipt(Base):
     lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
     # What the receipt shows was not read, as `ParsedReceipt.missing`.
     missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    # The total it prints. None when none was read, or it arrived before Speis kept it.
+    total_cents: Mapped[int | None] = mapped_column(default=None)
     capture_id: Mapped[UUID | None] = mapped_column(default=None)
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # SHA-256 of the uploaded bytes and of the lines read, to find a repeated upload.
     upload_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
     content_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
+
+
+class WaitingReceiptPhoto(Base):
+    """One page of a waiting receipt that was read incompletely, so its members can find what is
+    missing. It goes with the receipt. A better photo replaces all pages, and so their ids."""
+
+    __tablename__ = "waiting_receipt_photos"
+    __table_args__ = (
+        UniqueConstraint("receipt_id", "page", name="uq_waiting_receipt_photos_page"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    receipt_id: Mapped[UUID] = mapped_column(ForeignKey("waiting_receipts.id", ondelete="CASCADE"))
+    page: Mapped[int]
+    # For each line of the receipt, the corners of its words on this page, as `PhotoBox.corners`.
+    boxes: Mapped[list[list[list[list[float]]]]] = mapped_column(JSONB())
+    # A JPEG without metadata.
+    content: Mapped[bytes] = mapped_column(LargeBinary())
 
 
 class ForwardingConfirmation(Base):

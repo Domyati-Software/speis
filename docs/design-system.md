@@ -9,6 +9,7 @@ Speis helps a household decide what to eat, what to buy and what to put away. Le
 3. One main action. A view has one filled button. Everything else is soft, outlined or a text link.
 4. One hand on a phone, both columns on a desk. Tabs and the main action stay within thumb reach, and a wide screen gets a second column before a row gets stretched.
 5. The app answers. A tap gives under the finger, a row glides to its new place, and nothing makes anyone wait.
+6. What waits for you comes first. A notice or a to-do stands above everything else on its page. See [Notices and to-dos](#notices-and-to-dos).
 
 ## Open the interactive guide
 
@@ -51,7 +52,7 @@ Set the theme on the document with `data-app-theme`. Pick the role by its meanin
 
 Aim for a contrast ratio of at least 4.5:1 for regular text. Check the actual foreground and background together in both themes. The guide measures eight common combinations. A new combination needs its own check.
 
-- Use `--line` around a group and `--divider` between its rows. Reserve `surface-feature` for one highlighted suggestion and `surface-report` for a dark summary.
+- Use `--line` around a group and `--divider` between its rows. Reserve `surface-feature` for one highlighted suggestion and `surface-report` for a dark summary. A `stat-tile` is one figure about the household that links to the page behind it.
 - Pair every status colour with words or a symbol. Use `ExpiryStack` or `Pill` with the shared expiry model. Fill a use-by badge, outline a best-before badge and show the eye and check prompt when a best-before date has passed.
 - Use `--amber-ink` on `--amber-soft` for uncertain stock. Reserve the destructive action for discarding food. Keep undo visible when the action supports it.
 
@@ -86,11 +87,28 @@ Do not write a size in square brackets on a screen. A [test](../frontend/src/ui/
 Use one page heading. Use `section-label` for short uppercase labels. Keep amounts aligned with tabular numerals. Let a recipe name or an illustrated welcome heading take more space when it is the focus of the task.
 
 - Start with a 4 px grid. Use 8 px between related rows, 12 px from tile to name, 16 px at phone edges and 24 px between form sections. Wide layouts can use 32 px insets.
-- Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Back and Close use circular targets.
+- Take every corner from the [radius scale](#corners). Reserve pills for choices and short states. Back and Close use circular targets.
 - On phones, stack sections and leave room for the bottom tabs or fixed action and the device safe area. At 768 px, `food-grid` can show two columns. At 1024 px, move tabs into the header and place ingredients beside recipe details. Keep reading and keyboard order coherent.
-- Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Eat soon, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
+- Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Home, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
 - A focused task is one centred column of `--frame-task` at every width. That is deliberate: a task that is done step by step reads better as a column than spread across a desktop. Add or scan is the exception, with the receipt beside the food search from 1024 px.
 - A page outside the tabs, such as one food or one recipe, is a `DetailPage`. From 1024 px it keeps the household bar and the tabs. A phone shows only Back. A `wide` detail page lays its two children out as two columns from 1024 px: use the extra width for a second column before you stretch a row. A `narrow` one stays one column, for a page that is read from top to bottom, such as a recipe.
+
+### Corners
+
+Every corner in the app is one of six steps, defined in the [app base](../frontend/src/index.css). Tailwind's other steps, such as `rounded-md`, are switched off. Pick the step by what the element is, not by the nearest number.
+
+| Step | Size | For |
+| --- | --- | --- |
+| `rounded-sm` | 4 px | A mark: a thin bar, a skeleton line, a 16 px tick, a store logo, the tail of a speech bubble |
+| `rounded-lg` | 8 px | A part inside a card: a tile up to 36 px, a tag, a checkbox |
+| `rounded-xl` | 12 px | A compact control under 48 px, such as `action-inline` and `field-compact`, and a tile of 38 to 44 px, or of 48 px inside a card |
+| `rounded-2xl` | 16 px | A card or a row, a control as tall as a row (`field`, `action-primary`, anything from 48 px), a tile from 56 px, and one of 48 px at the head of a sheet |
+| `rounded-3xl` | 24 px | A sheet, a dialog, a large panel that holds other parts, and the card tile |
+| `rounded-full` | full | A pill, an avatar, a round button |
+
+A corner inside another one takes a smaller step, so the two run side by side: a 24 px sheet holds 16 px cards, a 16 px card holds 12 px tiles, rows and controls, also a button of 48 px, and a 12 px box holds 8 px buttons and tags. For a 12 px box with buttons in it, use `surface-inset`: it gives its `action-inline` buttons the 8 px. This is about a part that sits a few pixels inside its box. A row that runs from edge to edge, or a part far from the corners, keeps its own step. In a stylesheet, write `var(--radius-2xl)`. Side and corner classes use the same steps (`rounded-t-3xl`, `rounded-br-sm`).
+
+`pnpm check-radius`, part of `mise run lint:frontend`, fails on any other radius in a class, a stylesheet or an inline style. It also fails on a `--radius-…` that is set or cleared anywhere but in the scale, or set twice, and on a radius it cannot read, such as `rounded-[${n}px]`. It reads every string in the code as classes, so a text with the word "rounded" belongs in the i18n files; only a plain `alt`, `title`, `placeholder` or `aria-…` may hold it. The public website and the legal pages keep their own corners. Their files are listed in [radii.ts](../frontend/scripts/radii.ts), and the check skips them.
 
 ## Screens
 
@@ -98,21 +116,53 @@ Every screen is one of five kinds. Pick the kind first, because it decides the f
 
 | Kind | Screens | Frame |
 | --- | --- | --- |
-| Tab | Eat soon, Inventory, Recipes, Shopping | `TabPage`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
+| Tab | Home, Inventory, Recipes, Shopping | `TabPage`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
 | Page behind the header | Settings and its sections, the inventory catalog, Waste, “Speis remembers”, Assistant, Speis Intelligence | `TabPage` too. It keeps the header and starts with `Back` and its heading. |
 | Detail | One food, one recipe | `DetailPage` with `Back`. It renders the page's `main`, so the food or recipe heading inside it is not a second banner. Two columns from 1024 px when `wide`. |
 | Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
 | Sheet | The row menu, moving, quantities, pickers, confirmations | Over the page it belongs to. See below. |
 
-A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
+A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. The shopping list is the exception. It is read in the shop, where seeing more of it at once matters most, so its aisles share one surface and each starts with a small heading inside it. While your own shopping trip runs, `ShoppingMode` takes the list's place: the whole row ticks, the amount is only shown, and what is in the basket folds away. The household row at the top makes room on a phone, and the tabs stay. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
 
 A lot is drawn the same way wherever it is listed:
 
-- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name.
+- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name. In the head of its sheet the amount is in the `subtitle`. On the shopping list the stepper says it, and an entry in the basket, which has no stepper, says “×4” after the name. The shopping mode shows it as a chip at the end of the row.
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
-- The date is `ExpiryStack` with `layout="row"`: the badge, with what kind of date it is beside or under it.
+- Use `ExpiryStack` for the date badge and its caption. Inventory uses `layout="row"` and the compact Home row uses `layout="home"`.
 
-The offer to connect an AI assistant is a whole card on Eat soon only. Recipes and the shopping list say it in one line (`AssistantPromo`), and dismissing either hides both.
+### Notices and to-dos
+
+A notice tells the household that something came in: a receipt by mail, an automatic import, a basket to unpack. A to-do waits for someone to act: a receipt to review, a fridge check that is due, the questions after a shop. Both have the highest priority on a page.
+
+- Put them directly under the page heading, above the lists, tiles and statistics. They may push that content off the first screen. Nothing else may push them down.
+- Keep that place at every width. On a wide screen they lead the first column. The order in the document is the same as on a phone, so the keyboard and a screen reader reach them first too.
+- Order them by what they change. What came in goes first, because it changes the stock: receipts to review, then the questions after a shop, then automatic imports. What went stale follows: a fridge check that is due. A notice of one row, such as the basket, comes after both.
+- Show one only while it applies. Never show an empty one or one that counts zero. It leaves once it is dealt with or dismissed.
+- Keep each to one row with one way to act. A list, such as several receipts, gets a heading with its count and can be collapsed.
+- Say a thing once. While a to-do stands at the top, the content below does not offer the same action again.
+- An offer is not a notice. An invitation, the assistant or the offer of reminders asks for nothing that waits, so it goes last on the page.
+
+### Home
+
+Home is the household's page. Use the household's name as the `page-title` and put `AvatarStack` beside it as the link to the members. The date and `WeekStreak` sit on the line above the name on a phone and at the far end of its line from 768 px.
+
+Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. Without a notice or a to-do, all three fit. [Notices and to-dos](#notices-and-to-dos) go above the card: receipts to look at, the questions after a shop and automatic imports first, then a fridge check that is due, then the first receipt recap and the basket. The offer goes last.
+
+**Eat soon** is one `surface-group`. Its head is a `section-label` heading with the count chip, and under it one `text-lead` line that counts what is due. Its rows are compact:
+
+- The food is on the first line. The date badge, the place and the amount are on the second. A full lot does not state its amount.
+- The tile, the name and the date badge belong to the food link. The rest of the second line describes the link and both buttons.
+- The filled 44 px action and the menu sit beside both lines.
+- A narrow row spells out the kind of date only once the date has passed. It always keeps "MHD".
+- Show three rows before the reveal control and six from 768 px, or one more when that would leave just one hidden. Fold with classes, so the first paint is right at either width.
+
+A `stat-tile` holds one figure about the household. It has a `section-label` heading with a chevron, the figure in `app-display` with its unit beside it, one bar split by share, and a written legend with the count for every colour. The whole tile is the link, so its text is the link's name. `data-tone="report"` makes the dark tile, which belongs to the month alone. Colour a place by its kind: `bar-on` for a fridge, `chart-frozen` for a freezer, `amber-fill` for a pantry and `bar-off` for anything else. Never show a zero that stands for missing data. Leave the figure out, or say what will count. Below 360 px the tile tightens its padding and the legend drops to `text-micro`, so a place and its count stay on one line.
+
+Below the tiles, preview the report under a `section-title` with a text link to it. Each preview is a `surface-group` whose `section-label` heading is the link and stretches over the card. The period goes under the heading, inside the same link. The rows of a preview are text, so use `FoodRow` with `linked={false}`. Draw the trend as pairs of bars on one baseline, `bar-on` for saved and `chart-discarded` for wasted. Write the sums in one sentence above it and one line for each month for screen readers. Mark an estimate with the tilde as the report does. While the report loads, hold its place with one skeleton card that outlines the trend, so the place reads as waiting where nothing pulses. If it fails, say so in one quiet line with **Try again**.
+
+From 768 px use two columns: the receipts and notices, the card and the offer on the left, the tiles and the previews on the right. The order in the document is the same in both layouts. The tiles become three in a row, and the two lists sit side by side, once their column is wide enough. Both use a container query, so they follow the column and not the window.
+
+Home, Recipes and the shopping list share the compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home the reminder and first check take priority, then the invitation, then the assistant. In the first three days of a month, last month's recap (`MonthRecap`) comes before them all. It is a `surface-report` card: a `section-label` heading, the saving as the link to the report, and the share action (`ShareLastMonth`) under it. It is an offer, so it keeps the offer's place and never stands above the food. Keep the slot empty after dismissal until the next visit.
 
 ### Sheets
 
@@ -124,7 +174,7 @@ Use a sheet for a short decision that needs the page behind it for context. Use 
 - Offer a few destinations or follow-up steps as `option-row` buttons: an icon, what it does and a chevron where it leads on.
 - Offer three to five actions in one bordered list: `menu-list` with `pressable menu-row` buttons. Order them by how often they are used and put the destructive one last, with `data-tone="danger"`. An action that asks a follow-up question shows a chevron.
 - A sheet closes on Escape, on browser Back, on the backdrop and with the round Close button at the top right. Focus returns to the control that opened it.
-- Focus starts on the first control of a sheet. Pass `focus="title"` where that control is a search field on a phone, so the keyboard does not cover the list before anyone has read it.
+- Focus starts on the first control of a sheet. Pass `focus="title"` where that control is a search field on a phone, so the keyboard does not cover the list before anyone has read it. Pass `focus="close"` where every other control is disabled until something has loaded.
 - A question asked while the router holds a navigation, such as the one before leaving the Add screen or an unsaved recipe, passes `history={false}`: Back has just been pressed and belongs to the router, so the sheet must not take it for itself. Escape still closes it.
 - A sheet in which someone has chosen something passes `guarded`, so a stray tap beside it does not throw the choice away. Its Close button, Escape and Back still close it.
 - A sheet rises from the bottom edge on a phone and sits in the middle from 640 px. Open a second sheet in place of the first; never stack two. Focus moves into the second sheet, and closing it returns focus to the control that opened the first.
@@ -144,11 +194,12 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | One of several steps in a sheet | `option-row`. |
 | Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
-| Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
+| Selection | `Choice` for a filter or a preset, `Segmented` for one of two or three values, `SwitchRow` for an independent setting and `Stepper` for a count. A `role="switch"` in a toolbar draws `SwitchMark` with `size="sm"`. |
+| A topic of settings | `SettingCard`: the `SwitchRow` first and, while it is on, its options below as `SettingOption`. `PresetNumber` offers a few numbers and any other. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
-| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
-| Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
+| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. In Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
+| Sheet | `Sheet` with a `title` that names the food or asks the question, and the food's `Tile` as `lead`. Keep the display typeface for pages. |
 | Short uppercase label | `section-label`. |
 | Empty list | `EmptyState` with the first useful action inside it. |
 | Tick | `Checkbox`. Give it visible text, or a `label` when the row already names the food. |
@@ -157,7 +208,7 @@ Give each field a label independent of its placeholder. Aim for 44 px touch targ
 
 The [recipe editor](../frontend/src/recipes/RecipeForm.tsx) shows how the pieces fit together. A name enables Save, Enter moves from the name to ingredient search, and quantities stay beside each ingredient. The [ingredient picker](../frontend/src/recipes/IngredientEditor.tsx) supports keyboard selection and adding an unfamiliar food.
 
-The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row.
+The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row. In a row narrower than 320 px the badge moves under the name.
 
 ## Motion
 
@@ -199,3 +250,4 @@ Nothing is listed right now. When you find a screen that breaks a rule above and
 4. Regenerate the guide after changing a shared role. Check its samples against the app and update the documented sizes or colours in the same change.
 5. After changing motion, open the guide's Motion section and try the list, the sheet and the four curves, once with reduced motion on. Run `motion.spec.ts`.
 6. After changing a long list or how the page moves, try it with 300 rows and a slowed CPU, as described under Speed.
+7. After changing a page that can show a notice or a to-do, check that it still stands above everything else there, on a phone and on a wide screen.

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useCommands, useData, useFoodMap, useStock } from "../../../data/queries";
+import { keys, useCommands, useData, useFoodMap, useStock } from "../../../data/queries";
 import { answerCommand } from "../../../ui/checkSession";
 import { type Answer, answersFor, lotOf } from "../../../ui/firstCheckState";
 import { Icon } from "../../../ui/Icon";
@@ -28,7 +28,7 @@ function CheckOne() {
   const data = useData();
   // Opening it records when the check landed. The server keeps the first time.
   const landing = useQuery({
-    queryKey: ["firstCheckLanding", householdId, nudge],
+    queryKey: keys.firstCheckLanding(householdId, nudge),
     queryFn: () => data.landFirstCheck(householdId, nudge ?? ""),
     enabled: nudge !== undefined,
     staleTime: Number.POSITIVE_INFINITY,
@@ -63,7 +63,7 @@ function CheckOne() {
   if (nudge === undefined || landing.isError) {
     content = <Message text={t("firstCheck.expired")} />;
   } else if (!lot || !stock) {
-    content = <div className="h-[360px] animate-skeleton rounded-[28px] bg-card" />;
+    content = <div className="h-[360px] animate-skeleton rounded-3xl bg-card" />;
   } else if (!item) {
     const food = foods?.get(lot.food_id);
     const gone = food ? lotName(food, lot.variant) : "";
@@ -110,7 +110,7 @@ function Message({ text }: { text: string }) {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   return (
-    <div className="flex flex-col items-center gap-4 rounded-[28px] bg-card p-6 text-center">
+    <div className="flex flex-col items-center gap-4 rounded-3xl bg-card p-6 text-center">
       <p className="m-0 text-lead font-bold">{text}</p>
       <Link to="/h/$householdId" params={{ householdId }} replace className="pressable action-text">
         {t("flows.check.back")}
@@ -143,7 +143,7 @@ function Ask({
   const answers = answersFor(item).map((answer) => ({ answer, ...looks[answer] }));
   return (
     <>
-      <article className="flex flex-col items-center gap-3 rounded-[28px] border border-line bg-panel p-6 text-center">
+      <article className="flex flex-col items-center gap-3 rounded-3xl border border-line bg-panel p-6 text-center">
         <Tile
           short={item.short}
           icon={item.icon}
@@ -166,7 +166,7 @@ function Ask({
             key={answer}
             type="button"
             onClick={() => onAnswer(answer)}
-            className={`pressable flex min-h-[88px] flex-1 flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-transparent text-base font-extrabold ${className}`}
+            className={`pressable flex min-h-[88px] flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-transparent text-base font-extrabold ${className}`}
           >
             <Icon name={icon} size={26} />
             {t(label)}
@@ -188,7 +188,7 @@ function Ask({
 function Answered({ text, onUndo }: { text: string; onUndo?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-3 rounded-[20px] bg-card p-4">
+    <div className="flex items-center gap-3 rounded-2xl bg-card p-4">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
         <Icon name="check" />
       </span>

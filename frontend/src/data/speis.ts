@@ -1,7 +1,13 @@
 import type { components } from "../api/schema";
-import type { HomeIcon, Language, LocationKind } from "../ui/model";
+import type { HomeIcon, IsoDate, Language, LocationKind } from "../ui/model";
 
 type Schemas = components["schemas"];
+/** An answer as openapi-fetch types it: it reads a tuple, such as a point, as a plain array. */
+type Answer<T> = T extends (infer E)[]
+  ? Answer<E>[]
+  : T extends object
+    ? { [K in keyof T]: Answer<T[K]> }
+    : T;
 export type ApiMe = Schemas["Me"];
 export type ApiAnalyticsConfig = Schemas["AnalyticsEnabled"] | Schemas["AnalyticsDisabled"];
 export type ApiForwardingRequest = Schemas["ForwardingRequest"];
@@ -17,7 +23,7 @@ export type Alias = Schemas["Alias"];
 export type ReceiptLink = Schemas["ReceiptLink"];
 export type ApiReceiptShortcutLink = Schemas["ReceiptShortcutLink"];
 export type ImportedEbon = Schemas["ImportedEbon"];
-export type ApiReceipt = Schemas["Receipt"];
+export type ApiReceipt = Answer<Schemas["Receipt"]>;
 export type ApiReviewedLine = Schemas["ReviewedLine"];
 export type ApiMoveReceipt = Schemas["MoveReceipt"];
 export type ApiWaitingReceipt = Schemas["WaitingReceiptSummary"];
@@ -37,6 +43,12 @@ export type ApiBooking = Schemas["Booking"];
 export type ApiCheckOptions = Schemas["CheckOptions"];
 export type ApiLotKey = Schemas["LotKey"];
 
+type LaterImpactFields = "spending" | "rescued_foods" | "avoided_items";
+/** The later fields are missing in a report the phone cached before an update, and in one the old
+ * server answers while a deploy rolls. */
+export type ApiImpact = Omit<Schemas["ImpactReport"], LaterImpactFields> &
+  Partial<Pick<Schemas["ImpactReport"], LaterImpactFields>>;
+
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
  * `map.ts` turns them into the screens' view models. Writes go through the outbox in `sync.ts`.
@@ -47,7 +59,8 @@ export interface SpeisData {
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
   waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
-  impact(householdId: string, range: "month" | "3m" | "year"): Promise<Schemas["ImpactReport"]>;
+  /** `month` is any day of the last month to report on, this month when left out. */
+  impact(householdId: string, range: "month" | "3m" | "year", month?: IsoDate): Promise<ApiImpact>;
   stock(householdId: string): Promise<ApiStock>;
   foods(householdId: string): Promise<ApiCatalog>;
   barcodes(householdId: string): Promise<Alias[]>;
@@ -98,9 +111,10 @@ export interface SpeisData {
     householdId: string,
     receiptId: string,
     destinationId: string,
-    lines?: ApiMoveReceipt["lines"],
+    review?: Pick<ApiMoveReceipt, "lines" | "opened_by_hand">,
   ): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
+  receiptPhoto(householdId: string, receiptId: string, photoId: string): Promise<Blob>;
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */
   reviewCapture(householdId: string, captureId: string, lines: ApiReviewedLine[]): Promise<void>;

@@ -812,3 +812,96 @@ def test_till_repair_rungs_and_2d_column_splitter() -> None:
         ],
     ]
     assert split_2d_columns(rows) == [None, None, "Brot"]
+
+
+def test_prices_and_deposits_under_a_crease_reconcile() -> None:
+    text = (
+        "Kekse  3,38/€\n2 x 1,69 €\nChips  209 €\nPralinen  1 99 €\nNachos  1,997€\n"
+        "Cola  1.39 €\nPrand  A× 0,25 €\nPfand  1x/0.25€\nGesamt  11,34 €"  # noqa: RUF001
+    )
+    assert [
+        (line.name, line.units, line.unit_price_cents) for line in parse_generic(text).lines
+    ] == [
+        ("KEKSE", 2, 169),
+        ("CHIPS", 1, 209),
+        ("PRALINEN", 1, 199),
+        ("NACHOS", 1, 199),
+        ("COLA", 1, 139),
+    ]
+    with pytest.raises(NotAReceipt):
+        parse_generic(text.replace("11,34", "11,35"))
+
+
+def test_net_and_tax_make_up_for_a_total_that_ocr_lost() -> None:
+    text = (
+        "Kekse  3,38 €\nPfund Mehl  1,25 €\nGesamt\nenthaltene MwSt.  0,30 €\nNettobetrag  4,33 €"
+    )
+    assert [line.name for line in parse_generic(text).lines] == ["KEKSE", "PFUND MEHL"]
+    for wrong in (
+        text.replace("4,33", "4,32"),
+        text.replace("Gesamt\n", ""),
+        text.replace("Nettobetrag", "Betrag"),
+    ):
+        with pytest.raises(NotAReceipt):
+            parse_generic(wrong)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The first of two VAT rates makes no total, or the shampoo is lost.
+        "Shampoo  2,99 €\nKekse  3,38 €\nMehl  1,25 €\nGesamt\nMwSt. 7 %  0,30 €\n"
+        "Netto 7 %  4,33 €\nMwSt. 19 %  0,48 €\nNetto 19 %  2,51 €\nKartenzahlung  7,62 €",
+        # A column of unit prices is no crease.
+        "Milch  1,29 €  2,58 €\nBrot  1,99 €  1,99 €\nSumme  4,57 €",
+        # A tax line above the total is no item.
+        "Milch  1,19 €\nBrot  1,99 €\ndavon 7 %  021 €\nSumme  3,39 €",
+    ],
+)
+def test_a_crease_repair_does_not_reconcile_other_columns(text: str) -> None:
+    with pytest.raises(NotAReceipt):
+        parse_generic(text)
+
+
+@pytest.mark.parametrize("gap", [" ", "  "])
+def test_a_branch_number_beside_the_currency_heading_is_no_price(gap: str) -> None:
+    text = f"Filiale  1234{gap}EUR\nMilch  1,19\nSumme  1,19\nBar  1,19"
+    assert [line.name for line in parse_generic(text).lines] == ["MILCH"]
+
+
+def test_a_voided_item_whose_name_ocr_read_apart_is_taken_back() -> None:
+    text = (
+        "Shampoo Repair  1,85\nAve Deospray Dark  1,85\nKekse  1,75\n"
+        "ZEILENSTORNO\nAxe Deospray Dark  -1,85\nSumme EUR  3,60"
+    )
+    assert [line.name for line in parse_generic(text).lines] == ["SHAMPOO REPAIR", "KEKSE"]
+
+
+def test_a_coupon_of_an_items_price_takes_nothing_back() -> None:
+    text = "Haferflocken  0,95\nKekse  1,25\nPayback Coupon  -0,95\nSumme EUR  1,25"
+    assert [line.name for line in parse_generic(text).lines] == ["HAFERFLOCKEN", "KEKSE"]
+
+
+@pytest.mark.parametrize(
+    "counted",
+    ["2x 1,95 Kekse  390 €", "Kekse 2 x 1,95  3 90 €", "Kekse  3,90 €\n2 Stk x  1,95/€"],
+)
+def test_a_creased_price_keeps_the_count_on_its_row(counted: str) -> None:
+    lines = parse_generic(f"Mehl  1,25 €\n{counted}\nSumme  5,15 €").lines
+    assert [(line.name, line.units) for line in lines] == [("MEHL", 1), ("KEKSE", 2)]
+
+
+@pytest.mark.parametrize(
+    ("row", "bought"),
+    [
+        ("Prana  Ax0,25 €", False),
+        ("Pfano  0,15 €", False),
+        ("Prand  0,50 €", False),
+        ("Prana  2,49 €", True),
+        ("Panda Keks  0,25 €", True),
+    ],
+)
+def test_a_misread_deposit_is_known_by_its_amount(row: str, bought: bool) -> None:
+    cents = int(row.split()[-2][-4:].replace(",", ""))
+    text = f"Mehl  1,25 €\nCola  1,00 €\n{row}\nSumme  {(225 + cents) / 100:.2f} €"
+    assert len(parse_generic(text).lines) == 2 + bought

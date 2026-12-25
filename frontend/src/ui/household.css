@@ -9,6 +9,16 @@
     @apply max-lg:-translate-y-full;
   }
 
+  /* At the store the household row makes room for the list. The tabs stay. */
+  :root:has([data-shopping-mode]) .household-bar {
+    @apply max-lg:hidden;
+  }
+
+  .shopping-mode-head {
+    @apply sticky top-0 z-20 -mx-4 -mt-5 flex flex-col gap-2.5 bg-canvas px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-2 sm:-mt-8;
+    @apply lg:top-[calc(5rem+env(safe-area-inset-top))] lg:pt-5;
+  }
+
   .frame-wide {
     @apply mx-auto w-full max-w-(--frame-wide);
   }
@@ -53,14 +63,6 @@
     @apply flex flex-col gap-2;
   }
 
-  .stock-section > .food-grid > :only-child {
-    @apply md:col-span-full;
-  }
-
-  .stock-section:has(> .food-grid > :only-child) > :first-child {
-    @apply md:self-start;
-  }
-
   .storage-filters {
     @apply -mx-2 flex min-w-0 snap-x gap-1 overflow-x-auto border-line border-b sm:mx-0 sm:gap-3;
     @apply lg:grid lg:grid-cols-[repeat(auto-fit,minmax(225px,1fr))] lg:border-none;
@@ -68,7 +70,7 @@
 
   .storage-filter {
     @apply relative flex min-w-0 max-w-full grow shrink-0 snap-start flex-col items-center gap-1.5 px-0.5 pt-1.5 pb-3.5 text-[13px] font-bold text-ink-2 focus-visible:-outline-offset-4 max-[360px]:text-xs sm:text-base;
-    @apply lg:flex-row lg:justify-center lg:gap-1.5 lg:rounded-(--radius-action) lg:bg-chip lg:px-2 lg:py-4 lg:text-control lg:font-extrabold lg:text-ink xl:gap-2 xl:text-base;
+    @apply lg:flex-row lg:justify-center lg:gap-1.5 lg:rounded-2xl lg:bg-chip lg:px-2 lg:py-4 lg:text-control lg:font-extrabold lg:text-ink xl:gap-2 xl:text-base;
   }
 
   .storage-filter > svg {
@@ -156,11 +158,12 @@
   }
 
   .inventory-link {
-    @apply flex min-h-[76px] min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
+    --badge-indent: 60px;
+    @apply flex min-h-[76px] min-w-0 flex-1 items-center gap-3 @max-[320px]:flex-wrap @max-[320px]:gap-y-1 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
   }
 
   .intelligence-notebook {
-    border-radius: 5px 18px 18px 5px;
+    border-radius: var(--radius-sm) var(--radius-2xl) var(--radius-2xl) var(--radius-sm);
     box-shadow:
       5px 5px 0 -1px var(--canvas),
       5px 5px 0 0 var(--line),

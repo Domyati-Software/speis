@@ -4,7 +4,14 @@ import { type VariantChip, variantChips } from "../add/variants";
 import { normalizeVariant, variantFrom } from "../data/apply";
 import { type ShoppingTarget, shoppingAddCommand, shoppingTarget } from "../data/commands";
 import { shoppingId } from "../data/map";
-import { useBarcodeLinks, useCommands, useFoods, useLoadFoods, useStock } from "../data/queries";
+import {
+  useBarcodeLinks,
+  useCommands,
+  useFoods,
+  useLoadFoods,
+  useShopping,
+  useStock,
+} from "../data/queries";
 import { Icon } from "./Icon";
 import {
   compactText,
@@ -106,12 +113,13 @@ export function shoppingVariantOptions(
  */
 export function ShoppingAdd({
   householdId,
-  items,
+  autoFocus = false,
 }: {
   householdId: string;
-  items: readonly ShoppingItem[];
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation();
+  const { data: items } = useShopping(householdId);
   const name = useName();
   const language = useLanguage();
   const { send } = useCommands(householdId);
@@ -165,7 +173,7 @@ export function ShoppingAdd({
   const listed = useMemo(
     () =>
       new Map(
-        items.flatMap((item) =>
+        (items ?? []).flatMap((item) =>
           item.foodId ? [[shoppingId({ food_id: item.foodId, variant: item.variant }), item]] : [],
         ),
       ),
@@ -248,6 +256,8 @@ export function ShoppingAdd({
           <span className="sr-only">{t("shopping.addLabel")}</span>
           <input
             ref={input}
+            // biome-ignore lint/a11y/noAutofocus: only where a tap just asked for this field
+            autoFocus={autoFocus}
             value={text}
             onChange={(event) => {
               setText(event.target.value);

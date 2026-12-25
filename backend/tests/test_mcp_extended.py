@@ -265,6 +265,20 @@ async def test_mcp_the_impact_report_shows_no_prices(anna: Home, call: Call) -> 
     assert report["stats"]["total_added"] >= 2
 
 
+async def test_mcp_the_impact_report_counts_skipped_purchases_apart(anna: Home, call: Call) -> None:
+    now = datetime.now().astimezone()
+    lot = {"food_id": MILK, "expires_on": (now + timedelta(days=1)).date().isoformat()}
+    await anna.send(
+        anna.add(**lot, units=4) | {"occurred_at": now.isoformat()},
+        command("use_up", lot=anna.key(**lot), units=3, occurred_at=now.isoformat()),
+        command("avoid_duplicate", food_id=MILK, units=2, occurred_at=now.isoformat()),
+    )
+
+    report = await call("get_impact_report", range="month")
+
+    assert (report["rescued_items"], report["avoided_items"]) == (3, 2)
+
+
 async def test_mcp_update_lot_changes_all_or_nothing(anna: Home, call: Call, refused: Call) -> None:
     await stock_milk_and_salt(anna)
 

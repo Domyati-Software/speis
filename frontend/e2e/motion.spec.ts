@@ -24,6 +24,27 @@ async function countGlides(page: Page) {
   return () => page.evaluate(() => window.glides);
 }
 
+/**
+ * Notes each picture of something that left, as it comes. It is there for a fraction of a second,
+ * which is too short to look for once the next thing is on screen.
+ */
+async function noteLeaving(page: Page, className: "row-leaving" | "sheet-leaving") {
+  await page.evaluate((name) => {
+    window.left = [];
+    new MutationObserver((records) => {
+      for (const node of records.flatMap((record) => [...record.addedNodes])) {
+        if (node instanceof HTMLElement && node.classList.contains(name)) {
+          const swap = "swap" in node.dataset ? ", swap" : "";
+          window.left.push(
+            `hidden ${node.getAttribute("aria-hidden")}, inert ${node.inert}${swap}`,
+          );
+        }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }, className);
+  return () => page.evaluate(() => window.left);
+}
+
 async function twoFoods(page: Page) {
   const householdId = await signIn(page);
   const [milk, butter, location] = await Promise.all([
@@ -51,19 +72,9 @@ test("the row below glides up when a food leaves the list", async ({ page }) => 
 
 test("a row that leaves fades where it stood, out of everyone's reach", async ({ page }) => {
   await twoFoods(page);
-  // The picture of the row is there for a fifth of a second, so the page notes it as it comes.
-  await page.evaluate(() => {
-    window.left = [];
-    new MutationObserver((records) => {
-      for (const node of records.flatMap((record) => [...record.addedNodes])) {
-        if (node instanceof HTMLElement && node.classList.contains("row-leaving")) {
-          window.left.push(`hidden ${node.getAttribute("aria-hidden")}, inert ${node.inert}`);
-        }
-      }
-    }).observe(document.body, { childList: true, subtree: true });
-  });
+  const left = await noteLeaving(page, "row-leaving");
   await page.getByRole("button", { name: /· Milch$/ }).click();
-  await expect.poll(() => page.evaluate(() => window.left)).toEqual(["hidden true, inert true"]);
+  await expect.poll(left).toEqual(["hidden true, inert true"]);
   await expect(page.locator(".row-leaving")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^Butter / })).toBeVisible();
 });
@@ -81,27 +92,27 @@ test("a closed sheet leaves a copy nobody can reach, and focus goes back to its 
   page,
 }) => {
   await twoFoods(page);
+  const left = await noteLeaving(page, "sheet-leaving");
   const more = page.getByRole("button", { name: "Aktionen für Milch" });
   await more.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  const copy = page.locator(".sheet-leaving");
-  await expect(copy).toHaveAttribute("aria-hidden", "true");
-  await expect(copy).toHaveJSProperty("inert", true);
+  await expect.poll(left).toEqual(["hidden true, inert true"]);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(copy).toHaveCount(0);
+  await expect(page.locator(".sheet-leaving")).toHaveCount(0);
   await expect(more).toBeFocused();
 });
 
 test("focus stays inside when one sheet takes the place of another", async ({ page }) => {
   await twoFoods(page);
+  const left = await noteLeaving(page, "sheet-leaving");
   const more = page.getByRole("button", { name: "Aktionen für Milch" });
   await more.click();
   await page.getByRole("button", { name: "Umräumen" }).click();
   const sheet = page.getByRole("dialog", { name: "Wohin mit Milch?" });
   await expect(sheet).toBeVisible();
   // The menu's copy fades where it stands, without a second backdrop over the new sheet.
-  await expect(page.locator(".sheet-leaving[data-swap]")).toHaveCount(1);
+  await expect.poll(left).toEqual(["hidden true, inert true, swap"]);
   await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();

@@ -263,8 +263,9 @@ async def test_a_photo_of_a_receipt_reads_with_its_header_painted_out(
         assert [(item["text"], item["units"]) for item in answer["items"]] == [
             (row["text"], row["units"]) for row in want["rows"]
         ]
-    elif receipt.name.endswith("-blurry"):
-        # On a blurry photo the moved boxes read other letters too, such as `AXIE` for `AWE`.
+    elif receipt.name.endswith(("-blurry", "-creased")):
+        # On a blurry photo or creased paper the moved boxes read other letters too, such as
+        # `AXIE` for `AWE`.
         read, rows = unspaced(answer["items"]), unspaced(want["rows"])
         assert [units for *_, units in read] == [units for *_, units in rows]
         for (_, name, _), (_, expected_name, _) in zip(read, rows, strict=True):

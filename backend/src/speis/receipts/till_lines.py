@@ -96,7 +96,8 @@ _PAYMENT = re.compile(
 _BANNER = re.compile(
     r"(?i)(?:k\W?u\W?n\W?d\W?e\W?n\W?b\W?e\W?l\W?e\W?g|cardholder\s+receipt|kundenbeleg)"
 )
-_CURRENCY_HDR = re.compile(rf"^(?:.*\b)?(?:{CURR_SYM})\s*$")
+# Against a digit a currency belongs to a price: `3,387€`.
+_CURRENCY_HDR = re.compile(rf"^(?:.*\b)?(?<!\d)(?:{CURR_SYM})\s*$")
 _VOID_HDR = re.compile(r"(?i)^\s*(?:zeilenstorno|storno|stornierung)\s*$")
 _VAT_TABLE_HDR = re.compile(
     r"(?i)(?:\bmw?st-?satz\b|\bnetto\b.*\bbrutto\b|\bkz\s+mwst\b|\bust\b.*\bbetrag\b)"
@@ -120,6 +121,17 @@ _TAX_CODE_TAIL = re.compile(r"(?:\s*\*?[A-E]|\s*[*-]\d|(?<=[€$£])\d)$")
 # A deposit label may carry its unit deposit (`Pfand MW 1x0,15`) ahead of the line amount.
 _TRAILING_NOISE_DIGITS = re.compile(r"^(?P<base>.+?)\s{2,}(?P<junk>[1-9]{3,4})$")
 _TRAILING_TWO_DIGITS = re.compile(r"^(?P<name>.+?)\s{2,}(?P<tail>\d{2})$")
+# A crease over a price drops its comma or draws a stroke before the currency: `209 €`, `1 99 €`,
+# `3,38/€`, `3,387€`.
+_CREASED_PRICE = re.compile(
+    rf"^(?P<name>.+?)\s{{2,}}(?P<amount>\d{{1,3}}[.,]\d\d(?=[\d/|\\]\s*{CURR_SYM}$)"
+    rf"|\d{{1,3}} ?\d\d(?=\s*{CURR_SYM}$))"
+)
+# `Pfand` whose `f` OCR misread or lost, alone or with its count: `Prand  Ax`. At the amount of
+# one deposit its last letter may be misread too: `Prana  Ax`.
+_MISREAD_DEPOSIT = re.compile(r"(?i)P\w?AN(?:(?P<d>D)|\w)(?:\s+\w?[x×*]\W?)?")  # noqa: RUF001
+_ONE_DEPOSIT = (8, 15, 25)
+_NET = re.compile(r"(?i)\bnetto(?:betrag|summe)?\b")
 _PAYMENT_AMOUNT = re.compile(rf"(?P<amount>{MONEY_ANY}|-?{NUMBER_ANY})")
 
 
@@ -149,6 +161,18 @@ def standalone_total(nodes: list[LineNode], index: int) -> int | None:
     """Read a total amount printed on the line right after a bare `Summe` label."""
     if index + 1 < len(nodes) and (match := STANDALONE_MONEY.fullmatch(nodes[index + 1].raw)):
         return amount_cents(match["amount"])
+    return None
+
+
+def total_of_net_and_tax(nodes: list[LineNode], index: int) -> int | None:
+    """The total of a bare `Gesamt` label whose amount OCR lost, from the VAT amount and the net
+    amount below it. A receipt with several VAT rates prints several, none of them its total."""
+    below = [node for node in nodes[index + 1 :] if node.cents is not None]
+    tax = [node.cents for node in below if TAX_WORD.search(node.raw)]
+    net = [node.cents for node in below if _NET.search(node.raw) and not TAX_WORD.search(node.raw)]
+    match tax, net:
+        case [int(vat)], [int(before_tax)] if 0 < vat < before_tax:
+            return before_tax + vat
     return None
 
 
@@ -274,6 +298,8 @@ def _lex_item(index: int, raw: str, pat: GrammarPatterns) -> LineNode | None:
         return None
     raw_nm = match["name"]
     amt = amount_cents(match["amount"])
+    if (deposit := _MISREAD_DEPOSIT.fullmatch(raw_nm)) and (deposit["d"] or amt in _ONE_DEPOSIT):
+        raw_nm = "Pfand"
     cnt_s = match["count"] or match["count2"]
     prc_s = match["price"] or match["price2"]
     cnt = int(cnt_s) if cnt_s else None
@@ -337,10 +363,24 @@ def _lex_control_line(index: int, raw: str, pat: GrammarPatterns) -> LineNode | 
     return None
 
 
+def _mended(raw: str) -> str | None:
+    """The priced row without the stray digits after its price or the crease over it."""
+    if match := _TRAILING_NOISE_DIGITS.fullmatch(raw):
+        return match["base"].rstrip()
+    if TAX_WORD.search(raw) or _TAX_LINE.match(raw):
+        return None
+    if match := _CREASED_PRICE.match(raw):
+        cents = amount_cents(match["amount"])
+        return f"{match['name']}  {cents // 100},{cents % 100:02d} €"
+    return None
+
+
 def _lex_fallback(index: int, raw: str, pat: GrammarPatterns, *, allow_ocr3: bool) -> LineNode:
     """Recognize OCR-damaged priced lines, metadata, tax lines, and bare product names."""
-    if match := _TRAILING_NOISE_DIGITS.fullmatch(raw):
-        inner = lex_line(index, match["base"].rstrip(), pat, allow_ocr3=allow_ocr3)
+    if (mended := _mended(raw)) is not None:
+        inner = lex_line(index, mended, pat, allow_ocr3=allow_ocr3)
+        if inner.role == "count":
+            return inner._replace(raw=raw)
         if inner.role == "item" and inner.cents is not None:
             return inner._replace(
                 raw=raw,

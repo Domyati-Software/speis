@@ -45,13 +45,16 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   const milk = list.getByRole("checkbox", { name: "H-Milch · MINUS L · H-MILCH MINUS L" });
   await expect(milk).toBeChecked();
   await expect(
-    list.getByRole("button", { name: /^×2 H-Milch · MINUS L H-MILCH MINUS L / }),
+    list.getByRole("button", { name: /^×2 H-Milch · MINUS L Geraten H-MILCH MINUS L / }),
   ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
   await expect(list.getByRole("button", { name: /^Lebensmittel ändern: / }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
-  await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
+  await list.getByRole("button", { name: "So geht’s" }).click();
+  await expect(
+    list.getByRole("listitem").filter({ hasText: "Lebensmittel zuordnen" }),
+  ).toContainText("1 offen");
 
   // A line still without a food is left out, so adding asks first.
   await list.getByRole("button", { name: "3 hinzufügen" }).click();
@@ -280,6 +283,16 @@ test("a guessed line that is not food is marked from its search, and taken back"
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toHaveCount(0);
   await list.getByRole("button", { name: "Kein Lebensmittel · 1" }).click();
   await expect(list.getByText("SCHLAGSAHNE", { exact: true })).toBeVisible();
+  // Adding the receipt saves that answer. With nothing to add there is no way to save it, so the
+  // line makes no promise.
+  const note = list.getByText("Gemerkt für den nächsten Bon");
+  await expect(note).toBeVisible();
+  const milk = list.getByRole("checkbox", { name: /^H-Milch/ });
+  await milk.uncheck();
+  await expect(list.getByRole("button", { name: "Nichts ausgewählt" })).toBeDisabled();
+  await expect(note).toHaveCount(0);
+  await milk.check();
+  await expect(note).toBeVisible();
   // Taken back, the line needs a food again, as from the form.
   await list.getByRole("button", { name: "Ist ein Lebensmittel" }).click();
   await expect(list.getByRole("button", { name: /^Kein Lebensmittel · / })).toHaveCount(0);
@@ -409,7 +422,7 @@ test("a receipt line's variety starts as its printed name, and the next receipt 
   const list = page.getByRole("region", { name: "Kassenbon" });
 
   await expect(list.getByRole("checkbox", { name: "Joghurt · ALMIGHURT ERD." })).toBeChecked();
-  await list.getByRole("button", { name: /^Joghurt · ALMIGHURT ERD\./ }).click();
+  await list.getByRole("button", { name: /^Joghurt Geraten ALMIGHURT ERD\./ }).click();
   const form = page.getByRole("dialog", { name: "ALMIGHURT ERD." });
   const variety = form.getByLabel("Sorte", { exact: true });
   await expect(variety).toHaveValue("ALMIGHURT ERD.");
@@ -558,9 +571,8 @@ test("a collected photo says how many items it missed, and adding it sends how e
   await page.getByRole("button", { name: "Bon lesen" }).click();
 
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await expect(
-    list.getByRole("status").getByText("2 Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen."),
-  ).toBeVisible();
+  // Without a total, the card says only how many are missing.
+  await expect(list.getByRole("status")).toHaveText("2 Artikel fehlen");
 
   await list.getByRole("checkbox", { name: "Garnelen · ASC NATUR · GARNELEN ASC NATUR" }).uncheck();
   const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
@@ -597,11 +609,7 @@ test("the screenshots of an EDEKA receipt go up together and open as one list th
 
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("2 Zeilen", { exact: true })).toBeVisible();
-  await expect(
-    list
-      .getByRole("status")
-      .getByText("Artikel für 1,29 € fehlen in den Screenshots. Bitte prüfen."),
-  ).toBeVisible();
+  await expect(list.getByRole("status")).toHaveText(/^Fehlt1,29\s€$/);
   const [together, ...more] = uploads;
   expect(more).toEqual([]);
   if (!together) throw new Error("no upload");

@@ -38,7 +38,7 @@ test("swipe and tap the home bubble to swap households and pick icons", async ({
   expect(secondId).not.toBe(firstId);
 
   // Move to Inventory, then swipe down on the home bubble to swap back while keeping the tab.
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/h/${secondId}/inventory$`));
 
   const box = await bubble.boundingBox();

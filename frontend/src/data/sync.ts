@@ -6,14 +6,19 @@ import { type DeleteFoodCommand, undoCommand } from "./commands";
 import { toMe } from "./map";
 import type { Snapshot } from "./optimistic";
 import { createOutbox, type OutboxEntry } from "./outbox";
+import { receive } from "./receive";
 import type { ApiMe, ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
 export type { OutboxEntry } from "./outbox";
-export type SyncData = Pick<SpeisData, "stock" | "foods" | "recipes" | "send" | "me">;
+export type SyncData = Pick<
+  SpeisData,
+  "stock" | "foods" | "recipes" | "barcodes" | "receiptLinks" | "send" | "me"
+>;
 
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
 
+/** Everything a query keeps of one household. All of it goes when the person is out of it. */
 const householdKeys = {
   household: (h: string) => ["household", h] as const,
   stock: (h: string) => ["stock", h] as const,
@@ -23,20 +28,27 @@ const householdKeys = {
   recipes: (h: string) => ["recipes", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
-  impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
+  impact: (h: string, range: "month" | "3m" | "year", month?: string) =>
+    // Phones keep reports of the running month under the short key.
+    month ? (["impact", h, range, month] as const) : (["impact", h, range] as const),
   receiptShortcut: (h: string) => ["receiptShortcut", h] as const,
   imports: (h: string) => ["imports", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
+  receiptPhoto: (h: string, receiptId: string, photoId: string) =>
+    ["receiptPhoto", h, receiptId, photoId] as const,
+  mailFailures: (h: string) => ["mailFailures", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpConnections: (h: string) => ["mcpConnections", h] as const,
   firstCheck: (h: string) => ["firstCheck", h] as const,
+  firstCheckLanding: (h: string, nudge?: string) => ["firstCheckLanding", h, nudge] as const,
+  importReview: (h: string, id: string) => ["importReview", h, id] as const,
 };
 
 export const keys = { me: ["me"] as const, ...householdKeys };
 
-function householdOf(key: readonly unknown[]) {
+export function householdOf(key: readonly unknown[]) {
   return typeof key[0] === "string" &&
     Object.hasOwn(householdKeys, key[0]) &&
     typeof key[1] === "string"
@@ -113,6 +125,19 @@ export function restoreCachedMe(client: QueryClient) {
   void client.invalidateQueries({ queryKey: keys.me });
 }
 
+/**
+ * Shows and saves a profile the server returned for a change. `change` takes over only what was
+ * changed, as other settings may be saving at the same moment. Once a household is missing from the
+ * profile, all of it counts: the person may no longer see that household.
+ */
+export function receiveProfile(client: QueryClient, me: Me, change: (current: Me) => Me) {
+  const listed = new Set(me.households.map((h) => h.id));
+  receive<Me | null>(client, keys.me, (current) => {
+    if (current?.id !== me.id) return current;
+    return current.households.every((h) => listed.has(h.id)) ? change(current) : me;
+  });
+}
+
 /** A batch the server will never take: drop it instead of retrying forever. */
 function isPermanent(error: unknown): boolean {
   return (
@@ -167,6 +192,9 @@ export function createSync(
   let entries: readonly OutboxEntry[] = [];
   const inFlight = new Set<OutboxEntry>();
   const snapshots = new Map<string, Snapshot>();
+  /** The commands the server took since the app opened, and the undos sent for each command. */
+  const accepted = new Set<string>();
+  const undos = new Map<string, string[]>();
   const resultsListeners = new Set<(result: CommandResult) => void>();
   const listeners = new Set<() => void>();
   const flushing = new Map<string, Promise<void>>();
@@ -181,6 +209,12 @@ export function createSync(
   function change(next: readonly OutboxEntry[]) {
     entries = next;
     notify();
+  }
+
+  const holds = (id: string) => accepted.has(id) || entries.some((e) => e.command.id === id);
+
+  function noteUndo(commandId: string, undoId: string) {
+    undos.set(commandId, [...(undos.get(commandId) ?? []), undoId]);
   }
 
   function forget(householdId: string) {
@@ -203,7 +237,7 @@ export function createSync(
     }
     for (const id of ids) revoked.delete(id);
     for (const id of known) if (!ids.has(id)) forget(id);
-    queryClient.setQueryData(keys.me, toMe(me));
+    receive(queryClient, keys.me, toMe(me));
   }
 
   // Session queries, offline startup and recovery after a 404 share one request.
@@ -225,8 +259,9 @@ export function createSync(
 
   /**
    * Fetches the stock and, in the same step, drops the commands in `batch` from the outbox.
-   * Refresh changed foods and recipes before dropping their optimistic versions. Otherwise
-   * opening a just-saved recipe can initialize its editor with an empty draft.
+   * Refresh changed foods, recipes and links before dropping their optimistic versions. Otherwise
+   * opening a just-saved recipe can initialize its editor with an empty draft, and a line that
+   * was just linked leaves "What Speis remembers" for a moment, which closes its open sheet.
    */
   async function refresh(
     householdId: string,
@@ -247,17 +282,31 @@ export function createSync(
     const changesRecipes = batch.some(
       ({ command }) => command.type === "save_recipe" || command.type === "delete_recipe",
     );
-    const [stock, foods, recipes] = await Promise.all([
+    // Only a list of links that was loaded can show a link, so only that one is read again.
+    const linkLists = (
+      batch.some((e) => LINK_COMMANDS.has(e.command.type))
+        ? ([
+            [keys.barcodes(householdId), () => data.barcodes(householdId)],
+            [keys.receiptLinks(householdId), () => data.receiptLinks(householdId)],
+          ] as const)
+        : []
+    ).filter(([key]) => queryClient.getQueryState(key));
+    // A read of such a list that began before the server had this batch would end later and put
+    // the list back as it was. A read that begins from here on has the batch in it.
+    await Promise.all(linkLists.map(([queryKey]) => queryClient.cancelQueries({ queryKey })));
+    const [stock, foods, recipes, links] = await Promise.all([
       data.stock(householdId),
       changesFoods ? data.foods(householdId) : undefined,
       changesRecipes ? data.recipes(householdId) : undefined,
+      Promise.all(linkLists.map(async ([key, read]) => [key, await read()] as const)),
     ]);
     if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
     if (revision !== revisions.get(householdId)) return readStock(householdId);
-    queryClient.setQueryData(keys.stock(householdId), stock);
-    if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
-    if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes);
+    receive(queryClient, keys.stock(householdId), stock);
+    if (foods) receive(queryClient, keys.foods(householdId), foods);
+    if (recipes) receive(queryClient, keys.recipes(householdId), recipes);
+    for (const [key, list] of links) receive(queryClient, key, list);
     if (contained.size === 0) return stock;
     // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
     // the waiting list before its take leaves the outbox, which hides it until now.
@@ -277,13 +326,11 @@ export function createSync(
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
     if (batch.every((e) => e.command.type.startsWith("shopping_"))) return stock;
     const removed = batch.some((e) => e.command.type === "delete_food");
-    const links = batch.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
       // What the check offers depends on the food at home.
       keys.firstCheck(householdId),
       ...(foods ? [] : [keys.foods(householdId)]),
-      ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
       ["impact", householdId],
       ["waste", householdId],
@@ -313,6 +360,8 @@ export function createSync(
         for (const listener of resultsListeners) listener(result);
         if (result.status === "rejected") {
           console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
+        } else {
+          accepted.add(result.id);
         }
       }
     } catch (error) {
@@ -334,6 +383,9 @@ export function createSync(
     const claim = await outbox.claim(batch);
     try {
       if (!claim || account !== session || revoked.has(householdId)) return false;
+      // Another tab sent the rest or took it back, and only that tab knows which.
+      const own = new Set(claim.entries);
+      for (const entry of batch) if (!entry.sent && !own.has(entry)) accepted.add(entry.command.id);
       if (claim.entries.length)
         await submit(
           householdId,
@@ -460,11 +512,25 @@ export function createSync(
     },
 
     entries: () => entries,
+
+    /**
+     * Whether a command sent since the app opened has its effect: it waits or the server took it,
+     * and no undo of it waits or was taken. A refusal shows in the same step as in the stock,
+     * when the command leaves the outbox.
+     *
+     * Meant for commands this tab sent. It answers true without knowing in two cases: another tab
+     * delivered the command and may have heard a refusal, or another tab took it back before
+     * anyone sent it. The ids are kept until the session ends, a few dozen bytes for each command.
+     */
+    stands: (commandId: string) => holds(commandId) && !undos.get(commandId)?.some(holds),
     snapshots: snapshots as ReadonlyMap<string, Snapshot>,
 
     enqueue(householdId: string, items: readonly { command: Command; before?: Snapshot }[]) {
       if (revoked.has(householdId)) return;
-      for (const { command, before } of items) if (before) snapshots.set(command.id, before);
+      for (const { command, before } of items) {
+        if (before) snapshots.set(command.id, before);
+        if (command.type === "undo") noteUndo(command.event_id, command.id);
+      }
       const added = items.map(({ command }) => ({ householdId, command }));
       outbox.append(added);
       change([...entries, ...added]);
@@ -492,6 +558,7 @@ export function createSync(
               return;
             }
             if (compensate) {
+              noteUndo(commandId, undo.command.id);
               change([...entries, undo]);
               void flush();
             } else {
@@ -558,6 +625,8 @@ export function createSync(
       cancelling.clear();
       entries = [];
       snapshots.clear();
+      accepted.clear();
+      undos.clear();
       for (const listener of listeners) listener();
       await outbox.close(disposition);
     },

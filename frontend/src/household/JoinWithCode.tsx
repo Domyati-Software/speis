@@ -1,41 +1,57 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { parseInviteCode } from "../ui/model";
-import { SectionTitle } from "../ui/parts";
 
 /** Joining another household by typing the code someone sent, instead of opening their link. */
-export function JoinWithCode() {
+export function JoinWithCode({
+  duringSetup = false,
+  disabled = false,
+}: {
+  duringSetup?: boolean;
+  disabled?: boolean;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const id = useId();
   const [code, setCode] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const parsed = parseInviteCode(code);
-    if (parsed) void navigate({ to: "/invite/$code", params: { code: parsed } });
+    void navigate({
+      to: "/invite/$code",
+      params: { code: parseInviteCode(code) },
+      state: duringSetup ? { fromHouseholdSetup: true } : {},
+    });
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-1.5">
-      <SectionTitle>{t("invite.enterCode")}</SectionTitle>
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-2 rounded-3xl border border-line bg-card p-4"
+    >
+      <label htmlFor={id} className="section-label">
+        {t("invite.enterCode")}
+      </label>
       <div className="flex gap-2">
-        <label className="field flex-1">
-          <span className="sr-only">{t("invite.enterCode")}</span>
+        <div className="field min-w-0 flex-1">
           <input
+            id={id}
             value={code}
             onChange={(event) => setCode(event.target.value)}
-            placeholder={t("invite.codePlaceholder")}
+            placeholder={t("household.inviteCode")}
             autoCapitalize="characters"
             autoComplete="off"
             className="uppercase tracking-[0.06em] placeholder:normal-case placeholder:tracking-normal"
           />
-        </label>
+        </div>
         <button
           type="submit"
+          disabled={disabled || !code.trim()}
           className="pressable action-secondary action-compact min-h-(--field-size) shrink-0"
         >
-          {t("invite.go")}
+          {t("invite.join")}
         </button>
       </div>
+      <span className="text-note font-semibold text-ink-2">{t("invite.codeHint")}</span>
     </form>
   );
 }

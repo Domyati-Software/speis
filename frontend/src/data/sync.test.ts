@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import type { ApiMe, ApiRecipe, ApiStock, Command } from "./speis";
+import type { ApiMe, ApiRecipe, ApiStock, Command, ReceiptLink } from "./speis";
 import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
 
 let saved: OutboxEntry[];
@@ -67,6 +67,8 @@ const api: SyncData = {
   me: async () => user(),
   foods: async () => catalog,
   recipes: async () => [],
+  barcodes: async () => [],
+  receiptLinks: async () => [],
   stock: async () => server,
   send: async () => [],
 };
@@ -384,6 +386,69 @@ describe("sync across requests", () => {
     expect(atRemoval).toEqual([savedRecipe]);
   });
 
+  describe("a receipt line that was just linked", () => {
+    const link: Command = {
+      type: "link_receipt_text",
+      id: "link-1",
+      occurred_at: add.occurred_at,
+      text: "BIO LEICHTMILCH",
+      food_id: "milk",
+    };
+    const linked = { text: "BIO LEICHTMILCH", food_id: "milk" } as ReceiptLink;
+    const key = keys.receiptLinks(HOUSEHOLD);
+
+    /** A server whose list of lines answers when the test says so, and counts how often it is read. */
+    function linking(client: QueryClient) {
+      const lines = deferred<ReceiptLink[]>();
+      const state = { reads: 0 };
+      const data: SyncData = {
+        ...api,
+        receiptLinks: () => {
+          state.reads += 1;
+          return lines.promise;
+        },
+      };
+      return { sync: createSync(data, client, "anna"), lines, state };
+    }
+
+    it("stays in the outbox until the loaded list of lines has it", async () => {
+      const client = new QueryClient();
+      const { sync, lines, state } = linking(client);
+      client.setQueryData(key, []);
+      let atRemoval: unknown;
+      sync.subscribe(() => {
+        if (!sync.entries().length) atRemoval = client.getQueryData(key);
+      });
+      sync.enqueue(HOUSEHOLD, [{ command: link }]);
+      await vi.waitFor(() => expect(state.reads).toBe(1));
+      expect(sync.entries().map((entry) => entry.command.id)).toEqual(["link-1"]);
+      lines.resolve([linked]);
+      await sync.settled();
+      expect(atRemoval).toEqual([linked]);
+    });
+
+    it("is not overwritten by a read of the list that began before the server had it", async () => {
+      const client = new QueryClient();
+      const { sync, lines } = linking(client);
+      const early = deferred<ReceiptLink[]>();
+      const earlyRead = client.fetchQuery({ queryKey: key, queryFn: () => early.promise });
+      sync.enqueue(HOUSEHOLD, [{ command: link }]);
+      lines.resolve([linked]);
+      await sync.settled();
+      early.resolve([]);
+      await earlyRead.catch(() => undefined);
+      expect(client.getQueryData(key)).toEqual([linked]);
+    });
+
+    it("reads no list that nothing has loaded", async () => {
+      const { sync, state } = linking(new QueryClient());
+      sync.enqueue(HOUSEHOLD, [{ command: link }]);
+      await sync.settled();
+      expect(state.reads).toBe(0);
+      expect(sync.entries()).toEqual([]);
+    });
+  });
+
   it("flushes other households even if one cannot sync", async () => {
     const { sync, state, queryClient } = setUp();
     state.stockFails = true;
@@ -477,6 +542,16 @@ describe("sync across requests", () => {
     await sync.settled();
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
+});
+
+it("finds the reports of the running month that phones saved before a month could be asked for", () => {
+  expect(keys.impact(HOUSEHOLD, "3m")).toEqual(["impact", HOUSEHOLD, "3m"]);
+  expect(keys.impact(HOUSEHOLD, "month", "2026-11-01")).toEqual([
+    "impact",
+    HOUSEHOLD,
+    "month",
+    "2026-11-01",
+  ]);
 });
 
 it("continues syncing other households when a former household disappears after accepting a batch", async () => {
@@ -651,6 +726,68 @@ it("queues a server undo if another tab already claimed delivery", async () => {
   expect(saved).toEqual([]);
 });
 
+it("says whether a command has its effect: waiting or taken, and not undone", async () => {
+  const command = (id: string) => ({ ...add, id });
+  const refused = new Set(["refused", "undo-of-kept"]);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const sync = tab({
+    ...api,
+    send: async (_, commands) =>
+      commands.map((c) => ({
+        id: c.id,
+        status: refused.has(c.id) ? ("rejected" as const) : ("applied" as const),
+        reason: refused.has(c.id) ? ("stock_changed" as const) : null,
+      })),
+  });
+  const send = (...commands: Command[]) =>
+    sync.enqueue(
+      HOUSEHOLD,
+      commands.map((c) => ({ command: c })),
+    );
+  const undo = (id: string, event_id: string) =>
+    ({ type: "undo", id, occurred_at: add.occurred_at, event_id }) as Command;
+
+  expect(sync.stands("kept")).toBe(false);
+  send(command("kept"), command("refused"), command("undone"));
+  expect(["kept", "refused", "undone"].map(sync.stands)).toEqual([true, true, true]);
+  await sync.settled();
+  expect(["kept", "refused", "undone"].map(sync.stands)).toEqual([true, false, true]);
+
+  send(undo("undo-of-kept", "kept"), undo("undo", "undone"));
+  expect(["kept", "undone"].map(sync.stands)).toEqual([false, false]);
+  await sync.settled();
+  expect(["kept", "undone"].map(sync.stands)).toEqual([true, false]);
+});
+
+it("counts a command the server cannot read as without effect", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { sync } = setUp(add.id);
+  sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "valid" } }]);
+  await sync.settled();
+  expect([add.id, "valid"].map(sync.stands)).toEqual([false, true]);
+});
+
+it("counts a command another tab delivered as taken", async () => {
+  const send = vi.fn(offline.send);
+  const a = tab({ ...api, send });
+  a.enqueue(HOUSEHOLD, [{ command: add }]);
+  await a.settled();
+  const delivered = vi.fn<SyncData["send"]>(async (_, commands) =>
+    commands.map(({ id }) => ({ id, status: "applied", reason: null })),
+  );
+  const b = tab({ ...api, send: delivered });
+  const heard = vi.fn();
+  b.onResult(heard);
+  await b.load();
+  await b.flush();
+  expect(delivered).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+  expect(heard).toHaveBeenCalledExactlyOnceWith({ id: add.id, status: "applied", reason: null });
+  await a.flush();
+  expect(send).toHaveBeenCalledOnce();
+  expect(a.entries()).toEqual([]);
+  expect(a.stands(add.id)).toBe(true);
+});
+
 it("reclaims a delivery abandoned by a closed tab", async () => {
   const time = vi.spyOn(Date, "now");
   try {
@@ -706,6 +843,16 @@ it("only evicts household queries when membership changes", () => {
   sync.applyAccount(user());
   expect(queryClient.getQueryData(["unrelated", "former"])).toBe(42);
   expect(queryClient.getQueryData(keys.stock("former"))).toBeUndefined();
+});
+
+it.each([
+  ["a page of a receipt's photo", ["receiptPhoto", "former", "receipt", "page"]],
+  ["the receipt mails that failed", ["mailFailures", "former"]],
+])("forgets %s once the person is out of the household", (_, queryKey) => {
+  const { sync, queryClient } = setUp();
+  queryClient.setQueryData(queryKey, "loaded");
+  sync.applyAccount(user());
+  expect(queryClient.getQueryData(queryKey)).toBeUndefined();
 });
 
 it("recovers immediately after a reload when the previous page released its Web Lock", async () => {

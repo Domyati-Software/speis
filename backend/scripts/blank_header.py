@@ -43,7 +43,7 @@ def blanked_pages(receipt: Path) -> list[bytes]:
     paths = sorted((p for p in receipt.iterdir() if p.stem.isdigit()), key=lambda p: int(p.stem))
     pages = []
     for i, path in enumerate(paths):
-        image, read = photo.upright_image(path.read_bytes())
+        image, read, _ = photo.upright_image(path.read_bytes())
         draw = ImageDraw.Draw(image)
         if i == 0:
             _paint_above(draw, image, read, first_row)

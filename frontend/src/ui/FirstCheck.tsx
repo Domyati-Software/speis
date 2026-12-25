@@ -25,14 +25,16 @@ export function FirstCheck({
   householdId,
   stock,
   place,
+  otherwise = null,
 }: {
   householdId: string;
   stock: readonly StockItem[];
   place: Place;
+  otherwise?: ReactNode;
 }) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const check = useFirstCheck(householdId).data;
+  const { data: check, isFetching, isFetchedAfterMount } = useFirstCheck(householdId);
   const change = useChangeFirstCheck(householdId);
   const server = useServerChange();
   const updateMe = useUpdateMe();
@@ -71,7 +73,10 @@ export function FirstCheck({
     setWaiting(null);
     void act(true, () => change.book(waiting));
   });
-  if (view.kind === "hidden") return null;
+  if (view.kind === "hidden") {
+    // The check is requested on every visit, even if a previous answer was cached.
+    return closed || !check || (isFetching && !isFetchedAfterMount) ? null : otherwise;
+  }
 
   const cancel = () => void act(false, change.cancel);
   // Unticked, the choice stays on screen as it was, to tick again.
@@ -138,7 +143,7 @@ export function FirstCheck({
   return (
     <section
       aria-label={t("firstCheck.label")}
-      className="flex items-start gap-3 rounded-[20px] bg-card p-3.5"
+      className="flex items-start gap-3 rounded-2xl bg-card p-3.5"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
         <Icon name="bell" />

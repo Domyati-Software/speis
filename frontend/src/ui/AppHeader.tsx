@@ -12,12 +12,12 @@ type Tab = {
     | "/h/$householdId/recipes"
     | "/h/$householdId/shopping";
   icon: IconName;
-  label: "tabs.eatSoon" | "tabs.inventory" | "tabs.shopping" | "recipes.tab";
+  label: "tabs.home" | "tabs.inventory" | "tabs.shopping" | "recipes.tab";
   exact?: boolean;
 };
 
 const LEFT: Tab[] = [
-  { to: "/h/$householdId", icon: "leaf", label: "tabs.eatSoon", exact: true },
+  { to: "/h/$householdId", icon: "home", label: "tabs.home", exact: true },
   { to: "/h/$householdId/inventory", icon: "box", label: "tabs.inventory" },
 ];
 const RIGHT: Tab[] = [

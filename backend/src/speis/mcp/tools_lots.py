@@ -601,7 +601,9 @@ async def _get_impact_report(
                 "frozen": impact.tally.frozen,
                 "thrown_away": impact.tally.thrown_away,
             },
-            "rescued_items": impact.rescued_items,
+            # The app counts skipped purchases apart from rescued food, so the assistant does too.
+            "rescued_items": impact.rescued_items - impact.avoided_items,
+            "avoided_items": impact.avoided_items,
             "months": [
                 {
                     "month": m.month.isoformat(),
@@ -685,8 +687,9 @@ GET_IMPACT_REPORT_SPEC = ToolSpec(
     name="get_impact_report",
     description=(
         "Get household food-saving and waste statistics (eaten, frozen, thrown away tallies, "
-        "rescued item counts, monthly trends, and top wasted foods) for a timeframe "
-        "('month', '3m', or 'year')."
+        "monthly trends, and top wasted foods) for a timeframe ('month', '3m', or 'year'). "
+        "`rescued_items` counts units eaten or frozen close to their date. `avoided_items` counts "
+        "units not bought twice because they were at home, which are not part of `rescued_items`."
     ),
     input_type=GetImpactReportInput,
     handler=_get_impact_report,

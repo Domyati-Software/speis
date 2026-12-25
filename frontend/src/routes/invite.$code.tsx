@@ -103,7 +103,7 @@ function Invite() {
         <p className="m-0 text-lg font-semibold">{t("invite.offline")}</p>
       ) : (
         <div className="flex flex-col items-center gap-3" aria-busy="true">
-          <span className="h-4 w-24 animate-skeleton rounded bg-chip" />
+          <span className="h-4 w-24 animate-skeleton rounded-sm bg-chip" />
           <span className="h-8 w-48 animate-skeleton rounded-lg bg-chip" />
         </div>
       )}

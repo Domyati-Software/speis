@@ -182,25 +182,36 @@ test("the first real item replaces the one-item start on Home and in the invento
   };
   const start = page.getByRole("heading", { name: "Was willst du nicht doppelt kaufen?" });
   const practice = page.getByRole("link", { name: "Bon-Scan üben" });
-  const lots = page.getByRole("link", { name: /^Milch / });
+  const laterMilk = page.getByRole("link", {
+    name: `Nächstes Datum Milch ${Temporal.PlainDate.from(day(8)).toLocaleString("de", { day: "numeric", month: "short" })}`,
+    exact: true,
+  });
 
   await expect(start).toBeVisible();
   await expect(practice).toBeVisible();
   await expect(page.getByRole("link", { name: "Jemanden einladen" })).toBeVisible();
   await sendCommands(page, householdId, [milk]);
   await page.reload();
-  await expect(lots).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Trinken · Milch" })).toBeVisible();
+  await expect(laterMilk).toBeVisible();
+  await expect(page.getByRole("button", { name: "Trinken · Milch" })).toBeHidden();
   await expect(start).toBeHidden();
   await expect(practice).toBeHidden();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
 
   await sendCommands(page, householdId, [{ ...milk, expires_on: day(1) }]);
   await page.reload();
-  await expect(lots).toHaveCount(2);
+  await expect(
+    page.getByRole("link", { name: "Milch mindestens haltbar bis Morgen", exact: true }),
+  ).toBeVisible();
+  // A pressing lot takes the card, so the later milk is counted with the stock.
+  await expect(laterMilk).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: "Vorrat 2 Sachen zu Hause Kühlschrank 2", exact: true }),
+  ).toBeVisible();
   await expect(start).toBeHidden();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);
+  await expect(page.getByRole("link", { name: /^×2 Milch in 2 Teilen\b/ })).toBeVisible();
   await expect(start).toBeHidden();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
 });

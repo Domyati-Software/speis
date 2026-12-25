@@ -3,9 +3,14 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { meQuery } from "../data/queries";
 import type { Language } from "../i18n";
+import type { OpenTarget } from "../pwa/shortcuts";
 import { FoodIcon, useLanguage } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
 import "./-login.css";
+
+/** Opens the household or the welcome steps. "/" gets there too, but only once the whole public
+ * homepage has loaded, which leaves someone who just signed in looking at it on a slow phone. */
+const SIGNED_IN: `/open/${OpenTarget}` = "/open/home";
 
 type LoginSearch = { error?: "sign_in_failed"; redirect?: string };
 
@@ -35,7 +40,7 @@ export const Route = createFileRoute("/login")({
   }),
   beforeLoad: async ({ context, search }) => {
     const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
-    if (me) throw redirect({ href: search.redirect ?? "/" });
+    if (me) throw redirect({ href: search.redirect ?? SIGNED_IN });
   },
   component: Login,
 });
@@ -43,13 +48,13 @@ export const Route = createFileRoute("/login")({
 function Login() {
   const { t } = useTranslation();
   const lang = useLanguage();
-  const { error, redirect: next = "/" } = Route.useSearch();
+  const { error, redirect: next = SIGNED_IN } = Route.useSearch();
   const params = new URLSearchParams({ next, locale: lang });
   const invited = next.startsWith("/invite/");
   return (
     <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-brand-soft via-canvas to-canvas px-4 py-4 text-center">
       <div className="w-full max-w-[418px] lg:max-w-4xl">
-        <div className="grid items-center overflow-hidden rounded-[32px] border border-line bg-card shadow-[0_12px_42px_rgba(30,65,41,.08)] lg:grid-cols-2">
+        <div className="grid items-center overflow-hidden rounded-3xl border border-line bg-card shadow-[0_12px_42px_rgba(30,65,41,.08)] lg:grid-cols-2">
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-brand-soft px-4 pt-4 pb-5 lg:gap-6 lg:p-10">
             <div
               className="relative mx-auto w-[clamp(80px,calc(35dvh_-_151px),155px)] max-w-[70%] lg:w-full"
@@ -147,7 +152,7 @@ function IntelligencePreview() {
         </h2>
         <button
           type="button"
-          className="pressable min-h-10 rounded-lg whitespace-nowrap text-right text-xs font-bold underline underline-offset-2"
+          className="pressable min-h-11 rounded-lg whitespace-nowrap text-right text-xs font-bold underline underline-offset-2"
           onClick={() => {
             setScan((current) => current + 1);
             setCorrected(false);
@@ -177,7 +182,7 @@ function IntelligencePreview() {
                 className={
                   !corrected
                     ? "text-xs font-bold text-ink-2"
-                    : "rounded-md bg-amber-fill/50 px-1 text-xs font-extrabold text-ink"
+                    : "rounded-sm bg-amber-fill/50 px-1 text-xs font-extrabold text-ink"
                 }
               >
                 {!corrected ? t("login.typical") : t("login.nextScan")}
@@ -194,7 +199,7 @@ function IntelligencePreview() {
       </p>
       <button
         type="button"
-        className="pressable min-h-10 w-full rounded-xl border border-brand/20 bg-card px-2 font-extrabold text-brand-ink hover:border-brand"
+        className="pressable min-h-11 w-full rounded-xl border border-brand/20 bg-card px-2 font-extrabold text-brand-ink hover:border-brand"
         onClick={() => setCorrected(!corrected)}
       >
         {corrected ? t("login.undo") : t("login.correctDate")}

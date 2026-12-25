@@ -129,7 +129,8 @@ const household = toHousehold(
     rescued_this_week: 2,
     total_added: 14,
     this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
-    last_month: { eaten: 0, frozen: 0, thrown_away: 3 },
+    last_month: { eaten: 2, frozen: 0, thrown_away: 3 },
+    last_month_start: "2026-11-01",
     week_streak: 5,
     week_kept: true,
   },
@@ -151,7 +152,7 @@ describe("toHousehold", () => {
     ]);
     expect(household.locations.map((l) => l.kind)).toEqual(["fridge", "freezer"]);
     expect(household.thisMonth).toEqual({ eaten: 4, frozen: 1, discarded: 1 });
-    expect(household.lastMonthDiscarded).toBe(3);
+    expect(household.lastMonth).toEqual({ eaten: 2, frozen: 0, discarded: 3 });
     expect([household.weekStreak, household.weekKept]).toEqual([5, true]);
   });
 });
@@ -359,8 +360,9 @@ describe("toStockItems", () => {
     needs_review: false,
     estimated: false,
     added_by: ANNA,
-    added_at: "2026-12-01T10:00:00+01:00",
-    last_confirmed_at: "2026-12-03T10:00:00+01:00",
+    // Noon on the phone's own clock: the app shows the day it was there, in any time zone.
+    added_at: new Date(2026, 11, 1, 12).toISOString(),
+    last_confirmed_at: new Date(2026, 11, 3, 12).toISOString(),
     last_confirmed_by: BEN,
   };
 
@@ -768,6 +770,20 @@ describe("piecesIn", () => {
 });
 
 describe("toReceipt", () => {
+  it("keeps what is known of an incomplete receipt together, and nothing for a complete one", () => {
+    const missing = { type: "amount_missing", cents: 40 } as const;
+    const saved = { items: [], store: "spar", missing, waiting_id: "waiting-1" };
+    expect(toReceipt({ ...saved, total_cents: 856, photos: ["page-1"] }, foods).incomplete).toEqual(
+      {
+        missing,
+        totalCents: 856,
+        photos: { kind: "saved", receiptId: "waiting-1", ids: ["page-1"] },
+      },
+    );
+    expect(toReceipt(saved, foods).incomplete).toEqual({ missing, totalCents: null, photos: null });
+    expect(toReceipt({ ...saved, missing: null, total_cents: 856 }, foods).incomplete).toBeNull();
+  });
+
   it("keeps each line's key, name and units, takes its best match, and keeps what is missing", () => {
     expect(
       toReceipt(
@@ -831,7 +847,7 @@ describe("toReceipt", () => {
         },
         { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } },
       ],
-      missing: { type: "items_missing", count: 1 },
+      incomplete: { missing: { type: "items_missing", count: 1 } },
     });
   });
 

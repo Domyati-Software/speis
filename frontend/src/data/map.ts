@@ -12,6 +12,7 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
+  type MonthStats,
   type Predictions,
   type Receipt,
   type ReceiptItem,
@@ -94,6 +95,14 @@ export function toMe(me: ApiMe): Me {
   };
 }
 
+function toMonthStats(tally: ApiStats["this_month"] | undefined): MonthStats {
+  return {
+    eaten: tally?.eaten ?? 0,
+    frozen: tally?.frozen ?? 0,
+    discarded: tally?.thrown_away ?? 0,
+  };
+}
+
 export function toHousehold(
   detail: ApiHousehold,
   stats: ApiStats | undefined,
@@ -122,12 +131,8 @@ export function toHousehold(
         kind,
         defaultNames: default_names ?? undefined,
       })),
-    thisMonth: {
-      eaten: stats?.this_month.eaten ?? 0,
-      frozen: stats?.this_month.frozen ?? 0,
-      discarded: stats?.this_month.thrown_away ?? 0,
-    },
-    lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
+    thisMonth: toMonthStats(stats?.this_month),
+    lastMonth: toMonthStats(stats?.last_month),
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
     weekStreak: stats?.week_streak ?? 0,
     weekKept: stats?.week_kept ?? false,
@@ -139,6 +144,7 @@ export function toHousehold(
     impactLastMonth: {
       savedCents: stats?.rescued_cents_last_month ?? 0,
       currency: stats?.currency ?? "EUR",
+      month: stats?.last_month_start,
     },
     needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,
@@ -722,12 +728,13 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, store, capture_id, waiting_id, recent_adds }: ApiReceipt,
+  { items, missing, total_cents, store, capture_id, waiting_id, recent_adds, photos }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match, unit_price_cents, edits }): ReceiptItem => {
+    items: items.map((item): ReceiptItem => {
+      const { text, name, units, match, unit_price_cents, edits, boxes, manual } = item;
       const offered = {
         kind: match.type,
         foodId: offeredFoodId(match),
@@ -741,6 +748,8 @@ export function toReceipt(
         offered,
         unitPriceCents: unit_price_cents ?? null,
         ...(edits && { edits, editedFood: edits.food_id ? foods.get(edits.food_id) : undefined }),
+        ...(boxes && { boxes }),
+        ...(manual && { manual }),
       };
       const linked = links.findLast((link) => link.text === text);
       if (linked) {
@@ -756,7 +765,11 @@ export function toReceipt(
             : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
       };
     }),
-    missing,
+    incomplete: missing && {
+      missing,
+      totalCents: total_cents ?? null,
+      photos: photos && waiting_id ? { kind: "saved", receiptId: waiting_id, ids: photos } : null,
+    },
     store,
     ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,

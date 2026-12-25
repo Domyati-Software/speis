@@ -19,6 +19,7 @@ import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
+  linksToSave,
   printedHint,
   type ReceiptReview,
   receipt,
@@ -106,10 +107,11 @@ describe("receipt review list", () => {
       offered: { kind: "suggested", foodId: cream.id, variant: null, units: 1 },
       match: { kind: "suggested", food: cream, variant: null },
     };
+    const missing = { type: "items_missing", count: 2 } as const;
     const state = receiptReview(
       {
         items: [aldi],
-        missing: { type: "items_missing", count: 2 },
+        incomplete: { missing, totalCents: 1299, photos: null },
         store: "aldi",
         captureId: null,
         waitingId: null,
@@ -118,7 +120,7 @@ describe("receipt review list", () => {
     );
 
     expect(state.rows[0]).toMatchObject({ text: "ALDI 665935", name: "SCHMAND LF 24%" });
-    expect(state.missing).toEqual({ type: "items_missing", count: 2 });
+    expect(state.incomplete).toEqual({ missing, totalCents: 1299, photos: null });
     expect(added(state)).toEqual([
       "add cream×1 fridge SCHMAND LF 24%",
       "link ALDI 665935=cream SCHMAND LF 24%",
@@ -580,7 +582,7 @@ describe("receipt review list", () => {
     const ctx = context();
     const read = {
       items: [milkLine],
-      missing: null,
+      incomplete: null,
       store: "rewe",
       captureId: "capture-1",
       waitingId: null,
@@ -715,7 +717,7 @@ describe("receipt review list", () => {
     const start = receiptReview(
       {
         items: [frozenBroccoli, freshBroccoli, unknownTk],
-        missing: null,
+        incomplete: null,
         store: "rewe",
         captureId: null,
         waitingId: null,
@@ -738,7 +740,13 @@ describe("receipt review list", () => {
     });
 
     const withoutFreezer = receiptReview(
-      { items: [frozenBroccoli], missing: null, store: "rewe", captureId: null, waitingId: null },
+      {
+        items: [frozenBroccoli],
+        incomplete: null,
+        store: "rewe",
+        captureId: null,
+        waitingId: null,
+      },
       context(),
     );
     expect(withoutFreezer.rows[0]?.line).toMatchObject({
@@ -848,18 +856,17 @@ describe("printedHint", () => {
 });
 
 describe("commitReceipt for a waiting receipt", () => {
+  const waits = (items: ReceiptItem[], waitingId = "waiting-1") => ({
+    items,
+    incomplete: null,
+    store: "rewe",
+    captureId: null,
+    waitingId,
+  });
+
   it("sends one take first and names it in every other command", () => {
     const ctx = context();
-    const waiting = receiptReview(
-      {
-        items: [milkLine, creamLine],
-        missing: null,
-        store: "rewe",
-        captureId: null,
-        waitingId: "waiting-1",
-      },
-      ctx,
-    );
+    const waiting = receiptReview(waits([milkLine, creamLine]), ctx);
 
     const [take, ...rest] = commitReceipt(waiting, ctx).send;
 
@@ -870,10 +877,7 @@ describe("commitReceipt for a waiting receipt", () => {
 
   it("keeps naming the take when an added line is edited, re-added or given another food", () => {
     const ctx = context();
-    const waiting = receiptReview(
-      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
-      ctx,
-    );
+    const waiting = receiptReview(waits([milkLine]), ctx);
     const {
       entries: [entry],
       send: [take],
@@ -896,10 +900,7 @@ describe("commitReceipt for a waiting receipt", () => {
     const ctx = context();
     const bought = ["waiting-1", "waiting-2"].map((waitingId) => {
       const { entries, send } = commitReceipt(
-        receiptReview(
-          { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId },
-          ctx,
-        ),
+        receiptReview(waits([milkLine], waitingId), ctx),
         ctx,
       );
       const [entry] = entries;
@@ -925,10 +926,7 @@ describe("commitReceipt for a waiting receipt", () => {
 
   it("names the take when the package of an added line is scanned again", () => {
     const ctx = context();
-    const waiting = receiptReview(
-      { items: [milkLine], missing: null, store: "rewe", captureId: null, waitingId: "waiting-1" },
-      ctx,
-    );
+    const waiting = receiptReview(waits([milkLine]), ctx);
     const {
       entries: [entry],
       send: [take],
@@ -950,5 +948,61 @@ describe("commitReceipt for a waiting receipt", () => {
 
     expect(send.map((command) => command.type)).not.toContain("take_receipt");
     for (const command of send) expect(command).not.toHaveProperty("receipt");
+  });
+});
+
+describe("items added by hand", () => {
+  const boxes = [
+    {
+      page: 0,
+      corners: [
+        [0.1, 0.25],
+        [0.9, 0.26],
+        [0.9, 0.3],
+        [0.1, 0.29],
+      ],
+    },
+  ];
+
+  it("keeps a line's place on the photo whatever the member makes of it", () => {
+    const state = review(
+      [{ ...waterLine, boxes }],
+      [
+        { type: "pick", index: 0, food: water },
+        { type: "toggle", index: 0 },
+        { type: "not_food", index: 0 },
+        { type: "is_food", index: 0 },
+      ],
+    );
+    expect(state.rows[0]?.boxes).toEqual(boxes);
+  });
+
+  it("adds the food without a link and leaves it out of what the photo was read as", () => {
+    const state = review([milkLine], [{ type: "add_manual", food: water, variant: "Still" }]);
+    expect(added(state)).toEqual([
+      "add milk×2 fridge H-MILCH",
+      expect.stringMatching(/^add water×1 pantry/),
+    ]);
+    expect(linksToSave(state).size).toBe(0);
+    expect(reviewedLines(state).map((line) => line.name)).toEqual(["H-MILCH"]);
+  });
+
+  it("changes like a line, and goes when it is removed", () => {
+    const changed = review(
+      [milkLine],
+      [
+        { type: "add_manual", food: water },
+        { type: "set_units", index: 1, units: 3 },
+        { type: "pick", index: 1, food: cream },
+      ],
+    );
+    expect(changed.rows[1]).toMatchObject({
+      name: cream.names.de,
+      units: 3,
+      manual: true,
+      line: { kind: "food", draft: { food: cream, units: 3 } },
+    });
+    const removed = receipt(changed, { type: "not_food", index: 1 }, context());
+    expect(removed.rows.map((row) => row.name)).toEqual(["H-MILCH"]);
   });
 });

@@ -1,17 +1,27 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import {
+  day,
+  daysAgo,
+  foodId,
+  fridge,
+  keepMonth,
+  sendCommands,
+  signIn,
+  stopClock,
+} from "./support";
 
 test("the balance shows what receipts cost per month and category", async ({ page }) => {
   const householdId = await signIn(page);
   const location = await fridge(page, householdId);
-  const lastMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1, 12);
-  lastMonth.setDate(lastMonth.getDate() - 3);
-  const bought = async (name: string, units: number, cents: number | null, at?: Date) => ({
+  const now = await stopClock(page);
+  await keepMonth(page, now);
+  const lastMonth = now.with({ day: 1, hour: 12 }).subtract({ days: 3 });
+  const bought = async (name: string, units: number, cents: number | null, at = now) => ({
     type: "add",
-    ...(at && { occurred_at: at.toISOString() }),
+    occurred_at: daysAgo(0, at),
     food_id: await foodId(page, householdId, name),
     location_id: location,
-    expires_on: day(20),
+    expires_on: day(20, now),
     date_kind: "best_before",
     units,
     ...(cents !== null && { unit_price_cents: cents }),
@@ -37,7 +47,7 @@ test("the balance shows what receipts cost per month and category", async ({ pag
   ]);
   await expect(spending).not.toContainText("Gewürze");
 
-  const month = new Intl.DateTimeFormat("de", { month: "long" }).format(lastMonth);
+  const month = lastMonth.toLocaleString("de", { month: "long" });
   await spending.getByRole("button", { name: new RegExp(`^${month}: 3,98\\s€$`) }).click();
   await expect(spending.getByRole("listitem")).toHaveText([/Gemüse.*100\s%.*3,98\s€/]);
 });

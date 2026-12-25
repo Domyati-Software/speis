@@ -2,20 +2,19 @@
 its own foods, then a language model's answer, then a search of the catalog."""
 
 from collections.abc import Mapping
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from math import ceil, inf
-from typing import Annotated, Literal, NamedTuple
+from typing import NamedTuple
 from uuid import UUID
 
 import msgspec
-from msgspec import Meta, Struct
+from msgspec import Struct
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
 from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import EventRow, ReceiptAlias, User
-from speis.domain import DateKind, LocationKind, LocationName, Variant
 from speis.foods.catalog import built_in_food_id, catalog_food_ids
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -29,31 +28,19 @@ from speis.receipts.identifying import (
     stored_answers,
 )
 from speis.receipts.lines import AmountMissing, ItemsMissing, ParsedReceipt, ReceiptLine
+from speis.receipts.locate import PhotoBox
+from speis.receipts.waiting import ReviewEdits
 
 
 class NotFood(Struct, tag="not_food"):
     """The household marked this line as not food."""
 
 
-class ReviewEdits(Struct, omit_defaults=True):
-    """Only explicit choices travel. The destination still matches the printed line itself."""
-
-    choice: Literal["food", "not_food", "needs_food"] | None = None
-    food_id: UUID | None = None
-    checked: bool | None = None
-    units_changed: bool = False
-    variant: Variant | None = None
-    pack_size: Annotated[int, Meta(ge=1, le=99)] | None = None
-    location_kind: LocationKind | None = None
-    location_name: LocationName | None = None
-    date_kind: DateKind | None = None
-    expires_on: date | None = None
-    barcode: Annotated[str, Meta(max_length=32)] | None = None
-
-
 class ReceiptItem(Struct):
     """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
-    a category of counter goods, can have a suggestion but never a saved link."""
+    a category of counter goods, can have a suggestion but never a saved link. `boxes` is where the
+    line is on the receipt's `photos`. `manual` is an item that a member added by hand before the
+    receipt moved here, so nobody read it."""
 
     text: str | None
     name: str
@@ -61,6 +48,8 @@ class ReceiptItem(Struct):
     match: Resolution | NotFood
     unit_price_cents: int | None = None
     edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
+    boxes: list[PhotoBox] | msgspec.UnsetType = msgspec.UNSET
+    manual: bool | msgspec.UnsetType = msgspec.UNSET
 
 
 class RecentAdd(Struct):
@@ -78,11 +67,16 @@ class Receipt(Struct):
     items: list[ReceiptItem]
     missing: ItemsMissing | AmountMissing | None
     store: str
+    # The total the receipt prints, None when none was read. What is missing counts towards it.
+    total_cents: int | None = None
     # The photo's capture when receipt collection kept it: send the review there once added.
     capture_id: UUID | None = None
     recent_adds: list[RecentAdd] | None = None
     # The waiting receipt it is saved as. Adding it takes it off the list with `take_receipt`.
     waiting_id: UUID | None = None
+    # The pages of the photo it waits with, for `GET /waiting/{id}/photos/{photo_id}`. Only a
+    # receipt with something missing keeps them.
+    photos: list[UUID] | msgspec.UnsetType = msgspec.UNSET
 
 
 def _counter_match(store: str, name: str) -> Suggested | Unknown:
@@ -284,5 +278,6 @@ async def match_receipt(
         items=items,
         recent_adds=await recent_adds(db, household_id, food_ids) or None,
         missing=parsed.missing,
+        total_cents=parsed.total_cents,
         store=store,
     )
