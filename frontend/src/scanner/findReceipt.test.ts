@@ -113,12 +113,21 @@ const TORN: Quad = [
   { x: 70, y: 351 },
 ];
 
+/** The photo rewe-mainz-2019-11-02 at the 270 x 360 the app looks at: warm, dim light on a receipt
+ * that bends along its length, so its left half is lit and its right half, with the prices, lies in
+ * shade. A second sheet sticks out under its lower left. */
+const DIM_RECEIPT = "./dim-receipt.png";
+const DIM_RIGHT_EDGE: Point[] = [
+  { x: 204, y: 42 },
+  { x: 198, y: 360 },
+];
+
 function quadOf(found: Found | null): Quad {
   if (!found) throw new Error("no receipt found");
   return found.quad;
 }
 
-function expectCornersNear(found: readonly Point[], expected: Quad, tolerance: number) {
+function expectCornersNear(found: readonly Point[], expected: readonly Point[], tolerance: number) {
   found.forEach((p: Point, i) => {
     const q = expected[i] as Point;
     expect(Math.hypot(p.x - q.x, p.y - q.y), `corner ${i}`).toBeLessThan(tolerance);
@@ -229,6 +238,13 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), TORN, 8);
+  });
+
+  it("finds the right edge of a dim receipt that bends into shade before its prices", () => {
+    const found = findReceipt(png(DIM_RECEIPT));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found).slice(1, 3), DIM_RIGHT_EDGE, 8);
   });
 
   it("finds the corners of a sheet that a thumb lies across", () => {
