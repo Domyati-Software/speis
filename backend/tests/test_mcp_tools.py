@@ -17,16 +17,17 @@ from tests.stock_helpers import MILK, SALT, Home, command
 async def test_mcp_tools_end_to_end(
     make_user: MakeUser, client: AsyncTestClient, settings: Settings
 ):
-    today = datetime.now(UTC).date()
-    overdue_day = (today - timedelta(days=2)).isoformat()
-    soon_day = (today + timedelta(days=3)).isoformat()
-    later_day = (today + timedelta(days=20)).isoformat()
+    now = datetime.now(UTC)
+    overdue_day = (now.date() - timedelta(days=2)).isoformat()
+    soon_day = (now.date() + timedelta(days=3)).isoformat()
+    later_day = (now.date() + timedelta(days=20)).isoformat()
 
     alice = await make_user("Alice")
     home = await Home.of(alice)
     await home.send(
         command(
             "add",
+            occurred_at=now.isoformat(),
             food_id=MILK,
             location_id=home.fridge,
             expires_on=overdue_day,
@@ -35,6 +36,7 @@ async def test_mcp_tools_end_to_end(
         ),
         command(
             "add",
+            occurred_at=now.isoformat(),
             food_id=MILK,
             location_id=home.fridge,
             expires_on=soon_day,
@@ -43,6 +45,7 @@ async def test_mcp_tools_end_to_end(
         ),
         command(
             "add",
+            occurred_at=now.isoformat(),
             food_id=SALT,
             location_id=home.pantry,
             expires_on=later_day,
