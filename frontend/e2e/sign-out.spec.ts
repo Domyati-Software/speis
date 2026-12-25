@@ -483,7 +483,7 @@ for (const [how, keep] of [
     // The second deletion is on its way, and the person is signed in until it has arrived.
     await arrived(2);
     await expect(undoOf(page)).toBeHidden();
-    expect(await placesOnServer(page, household)).toEqual(["freezer", "fridge"]);
+    await expect.poll(() => placesOnServer(page, household)).toEqual(["freezer", "fridge"]);
     await pass();
     await expect(page).toHaveURL(/\/login/);
     await expect(alertOf(page)).toBeHidden();
