@@ -22,6 +22,7 @@ import {
   eatLastYoghurt,
   expectReadable,
   type Held,
+  inviteHint,
   LONG_NAME,
   LONG_VARIETY,
   leaveAndComeBack,
@@ -151,7 +152,7 @@ test("Enter on another button during a touch does not make it press the second a
   page,
 }) => {
   const { sent, answer } = await eatLastYoghurt(page);
-  const hint = page.getByRole("button", { name: "Einladungsvorschlag ausblenden" });
+  const hint = inviteHint(page);
   await hint.focus();
   const touch = await finger(page);
   await touch.down({ x: 145, y: middleOf(await boxOf(undoOf(page))).y });

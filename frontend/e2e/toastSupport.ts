@@ -18,6 +18,8 @@ export const undoOf = (page: Page) => page.getByRole("button", { name: "Rückgä
 export const stopOf = (page: Page) => page.getByRole("button", { name: "Nicht nachkaufen" });
 export const closeOf = (page: Page) =>
   page.getByRole("button", { name: /^(Meldung schließen|Close message)$/ });
+export const inviteHint = (page: Page) =>
+  page.getByRole("button", { name: "Einladungsvorschlag ausblenden" });
 export const cardOf = (page: Page) =>
   page.getByRole("status").filter({ has: page.getByRole("button", { name: /Rückgängig|Undo/ }) });
 
@@ -45,6 +47,8 @@ export async function eatLastYoghurt(page: Page): Promise<Held> {
   await sendCommands(page, id, [await addOf(page, id, "Joghurt"), await addOf(page, id, "Butter")]);
   await page.reload();
   await expect(page.getByRole("button", { name: "Aufessen · Butter" })).toBeVisible();
+  // The last part of Home to load. It would wait for the answer that is held from here on.
+  await expect(inviteHint(page)).toBeVisible();
   const held = await holdAnswer(page);
   await eat(page, "Joghurt");
   await expect(undoOf(page)).toBeVisible();
