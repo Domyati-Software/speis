@@ -32,6 +32,8 @@ test("what was ticked off at the store is offered on Home and unpacked from ther
   const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
   await expect.poll(stock).toMatchObject({ lots: [{ food_id: onions }], shopping: [] });
   await page.goto(`/h/${id}`);
-  await expect(page.getByRole("link", { name: /Später · Zwiebeln/ })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^Nächstes Datum Zwiebeln ~ \d{1,2}\. \S+$/ }),
+  ).toBeVisible();
   await expect(card).toBeHidden();
 });

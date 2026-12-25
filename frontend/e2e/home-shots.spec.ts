@@ -1,16 +1,29 @@
 import { expect, type Page, test } from "@playwright/test";
-import { seedLivedInHousehold, signIn } from "./support";
+import { chooseLanguage, seedLivedInHousehold, signIn } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
-// Playwright otherwise paints the fixed tabs across the middle of a full-page capture.
-async function fullPhone(page: Page, name: string) {
-  const size = await page.evaluate(() => ({
-    width: window.innerWidth,
-    height: document.documentElement.scrollHeight,
-  }));
-  await page.setViewportSize(size);
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+async function capture(page: Page, name: string) {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => document.fonts.ready);
+  // Otherwise the fixed tabs sit across the middle of a full-page phone capture.
+  if (name.endsWith("-full") && name !== "desktop-full") {
+    const size = await page.evaluate(() => ({
+      width: window.innerWidth,
+      height: document.documentElement.scrollHeight,
+    }));
+    await page.setViewportSize(size);
+  }
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const file = colorScheme === "dark" ? name.replace(/-(fold|full)$/, "-dark-$1") : name;
+    await page.screenshot({
+      path: `${SHOTS}/${file}.png`,
+      fullPage: name.endsWith("-full"),
+      animations: "disabled",
+    });
+  }
+  await page.emulateMedia({ colorScheme: "light" });
 }
 
 test.describe("screenshots of home", () => {
@@ -19,38 +32,36 @@ test.describe("screenshots of home", () => {
   test("a household a few weeks in, with food that presses", async ({ page }) => {
     const householdId = await signIn(page, `Alex ${crypto.randomUUID().slice(0, 8)}`);
     await seedLivedInHousehold(page, householdId);
-
     await page.goto(`/h/${householdId}`);
-    await expect(page.getByRole("button", { name: "Aufessen · Joghurt" })).toBeVisible();
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${SHOTS}/phone-fold.png` });
-    await fullPhone(page, "phone-full");
+    await expect(
+      page.getByRole("button", { name: "Aufessen · Joghurt", exact: true }),
+    ).toBeVisible();
+    await capture(page, "phone-fold");
+    await capture(page, "phone-full");
 
-    await page.emulateMedia({ colorScheme: "dark" });
-    await page.waitForTimeout(600);
-    await fullPhone(page, "phone-dark-full");
-    await page.emulateMedia({ colorScheme: "light" });
-
+    await page.setViewportSize({ width: 320, height: 680 });
+    await capture(page, "phone-320-full");
     await page.setViewportSize({ width: 1280, height: 900 });
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${SHOTS}/desktop-full.png`, fullPage: true });
+    await capture(page, "desktop-full");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/h/${householdId}/settings`);
+    await chooseLanguage(page, "English");
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Eat soon · 5", exact: true })).toBeVisible();
+    await capture(page, "phone-en-full");
   });
 
   test("the same household with nothing that presses", async ({ page }) => {
     const householdId = await signIn(page, `Alex ${crypto.randomUUID().slice(0, 8)}`);
     await seedLivedInHousehold(page, householdId, { urgent: false });
-
     await page.goto(`/h/${householdId}`);
     await expect(page.getByRole("heading", { name: "Heute eilt nichts" })).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(600);
-    await fullPhone(page, "calm-phone-full");
+    await capture(page, "calm-phone-full");
   });
 
   test("a household that has nothing yet", async ({ page }) => {
     await signIn(page, `Alex ${crypto.randomUUID().slice(0, 8)}`);
-    await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(600);
-    await fullPhone(page, "empty-phone-full");
+    await capture(page, "empty-phone-full");
   });
 });

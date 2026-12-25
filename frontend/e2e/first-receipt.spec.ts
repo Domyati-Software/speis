@@ -29,7 +29,9 @@ test("a household's first receipt gets one recap on Home that asks for nothing",
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);
   await page.getByRole("link", { name: "Zuhause", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
-  await expect(page.getByRole("link", { name: /Später · Sahne/ })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /^Nächstes Datum Sahne · SCHLAGSAHNE ~ \d{1,2}\. \S+$/ }),
+  ).toBeVisible();
   await expect(recap).toBeHidden();
 
   // Every later receipt stays as it was.
