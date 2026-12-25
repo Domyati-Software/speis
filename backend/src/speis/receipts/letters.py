@@ -1,4 +1,5 @@
-"""Single letters that OCR misreads on a till's small print. Pure: no database, no network."""
+"""Letters that OCR misreads on a till's small print, put right where no till prints what it
+read, or where a second model reads them better. Pure: no database, no network."""
 
 import re
 from difflib import SequenceMatcher
@@ -6,7 +7,7 @@ from difflib import SequenceMatcher
 # Where two models read the same letter differently, the letter of these pairs that counts. Small
 # print loses the dots of an umlaut, the last stroke of an `m` and the inner strokes of an `M`
 # more often than a smudge adds them. The dots of an `Ä` can run together, so one of the models
-# reads an `Á`. Each rule is here because a saved photo shows it.
+# reads an `Á`.
 _PRINTED_OF = {
     ("a", "ä"): "ä",
     ("u", "ü"): "ü",
@@ -17,22 +18,34 @@ _PRINTED_OF = {
     ("n", "m"): "m",
     ("H", "M"): "M",
 }
-# A digit within a word that the other model reads as a letter: `Bruzz1kracher`, `BI0`.
+# A digit within a word that the other model reads as a letter: `Räucher1.`, `BI0`.
 _LETTER_FOR = {"1": "li", "0": "O"}
-# The rest of a word after a digit that belongs to a size or a count: `Milch1l`, `Eier1Stk`.
-_UNIT = re.compile(r"(?:[mcd]?l|liter|k?g|kcal|x|er|pcs|st(?:k|ck|ück)?)(?![^\W_])", re.IGNORECASE)
-_WORD = re.compile(r"[^\W_]+")
-# A `1` after two letters and before another is an `l`: `Mü11s`.
-_ONES = re.compile(r"(?<=[^\W\d_][a-zäöüß])1+(?=[^\W\d_])")
+# A word that starts with a letter, unlike `2in1Shampoo`.
+_WORD = re.compile(r"(?<![^\W_])[^\W\d_][^\W_]*")
+# What makes the digit before it a size or a count, also where the till leaves out the spaces:
+# `Milch1l`, `Bio1kgRoggenmehl`.
+_UNIT = r"(?i:[mcd]?l|liter|k?g|kcal|x|er|pcs|st(?:k|ck|ück)?)(?![a-zäöüß])"
+# A `1` after two letters and before another is an `l`: `Mü11s`. After a capital it stays, as a
+# capital `L` has a foot and does not look like a `1`.
+_ONES = re.compile(rf"(?<=[^\W\d_][a-zäöüß])1+(?=[^\W\d_])(?!{_UNIT})")
 # A till prints `10x200` with the letter, as every receipt we have as exact text does.
 _TIMES = re.compile(r"(?<=\d)\u00d7(?=\d)")
+# Nothing is sold by the `m1`: after a number it is `ml`.
+_MILLILITRES = re.compile(r"(?<=\d)(\s?)m1\b")
+# What keeps a digit after a letter a digit: another one, a decimal or a unit.
+_NUMBER_GOES_ON = re.compile(rf"[.,]?\d|{_UNIT}")
 # A name ends in a digit after a single letter, `K1`, or after the `No` or `Nr` that announces a
 # number, `No1`. After more letters, `Räucher1.`, a till prints none.
 _NUMBERED = re.compile(r"(?<![^\W\d_])(?:[^\W\d_]|n[or])$", re.IGNORECASE)
 # An abbreviation ends in a period, a size such as `120L` and the lone letter of `MINUS L` do not.
 _WORD_END = re.compile(r"(?<!\w)[^\W\d_]{2,}$")
-# Nothing is sold by the `m1`: after a number it is `ml`.
-_MILLILITRES = re.compile(r"(?<=\d)(\s?)m1\b")
+
+
+def printed(text: str) -> str:
+    """The text of a box as the till printed it: `Mülls.` for `Mü11s.`, `10x200` for a
+    multiplication sign, `250ml` for `250m1`."""
+    text = _WORD.sub(lambda word: _ONES.sub(lambda ones: "l" * len(ones[0]), word[0]), text)
+    return _MILLILITRES.sub(r"\1ml", _TIMES.sub("x", text))
 
 
 def settled(first: str, second: str) -> str:
@@ -64,7 +77,7 @@ def _seen(first: str, place: int, other: str) -> str:
     letter, before, after = first[place], first[:place][-1:], first[place + 1 :][:1]
     if printed_one := _PRINTED_OF.get((letter, other)):
         return printed_one
-    if other in _LETTER_FOR.get(letter, "") and _in_word(first, place, place + 1):
+    if other in _LETTER_FOR.get(letter, "") and _in_word(first, place):
         return other
     if {letter, other} == {".", ","}:
         if before.isdigit() and after.isdigit():
@@ -74,25 +87,14 @@ def _seen(first: str, place: int, other: str) -> str:
     return letter
 
 
-def _in_word(text: str, start: int, end: int) -> bool:
-    """Whether the digits from `start` to `end` are misread letters of a word, and not those of a
-    size, a count or a name such as `2in1`, `K1` or `No1`: a letter starts the word and stands
-    before them, after them comes no digit, decimal or unit, and at the word's end more than a
-    letter or `No` comes before them."""
-    word = next(word for word in _WORD.finditer(text) if word.start() <= start < word.end())
+def _in_word(text: str, place: int) -> bool:
+    """Whether the digit at `place` is a misread letter of a word, and not that of a size, a count
+    or a name such as `2in1`, `K1` or `No1`: a letter starts the word and stands before the digit,
+    the number does not go on after it, and at the word's end more than a letter or `No` comes
+    before it."""
     return (
-        text[word.start()].isalpha()
-        and text[start - 1].isalpha()
-        and not re.match(r"[.,]?\d", text[end:])
-        and not _UNIT.match(text, end)
-        and (text[end : end + 1].isalpha() or not _NUMBERED.search(text[:start]))
+        any(word.start() < place < word.end() for word in _WORD.finditer(text))
+        and text[place - 1].isalpha()
+        and not _NUMBER_GOES_ON.match(text, place + 1)
+        and (text[place + 1 : place + 2].isalpha() or not _NUMBERED.search(text[:place]))
     )
-
-
-def printed(text: str) -> str:
-    """The text with what no till prints put right, where both models can misread it."""
-
-    def letters(ones: re.Match[str]) -> str:
-        return "l" * len(ones[0]) if _in_word(text, *ones.span()) else ones[0]
-
-    return _MILLILITRES.sub(r"\1ml", _TIMES.sub("x", _ONES.sub(letters, text)))

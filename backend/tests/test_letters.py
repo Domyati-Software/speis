@@ -58,6 +58,7 @@ def test_two_readings_settle_on_the_printed_letters(first: str, second: str, tex
         ("Mineralwasser 6x1l", "Mineralwasser 6x1l"),
         ("Mineralwasser 6 x1l", "Mineralwasser 6 x1l"),
         ("Bacchus halbtrocken1l", "Bacchus halbtrocken1l"),
+        ("ViktorhofBio1kgRoggenmehlglatt", "ViktorhofBio1kgRoggenmehlglatt"),
         ("2in1Shampoo", "2in1Shampoo"),
         ("5 COLA0KCAL", "5 COLA0KCAL"),
         # No `1` is a capital `L`, which has a foot.

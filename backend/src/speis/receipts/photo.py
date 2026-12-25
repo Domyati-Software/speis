@@ -15,12 +15,13 @@ from typing import Any, NamedTuple
 
 import anyio
 from msgspec import Struct
+from msgspec.structs import replace
 from PIL import Image, ImageOps
 
 from speis.receipts.columns import reseated, text
 from speis.receipts.generic import parse_document
 from speis.receipts.letters import printed, settled
-from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
+from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery, named
 from speis.receipts.stores import read_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
@@ -47,8 +48,6 @@ _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 # PP-OCRv5's recognition model for Latin letters, from RapidOCR's model list, Apache 2.0. It
 # knows German letters better than the engine's own model, and others worse.
 LATIN_MODEL = Path(__file__).with_name("models") / "latin_PP-OCRv5_rec_mobile.onnx"
-# How far past the end of a box that model sees, in heights of the box.
-PAST_END = 0.15
 _engine: Any = None
 _latin: Any = None
 _tuned_session_options: Any = None
@@ -103,6 +102,7 @@ class Word(Struct, frozen=True):
     height: float
     slope: float = 0.0
     width: float = 0.0
+    corners: tuple[tuple[float, float], ...] = ()
 
 
 class Read(NamedTuple):
@@ -141,7 +141,9 @@ def photo_read(images: list[bytes]) -> PhotoRead:
                 image=image if last == 0 else None,
             )
             if last == 0:
-                page = retry_photo(image, words, page)
+                retried = retry_photo(image, words, page)
+                # The boxes of a retried photo lie on another image.
+                page = proofread(image, page) if retried is page else retried
             pages.append(page)
     finally:
         if _malloc_trim:
@@ -195,8 +197,61 @@ def _reads(transcript: list[str]) -> bool:
 def upright(content: bytes) -> tuple[list[Word], Image.Image]:
     """What OCR finds on the image turned upright, and the image it read."""
     image, read = upright_image(content)
-    read = proofread(image, read)
-    return [box_word(text, box) for text, box in read.boxes], image
+    return [box_word(printed(text), box) for text, box in read.boxes], image
+
+
+def proofread(image: Image.Image, page: list[PhotoLine]) -> list[PhotoLine]:
+    """`page` after a second look at the names of its items, by a model that knows German letters,
+    see `settled`. Only a line that a parser took an item's name from is read again. The store is
+    known by then, so its line stays as it was read, and so does the total."""
+    if drawn(image):
+        return page
+    try:
+        receipt = read_receipt("\n".join(line.text for line in page), "photo", proven_only=True)
+    except (NotGrocery, NotAReceipt):
+        return page
+    names = tuple(line.name.upper() for line in receipt.lines)
+    words = [
+        word
+        for line in page
+        if any(column.upper().endswith(names) for column in line.text.split("  "))
+        for word in line.words
+        if named(word.text)
+    ]
+    if not words:
+        return page
+    spelled = {
+        word: replace(word, text=settled(word.text, second))
+        for word, second in zip(words, second_read(image, words), strict=True)
+    }
+    rows = [[spelled.get(word, word) for word in line.words] for line in page]
+    return [
+        line if row == line.words else PhotoLine(text(row), row)
+        for line, row in zip(page, rows, strict=True)
+    ]
+
+
+def drawn(image: Image.Image) -> bool:
+    """Whether a computer drew the image, as a screenshot or a page of a PDF: more than half of it
+    is exactly one grey. A camera's noise spreads even blank paper over many. Its letters are
+    sharp, so a second look at them changes nothing."""
+    return max(image.convert("L").histogram()) * 2 > image.width * image.height
+
+
+def second_read(image: Image.Image, words: list[Word]) -> tuple[str, ...]:
+    """What the model for Latin letters reads in the box of each word, nothing where it is unsure:
+    the letters of the row below can reach into a box, and their tops look like periods."""
+    import numpy
+    from rapidocr.utils.process_img import get_rotate_crop_image
+
+    pixels = numpy.asarray(image)[:, :, ::-1]
+    crops = [
+        get_rotate_crop_image(pixels, numpy.array(word.corners, numpy.float32)) for word in words
+    ]
+    read = get_latin().recognize_txt(crops)
+    return tuple(
+        text if score >= SURE else "" for text, score in zip(read.txts, read.scores, strict=True)
+    )
 
 
 def opened(content: bytes) -> Image.Image:
@@ -237,38 +292,6 @@ def upright_image(content: bytes) -> tuple[Image.Image, Read]:
         if (other := ocr(turned)).score > read.score:
             image, read = turned, other
     return image, close_read(image, read)
-
-
-def proofread(image: Image.Image, read: Read) -> Read:
-    """`read` after a second look at its letters: each box with a word in it is read once more, by
-    a model that knows German letters, see `settled`."""
-    worded = [i for i, (text, _) in enumerate(read.boxes) if sum(map(str.isalpha, text)) >= 2]
-    if not worded:
-        return read
-    boxes = list(read.boxes)
-    seconds = second_read(image, [boxes[i][1] for i in worded])
-    for i, second in zip(worded, seconds, strict=True):
-        first, box = boxes[i]
-        boxes[i] = (printed(settled(first, second)), box)
-    return read._replace(boxes=boxes)
-
-
-def second_read(image: Image.Image, boxes: list[Any]) -> tuple[str, ...]:
-    """What the model for Latin letters reads in each box. It sees some paper past the right end,
-    where the detector can cut off a last period."""
-    import numpy
-    from rapidocr.utils.process_img import get_rotate_crop_image
-
-    pixels = numpy.asarray(image)[:, :, ::-1]
-    crops = []
-    for box in boxes:
-        corners = numpy.array(box, numpy.float32)
-        top_left, top_right, _, bottom_left = corners
-        height = numpy.linalg.norm(bottom_left - top_left)
-        along = (top_right - top_left) / max(numpy.linalg.norm(top_right - top_left), 1)
-        corners[1:3] += along * height * PAST_END
-        crops.append(get_rotate_crop_image(pixels, corners))
-    return get_latin().recognize_txt(crops).txts
 
 
 def close_read(image: Image.Image, read: Read) -> Read:
@@ -519,6 +542,7 @@ def box_word(text: str, box: Any) -> Word:
         height=float(y3 - y0 + y2 - y1) / 2,
         slope=float(y1 - y0) / max(float(x1 - x0), 1),
         width=float(x1 - x0 + x2 - x3) / 2,
+        corners=tuple((float(x), float(y)) for x, y in box),
     )
 
 

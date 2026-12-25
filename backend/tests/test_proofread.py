@@ -1,4 +1,5 @@
-"""What the second recognition model may change on a photo. The letter rules are in test_letters."""
+"""Which lines of a photo the model for Latin letters may respell. The letter rules are in
+test_letters."""
 
 from types import SimpleNamespace
 
@@ -6,19 +7,80 @@ import pytest
 from PIL import Image
 
 from speis.receipts import photo
+from speis.receipts.photo import PhotoLine, Word
+from speis.receipts.stores import read_receipt
+
+RECEIPT = [
+    ["NAHKAUF"],
+    ["HAUPTSTR. 1"],
+    ["EUR"],
+    ["SALAME HO", "8,99 B"],
+    ["HAHN. BRUST", "4,00 B"],
+    ["SUMME", "EUR", "12,99"],
+]
 
 
-def _box(top: int) -> list[tuple[int, int]]:
-    return [(10, top), (200, top), (200, top + 30), (10, top + 30)]
+def page(rows: list[list[str]]) -> list[PhotoLine]:
+    words = [
+        [Word(text, x=100 + 200 * x, y=40 * y, height=30) for x, text in enumerate(row)]
+        for y, row in enumerate(rows)
+    ]
+    return [PhotoLine(photo.text(row), row) for row in words]
 
 
-def test_only_a_box_with_a_word_is_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    latin = SimpleNamespace(
-        recognize_txt=lambda crops: SimpleNamespace(txts=("SALAME MO",) * len(crops))
-    )
+@pytest.fixture
+def reread(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The texts read again, by a model that sees dots on every `A` and an `M` in every `H`."""
+    seen: list[str] = []
+
+    def second_read(_: Image.Image, words: list[Word]) -> tuple[str, ...]:
+        seen.extend(word.text for word in words)
+        return tuple(word.text.replace("A", "Ä").replace("H", "M") for word in words)
+
+    monkeypatch.setattr(photo, "second_read", second_read)
+    return seen
+
+
+def test_only_the_names_of_items_are_respelled(reread: list[str]) -> None:
+    camera = Image.effect_noise((400, 300), 40).convert("RGB")
+
+    lines = [line.text for line in photo.proofread(camera, page(RECEIPT))]
+
+    assert lines == [
+        "NAHKAUF",
+        "HAUPTSTR. 1",
+        "EUR",
+        "SÄLÄME MO  8,99 B",
+        "MÄMN. BRUST  4,00 B",
+        "SUMME  EUR  12,99",
+    ]
+    assert reread == ["SALAME HO", "HAHN. BRUST"]
+    assert read_receipt("\n".join(lines), "photo").store == "nahkauf"
+
+
+def test_a_page_that_a_computer_drew_is_not_read_again(reread: list[str]) -> None:
+    screenshot = Image.new("RGB", (400, 300), "white")
+
+    assert photo.proofread(screenshot, page(RECEIPT)) == page(RECEIPT)
+    assert reread == []
+
+
+def test_a_photo_that_is_no_receipt_is_not_read_again(reread: list[str]) -> None:
+    camera = Image.effect_noise((400, 300), 40).convert("RGB")
+    menu = page([["SALAME HO", "8,99"], ["HAHN. BRUST", "4,00"]])
+
+    assert photo.proofread(camera, menu) == menu
+    assert reread == []
+
+
+def test_a_name_that_the_second_model_is_unsure_of_stays(monkeypatch: pytest.MonkeyPatch) -> None:
+    read = SimpleNamespace(txts=("HÄHN. BRUST", "PASTA CHICK SAL."), scores=(0.95, 0.79))
+    latin = SimpleNamespace(recognize_txt=lambda _: read)
     monkeypatch.setattr(photo, "get_latin", lambda: latin)
-    read = photo.Read([("SALAME HO", _box(10)), ("8,99 B", _box(60))], 0.95)
+    camera = Image.effect_noise((400, 300), 40).convert("RGB")
+    words = [
+        Word(text, x=100, y=y, height=30, corners=((10, y), (200, y), (200, y + 30), (10, y + 30)))
+        for text, y in (("HAHN. BRUST", 10), ("PASTA CHICK SAL", 60))
+    ]
 
-    proofread = photo.proofread(Image.new("RGB", (400, 100)), read)
-
-    assert proofread.boxes == [("SALAME MO", _box(10)), ("8,99 B", _box(60))]
+    assert photo.second_read(camera, words) == ("HÄHN. BRUST", "")
