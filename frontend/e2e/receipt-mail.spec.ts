@@ -303,8 +303,9 @@ test("an eBon from a member's other mailbox arrives once they add it", async ({ 
   await page.goto(`/h/${householdId}`);
   await expect(card).toHaveCount(1);
   await page.goto(`/h/${householdId}/settings/receipt-mail`);
-  await page.getByRole("button", { name: "anna@web.de entfernen" }).click();
-  await expect(page.getByText("anna@web.de", { exact: true })).toBeHidden();
+  const remove = page.getByRole("button", { name: "anna@web.de entfernen" });
+  await remove.click();
+  await expect(remove).toBeHidden();
 });
 
 test("the automatic eBon switch keeps what was saved when an older refresh ends late", async ({

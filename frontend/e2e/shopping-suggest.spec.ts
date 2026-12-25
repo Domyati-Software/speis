@@ -340,7 +340,7 @@ test("editing a shopping variety leaves matching stock unchanged", async ({ page
   await expect(variety).toHaveValue("Kirsch");
   await variety.fill("Vanille");
   await dialog.getByRole("button", { name: "Sorte speichern" }).click();
-  await expect(page.getByText("Joghurt · Vanille", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Joghurt · Vanille", exact: true })).toBeVisible();
   const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
   await expect.poll(stock).toMatchObject({
     lots: expect.arrayContaining([
