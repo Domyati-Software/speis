@@ -216,9 +216,14 @@ test("without a phone signed up, the card offers the check but no reminder", asy
 
   await expect(card(page).getByRole("link", { name: "Jetzt prüfen" })).toBeVisible();
   await expect(card(page).getByRole("button", { name: "In 1 Std. erinnern" })).toBeHidden();
+  // Home offers the same check on its own only once the card is closed.
+  const notice = page.getByRole("link", { name: /^Kühlschrank-Check · / });
+  await expect(page.getByRole("heading", { name: "Bald essen" })).toBeVisible();
+  await expect(notice).toBeHidden();
 
   await card(page).getByRole("button", { name: "Schließen" }).click();
   await expect(card(page)).toBeHidden();
+  await expect(notice).toBeVisible();
 });
 
 test("a receipt with nothing to ask about shows no card", async ({ page }) => {

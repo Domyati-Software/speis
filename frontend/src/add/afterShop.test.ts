@@ -63,8 +63,17 @@ describe("afterShop", () => {
     expect(view({ stock: [oldMilk, newMilk] })).toEqual({
       questions: [oldMilk],
       check: 0,
+      coversCheck: true,
       canRemind: false,
       bookedAt: null,
+    });
+  });
+
+  it("covers the fridge check unless that would ask about more", () => {
+    expect(view({ stock: [oldMilk, newMilk, oldButter] })?.coversCheck).toBe(true);
+    expect(view({ stock: [oldMilk, newMilk, cheese] })).toMatchObject({
+      check: 0,
+      coversCheck: false,
     });
   });
 
@@ -102,6 +111,7 @@ describe("afterShop", () => {
     expect(view({ shop: null, stock: [oldMilk, newMilk, oldButter], remindAt })).toEqual({
       questions: [],
       check: 0,
+      coversCheck: false,
       canRemind: false,
       bookedAt: remindAt,
     });
@@ -196,8 +206,20 @@ describe("hostedImportIds", () => {
   ];
 
   it("hosts fresh unseen and un-undone imports when the card has questions or a check", () => {
-    const withQuestion = { questions: [oldMilk], check: 0, canRemind: false, bookedAt: null };
-    const withCheck = { questions: [], check: 2, canRemind: true, bookedAt: null };
+    const withQuestion = {
+      questions: [oldMilk],
+      check: 0,
+      coversCheck: true,
+      canRemind: false,
+      bookedAt: null,
+    };
+    const withCheck = {
+      questions: [],
+      check: 2,
+      coversCheck: true,
+      canRemind: true,
+      bookedAt: null,
+    };
 
     expect([...hostedImportIds(shopState, withQuestion, imports)]).toEqual(["ebon-1"]);
     expect([...hostedImportIds(shopState, withCheck, imports)]).toEqual(["ebon-1"]);
@@ -207,6 +229,7 @@ describe("hostedImportIds", () => {
     const bookedOnly = {
       questions: [],
       check: 0,
+      coversCheck: false,
       canRemind: false,
       bookedAt: "2026-12-18T19:00:00",
     };
@@ -217,7 +240,7 @@ describe("hostedImportIds", () => {
     expect(
       hostedImportIds(
         shopState,
-        { questions: [oldMilk], check: 0, canRemind: false, bookedAt: null },
+        { questions: [oldMilk], check: 0, coversCheck: true, canRemind: false, bookedAt: null },
         [{ id: "ebon-1", seen: false, undone: true }],
       ).size,
     ).toBe(0);

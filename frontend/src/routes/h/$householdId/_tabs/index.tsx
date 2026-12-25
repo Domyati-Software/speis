@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { EbonImports } from "../../../../add/EbonImports";
+import { useAfterShopView } from "../../../../add/useAfterShop";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useShopping, useStock, useTrips } from "../../../../data/queries";
 import { EatSoon } from "../../../../home/EatSoon";
@@ -37,6 +38,8 @@ function Home() {
   const { trips } = useTrips(householdId);
   const shopping = useShopping(householdId).data;
   const checkDue = useCheckCount(householdId);
+  // The card after a shop stands above Home and may ask about the same food already.
+  const asked = useAfterShopView(householdId, today).view?.coversCheck ?? false;
   if (!items || !household)
     return (
       <TabPage key={householdId} width="wide">
@@ -60,7 +63,7 @@ function Home() {
         }
       />
       <EbonImports householdId={householdId} />
-      {checkDue > 0 && <FridgeCheckNotice householdId={householdId} count={checkDue} />}
+      {checkDue > 0 && !asked && <FridgeCheckNotice householdId={householdId} count={checkDue} />}
       <FirstReceiptRecap householdId={householdId} />
       {basket > 0 && <BasketCard householdId={householdId} count={basket} />}
     </>

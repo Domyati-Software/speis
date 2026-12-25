@@ -130,6 +130,8 @@ export type AfterShop = {
   questions: StockItem[];
   /** How many more lots the fridge check would ask about, 0 unless one is in real doubt. */
   check: number;
+  /** Whether a fridge check has nothing to ask beyond what is asked or offered here. */
+  coversCheck: boolean;
   /** Whether a reminder for that check can be asked for from here. */
   canRemind: boolean;
   /** When the reminder they asked for goes out, null when none is ahead. */
@@ -163,7 +165,9 @@ export function afterShop({
   reachable: boolean;
 }): AfterShop | null {
   const bookedAt = remindAt !== null && new Date(remindAt) > now ? remindAt : null;
-  const bookedOnly = bookedAt ? { questions: [], check: 0, canRemind: false, bookedAt } : null;
+  const bookedOnly = bookedAt
+    ? { questions: [], check: 0, coversCheck: false, canRemind: false, bookedAt }
+    : null;
   if (!shop?.length) return bookedOnly;
   // A receipt that was undone has nothing left to ask about.
   const inStock = new Set(stock.map((item) => lotId(item.key)));
@@ -176,7 +180,13 @@ export function afterShop({
   );
   const check = rest.some(({ assessment }) => assessment.drift >= 1) ? rest.length : 0;
   if (questions.length === 0 && check === 0 && !bookedAt) return null;
-  return { questions, check, canRemind: reachable && check > 0 && !bookedAt, bookedAt };
+  return {
+    questions,
+    check,
+    coversCheck: check > 0 || (questions.length > 0 && rest.length === 0),
+    canRemind: reachable && check > 0 && !bookedAt,
+    bookedAt,
+  };
 }
 
 /** The member's next daily reminder time after `now`, as HH:MM, or null without one. */
