@@ -388,6 +388,11 @@ async function statsAfter(page: Page, householdId: string, month: Temporal.Plain
   };
 }
 
+/** The month the next Impact report is asked for. Without one the server reports on its own month,
+ * which here has the same figures. */
+const askedMonth = async (page: Page) =>
+  new URL((await page.waitForRequest("**/impact?*")).url()).searchParams.get("month");
+
 const monthName = (month: Temporal.PlainDate) =>
   month.toLocaleString("de", { month: "long", year: "numeric" });
 
@@ -431,9 +436,11 @@ test("the recap at the start of a month shares the month before", async ({ page 
   const turned = await statsAfter(page, householdId, month);
   await page.route("**/stats", (route) => route.fulfill({ json: turned }));
   await page.clock.setFixedTime(firstDayAfter(month, "Europe/Berlin", 12));
+  const asked = askedMonth(page);
   await page.goto(`/h/${householdId}`);
   const recap = page.locator(".surface-report", { hasText: "-Rückblick" });
   await expect(recap).toContainText("5,67 €");
+  expect(await asked).toBe(month.toString());
   await recap.getByRole("button", { name: "Teilen" }).click();
   const sheet = page.getByRole("dialog", { name: "Ersparnis teilen" });
   await expect(sheet.getByRole("img")).toHaveAccessibleName(
@@ -467,9 +474,11 @@ test.describe("on a phone in Tokyo with a household in Berlin", () => {
 
     answer = turned;
     await page.clock.setFixedTime(firstDayAfter(month, "Asia/Tokyo", 12));
+    const asked = askedMonth(page);
     await page.reload();
     await expect(recap).toContainText(`${month.toLocaleString("de", { month: "long" })}-Rückblick`);
     await expect(recap).toContainText("5,67 €");
+    expect(await asked).toBe(month.toString());
     await recap.getByRole("button", { name: "Teilen" }).click();
     await expect(
       page.getByRole("dialog", { name: "Ersparnis teilen" }).getByRole("img"),
