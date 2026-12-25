@@ -1,9 +1,13 @@
 """A model is asked once, for everyone, what a receipt line is and how its variety is written."""
 
 import asyncio
+import csv
+import gzip
 import json
 import logging
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -548,6 +552,31 @@ def test_a_line_without_a_claim_supports_none(line: str) -> None:
     assert kept == []
 
 
+def test_no_real_product_title_supports_the_opposite_of_what_it_says() -> None:
+    path = Path(__file__).parents[1] / "migrations" / "data" / "retail_barcodes_v1.csv.gz"
+    with gzip.open(path, "rt", encoding="utf-8") as file:
+        titles = sorted({row[2] or row[1] for row in csv.reader(file) if len(row) > 2})
+    seasoned = re.compile(r"\b(un)?(gesalzen|gesüßt|gezuckert|geschwefelt)", re.IGNORECASE)
+    without = re.compile(r"\bohne (\w{3,25})", re.IGNORECASE)
+    opposites: list[tuple[str, str]] = []
+    for title in titles:
+        # A title with both, such as a set, supports both.
+        if len(said := seasoned.findall(title)) == 1:
+            [(un, word)] = said
+            opposites.append((title, (word if un else f"un{word}").capitalize()))
+        if (thing := without.search(title)) and "mit" not in title.lower():
+            opposites.append((title, f"Mit {thing[1].capitalize()}"))
+
+    kept = [
+        (title, claim)
+        for title, claim in opposites
+        if not variety_faults(title, "rewe", "X", [], claim)
+    ]
+
+    assert len(opposites) > 300
+    assert kept == []
+
+
 async def test_an_invented_claim_reaches_no_household(db: AsyncSession) -> None:
     line = "H-MILCH OHNE LAKTOSE MIT MILCHEIWEISS"
     model = FakeModel({line: "uht_milk|Ohne Laktose & Milcheiweiß"})
@@ -668,9 +697,39 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("H-MILCH FETTARM 1,5%", "uht_milk", "Fettarm 1,5 %", None),
         ("BROT GLUTEN- UND LAKTOSEFREI", "bread", "Gluten- und laktosefrei", None),
         ("COLA ZERO", "cola", "Zero", None),
+        ("OLIVEN OHNE STEIN IN LAKE", "olives", "Mit Stein", "does not say"),
+        ("FILETS OHNE HAUT UND OHNE GRAETEN", "fish_fillet", "Mit Gräten", "does not say"),
+        ("FILETS OHNE HAUT UND OHNE GRAETEN", "fish_fillet", "Ohne Gräten", None),
         ("COLA ZF 0,33L", "cola", "Zuckerfrei", None),
         ("WASSER O.KOHLENS.", "water", "Ohne Kohlensäure", None),
         ("BIER ALK.FREI", "beer", "Alkoholfrei", None),
+        ("GERIFFELTE CHIPS GESALZEN", "milk", "Geriffelt, ungesalzen", "does not say"),
+        ("KAERGARDEN UNGESALZEN", "butter", "Kaergarden gesalzen", "does not say"),
+        ("CRANBERRIES GESUESST", "milk", "Ungesüßt", "does not say"),
+        ("MANDELDRINK UNGESUESST BIO", "almond_milk", "Bio gesüßt", "does not say"),
+        ("APRIKOSEN GETROCKNET GESCHW.", "dried_apricots", "Ungeschwefelt", "does not say"),
+        ("ANANAS LEICHT GEZUCKERT", "pineapple", "Ungezuckert", "does not say"),
+        ("ERDNUESSE UNGES.", "peanuts", "Ungesalzen", "does not say"),
+        ("SKYR OHNE ZUCKER VEGAN", "skyr", "Vegan mit Zucker", "does not say"),
+        ("EISTEE OHNE KOFFEIN PFIRSICH", "iced_tea", "Pfirsich mit Koffein", "does not say"),
+        ("KAFFEE ENTKOFFEINIERT", "coffee", "Mit Koffein", "does not say"),
+        ("WEIZENMEHL OHNE GLUTEN", "flour", "Mit Gluten", "does not say"),
+        ("APFELMUS O.ZUCK.ZUS.", "applesauce", "Zuckerfrei", "does not say"),
+        ("APFELSAFT OHNE ZUCKER ZUS.", "apple_juice", "Zuckerfrei", "does not say"),
+        ("WAFFELN MIT GLUTEN LAKTOSEFREI", "waffles", "Gluten & Laktosefrei", "does not say"),
+        ("SUPPE NICHT-VEGAN", "soup", "Vegan", "does not say"),
+        ("VEGETA WUERZMISCHUNG", "milk", "Vegetarisch", "does not say"),
+        ("BIOTIN GUMMIBAEREN", "gummy_bears", "Bio", "does not say"),
+        ("COLA 0% ZUCKER", "cola", "Mit Zucker", "does not say"),
+        ("HERZ.LFR H-MILCH", "uht_milk", "Laktosefrei", None),
+        ("H-MILCH OHNE LAKTOSE 1,5%", "uht_milk", "Laktosefrei 1,5 %", None),
+        ("H-MILCH LAKTOSEFREI 1.5% FETT", "uht_milk", "Laktosefrei 1,5 %", None),
+        ("BONBONS OHNE ZUCKER, SALBEI", "milk", "Ohne Zucker Salbei", None),
+        ("APFELMUS O.ZUCK.ZUS.", "applesauce", "Ohne Zuckerzusatz", None),
+        ("KAERGARDEN UNGESALZEN", "butter", "Ungesalzen", None),
+        ("APRIKOSEN GESCHW.", "dried_apricots", "Geschwefelt", None),
+        ("KAFFEE ENTKOFF.", "coffee", "Entkoffeiniert", None),
+        ("COLA 0% ZUCKER", "cola", "Zuckerfrei", None),
         ("H-MILCH 2x1L", "uht_milk", "2 %", "not the one"),
         ("H-MILCH 6 X 1L 1.5%", "uht_milk", "1,5 %", None),
     ],

@@ -7,7 +7,7 @@ from itertools import pairwise
 
 from speis.domain import VARIANT_LENGTH
 from speis.foods.product_text import fold, words
-from speis.receipts.claims import read_claims, sounds_like_a_claim
+from speis.receipts.claims import excludes, read_claims, sounds_like_a_claim
 
 # Words that claim nothing about the product, also in a brand's name: "Dr. Oetker", "Ritter Sport".
 _LITTLE_WORDS = frozenset(
@@ -39,6 +39,27 @@ def stands_for(printed: str, word: str) -> bool:
     # One letter only stands for the word it begins: the `H` of `H-MILCH` is not in `Ohne`.
     inside = len(printed) > 1 and printed in word
     return cut or inside or (len(word) > 2 and word in printed) or ends_in_it
+
+
+# Told apart by few letters: `GES.` can be gesalzen and gesüßt.
+_SEASONED = ("gesalzen", "gesuesst", "gezuckert", "geschwefelt")
+_OPPOSITE = re.compile(r"un|ent(?!en)")
+
+
+def _supports(token: str, word: str) -> bool:
+    """`stands_for`, but `GESALZEN` is no `Ungesalzen` and `ENTKOFFEINIERT` no `Koffein`."""
+    if not stands_for(token, word):
+        return False
+    printed, meant = _OPPOSITE.match(token), _OPPOSITE.match(word)
+    if (printed and printed[0]) != (meant and meant[0]):
+        return False
+    core = _OPPOSITE.sub("", word, count=1) if meant else word
+    if not any(core.startswith(seasoned) for seasoned in _SEASONED):
+        return True
+    cut = _OPPOSITE.sub("", token, count=1) if printed else token
+    return [other for other in _SEASONED if other.startswith(cut) or cut.startswith(other)] == [
+        other for other in _SEASONED if core.startswith(other)
+    ]
 
 
 def _unsaid_claims(printed: str, variety: str) -> list[str]:
@@ -103,13 +124,19 @@ def variety_faults(
     given_words = {letters(word) for kind in given for word in kind.split()}
     unsaid = _unsaid_claims(unsized, variety)
     others = read_claims(variety).others
+    # What the line says it is without is no sign of it: `OHNE KOFFEIN` is not `Mit Koffein`.
+    line = read_claims(unsized)
+    tokens = [token for token in tokens if any(token in word for word in line.left)]
     known = _LITTLE_WORDS | given_words | {letters(store)}
     pairs = list(pairwise(others))
     for index, word in enumerate(others):
         near = pairs[max(index - 1, 0) : index + 1]
-        if word not in known and not any(
-            stands_for(token, word) or any(_explains(token, *pair) for pair in near)
-            for token in tokens
+        if excludes(line, word) or (
+            word not in known
+            and not any(
+                _supports(token, word) or any(_explains(token, *pair) for pair in near)
+                for token in tokens
+            )
         ):
             unsaid.append(word)
     return faults + [f"adds {word!r}, which the line does not say" for word in unsaid]

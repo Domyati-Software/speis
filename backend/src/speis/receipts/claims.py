@@ -26,7 +26,7 @@ _THINGS = frozenset(
     | {"senf", "sesam", "soja", "suessstoff", "suessstoffe", "suessungsmittel", "weizen", "zusatz"}
     | _CUT_SHORT.keys()
 )
-_FREE_CODES = {"lf": "laktose", "gf": "gluten", "zf": "zucker"}
+_FREE_CODES = {"lf": "laktose", "lfr": "laktose", "gf": "gluten", "gfr": "gluten", "zf": "zucker"}
 _DIETS = ("bio", "halal", "koscher", "vegan", "vegetarisch")
 _ENDING = "(?:e[mnrs]?)?"
 _FREE = re.compile(rf"(?:frei|free){_ENDING}")
@@ -49,11 +49,13 @@ _SUSPECT = re.compile(
 
 class Claims(NamedTuple):
     """`made` as (what it says, of what). `clear` is false when part of the text may be a claim
-    but cannot be told for sure. `others` are the words that claim nothing."""
+    but cannot be told for sure. `others` are the words that claim nothing, `left` the same with
+    their diet still on: `Bio-Milch` leaves `milch` and `biomilch`."""
 
     made: frozenset[tuple[str, str]]
     clear: bool
     others: list[str]
+    left: list[str]
 
 
 def sounds_like_a_claim(word: str) -> bool:
@@ -71,8 +73,19 @@ def _thing(word: str) -> str:
     return full[0] if len(full) == 1 else word
 
 
+def excludes(claims: Claims, word: str) -> bool:
+    return ("frei", _thing(word)) in claims.made
+
+
 def _tokens(text: str) -> list[str]:
     text = fold(text)
+    # `0 % Zucker` and `Zero Zucker` are without. No other figure is part of a claim.
+    text = re.sub(r"(?<![\d.,])0(?:[.,]0+)?\s*%\s*(?!\w*frei)(?=[^\W\d_]{3})", " ohne ", text)
+    text = re.sub(r"\bzero (?=zucker|sugar)", "zero ohne ", text)
+    text = re.sub(r"\d+(?:[.,]\d+)*\s*(?:%(?:\s*fett\b)?)?", " ", text)
+    text = re.sub(r"\b(nicht|non|un)-", r"\1 ", text)
+    text = re.sub(r"[-\u2010-\u2013]ohne\b", " ohne", text)
+    text = re.sub(r"\bzuck(?:er)?[\s.-]+zus\w*", "zuckerzusatz", text)
     # The dots tell `L.F.` from two brand initials.
     text = re.sub(r"\b([lgz])\.\s?f\b\.?", r" \1f ", text)
     # A compound is one word: `ZUCKER-ZUSATZ` is not about sugar. `Gluten- und` keeps its hyphen.
@@ -87,6 +100,7 @@ class _Reader:
         self.made: set[tuple[str, str]] = set()
         self.clear = True
         self.others: list[str] = []
+        self.left: list[str] = []
 
     def peek(self, ahead: int = 0) -> str:
         at = self.at + ahead
@@ -96,11 +110,18 @@ class _Reader:
         """What follows `ohne` or `frei von`: `Zucker und Koffein`."""
         things = [_thing(self.peek())]
         self.at += 1
-        while self.peek() in _AND and self.peek(1) not in ("mit", ""):
+        while (
+            self.peek() in _AND
+            and self.peek(1) not in ("mit", "")
+            and not _WITHOUT.fullmatch(self.peek(1))
+        ):
             things.append(_thing(self.peek(1)))
             self.at += 2
         # `ohne Milch Zucker` and `ohne Laktose & Eiweiss` do not say where the list ends.
         after = self.peek()
+        starts_anew = after in _AND and _WITHOUT.fullmatch(self.peek(1))
+        if starts_anew or (after in {",", ";", "(", ")"} and _thing(self.peek(1)) not in _THINGS):
+            after = ""
         if after in _MARKS or after in _AND or _thing(after) in _THINGS or len(things[0]) < 2:
             self.clear = False
             return
@@ -149,18 +170,24 @@ class _Reader:
     def _diet(self, word: str) -> bool:
         """`VEG.` can be vegan and vegetarian, so it says neither."""
         for diet in _DIETS:
-            if word.startswith(diet):
+            if word.startswith(diet) and not word.startswith(("biot", "bion")):
                 self.made.add(("diet", diet))
                 # The growers' association: `BIOL.` on a till.
                 rest = word if word == "bioland" else word.removeprefix(diet)
                 if not re.fullmatch(_ENDING, rest):
                     self.others.append(rest)
+                    self.left.append(word)
                 return True
             if word.endswith(diet) and not word.startswith("un"):
                 self.made.add(("diet", diet))
                 self.others.append(word.removesuffix(diet))
+                self.left.append(word)
                 return True
-        if len(word) > 2 and len(full := [diet for diet in _DIETS if diet.startswith(word)]) == 1:
+        if (
+            len(word) > 2
+            and word not in ("vegeta", "biot")
+            and len(full := [diet for diet in _DIETS if diet.startswith(word)]) == 1
+        ):
             self.made.add(("diet", full[0]))
             return True
         return False
@@ -184,13 +211,18 @@ class _Reader:
                 self.made.add(("frei", _thing(word.removeprefix("ohne"))))
                 self.at += 1
             elif claim := self._ending(word, self.peek(1)):
+                # `Gluten & laktosefrei` leaves open whether it is free of both.
+                listed = self.at > 1 and self.tokens[self.at - 1] in _MARKS | _AND
+                if listed and _thing(self.tokens[self.at - 2]) in _THINGS:
+                    self.clear = False
                 self.made.add(claim[:2])
                 self.at += claim[2]
             else:
                 if not self._diet(word):
                     self.others.append(word)
+                    self.left.append(word)
                 self.at += 1
-        return Claims(frozenset(self.made), self.clear, self.others)
+        return Claims(frozenset(self.made), self.clear, self.others, self.left)
 
 
 def read_claims(text: str) -> Claims:
