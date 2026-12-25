@@ -51,7 +51,7 @@ Set the theme on the document with `data-app-theme`. Pick the role by its meanin
 
 Aim for a contrast ratio of at least 4.5:1 for regular text. Check the actual foreground and background together in both themes. The guide measures eight common combinations. A new combination needs its own check.
 
-- Use `--line` around a group and `--divider` between its rows. Reserve `surface-feature` for one highlighted suggestion and `surface-report` for a dark summary.
+- Use `--line` around a group and `--divider` between its rows. Reserve `surface-feature` for one highlighted suggestion and `surface-report` for a dark summary. A `stat-tile` is one figure about the household that links to the page behind it.
 - Pair every status colour with words or a symbol. Use `ExpiryStack` or `Pill` with the shared expiry model. Fill a use-by badge, outline a best-before badge and show the eye and check prompt when a best-before date has passed.
 - Use `--amber-ink` on `--amber-soft` for uncertain stock. Reserve the destructive action for discarding food. Keep undo visible when the action supports it.
 
@@ -114,11 +114,23 @@ A lot is drawn the same way wherever it is listed:
 
 ### Home
 
-Keep **Eat soon** above the illustrated places and the monthly report on phones. From 768 px, keep the food in one column and put the rest in the second. Use one `surface-group` of compact rows with the food and expiry on the first line and the place, quantity and actions on the second. The tile and homemade mark belong to the food link. Give the primary action a filled 44 px target and leave the menu alongside it. Show four rows before the reveal control, or five when that would leave just one hidden.
+Home is the household's page. Use the household's name as the `page-title` and put `AvatarStack` beside it as the link to the members. The date and `WeekStreak` sit on the line above the name on a phone and at the far end of its line from 768 px.
 
-Use `StorageArt` on each occupied place. Include the total and any **soon** badge in the link name. Keep the next expiry and shopping list together below the tiles. Let place names and shopper names wrap. Drop the grid and heading when the kitchen empties.
+Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. A notice that asks for something, such as the basket or a waiting receipt, goes beside the card. The offer goes last.
 
-Reserve `surface-report` for the monthly summary. Every visible outcome segment has a written label and count. The small monthly savings bars are decorative and disappear on narrow screens so the money fits. A month with zero savings gets no bar.
+**Eat soon** is one `surface-group`. Its head is a `section-label` heading with the count chip, and under it one `text-lead` line that counts what is due. Its rows are compact:
+
+- The food is on the first line. The date badge, the place and the amount are on the second. A full lot does not state its amount.
+- The tile, the name and the date badge belong to the food link. The rest of the second line describes the link and both buttons.
+- The filled 44 px action and the menu sit beside both lines.
+- A narrow row spells out the kind of date only once the date has passed. It always keeps "MHD".
+- Show three rows before the reveal control and six from 768 px, or one more when that would leave just one hidden. Fold with classes, so the first paint is right at either width.
+
+A `stat-tile` holds one figure about the household. It has a `section-label` heading with a chevron, the figure in `app-display` with its unit beside it, one bar split by share, and a written legend with the count for every colour. The whole tile is the link, so its text is the link's name. `data-tone="report"` makes the dark tile, which belongs to the month alone. Colour a place by its kind: `bar-on` for a fridge, `chart-frozen` for a freezer, `amber-fill` for a pantry and `bar-off` for anything else. Never show a zero that stands for missing data. Leave the figure out, or say what will count. Below 360 px the tile tightens its padding and the legend drops to `text-micro`, so a place and its count stay on one line.
+
+Below the tiles, preview the report under a `section-title` with a text link to it. Each preview is a `surface-group` whose `section-label` heading is the link and stretches over the card. The period goes under the heading, inside the same link. The rows of a preview are text, so use `FoodRow` with `linked={false}`. Draw the trend as pairs of bars on one baseline, `bar-on` for saved and `chart-discarded` for wasted. Write the sums in one sentence above it and one line for each month for screen readers. Mark an estimate with the tilde as the report does. While the report loads, hold its place with one skeleton block. If it fails, say so in one quiet line with **Try again**.
+
+From 768 px use two columns: the card, its notices and the offer on the left, the tiles and the previews on the right. The tiles become three in a row, and the two lists sit side by side, once their column is wide enough. Both use a container query, so they follow the column and not the window.
 
 Home, Recipes and the shopping list share the compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home the reminder and first check take priority, then the invitation, then the assistant. Keep the slot empty after dismissal until the next visit.
 
