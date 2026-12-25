@@ -287,6 +287,25 @@
   background-image: linear-gradient(177deg, transparent 12%, #c3ecac 12% 89%, transparent 89%);
 }
 
+/* How a receipt gets in: three chips in the first step. */
+.receipt-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.receipt-ways li {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 3px 11px 3px 8px;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--deep);
+  font-size: 14px;
+  font-weight: 800;
+}
 .receipt-scene {
   position: relative;
   display: grid;
@@ -297,7 +316,6 @@
     linear-gradient(90deg, #56824314 50%, transparent 50%),
     linear-gradient(#56824314 50%, transparent 50%);
   background-size: 50px 50px;
-  border-radius: 36px;
   padding: clamp(38px, 4vw, 54px) 10%;
   color: #19392a;
 }
@@ -487,7 +505,6 @@
     min-height: 48px;
   }
   .receipt-scene {
-    border-radius: 24px;
     padding-inline: 6%;
   }
   .receipt-result {

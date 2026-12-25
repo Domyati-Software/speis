@@ -5,6 +5,7 @@ import { shortNames } from "../ui/model";
 import { FoodIcon, Tile } from "../ui/parts";
 import { StorageArt } from "../ui/StorageArt";
 import type { Receipt } from "./demoFoods";
+import { StoryStep } from "./Story";
 import type { DemoList } from "./useDemoList";
 
 const places = ["fridge", "freezer", "pantry"] as const;
@@ -39,17 +40,16 @@ export function KitchenDemo({
   } as const;
 
   return (
-    <li className="story-step" id="problem">
-      <div className="story-copy">
-        <span className="feature-label">
-          <Icon name="fridgeCheck" />
-          {t("landing.kitchen.when")}
-        </span>
-        <h3>
+    <StoryStep
+      id="problem"
+      when={t("landing.kitchen.when")}
+      title={
+        <>
           {t("landing.kitchen.title")} <em>{t("landing.kitchen.accent")}</em>
-        </h3>
-        <p>{t(milkUsed ? "landing.kitchen.empty" : "landing.kitchen.body")}</p>
-      </div>
+        </>
+      }
+      body={t(milkUsed ? "landing.kitchen.empty" : "landing.kitchen.body")}
+    >
       <div className="kitchen-scene">
         <div className="kitchen-stock">
           <div className="kitchen-title">
@@ -125,7 +125,7 @@ export function KitchenDemo({
           )}
         </div>
       </div>
-    </li>
+    </StoryStep>
   );
 }
 
@@ -149,15 +149,12 @@ export function ShoppingDemo({
   const packed = list.filter(([id]) => items[id] !== "needed");
 
   return (
-    <li className="story-step" id="shopping">
-      <div className="story-copy">
-        <span className="feature-label">
-          <Icon name="basket" />
-          {t("landing.shopping.when")}
-        </span>
-        <h3>{t("landing.shopping.title")}</h3>
-        <p>{t(items.milk ? "landing.shopping.restocked" : "landing.shopping.body")}</p>
-      </div>
+    <StoryStep
+      id="shopping"
+      when={t("landing.shopping.when")}
+      title={t("landing.shopping.title")}
+      body={t(items.milk ? "landing.shopping.restocked" : "landing.shopping.body")}
+    >
       <div className="shopping-scene">
         <div className="shopping-preview" id="shopping-list">
           <strong>
@@ -177,8 +174,8 @@ export function ShoppingDemo({
                       <small>
                         {checked
                           ? t(
-                              pickedBy === "maya"
-                                ? "landing.shopping.maya"
+                              pickedBy === "other"
+                                ? "landing.shopping.inCart"
                                 : "landing.shopping.packed",
                             )
                           : status}
@@ -228,6 +225,6 @@ export function ShoppingDemo({
           {t("landing.shopping.ask")} <Icon name="down" size={18} />
         </a>
       </div>
-    </li>
+    </StoryStep>
   );
 }
