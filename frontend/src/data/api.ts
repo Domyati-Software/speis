@@ -13,6 +13,15 @@ export class ApiError extends Error {
   }
 }
 
+/** The request got no answer, as without a connection. `fetch` throws a bare TypeError for that, which
+ * is also what a mistake in the code throws. */
+export class NoAnswer extends TypeError {}
+
+/** The server gave no answer or failed itself, so the same request can work later. */
+export function isServerAway(error: unknown): boolean {
+  return error instanceof NoAnswer || (error instanceof ApiError && error.status >= 500);
+}
+
 function detailOf(error: unknown): string | null {
   if (error && typeof error === "object" && "detail" in error) return String(error.detail);
   return null;
@@ -41,6 +50,10 @@ export function createApiData(
   },
 ): SpeisData {
   const api = createClient<paths>({ baseUrl });
+  api.use({
+    onError: ({ error }) =>
+      error instanceof TypeError ? new NoAnswer(error.message, { cause: error }) : undefined,
+  });
   if (session)
     api.use({
       onRequest({ request }) {

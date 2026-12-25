@@ -1415,6 +1415,8 @@
       "continue": "Zeig mir, wie’s geht",
       "loading": "Dein Haushalt wird geladen …",
       "loadFailed": "Dein Haushalt konnte nicht geladen werden. Prüf deine Verbindung und versuch es nochmal.",
+      "broken": "Etwas ist schiefgelaufen. Lad Speis neu und versuch es nochmal.",
+      "reload": "Neu laden",
       "retry": "Erneut versuchen",
       "householdTitle": "Dein Haushalt",
       "householdBody": "Erstelle einen Haushalt oder tritt einem bei, um Vorrat und Einkaufsliste zu teilen. Den Namen kannst du in den Einstellungen ändern.",

@@ -1415,6 +1415,8 @@
       "continue": "Show me how",
       "loading": "Loading your household…",
       "loadFailed": "Couldn’t load your household. Check your connection and try again.",
+      "broken": "Something went wrong. Reload Speis and try again.",
+      "reload": "Reload",
       "retry": "Try again",
       "householdTitle": "Set up your household",
       "householdBody": "Start your own household or join one to share inventory and a shopping list. You can rename your household in Settings.",

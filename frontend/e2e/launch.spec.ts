@@ -44,6 +44,23 @@ const asInstalledApp = (page: Page) =>
 const cutConnection = (context: BrowserContext) =>
   context.route("**/api/**", (route) => route.abort("internetdisconnected"));
 
+/** Clears the household this device keeps. The account stays. */
+async function forgetHousehold(page: Page) {
+  await page.goto("/impressum");
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const change = open.result.transaction("keyval", "readwrite");
+          change.objectStore("keyval").clear();
+          change.oncomplete = () => resolve();
+        };
+      }),
+  );
+}
+
 for (const installed of [false, true]) {
   const where = installed ? "the installed app" : "a browser tab";
 
@@ -118,19 +135,7 @@ for (const [opening, path] of [
     context,
   }) => {
     const householdId = await signedIn(page);
-    await page.goto("/impressum");
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve, reject) => {
-          const open = indexedDB.open("keyval-store");
-          open.onerror = () => reject(open.error);
-          open.onsuccess = () => {
-            const change = open.result.transaction("keyval", "readwrite");
-            change.objectStore("keyval").clear();
-            change.oncomplete = () => resolve();
-          };
-        }),
-    );
+    await forgetHousehold(page);
     const sightings = await homepageSightings(context);
     await cutConnection(context);
     await page.goto(path(householdId));
@@ -143,6 +148,31 @@ for (const [opening, path] of [
     expect(sightings).toEqual([]);
   });
 }
+
+test("a launch while the server fails asks to check the connection", async ({ page, context }) => {
+  await signedIn(page);
+  await forgetHousehold(page);
+  await context.route("**/api/**", (route) => route.fulfill({ status: 503, json: {} }));
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toHaveText(/Prüf deine Verbindung/);
+});
+
+test("a launch that fails in the app itself does not blame the connection", async ({
+  page,
+  context,
+}) => {
+  const householdId = await signedIn(page);
+  await forgetHousehold(page);
+  // An answer the app cannot read makes its own code fail.
+  await context.route(`**/api/households/${householdId}`, (route) => route.fulfill({ json: {} }));
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Etwas ist schiefgelaufen. Lad Speis neu und versuch es nochmal.",
+  );
+  await context.unroute(`**/api/households/${householdId}`);
+  await page.getByRole("button", { name: "Neu laden" }).click();
+  await expect(household(page)).toBeVisible();
+});
 
 test("someone whose session ended reaches the login page once, and the homepage after that", async ({
   page,
