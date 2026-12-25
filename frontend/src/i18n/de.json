@@ -1345,7 +1345,7 @@
       "same": "Genauso viel wie im {{month}}.",
       "more_one": "{{count}} mehr als im {{month}}. Unten steht, was es war.",
       "more_other": "{{count}} mehr als im {{month}}. Unten steht, was es war.",
-      "top": "Am häufigsten weggeworfen · letzte 3 Monate",
+      "top": "Am häufigsten weggeworfen",
       "tipOpened": "Geöffnet, dann vergessen",
       "tipDays_one": "Meist {{count}} Tag nach dem Einkauf",
       "tipDays_other": "Meist {{count}} Tage nach dem Einkauf",

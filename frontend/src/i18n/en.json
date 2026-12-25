@@ -1345,7 +1345,7 @@
       "same": "As many as in {{month}}.",
       "more_one": "{{count}} more than {{month}}. The list below shows what went.",
       "more_other": "{{count}} more than {{month}}. The list below shows what went.",
-      "top": "Thrown away most · last 3 months",
+      "top": "Thrown away most",
       "tipOpened": "Opened, then forgotten",
       "tipDays_one": "Usually {{count}} day after buying",
       "tipDays_other": "Usually {{count}} days after buying",
