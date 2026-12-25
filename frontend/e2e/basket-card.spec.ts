@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { foodId, signIn } from "./support";
 
-test("what was ticked off at the store is offered on Eat soon and unpacked from there", async ({
+test("what was ticked off at the store is offered on Home and unpacked from there", async ({
   page,
 }) => {
   const id = await signIn(page);
@@ -23,7 +23,7 @@ test("what was ticked off at the store is offered on Eat soon and unpacked from 
   await checked;
 
   // Home is where the app opens once the shopping is back in the kitchen.
-  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Zuhause" }).click();
   await expect(card).toHaveAccessibleName(/1 Sache wartet im Korb/);
   await card.click();
   await page.getByRole("button", { name: "1 Teil in den Vorrat" }).click();
@@ -32,6 +32,6 @@ test("what was ticked off at the store is offered on Eat soon and unpacked from 
   const stock = async () => (await page.request.get(`/api/households/${id}/stock`)).json();
   await expect.poll(stock).toMatchObject({ lots: [{ food_id: onions }], shopping: [] });
   await page.goto(`/h/${id}`);
-  await expect(page.getByText("Zwiebeln", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Später · Zwiebeln/ })).toBeVisible();
   await expect(card).toBeHidden();
 });

@@ -189,15 +189,15 @@ test("the first real item replaces the one-item start on Home and in the invento
   await expect(page.getByRole("link", { name: "Jemanden einladen" })).toBeVisible();
   await sendCommands(page, householdId, [milk]);
   await page.reload();
-  await expect(lots).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Trinken · Milch" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Später · Milch/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Trinken · Milch" })).toBeHidden();
   await expect(start).toBeHidden();
   await expect(practice).toBeHidden();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
 
   await sendCommands(page, householdId, [{ ...milk, expires_on: day(1) }]);
   await page.reload();
-  await expect(lots).toHaveCount(2);
+  await expect(lots).toHaveCount(1);
   await expect(start).toBeHidden();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);

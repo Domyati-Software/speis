@@ -9,7 +9,7 @@ function upload(page: Page, ...lines: string[]) {
   });
 }
 
-test("a household's first receipt gets one recap on Eat soon that asks for nothing", async ({
+test("a household's first receipt gets one recap on Home that asks for nothing", async ({
   page,
 }) => {
   const householdId = await openAdd(page);
@@ -27,9 +27,9 @@ test("a household's first receipt gets one recap on Eat soon that asks for nothi
   // Nothing has to be closed: the next tap goes where it points, and the recap is gone after.
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);
-  await page.getByRole("link", { name: "Bald essen", exact: true }).click();
+  await page.getByRole("link", { name: "Zuhause", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
-  await expect(page.getByRole("link", { name: /^Sahne/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Später · Sahne/ })).toBeVisible();
   await expect(recap).toBeHidden();
 
   // Every later receipt stays as it was.

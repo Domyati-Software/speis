@@ -429,7 +429,7 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
   ).toBeVisible();
 });
 
-test("skipping a second carton shows savings in Settings even before using any food", async ({
+test("skipping a second carton shows savings on Home even before using any food", async ({
   page,
 }) => {
   const { id, suggestion, dialog } = await withCream(page, [1]);
@@ -437,9 +437,9 @@ test("skipping a second carton shows savings in Settings even before using any f
   const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "1 reicht" }).click();
   await saved;
-  await page.goto(`/h/${id}/settings`);
+  await page.goto(`/h/${id}`);
   const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
-  await expect(thisMonth).toContainText(/Warenwert .*1,59/);
+  await expect(thisMonth).toContainText(/1,59.*gespart/);
   await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
   await thisMonth.click();
   await expect(

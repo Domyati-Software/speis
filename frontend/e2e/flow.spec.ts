@@ -22,7 +22,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
 
   await addMilkFromGrid(page);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("in den nächsten 3 Tagen");
-  await expect(page.getByRole("heading", { name: "Nächste 3 Tage" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bald essen · 1" })).toBeVisible();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Trinken · Milch" }).click();
@@ -42,7 +42,7 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await page.getByRole("link", { name: "Einkaufen" }).click();
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
-  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Zuhause" }).click();
   // The offline count below needs an empty outbox. An undo sends nothing when the server never
   // got the add (a busy run can hold it back), so wait for the outbox rather than a request.
   await expect(page.getByText(/noch nicht gesendet$/)).toBeHidden();

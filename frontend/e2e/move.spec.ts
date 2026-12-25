@@ -122,7 +122,7 @@ test("slow inventory taps open details, with actions on a separate button", asyn
   await expect(page).toHaveURL(`/h/${id}/food/${food}`);
 });
 
-test("food rows keep actions aligned next to a two-line food name", async ({ page }) => {
+test("food rows keep actions aligned vertically beside the overview", async ({ page }) => {
   await page.setViewportSize({ width: 850, height: 800 });
   const householdId = await signIn(page);
   const location = await fridge(page, householdId);
@@ -136,14 +136,14 @@ test("food rows keep actions aligned next to a two-line food name", async ({ pag
   });
   await sendCommands(page, householdId, [await add("Milch"), await add("Getrocknete Aprikosen")]);
   await page.reload();
-  const cards = page.locator(".food-grid .food-row");
+  const cards = page.locator(".stock-section .food-row");
   await expect(cards).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
   const actions = page.getByRole("button", { name: /^(Aufessen|Trinken) · / });
   await expect(actions).toHaveText(["", ""]);
   await expect(actions.locator("svg")).toHaveCount(2);
   const positions = await actions.evaluateAll((nodes) =>
-    nodes.map((node) => node.getBoundingClientRect().top),
+    nodes.map((node) => node.getBoundingClientRect().left),
   );
   expect(positions).toHaveLength(2);
   expect(positions[0]).toBe(positions[1]);
@@ -222,7 +222,7 @@ test("MHD stays to the left of the duration with or without a variety", async ({
       ...lot,
       food_id: await foodId(page, householdId, "Joghurt"),
       variant: "Vanille",
-      expires_on: day(90),
+      expires_on: day(3),
     },
   ]);
   await page.reload();
@@ -232,7 +232,7 @@ test("MHD stays to the left of the duration with or without a variety", async ({
     await page.setViewportSize({ width, height: 844 });
     for (const [name, duration] of [
       [/^Milch /, "2 Tage"],
-      [/^Joghurt /, "3 Monate"],
+      [/^Joghurt /, "3 Tage"],
     ] as const) {
       const card = page.getByRole("link", { name });
       const [label, pill] = await page.evaluate(

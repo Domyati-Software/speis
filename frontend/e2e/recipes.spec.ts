@@ -54,7 +54,7 @@ test("write a recipe, see what is at home, cook it and keep the leftovers", asyn
   const featured = page.getByRole("link", { name: /Heute kochen.*Bolognese/ });
   await expect(featured).toContainText("Parmesan");
   await expect(featured.locator("[data-tile]")).toHaveCount(3);
-  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Zuhause" }).click();
   await expect(page.getByText("Heute kochen")).toBeVisible();
   await page.getByRole("link", { name: /Zum Rezept/ }).click();
 
@@ -124,9 +124,9 @@ test("do I have: yes, no, probably, and a kind of food", async ({ page }) => {
   await expect(page.getByText("Eier", { exact: true })).toBeVisible();
   await expect(page.getByText("Butter", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Zuhause" }).click();
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
-  await page.getByRole("button", { name: "Zurück zu Bald essen" }).click();
+  await page.getByRole("button", { name: "Zurück zur Startseite" }).click();
   await expect(page).toHaveURL(new RegExp(`/h/${householdId}$`));
 });
 

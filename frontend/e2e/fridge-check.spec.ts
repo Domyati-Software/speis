@@ -39,7 +39,7 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
     "aria-pressed",
     "true",
   );
-  await page.getByRole("link", { name: "Zurück zu Bald essen" }).click();
+  await page.getByRole("link", { name: "Zurück zur Startseite" }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);
