@@ -6,6 +6,7 @@ import { type DeleteFoodCommand, undoCommand } from "./commands";
 import { toMe } from "./map";
 import type { Snapshot } from "./optimistic";
 import { createOutbox, type OutboxEntry } from "./outbox";
+import { receive } from "./receive";
 import type { ApiMe, ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
 export type { OutboxEntry } from "./outbox";
@@ -37,11 +38,13 @@ const householdKeys = {
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpConnections: (h: string) => ["mcpConnections", h] as const,
   firstCheck: (h: string) => ["firstCheck", h] as const,
+  firstCheckLanding: (h: string, nudge?: string) => ["firstCheckLanding", h, nudge] as const,
+  importReview: (h: string, id: string) => ["importReview", h, id] as const,
 };
 
 export const keys = { me: ["me"] as const, ...householdKeys };
 
-function householdOf(key: readonly unknown[]) {
+export function householdOf(key: readonly unknown[]) {
   return typeof key[0] === "string" &&
     Object.hasOwn(householdKeys, key[0]) &&
     typeof key[1] === "string"
@@ -116,6 +119,19 @@ export function restoreCachedMe(client: QueryClient) {
   const cached = client.getQueryData<CachedMe | null>(keys.me);
   if (cached) client.setQueryData<Me>(keys.me, upgradeProfile(cached));
   void client.invalidateQueries({ queryKey: keys.me });
+}
+
+/**
+ * Shows and saves a profile the server returned for a change. `change` takes over only what was
+ * changed, as other settings may be saving at the same moment. Once a household is missing from the
+ * profile, all of it counts: the person may no longer see that household.
+ */
+export function receiveProfile(client: QueryClient, me: Me, change: (current: Me) => Me) {
+  const listed = new Set(me.households.map((h) => h.id));
+  receive<Me | null>(client, keys.me, (current) => {
+    if (current?.id !== me.id) return current;
+    return current.households.every((h) => listed.has(h.id)) ? change(current) : me;
+  });
 }
 
 /** A batch the server will never take: drop it instead of retrying forever. */
@@ -214,7 +230,7 @@ export function createSync(
     }
     for (const id of ids) revoked.delete(id);
     for (const id of known) if (!ids.has(id)) forget(id);
-    queryClient.setQueryData(keys.me, toMe(me));
+    receive(queryClient, keys.me, toMe(me));
   }
 
   function release() {
@@ -291,10 +307,10 @@ export function createSync(
     if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
     if (revision !== revisions.get(householdId)) return readStock(householdId);
-    queryClient.setQueryData(keys.stock(householdId), stock);
-    if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
-    if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes);
-    for (const [key, list] of links) queryClient.setQueryData(key, list);
+    receive(queryClient, keys.stock(householdId), stock);
+    if (foods) receive(queryClient, keys.foods(householdId), foods);
+    if (recipes) receive(queryClient, keys.recipes(householdId), recipes);
+    for (const [key, list] of links) receive(queryClient, key, list);
     if (contained.size === 0) return stock;
     // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
     // the waiting list before its take leaves the outbox, which hides it until now.

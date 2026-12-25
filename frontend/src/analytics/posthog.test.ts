@@ -375,6 +375,7 @@ describe("api session header attachment", () => {
       const activeClient = createApiData("https://speis.test", {
         userId: "user-1",
         active: () => true,
+        answered: () => undefined,
         expired: () => {},
       });
       await activeClient.analyticsConfig();
@@ -382,6 +383,7 @@ describe("api session header attachment", () => {
       const otherClient = createApiData("https://speis.test", {
         userId: "user-2",
         active: () => true,
+        answered: () => undefined,
         expired: () => {},
       });
       await otherClient.analyticsConfig();

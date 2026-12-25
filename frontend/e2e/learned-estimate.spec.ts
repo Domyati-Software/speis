@@ -107,7 +107,7 @@ test("a catalog cached by the build before predictions is thrown away", async ({
   const keeps = page.getByText(/^Kühlschrank: hält sich/);
   await expect(keeps).toBeVisible();
 
-  // Rewrite the persisted cache the way the previous build left it: buster "2", predicted_days.
+  // Rewrite the saved catalog the way the previous build left it: version "2", predicted_days.
   await page.evaluate(async () => {
     const request = <T>(r: IDBRequest<T>) =>
       new Promise<T>((resolve, reject) => {
@@ -117,22 +117,18 @@ test("a catalog cached by the build before predictions is thrown away", async ({
     const db = await request(indexedDB.open("keyval-store"));
     const store = () => db.transaction("keyval", "readwrite").objectStore("keyval");
     for (;;) {
-      // Each account persists under its own key.
+      // Each account saves under its own key.
       const key = (await request(store().getAllKeys())).find((k) =>
-        String(k).startsWith("speis.cache."),
+        /^speis\.answer\..*"foods"/.test(String(k)),
       );
-      const raw = key && (await request(store().get(key)));
-      const cache = raw && JSON.parse(raw as string);
-      const foods = cache?.clientState.queries.find(
-        (q: { queryKey: string[] }) => q.queryKey[0] === "foods",
-      );
-      if (foods) {
-        cache.buster = "2";
-        for (const food of foods.state.data.foods) {
+      const answer = key && (await request(store().get(key)));
+      if (answer) {
+        answer.version = "2";
+        for (const food of answer.data.foods) {
           food.predicted_days = {};
           delete food.predictions;
         }
-        await request(store().put(JSON.stringify(cache), key));
+        await request(store().put(answer, key));
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 50));

@@ -1,6 +1,7 @@
 import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useMemo, useSyncExternalStore } from "react";
 import { type Outcome, outcomeOf } from "./outcome";
+import { receive } from "./receive";
 
 /** A change that is shown at once and sent later: `save` sends it, `undo` takes it back. */
 export type Deferred = { save: () => Promise<Outcome>; undo: () => void };
@@ -62,7 +63,7 @@ export function unsavedChanges<T>() {
           return outcome;
         }
         if (outcome.kind === "saved")
-          client.setQueryData<T>(queryKey, (saved) => saved && change(saved));
+          receive<T>(client, queryKey, (saved) => saved && change(saved));
         undo();
         return outcome;
       };
