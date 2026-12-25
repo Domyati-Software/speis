@@ -2,7 +2,7 @@ import { hashKey, type Query, type QueryClient, type QueryKey } from "@tanstack/
 import { createStore, promisifyRequest } from "idb-keyval";
 import type { Me } from "../ui/model";
 import { ApiError, isRefusal } from "./api";
-import { type Change, savers } from "./receive";
+import { savers } from "./receive";
 import { householdOf, keys } from "./sync";
 
 /** Raise it when the app can no longer read what it saved. Older answers are then thrown away. */
@@ -30,14 +30,30 @@ export const outdated = ({ state }: Query) =>
   state.fetchStatus === "idle" &&
   !refusedBy(state.error);
 
+/** Runs `act` in one transaction, and waits until the device has kept its result. */
+const commit = (act: (saved: IDBObjectStore) => void): Promise<void> =>
+  store("readwrite", (saved) => {
+    act(saved);
+    return promisifyRequest(saved.transaction);
+  });
+
 /** Removes everything saved for this account, in the shape of this version and of earlier ones. */
 export function forgetAnswers(userId: string): Promise<void> {
-  return store("readwrite", (saved) => {
+  return commit((saved) => {
     saved.delete(answersOf(userId));
     saved.delete(answeredKey(userId));
     saved.delete(earlierKey(userId));
-    return promisifyRequest(saved.transaction);
   });
+}
+
+/** Reads the text that versions before this one kept, unless the app can no longer use it. */
+function parseEarlier(text: string | undefined) {
+  const copy = text && JSON.parse(text);
+  if (copy?.buster !== VERSION) return null;
+  const answers: SavedAnswer[] = copy.clientState.queries
+    .filter((query: Query) => query.state.data != null)
+    .map(({ queryKey, state }: Query) => ({ version: VERSION, queryKey, data: state.data }));
+  return { answeredAt: copy.timestamp as number, answers };
 }
 
 /**
@@ -55,11 +71,7 @@ export function createSavedAnswers(
   const nameOf = (queryKey: QueryKey) => prefixOf(userId) + hashKey(queryKey);
 
   function write(act: (saved: IDBObjectStore) => void) {
-    if (!active) return;
-    void store("readwrite", (saved) => {
-      act(saved);
-      return promisifyRequest(saved.transaction);
-    }).catch(() => undefined);
+    if (active) void commit(act).catch(() => undefined);
   }
 
   function put(saved: IDBObjectStore, queryKey: QueryKey, data: unknown) {
@@ -77,21 +89,18 @@ export function createSavedAnswers(
     };
   }
 
-  /** Reads and writes in one transaction, so two tabs cannot lose each other's change. */
-  function change(saved: IDBObjectStore, queryKey: QueryKey, confirmed: Change) {
-    const before = saved.get(nameOf(queryKey));
-    before.onsuccess = () => {
-      const answer: SavedAnswer | undefined = before.result;
-      put(saved, queryKey, confirmed(answer?.version === VERSION ? answer.data : undefined));
-    };
-  }
-
-  savers.set(client, (queryKey, answer) =>
-    write((saved) => {
-      if (typeof answer === "function") change(saved, queryKey, answer as Change);
-      else put(saved, queryKey, answer);
-    }),
-  );
+  savers.set(client, {
+    replace: (queryKey, data) => write((saved) => put(saved, queryKey, data)),
+    /** Reads and writes in one transaction, so two tabs cannot lose each other's change. */
+    change: (queryKey, confirmed) =>
+      write((saved) => {
+        const before = saved.get(nameOf(queryKey));
+        before.onsuccess = () => {
+          const answer: SavedAnswer | undefined = before.result;
+          put(saved, queryKey, confirmed(answer?.version === VERSION ? answer.data : undefined));
+        };
+      }),
+  });
   const unsubscribe = client.getQueryCache().subscribe((event) => {
     if (event.type !== "updated") return;
     const { action, query } = event;
@@ -119,18 +128,11 @@ export function createSavedAnswers(
           }
           saved.delete(answersOf(userId));
           saved.delete(answeredKey(userId));
-          const copy = earlier.result && JSON.parse(earlier.result);
-          if (copy?.buster !== VERSION || !isFresh(copy.timestamp)) return resolve([]);
-          const taken: SavedAnswer[] = copy.clientState.queries
-            .filter((query: Query) => query.state.data != null)
-            .map(({ queryKey, state }: Query) => ({
-              version: VERSION,
-              queryKey,
-              data: state.data,
-            }));
-          for (const answer of taken) saved.put(answer, nameOf(answer.queryKey));
-          saved.put(copy.timestamp, answeredKey(userId));
-          resolve(taken);
+          const copy = parseEarlier(earlier.result);
+          if (!copy || !isFresh(copy.answeredAt)) return resolve([]);
+          for (const answer of copy.answers) saved.put(answer, nameOf(answer.queryKey));
+          saved.put(copy.answeredAt, answeredKey(userId));
+          resolve(copy.answers);
         };
       });
     });

@@ -3,11 +3,14 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 /** What an answer that confirms only a part makes of the data before it. */
 export type Change = (before: unknown) => unknown;
 
-/** Saves an answer, or the change it confirms, on the device. Each client has one, once signed in. */
-export const savers = new WeakMap<
-  QueryClient,
-  (queryKey: QueryKey, answer: unknown | Change) => void
->();
+/** Saves on the device what the server said. */
+export type Saver = {
+  replace: (queryKey: QueryKey, data: unknown) => void;
+  change: (queryKey: QueryKey, confirmed: Change) => void;
+};
+
+/** Each client has one, once signed in. */
+export const savers = new WeakMap<QueryClient, Saver>();
 
 /**
  * Shows and saves what the server answered to a write. Pass a function when the answer confirms only
@@ -21,5 +24,7 @@ export function receive<T>(
   answer: T | ((before: T | undefined) => T | undefined),
 ) {
   client.setQueryData<unknown>(queryKey, answer);
-  savers.get(client)?.(queryKey, answer);
+  const saver = savers.get(client);
+  if (typeof answer === "function") saver?.change(queryKey, answer as Change);
+  else saver?.replace(queryKey, answer);
 }
