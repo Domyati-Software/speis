@@ -111,7 +111,7 @@ export interface SpeisData {
     householdId: string,
     receiptId: string,
     destinationId: string,
-    review?: Pick<ApiMoveReceipt, "lines" | "opened_lines">,
+    review?: Pick<ApiMoveReceipt, "lines" | "opened_by_hand">,
   ): Promise<ApiWaitingReceipt>;
   openWaitingReceipt(householdId: string, receiptId: string): Promise<ApiReceipt>;
   receiptPhoto(householdId: string, receiptId: string, photoId: string): Promise<Blob>;

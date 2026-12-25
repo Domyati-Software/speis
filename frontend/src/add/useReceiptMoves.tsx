@@ -17,9 +17,9 @@ export type PreviousReview = {
   destination: string | null;
 };
 
-/** `openedLines` is how many lines the receipt had when its review was opened, so the server can
- * refuse a review that no longer knows all of them. */
-type Move = { id: string; reviewed?: { review: ReceiptReview; openedLines: number } };
+/** `openedByHand` names the items added by hand that the receipt had when its review was opened, so
+ * the server can refuse a review that no longer knows them. */
+type Move = { id: string; reviewed?: { review: ReceiptReview; openedByHand: string[] } };
 
 export function useReceiptMoves(
   householdId: string,
@@ -43,7 +43,7 @@ export function useReceiptMoves(
         to,
         reviewed && {
           lines: moveLines(reviewed.review),
-          opened_lines: reviewed.openedLines,
+          opened_by_hand: reviewed.openedByHand,
         },
       );
     } finally {

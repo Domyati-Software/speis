@@ -1876,7 +1876,7 @@ export interface components {
             /** Format: uuid */
             destination_id: string;
             lines?: components["schemas"]["ParkReceiptLine"][] | null;
-            opened_lines?: number | null;
+            opened_by_hand?: string[] | null;
         };
         /** Names */
         Names: {

@@ -357,7 +357,7 @@ async def test_photo_and_items_added_by_hand_move_with_the_receipt(
     move = f"{waiting_url(anna.id, receipt_id)}/move"
 
     moved = await anna.client.post(
-        move, json={"destination_id": cabin, "lines": [*lines, butter], "opened_lines": 2}
+        move, json={"destination_id": cabin, "lines": [*lines, butter], "opened_by_hand": []}
     )
 
     assert moved.status_code == 200, moved.text
@@ -379,7 +379,7 @@ async def test_photo_and_items_added_by_hand_move_with_the_receipt(
     salt = {"text": None, "name": "Salz", "units": 1, "manual": True}
     back = await anna.client.post(
         f"{waiting_url(cabin, receipt_id)}/move",
-        json={"destination_id": anna.id, "lines": [*lines, salt], "opened_lines": 3},
+        json={"destination_id": anna.id, "lines": [*lines, salt], "opened_by_hand": ["Butter"]},
     )
     assert back.status_code == 200, back.text
     returned = await reopened(anna, receipt_id)
@@ -399,7 +399,7 @@ async def test_a_move_refuses_more_items_by_hand_than_a_receipt_has(
 
     refused = await anna.client.post(
         f"{waiting_url(anna.id, receipt_id)}/move",
-        json={"destination_id": cabin, "lines": [*lines, *many], "opened_lines": 2},
+        json={"destination_id": cabin, "lines": [*lines, *many], "opened_by_hand": []},
     )
 
     assert refused.status_code == 413
@@ -414,7 +414,7 @@ async def with_butter(home: Home, reads: Reads) -> tuple[str, str, list[dict[str
     receipt_id = (await scan(home, jpeg()))["waiting_id"]
     lines = [{"text": name, "name": name, "units": 1} for name in ("H-MILCH", "SCHLAGSAHNE")]
     lines.append({"text": None, "name": "Butter", "units": 1, "manual": True})
-    moved = await move(home, home.id, cabin, receipt_id, lines=lines, opened_lines=2)
+    moved = await move(home, home.id, cabin, receipt_id, lines=lines, opened_by_hand=[])
     assert moved == 200
     return cabin, receipt_id, lines
 
@@ -438,9 +438,14 @@ async def test_an_outdated_review_cannot_move_a_receipt_and_drop_what_was_added_
 ) -> None:
     cabin, receipt_id, lines = await with_butter(anna, reads)
 
-    refused = await move(anna, cabin, anna.id, receipt_id, lines=lines[:2], opened_lines=2)
+    salt = {"text": None, "name": "Salz", "units": 1, "manual": True}
 
-    assert refused == 409
+    added = await move(anna, cabin, anna.id, receipt_id, lines=lines[:2], opened_by_hand=[])
+    swapped = await move(
+        anna, cabin, anna.id, receipt_id, lines=[*lines[:2], salt], opened_by_hand=["Salz"]
+    )
+
+    assert (added, swapped) == (409, 409)
     assert await names(anna, cabin, receipt_id) == [
         ("H-MILCH", False),
         ("SCHLAGSAHNE", False),
@@ -453,14 +458,16 @@ async def test_an_item_by_hand_that_the_review_removed_stays_behind(
 ) -> None:
     cabin, receipt_id, lines = await with_butter(anna, reads)
 
-    assert await move(anna, cabin, anna.id, receipt_id, lines=lines[:2], opened_lines=3) == 200
+    moved = await move(anna, cabin, anna.id, receipt_id, lines=lines[:2], opened_by_hand=["Butter"])
+
+    assert moved == 200
 
     assert await names(anna, anna.id, receipt_id) == [("H-MILCH", False), ("SCHLAGSAHNE", False)]
 
 
 async def test_an_older_app_moves_a_receipt_with_an_item_by_hand(anna: Home, reads: Reads) -> None:
     cabin, receipt_id, lines = await with_butter(anna, reads)
-    # It knows neither how many lines it opened nor that one was added by hand.
+    # It does not know that one was added by hand.
     lines = [{key: line[key] for key in ("text", "name", "units")} for line in lines]
 
     assert await move(anna, cabin, anna.id, receipt_id, lines=lines[:2]) == 409

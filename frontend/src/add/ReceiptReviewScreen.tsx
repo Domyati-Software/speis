@@ -11,6 +11,7 @@ import { useReceiptSteps } from "./firstReceipt";
 import { ReceiptList } from "./ReceiptList";
 import {
   commitReceipt,
+  namesByHand,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
@@ -124,7 +125,7 @@ export function ReceiptReviewScreen({
                 open: () =>
                   moves.open({
                     id: waitingId,
-                    reviewed: { review, openedLines: read.items.length },
+                    reviewed: { review, openedByHand: namesByHand(read.items) },
                   }),
               }
             : undefined

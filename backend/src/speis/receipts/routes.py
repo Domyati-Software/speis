@@ -73,6 +73,7 @@ from speis.receipts.stores import (
 from speis.receipts.waiting import (
     Kept,
     ParkReceiptLine,
+    PrintedName,
     ReceiptChanged,
     ReviewEdits,
     WaitingReceiptSummary,
@@ -244,8 +245,8 @@ def _refusal(code: str | None, *, default: str) -> HTTPException:
 class MoveReceipt(Struct):
     destination_id: UUID
     lines: list[ParkReceiptLine] | None = None
-    # How many lines the receipt had when the review of `lines` was opened.
-    opened_lines: int | None = None
+    # The items added by hand that the receipt had when the review of `lines` was opened.
+    opened_by_hand: list[PrintedName] | None = None
 
 
 class ParkReceipt(Struct):
@@ -745,7 +746,7 @@ class ReceiptsController(Controller):
             if sum(line.manual for line in data.lines) > MAX_SEARCH_KEYS:
                 raise ClientException("receipt_too_large", status_code=413)
             try:
-                row.lines = reviewed_lines(row.lines, data.lines, data.opened_lines)
+                row.lines = reviewed_lines(row.lines, data.lines, data.opened_by_hand)
             except ReceiptChanged as error:
                 raise ClientException("receipt_changed", status_code=409) from error
         row.household_id = data.destination_id

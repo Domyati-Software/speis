@@ -231,10 +231,16 @@ export function receiptReview(
   };
 }
 
+/** The items added by hand, in order. A receipt that has others by now was changed elsewhere, as
+ * the lines that were read always stay. */
+export function namesByHand(lines: readonly Pick<ReceiptItem, "name" | "manual">[]): string[] {
+  return lines.filter((line) => line.manual).map((line) => line.name);
+}
+
 /**
- * The review of a receipt that came back from an undone move: the `original` with all its choices,
- * or the receipt as saved. Moving saved every row of the original, so another count means that the
- * receipt changed in between.
+ * The review of a receipt that came back from an undone move: the choices of the `original`, which
+ * the move saved, on what is known of the receipt by now. It opens as saved if it was changed in
+ * between.
  */
 export function restoredReview(
   read: Receipt,
@@ -242,9 +248,15 @@ export function restoredReview(
   original?: ReceiptReview,
 ): ReceiptReview {
   const current = receiptReview(read, context);
-  if (original?.rows.length !== read.items.length) return current;
-  const { linked, captureId, waitingId } = current;
-  return { ...original, linked, captureId, waitingId };
+  if (!original) return current;
+  const saved = namesByHand(read.items);
+  const sent = namesByHand(original.rows);
+  if (saved.length !== sent.length || saved.some((name, i) => name !== sent[i])) return current;
+  return {
+    ...current,
+    rows: original.rows.map((row, i) => ({ ...row, boxes: current.rows[i]?.boxes })),
+    pendingCreates: original.pendingCreates,
+  };
 }
 
 export function moveLines(review: ReceiptReview) {

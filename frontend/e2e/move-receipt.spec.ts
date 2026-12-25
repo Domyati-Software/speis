@@ -146,7 +146,7 @@ test("a review does not move once somebody else added an item to its receipt", a
   await post(`${path(source)}/${id}/move`, {
     destination_id: destination,
     lines: [milk, { name: "Butter", text: null, units: 1, manual: true }],
-    opened_lines: 1,
+    opened_by_hand: [],
   });
   await post(`${path(destination)}/${id}/move`, { destination_id: source });
 

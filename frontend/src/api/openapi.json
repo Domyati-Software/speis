@@ -9268,10 +9268,13 @@
                             }
                         ]
                     },
-                    "opened_lines": {
+                    "opened_by_hand": {
                         "oneOf": [
                             {
-                                "type": "integer"
+                                "items": {
+                                    "type": "string"
+                                },
+                                "type": "array"
                             },
                             {
                                 "type": "null"

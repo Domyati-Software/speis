@@ -217,15 +217,15 @@ class ReceiptChanged(Exception):
 
 
 def reviewed_lines(
-    saved: Sequence[dict[str, Any]], sent: Sequence[ParkReceiptLine], opened: int | None
+    saved: Sequence[dict[str, Any]], sent: Sequence[ParkReceiptLine], opened: list[str] | None
 ) -> list[dict[str, Any]]:
     """The saved lines with what a review made of them. The lines that were read stay, with the
     parser's own fields. The items added by hand are replaced by the review's, as long as it was
-    `opened` with as many lines as are saved. An app from before that number was sent knows of no
-    items by hand, so it has to send every saved line."""
+    `opened` with the ones that are saved. An app from before it sent their names knows of no items
+    by hand, so it has to send every saved line."""
     read, added = list(sent), []
     if opened is not None:
-        if opened != len(saved):
+        if opened != [line["name"] for line in saved if line.get("manual")]:
             raise ReceiptChanged
         saved = [line for line in saved if not line.get("manual")]
         read = [line for line in sent if not line.manual]
