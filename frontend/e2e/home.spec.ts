@@ -214,7 +214,9 @@ test("eating the last yogurt keeps the report and links to the automatic restock
   await expect(month).toHaveAccessibleName(/\b1 Gegessen\b/);
   await expect(month).not.toHaveAccessibleName(/\b(Weggeworfen|Eingefroren)\b/);
   await page.getByRole("link", { name: "Einkaufsliste 1 offen", exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "Joghurt", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("checkbox", { name: "Joghurt von selbst hinzugefügt", exact: true }),
+  ).toBeVisible();
 });
 
 test("the shopper name wraps and the report survives an unavailable savings trend", async ({
