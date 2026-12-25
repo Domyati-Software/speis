@@ -28,11 +28,16 @@ async function askServer() {
  * Keeps the app on the server's build. Reloads when a new version takes over, and when the app
  * comes back asks the server which build it has (see `useNewVersion`) and, after a while away,
  * lets the service worker fetch it. A first install takes over a page that already runs the new
- * code, so it does not reload.
+ * code, so it does not reload. Call it before anything the app waits for, or the page misses a
+ * version that takes over meanwhile, and the service worker reloads it at another screen (`sw.ts`).
  */
 export function keepUpdated() {
   const workers = navigator.serviceWorker;
-  if (workers?.controller) workers.addEventListener("controllerchange", () => location.reload());
+  let controlled = Boolean(workers?.controller);
+  workers?.addEventListener("controllerchange", () => {
+    if (controlled) location.reload();
+    controlled = true;
+  });
   // The browser checks the service worker itself on start, so only a return counts as away.
   let hiddenAt = Date.now();
   let askedAt = 0;

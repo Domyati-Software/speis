@@ -192,6 +192,21 @@ async function expectGone(context: BrowserContext, { own, list }: { own: string;
   await expect(fresh).toHaveURL(`/h/${own}`);
   await expect(fresh.getByRole("link", { name: "Vorrat", exact: true })).toBeVisible();
   expect((await savedAnswers(fresh)).households).toEqual([own]);
+  await fresh.close();
+}
+
+/** One launch with a connection brings back everything they may still see, and nothing else. */
+async function expectRecovery(context: BrowserContext, home: { own: string; list: string }) {
+  await context.unroute("**/api/**");
+  const fresh = await context.newPage();
+  await fresh.goto(home.list);
+  await expect(fresh).toHaveURL(`/h/${home.own}`);
+  await expect
+    .poll(() => savedNames(fresh))
+    .toEqual(expect.arrayContaining(["household", "me", "stock"]));
+  await expect.poll(async () => (await savedAnswers(fresh)).households).toEqual([home.own]);
+  await fresh.close();
+  await expectGone(context, home);
 }
 
 for (const [clock, offset] of [
@@ -261,8 +276,8 @@ const saveAsEarlierVersion = (page: Page, profile: { lists: string[] } | "failed
     profile,
   );
 
-// A tab of the earlier version does not reload when it opened before a service worker was there, or
-// when the update came while it was still starting.
+// The service worker reloads every open tab after an update (`takeover.spec.ts`). These cover the tabs
+// it cannot reach, and what a tab saved just before.
 for (const [then, failed] of [
   ["saves once more", false],
   ["saves once more after its requests failed", true],
@@ -292,9 +307,10 @@ test("a household someone was removed from while Speis was rolled back stays gon
   await saveAsEarlierVersion(page, { lists: [home.own] });
   await page.close();
   await expectGone(context, home);
+  await expectRecovery(context, home);
 });
 
-// Nothing on the device tells these apart from an open tab after an update, so the household stays.
+// Nothing on the device tells these apart from a tab that outlived an update, so the household stays.
 for (const [then, copy] of [
   ["an older tab of it saved last", ({ own, shared }) => ({ lists: [own, shared] })],
   ["its requests failed", () => "failed"],
@@ -317,13 +333,8 @@ for (const [then, copy] of [
     const fresh = await context.newPage();
     await fresh.goto(home.list);
     await expect(food(fresh, "Kerzen")).toBeVisible();
-
-    await context.unroute("**/api/**");
-    await fresh.goto(home.list);
-    await expect(fresh).toHaveURL(`/h/${home.own}`);
-    await expect.poll(async () => (await savedAnswers(fresh)).households).toEqual([home.own]);
     await fresh.close();
-    await expectGone(context, home);
+    await expectRecovery(context, home);
   });
 }
 

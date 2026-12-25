@@ -416,23 +416,33 @@ describe("a copy saved by an earlier version", () => {
       expect(await saved(me, stock, shared)).toEqual(first);
       return first;
     }
+    /** One launch with a connection fills the records again. */
+    async function expectRefill() {
+      const connected = await openTab();
+      await connected.ask(me, profile("home", "home"));
+      await connected.ask(stock, "oats");
+      expect(await saved(me, stock, shared)).toEqual([profile("home", "home"), "oats", undefined]);
+    }
     const both = profile("home", "home", "shared");
     const nothing = [undefined, undefined, undefined];
 
     test("takes away the household it learned is gone", async () => {
       const text = copy([[me, profile("home", "home"), "success"]]);
       expect(await open(both, text)).toEqual([profile("home", "home"), "milk", undefined]);
+      await expectRefill();
     });
 
     test("takes it away however old it is", async () => {
       const text = copy([[me, profile("home", "home"), "success"]], START - 8 * DAY * 1000);
       expect(await open(both, text)).toEqual([profile("home", "home"), "milk", undefined]);
+      await expectRefill();
     });
 
     test("leaves a main household that is still there", async () => {
       const text = copy([[me, profile("home", "home"), "success"]]);
       const ours = profile("shared", "home", "shared");
       expect(await open(ours, text)).toEqual([profile("home", "home"), "milk", undefined]);
+      await expectRefill();
     });
 
     test("does not bring back the household this version learned is gone", async () => {
@@ -463,6 +473,7 @@ describe("a copy saved by an earlier version", () => {
       ["is empty", copy([])],
     ])("takes nothing away when it %s", async (_, text) => {
       expect(await open(both, text)).toEqual([both, "milk", "their list"]);
+      await expectRefill();
     });
 
     test.each([
@@ -471,6 +482,7 @@ describe("a copy saved by an earlier version", () => {
       ["has a shape the app no longer reads", copy([[me, both, "success"]], START, "2")],
     ])("leaves nothing when it %s", async (_, text) => {
       expect(await open(both, text)).toEqual(nothing);
+      await expectRefill();
     });
 
     test("does not come back once this version's own answers are over a week old", async () => {
@@ -478,6 +490,7 @@ describe("a copy saved by an earlier version", () => {
       expect(await open(profile("home", "home"), text, 8 * DAY)).toEqual(nothing);
       await set(blob, text);
       expect(await saved(me, stock, shared)).toEqual(nothing);
+      await expectRefill();
     });
   });
 
