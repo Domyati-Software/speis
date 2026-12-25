@@ -17,7 +17,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 _AMOUNT = r"-?\d{1,4}[.,]\d\d"
 # The eBon has no name above the items, as the logo is an image. Its first line is the till's:
@@ -87,9 +87,10 @@ def parse_dm(text: str, *, photo: bool = False) -> ParsedReceipt:
         header is None and (len(items) < 2 or total_cents != paid or not _dm_layout(rows))
     ):
         raise NotAReceipt
-    return ParsedReceipt(
+    return checked(
         [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
-        amount_missing(total_cents, paid),
+        total_cents,
+        paid,
     )
 
 

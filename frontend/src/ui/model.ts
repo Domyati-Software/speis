@@ -439,7 +439,21 @@ export type ReceiptItem = {
   };
   match: FoodMatch | ({ kind: "unknown" } & UnknownHint) | { kind: "not_food" };
   unitPriceCents?: number | null;
+  /** Where the line is on the receipt's photos. */
+  boxes?: readonly PhotoBox[];
+  /** A member added it by hand before the receipt moved to this household. */
+  manual?: boolean;
 };
+
+/** A printed word on a page: its corners as [x, y], clockwise from where its text starts, as
+ * fractions of the image's width and height. On tilted paper it is tilted too. */
+export type PhotoBox = { page: number; corners: readonly (readonly number[])[] };
+
+/** The photo of a receipt that was read incompletely: the images uploaded just now, or the pages
+ * that wait with the receipt on the server. An id stands for one image and never for a newer one. */
+export type ReceiptPhotos =
+  | { kind: "local"; files: readonly Blob[] }
+  | { kind: "saved"; receiptId: string; ids: readonly string[] };
 
 /** What the receipt itself shows was not read: items it counts, or an amount its total has
  * over the lines read. */
@@ -447,12 +461,21 @@ export type Missing =
   | { type: "items_missing"; count: number }
   | { type: "amount_missing"; cents: number };
 
+/** What Speis knows of a receipt that it read incompletely. */
+export type Incomplete = {
+  missing: Missing;
+  /** The total it prints, null when none was read. */
+  totalCents: number | null;
+  /** Null when no line that was read has a place on the photo. */
+  photos: ReceiptPhotos | null;
+};
+
 /** `store` is the parser that read it: rewe, aldi, ... `captureId` is the photo's capture when
  * receipt collection kept it, which takes the review once the receipt is added. */
 export type Receipt = {
   recentAdds?: components["schemas"]["RecentAdd"][];
   items: ReceiptItem[];
-  missing: Missing | null;
+  incomplete: Incomplete | null;
   store: string;
   captureId: string | null;
   /** The waiting receipt it is saved as, until someone adds it or throws it away. */

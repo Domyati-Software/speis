@@ -30,6 +30,7 @@ import {
   type WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
+import { ApiError } from "./api";
 import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
@@ -656,10 +657,31 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      return toReceipt(answer, map, links);
+      const receipt = toReceipt(answer, map, links);
+      // The images are here already, so the review shows them without loading them again.
+      return receipt.incomplete?.photos && upload.kind === "photo"
+        ? {
+            ...receipt,
+            incomplete: { ...receipt.incomplete, photos: { kind: "local", files: upload.files } },
+          }
+        : receipt;
     },
     [speis, queryClient, householdId],
   );
+}
+
+/** One page of the photo that waits with a receipt. It stays in memory only, and one that is gone
+ * or was replaced (404) is not asked for again. */
+export function useReceiptPhoto(householdId: string, receiptId: string, photoId: string) {
+  const data = useData();
+  return useQuery({
+    queryKey: ["receiptPhoto", householdId, receiptId, photoId],
+    queryFn: () => data.receiptPhoto(householdId, receiptId, photoId),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 5 * 60 * 1000,
+    retry: (failures, error) =>
+      failures < 2 && !(error instanceof ApiError && error.status === 404),
+  });
 }
 
 export function useMailFailures(householdId: string) {

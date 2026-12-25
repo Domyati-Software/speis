@@ -15,7 +15,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 # OCR reads `,` as `.` on some photos. SPAR prints the tax letter after the amount: A for 10 %,
 # B for 20 %, C and D for the other rates, E for 0 % deposits and K for 4.9 % basics.
@@ -81,4 +81,4 @@ def parse_spar(text: str) -> ParsedReceipt:
     total_cents = cents(total[1].replace(".", ","))
     if len(items) < (1 if header is not None else 2) or (header is None and total_cents != read):
         raise NotAReceipt
-    return ParsedReceipt(items, amount_missing(total_cents, read))
+    return checked(items, total_cents, read)

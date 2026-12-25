@@ -17,6 +17,7 @@ from speis.receipts.lines import (
     receipt_text,
     units,
 )
+from speis.receipts.verify import printed_total
 
 _EURO = r"(?:€|EUR\b)"
 _MONEY = rf"(?:-\s*{_EURO}\s*|{_EURO}\s*-?\s*){NUMBER_ANY}|-?{NUMBER_ANY}\s*{_EURO}"
@@ -143,7 +144,9 @@ def _gross_total_cents(line: str) -> int | None:
     return None
 
 
-def _reconcile_net_table(rows: list[_NetRow], vat_entries: list[_VatEntry]) -> ParsedReceipt | None:
+def _reconcile_net_table(
+    rows: list[_NetRow], vat_entries: list[_VatEntry], gross: int
+) -> ParsedReceipt | None:
     if len(rows) < 2:
         return None
     row_nets: dict[str, int] = defaultdict(int)
@@ -163,7 +166,7 @@ def _reconcile_net_table(rows: list[_NetRow], vat_entries: list[_VatEntry]) -> P
         net_unit = Decimal(row.total_cents) / Decimal(100 * row.qty)
         price = gross_unit_cents(net_unit, rates[row.tax_key])
         items.append(ReceiptLine(row.name, row.name, units(row.qty), price))
-    return ParsedReceipt(items) if items else None
+    return ParsedReceipt(items, total_cents=printed_total(gross)) if items else None
 
 
 def parse_net_table(texts: list[str]) -> ParsedReceipt | None:
@@ -191,7 +194,7 @@ def parse_net_table(texts: list[str]) -> ParsedReceipt | None:
             continue
         if vat_entries and (gross := _gross_total_cents(line)) is not None:
             if gross == sum(entry.gross_cents for entry in vat_entries):
-                return _reconcile_net_table(rows, vat_entries)
+                return _reconcile_net_table(rows, vat_entries, gross)
             continue
         if entry := _parse_vat_entry(line):
             pending.clear()

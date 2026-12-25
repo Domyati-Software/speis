@@ -17,7 +17,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 # The logo prints `Netto` over `Marken-Discount`. `Netto` alone is no header: the tax table
 # under the total heads a column with it.
@@ -99,9 +99,10 @@ def parse_netto(text: str) -> ParsedReceipt:
         header is None and (len(items) < 2 or total_cents != paid or not total["count"])
     ):
         raise NotAReceipt
-    return ParsedReceipt(
+    return checked(
         [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
-        amount_missing(total_cents, paid),
+        total_cents,
+        paid,
     )
 
 

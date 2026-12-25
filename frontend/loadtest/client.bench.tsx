@@ -188,7 +188,7 @@ test("client", async () => {
     unitPriceCents: 119,
   }));
   const review = receiptReview(
-    { items, store: "rewe", missing: null, captureId: null, waitingId: null },
+    { items, store: "rewe", incomplete: null, captureId: null, waitingId: null },
     ctx,
   );
   const added = commitReceipt(review, ctx);
@@ -258,7 +258,7 @@ test("client", async () => {
     () =>
       commitReceipt(
         receiptReview(
-          { items, store: "rewe", missing: null, captureId: null, waitingId: null },
+          { items, store: "rewe", incomplete: null, captureId: null, waitingId: null },
           ctx,
         ),
         ctx,

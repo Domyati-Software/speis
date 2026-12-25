@@ -101,8 +101,8 @@ def test_a_subtotal_is_never_an_item() -> None:
     rows = "MILCH  1,00 A\nBROT  2,00 B\nZWISCHENSUMME  3,00 A\nSUMME:  3,00"
     items = [ReceiptLine("MILCH", "MILCH", 1, 100), ReceiptLine("BROT", "BROT", 1, 200)]
 
-    assert parse_spar(rows) == ParsedReceipt(items)
-    assert parse_spar(f"SPAR\n{rows}") == ParsedReceipt(items)
+    assert parse_spar(rows) == ParsedReceipt(items, total_cents=300)
+    assert parse_spar(f"SPAR\n{rows}") == ParsedReceipt(items, total_cents=300)
 
 
 @pytest.mark.parametrize(

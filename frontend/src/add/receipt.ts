@@ -10,10 +10,11 @@ import type { ApiReviewedLine, Command } from "../data/speis";
 import type {
   DateKind,
   FoodChoice,
+  Incomplete,
   IsoDate,
   Location,
   MatchedScan,
-  Missing,
+  PhotoBox,
   Receipt,
   ReceiptItem,
   ReviewEdits,
@@ -65,6 +66,10 @@ export type ReceiptRow = {
   unitPriceCents?: number | null;
   /** Kept for the review of a collected photo, which says what the member changed. */
   offered: ReceiptItem["offered"];
+  boxes?: readonly PhotoBox[];
+  /** An item that Speis missed and the member added. Nothing printed is known of it: `text` is
+   * null, so it links nothing, and `name` is its food's. */
+  manual?: true;
   line:
     | {
         kind: "food";
@@ -97,8 +102,7 @@ export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
-  /** What the receipt itself shows was not read. */
-  missing: Missing | null;
+  incomplete: Incomplete | null;
   /** The store that printed it, so its links say where a line came from. */
   store: string;
   /** Custom foods created during review; sent only when the receipt is actually added. */
@@ -109,19 +113,21 @@ export type ReceiptReview = {
   waitingId: string | null;
 };
 
+/** The food for a line, or for an item added by hand, as the food search and New product give it. */
+export type FoodPick = {
+  food: FoodChoice;
+  variant?: string | null;
+  create?: CreateFoodCommand;
+  createCategory?: CreateCategoryCommand;
+  location?: Location;
+  expiry?: { expiresOn: IsoDate; dateKind: DateKind } | null;
+};
+
 export type ReceiptEvent =
   | { type: "toggle"; index: number }
   | { type: "confirm_scan"; index: number; result: MatchedScan }
-  | {
-      type: "pick";
-      index: number;
-      food: FoodChoice;
-      variant?: string | null;
-      create?: CreateFoodCommand;
-      createCategory?: CreateCategoryCommand;
-      location?: Location;
-      expiry?: { expiresOn: IsoDate; dateKind: DateKind } | null;
-    }
+  | ({ type: "pick"; index: number } & FoodPick)
+  | ({ type: "add_manual" } & FoodPick)
   | { type: "not_food"; index: number }
   | { type: "is_food"; index: number }
   | (DraftEdit & { index: number });
@@ -141,15 +147,24 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store, captureId, waitingId, recentAdds }: Receipt,
+  { items, incomplete, store, captureId, waitingId, recentAdds }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
   // Allocate just once at review creation. Refetches never reset the member's choices.
   const allocate = recentAllocator(recentAdds);
-  const rows = items.map(({ text, name, units, match, unitPriceCents, offered }): ReceiptRow => {
+  const rows = items.map((item): ReceiptRow => {
+    const { text, name, units, match, unitPriceCents, offered, boxes, manual } = item;
     const price = unitPriceCents == null ? {} : { unitPriceCents };
-    const row = { text, name, units, offered, ...price };
+    const row = {
+      text,
+      name,
+      units,
+      offered,
+      ...price,
+      ...(boxes && { boxes }),
+      ...(manual && { manual }),
+    };
     if (match.kind === "unknown") {
       return {
         ...row,
@@ -208,7 +223,7 @@ export function receiptReview(
   return {
     rows: reconciled,
     linked,
-    missing,
+    incomplete,
     store,
     pendingCreates: [],
     captureId,
@@ -216,42 +231,73 @@ export function receiptReview(
   };
 }
 
+/** The items added by hand, in order. A receipt that has others by now was changed elsewhere, as
+ * the lines that were read always stay. */
+export function namesByHand(lines: readonly Pick<ReceiptItem, "name" | "manual">[]): string[] {
+  return lines.filter((line) => line.manual).map((line) => line.name);
+}
+
+/**
+ * The review of a receipt that came back from an undone move: the choices of the `original`, which
+ * the move saved, on what is known of the receipt by now. It opens as saved if it was changed in
+ * between.
+ */
+export function restoredReview(
+  read: Receipt,
+  context: UnpackContext,
+  original?: ReceiptReview,
+): ReceiptReview {
+  const current = receiptReview(read, context);
+  if (!original) return current;
+  const saved = namesByHand(read.items);
+  const sent = namesByHand(original.rows);
+  if (saved.length !== sent.length || saved.some((name, i) => name !== sent[i])) return current;
+  return {
+    ...current,
+    rows: original.rows.map((row, i) => ({ ...row, boxes: current.rows[i]?.boxes })),
+    pendingCreates: original.pendingCreates,
+  };
+}
+
 export function moveLines(review: ReceiptReview) {
-  return review.rows.map(({ text, name, units, unitPriceCents, edits, offered }) => ({
+  return review.rows.map(({ text, name, units, unitPriceCents, edits, offered, manual }) => ({
     text,
     name,
     // Automatic deductions belong to the source household only.
     units: edits?.units_changed ? units : offered.units,
     unit_price_cents: unitPriceCents ?? null,
     edits,
+    ...(manual && { manual }),
   }));
 }
 
-/** How the member left each line when they added the receipt, for its capture. */
+/** How the member left each line that was read when they added the receipt, for its capture. */
 export function reviewedLines({ rows }: ReceiptReview): ApiReviewedLine[] {
-  return rows.map(({ text, name, units, offered, line }) => {
-    const food = line.kind === "food" ? line.draft.food : null;
-    return {
-      text,
-      name,
-      read_units: offered.units,
-      units,
-      offered: offered.kind,
-      offered_food_id: offered.foodId,
-      offered_variant: offered.variant,
-      outcome:
-        line.kind === "food"
-          ? line.checked
-            ? "added"
-            : "unchecked"
-          : line.kind === "not_food"
-            ? "not_food"
-            : "no_food",
-      food_id: food?.id ?? null,
-      food_name: food?.names.de ?? null,
-      variant: line.kind === "food" ? normalizeVariant(line.draft.variant) : null,
-    };
-  });
+  return rows
+    .filter((row) => !row.manual)
+    .map(({ text, name, units, offered, line }) => {
+      const food = line.kind === "food" ? line.draft.food : null;
+      return {
+        text,
+        name,
+        read_units: offered.units,
+        units,
+        offered: offered.kind,
+        offered_food_id: offered.foodId,
+        offered_variant: offered.variant,
+        outcome:
+          line.kind === "food"
+            ? line.checked
+              ? "added"
+              : "unchecked"
+            : line.kind === "not_food"
+              ? "not_food"
+              : "no_food",
+        food_id: food?.id ?? null,
+        food_name: food?.names.de ?? null,
+        variant: line.kind === "food" ? normalizeVariant(line.draft.variant) : null,
+      };
+    });
 }
 
 function pickedLine(row: ReceiptRow, draft: Draft): Extract<ReceiptRow["line"], { kind: "food" }> {
@@ -341,6 +387,18 @@ export function receipt(
   context: UnpackContext,
 ): ReceiptReview {
   const { rows } = review;
+  if (event.type === "add_manual") {
+    const row: ReceiptRow = {
+      text: null,
+      name: event.food.names.de,
+      units: 1,
+      offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+      manual: true,
+      line: { kind: "needs_food" },
+    };
+    const index = rows.length;
+    return receipt({ ...review, rows: [...rows, row] }, { ...event, type: "pick", index }, context);
+  }
   const target = rows[event.index];
   if (!target) return review;
   const pick = (
@@ -368,7 +426,8 @@ export function receipt(
       ...(selection.type === "confirm_scan" && { pack_size: draft.packSize }),
     };
     const line = pickedLine(row, draft);
-    return { ...row, edits, line: old ? applyEdits(line, edits, context) : line };
+    const name = row.manual ? draft.food.names.de : row.name;
+    return { ...row, name, edits, line: old ? applyEdits(line, edits, context) : line };
   };
   const sameText = (change: (row: ReceiptRow) => ReceiptRow) =>
     rows.map((row) =>
@@ -432,6 +491,7 @@ export function receipt(
       };
     }
     case "not_food":
+      if (target.manual) return withRows(rows.filter((row) => row !== target));
       return withRows(
         sameText((row) => ({
           ...row,
