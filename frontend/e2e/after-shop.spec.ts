@@ -4,6 +4,7 @@ import {
   day,
   daysAgo,
   foodId,
+  forward,
   fridge,
   receiptPdf,
   sendCommands,
@@ -61,6 +62,17 @@ async function addReceipt(page: Page, pdf = CREAM, count = 1) {
     .getByRole("region", { name: "Kassenbon" })
     .getByRole("button", { name: `${count} hinzufügen` })
     .click();
+}
+
+/** A household whose mailed receipts go into the stock on their own, on a clock the test can move. */
+async function signInWithAutomaticReceipts(page: Page) {
+  const householdId = await signIn(page);
+  await page.clock.install();
+  await page.goto(`/h/${householdId}/settings/receipt-mail`);
+  const toggle = page.getByRole("switch", { name: "Bekannte eBons automatisch hinzufügen" });
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+  return householdId;
 }
 
 /** Where a control stands, in whole pixels. */
@@ -309,6 +321,151 @@ test("the count of questions is the same on every tab, and a new receipt starts 
   await addReceipt(page, receiptPdf("BROT                2,09 B"));
   await expect(card(page).getByText("1 / 2", { exact: true })).toBeVisible();
 });
+
+/** Foods opened last week, each with the receipt line that buys it again. */
+async function openedLastWeek(page: Page, householdId: string, foods: Record<string, string>) {
+  const location_id = await fridge(page, householdId);
+  const lots = [];
+  for (const [text, name] of Object.entries(foods)) {
+    const lot = { food_id: await foodId(page, householdId, name), location_id, expires_on: day(1) };
+    lots.push(lot);
+    await sendCommands(page, householdId, [
+      { type: "link_receipt_text", text, food_id: lot.food_id },
+      { type: "add", occurred_at: daysAgo(6), ...lot, date_kind: "best_before", units: 1 },
+      { type: "open", occurred_at: daysAgo(5), lot },
+    ]);
+  }
+  return lots;
+}
+
+test("a question settled from its row on Home leaves the count, and the one on screen keeps its number", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  await openedLastWeek(page, householdId, { MILCH: "Milch", BUTTER: "Butter", SAHNE: "Sahne" });
+  await page.reload();
+  await addReceipt(
+    page,
+    receiptPdf(
+      "MILCH               1,89 B\nBUTTER              1,99 B\nSAHNE               0,99 B",
+    ),
+    3,
+  );
+  await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
+  const question = await card(page).locator("legend").textContent();
+  const other = question?.includes("Butter") ? "Sahne" : "Butter";
+
+  await page
+    .getByRole("button", { name: `Aufessen · ${other}` })
+    .first()
+    .click();
+
+  await expect(card(page).getByText("1 / 2", { exact: true })).toBeVisible();
+  await expect(card(page).locator("legend")).toHaveText(question ?? "");
+});
+
+const imported = (page: Page) =>
+  page.getByRole("article").filter({ hasText: "automatisch hinzugefügt" });
+
+/** Waits until the page has asked the server for nothing for a second, so it has the stock. */
+async function quiet(page: Page) {
+  let last = Date.now();
+  const busy = () => {
+    last = Date.now();
+  };
+  page.on("request", busy);
+  page.on("response", busy);
+  await expect.poll(() => Date.now() - last).toBeGreaterThan(1000);
+  page.off("request", busy);
+  page.off("response", busy);
+}
+
+/**
+ * Settles `lots` on another device, mails `items`, and lets Home's next look find the receipt.
+ * The page still has the stock from before. With `late`, the current one reaches it only once
+ * the receipt is on screen.
+ */
+async function settledElsewhereThenMailed(
+  page: Page,
+  householdId: string,
+  lots: object[],
+  late: boolean,
+  items: string[],
+) {
+  await quiet(page);
+  let release = () => {};
+  const shown = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  if (late) {
+    await page.route("**/api/households/*/stock", async (route) => {
+      await shown;
+      await route.continue();
+    });
+  }
+  await sendCommands(
+    page,
+    householdId,
+    lots.map((lot) => ({ type: "confirm", lot })),
+  );
+  await forward(page, householdId, ...items);
+  await page.clock.fastForward(31_000);
+  await expect(imported(page)).toBeVisible();
+  release();
+}
+
+for (const late of [false, true]) {
+  const when = late ? ", also when the stock is late" : "";
+
+  test(`a mailed receipt counts its own questions${when}`, async ({ page }) => {
+    const householdId = await signInWithAutomaticReceipts(page);
+    const [milk] = await openedLastWeek(page, householdId, {
+      MILCH: "Milch",
+      BUTTER: "Butter",
+      SAHNE: "Sahne",
+    });
+    await page.goto(`/h/${householdId}`);
+    await addReceipt(page, receiptPdf("MILCH               1,89 B"));
+    await expect(card(page).getByRole("group", { name: /^Noch Milch vom / })).toBeVisible();
+
+    await settledElsewhereThenMailed(page, householdId, [milk ?? {}], late, [
+      "BUTTER    1,99 B",
+      "SAHNE     0,99 B",
+    ]);
+
+    await expect(
+      card(page).getByRole("group", { name: /^Noch (Butter|Sahne) vom / }),
+    ).toBeVisible();
+    await expect(card(page).getByText("1 / 2", { exact: true })).toBeVisible();
+  });
+
+  test(`a mailed receipt asks its question after three settled elsewhere${when}`, async ({
+    page,
+  }) => {
+    const householdId = await signInWithAutomaticReceipts(page);
+    const lots = await openedLastWeek(page, householdId, {
+      MILCH: "Milch",
+      BUTTER: "Butter",
+      SAHNE: "Sahne",
+      JOGHURT: "Joghurt",
+    });
+    await page.goto(`/h/${householdId}`);
+    await addReceipt(
+      page,
+      receiptPdf(
+        "MILCH               1,89 B\nBUTTER              1,99 B\nSAHNE               0,99 B",
+      ),
+      3,
+    );
+    await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
+
+    await settledElsewhereThenMailed(page, householdId, lots.slice(0, 3), late, [
+      "JOGHURT   0,79 B",
+    ]);
+
+    await expect(card(page).getByRole("group", { name: /^Noch Joghurt vom / })).toBeVisible();
+  });
+}
 
 test("a receipt with nothing to ask about shows no card", async ({ page }) => {
   await signIn(page);

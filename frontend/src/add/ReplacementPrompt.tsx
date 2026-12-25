@@ -15,6 +15,8 @@ export function ReplacementPrompt({
   householdId,
   item,
   illustrated = false,
+  onAnswer,
+  onUndone,
   className = "",
 }: {
   householdId: string;
@@ -22,6 +24,9 @@ export function ReplacementPrompt({
   item: StockItem;
   /** Leads with the food's tile, where no row above shows the food already. */
   illustrated?: boolean;
+  onAnswer?: () => void;
+  /** Runs once the stock shows the lot as it was before the answer. */
+  onUndone?: () => void;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -36,11 +41,14 @@ export function ReplacementPrompt({
 
   const answer = (kind: "still" | "eaten" | "discarded") => {
     const { command, effect } = answerCommand(item, kind);
+    onAnswer?.();
     undoable(
       command,
       effect.kind === "still"
         ? t("add.replaced.kept", { name })
         : answerToastMessage(t, name, item, effect),
+      [],
+      onUndone,
     );
   };
 

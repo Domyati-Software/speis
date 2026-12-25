@@ -1,5 +1,5 @@
 import { Link, useMatch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeCheckReminder } from "../data/checkReminder";
 import { useServerChange } from "../household/parts";
@@ -10,6 +10,7 @@ import { PrimaryButton, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { StorageArt } from "../ui/StorageArt";
 import {
+  forgetAnswer,
   forgetShop,
   formatBookedAt,
   formatQuickDelay,
@@ -17,7 +18,7 @@ import {
   MIN_CUSTOM_AHEAD_MS,
   nextReminderClock,
   parseCustomReminderTime,
-  rememberAsked,
+  rememberAnswer,
   toDatetimeLocal,
   useShopState,
 } from "./afterShop";
@@ -179,15 +180,11 @@ function AfterShopCardBody({
   const server = useServerChange();
   const [busy, setBusy] = useState(false);
   const [pickingTime, setPickingTime] = useState(false);
-  const questions = view?.questions;
-  useEffect(() => {
-    if (questions?.length) rememberAsked(householdId, questions);
-  }, [householdId, questions]);
 
   if (!me || !household || !view) return null;
 
   const currentQuestion = view.questions[0] ?? null;
-  const step = view.asked - view.questions.length + 1;
+  const step = view.total - view.questions.length + 1;
   const canHostImports =
     Boolean(activeShop?.importIds.length) && (view.questions.length > 0 || view.check > 0);
   const hostedCandidates = canHostImports
@@ -217,7 +214,7 @@ function AfterShopCardBody({
           <h2 className="section-label m-0 min-w-0">{t("afterShop.label")}</h2>
           {view.questions.length > 1 && (
             <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-chip px-2 text-xs font-extrabold text-chip-ink tabular-nums">
-              {step} / {view.asked}
+              {step} / {view.total}
             </span>
           )}
           <button
@@ -245,6 +242,8 @@ function AfterShopCardBody({
           householdId={householdId}
           item={currentQuestion}
           illustrated
+          onAnswer={() => rememberAnswer(householdId, currentQuestion.id)}
+          onUndone={() => forgetAnswer(householdId, currentQuestion.id)}
           className="px-3.5 pt-1 pb-3.5"
         />
       )}

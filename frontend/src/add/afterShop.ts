@@ -19,8 +19,8 @@ export type Shop = {
   bought: Bought[];
   importIds: readonly string[];
   day: IsoDate;
-  /** The older lots its card has asked about, the answered ones too. */
-  asked: ReadonlySet<string>;
+  /** The older lots answered in its card. */
+  answered: ReadonlySet<string>;
 };
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
@@ -59,7 +59,7 @@ export function rememberShop(
     bought: [...bought, ...kept],
     importIds: mergedImports,
     day,
-    asked: EMPTY_IDS,
+    answered: EMPTY_IDS,
   });
   changed();
 }
@@ -93,17 +93,20 @@ export function rememberImports(
   );
 }
 
-/**
- * Remembers which lots the card asks about. An answered lot leaves the stock's questions, whether
- * it was answered here, eaten from its row or by someone else, so the shop has to know it.
- */
-export function rememberAsked(householdId: string, questions: readonly StockItem[]) {
+/** Counts an answer given in the shop's card, for as long as it is not undone. */
+export function rememberAnswer(householdId: string, lot: string) {
   const shop = shops.get(householdId);
-  if (!shop || questions.every(({ id }) => shop.asked.has(id))) return;
-  shops.set(householdId, {
-    ...shop,
-    asked: new Set([...shop.asked, ...questions.map(({ id }) => id)]),
-  });
+  if (!shop) return;
+  shops.set(householdId, { ...shop, answered: new Set([...shop.answered, lot]) });
+  changed();
+}
+
+export function forgetAnswer(householdId: string, lot: string) {
+  const shop = shops.get(householdId);
+  if (!shop?.answered.has(lot)) return;
+  const answered = new Set(shop.answered);
+  answered.delete(lot);
+  shops.set(householdId, { ...shop, answered });
   changed();
 }
 
@@ -153,8 +156,8 @@ export function hostedImportIds(
 export type AfterShop = {
   /** The older lots the receipt's purchases probably replaced, at most three. */
   questions: StockItem[];
-  /** How many questions the shop came with, the answered ones too. */
-  asked: number;
+  /** The answered questions and the open ones. */
+  total: number;
   /** How many more lots the fridge check would ask about, 0 unless one is in real doubt. */
   check: number;
   /** Whether a fridge check has nothing to ask beyond what is asked or offered here. */
@@ -171,7 +174,7 @@ export type AfterShop = {
  */
 export function afterShop({
   shop,
-  asked,
+  answered,
   stock,
   foods,
   today,
@@ -181,8 +184,8 @@ export function afterShop({
   reachable,
 }: {
   shop: readonly Bought[] | null;
-  /** The lots the shop's card has asked about so far. */
-  asked: ReadonlySet<string>;
+  /** The lots answered in the shop's card. */
+  answered: ReadonlySet<string>;
   stock: readonly StockItem[];
   foods: ReadonlyMap<string, FoodChoice>;
   today: IsoDate;
@@ -196,18 +199,19 @@ export function afterShop({
 }): AfterShop | null {
   const bookedAt = remindAt !== null && new Date(remindAt) > now ? remindAt : null;
   const bookedOnly = bookedAt
-    ? { questions: [], asked: 0, check: 0, coversCheck: false, canRemind: false, bookedAt }
+    ? { questions: [], total: 0, check: 0, coversCheck: false, canRemind: false, bookedAt }
     : null;
   if (!shop?.length) return bookedOnly;
   // A receipt that was undone has nothing left to ask about.
   const inStock = new Set(stock.map((item) => lotId(item.key)));
   const bought = shop.filter(({ lot }) => inStock.has(lotId(lot)));
   if (bought.length === 0) return bookedOnly;
+  const replaced = [...replacedLots(stock, bought, foods, today, bought.length).values()];
+  // An answered lot is a question again when the server refused the answer or it was undone
+  // elsewhere.
+  const settled = answered.size - replaced.filter((item) => answered.has(item.id)).length;
   // An answer makes no room for one more question: three is the limit for the whole shop.
-  let room = MAX_QUESTIONS - asked.size;
-  const questions = [...replacedLots(stock, bought, foods, today, bought.length).values()].filter(
-    (item) => asked.has(item.id) || room-- > 0,
-  );
+  const questions = replaced.slice(0, MAX_QUESTIONS - settled);
   const open = new Set(questions.map((item) => item.id));
   const rest = smartQueue(stock, foods, [], today, "smart", skipped).filter(
     ({ item }) => !open.has(item.id),
@@ -216,7 +220,7 @@ export function afterShop({
   if (questions.length === 0 && check === 0 && !bookedAt) return null;
   return {
     questions,
-    asked: new Set([...asked, ...open]).size,
+    total: settled + questions.length,
     check,
     coversCheck: check > 0 || (questions.length > 0 && rest.length === 0),
     canRemind: reachable && check > 0 && !bookedAt,
