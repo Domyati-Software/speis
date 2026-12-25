@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, type Route, test } from "@playwright/test";
 import { chooseLanguage, day, fakePush, foodId, join, sendCommands, signIn } from "./support";
 
 test.describe.configure({ mode: "parallel" });
@@ -43,6 +43,48 @@ async function removePlace(page: Page, place: string) {
 async function openPlaces(page: Page) {
   await page.getByRole("link", { name: /^Orte/ }).click();
   await page.getByRole("button", { name: "Ändern", exact: true }).click();
+}
+
+/** What the app says about a change that waited behind a toast and was not saved. */
+const notSaved = (...changes: string[]) => `Nicht gespeichert: ${changes.join(" und ")}.`;
+const notConfirmed = (...changes: string[]) =>
+  `Nicht bestätigt: ${changes.join(" und ")}. Das kann noch gespeichert werden.`;
+const PANTRY = "„Vorratskammer“ löschen";
+const FRIDGE = "„Kühlschrank“ löschen";
+const REFUSED = `Ging nicht: ${PANTRY}. Da liegt noch etwas drin.`;
+
+/** Puts yoghurt into a place, so the server refuses to delete it. */
+async function putFoodIn(page: Page, id: string, place: string | undefined) {
+  const food_id = await foodId(page, id, "Joghurt");
+  const lot = { expires_on: day(5), date_kind: "best_before", units: 1 };
+  await sendCommands(page, id, [{ type: "add", food_id, location_id: place, ...lot }]);
+}
+
+/** Holds everything this page changes in a household. `pass` lets the server have it and `lose`
+ * drops it. With `lose({ after: true })` the server has it, and only its answer is lost. */
+async function holdWrites(page: Page, path = "**/api/households/**") {
+  const asked: string[] = [];
+  const held: Route[] = [];
+  await page.route(path, async (route) => {
+    if (route.request().method() === "GET") return route.fallback();
+    asked.push(route.request().method());
+    held.push(route);
+  });
+  const arrived = (count: number) => expect.poll(() => asked).toHaveLength(count);
+  const next = async () => {
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    return held.shift() as Route;
+  };
+  return {
+    asked,
+    arrived,
+    pass: async () => (await next()).continue(),
+    lose: async ({ after = false } = {}) => {
+      const route = await next();
+      if (after) expect((await route.fetch()).ok()).toBe(true);
+      await route.abort("connectionreset");
+    },
+  };
 }
 
 /** Lets the server delete a place, and keeps its answer until `answer`. */
@@ -118,18 +160,9 @@ test("a deleted place that got food meanwhile comes back, and the app says why",
   await openPlaces(page);
   await removePlace(page, "Vorratskammer");
   await expect(removeButton(page, "Vorratskammer")).toBeHidden();
-  await sendCommands(page, id, [
-    {
-      type: "add",
-      food_id: await foodId(page, id, "Joghurt"),
-      location_id: idOf("pantry"),
-      expires_on: day(5),
-      date_kind: "best_before",
-      units: 1,
-    },
-  ]);
+  await putFoodIn(page, id, idOf("pantry"));
   await endToast(page);
-  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText(REFUSED);
   await expect(removeButton(page, "Vorratskammer")).toBeVisible();
   expect(await placesOf(page, household)).toHaveLength(3);
 });
@@ -359,12 +392,12 @@ const receiptShortcut = (page: Page) => openRow(page, /^iPhone-Kurzbefehl/);
 
 /** A change that waits behind a toast, begun on the settings page of `id`. */
 type Change = {
-  /** Makes it. May end on another page. */
-  make: (page: Page, id: string, browser: Browser) => Promise<void>;
-  /** Sees from the settings page that it was taken back. */
-  isBack: (page: Page) => Promise<void>;
+  /** Makes it, and says how a message names it. May end on another page. */
+  make: (page: Page, id: string, browser: Browser) => Promise<string>;
   /** What the server has of it. */
   onServer: (page: Page, id: string) => Promise<unknown>;
+  /** Sees from the settings page what the server has: as it was, or `changed`. */
+  isShown: (page: Page, changed: boolean, server: unknown) => Promise<void>;
 };
 
 const CHANGES: Record<string, Change> = {
@@ -372,10 +405,13 @@ const CHANGES: Record<string, Change> = {
     make: async (page) => {
       await openPlaces(page);
       await removePlace(page, "Vorratskammer");
+      return PANTRY;
     },
-    isBack: (page) =>
-      expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Vorratskammer"),
     onServer: async (page, id) => (await get(page, `/api/households/${id}`)).locations.length,
+    isShown: async (page, changed) => {
+      const places = expect(page.getByRole("link", { name: /^Orte/ }));
+      await (changed ? places.not : places).toContainText("Vorratskammer");
+    },
   },
   "a person taken out": {
     make: async (page, id, browser) => {
@@ -384,12 +420,16 @@ const CHANGES: Record<string, Change> = {
       await openRow(page, /^Mitglieder/);
       await page.getByRole("button", { name: "Mehr zu Ben" }).press("Enter");
       await page.getByRole("button", { name: "Aus dem Haushalt nehmen" }).press("Enter");
-    },
-    isBack: async (page) => {
-      await openRow(page, /^Mitglieder/);
-      await expect(page.getByRole("button", { name: "Mehr zu Ben" })).toBeVisible();
+      return "Ben entfernen";
     },
     onServer: async (page, id) => (await get(page, `/api/households/${id}`)).members.length,
+    isShown: async (page, changed) => {
+      await openRow(page, /^Mitglieder/);
+      await expect(page.getByRole("button", { name: "Jemanden einladen" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Mehr zu Ben" })).toBeVisible({
+        visible: !changed,
+      });
+    },
   },
   "a household someone left": {
     make: async (page) => {
@@ -397,25 +437,29 @@ const CHANGES: Record<string, Change> = {
       await page.goto(`/h/${id}/settings`);
       await openRow(page, /^Deine Haushalte/);
       await page.getByRole("button", { name: "„Berghütte“ verlassen" }).press("Enter");
-    },
-    isBack: async (page) => {
-      await page.getByTestId("home-bubble").press("Enter");
-      const sheet = page.getByRole("dialog", { name: "Haushalt wechseln" });
-      await expect(sheet.getByText("Berghütte").first()).toBeVisible();
+      return "„Berghütte“ verlassen";
     },
     onServer: async (page) => (await get(page, "/api/me")).households.length,
+    isShown: async (page, changed) => {
+      await page.getByTestId("home-bubble").press("Enter");
+      const sheet = page.getByRole("dialog", { name: "Haushalt wechseln" });
+      await expect(sheet.getByText("Zuhause").first()).toBeVisible();
+      await expect(sheet.getByText("Berghütte").first()).toBeVisible({ visible: !changed });
+    },
   },
   "a new receipt address": {
     make: async (page) => {
       await receiptMail(page);
       await page.getByRole("button", { name: "Neue Adresse" }).press("Enter");
-    },
-    isBack: async (page) => {
-      await receiptMail(page);
-      await expect(page.getByRole("button", { name: "Neue Adresse" })).toBeEnabled();
+      return "neue Kassenbon-Adresse";
     },
     onServer: async (page, id) =>
       (await get(page, `/api/households/${id}/receipt-address`)).address,
+    isShown: async (page, _, address) => {
+      await receiptMail(page);
+      await expect(page.getByText(String(address))).toBeVisible();
+      await expect(page.getByRole("button", { name: "Neue Adresse" })).toBeEnabled();
+    },
   },
   "a removed mailbox": {
     make: async (page) => {
@@ -424,23 +468,29 @@ const CHANGES: Record<string, Change> = {
       await page.getByLabel("Ein anderes Postfach von dir").fill(mailbox);
       await page.keyboard.press("Enter");
       await page.getByRole("button", { name: `${mailbox} entfernen` }).press("Enter");
-    },
-    isBack: async (page) => {
-      await receiptMail(page);
-      await expect(page.getByRole("button", { name: /@web\.de entfernen$/ })).toBeVisible();
+      return `${mailbox} entfernen`;
     },
     onServer: (page, id) => get(page, `/api/households/${id}/receipt-mailboxes`),
+    isShown: async (page, changed) => {
+      await receiptMail(page);
+      await expect(page.getByLabel("Ein anderes Postfach von dir")).toBeVisible();
+      await expect(page.getByRole("button", { name: /@web\.de entfernen$/ })).toBeVisible({
+        visible: !changed,
+      });
+    },
   },
   "a new receipt link": {
     make: async (page) => {
       await receiptShortcut(page);
       await page.getByRole("button", { name: "Neuer Link" }).press("Enter");
-    },
-    isBack: async (page) => {
-      await receiptShortcut(page);
-      await expect(page.getByRole("button", { name: "Neuer Link" })).toBeEnabled();
+      return "neuer Kurzbefehl-Link";
     },
     onServer: async (page, id) => (await get(page, `/api/households/${id}/receipt-shortcut`)).url,
+    isShown: async (page, _, url) => {
+      await receiptShortcut(page);
+      await expect(page.getByText(String(url))).toBeVisible();
+      await expect(page.getByRole("button", { name: "Link kopieren" })).toBeEnabled();
+    },
   },
   "a receipt thrown away": {
     make: async (page, id) => {
@@ -452,13 +502,17 @@ const CHANGES: Record<string, Change> = {
       const card = page.getByRole("article", { name: "REWE-Kassenbon" });
       await card.getByRole("button", { name: "Wegwerfen" }).press("Enter");
       await expect(card).toBeHidden();
-    },
-    isBack: async (page) => {
-      await page.goto(page.url().replace(/\/settings.*/, ""));
-      await expect(page.getByRole("article", { name: "REWE-Kassenbon" })).toBeVisible();
+      return "REWE-Kassenbon wegwerfen";
     },
     onServer: async (page, id) =>
       (await get(page, `/api/households/${id}/receipts/waiting`)).length,
+    isShown: async (page, changed) => {
+      await page.getByRole("link", { name: "Zuhause", exact: true }).press("Enter");
+      await expect(page.getByRole("link", { name: "Haushalt und Einstellungen" })).toBeVisible();
+      await expect(page.getByRole("article", { name: "REWE-Kassenbon" })).toBeVisible({
+        visible: !changed,
+      });
+    },
   },
 };
 
@@ -472,9 +526,11 @@ async function toSettings(page: Page) {
   await rest(page);
 }
 
-const OFFLINE = "Abmelden geht nur mit Internet.";
-const NOT_SAVED = "Deine letzte Änderung wurde nicht gespeichert.";
+const OFFLINE = "Noch angemeldet: Abmelden geht nur mit Internet.";
+const SILENT = "Noch angemeldet: Der Server antwortet nicht.";
+const OPEN = "Noch angemeldet.";
 const signOutButton = (page: Page) => page.getByRole("button", { name: "Abmelden" });
+const alertOf = (page: Page) => page.getByRole("alert");
 
 /** Every request from now on that would change something. */
 function writesFrom(page: Page) {
@@ -485,32 +541,103 @@ function writesFrom(page: Page) {
   return writes;
 }
 
-for (const [name, { make, isBack, onServer }] of Object.entries(CHANGES)) {
+/** Every error the page shows from now on, also one that is gone again at once. */
+async function errorsFrom(page: Page) {
+  const seen = await page.evaluateHandle(() => {
+    const texts: string[] = [];
+    new MutationObserver(() => {
+      const text = document.querySelector("[data-toasts] [role=alert]")?.textContent;
+      if (text && text !== texts.at(-1)) texts.push(text);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    return texts;
+  });
+  return () => seen.jsonValue();
+}
+
+/** Nothing of the message is cut off, on the smallest phone either. */
+async function expectWhole(page: Page) {
+  const before = page.viewportSize();
+  for (const size of [{ width: 320, height: 568 }, before ?? { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    const cut = await alertOf(page).evaluate((card) =>
+      [card, ...card.querySelectorAll("*")].some(
+        (part) => part.tagName !== "BDI" && part.scrollHeight > part.clientHeight + 1,
+      ),
+    );
+    expect(cut, `${size.width} px`).toBe(false);
+    const box = await alertOf(page).boundingBox();
+    expect(box?.y, `${size.width} px`).toBeGreaterThanOrEqual(0);
+  }
+}
+
+for (const [name, { make, isShown, onServer }] of Object.entries(CHANGES)) {
   test(`signing out offline takes back ${name}, says so at once and does not sign out later`, async ({
     page,
     browser,
   }) => {
     const { id } = await settings(page);
-    await make(page, id, browser);
+    const change = await make(page, id, browser);
     await toSettings(page);
     const before = await onServer(page, id);
+    const writes = writesFrom(page);
     await page.context().setOffline(true);
     await signOutButton(page).press("Enter");
-    const alert = page.getByRole("alert");
-    await expect(alert).toHaveText(`${OFFLINE} ${NOT_SAVED}`, { timeout: 2000 });
-    await page.setViewportSize({ width: 320, height: 568 });
-    const isCut = (text: Element) => text.scrollHeight > text.clientHeight + 1;
-    expect(await alert.getByText(OFFLINE).evaluate(isCut)).toBe(false);
+    await expect(alertOf(page)).toHaveText(`${OFFLINE} ${notSaved(change)}`, { timeout: 2000 });
+    await expectWhole(page);
     await expect(undoOf(page)).toBeHidden();
     await expect(page).toHaveURL(/\/settings$/);
 
-    const writes = writesFrom(page);
     await page.context().setOffline(false);
-    await isBack(page);
+    await isShown(page, false, before);
     await page.reload();
     await expect(page.getByRole("link", { name: "Haushalt und Einstellungen" })).toBeVisible();
+    // It was never sent, so "not saved" is not a guess.
     expect(writes.filter((write) => write.includes("/api/"))).toEqual([]);
     expect(await onServer(page, id)).toEqual(before);
+  });
+
+  test(`a lost answer to ${name} is not called a failure, and the screen shows what the server has`, async ({
+    page,
+    browser,
+  }) => {
+    const { id } = await settings(page);
+    const change = await make(page, id, browser);
+    await toSettings(page);
+    const before = await onServer(page, id);
+    const { lose } = await holdWrites(page);
+    await signOutButton(page).press("Enter");
+    await lose({ after: true });
+    await expect(alertOf(page)).toHaveText(`${OPEN} ${notConfirmed(change)}`);
+    await expectWhole(page);
+    await expect(page).toHaveURL(/\/settings$/);
+    const after = await onServer(page, id);
+    expect(after).not.toEqual(before);
+    await isShown(page, true, after);
+  });
+
+  test(`${name} that the server has not answered after ten seconds can still be saved`, async ({
+    page,
+    browser,
+  }) => {
+    await page.clock.install();
+    const { id } = await settings(page);
+    const change = await make(page, id, browser);
+    await toSettings(page);
+    const before = await onServer(page, id);
+    const { asked, arrived, pass } = await holdWrites(page);
+    const writes = writesFrom(page);
+    await signOutButton(page).press("Enter");
+    await arrived(1);
+    await page.clock.fastForward(10_000);
+    await expect(alertOf(page)).toHaveText(`${SILENT} ${notConfirmed(change)}`);
+    await expectWhole(page);
+    expect(await onServer(page, id)).toEqual(before);
+
+    await pass();
+    await expect.poll(() => onServer(page, id)).not.toEqual(before);
+    await isShown(page, true, await onServer(page, id));
+    expect(asked).toHaveLength(1);
+    expect(writes.filter((write) => write.includes("/api/auth"))).toEqual([]);
   });
 }
 
@@ -518,7 +645,7 @@ test("signing out offline without a change says why and stays signed in", async 
   await settings(page);
   await page.context().setOffline(true);
   await signOutButton(page).press("Enter");
-  await expect(page.getByRole("alert")).toHaveText(OFFLINE, { timeout: 2000 });
+  await expect(alertOf(page)).toHaveText(OFFLINE, { timeout: 2000 });
   const writes = writesFrom(page);
   await page.context().setOffline(false);
   await page.reload();
@@ -526,100 +653,255 @@ test("signing out offline without a change says why and stays signed in", async 
   expect(writes.filter((write) => write.includes("/api/auth"))).toEqual([]);
 });
 
-test("signing out offline speaks English to an English account", async ({ page }) => {
-  await settings(page);
-  await chooseLanguage(page, "English");
-  await page.getByRole("link", { name: /^Places/ }).click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("button", { name: "Delete Pantry" }).press("Enter");
-  const undo = page.getByRole("button", { name: "Undo" });
-  await undo.focus();
-  await page.goBack();
-  await undo.focus();
-  await page.context().setOffline(true);
-  await page.getByRole("button", { name: "Sign out" }).press("Enter");
-  await expect(page.getByRole("alert")).toHaveText(
-    "Signing out needs an internet connection. Your last change was not saved.",
-    { timeout: 2000 },
-  );
-});
+for (const [how, end, words] of [
+  [
+    "offline",
+    (page) => page.context().setOffline(true),
+    "Still signed in: signing out needs an internet connection. Not saved: deleting “Pantry”.",
+  ],
+  [
+    "with food in the place",
+    async (page, id, pantry) => putFoodIn(page, id, pantry),
+    "Still signed in. Did not work: deleting “Pantry”. Something is still in there.",
+  ],
+  [
+    "with a lost answer",
+    async (page) => {
+      const { lose } = await holdWrites(page);
+      void lose({ after: true });
+    },
+    "Still signed in. Not confirmed: deleting “Pantry”. It may still be saved.",
+  ],
+] as const satisfies readonly [
+  string,
+  (page: Page, id: string, pantry: string | undefined) => Promise<void>,
+  string,
+][]) {
+  test(`signing out ${how} speaks English to an English account`, async ({ page }) => {
+    const { id, idOf } = await settings(page);
+    await chooseLanguage(page, "English");
+    await page.getByRole("link", { name: /^Places/ }).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Delete Pantry" }).press("Enter");
+    const undo = page.getByRole("button", { name: "Undo" });
+    await undo.focus();
+    await page.goBack();
+    await undo.focus();
+    await end(page, id, idOf("pantry"));
+    await page.getByRole("button", { name: "Sign out" }).press("Enter");
+    await expect(alertOf(page)).toHaveText(words);
+  });
+}
 
-test("signing out says when the server refused the change that waited", async ({ page }) => {
-  const { id, idOf } = await settings(page);
+test("signing out says which change the server refused, and why", async ({ page }) => {
+  const { id, household, idOf } = await settings(page);
   await openPlaces(page);
   await removePlace(page, "Vorratskammer");
   await toSettings(page);
-  await sendCommands(page, id, [
-    {
-      type: "add",
-      food_id: await foodId(page, id, "Joghurt"),
-      location_id: idOf("pantry"),
-      expires_on: day(5),
-      date_kind: "best_before",
-      units: 1,
-    },
-  ]);
+  await putFoodIn(page, id, idOf("pantry"));
   await signOutButton(page).press("Enter");
-  await expect(page.getByRole("alert")).toHaveText(`Abmelden ging nicht. ${NOT_SAVED}`);
+  await expect(alertOf(page)).toHaveText(`${OPEN} ${REFUSED}`);
+  await expectWhole(page);
   await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Vorratskammer");
+  expect(await placesOf(page, household)).toHaveLength(3);
+});
+
+/** Deletes the pantry and then the fridge, and signs out. The pantry's request is on its way. */
+async function signOutAfterTwo(page: Page) {
+  const place = await settings(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  const writes = await holdWrites(page, "**/locations/*");
+  await removePlace(page, "Kühlschrank");
+  await writes.arrived(1);
+  await toSettings(page);
+  const leave = () => signOutButton(page).press("Enter");
+  const kinds = async () => (await placesOf(page, place.household)).map(({ kind }) => kind).sort();
+  return { ...place, ...writes, leave, kinds };
+}
+
+test("signing out names the earlier change the server refused, not the last one it saved", async ({
+  page,
+}) => {
+  const { id, idOf, leave, arrived, pass, kinds } = await signOutAfterTwo(page);
+  await leave();
+  await arrived(2);
+  await putFoodIn(page, id, idOf("pantry"));
+  const errors = await errorsFrom(page);
+  const refused = page.waitForResponse((response) => response.status() === 409);
+  await pass();
+  await (await refused).finished();
+  await pass();
+  await expect(alertOf(page)).toHaveText(`${OPEN} ${REFUSED}`);
+  expect(await errors()).toEqual([`${OPEN} ${REFUSED}`]);
+  expect(await kinds()).toEqual(["freezer", "pantry"]);
+  const places = page.getByRole("link", { name: /^Orte/ });
+  await expect(places).toContainText("Vorratskammer");
+  await expect(places).not.toContainText("Kühlschrank");
+});
+
+test("two changes with a lost answer are both named in one message", async ({ page }) => {
+  const { leave, arrived, lose, kinds } = await signOutAfterTwo(page);
+  await leave();
+  await arrived(2);
+  await lose({ after: true });
+  await lose({ after: true });
+  await expect(alertOf(page)).toHaveText(`${OPEN} ${notConfirmed(PANTRY, FRIDGE)}`);
+  await expectWhole(page);
+  expect(await kinds()).toEqual(["freezer"]);
+  await expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Gefrierfach");
+  await expect(page.getByRole("link", { name: /^Orte/ })).not.toContainText("Vorratskammer");
+});
+
+test("a change that was sent and one that was not each say how they ended", async ({ page }) => {
+  const { leave, asked, lose, kinds } = await signOutAfterTwo(page);
+  const close = page.getByRole("button", { name: "Meldung schließen" });
+  const spot = await close.boundingBox();
+  await page.context().setOffline(true);
+  await leave();
+  await lose();
+  await expect(alertOf(page)).toHaveText(`${OFFLINE} ${notConfirmed(PANTRY)} ${notSaved(FRIDGE)}`);
+  // The message is far longer than the one before, and close is still where it was.
+  await expect.poll(() => close.boundingBox()).toEqual(spot);
+  await expectWhole(page);
+  expect(asked).toEqual(["DELETE"]);
+  await page.context().setOffline(false);
+  expect(await kinds()).toEqual(["freezer", "fridge", "pantry"]);
   await expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Vorratskammer");
 });
 
-/** Keeps requests to `path` from the server until `release`. */
-async function silence(page: Page, path: string) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
+test("two places deleted offline are both named, and both are back", async ({ page }) => {
+  const { household } = await settings(page);
+  await openPlaces(page);
+  await page.context().setOffline(true);
+  await removePlace(page, "Vorratskammer");
+  // The next deletion sends the first one, whose message then sends the second.
+  await removeButton(page, "Kühlschrank").press("Enter");
+  await expect(alertOf(page)).toHaveText(`${notSaved(PANTRY, FRIDGE)} Das geht nur mit Internet.`);
+  await expect(removeButton(page, "Vorratskammer")).toBeVisible();
+  await expect(removeButton(page, "Kühlschrank")).toBeVisible();
+  await page.context().setOffline(false);
+  expect(await placesOf(page, household)).toHaveLength(3);
+});
+
+test("a change the server refuses late says so, and is back on the screen", async ({ page }) => {
+  await page.clock.install();
+  const { id, household, idOf } = await settings(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await toSettings(page);
+  const { arrived, pass } = await holdWrites(page, "**/locations/*");
+  await signOutButton(page).press("Enter");
+  await arrived(1);
+  await page.clock.fastForward(10_000);
+  await expect(alertOf(page)).toHaveText(`${SILENT} ${notConfirmed(PANTRY)}`);
+  await putFoodIn(page, id, idOf("pantry"));
+  await pass();
+  await expect(alertOf(page)).toHaveText(REFUSED);
+  await expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Vorratskammer");
+  expect(await placesOf(page, household)).toHaveLength(3);
+});
+
+for (const [what, after] of [
+  ["whose answer is lost", true],
+  ["that never reaches the server", false],
+] as const) {
+  test(`a deletion ${what} shows nothing wrong until the server can be read again`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const { household, renameFreezer } = await settings(page);
+    await openPlaces(page);
+    await removePlace(page, "Vorratskammer");
+    let reachable = false;
+    await page.route(household, (route) => (reachable ? route.fallback() : route.abort()));
+    const { lose } = await holdWrites(page, "**/locations/*");
+    const failed = page.waitForEvent("requestfailed", (request) =>
+      request.url().endsWith(household),
+    );
+    await endToast(page);
+    await lose({ after });
+    await expect(alertOf(page)).toHaveText(notConfirmed(PANTRY));
+    await failed;
+    await expect(removeButton(page, "Vorratskammer")).toBeHidden();
+
+    await page.unroute("**/locations/*");
+    await renameFreezer("Eisfach");
+    reachable = true;
+    await page.clock.fastForward(60_000);
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(removeButton(page, "Eisfach")).toBeVisible();
+    await expect(removeButton(page, "Vorratskammer")).toBeVisible({ visible: !after });
+    expect(await placesOf(page, household)).toHaveLength(after ? 2 : 3);
   });
-  const asked: string[] = [];
-  await page.route(path, async (route) => {
-    asked.push(route.request().method());
-    await held;
-    await route.continue().catch(() => undefined);
-  });
-  return { asked, release };
 }
+
+test("a saved change does not bring back one whose answer was lost", async ({ page, browser }) => {
+  await page.clock.install();
+  const { id, household } = await settings(page);
+  await join(page, browser, id, "Ben");
+  await join(page, browser, id, "Cleo");
+  await page.goto(`/h/${id}/settings/members`);
+  const more = (name: string) => page.getByRole("button", { name: `Mehr zu ${name}` });
+  const remove = async (name: string) => {
+    await more(name).press("Enter");
+    await page.getByRole("button", { name: "Aus dem Haushalt nehmen" }).press("Enter");
+    await rest(page);
+    await endToast(page);
+  };
+  await expect(more("Cleo")).toBeVisible();
+  // For now the list cannot be read again.
+  await page.route(household, (route) => route.abort());
+  const { lose, pass } = await holdWrites(page, "**/members/*");
+  await remove("Ben");
+  await lose({ after: true });
+  await expect(alertOf(page)).toHaveText(notConfirmed("Ben entfernen"));
+  await remove("Cleo");
+  const asksAgain = page.waitForRequest((request) => request.url().endsWith(household));
+  await pass();
+  await asksAgain;
+  await expect(more("Cleo")).toBeHidden();
+  await expect(more("Ben")).toBeHidden();
+  expect((await get(page, household)).members).toHaveLength(1);
+});
+
+const LEAVING_UNKNOWN = "Abmelden nicht bestätigt. Versuch es noch einmal.";
 
 test("a server that never answers a sign-out does not keep the person waiting", async ({
   page,
 }) => {
   await page.clock.install();
   await settings(page);
-  const { asked, release } = await silence(page, "**/api/auth/logout");
+  const { asked, arrived, lose } = await holdWrites(page, "**/api/auth/logout");
   await signOutButton(page).press("Enter");
-  await expect.poll(() => asked).toEqual(["POST"]);
+  await arrived(1);
   await expect(signOutButton(page)).toHaveAttribute("aria-busy", "true");
   await signOutButton(page).press("Enter");
   await page.clock.fastForward(10_000);
-  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
+  await expect(alertOf(page)).toHaveText(LEAVING_UNKNOWN);
   await expect(signOutButton(page)).toHaveAttribute("aria-busy", "false");
   expect(asked).toEqual(["POST"]);
-  // The connection comes back. The old attempt must not go through.
-  release();
+  // The old attempt was given up, so it does not go through later.
+  await lose();
   await page.reload();
   await expect(signOutButton(page)).toBeVisible();
 });
 
-test("a change the server answers late is saved, and the person stays signed in", async ({
-  page,
-}) => {
-  await page.clock.install();
-  const { household } = await settings(page);
-  await openPlaces(page);
-  await removePlace(page, "Vorratskammer");
-  await toSettings(page);
-  const { asked, release } = await silence(page, "**/locations/*");
-  const writes = writesFrom(page);
+test("a sign-out whose answer is lost still leads to the sign-in page", async ({ page }) => {
+  await settings(page);
+  const { lose } = await holdWrites(page, "**/api/auth/logout");
   await signOutButton(page).press("Enter");
-  await expect.poll(() => asked).toEqual(["DELETE"]);
-  await page.clock.fastForward(10_000);
-  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
-  release();
-  await expect.poll(async () => (await placesOf(page, household)).length).toBe(2);
-  await page.reload();
-  await expect(signOutButton(page)).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Orte/ })).not.toContainText("Vorratskammer");
-  expect(writes.filter((write) => write.includes("/api/auth"))).toEqual([]);
+  await lose({ after: true });
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("a sign-out the server refuses says so", async ({ page }) => {
+  await settings(page);
+  await page.route("**/api/auth/logout", (route) => route.fulfill({ status: 429 }));
+  await signOutButton(page).press("Enter");
+  await expect(alertOf(page)).toHaveText("Noch angemeldet: Abmelden ging nicht.");
+  await expect(signOutButton(page)).toHaveAttribute("aria-busy", "false");
 });
 
 /** Signs this phone up for reminders, as the browser sees it. */
@@ -641,7 +923,7 @@ test("a person who cannot sign out offline keeps this phone's reminders", async 
   await takeReminders(page);
   await page.context().setOffline(true);
   await signOutButton(page).press("Enter");
-  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
+  await expect(alertOf(page)).toHaveText(OFFLINE);
   expect(await getsReminders(page)).toBe(true);
 });
 
@@ -655,13 +937,13 @@ test("a person whose change the server answers late keeps this phone's reminders
   await openPlaces(page);
   await removePlace(page, "Vorratskammer");
   await toSettings(page);
-  const { asked, release } = await silence(page, "**/locations/*");
+  const { arrived, pass } = await holdWrites(page, "**/locations/*");
   await signOutButton(page).press("Enter");
-  await expect.poll(() => asked).toEqual(["DELETE"]);
+  await arrived(1);
   await page.clock.fastForward(10_000);
-  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
+  await expect(alertOf(page)).toHaveText(`${SILENT} ${notConfirmed(PANTRY)}`);
   const answered = page.waitForResponse((response) => response.request().method() === "DELETE");
-  release();
+  await pass();
   await (await answered).finished();
   await expect.poll(async () => (await placesOf(page, household)).length).toBe(2);
   expect(await getsReminders(page)).toBe(true);

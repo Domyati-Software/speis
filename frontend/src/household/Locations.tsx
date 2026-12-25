@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHouseholdAdmin, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import type { Household, Location } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
-import { useToast } from "../ui/toast";
+import { useSaveNow, useToast } from "../ui/toast";
 import { IconButton, ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 const kindIcons = { fridge: "box", freezer: "snow", pantry: "pack", other: "home" } as const;
@@ -15,6 +16,7 @@ export function Locations({ household }: { household: Household }) {
   const stock = useStock(household.id).data;
   const toast = useToast();
   const change = useServerChange();
+  const saveNow = useSaveNow();
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -28,18 +30,15 @@ export function Locations({ household }: { household: Household }) {
     const [moved] = ids.splice(index, 1);
     if (!moved) return;
     ids.splice(index + by, 0, moved);
-    const { save } = admin.preview(
-      (h) => ({ ...h, locations: ids.flatMap((id) => h.locations.filter((l) => l.id === id)) }),
-      () => admin.orderLocations(ids),
-    );
-    void change(save);
+    void saveNow({ what: t("ended.change.order"), save: admin.orderLocations(ids).save });
   };
 
   const remove = (location: Location) => {
     const count = lotsIn(location);
+    const name = nameIn(location.name);
     if (count > 0) {
       toast({
-        message: t("household.locations.notEmpty", { name: location.name, count }),
+        message: t("household.locations.notEmpty", { name, count }),
         tone: "error",
       });
       return;
@@ -48,14 +47,11 @@ export function Locations({ household }: { household: Household }) {
       toast({ message: t("household.errors.last_location"), tone: "error" });
       return;
     }
-    const { save, undo } = admin.preview(
-      (h) => ({ ...h, locations: h.locations.filter((l) => l.id !== location.id) }),
-      () => admin.deleteLocation(location.id),
-    );
+    const { save, undo } = admin.deleteLocation(location.id);
     toast({
-      message: t("household.locations.deleted", { name: location.name }),
+      message: t("household.locations.deleted", { name }),
       undo,
-      commit: () => change(save),
+      change: { what: t("ended.change.place", { name }), save },
     });
   };
 

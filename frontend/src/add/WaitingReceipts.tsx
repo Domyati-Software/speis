@@ -2,13 +2,13 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localDate } from "../data/map";
 import { useThrowAwayReceipt, useWaitingReceipts } from "../data/queries";
-import { SMALL_BUTTON, useServerChange } from "../household/parts";
+import { SMALL_BUTTON } from "../household/parts";
 import { Icon } from "../ui/Icon";
 import type { WaitingReceipt } from "../ui/model";
 import { relativeDay } from "../ui/model";
 import { useLanguage, useToday } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { storeName } from "./ReceiptStores";
+import { storeName, throwAwayWords } from "./ReceiptStores";
 
 const foldedKey = (householdId: string) => `speis.waiting.folded.${householdId}`;
 
@@ -48,38 +48,17 @@ export function WaitingReceipts({
   const language = useLanguage();
   const today = useToday();
   const toast = useToast();
-  const change = useServerChange();
   const throwAway = useThrowAwayReceipt(householdId);
   const [folded, setFolded] = useState(() => isFolded(householdId));
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  const visible = receipts.filter((receipt) => !hidden.has(receipt.id));
-  if (visible.length === 0) return null;
+  if (receipts.length === 0) return null;
   const toggle = () => {
     saveFolded(householdId, !folded);
     setFolded(!folded);
   };
-  const discard = (id: string) => {
-    setHidden((current) => new Set(current).add(id));
-    toast({
-      message: t("add.waiting.thrownAway"),
-      undo: () =>
-        setHidden((current) => {
-          const next = new Set(current);
-          next.delete(id);
-          return next;
-        }),
-      commit: () =>
-        change(() => throwAway(id)).then((ok) => {
-          if (!ok) {
-            setHidden((current) => {
-              const next = new Set(current);
-              next.delete(id);
-              return next;
-            });
-          }
-          return ok;
-        }),
-    });
+  const discard = (receipt: WaitingReceipt) => {
+    const { save, undo } = throwAway(receipt.id);
+    const what = throwAwayWords(t, receipt.store);
+    toast({ message: t("add.waiting.thrownAway"), undo, change: { what, save } });
   };
   return (
     <section aria-label={t("add.waiting.label")} className="flex flex-col gap-2">
@@ -91,7 +70,7 @@ export function WaitingReceipts({
       >
         <Icon name="receipt" size={18} className="text-brand-ink" />
         <span className="flex-1 text-sm font-extrabold">
-          {t("add.waiting.count", { count: visible.length })}
+          {t("add.waiting.count", { count: receipts.length })}
         </span>
         <span className="text-note font-bold text-ink-2">
           {folded ? t("add.waiting.unfold") : t("add.waiting.fold")}
@@ -100,7 +79,7 @@ export function WaitingReceipts({
       </button>
       {folded
         ? null
-        : visible.map((receipt) => {
+        : receipts.map((receipt) => {
             const store = storeName(receipt.store);
             const title = store ? t("add.waiting.title", { store }) : t("add.waiting.titleOther");
             const when = relativeDay(localDate(receipt.receivedAt), today, t, language);
@@ -138,7 +117,7 @@ export function WaitingReceipts({
                   )}
                   <button
                     type="button"
-                    onClick={() => void discard(receipt.id)}
+                    onClick={() => discard(receipt)}
                     data-tone="danger"
                     className="pressable action-text ml-auto"
                   >

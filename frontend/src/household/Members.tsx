@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateInvite, useHouseholdAdmin } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import type { Household, Member } from "../ui/model";
 import { Avatar } from "../ui/parts";
 import { useToast } from "../ui/toast";
@@ -72,15 +73,13 @@ function MemberActions({
     if (await change(() => admin.setRole(member.id, role))) onDone();
   };
   const remove = () => {
-    const { save, undo } = admin.preview(
-      (h) => ({ ...h, members: h.members.filter((m) => m.id !== member.id) }),
-      () => admin.removeMember(member.id),
-    );
+    const { save, undo } = admin.removeMember(member.id);
+    const name = nameIn(member.name);
     onDone();
     toast({
-      message: t("household.removed", { name: member.name }),
+      message: t("household.removed", { name }),
       undo,
-      commit: () => change(save),
+      change: { what: t("ended.change.person", { name }), save },
     });
   };
 

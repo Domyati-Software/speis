@@ -6,18 +6,34 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { learnedShelfLife } from "../data/apply";
 import { setMinQuantityCommand } from "../data/commands";
+import type { Outcome } from "../data/outcome";
 import { meQuery, useCommands, useFoodMap, useHousehold, useSpeis } from "../data/queries";
 import type { Command, CommandResult } from "../data/speis";
+import { type Ended, endedWords } from "./changeWords";
 import { Icon } from "./Icon";
+import { Message, nameIn } from "./messageName";
 import { durationLabel, type StockItem } from "./model";
 import { type Place, pictureOf, stillMotion } from "./motion";
-import { useLotName, useName } from "./parts";
+import { useLanguage, useLotName, useName } from "./parts";
+
+/** A change that waits until nobody can undo it any more. */
+type Change = {
+  /** Its name in a message about how it ended. */
+  what: string;
+  /** Sends it. Only the toast calls it, and goes in the same step, so there is never an undo for a
+   * change that is on its way. */
+  save: () => Promise<Outcome>;
+};
+
+/** A change that is on its way. `tell` says how it ended, unless it was saved. */
+type Sent = { what: string; ended: Promise<Outcome>; tell: (outcome: Outcome) => void };
 
 type Toast = {
   id: number;
@@ -33,10 +49,9 @@ type Toast = {
   undo?: () => void;
   restock?: { commandId: string; name: string; stop: () => void }[];
   stop?: () => void;
-  /** Sends a change that waits until nobody can undo it any more, and answers whether it was saved.
-   * Only the toast calls it, and goes in the same step, so there is never an undo for a change that
-   * is on its way. */
-  commit?: () => Promise<boolean>;
+  change?: Change;
+  /** The changes whose end it tells. */
+  ended?: readonly Ended[];
 };
 
 type NewToast = Omit<Toast, "id" | "round">;
@@ -69,11 +84,17 @@ const TOAST_TONE = {
   },
 };
 
-const ToastContext = createContext<(toast: NewToast) => void>(() => undefined);
-
-const ToastDismissContext = createContext<(commandId: string) => void>(() => undefined);
-
-const ToastEndContext = createContext<() => Promise<boolean>>(() => Promise.resolve(true));
+const ToastContext = createContext<{
+  show: (toast: NewToast) => void;
+  dismissCommand: (commandId: string) => void;
+  send: (change: Change) => Promise<Outcome>;
+  end: (gaveUp: AbortSignal) => Promise<Ended[]>;
+}>({
+  show: () => undefined,
+  dismissCommand: () => undefined,
+  send: ({ save }) => save(),
+  end: () => Promise.resolve([]),
+});
 
 /** A finger, pen or mouse button that went down on a toast. */
 type Press = {
@@ -299,9 +320,9 @@ function ToastCard({
           />
         )}
         <span
-          className={`${toast.undo ? "line-clamp-3" : "line-clamp-5"} min-w-0 hyphens-auto [overflow-wrap:anywhere]`}
+          className={`${toast.undo ? "line-clamp-3" : ""} min-w-0 hyphens-auto [overflow-wrap:anywhere]`}
         >
-          {toast.message}
+          <Message text={toast.message} />
         </span>
       </div>
       {toast.undo && (
@@ -322,12 +343,13 @@ function ToastCard({
           </button>
         </div>
       )}
-      {/* The lower edge never moves, so what is placed from it stays too. */}
+      {/* The lower edge never moves beside undo, so what is placed from it stays too. A message
+      without undo that needs more room grows down, and the button keeps the same spot. */}
       <button
         type="button"
         aria-label={t("common.closeToast")}
         onClick={act(onEnd)}
-        className="pressable absolute right-1.5 bottom-12.5 flex size-11 items-center justify-center rounded-full"
+        className="pressable absolute top-[min(100%-94px,30px)] right-1.5 flex size-11 items-center justify-center rounded-full"
       >
         <Icon name="close" size={20} />
       </button>
@@ -347,19 +369,33 @@ function ToastCard({
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const language = useLanguage();
   const [toast, setToast] = useState<Toast | null>(null);
   const waiting = useRef<Toast | null>(null);
-  const saving = useRef(new Set<Promise<boolean>>());
+  const onTheirWay = useRef(new Set<Sent>());
   const nextId = useRef(0);
-  const settle = useCallback(() => {
-    const commit = waiting.current?.commit;
-    waiting.current = null;
-    if (!commit) return;
-    const saved = commit();
-    saving.current.add(saved);
-    const done = () => saving.current.delete(saved);
-    saved.then(done, done);
+  /** Says how a change ended that was not saved, together with what the toast on the screen already
+   * tells. The words are those of now, not of when the change left. */
+  const tell = useRef((_: Ended) => {});
+  const send = useCallback(async ({ what, save }: Change) => {
+    const sent: Sent = {
+      what,
+      ended: save(),
+      tell: (outcome) => {
+        if (outcome.kind !== "saved") tell.current({ what, outcome });
+      },
+    };
+    onTheirWay.current.add(sent);
+    const outcome = await sent.ended;
+    onTheirWay.current.delete(sent);
+    sent.tell(outcome);
+    return outcome;
   }, []);
+  const settle = useCallback(() => {
+    const change = waiting.current?.change;
+    waiting.current = null;
+    if (change) void send(change);
+  }, [send]);
   const show = useCallback(
     (next: NewToast) => {
       settle();
@@ -370,14 +406,42 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     },
     [settle],
   );
+  useEffect(() => {
+    tell.current = (last) => {
+      const ended = [...(waiting.current?.ended ?? []), last];
+      const offline = ended.some(({ outcome }) => outcome.kind === "not_sent");
+      const words = endedWords(ended, t, language);
+      const message = offline ? `${words} ${t("household.errors.offline")}` : words;
+      show({ tone: "error", message, ended });
+    };
+  }, [show, t, language]);
   const dismiss = useCallback(() => {
     settle();
     setToast(null);
   }, [settle]);
-  const end = useCallback(async () => {
-    dismiss();
-    return (await Promise.all(saving.current)).every(Boolean);
-  }, [dismiss]);
+  const end = useCallback(
+    async (gaveUp: AbortSignal) => {
+      dismiss();
+      const open = [...onTheirWay.current];
+      const ended = open.map(async (sent) => {
+        const { what } = sent;
+        sent.tell = () => {};
+        const late = new Promise<Outcome>((resolve) => {
+          const giveUp = () => {
+            // That it is not known was said. Only a no is news then: the screen shows the rest.
+            sent.tell = (outcome) => {
+              if (outcome.kind === "refused") tell.current({ what, outcome });
+            };
+            resolve({ kind: "unknown" });
+          };
+          gaveUp.addEventListener("abort", giveUp);
+        });
+        return { what, outcome: await Promise.race([sent.ended, late]) };
+      });
+      return (await Promise.all(ended)).filter(({ outcome }) => outcome.kind !== "saved");
+    },
+    [dismiss],
+  );
   const dismissCommand = useCallback((commandId: string) => {
     if (waiting.current?.commandId === commandId) {
       waiting.current = null;
@@ -388,7 +452,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // The app may not come back, so what a toast deferred happens now. Then there is nothing to undo.
   useEffect(() => {
     const leave = () => {
-      if (waiting.current?.commit) dismiss();
+      if (waiting.current?.change) dismiss();
     };
     const hidden = () => document.visibilityState === "hidden" && leave();
     document.addEventListener("visibilitychange", hidden);
@@ -431,7 +495,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return;
         }
         // It stays the same toast with the same undo button: a finger may be down on it right now.
-        const change = (answer: Pick<Toast, "message" | "stop" | "tone">) => {
+        const update = (answer: Pick<Toast, "message" | "stop" | "tone">) => {
           const current = waiting.current;
           if (!current) return;
           waiting.current = { ...current, ...answer, round: current.round + 1 };
@@ -440,57 +504,65 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         const current = waiting.current;
         const added = current?.restock?.find((row) => row.commandId === result.id);
         if (added && result.listed) {
-          change({ message: t("shopping.restocked", { name: added.name }), stop: added.stop });
+          update({
+            message: t("shopping.restocked", { name: nameIn(added.name) }),
+            stop: added.stop,
+          });
         }
         if (result.saving && current?.commandId === result.id && current.onSaving) {
-          change({ tone: "success", message: current.onSaving(result.saving) });
+          update({ tone: "success", message: current.onSaving(result.saving) });
         }
       }),
     [show, sync, t],
   );
 
+  const toasts = useMemo(
+    () => ({ show, dismissCommand, send, end }),
+    [show, dismissCommand, send, end],
+  );
   return (
-    <ToastContext.Provider value={show}>
-      <ToastDismissContext.Provider value={dismissCommand}>
-        <ToastEndContext.Provider value={end}>
-          {children}
-          <div
-            data-toasts=""
-            aria-live="polite"
-            className="pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex h-(--toast-place) max-w-md items-end px-4"
-          >
-            {toast && (
-              <ToastCard
-                toast={toast}
-                onEnd={dismiss}
-                onUndo={() => {
-                  // The time can run out just before the page shows it. The change is sent then.
-                  if (waiting.current?.id !== toast.id) return;
-                  waiting.current = null;
-                  toast.undo?.();
-                  setToast(null);
-                }}
-              />
-            )}
-          </div>
-        </ToastEndContext.Provider>
-      </ToastDismissContext.Provider>
+    <ToastContext.Provider value={toasts}>
+      {children}
+      <div
+        data-toasts=""
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex min-h-(--toast-place) max-w-md items-end px-4 pt-[calc(6px+env(safe-area-inset-top))]"
+      >
+        {toast && (
+          <ToastCard
+            toast={toast}
+            onEnd={dismiss}
+            onUndo={() => {
+              // The time can run out just before the page shows it. The change is sent then.
+              if (waiting.current?.id !== toast.id) return;
+              waiting.current = null;
+              toast.undo?.();
+              setToast(null);
+            }}
+          />
+        )}
+      </div>
     </ToastContext.Provider>
   );
 }
 
 export function useToast() {
-  return useContext(ToastContext);
+  return useContext(ToastContext).show;
 }
 
 export function useDismissToast() {
-  return useContext(ToastDismissContext);
+  return useContext(ToastContext).dismissCommand;
 }
 
-/** Ends the toast now, as its time would. Waits for the changes that are on their way, and answers
- * whether all of them were saved. */
+/** Sends a change that nobody can undo, and says how it ended unless it was saved. */
+export function useSaveNow() {
+  return useContext(ToastContext).send;
+}
+
+/** Ends the toast now, as its time would, and answers with the changes that were not saved. It
+ * waits for those on their way until `gaveUp`. The caller says how these ended. */
 export function useEndToast() {
-  return useContext(ToastEndContext);
+  return useContext(ToastContext).end;
 }
 
 function useStopRestock(householdId: string) {
@@ -504,7 +576,10 @@ function useStopRestock(householdId: string) {
         remove_auto: true,
       };
       send(command);
-      toast({ message: t("shopping.off", { name }), undo: () => undo(command.id) });
+      toast({
+        message: t("shopping.off", { name: nameIn(name) }),
+        undo: () => undo(command.id),
+      });
     },
     [send, undo, toast, t],
   );
@@ -580,11 +655,10 @@ export function useLearnedMessage(householdId: string) {
     const food = foods?.get(key.food_id);
     const place = locations?.find((location) => location.id === key.location_id);
     if (days === null || !food || !place) return null;
-    const name = lotName(food, key.variant);
     return t("flows.setDate.learned", {
-      name,
+      name: nameIn(lotName(food, key.variant)),
       duration: durationLabel(days, t),
-      place: place.name,
+      place: nameIn(place.name),
     });
   };
 }

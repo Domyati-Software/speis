@@ -3,12 +3,12 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useReviewCapture, useThrowAwayReceipt } from "../data/queries";
 import type { Command } from "../data/speis";
-import { useServerChange } from "../household/parts";
 import type { Receipt, ScanResult } from "../ui/model";
-import { useToast } from "../ui/toast";
+import { useSaveNow, useToast } from "../ui/toast";
 import { LeaveReceiptSheet } from "./AddPage";
 import { useReceiptSteps } from "./firstReceipt";
 import { ReceiptList } from "./ReceiptList";
+import { throwAwayWords } from "./ReceiptStores";
 import {
   commitReceipt,
   type ReceiptEvent,
@@ -53,7 +53,7 @@ export function ReceiptReviewScreen({
   const toast = useToast();
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
-  const change = useServerChange();
+  const saveNow = useSaveNow();
   const steps = useReceiptSteps(householdId, totalAdded);
   const [review, setReview] = useState(() => {
     const current = receiptReview(read, context);
@@ -109,9 +109,10 @@ export function ReceiptReviewScreen({
 
   const throwAway = () => {
     if (waitingId) {
-      void change(() => throwAwayReceipt(waitingId)).then(
-        (thrown) => thrown && toast({ message: t("add.waiting.thrownAway") }),
-      );
+      const what = throwAwayWords(t, review.store);
+      void saveNow({ what, save: throwAwayReceipt(waitingId).save }).then((outcome) => {
+        if (outcome.kind === "saved") toast({ message: t("add.waiting.thrownAway") });
+      });
     }
     finish();
   };

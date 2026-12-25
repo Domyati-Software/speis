@@ -580,9 +580,13 @@
     },
     "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
     "signOut": "Abmelden",
-    "signOutFailed": "Abmelden ging nicht.",
-    "signOutOffline": "Abmelden geht nur mit Internet.",
-    "changeNotSaved": "Deine letzte Änderung wurde nicht gespeichert.",
+    "stillSignedIn": {
+      "offline": "Noch angemeldet: Abmelden geht nur mit Internet.",
+      "silent": "Noch angemeldet: Der Server antwortet nicht.",
+      "refused": "Noch angemeldet: Abmelden ging nicht.",
+      "change": "Noch angemeldet."
+    },
+    "signOutUnknown": "Abmelden nicht bestätigt. Versuch es noch einmal.",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
     "inviteExpired": "Diese Einladung ist abgelaufen.",
@@ -815,6 +819,23 @@
       "confirmBody": "Dein Konto ({{email}}) und alle dazugehörigen Daten werden sofort und unwiderruflich gelöscht. Das lässt sich nicht rückgängig machen.",
       "confirmButton": "Konto dauerhaft löschen",
       "cancel": "Abbrechen"
+    }
+  },
+  "ended": {
+    "notSent": "Nicht gespeichert: {{what}}.",
+    "refused": "Ging nicht: {{what}}. {{why}}",
+    "unknown": "Nicht bestätigt: {{what}}. Das kann noch gespeichert werden.",
+    "tryAgain": "Versuch es noch einmal.",
+    "change": {
+      "place": "„{{name}}“ löschen",
+      "order": "Reihenfolge der Orte",
+      "person": "{{name}} entfernen",
+      "household": "„{{name}}“ verlassen",
+      "address": "neue Kassenbon-Adresse",
+      "mailbox": "{{name}} entfernen",
+      "link": "neuer Kurzbefehl-Link",
+      "receipt": "{{store}}-Kassenbon wegwerfen",
+      "receiptOther": "Kassenbon wegwerfen"
     }
   },
   "add": {

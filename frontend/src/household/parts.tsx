@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { useSetLanguage } from "../data/queries";
 import type { Language } from "../i18n";
+import { knownError } from "../ui/changeWords";
 import { Icon } from "../ui/Icon";
 import { Segmented, useLanguage } from "../ui/parts";
 import { useToast } from "../ui/toast";
@@ -25,26 +26,6 @@ export function Step({ n, title, children }: { n: number; title: string; childre
       </div>
     </li>
   );
-}
-
-const KNOWN_ERRORS = [
-  "last_owner",
-  "only_household",
-  "location_not_empty",
-  "last_location",
-  "too_many_mailboxes",
-  "too_many_mcp_tokens",
-  "first_check_taken",
-  "first_check_no_phone",
-  "check_reminder_time",
-  "check_reminder_no_phone",
-  "check_reminder_muted",
-  "check_reminder_paused",
-] as const;
-type KnownError = (typeof KNOWN_ERRORS)[number];
-
-function isKnown(detail: string | null): detail is KnownError {
-  return KNOWN_ERRORS.some((code) => code === detail);
 }
 
 /** Copies text and says in a toast that it did, or that it could not. */
@@ -76,11 +57,9 @@ export function useServerChange() {
       const detail = error instanceof ApiError ? error.detail : null;
       toast({
         tone: "error",
-        message: isKnown(detail)
-          ? t(`household.errors.${detail}`)
-          : error instanceof ApiError
-            ? t("household.errors.failed")
-            : t("household.errors.offline"),
+        message:
+          knownError(t, detail) ??
+          t(error instanceof ApiError ? "household.errors.failed" : "household.errors.offline"),
       });
       return false;
     }

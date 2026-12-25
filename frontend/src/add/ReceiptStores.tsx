@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { Language } from "../ui/model";
 
@@ -41,6 +42,12 @@ export const OTHER_STORE = "other";
 export function storeName(key: string): string | null {
   if (key === OTHER_STORE) return null;
   return [...STORES, ...MODEL_STORES].find((store) => store.key === key)?.name ?? key;
+}
+
+/** Names the change that throws a receipt away, for a message about how it ended. */
+export function throwAwayWords(t: TFunction, key: string | null) {
+  const store = key && storeName(key);
+  return store ? t("ended.change.receipt", { store }) : t("ended.change.receiptOther");
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */

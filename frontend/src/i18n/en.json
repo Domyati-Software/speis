@@ -580,9 +580,13 @@
     },
     "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
     "signOut": "Sign out",
-    "signOutFailed": "Signing out did not work.",
-    "signOutOffline": "Signing out needs an internet connection.",
-    "changeNotSaved": "Your last change was not saved.",
+    "stillSignedIn": {
+      "offline": "Still signed in: signing out needs an internet connection.",
+      "silent": "Still signed in: the server is not answering.",
+      "refused": "Still signed in: signing out did not work.",
+      "change": "Still signed in."
+    },
+    "signOutUnknown": "Signing out not confirmed. Please try again.",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
     "inviteExpired": "This invite has expired.",
@@ -815,6 +819,23 @@
       "confirmBody": "Your account ({{email}}) and its data will be deleted immediately. This cannot be undone.",
       "confirmButton": "Delete account permanently",
       "cancel": "Cancel"
+    }
+  },
+  "ended": {
+    "notSent": "Not saved: {{what}}.",
+    "refused": "Did not work: {{what}}. {{why}}",
+    "unknown": "Not confirmed: {{what}}. It may still be saved.",
+    "tryAgain": "Please try again.",
+    "change": {
+      "place": "deleting “{{name}}”",
+      "order": "the order of the places",
+      "person": "removing {{name}}",
+      "household": "leaving “{{name}}”",
+      "address": "the new receipt address",
+      "mailbox": "removing {{name}}",
+      "link": "the new shortcut link",
+      "receipt": "throwing away the {{store}} receipt",
+      "receiptOther": "throwing away the receipt"
     }
   },
   "add": {

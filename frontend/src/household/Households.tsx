@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe, useMyHouseholds } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import type { Household } from "../ui/model";
 import { useToast } from "../ui/toast";
 import { EditableHomeIcon } from "./EditableHomeIcon";
@@ -98,7 +99,6 @@ export function Leave({ household }: { household: Household }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const mine = useMyHouseholds();
-  const change = useServerChange();
   const toast = useToast();
   const router = useRouter();
   if (!me) return null;
@@ -123,9 +123,10 @@ export function Leave({ household }: { household: Household }) {
         : me.households.find((h) => h.id !== household.id)?.id;
     if (!next) return;
     const { save, undo } = mine.leave(household.id, me.id);
+    const name = nameIn(household.name);
     await router.navigate({ to: "/h/$householdId", params: { householdId: next } });
     toast({
-      message: t("household.leave.done", { name: household.name }),
+      message: t("household.leave.done", { name }),
       undo: () => {
         undo();
         void router.navigate({
@@ -133,7 +134,7 @@ export function Leave({ household }: { household: Household }) {
           params: { householdId: household.id },
         });
       },
-      commit: () => change(save),
+      change: { what: t("ended.change.household", { name }), save },
     });
   };
 
