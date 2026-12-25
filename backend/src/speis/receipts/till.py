@@ -14,7 +14,13 @@ from speis.receipts.till_items import (
     suffix_start,
     try_direct,
 )
-from speis.receipts.till_lines import GRAMMAR_SETS, LineNode, lex_line, standalone_total
+from speis.receipts.till_lines import (
+    GRAMMAR_SETS,
+    LineNode,
+    lex_line,
+    standalone_total,
+    total_of_net_and_tax,
+)
 from speis.receipts.till_repair import (
     try_misread_amounts_repair,
     try_partial_price_recovery,
@@ -49,6 +55,9 @@ def _find_anchors(nodes: list[LineNode]) -> list[Anchor]:
                 break
         elif (next_total := standalone_total(nodes, i)) is not None:
             anchors.append(Anchor(i, next_total, subtotal, node.fuzzy_total))
+            break
+        elif (summed := total_of_net_and_tax(nodes, i)) is not None:
+            anchors.append(Anchor(i, summed, subtotal, fuzzy_total=True))
             break
     return anchors
 

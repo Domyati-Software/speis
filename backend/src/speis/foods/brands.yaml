@@ -1094,6 +1094,7 @@ Funny-frisch:
 Chio:
   default: crisps
   products:
+    tortilla_chips: [Tortillas, Tortilla Chips, Tortilla]
     crackers: [Cracker]
     popcorn: [Popcorn, Mikrowellen-Popcorn]
 

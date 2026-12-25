@@ -2,7 +2,6 @@
 
 import re
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 
 from speis.receipts.lines import (
     INVOICE,
@@ -11,6 +10,7 @@ from speis.receipts.lines import (
     ReceiptLine,
     bought,
     cents,
+    most_alike,
     named,
     receipt_text,
     stripped,
@@ -77,9 +77,9 @@ def parse_dm(text: str, *, photo: bool = False) -> ParsedReceipt:
         amount_cents = cents(amount)
         paid += amount_cents
         if cancelling and amount.startswith("-"):
-            same = [i for i, item in enumerate(items) if cents(item.amount) == -amount_cents]
-            if same:
-                items.pop(max(same, key=lambda i: (_likeness(items[i].name, name), i)))
+            same = {i: x.name for i, x in enumerate(items) if cents(x.amount) == -amount_cents}
+            if (taken := most_alike(name, same)) is not None:
+                del items[taken]
         elif bought(name, amount):
             items.append(_Item(name, amount, units(int(row["count"] or 1))))
     total_cents = cents(total[1])
@@ -105,7 +105,3 @@ def _dm_layout(rows: list[re.Match[str]]) -> bool:
         row["count"] and 0 < cents(row["price"]) * int(row["count"]) == cents(row["amount"])
         for row in rows
     )
-
-
-def _likeness(a: str, b: str) -> float:
-    return SequenceMatcher(None, a, b).ratio()

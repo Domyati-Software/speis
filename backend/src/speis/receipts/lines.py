@@ -2,6 +2,7 @@
 
 import re
 from decimal import ROUND_HALF_UP, Decimal
+from difflib import SequenceMatcher
 from typing import Annotated, Literal
 
 import msgspec
@@ -174,6 +175,13 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
             at[line.text] = len(found)
         found.append(line)
     return found
+
+
+def most_alike(name: str, names: dict[int, str]) -> int | None:
+    """The index of the name most like `name`, the last of equals."""
+    return max(
+        names, key=lambda i: (SequenceMatcher(None, names[i], name).ratio(), i), default=None
+    )
 
 
 def units(count: int) -> int:

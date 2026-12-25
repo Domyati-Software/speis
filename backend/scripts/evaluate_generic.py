@@ -187,9 +187,8 @@ def main(directory: Path | None) -> None:
                     continue
                 pages = [photo(raw)]
             else:
-                pages = [
-                    p.read_bytes() for p in sorted(folder.glob("*.jpg"), key=lambda p: int(p.stem))
-                ]
+                paths = (p for p in folder.iterdir() if p.stem.isdigit())
+                pages = [p.read_bytes() for p in sorted(paths, key=lambda p: int(p.stem))]
             with (
                 patch.object(scanner, "upright", timed),
                 patch.object(scanner, "page_lines", timed_lines),

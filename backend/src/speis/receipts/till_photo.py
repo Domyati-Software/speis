@@ -233,7 +233,7 @@ def _assemble_structural_items(lines: list[LineNode], schema: ReceiptSchema) -> 
         counted = None
         last = None
         if line.cents < 0 or pending_void:
-            take_back(items, name)
+            take_back(items, name, abs(line.cents) if pending_void else None)
             pending_void = False
             continue
         if not name:
