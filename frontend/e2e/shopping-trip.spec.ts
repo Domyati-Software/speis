@@ -157,11 +157,19 @@ test("someone who lives alone ticks the list off in the shopping mode", async ({
   await expect(page).toHaveURL(/\/add\?basket=true/);
 });
 
-test("opening the app during a trip does not call a loading list empty", async ({ page }) => {
-  const id = await signIn(page);
-  await sendCommands(page, id, [{ type: "shopping_add", text: "Kerzen" }]);
-  await page.evaluate((id) => fetch(`/api/households/${id}/shopping/trip`, { method: "PUT" }), id);
-  // The trip is known before the foods are, as on a slow connection.
+test("a phone that opens the app during a trip does not call a loading list empty", async ({
+  page: first,
+  browser,
+}) => {
+  const id = await signIn(first);
+  await sendCommands(first, id, [{ type: "shopping_add", text: "Kerzen" }]);
+  await first.evaluate((id) => fetch(`/api/households/${id}/shopping/trip`, { method: "PUT" }), id);
+  // Signed in, but without the foods a phone keeps from its last visit. They arrive last.
+  const phone = await browser.newContext({
+    locale: "de-DE",
+    storageState: await first.context().storageState(),
+  });
+  const page = await phone.newPage();
   let release = () => {};
   const held = new Promise<void>((resolve) => {
     release = resolve;
@@ -170,12 +178,12 @@ test("opening the app during a trip does not call a loading list empty", async (
     await held;
     await route.continue();
   });
-  await page.getByRole("link", { name: "Einkaufen" }).click();
-  await page.reload();
+  await page.goto(`/h/${id}/shopping`);
   await expect(page.getByRole("button", { name: "Fertig" })).toBeVisible();
   await expect(page.getByText("Deine Liste ist leer")).toBeHidden();
   release();
   await expect(page.getByRole("heading", { name: "Noch 1" })).toBeVisible();
+  await phone.close();
 });
 
 test("visible aisles move in one tap and keep their order after reload", async ({ page }) => {
