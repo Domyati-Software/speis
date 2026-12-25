@@ -5,6 +5,7 @@ import { del, get, set } from "idb-keyval";
 import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
 import type { Speis } from "./queries";
+import { createSavedAnswers } from "./savedAnswers";
 import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
 
@@ -74,13 +75,19 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   if (!userId) return guest;
 
   let active = true;
+  // The saved copy is as old as the server's last answer. A save without a connection renews nothing.
+  let answeredAt = me ? Date.now() : 0;
   const data = createApiData("", {
     userId,
     active: () => active,
+    answered: () => {
+      answeredAt = Date.now();
+    },
     expired: () => void expire(),
   });
   const sync = createSync(data, queryClient, userId, !!me);
   const key = cacheKey(userId);
+  const isSavedAnswer = createSavedAnswers();
   const [unpersist, restored] = persistQueryClient({
     queryClient,
     persister: createAsyncStoragePersister({
@@ -91,14 +98,18 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
       },
       key,
       throttleTime: 100,
+      serialize: (copy) => JSON.stringify({ ...copy, timestamp: answeredAt }),
+      deserialize: (saved) => {
+        const copy = JSON.parse(saved);
+        answeredAt = Math.max(answeredAt, copy.timestamp);
+        return copy;
+      },
     }),
     maxAge: WEEK_MS,
     buster: "6",
     dehydrateOptions: {
       shouldDehydrateQuery: (query) =>
-        query.state.status === "success" &&
-        query.state.data != null &&
-        !nonPersistedKeys.has(String(query.queryKey[0])),
+        isSavedAnswer(query) && !nonPersistedKeys.has(String(query.queryKey[0])),
     },
   });
   await Promise.all([restored.catch(() => undefined), sync.load()]);
