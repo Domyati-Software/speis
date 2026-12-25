@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stockItem } from "../test/fixtures";
 import type { StockItem } from "./model";
-import {
-  answersTap,
-  offersCheck,
-  type ReminderCardInputs,
-  reminderCard,
-} from "./reminderCardState";
+import { offersCheck, type ReminderCardInputs, reminderCard } from "./reminderCardState";
 
 const TODAY = "2026-12-14";
 
@@ -86,16 +81,6 @@ describe("reminderCard", () => {
         on: "2026-12-18",
       });
     }
-  });
-});
-
-describe("answersTap", () => {
-  it("holds from the tap until the card is closed", () => {
-    for (const attempt of ["registering", "failed", "done"] as const) {
-      expect(answersTap(reminderCard(inputs({ attempt })))).toBe(true);
-    }
-    expect(answersTap(reminderCard(inputs()))).toBe(false);
-    expect(answersTap(reminderCard(inputs({ attempt: "closed" })))).toBe(false);
   });
 });
 

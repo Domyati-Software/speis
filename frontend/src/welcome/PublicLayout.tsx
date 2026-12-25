@@ -158,14 +158,9 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
             <a href="/login">{t("landing.nav.signIn")}</a>
           </nav>
           {landing && (
-            <>
-              <a className="foot-top" href="#top" aria-label={t("landing.footer.top")}>
-                <Icon name="down" className="rotate-180" />
-              </a>
-              <div className="foot-word" aria-hidden="true">
-                Speis
-              </div>
-            </>
+            <a className="foot-top" href="#top" aria-label={t("landing.footer.top")}>
+              <Icon name="down" className="rotate-180" />
+            </a>
           )}
         </div>
       </footer>

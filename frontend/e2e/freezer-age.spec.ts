@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, daysAgo, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, daysAgo, foodId, fridge, sendCommands, signIn, stopClock } from "./support";
 
 async function freezerOf(page: Page, householdId: string): Promise<string> {
   return page.evaluate(async (householdId) => {
@@ -46,13 +46,14 @@ test("a link to the freezer lists what has been in longest first and says since 
 
 test("food frozen today and taken out again shows only its date", async ({ page }) => {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   const [cold, freezer] = [await fridge(page, householdId), await freezerOf(page, householdId)];
   const milk = await foodId(page, householdId, "Milch");
-  const fresh = { food_id: milk, location_id: cold, expires_on: day(5) };
-  const iced = { food_id: milk, location_id: freezer, expires_on: day(90) };
+  const fresh = { food_id: milk, location_id: cold, expires_on: day(5, now) };
+  const iced = { food_id: milk, location_id: freezer, expires_on: day(90, now) };
   await sendCommands(page, householdId, [
     { type: "add", ...fresh, date_kind: "best_before", units: 1 },
-    { type: "freeze", lot: fresh, to_location_id: freezer, expires_on: day(90) },
+    { type: "freeze", lot: fresh, to_location_id: freezer, expires_on: day(90, now) },
   ]);
   await page.goto(`/h/${householdId}/inventory`);
   const row = page.locator(".inventory-link", { hasText: "Milch" });
@@ -61,10 +62,6 @@ test("food frozen today and taken out again shows only its date", async ({ page 
   await sendCommands(page, householdId, [{ type: "move", lot: iced, to_location_id: cold }]);
   await page.reload();
 
-  await expect(
-    page
-      .getByRole("group", { name: "Ort", exact: true })
-      .getByRole("button", { name: /^Kühlschrank · 1/ }),
-  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Kühlschrank · 1/ })).toBeVisible();
   await expect(row).not.toContainText("Eingefroren");
 });

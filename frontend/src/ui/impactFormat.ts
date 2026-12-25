@@ -1,6 +1,31 @@
 import type { components } from "../api/schema";
 import type { Language } from "./model";
 
+export type ImpactRange = "month" | "3m" | "year";
+
+export function isImpactRange(value: unknown): value is ImpactRange {
+  return value === "month" || value === "3m" || value === "year";
+}
+
+type Outcomes = { eaten: number; frozen: number; thrown_away: number };
+
+/**
+ * Whether a month's discards can be measured against the month before. A month in which nothing
+ * has happened yet has not beaten the last one, a month without any outcome is nothing to be
+ * measured against, and two months without a discard have nothing to compare.
+ */
+export function comparable(month: Outcomes, before: Outcomes): boolean {
+  const recorded = (tally: Outcomes) => tally.eaten + tally.frozen + tally.thrown_away > 0;
+  return recorded(month) && recorded(before) && month.thrown_away + before.thrown_away > 0;
+}
+
+/** How a food was saved, as the report names it. */
+export const SAVE_LABELS = {
+  use_up: "flows.impact.savedEaten",
+  freeze: "flows.impact.savedFrozen",
+  avoid_duplicate: "flows.impact.savedAvoided",
+} as const;
+
 export function formatMoney(
   cents: number,
   currency: string,
@@ -13,7 +38,7 @@ export function formatMoney(
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(cents / 100);
-  return estimated ? `~${formatted}` : formatted;
+  return estimated && cents !== 0 ? `~${formatted}` : formatted;
 }
 
 /** Formats a wasted amount with consistent tilde-before-minus ordering: `~−€0.89` or exact `−€0.89`. */
@@ -24,6 +49,7 @@ export function formatWastedMoney(
   estimated = true,
 ): string {
   const formatted = formatMoney(cents, currency, language, false);
+  if (cents === 0) return formatted;
   return estimated ? `~−${formatted}` : `−${formatted}`;
 }
 

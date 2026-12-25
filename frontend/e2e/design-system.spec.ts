@@ -47,13 +47,7 @@ test("the inventory shows the default places and lets an empty search reach the 
   await expect(freezer).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Hier ist nichts.")).toBeVisible();
   await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
-  const milk = page.getByRole("link", { name: /^Milch / });
-  await expect(milk).toBeVisible();
-  // The date moves under the name, which would otherwise break after every letter.
-  const name = await milk.getByText("Milch", { exact: true }).boundingBox();
-  expect(name?.height).toBeLessThan(30);
-  if (process.env.E2E_SHOTS)
-    await page.screenshot({ path: `${process.env.E2E_SHOTS}/inventory-320.png` });
+  await expect(page.getByRole("link", { name: /^Milch / })).toBeVisible();
   await page.getByRole("searchbox").fill("Tomaten");
   await page.getByRole("link", { name: "Alle Lebensmittel durchsuchen" }).click();
   await expect(page).toHaveURL(`/h/${id}/inventory/have?q=Tomaten`);

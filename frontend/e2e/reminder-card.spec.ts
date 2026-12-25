@@ -9,6 +9,7 @@ import {
   signIn,
   signUp,
   skipDemo,
+  stopClock,
 } from "./support";
 
 const asked = (page: Page) =>
@@ -16,22 +17,22 @@ const asked = (page: Page) =>
 
 const me = async (page: Page) => (await page.request.get("/api/me")).json();
 
-/** "18. Dez." for a date `offset` days from today. */
-function shortDate(offset: number): string {
+/** "18. Dez." for a date `offset` days from `now`. */
+function shortDate(offset: number, now: Temporal.ZonedDateTime): string {
   return new Intl.DateTimeFormat("de", {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
-  }).format(new Date(`${day(offset)}T00:00:00Z`));
+  }).format(new Date(`${day(offset, now)}T00:00:00Z`));
 }
 
-async function stock(page: Page, householdId: string) {
+async function stock(page: Page, householdId: string, now: Temporal.ZonedDateTime) {
   const location = await fridge(page, householdId);
   const add = async (name: string, days: number | null) => ({
     type: "add",
     food_id: await foodId(page, householdId, name),
     location_id: location,
-    expires_on: days === null ? null : day(days),
+    expires_on: days === null ? null : day(days, now),
     date_kind: "best_before",
     units: 1,
   });
@@ -46,20 +47,21 @@ const card = (page: Page) => page.getByRole("region", { name: "Erinnerungen" });
 
 async function stockedHousehold(page: Page) {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(card(page)).toBeHidden();
-  await stock(page, householdId);
+  await stock(page, householdId, now);
   await page.reload();
-  return householdId;
+  return { householdId, now };
 }
 
 test("a household with dated food offers reminders, asking only on tap", async ({ page }) => {
   await fakePush(page, "default");
-  await stockedHousehold(page);
+  const { now } = await stockedHousehold(page);
 
   const offer = card(page);
   await expect(offer).toContainText("Bei Bedarf um 08:00 erinnern");
-  await expect(offer).toContainText(`zuerst Brot am ${shortDate(4)}`);
+  await expect(offer).toContainText(`zuerst Brot am ${shortDate(4, now)}`);
   expect(await asked(page)).toBe(0);
   await page.screenshot({ path: test.info().outputPath("offer-de.png") });
 
@@ -132,7 +134,7 @@ test("closing the card closes it for the account", async ({ page }) => {
 
 test("the card speaks English to an English account", async ({ page }) => {
   await fakePush(page, "granted");
-  await stockedHousehold(page);
+  const { now } = await stockedHousehold(page);
   await page.request.put("/api/me", {
     headers: { origin: new URL(page.url()).origin },
     data: { locale: "en" },
@@ -140,10 +142,8 @@ test("the card speaks English to an English account", async ({ page }) => {
   await page.reload();
   const offer = page.getByRole("region", { name: "Reminders" });
   await expect(offer).toContainText("Remind me when needed at 08:00");
-  const [, month, date] = day(4).split("-").map(Number);
-  const english = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(
-    new Date(2026, (month ?? 1) - 1, date),
-  );
+  const best = Temporal.PlainDate.from(day(4, now));
+  const english = best.toLocaleString("en", { month: "short", day: "numeric" });
   await expect(offer).toContainText(`Bread first on ${english}`);
   await page.screenshot({ path: test.info().outputPath("offer-en.png") });
   await routeOnce(page, "**/api/me/push-subscriptions", (route) => route.fulfill({ status: 503 }));
@@ -170,7 +170,7 @@ test("someone new who joins a stocked household is offered reminders on arrival,
   page,
   browser,
 }) => {
-  const householdId = await stockedHousehold(page);
+  const { householdId, now } = await stockedHousehold(page);
   const code = await invite(page, householdId);
   const guest = await guestPage(browser);
   await signUp(guest);
@@ -179,7 +179,7 @@ test("someone new who joins a stocked household is offered reminders on arrival,
   await skipDemo(guest);
 
   await expect(guest).toHaveURL(`/h/${householdId}`);
-  await expect(card(guest)).toContainText(`zuerst Brot am ${shortDate(4)}`);
+  await expect(card(guest)).toContainText(`zuerst Brot am ${shortDate(4, now)}`);
   await guest.screenshot({ path: test.info().outputPath("invitee-de.png") });
 
   const created = await page.request.post("/api/households", {
@@ -187,7 +187,7 @@ test("someone new who joins a stocked household is offered reminders on arrival,
     data: { name: "Ferienhaus" },
   });
   const second = (await created.json()).id as string;
-  await stock(page, second);
+  await stock(page, second, now);
   await guest.goto(`/invite/${await invite(page, second)}`);
   await guest.getByRole("button", { name: "Beitreten" }).click();
 

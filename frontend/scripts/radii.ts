@@ -11,7 +11,7 @@ export type Radius = { at: number; text: string; onScale: boolean };
 /** Outside the scale: "The public website and legal pages keep their own editorial styling"
  * (docs/design-system.md). The steps after sign-in share their folder and belong to the app. */
 const WEBSITE =
-  /^src\/welcome\/(?:public|PublicLayout|Landing|Home|Hero|Effort|DinnerDemo|KitchenDemo|IntelligenceDemo|Motion|illustrations|LegalPage|Impressum|Datenschutz)\.(?:css|tsx)$/;
+  /^src\/welcome\/(?:public|PublicLayout|Landing|Home|Hero|Effort|Story|Swap|CheckDemo|DinnerDemo|KitchenDemo|IntelligenceDemo|Motion|illustrations|LegalPage|Impressum|Datenschutz)\.(?:css|tsx)$/;
 
 const STEP = STEPS.join("|");
 const PROPERTY = String.raw`border(?:-\w+)*-radius|--radius[\w-]*`;

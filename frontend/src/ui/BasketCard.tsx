@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { useShopping, useTrips } from "../data/queries";
 import { Icon } from "./Icon";
 import type { ShoppingItem, ShoppingTrip } from "./model";
 
@@ -21,12 +20,8 @@ export function waitingInBasket(
  * Home's way to unpack what was ticked off at the store. People open Speis on Home when they
  * are back, and nobody looks for the basket at the end of the shopping tab.
  */
-export function BasketCard({ householdId }: { householdId: string }) {
+export function BasketCard({ householdId, count }: { householdId: string; count: number }) {
   const { t } = useTranslation();
-  const shopping = useShopping(householdId).data;
-  const { trips } = useTrips(householdId);
-  const count = waitingInBasket(shopping ?? [], trips);
-  if (count === 0) return null;
   return (
     <Link
       to="/h/$householdId/add"

@@ -14,7 +14,8 @@ import { openCornerCheck, readWithCorners } from "./support";
  *
  * A border breaks whole lines, and OCR reads a flattened photo a little differently from the
  * raw one that `expected.json` pins, so rows compare by count, order, units and a close name.
- * The characters that differ are logged, not failed.
+ * The characters that differ are logged, not failed. The store has to be the one the folder is
+ * named after: a misread name of the store can hand its rows to another store's rules.
  */
 
 const CORPUS = new URL("../../backend/tests/receipts/corpus/", import.meta.url);
@@ -78,10 +79,11 @@ for (const { name: receipt, image } of RECEIPTS) {
     writeFileSync(`${READS}${receipt}.json`, body);
 
     expect(answer.status(), body).toBe(200);
-    const { items, missing } = JSON.parse(body) as ApiReceipt;
+    const { items, missing, store } = JSON.parse(body) as ApiReceipt;
     const rows: Row[] = items.map(({ text, name, units }) => ({ text, name, units }));
     const want = expected.rows as Row[];
 
+    expect(store, "the store the folder is named after").toBe(receipt.split("-")[0]);
     expect(rows.map(show), "the rows read, as many as expected").toHaveLength(want.length);
     const broken: string[] = [];
     want.forEach((row, i) => {

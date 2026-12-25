@@ -113,7 +113,7 @@ export type Household = {
   needsInvite: boolean;
   locations: Location[];
   thisMonth: MonthStats;
-  lastMonthDiscarded: number;
+  lastMonth: MonthStats;
   rescuedThisWeek: number;
   /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
   weekStreak: number;
@@ -560,7 +560,7 @@ export function addMonths(date: IsoDate, months: number): IsoDate {
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
-/** The month the recap on Eat soon is about, in the first three days of a new one. Null as long as
+/** The month the recap on Home is about, in the first three days of a new one. Null as long as
  * the total is of an older month: the household can be in another timezone than the phone, and a
  * cached total can be from before the month turned. */
 export function recapMonth(impact: LastMonthImpact | undefined, today: IsoDate): IsoDate | null {
@@ -743,25 +743,6 @@ export function expiryBadge(
     label: guess + durationLabel(days, t),
     caption,
   };
-}
-
-/**
- * How many of `items` are due today or past their date, in the look of the most pressing one. It
- * asks to check them when all are past a best-before date. Null when none is due.
- */
-export function dueBadge(
-  items: readonly DatedItem[],
-  today: IsoDate,
-  t: TFunction,
-  language: Language,
-): ExpiryBadge | null {
-  const due = items.filter(({ expiresOn }) => expiresOn !== null && expiresOn <= today);
-  const badges = due.map((item) => expiryBadge(item, today, t, language));
-  const red = badges.filter((badge) => badge.tone === "red");
-  const worst = red.find((badge) => badge.filled) ?? red[0] ?? badges[0];
-  if (!worst) return null;
-  const label = t(worst.check ? "badge.toCheck" : "badge.due", { count: due.length });
-  return { ...worst, label, caption: "" };
 }
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";

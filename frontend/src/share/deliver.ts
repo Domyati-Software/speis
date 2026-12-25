@@ -1,12 +1,9 @@
-/** True where the phone's share sheet takes this picture. Desktop browsers often have no share
- * sheet, or one that takes only text. */
-export function canShareFile(file: File): boolean {
-  return typeof navigator.share === "function" && navigator.canShare?.({ files: [file] }) === true;
+/** True where the phone's share sheet takes a picture. Desktop browsers often have no share sheet, or
+ * one that takes only text. Known without the picture, so the actions stand still while it is drawn. */
+export function canSharePictures(): boolean {
+  const files = [new File(["-"], "speis.png", { type: "image/png" })];
+  return typeof navigator.share === "function" && navigator.canShare?.({ files }) === true;
 }
-
-/** The same before there is a picture, so its actions stand still while it is drawn. */
-export const canSharePictures = () =>
-  canShareFile(new File(["-"], "speis.png", { type: "image/png" }));
 
 /** Opens the share sheet. Closing it without sending is a choice, not a failure. */
 export async function shareFile(

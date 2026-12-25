@@ -37,6 +37,9 @@ type TextStyle = {
   width: number;
 };
 
+/** Text is not shrunk below this size. */
+const SMALLEST = 18;
+
 /** Draws `text` with its first baseline at `y`, broken into at most `lines` lines and shrunk until
  * it fits. Returns the last baseline. */
 export function text(
@@ -50,17 +53,19 @@ export function text(
   ctx.fillStyle = style.color;
   ctx.textAlign = style.align ?? "left";
   ctx.textBaseline = "alphabetic";
-  let size = style.size;
-  let broken: string[];
-  do {
+  const breakAt = (size: number) => {
     ctx.font = `${weight} ${size}px ${family}`;
-    broken = wrap(ctx, value, width);
+    return wrap(ctx, value, width);
+  };
+  const fits = (broken: string[]) =>
+    broken.length <= lines && broken.every((line) => ctx.measureText(line).width <= width);
+  let size = style.size;
+  let broken = breakAt(size);
+  while (size > SMALLEST && !fits(broken)) {
     size -= 2;
-  } while (
-    size > 16 &&
-    (broken.length > lines || broken.some((line) => ctx.measureText(line).width > width))
-  );
-  const step = (size + 2) * leading;
+    broken = breakAt(size);
+  }
+  const step = size * leading;
   broken.forEach((line, index) => {
     ctx.fillText(line, x, y + index * step);
   });

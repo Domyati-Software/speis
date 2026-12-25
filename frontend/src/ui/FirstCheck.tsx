@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeFirstCheck, useFirstCheck } from "../data/firstCheck";
@@ -18,18 +17,30 @@ import type { StockItem } from "./model";
 import { Checkbox, Choice, useLanguage, useLotName } from "./parts";
 
 /**
- * The one check before the next shop, and what this person did with it on this visit: offered,
- * unticked, in the reminder card and, once reminders are on, in its place on Home; the person's
- * booking with a way to cancel it; or who else booked it.
+ * The one check before the next shop: offered, unticked, in the reminder card and, once
+ * reminders are on, in its place on Home; the person's booking with a way to cancel it; or who
+ * else booked it.
  */
-export function useCheckOffer(householdId: string, place: Place) {
+export function FirstCheck({
+  householdId,
+  stock,
+  place,
+  otherwise = null,
+}: {
+  householdId: string;
+  stock: readonly StockItem[];
+  place: Place;
+  otherwise?: ReactNode;
+}) {
+  const { t } = useTranslation();
   const me = useMe().data;
-  const { data: check, isLoading } = useFirstCheck(householdId);
+  const { data: check, isFetching, isFetchedAfterMount } = useFirstCheck(householdId);
   const change = useChangeFirstCheck(householdId);
   const server = useServerChange();
   const updateMe = useUpdateMe();
+  const name = useCheckName(householdId, stock);
+  const language = useLanguage();
   const pushOn = (me?.pushDevices ?? 0) > 0;
-  const household = me?.households.find((h) => h.id === householdId);
   // An offer unticked on this visit stays on screen, so it can be ticked again.
   const [unticked, setUnticked] = useState<ApiCheckOptions | null>(null);
   const [picked, setPicked] = useState<ApiBooking | null>(null);
@@ -39,19 +50,7 @@ export function useCheckOffer(householdId: string, place: Place) {
   const [busy, setBusy] = useState(false);
   // The box ticks at once, and follows the server's answer when it comes.
   const [ticked, setTicked] = useState<boolean | null>(null);
-  const answer = checkView({
-    // Without the account, a booking would look as if no device received it.
-    check: me ? check : undefined,
-    unticked,
-    picked,
-    waiting,
-    place,
-    pushOn,
-    pausedUntil: me?.remindersPausedUntil ?? null,
-    expiry: household?.notifyExpiry ?? true,
-    fridgeCheck: household?.notifyCheck ?? true,
-    closed,
-  });
+  const answer = checkView({ check, unticked, picked, waiting, place, pushOn, closed });
   const view = answer.kind === "offer" && ticked !== null ? { ...answer, checked: ticked } : answer;
 
   const act = async (tick: boolean, action: () => Promise<unknown>) => {
@@ -74,6 +73,10 @@ export function useCheckOffer(householdId: string, place: Place) {
     setWaiting(null);
     void act(true, () => change.book(waiting));
   });
+  if (view.kind === "hidden") {
+    // The check is requested on every visit, even if a previous answer was cached.
+    return closed || !check || (isFetching && !isFetchedAfterMount) ? null : otherwise;
+  }
 
   const cancel = () => void act(false, change.cancel);
   // Unticked, the choice stays on screen as it was, to tick again.
@@ -87,97 +90,56 @@ export function useCheckOffer(householdId: string, place: Place) {
     setClosed(true);
     void server(() => updateMe({ close_prompt: "first_check" }));
   };
-  return { view, loading: isLoading || !me, busy, book, cancel, untick, close };
-}
-
-type CheckOffer = ReturnType<typeof useCheckOffer>;
-
-/** The check in Settings: the person's own, to cancel, or who else booked it. */
-export function FirstCheck({
-  householdId,
-  stock,
-}: {
-  householdId: string;
-  stock: readonly StockItem[];
-}) {
-  const offer = useCheckOffer(householdId, "settings");
-  return <CheckBody householdId={householdId} stock={stock} offer={offer} />;
-}
-
-/** The check without a card of its own, as the reminder card and Settings show it. */
-export function CheckBody({
-  householdId,
-  stock,
-  offer: { view, busy, book, cancel, untick },
-}: {
-  householdId: string;
-  stock: readonly StockItem[];
-  offer: CheckOffer;
-}) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const name = useCheckName(householdId, stock);
   const when = (booking: ApiBooking) => slotLabel(booking.day, booking.time, language);
-  switch (view.kind) {
-    case "offer":
-      return (
-        <Offer
-          view={view}
-          busy={busy}
-          name={name}
-          label={t("firstCheck.offer", { name: name(view.choice.lot), when: when(view.choice) })}
-          onTick={() => (view.checked ? untick(view.options, view.choice) : book(view.choice))}
-          onPick={book}
-        />
-      );
-    case "booked":
-      return (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className={`min-w-0 text-sm font-bold ${view.dropped ? "basis-full" : "flex-1"}`}>
-            {t("firstCheck.booked", { name: name(view.booking.lot), when: when(view.booking) })}
-            {view.dropped && (
-              <span className="block font-semibold text-danger-ink">
-                {t(`firstCheck.dropped.${view.dropped}`, { time: view.booking.time })}
-              </span>
-            )}
-          </span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={cancel}
-            className={`pressable action-text disabled:opacity-50 ${view.dropped ? "-ml-2" : ""}`}
-          >
-            {t("firstCheck.cancel")}
-          </button>
-        </div>
-      );
-    case "taken":
-      return (
-        <p className="m-0 text-sm font-semibold text-ink-2">
-          {t("firstCheck.taken", {
-            by: view.by,
-            name: name(view.booking.lot),
-            when: when(view.booking),
-          })}
-        </p>
-      );
-    case "hidden":
-      return null;
-  }
-}
 
-/** The check as a card of its own on Home, once reminders are on. */
-export function CheckCard({
-  householdId,
-  stock,
-  offer,
-}: {
-  householdId: string;
-  stock: readonly StockItem[];
-  offer: CheckOffer;
-}) {
-  const { t } = useTranslation();
-  const { view, close } = offer;
+  const body = (() => {
+    switch (view.kind) {
+      case "offer":
+        return (
+          <Offer
+            view={view}
+            busy={busy}
+            name={name}
+            label={t("firstCheck.offer", { name: name(view.choice.lot), when: when(view.choice) })}
+            onTick={() => (view.checked ? untick(view.options, view.choice) : book(view.choice))}
+            onPick={book}
+          />
+        );
+      case "booked":
+        return (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0 flex-1 text-sm font-bold">
+              {t("firstCheck.booked", { name: name(view.booking.lot), when: when(view.booking) })}
+              {view.stale && (
+                <span className="block font-semibold text-danger-ink">
+                  {t("firstCheck.staleBooked", { time: view.booking.time })}
+                </span>
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={cancel}
+              className="pressable action-text disabled:opacity-50"
+            >
+              {t("firstCheck.cancel")}
+            </button>
+          </div>
+        );
+      case "taken":
+        return (
+          <p className="m-0 text-sm font-semibold text-ink-2">
+            {t("firstCheck.taken", {
+              by: view.by,
+              name: name(view.booking.lot),
+              when: when(view.booking),
+            })}
+          </p>
+        );
+    }
+  })();
+
+  if (place !== "home") return body;
   return (
     <section
       aria-label={t("firstCheck.label")}
@@ -186,19 +148,7 @@ export function CheckCard({
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
         <Icon name="bell" />
       </span>
-      <div className="min-w-0 flex-1">
-        <CheckBody householdId={householdId} stock={stock} offer={offer} />
-        {view.kind === "booked" && view.dropped && (
-          <Link
-            to="/h/$householdId/settings/$section"
-            params={{ householdId, section: "reminder" }}
-            className="pressable action-text -ml-2"
-          >
-            {t("firstCheck.settings")}
-            <Icon name="chevronRight" size={16} />
-          </Link>
-        )}
-      </div>
+      <div className="min-w-0 flex-1">{body}</div>
       {view.kind === "offer" && !view.checked && (
         <button
           type="button"
@@ -230,7 +180,7 @@ function Offer({
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { options, choice, checked, waiting, dropped } = view;
+  const { options, choice, checked, waiting, stale } = view;
   const same = (a: ApiLotKey, b: ApiLotKey) => JSON.stringify(a) === JSON.stringify(b);
   return (
     <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
@@ -244,12 +194,7 @@ function Offer({
       {waiting && (
         <p className="m-0 pl-9 text-sm font-semibold text-ink-2">{t("firstCheck.waiting")}</p>
       )}
-      {dropped && dropped !== "time" && (
-        <p className="m-0 pl-9 text-sm font-semibold text-danger-ink">
-          {t(`firstCheck.dropped.${dropped}`)}
-        </p>
-      )}
-      {dropped === "time" && (
+      {stale && (
         <div className="flex flex-col gap-1.5 pl-9">
           <p className="m-0 text-sm font-semibold text-danger-ink">
             {t("firstCheck.stale", { time: choice.time })}
@@ -264,7 +209,7 @@ function Offer({
           </Picker>
         </div>
       )}
-      {checked && dropped !== "time" && (
+      {checked && !stale && (
         <div className="flex flex-col gap-1.5 pl-9">
           <Picker label={t("firstCheck.food")}>
             {options.lots.slice(0, 4).map((lot) => (

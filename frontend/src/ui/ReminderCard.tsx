@@ -3,40 +3,76 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { keys, useData, useMe, useUpdateMe } from "../data/queries";
 import { useServerChange } from "../household/parts";
-import { type PushState, usePush } from "../pwa/push";
+import { usePush } from "../pwa/push";
 import { Icon } from "./Icon";
-import { formatDayMonth, type StockItem } from "./model";
+import { formatDayMonth, type Me, type StockItem } from "./model";
 import { useLanguage, useLotName, useToday } from "./parts";
 import { type Attempt, type ReminderCard as Card, reminderCard } from "./reminderCardState";
 
+export type ShownCard = Exclude<Card, { kind: "hidden" }>;
+
 /**
- * Home's one offer to remind this account. It lives with whoever decides if the card shows, so
- * what the person started on this visit outlasts the card.
+ * Home's one offer to remind this account, named after its first real date. `extra` renders a
+ * further offer inside the card while it is shown, and `otherwise` in its place while it is not.
  */
-export function useReminderOffer(householdId: string, stock: readonly StockItem[] | undefined) {
-  const { data: me, isLoading } = useMe();
+export function ReminderCard({
+  householdId,
+  stock,
+  extra,
+  otherwise = null,
+}: {
+  householdId: string;
+  stock: readonly StockItem[];
+  extra?: (card: ShownCard) => ReactNode;
+  /** What shows in the card's place while it is hidden. */
+  otherwise?: ReactNode;
+}) {
+  const me = useMe().data;
+  return me ? (
+    <Offer me={me} householdId={householdId} stock={stock} extra={extra} otherwise={otherwise} />
+  ) : null;
+}
+
+function Offer({
+  me,
+  householdId,
+  stock,
+  extra,
+  otherwise,
+}: {
+  me: Me;
+  householdId: string;
+  stock: readonly StockItem[];
+  extra?: (card: ShownCard) => ReactNode;
+  otherwise: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const lotName = useLotName();
   const today = useToday();
   const queryClient = useQueryClient();
   const updateMe = useUpdateMe();
   const change = useServerChange();
-  const push = usePush(useData(), me?.id);
+  const push = usePush(useData(), me.id);
   const [attempt, setAttempt] = useState<Attempt>("idle");
-  const cardFor = (state: PushState | undefined): Card =>
-    me && stock
-      ? reminderCard({
-          push: state,
-          accountDevices: me.pushDevices,
-          closed: me.closedPrompts.includes("reminder_card"),
-          expiry: me.households.some((h) => h.id === householdId && h.notifyExpiry),
-          paused: me.remindersPausedUntil !== null,
-          stock,
-          today,
-          attempt,
-        })
-      : { kind: "hidden" };
-  const card = cardFor(push.state);
-  // While the browser's push state is being read, only an account that could get the offer waits.
-  const reading = push.state === undefined && cardFor("ask").kind !== "hidden";
+  const card = reminderCard({
+    push: push.state,
+    accountDevices: me.pushDevices,
+    closed: me.closedPrompts.includes("reminder_card"),
+    expiry: me.households.some((h) => h.id === householdId && h.notifyExpiry),
+    paused: me.remindersPausedUntil !== null,
+    stock,
+    today,
+    attempt,
+  });
+  if (push.state === undefined || attempt === "closed") return null;
+  if (card.kind === "hidden") return otherwise;
+
+  const time = me.digestTimes[0] ?? "08:00";
+  const first = t("home.reminder.first", {
+    name: lotName(card.first, card.first.variant),
+    date: formatDayMonth(card.on, language),
+  });
   const turnOn = async () => {
     setAttempt("registering");
     try {
@@ -53,37 +89,6 @@ export function useReminderOffer(householdId: string, stock: readonly StockItem[
     // Once reminders are on, the account no longer gets the offer anyway.
     if (card.kind !== "done") void change(() => updateMe({ close_prompt: "reminder_card" }));
   };
-
-  return {
-    card,
-    loading: isLoading || !stock || reading,
-    time: me?.digestTimes[0] ?? "08:00",
-    turnOn,
-    close,
-  };
-}
-
-/** The offer, named after the first real date. `children` is a further offer inside it. */
-export function ReminderCard({
-  card,
-  time,
-  turnOn,
-  close,
-  children,
-}: {
-  card: Exclude<Card, { kind: "hidden" }>;
-  time: string;
-  turnOn: () => Promise<void>;
-  close: () => void;
-  children?: ReactNode;
-}) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const lotName = useLotName();
-  const first = t("home.reminder.first", {
-    name: lotName(card.first, card.first.variant),
-    date: formatDayMonth(card.on, language),
-  });
 
   return (
     <section
@@ -120,7 +125,7 @@ export function ReminderCard({
           <li>{t("flows.welcome.home.open")}</li>
         </ol>
       )}
-      {children}
+      {extra?.(card)}
       {card.kind === "failed" && (
         <NotConnected className="rounded-xl" onRetry={() => void turnOn()} />
       )}

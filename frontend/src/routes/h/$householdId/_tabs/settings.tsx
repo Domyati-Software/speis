@@ -1,11 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHousehold, useHouseholdAdmin, useMe, useSignOut } from "../../../../data/queries";
 import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
 import { type Group, SECTIONS } from "../../../../household/sections";
-import { ThisMonth } from "../../../../household/ThisMonth";
 import { Icon } from "../../../../ui/Icon";
 import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
@@ -16,7 +15,7 @@ export const Route = createFileRoute("/h/$householdId/_tabs/settings")({
   component: HouseholdSettings,
 });
 
-/** The household screen: this month's numbers, then one row per section in three groups. */
+/** The household screen: the report, then one row per section in three groups. */
 function HouseholdSettings() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
@@ -42,7 +41,19 @@ function HouseholdSettings() {
       {household ? (
         <div className="grid gap-4 md:grid-cols-2 md:items-start md:gap-6">
           <div className="flex min-w-0 flex-col gap-4">
-            <ThisMonth household={household} />
+            <Link
+              to="/h/$householdId/waste"
+              params={{ householdId }}
+              className="pressable flex min-h-[56px] items-center gap-3 rounded-2xl border border-green-line/30 bg-panel px-4 @max-xs:gap-1.5 @max-xs:px-2 text-base font-extrabold text-ink no-underline"
+            >
+              <span className="flex size-10 shrink-0 items-center @max-[15rem]:hidden justify-center rounded-xl bg-brand-soft text-brand-ink">
+                <Icon name="chart" />
+              </span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {t("flows.impact.settingsLink")}
+              </span>
+              <Icon name="chevronRight" className="text-ink-2" />
+            </Link>
             <HubGroup group="household" household={household} />
           </div>
           <div className="flex min-w-0 flex-col gap-4">

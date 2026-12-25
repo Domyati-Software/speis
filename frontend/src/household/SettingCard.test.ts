@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBoundedInt } from "./FreezerReminderSetting";
+import { parseBoundedInt } from "./SettingCard";
 
 describe("parseBoundedInt", () => {
   it("accepts integers within bounds", () => {

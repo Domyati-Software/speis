@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highestMilestone } from "./MilestoneCelebration";
+import { highestMilestone } from "./milestones";
 
 describe("highestMilestone", () => {
   it("returns 0 below the first milestone", () => {

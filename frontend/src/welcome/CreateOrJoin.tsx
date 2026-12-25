@@ -1,10 +1,10 @@
-import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateMe } from "../data/queries";
+import { JoinWithCode } from "../household/JoinWithCode";
 import { AccountHint } from "../ui/AccountHint";
 import { HomeIconBadge, HomeIconPicker } from "../ui/HomeIcon";
-import { DEFAULT_HOME_ICON, type HomeIcon, type Me, parseInviteCode } from "../ui/model";
+import { DEFAULT_HOME_ICON, type HomeIcon, type Me } from "../ui/model";
 import { FoodIcon, PrimaryButton } from "../ui/parts";
 import { House } from "./House";
 import { householdName } from "./householdName";
@@ -37,9 +37,6 @@ function HouseholdScene({ name, icon }: { name: string; icon: HomeIcon }) {
   );
 }
 
-const fieldClass =
-  "h-[52px] w-full min-w-0 rounded-2xl border-[1.5px] border-line bg-card px-3.5 text-lead font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-focus";
-
 /** Use the household that came with the account, or join someone else's with a code. */
 export function CreateOrJoin({
   me,
@@ -54,11 +51,9 @@ export function CreateOrJoin({
 }) {
   const { t } = useTranslation();
   const updateMe = useUpdateMe();
-  const navigate = useNavigate();
   const main = me.households.find((home) => home.isMain);
   const starterName = main?.canPersonalize ? householdName(me.name, t) : undefined;
   const [icon, setIcon] = useState<HomeIcon>(main?.icon ?? DEFAULT_HOME_ICON);
-  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -77,17 +72,6 @@ export function CreateOrJoin({
     } finally {
       setBusy(false);
     }
-  };
-
-  const join = (event: FormEvent) => {
-    event.preventDefault();
-    const parsed = parseInviteCode(code);
-    if (!parsed) return;
-    void navigate({
-      to: "/invite/$code",
-      params: { code: parsed },
-      state: { fromHouseholdSetup: true },
-    });
   };
 
   return (
@@ -119,36 +103,7 @@ export function CreateOrJoin({
         {t("flows.welcome.or")}
         <span className="h-px flex-1 bg-line" />
       </div>
-      <form
-        onSubmit={join}
-        className="flex flex-col gap-2 rounded-3xl border border-line bg-card p-4"
-      >
-        <label
-          htmlFor="welcome-code"
-          className="text-note font-extrabold uppercase tracking-[0.04em] text-ink-3"
-        >
-          {t("flows.welcome.joinLabel")}
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="welcome-code"
-            placeholder={t("household.inviteCode")}
-            value={code}
-            autoCapitalize="characters"
-            autoComplete="off"
-            onChange={(event) => setCode(event.target.value)}
-            className={`${fieldClass} flex-1 px-3 text-control uppercase tracking-[0.04em] placeholder:normal-case placeholder:tracking-normal max-[340px]:px-2`}
-          />
-          <button
-            type="submit"
-            disabled={busy || !code.trim()}
-            className="pressable min-h-[52px] shrink-0 rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-brand-ink disabled:opacity-50"
-          >
-            {t("flows.welcome.join")}
-          </button>
-        </div>
-        <span className="text-note font-semibold text-ink-2">{t("flows.welcome.joinHint")}</span>
-      </form>
+      <JoinWithCode duringSetup disabled={busy} />
       <AccountHint />
     </Page>
   );

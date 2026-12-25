@@ -2,10 +2,10 @@ import { useTranslation } from "react-i18next";
 import { answerToastMessage } from "../ui/CheckParts";
 import { answerCommand } from "../ui/checkSession";
 import { formatDayMonth, type StockItem } from "../ui/model";
-import { Tile, useLanguage, useLotName } from "../ui/parts";
+import { useLanguage, useLotName } from "../ui/parts";
 import { useUndoable } from "../ui/toast";
 
-const ANSWER = "pressable action-inline grow px-2.5 @lg:grow-0";
+const ANSWER = "pressable action-inline px-2.5";
 
 /**
  * "Still have the open Milch from 3 Dec?" under a food that was just bought again. Each answer is
@@ -14,14 +14,11 @@ const ANSWER = "pressable action-inline grow px-2.5 @lg:grow-0";
 export function ReplacementPrompt({
   householdId,
   item,
-  illustrated = false,
   className = "",
 }: {
   householdId: string;
   /** The older lot the purchase probably replaced. */
   item: StockItem;
-  /** Leads with the food's tile, where no row above shows the food already. */
-  illustrated?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -45,33 +42,13 @@ export function ReplacementPrompt({
   };
 
   return (
-    <fieldset
-      data-motion
-      className={`@container m-0 flex min-w-0 flex-col gap-2 border-0 p-0 ${className}`}
-    >
-      <legend
-        className={`float-left w-full p-0 text-ink ${illustrated ? "mb-1 flex items-center gap-3 text-base font-extrabold leading-snug" : "mb-2 text-sm font-bold"}`}
-      >
-        {illustrated && (
-          <span aria-hidden="true">
-            <Tile
-              short={item.short}
-              icon={item.icon}
-              variant={item.variant}
-              tile={item.tile}
-              homemade={item.homemade}
-              size="xl"
-            />
-          </span>
-        )}
-        <span className="min-w-0 wrap-anywhere">{question}</span>
-      </legend>
-      {/* Three in one row, or "still there" above the two ways it can be gone. */}
-      <div className="grid grid-cols-2 gap-2 @xs:flex">
+    <fieldset data-motion className={`m-0 flex min-w-0 flex-col gap-2 border-0 p-0 ${className}`}>
+      <legend className="float-left mb-2 w-full p-0 text-sm font-bold text-ink">{question}</legend>
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => answer("still")}
-          className={`${ANSWER} action-secondary col-span-2`}
+          className={`${ANSWER} action-secondary`}
         >
           {t("add.replaced.still")}
         </button>

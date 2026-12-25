@@ -41,9 +41,10 @@ test("buying a food again asks about the opened one from last week", async ({ pa
 
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  // Both are still at home: the old one was answered, not removed. The inventory has them in one
-  // row, and the page before it has a card for each.
-  await expect(page.getByRole("link", { name: /Milch in 2 Teilen/ })).toBeVisible();
+  // Both are still at home: the old one was answered, not removed. The inventory shows them as
+  // one row. Home, which unpacking ends on, lists them apart and is still on screen for a moment,
+  // so a count of the names would be met there.
+  await expect(page.getByRole("link", { name: /^×2 Milch in 2 Teilen\b/ })).toBeVisible();
 });
 
 test("a sealed one from last week is a spare, so nothing is asked", async ({ page }) => {

@@ -152,7 +152,7 @@ function IntelligencePreview() {
         </h2>
         <button
           type="button"
-          className="pressable min-h-10 rounded-lg whitespace-nowrap text-right text-xs font-bold underline underline-offset-2"
+          className="pressable min-h-11 rounded-lg whitespace-nowrap text-right text-xs font-bold underline underline-offset-2"
           onClick={() => {
             setScan((current) => current + 1);
             setCorrected(false);
@@ -199,7 +199,7 @@ function IntelligencePreview() {
       </p>
       <button
         type="button"
-        className="pressable min-h-10 w-full rounded-xl border border-brand/20 bg-card px-2 font-extrabold text-brand-ink hover:border-brand"
+        className="pressable min-h-11 w-full rounded-xl border border-brand/20 bg-card px-2 font-extrabold text-brand-ink hover:border-brand"
         onClick={() => setCorrected(!corrected)}
       >
         {corrected ? t("login.undo") : t("login.correctDate")}

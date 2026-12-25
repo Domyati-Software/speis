@@ -1,20 +1,39 @@
 /// <reference lib="esnext.temporal" />
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import {
+  day,
+  daysAgo,
+  foodId,
+  fridge,
+  keepMonth,
+  keepStats,
+  monthName,
+  sendCommands,
+  signIn,
+  stopClock,
+} from "./support";
 
 test("household impact shows savings, waste trends, month selection, and calculation details", async ({
   page,
 }) => {
   const householdId = await signIn(page);
   const location = await fridge(page, householdId);
-  const now = new Date();
-  const lastMonth = new Date(now.getFullYear(), now.getMonth(), 1, 12);
-  lastMonth.setDate(lastMonth.getDate() - 3);
-  const bought = new Date(lastMonth.getTime() - 4 * 86_400_000).toISOString();
+  const now = await stopClock(page);
+  await keepMonth(page, now);
+  const lastMonth = now.with({ day: 1, hour: 12 }).subtract({ days: 3 });
+  const bought = daysAgo(4, lastMonth);
   const milk = await foodId(page, householdId, "Milch");
   const yogurt = await foodId(page, householdId, "Joghurt");
-  const soonLot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(1) });
-  const farLot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(30) });
+  const soonLot = (food_id: string) => ({
+    food_id,
+    location_id: location,
+    expires_on: day(1, now),
+  });
+  const farLot = (food_id: string) => ({
+    food_id,
+    location_id: location,
+    expires_on: day(30, now),
+  });
 
   await sendCommands(page, householdId, [
     {
@@ -36,7 +55,7 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await sendCommands(page, householdId, [
     ...[1, 2, 3].map(() => ({
       type: "discard",
-      occurred_at: lastMonth.toISOString(),
+      occurred_at: daysAgo(0, lastMonth),
       lot: farLot(milk),
     })),
     { type: "discard", lot: farLot(milk) },
@@ -45,10 +64,11 @@ test("household impact shows savings, waste trends, month selection, and calcula
   ]);
 
   const environment = page.getByText(/Fußabdruck|CO₂|Wasserverbrauch|Emissionen|Autofahrt/);
-  // Settings shows the dark-green impact summary card and links to Eure Bilanz & Weggeworfen
-  await page.goto(`/h/${householdId}/settings`);
-  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
-  await expect(thisMonth).toContainText(/Warenwert .*1,89/);
+  // Home shows the dark-green month tile and links to Eure Bilanz & Weggeworfen
+  await keepStats(page, householdId, now);
+  await page.goto(`/h/${householdId}`);
+  const thisMonth = page.getByRole("link", { name: new RegExp(`^${monthName(0, "long", now)} `) });
+  await expect(thisMonth).toContainText(/1,89.*gespart/);
   await expect(environment).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
   await thisMonth.click();
@@ -68,8 +88,11 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await expect(top.getByText("Joghurt")).toBeVisible();
   await expect(top.getByText("−1,89 €")).toBeVisible();
 
-  // Switching timeframe to 3M includes last month's 3 discarded milks (4 total)
-  await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
+  // Switching timeframe to 3 months includes last month's 3 discarded milks (4 total)
+  await page
+    .getByRole("group", { name: "Zeitraum" })
+    .getByRole("button", { name: "3 Monate" })
+    .click();
   await expect(top.getByText("4-mal")).toBeVisible();
 
   // Tapping an earlier month bar in the 6-month trend updates the summary pill
@@ -121,9 +144,11 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
     },
     { householdId, taken: [milk, bread] },
   );
-  const lastMonth = Temporal.Now.zonedDateTimeISO().with({ day: 1 }).subtract({ days: 3 });
-  const then = lastMonth.toString({ timeZoneName: "never", smallestUnit: "millisecond" });
-  const lot = (food_id: string, expires_on = day(1)) => ({
+  const now = await stopClock(page);
+  await keepMonth(page, now);
+  const lastMonth = now.with({ day: 1 }).subtract({ days: 3 });
+  const then = daysAgo(0, lastMonth);
+  const lot = (food_id: string, expires_on = day(1, now)) => ({
     food_id,
     location_id: location,
     expires_on,
@@ -133,7 +158,7 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
     { ...add, ...lot(milk), units: 2 },
     { ...add, ...lot(bread), units: 1 },
     { type: "use_up", lot: lot(milk), units: 2 },
-    { type: "freeze", lot: lot(bread), to_location_id: freezer, expires_on: day(60) },
+    { type: "freeze", lot: lot(bread), to_location_id: freezer, expires_on: day(60, now) },
     { type: "avoid_duplicate", food_id: bread, units: 1 },
     ...others.flatMap((id) => {
       const old = lot(id, lastMonth.toPlainDate().toString());
@@ -163,7 +188,10 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
     - text: Dazu 1 Artikel nicht doppelt gekauft
   `);
 
-  await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
+  await page
+    .getByRole("group", { name: "Zeitraum" })
+    .getByRole("button", { name: "3 Monate" })
+    .click();
   await expect(hero.getByRole("heading")).toHaveText(
     "In den letzten 3 Monaten 21 Artikel gerettet",
   );

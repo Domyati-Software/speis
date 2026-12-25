@@ -1,5 +1,5 @@
 /// <reference lib="esnext.temporal" />
-import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Route } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
@@ -8,7 +8,8 @@ export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice
   const login = page.waitForResponse("/api/auth/dev-login");
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
   expect((await login).status()).toBeLessThan(300);
-  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+  // Signing in loads the whole app again, which takes a busy machine more than 10 seconds.
+  await expect(page).toHaveURL(/\/welcome\?step=intro/, { timeout: 30_000 });
 }
 
 export async function skipDemo(page: Page) {
@@ -41,9 +42,42 @@ export async function asGmail(page: Page) {
   });
 }
 
-/** Sends commands as the signed-in person, the way the app's outbox does. */
+/** Stops the phone's clock for the rest of the test and returns the moment it shows. Dates worked
+ * out from that moment stay the ones the app shows, also when midnight falls inside the test. */
+export async function stopClock(page: Page): Promise<Temporal.ZonedDateTime> {
+  const now = Temporal.Now.zonedDateTimeISO();
+  await page.clock.setFixedTime(now.epochMilliseconds);
+  return now;
+}
+
+const monthOf = (now: Temporal.ZonedDateTime) => now.toPlainDate().with({ day: 1 }).toString();
+
+/** Keeps the Impact page on the month of `now`. The page asks for the running month, and the
+ * server's own clock can reach the next one during a test. */
+export async function keepMonth(page: Page, now: Temporal.ZonedDateTime) {
+  await page.route("**/impact?*", (route) => {
+    const url = new URL(route.request().url());
+    if (!url.searchParams.has("month")) url.searchParams.set("month", monthOf(now));
+    return route.continue({ url: url.href });
+  });
+}
+
+/** The same for the household's totals, as they are now. `/stats` takes no month, but once the
+ * server is in the next one it has the same totals under last month. */
+export async function keepStats(page: Page, householdId: string, now: Temporal.ZonedDateTime) {
+  const stats = await (await page.request.get(`/api/households/${householdId}/stats`)).json();
+  const { last_month_start, last_month, rescued_cents_last_month } = stats;
+  const json =
+    last_month_start === monthOf(now)
+      ? { ...stats, this_month: last_month, rescued_cents_this_month: rescued_cents_last_month }
+      : stats;
+  await page.route("**/stats", (route) => route.fulfill({ json }));
+}
+
+/** Sends commands as the signed-in person, the way the app's outbox does: at the phone's time. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
-  const occurred_at = daysAgo(0);
+  const phone = Temporal.Instant.fromEpochMilliseconds(await page.evaluate(() => Date.now()));
+  const occurred_at = daysAgo(0, phone.toZonedDateTimeISO(Temporal.Now.timeZoneId()));
   const results = await page.evaluate(
     async ({ householdId, commands }) => {
       const response = await fetch(`/api/households/${householdId}/commands`, {
@@ -73,15 +107,30 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 
 /** This time of day `days` ago, with the local offset as the app sends it: the server reads the
  * day from it. */
-export function daysAgo(days: number): string {
-  return Temporal.Now.zonedDateTimeISO()
-    .subtract({ days })
-    .toString({ timeZoneName: "never", smallestUnit: "millisecond" });
+export function daysAgo(days: number, now = Temporal.Now.zonedDateTimeISO()): string {
+  return now.subtract({ days }).toString({ timeZoneName: "never", smallestUnit: "millisecond" });
 }
 
-/** The date `offset` days from today in the given zone (local by default), as YYYY-MM-DD. */
-export function day(offset: number, timeZone?: string): string {
-  return Temporal.Now.plainDateISO(timeZone).add({ days: offset }).toString();
+/** The date `offset` days from today, as YYYY-MM-DD. Today is the date in the given zone (local by
+ * default), or of the given moment. */
+export function day(offset: number, from?: string | Temporal.ZonedDateTime): string {
+  const today = typeof from === "object" ? from.toPlainDate() : Temporal.Now.plainDateISO(from);
+  return today.add({ days: offset }).toString();
+}
+
+/** The German name of the month `months` before this one, as Home and the report write it. This
+ * month is the one of `now`: pass the stopped clock where a test has one. */
+export function monthName(
+  months = 0,
+  style: "long" | "short" = "long",
+  now = Temporal.Now.zonedDateTimeISO(),
+): string {
+  return now
+    .toPlainDate()
+    .with({ day: 1 })
+    .subtract({ months })
+    .toLocaleString("de", { month: style })
+    .replace(".", "");
 }
 
 export async function fridge(page: Page, householdId: string): Promise<string> {
@@ -140,6 +189,79 @@ export function textPdf(...lines: string[]): Buffer {
   pdf += offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(pdf, "latin1");
+}
+
+/** A forwarded eBon mail as Cloudflare Email Routing hands it on: its results field first. */
+function ebonMail(from: string, ...items: string[]): string {
+  const domain = from.split("@")[1];
+  const boundary = "speis-e2e";
+  return [
+    `Authentication-Results: mx.cloudflare.net; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain}`,
+    `From: ${from}`,
+    "Subject: WG: Dein REWE eBon",
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    "Weitergeleitet.",
+    `--${boundary}`,
+    'Content-Type: application/pdf; name="eBon.pdf"',
+    "Content-Transfer-Encoding: base64",
+    'Content-Disposition: attachment; filename="eBon.pdf"',
+    "",
+    receiptPdf(...items).toString("base64"),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+/** Sends an eBon to the household's address the way the mail worker does, from the member's
+ * own address unless `from` names another. */
+export async function forward(page: Page, householdId: string, ...items: string[]) {
+  await forwardFrom(page, householdId, undefined, ...items);
+}
+
+export async function forwardFrom(
+  page: Page,
+  householdId: string,
+  from: string | undefined,
+  ...items: string[]
+) {
+  const { email, address } = await page.evaluate(
+    async ([id, from]) => {
+      const me = await (await fetch("/api/me")).json();
+      const mail = await (await fetch(`/api/households/${id}/receipt-address`)).json();
+      return { email: (from ?? me.email) as string, address: mail.address as string };
+    },
+    [householdId, from] as const,
+  );
+  const response = await page.request.post("/api/inbound/receipts", {
+    headers: {
+      authorization: `Bearer ${process.env.EMAIL_INGEST_SECRET}`,
+      "x-speis-to": address,
+      "x-speis-from": email,
+    },
+    data: ebonMail(email, ...items),
+  });
+  expect(response.status()).toBe(204);
+}
+
+/**
+ * Opens the add page from wherever the tabs show and reads a REWE receipt with these item lines.
+ * Returns the list it opens as, which waits on Home for as long as nobody adds it.
+ */
+export async function readReceipt(page: Page, ...items: string[]): Promise<Locator> {
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByLabel("Kassenbon einlesen").setInputFiles({
+    name: "ebon.pdf",
+    mimeType: "application/pdf",
+    buffer: receiptPdf(...items),
+  });
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list).toBeVisible();
+  return list;
 }
 
 /** Signs in a new person and opens the page that adds what they bought; returns their household
@@ -311,4 +433,184 @@ export async function chooseLanguage(page: Page, language: "Deutsch" | "English"
   );
   await page.getByRole("button", { name: language, exact: true }).click();
   expect((await saved).ok()).toBe(true);
+}
+
+type Place = "fridge" | "freezer" | "pantry";
+
+/** Another person joins the household through an invite code, on a phone of their own. */
+export async function addMember(browser: Browser, owner: Page, householdId: string, name: string) {
+  const code = await owner.evaluate(async (id) => {
+    const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
+    return (await response.json()).code as string;
+  }, householdId);
+  const phone = await browser.newContext({
+    locale: "de-DE",
+    viewport: { width: 390, height: 844 },
+  });
+  const member = await phone.newPage();
+  await signUp(member, name);
+  await toHousehold(member);
+  await member.getByLabel("Mit Einladungscode beitreten").fill(code);
+  await member.getByRole("button", { name: "Beitreten" }).click();
+  await expect(member).toHaveURL(`/invite/${code}`);
+  // The address changes before the invite shows, and the step before it has a button of the same
+  // name. A click before the invite shows lands on that one and joins nothing.
+  await expect(member.getByText("Einladung in den Haushalt")).toBeVisible();
+  await member.getByRole("button", { name: "Beitreten" }).click();
+  await expect(member).toHaveURL(`/h/${householdId}`);
+  await phone.close();
+}
+
+/**
+ * A household five months in: stock in three places, a shopping list, and a result for each of
+ * the four months before this one. `urgent: false` moves the pressing food a week out, and
+ * `thisMonth: false` leaves this month without anything eaten, frozen or thrown away.
+ *
+ * The earlier months hang on the tenth of each month and this month on today, so every figure is
+ * the same on any day of a month. Today is the day of `now`: pass the phone's clock where a test
+ * has set it. Each week of the last six has something unpacked, for the streak.
+ *
+ * | Month | Saved   | Wasted  | Eaten | Frozen | Thrown away |
+ * | ----- | ------- | ------- | ----- | ------ | ----------- |
+ * | -4    | 2,87 €  | 0,89 €  | 3     | 0      | 1           |
+ * | -3    | 5,49 €  | 1,79 €  | 1     | 0      | 1           |
+ * | -2    | 5,98 €  | 6,97 €  | 2     | 0      | 3           |
+ * | -1    | 3,88 €  | 7,47 €  | 2     | 0      | 3           |
+ * | this  | 14,44 € | 0,89 €  | 5     | 1      | 1           |
+ */
+export async function seedLivedInHousehold(
+  page: Page,
+  householdId: string,
+  {
+    urgent = true,
+    thisMonth = true,
+    now = Temporal.Now.zonedDateTimeISO(),
+  }: { urgent?: boolean; thisMonth?: boolean; now?: Temporal.ZonedDateTime } = {},
+) {
+  /** Days until a date that presses, or the same food a week later for a calm household. */
+  const soon = (days: number) => (urgent ? days : days + 7);
+  const { foods, places } = await page.evaluate(async (householdId) => {
+    const catalog = await (await fetch(`/api/households/${householdId}/foods`)).json();
+    const detail = await (await fetch(`/api/households/${householdId}`)).json();
+    return {
+      foods: Object.fromEntries(
+        catalog.foods.map((f: { id: string; name: { de: string } }) => [f.name.de, f.id]),
+      ) as Record<string, string>,
+      places: Object.fromEntries(
+        detail.locations.map((l: { id: string; kind: string }) => [l.kind, l.id]),
+      ) as Record<string, string>,
+    };
+  }, householdId);
+  const lot = (name: string, place: Place, expires_on: string) => {
+    const food_id = foods[name];
+    const location_id = places[place];
+    if (!food_id || !location_id) throw new Error(`no ${name} or no ${place}`);
+    return { food_id, location_id, expires_on };
+  };
+  const add = (
+    name: string,
+    place: Place,
+    expires: number,
+    { ago = 0, units = 1, cents }: { ago?: number; units?: number; cents?: number } = {},
+  ) => ({
+    type: "add",
+    occurred_at: daysAgo(ago, now),
+    ...lot(name, place, day(expires, now)),
+    date_kind: "best_before",
+    units,
+    ...(cents ? { unit_price_cents: cents } : {}),
+  });
+  /** A lot bought on the eighth of an earlier month and gone on the tenth: eaten a day before its
+   * date, or thrown away a day after it. */
+  const gone = (
+    months: number,
+    name: string,
+    cents: number,
+    outcome: "use_up" | "discard",
+    units = 1,
+  ) => {
+    const tenth = now.with({ day: 10, hour: 12 }).subtract({ months });
+    const at = (when: Temporal.ZonedDateTime) =>
+      when.toString({ timeZoneName: "never", smallestUnit: "millisecond" });
+    const bought = lot(
+      name,
+      "fridge",
+      tenth
+        .toPlainDate()
+        .add({ days: outcome === "use_up" ? 1 : -1 })
+        .toString(),
+    );
+    return [
+      {
+        type: "add",
+        occurred_at: at(tenth.subtract({ days: 2 })),
+        ...bought,
+        date_kind: "best_before",
+        units,
+        unit_price_cents: cents,
+      },
+      { type: outcome, occurred_at: at(tenth), lot: bought, units },
+    ];
+  };
+
+  await sendCommands(page, householdId, [
+    ...gone(4, "Joghurt", 79, "use_up", 2),
+    ...gone(4, "Milch", 129, "use_up"),
+    ...gone(4, "Gurke", 89, "discard"),
+    ...gone(3, "Hähnchenbrust", 549, "use_up"),
+    ...gone(3, "Bananen", 179, "discard"),
+    ...gone(2, "Lachs", 499, "use_up"),
+    ...gone(2, "Paprika", 99, "use_up"),
+    ...gone(2, "Tomaten", 249, "discard", 2),
+    ...gone(2, "Spinat", 199, "discard"),
+    ...gone(1, "Toastbrot", 139, "use_up"),
+    ...gone(1, "Gouda", 249, "use_up"),
+    ...gone(1, "Tomaten", 249, "discard", 3),
+    // What is at home now. The pantry and the freezer filled up week by week.
+    add("Nudeln", "pantry", 300, { ago: 42, units: 3 }),
+    add("Reis", "pantry", 400, { ago: 35 }),
+    add("Linsen", "pantry", 350, { ago: 35 }),
+    add("Mehl", "pantry", 200, { ago: 28 }),
+    add("Haferflocken", "pantry", 150, { ago: 28 }),
+    add("Lachs", "freezer", 80, { ago: 21, units: 2 }),
+    add("Hackfleisch", "freezer", 45, { ago: 21 }),
+    add("Kichererbsen", "pantry", 500, { ago: 14, units: 2 }),
+    add("Brötchen", "freezer", 60, { ago: 7 }),
+    add("Zwiebeln", "pantry", 14, { cents: 149 }),
+    add("Kartoffeln", "pantry", 10, { cents: 249 }),
+    add("Joghurt", "fridge", soon(0), { units: 2, cents: 79 }),
+    add("Hähnchenbrust", "fridge", soon(0), { cents: 549 }),
+    add("Milch", "fridge", soon(1), { cents: 129 }),
+    add("Paprika", "fridge", soon(2), { units: 2, cents: 99 }),
+    add("Sahne", "fridge", soon(3), { cents: 89 }),
+    add("Gouda", "fridge", 6, { cents: 249 }),
+    add("Eier", "fridge", 12, { cents: 299 }),
+    add("Butter", "fridge", 18, { cents: 229 }),
+    { type: "shopping_add", food_id: foods.Tomaten },
+    { type: "shopping_add", food_id: foods.Bananen },
+    { type: "shopping_add", text: "Spülmittel" },
+  ]);
+  if (!thisMonth) return;
+  await sendCommands(page, householdId, [
+    add("Bananen", "pantry", 0, { cents: 179 }),
+    add("Äpfel", "pantry", 1, { cents: 299 }),
+    add("Schinken", "fridge", 1, { units: 2, cents: 219 }),
+    add("Spinat", "fridge", 0, { cents: 199 }),
+    add("Gurke", "fridge", -1, { cents: 89 }),
+    add("Brot", "pantry", 1, { cents: 329 }),
+  ]);
+  await sendCommands(page, householdId, [
+    { type: "use_up", lot: lot("Bananen", "pantry", day(0, now)), units: 1 },
+    { type: "use_up", lot: lot("Äpfel", "pantry", day(1, now)), units: 1 },
+    { type: "use_up", lot: lot("Schinken", "fridge", day(1, now)), units: 2 },
+    { type: "use_up", lot: lot("Spinat", "fridge", day(0, now)), units: 1 },
+    { type: "open", lot: lot("Gurke", "fridge", day(-1, now)), opened_expires_on: null },
+    { type: "discard", lot: lot("Gurke", "fridge", day(-1, now)), units: 1 },
+    {
+      type: "freeze",
+      lot: lot("Brot", "pantry", day(1, now)),
+      to_location_id: places.freezer,
+      expires_on: day(60, now),
+    },
+  ]);
 }

@@ -20,15 +20,17 @@ async function addMilkFromGrid(page: Page, { close = true } = {}) {
 test("unpack, eat, restock from the list, undo, and add offline", async ({ page, context }) => {
   await signIn(page);
 
+  // The milk that was drunk is named among the savings too, so the stock row is asked for.
+  const milk = page.getByRole("link", { name: "Milch mindestens haltbar bis 2 Tage", exact: true });
   await addMilkFromGrid(page);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("in den nächsten 3 Tagen");
-  await expect(page.getByRole("heading", { name: "Nächste 3 Tage" })).toBeVisible();
-  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 Sache in den nächsten 3 Tagen", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bald essen · 1" })).toBeVisible();
+  await expect(milk).toBeVisible();
 
   await page.getByRole("button", { name: "Trinken · Milch" }).click();
   await expect(page.getByText("Milch zur Einkaufsliste hinzugefügt")).toBeVisible();
 
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
@@ -39,10 +41,10 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(fromList.getByRole("button", { name: "Milch" })).toBeVisible();
   await page.getByRole("button", { name: "Auspacken beenden" }).click();
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: /Milch/ })).toBeVisible();
 
-  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Zuhause" }).click();
   // The offline count below needs an empty outbox. An undo sends nothing when the server never
   // got the add (a busy run can hold it back), so wait for the outbox rather than a request.
   await expect(page.getByText(/noch nicht gesendet$/)).toBeHidden();
@@ -60,14 +62,14 @@ test("unpack, eat, restock from the list, undo, and add offline", async ({ page,
     );
   }
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
-  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+  await expect(milk).toBeVisible();
   await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
   await expect(page.getByText("Offline, 1 Änderung wird synchronisiert")).toBeVisible();
 
   await context.setOffline(false);
   await expect(page.getByText("1 noch nicht gesendet")).toBeHidden({ timeout: 35_000 });
   await page.reload();
-  await expect(page.getByText("Milch", { exact: true })).toBeVisible();
+  await expect(milk).toBeVisible();
 });
 
 test("signed-out people follow one invite link, sign in and all join", async ({
