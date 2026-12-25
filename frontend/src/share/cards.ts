@@ -1,11 +1,9 @@
 import type { TFunction } from "i18next";
-import type { components } from "../api/schema";
+import type { ApiImpact } from "../data/speis";
 import { formatMoney, usagePercent } from "../ui/impactFormat";
-import type { ItemMilestone } from "../ui/MilestoneCelebration";
+import type { ItemMilestone } from "../ui/milestones";
 import { formatDate, type IsoDate, type Language } from "../ui/model";
 import { type RescuedFood, type RescuedPeriod, rescuedPeriod } from "../ui/rescued";
-
-type ImpactReport = components["schemas"]["ImpactReport"];
 
 /** What a card shows. A screen describes its card and `drawCard` draws it, so everything on the
  * picture that leaves the household is a field here. */
@@ -22,18 +20,21 @@ export type ShareCard =
   | { kind: "milestone"; milestone: ItemMilestone }
   | { kind: "invite"; url: string; code: string; lastDay: IsoDate };
 
+export type MonthlyCard = Extract<ShareCard, { kind: "monthly" }>;
+export type MilestoneCard = Extract<ShareCard, { kind: "milestone" }>;
+export type InviteCard = Extract<ShareCard, { kind: "invite" }>;
+
 export type CardWords = { t: TFunction; language: Language };
 
 /** Portrait 4:5, the tallest shape chats and feeds show without cropping it. */
 export const CARD_WIDTH = 1080;
 export const CARD_HEIGHT = 1350;
 
-/** The card for what the Impact page shows of a period, or null when there is nothing to show off. */
+/** The card for what the Impact page shows of a period. */
 export function monthlyCard(
-  report: ImpactReport,
+  report: ApiImpact,
   foods: ReadonlyMap<string, RescuedFood["food"]>,
-): ShareCard | null {
-  if (report.rescued_items === 0) return null;
+): MonthlyCard {
   return {
     kind: "monthly",
     savedCents: report.rescued_cents,
@@ -43,8 +44,6 @@ export function monthlyCard(
     rescued: rescuedPeriod(report, foods),
   };
 }
-
-type MonthlyCard = Extract<ShareCard, { kind: "monthly" }>;
 
 const EARLIER_MONTHS = { month: 0, "3m": 2, year: 11 } as const;
 

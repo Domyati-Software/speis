@@ -5,33 +5,23 @@ import { PrimaryButton, useLanguage } from "../ui/parts";
 import { RescuedFoodList } from "../ui/RescuedMosaic";
 import { Sheet } from "../ui/Sheet";
 import { SheetToast, useToast } from "../ui/toast";
-import { CARD_HEIGHT, CARD_WIDTH, cardText, messageWith, type ShareCard } from "./cards";
-import { canShareFile, canSharePictures, copyFile, saveFile, shareFile } from "./deliver";
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  type CardWords,
+  cardText,
+  messageWith,
+  type ShareCard,
+} from "./cards";
+import { canSharePictures, copyFile, saveFile, shareFile } from "./deliver";
 
 type Picture =
   | { state: "drawing" }
   | { state: "failed" }
   | { state: "ready"; file: File; src: string };
 
-/**
- * Shows a card as it will be sent, with the ways to send it. The picture is drawn when the sheet
- * opens, not on the tap that shares it: Safari lets a page share only right after a tap.
- */
-export function ShareCardSheet({
-  card,
-  title,
-  subtitle,
-  onClose,
-}: {
-  /** Keep the same object while the sheet is open: a new one is drawn again. */
-  card: ShareCard;
-  title: string;
-  subtitle?: string;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const toast = useToast();
+/** Draws the card, again when the card or the language changes. */
+function usePicture(card: ShareCard, { t, language }: CardWords): Picture {
   const [picture, setPicture] = useState<Picture>({ state: "drawing" });
 
   useEffect(() => {
@@ -55,10 +45,31 @@ export function ShareCardSheet({
       if (src) URL.revokeObjectURL(src);
     };
   }, [card, t, language]);
+  return picture;
+}
 
+/**
+ * Shows a card as it will be sent, with the ways to send it. The picture is drawn when the sheet
+ * opens, not on the tap that shares it: Safari lets a page share only right after a tap.
+ */
+export function ShareCardSheet({
+  card,
+  title,
+  subtitle,
+  onClose,
+}: {
+  /** Keep the same object while the sheet is open: a new one is drawn again. */
+  card: ShareCard;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const toast = useToast();
   const words = { t, language };
+  const picture = usePicture(card, words);
   const file = picture.state === "ready" ? picture.file : null;
-  const shares = file ? canShareFile(file) : canSharePictures();
   const share = async () => {
     if (file && (await shareFile(file, messageWith(card, words))) === "failed")
       toast({ message: t("shareCard.shareFailed"), tone: "error" });
@@ -112,7 +123,7 @@ export function ShareCardSheet({
               <span className="block size-full animate-skeleton bg-chip" />
             )}
           </div>
-          {shares ? (
+          {canSharePictures() ? (
             <div className="menu-list shrink-0">
               {(
                 [
