@@ -3,7 +3,9 @@ import {
   addMember,
   chooseLanguage,
   day,
+  daysAgo,
   foodId,
+  forward,
   fridge,
   readReceipt,
   seedLivedInHousehold,
@@ -139,6 +141,81 @@ test.describe("screenshots of home", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await capture(page, "notices-desktop-full", waiting);
   });
+
+  test("a receipt that came by mail and waits to be looked at", async ({ page }) => {
+    const householdId = await signIn(page, person());
+    await seedLivedInHousehold(page, householdId);
+    await forward(page, householdId, "H-MILCH MINUS L     1,89 B", "SCHLAGSAHNE    0,99 B");
+    await page.goto(`/h/${householdId}`);
+    const receipt = page.getByRole("article", { name: "REWE-Kassenbon" });
+    await capture(page, "mail-waiting-phone-fold", receipt);
+    await capture(page, "mail-waiting-phone-full", receipt);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "mail-waiting-desktop-full", receipt);
+  });
+
+  test("a receipt that came by mail and was added on its own", async ({ page }) => {
+    const householdId = await signIn(page, person());
+    await seedLivedInHousehold(page, householdId);
+    await sendCommands(page, householdId, [
+      {
+        type: "link_receipt_text",
+        text: "QUARK",
+        food_id: await foodId(page, householdId, "Quark"),
+      },
+    ]);
+    await page.goto(`/h/${householdId}/settings`);
+    await page.getByRole("link", { name: /^Kassenbons per E-Mail/ }).click();
+    const automatic = page.getByRole("switch", { name: "Bekannte eBons automatisch hinzufügen" });
+    await automatic.press("Space");
+    await expect(automatic).toBeChecked();
+    // The switch shows the choice before the server has it.
+    await expect
+      .poll(
+        async () =>
+          (await (await page.request.get(`/api/households/${householdId}`)).json()).auto_add_ebons,
+      )
+      .toBe(true);
+    await forward(page, householdId, "QUARK     0,99 B");
+    await page.goto(`/h/${householdId}`);
+    const added = page
+      .getByRole("article")
+      .filter({ hasText: "REWE · 1 Artikel automatisch hinzugefügt" });
+    await capture(page, "mail-added-phone-fold", added);
+    await capture(page, "mail-added-phone-full", added);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "mail-added-desktop-full", added);
+  });
+
+  for (const [urgent, name] of [
+    [true, "check-due"],
+    [false, "check-due-calm"],
+  ] as const) {
+    test(`food nobody has confirmed for weeks, so a fridge check is due (${name})`, async ({
+      page,
+    }) => {
+      const householdId = await signIn(page, person());
+      await seedLivedInHousehold(page, householdId, { urgent });
+      const location_id = await fridge(page, householdId);
+      const old = async (food: string, ago: number) => ({
+        type: "add",
+        occurred_at: daysAgo(ago),
+        food_id: await foodId(page, householdId, food),
+        location_id,
+        expires_on: day(20),
+        date_kind: "best_before",
+        units: 1,
+      });
+      await sendCommands(page, householdId, [await old("Frischkäse", 25), await old("Butter", 24)]);
+      // On the day that presses a receipt came in as well, so the image shows the order of both.
+      if (urgent) await forward(page, householdId, "H-MILCH MINUS L     1,89 B");
+      await page.goto(`/h/${householdId}`);
+      await capture(page, `${name}-phone-fold`, trend(page));
+      await capture(page, `${name}-phone-full`, trend(page));
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await capture(page, `${name}-desktop-full`, trend(page));
+    });
+  }
 
   test("the day of the first receipt", async ({ page }) => {
     await signIn(page, person());
