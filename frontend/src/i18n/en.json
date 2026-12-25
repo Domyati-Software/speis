@@ -159,7 +159,6 @@
       "next3_one": "1 item in the next 3 days",
       "next3_other": "{{count}} items in the next 3 days"
     },
-    "next3": "Next 3 days",
     "less": "Show less",
     "stock": "In stock",
     "viewAll": "View all",

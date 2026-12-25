@@ -58,7 +58,7 @@ export function useLotSheets(householdId: string, items: readonly StockItem[]) {
   return { open, sheets };
 }
 
-/** The cards of Eat soon. `list` draws some of `items`, once for each date group; `sheets` goes
+/** The cards of Eat soon. `list` draws the visible lots; `sheets` goes
  * on the page once. */
 export function useStockList(householdId: string, items: readonly StockItem[]) {
   const lots = useLotSheets(householdId, items);

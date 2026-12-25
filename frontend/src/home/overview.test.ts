@@ -9,20 +9,25 @@ const dated = (days: number) =>
   stockItem(String(days), "milk", { expiresOn: addDays(today, days) });
 
 describe("Home", () => {
-  it("keeps the oldest first, previews the next three days and picks just one later date", () => {
+  it("keeps the oldest first, includes the next three days and picks just one later date", () => {
     const items = [dated(8), dated(3), dated(0), dated(4), dated(-2), dated(1)];
     const { eatSoon, supplies } = overview(items, [fridge], [], today);
     expect(eatSoon).toEqual({
-      first: [dated(-2), dated(0)],
-      next: [dated(1), dated(3)],
+      pressing: [dated(-2), dated(0), dated(1), dated(3)],
+      headlineCount: 2,
       period: "overdue",
     });
     expect(supplies.later).toEqual(dated(4));
   });
 
+  it("counts today alone in the headline even when tomorrow is actionable", () => {
+    const { eatSoon } = overview([dated(1), dated(0)], [fridge], [], today);
+    expect(eatSoon).toEqual({ pressing: [dated(0), dated(1)], headlineCount: 1, period: "today" });
+  });
+
   it("promotes the next three days as soon as today clears", () => {
     const { eatSoon } = overview([dated(3), dated(1)], [fridge], [], today);
-    expect(eatSoon).toEqual({ first: [dated(1), dated(3)], next: [], period: "next3" });
+    expect(eatSoon).toEqual({ pressing: [dated(1), dated(3)], headlineCount: 2, period: "next3" });
   });
 
   it("counts lots per occupied place in household order and excludes the basket", () => {
@@ -48,7 +53,7 @@ describe("Home", () => {
   it("gives no date to undated food or an empty kitchen", () => {
     for (const items of [[], [stockItem("a", "milk", { expiresOn: null })]]) {
       const { eatSoon, supplies } = overview(items, [fridge], [], today);
-      expect(eatSoon.first).toEqual([]);
+      expect(eatSoon.pressing).toEqual([]);
       expect(supplies.later).toBeUndefined();
     }
   });

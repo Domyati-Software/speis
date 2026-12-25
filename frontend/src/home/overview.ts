@@ -11,8 +11,8 @@ import {
 } from "../ui/model";
 
 export type EatSoon = {
-  first: StockItem[];
-  next: StockItem[];
+  pressing: StockItem[];
+  headlineCount: number;
   period: "today" | "overdue" | "next3";
 };
 
@@ -51,8 +51,8 @@ export function overview(
   const groups = groupByUrgency(items, today);
   const due = groups.today;
   const eatSoon: EatSoon = {
-    first: due.length ? due : groups.next3,
-    next: due.length ? groups.next3 : [],
+    pressing: [...due, ...groups.next3],
+    headlineCount: due.length || groups.next3.length,
     period: !due.length ? "next3" : due[0]?.expiresOn === today ? "today" : "overdue",
   };
 

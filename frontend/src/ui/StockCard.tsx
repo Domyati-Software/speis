@@ -124,7 +124,7 @@ function StockMeta({ item }: { item: StockItem }) {
 }
 
 /** Use the same food, variety and count in the list and the action sheet. */
-export function StockIdentity({ item }: { item: StockItem }) {
+export function StockIdentity({ item, home = false }: { item: StockItem; home?: boolean }) {
   const language = useLanguage();
   const name = useLotName();
   const wholePacks = tracksWholePacks(item);
@@ -132,16 +132,18 @@ export function StockIdentity({ item }: { item: StockItem }) {
     item.variant && !item.needsVariant ? displayVariant(item, item.variant, language) : null;
   return (
     <>
-      <Tile
-        short={item.short}
-        icon={item.icon}
-        variant={item.variant}
-        tile={item.tile}
-        homemade={item.homemade}
-        count={showsTimes(item) && !wholePacks ? item.units : undefined}
-        spokenCount={false}
-      />
-      <span className="min-w-0 flex-1">
+      <span className={home ? "absolute left-3 top-1/2 -translate-y-1/2" : "contents"}>
+        <Tile
+          short={item.short}
+          icon={item.icon}
+          variant={item.variant}
+          tile={item.tile}
+          homemade={item.homemade}
+          count={showsTimes(item) && !wholePacks ? item.units : undefined}
+          spokenCount={false}
+        />
+      </span>
+      <span className={home ? "min-w-0 flex-1 basis-24" : "min-w-0 flex-1"}>
         <span className="flex items-baseline gap-1 font-extrabold">
           <span className="min-w-0 break-words hyphens-auto text-base leading-snug">
             {name(item, variety ? null : item.variant)}
@@ -222,7 +224,7 @@ export function StockCard({
     <div
       {...swipe}
       data-motion
-      className={`food-row @container flex min-w-0 touch-pan-y flex-col justify-between rounded-none border-0 border-divider not-first:border-t ${HOLDABLE}`}
+      className={`food-row @container relative flex min-w-0 touch-pan-y flex-col rounded-none border-0 border-divider pb-1.5 pt-2.5 not-first:border-t ${HOLDABLE}`}
     >
       <Link
         to="/h/$householdId/food/$foodId"
@@ -230,13 +232,13 @@ export function StockCard({
         aria-describedby={metaId}
         draggable={false}
         {...hold}
-        className="flex flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-2xl px-3 pt-3 pb-1 text-ink no-underline focus-visible:-outline-offset-3"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-17 pr-3 text-ink no-underline outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
       >
-        <StockIdentity item={item} />
+        <StockIdentity item={item} home />
         <ExpiryStack item={item} layout="row" />
       </Link>
-      <div className="flex items-center gap-1 pr-1 pb-2 pl-3">
-        <div id={metaId} className="min-w-0 flex-1">
+      <div className="flex items-center gap-1 pl-17 pr-1">
+        <div id={metaId} className="min-w-0 flex-1 py-1">
           <StockMeta item={item} />
         </div>
         <button
@@ -246,7 +248,7 @@ export function StockCard({
           aria-label={`${primary} · ${name}`}
           aria-describedby={metaId}
           title={primary}
-          className="pressable action-secondary action-inline min-w-11 shrink-0 px-2"
+          className="pressable relative action-secondary action-inline min-w-11 shrink-0 px-2"
         >
           {expired ? primary : <Icon name={isDrink(item) ? "drink" : "utensils"} size={22} />}
         </button>
@@ -257,7 +259,7 @@ export function StockCard({
           aria-label={t("actions.more", { name })}
           aria-describedby={metaId}
           onClick={() => onSelect("menu")}
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip pointer-hover:bg-chip"
+          className="pressable relative flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip pointer-hover:bg-chip"
         >
           <Icon name="more" size={20} strokeWidth={3} />
         </button>

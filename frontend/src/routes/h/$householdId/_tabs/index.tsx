@@ -58,7 +58,7 @@ function Home() {
           <BasketCard householdId={householdId} />
           {firstRun ? (
             <FirstRun householdId={householdId} />
-          ) : eatSoon.first.length ? (
+          ) : eatSoon.pressing.length ? (
             <EatSoon householdId={householdId} schedule={eatSoon} />
           ) : (
             <FridgeCheckLink householdId={householdId} />
@@ -104,7 +104,7 @@ function Headline({
   const { t } = useTranslation();
   const today = useToday();
   const language = useLanguage();
-  const { first, period } = schedule;
+  const { headlineCount, period } = schedule;
   return (
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,8 +118,8 @@ function Headline({
       {!firstRun && (
         <div className="flex items-center justify-between gap-2">
           <h1 className="page-title">
-            {first.length
-              ? t(`home.headline.${period}`, { count: first.length })
+            {headlineCount
+              ? t(`home.headline.${period}`, { count: headlineCount })
               : t("home.empty.title")}
           </h1>
           <img
