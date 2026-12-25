@@ -1,32 +1,32 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useShopping, useStock, useTrips } from "../../../../data/queries";
 import { EatSoon } from "../../../../home/EatSoon";
+import { Masthead } from "../../../../home/Masthead";
 import { Offers } from "../../../../home/Offers";
-import { overview, progress, type EatSoon as Schedule } from "../../../../home/overview";
-import { Progress } from "../../../../home/Progress";
-import { Supplies } from "../../../../home/Supplies";
+import { overview } from "../../../../home/overview";
+import { Statistics } from "../../../../home/Statistics";
+import { MonthTile, ShoppingTile, StockTile } from "../../../../home/Tiles";
 import { BasketCard, waitingInBasket } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
-import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
-import { Icon } from "../../../../ui/Icon";
-import { formatDate, type Household } from "../../../../ui/model";
 import { TabPage } from "../../../../ui/Page";
-import { SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
-import { WeekStreak } from "../../../../ui/WeekStreak";
+import { SkeletonList, useToday } from "../../../../ui/parts";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: Home,
 });
 
+/**
+ * The household's page. Under its name come three answers: what wants eating, what is at home
+ * and how the month is going. The statistics follow, and from a tablet up they stand beside the
+ * food as a dashboard.
+ */
 function Home() {
   const { householdId } = Route.useParams();
   const navigate = useNavigate();
-  const { t } = useTranslation();
   const today = useToday();
   const household = useHousehold(householdId).data;
   const items = useStock(householdId).data;
@@ -39,109 +39,65 @@ function Home() {
       </TabPage>
     );
 
-  const { eatSoon, supplies } = overview(items, household.locations, shopping ?? [], today, trips);
-  const summary = progress(household, today);
+  const view = overview(items, household, shopping ?? [], trips, today);
   const basket = waitingInBasket(shopping ?? [], trips);
-  const firstRun = !items.length && !household.totalAdded && !summary;
+  const firstRun = !items.length && !household.totalAdded && !view.month;
+  const arrivals = (
+    <>
+      <FirstReceiptRecap householdId={householdId} />
+      {basket > 0 && <BasketCard householdId={householdId} count={basket} />}
+    </>
+  );
+  const receipts = (
+    <>
+      <WaitingReceipts
+        householdId={householdId}
+        onReview={(receipt) =>
+          void navigate({
+            to: "/h/$householdId/add",
+            params: { householdId },
+            search: { receipt: receipt.id },
+          })
+        }
+      />
+      <EbonImports householdId={householdId} />
+    </>
+  );
+  const offers = <Offers household={household} stock={items} />;
   return (
     <TabPage key={householdId} width="wide">
-      <div
-        className={
-          firstRun
-            ? "contents"
-            : "grid items-start gap-5 md:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] md:gap-6 lg:gap-10"
-        }
-      >
+      <Masthead household={household} named={!firstRun} />
+      {firstRun ? (
         <div className="flex min-w-0 flex-col gap-4">
-          <Headline
-            household={household}
-            schedule={eatSoon}
-            firstRun={firstRun}
-            empty={!items.length}
-          />
-          <FirstReceiptRecap householdId={householdId} />
-          {basket > 0 && <BasketCard householdId={householdId} count={basket} />}
-          {firstRun ? (
-            <FirstRun householdId={householdId} />
-          ) : eatSoon.pressing.length ? (
-            <EatSoon householdId={householdId} schedule={eatSoon} />
-          ) : items.length ? (
-            <FridgeCheckLink householdId={householdId} />
-          ) : (
-            !basket && (
-              <Link
-                to="/h/$householdId/add"
-                params={{ householdId }}
-                className="pressable action-primary"
-              >
-                <Icon name="basket" size={20} /> {t("home.unpack")}
-              </Link>
-            )
-          )}
-          <WaitingReceipts
-            householdId={householdId}
-            onReview={(receipt) =>
-              void navigate({
-                to: "/h/$householdId/add",
-                params: { householdId },
-                search: { receipt: receipt.id },
-              })
-            }
-          />
-          <EbonImports householdId={householdId} />
+          {arrivals}
+          <FirstRun householdId={householdId} />
+          {receipts}
+          {offers}
         </div>
-        <div className="flex min-w-0 flex-col gap-5">
-          {!firstRun && <Supplies householdId={householdId} supplies={supplies} />}
-          {summary && <Progress householdId={householdId} summary={summary} />}
-          <Offers household={household} stock={items} />
-        </div>
-      </div>
-      <ExpiredPrompt householdId={householdId} items={items} />
-    </TabPage>
-  );
-}
-
-function Headline({
-  household,
-  schedule,
-  firstRun,
-  empty,
-}: {
-  household: Household;
-  schedule: Schedule;
-  firstRun: boolean;
-  empty: boolean;
-}) {
-  const { t } = useTranslation();
-  const today = useToday();
-  const language = useLanguage();
-  const { headlineCount, period } = schedule;
-  return (
-    <header className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <time dateTime={today} className="flex items-center gap-2 text-sm font-bold text-ink-2">
-          <Icon name="calendar" size={18} />
-          <span className="sm:hidden">{formatDate(today, language, "short")}</span>
-          <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
-        </time>
-        <WeekStreak household={household} />
-      </div>
-      {!firstRun && (
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="page-title">
-            {headlineCount
-              ? t(`home.headline.${period}`, { count: headlineCount })
-              : t(empty ? "home.emptyStock" : "home.calm")}
-          </h1>
-          <img
-            src="/market-basket.webp"
-            width={840}
-            height={560}
-            alt=""
-            className="w-[28%] max-w-36 shrink-0"
-          />
+      ) : (
+        <div className="grid items-start gap-x-6 gap-y-4 md:grid-cols-2 md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-x-8">
+          <div className="flex min-w-0 flex-col gap-4">
+            {arrivals}
+            <EatSoon
+              householdId={householdId}
+              schedule={view.eatSoon}
+              stocked={items.length > 0}
+              basket={basket > 0}
+            />
+            {receipts}
+          </div>
+          <div className="@container flex min-w-0 flex-col gap-5 md:col-start-2 md:row-span-2 md:row-start-1">
+            <div className="grid grid-cols-2 gap-3 @min-[30rem]:grid-cols-3">
+              {view.stock && <StockTile householdId={householdId} stock={view.stock} />}
+              <MonthTile householdId={householdId} month={view.month} wide={!view.stock} />
+              <ShoppingTile householdId={householdId} shopping={view.shopping} />
+            </div>
+            <Statistics householdId={householdId} view={view} />
+          </div>
+          <div className="min-w-0 empty:hidden md:col-start-1">{offers}</div>
         </div>
       )}
-    </header>
+      <ExpiredPrompt householdId={householdId} items={items} />
+    </TabPage>
   );
 }

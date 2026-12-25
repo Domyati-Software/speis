@@ -1,163 +1,240 @@
 import { describe, expect, it } from "vitest";
+import type { components } from "../api/schema";
 import { fridge, stockItem } from "../test/fixtures";
-import { addDays, type Location } from "../ui/model";
-import { overview, progress, savingsTrend } from "./overview";
+import { addDays, type Location, type MonthStats } from "../ui/model";
+import { comparison, month, overview, previewCount, ROWS, statistics } from "./overview";
+
+type ImpactReport = components["schemas"]["ImpactReport"];
 
 const today = "2026-01-03";
 const pantry: Location = { id: "p", name: "Shelf", kind: "pantry" };
 const dated = (days: number) =>
   stockItem(String(days), "milk", { expiresOn: addDays(today, days) });
 
-describe("Home", () => {
-  it("keeps the oldest first, includes the next three days and picks just one later date", () => {
+const nothing: MonthStats = { eaten: 0, frozen: 0, discarded: 0 };
+const quiet = {
+  locations: [fridge],
+  thisMonth: nothing,
+  lastMonth: nothing,
+  impactThisMonth: { savedCents: 0, currency: "EUR" },
+  impactLastMonth: { savedCents: 0, currency: "EUR" },
+  rescuedThisWeek: 0,
+};
+const home = (items: Parameters<typeof overview>[0], locations: Location[] = [fridge]) =>
+  overview(items, { ...quiet, locations }, [], [], today);
+
+describe("what to eat soon", () => {
+  it("lists overdue, today and the next three days oldest first, and names overdue food first", () => {
     const items = [dated(8), dated(3), dated(0), dated(4), dated(-2), dated(1)];
-    const { eatSoon, supplies } = overview(items, [fridge], [], today);
-    expect(eatSoon).toEqual({
+    expect(home(items).eatSoon).toEqual({
       pressing: [dated(-2), dated(0), dated(1), dated(3)],
-      headlineCount: 2,
-      period: "overdue",
+      due: { count: 2, period: "overdue" },
+      next: dated(4),
     });
-    expect(supplies.later).toEqual(dated(4));
   });
 
-  it("counts today alone in the headline even when tomorrow is actionable", () => {
-    const { eatSoon } = overview([dated(1), dated(0)], [fridge], [], today);
-    expect(eatSoon).toEqual({ pressing: [dated(0), dated(1)], headlineCount: 1, period: "today" });
+  it("counts today alone even when tomorrow is in the list", () => {
+    expect(home([dated(1), dated(0)]).eatSoon.due).toEqual({ count: 1, period: "today" });
   });
 
-  it("promotes the next three days as soon as today clears", () => {
-    const { eatSoon } = overview([dated(3), dated(1)], [fridge], [], today);
-    expect(eatSoon).toEqual({ pressing: [dated(1), dated(3)], headlineCount: 2, period: "next3" });
+  it("counts the next three days once today is clear", () => {
+    expect(home([dated(3), dated(1)]).eatSoon.due).toEqual({ count: 2, period: "next3" });
   });
 
-  it("counts lots per occupied place in household order and excludes the basket", () => {
+  it("names the next dated lot on a calm day and none when no lot has a date", () => {
+    const undated = stockItem("salt", "salt", { expiresOn: null });
+    expect(home([dated(9), undated, dated(5)]).eatSoon).toEqual({
+      pressing: [],
+      due: null,
+      next: dated(5),
+    });
+    expect(home([undated]).eatSoon.next).toBeUndefined();
+  });
+
+  it("shows three rows on a phone and six beside the statistics, and never hides one alone", () => {
+    const shown = (rows: number) => [0, 3, 4, 5, 7, 8].map((lots) => previewCount(lots, rows));
+    expect(shown(ROWS.narrow)).toEqual([0, 3, 4, 3, 3, 3]);
+    expect(shown(ROWS.wide)).toEqual([0, 3, 4, 5, 7, 6]);
+  });
+});
+
+describe("what is at home", () => {
+  it("counts lots per occupied place in household order", () => {
     const eggs = stockItem("eggs", "eggs", { location: pantry, units: 10, counted: true });
     const spare = { ...pantry, id: "spare" };
-    const { supplies } = overview(
-      [dated(8), eggs, dated(9)],
-      [pantry, spare, fridge],
-      [{ checked: false }, { checked: true }],
-      today,
-    );
-    expect(supplies).toEqual({
+    expect(home([dated(8), eggs, dated(9)], [pantry, spare, fridge]).stock).toEqual({
       total: 3,
       places: [
-        { place: pantry, count: 1, soon: 0 },
-        { place: fridge, count: 2, soon: 0 },
+        { place: pantry, count: 1 },
+        { place: fridge, count: 2 },
       ],
-      later: dated(8),
-      shopping: 1,
-      shoppers: [],
+      elsewhere: 0,
     });
   });
 
-  it("includes overdue, today and the next three days in each shelf badge, even when folded", () => {
-    const items = [-2, -1, 0, 1, 2, 3, 4].map(dated);
-    items.push({ ...dated(1), id: "p1", location: pantry, units: 7 });
-    expect(overview(items, [fridge, pantry], [], today).supplies.places).toEqual([
-      { place: fridge, count: 7, soon: 6 },
-      { place: pantry, count: 1, soon: 1 },
-    ]);
+  it("names four places, or three and the rest together", () => {
+    const shelves = ["a", "b", "c", "d", "e"].map((id) => ({ ...pantry, id, name: id }));
+    const lots = shelves.map((location) => stockItem(location.id, "salt", { location }));
+    const named = (count: number) => {
+      const stock = home(lots.slice(0, count), shelves).stock;
+      return [stock?.places.map(({ place }) => place.id).join(""), stock?.elsewhere];
+    };
+    expect(named(4)).toEqual(["abcd", 0]);
+    expect(named(5)).toEqual(["abc", 2]);
   });
 
-  it("names the people shopping even when the last entry is in the basket", () => {
-    const trips = ["Anna", "Ben"].map((name) => ({
-      member: {
-        id: name,
-        name,
-        initial: name.charAt(0),
-        hue: "green" as const,
-        role: "member" as const,
-        isYou: false,
-      },
-    }));
-    const { supplies } = overview([], [], [{ checked: true }], today, trips);
-    expect(supplies.shopping).toBe(0);
-    expect(supplies.shoppers).toEqual(["Anna", "Ben"]);
+  it("has no stock summary for an empty kitchen", () => {
+    expect(home([]).stock).toBeNull();
   });
 
-  it("gives no date to undated food or an empty kitchen", () => {
-    for (const items of [[], [stockItem("a", "milk", { expiresOn: null })]]) {
-      const { eatSoon, supplies } = overview(items, [fridge], [], today);
-      expect(eatSoon.pressing).toEqual([]);
-      expect(supplies.later).toBeUndefined();
-    }
+  it("counts open shopping entries, names the first three and the members at the store", () => {
+    const entry = (name: string, checked = false) => ({ name, checked });
+    const list = [entry("Brot"), entry("Milch", true), entry("Eier"), entry("Salz"), entry("Tee")];
+    expect(overview([], quiet, list, [{ member: { name: "Mia" } }], today).shopping).toEqual({
+      open: 4,
+      names: ["Brot", "Eier", "Salz"],
+      shoppers: ["Mia"],
+    });
   });
 });
 
-describe("Home progress", () => {
-  const empty = {
-    rescuedThisWeek: 0,
-    lastMonthDiscarded: 0,
-    thisMonth: { eaten: 0, frozen: 0, discarded: 0 },
-  };
-  const saved = { currency: "EUR", savedCents: 159 };
-  it("skips empty charts even when a duplicate purchase was avoided", () => {
-    expect(progress(empty, today)).toBeNull();
-    expect(progress({ ...empty, impactThisMonth: saved }, today)).toEqual({
-      outcomes: null,
-      rescued: 0,
-      fewer: null,
+describe("how the household is doing", () => {
+  const eaten = { ...nothing, eaten: 2 };
+  const saved = { savedCents: 320, currency: "EUR" };
+
+  it("reports this month once it has an outcome, and savings only above zero", () => {
+    expect(month({ ...quiet, thisMonth: eaten }, today)).toEqual({
+      month: "2026-01-01",
+      current: true,
+      saved: null,
+      outcomes: eaten,
+    });
+  });
+
+  it("reports a saving that needed no outcome, such as a purchase that was skipped", () => {
+    expect(month({ ...quiet, impactThisMonth: saved }, today)).toEqual({
+      month: "2026-01-01",
+      current: true,
       saved,
-      recap: null,
-    });
-    const thisMonth = { eaten: 1, frozen: 0, discarded: 0 };
-    expect(progress({ ...empty, thisMonth }, today)?.outcomes).toEqual(thisMonth);
-  });
-
-  it("compares discards with the whole previous month only when the count went down", () => {
-    const household = { ...empty, thisMonth: { ...empty.thisMonth, discarded: 1 } };
-    expect(progress({ ...household, lastMonthDiscarded: 3 }, today)?.fewer).toEqual({
-      count: 2,
-      month: "2025-12-03",
-    });
-    for (const n of [0, 1])
-      expect(progress({ ...household, lastMonthDiscarded: n }, today)?.fewer).toBeNull();
-    expect(progress({ ...empty, lastMonthDiscarded: 3 }, today)).toBeNull();
-  });
-
-  it("claims no fewer discards before the month has an outcome", () => {
-    const quiet = { ...empty, lastMonthDiscarded: 3, rescuedThisWeek: 2 };
-    expect(progress(quiet, today)?.fewer).toBeNull();
-    const eaten = { ...quiet, thisMonth: { ...empty.thisMonth, eaten: 1 } };
-    expect(progress(eaten, today)?.fewer).toEqual({ count: 3, month: "2025-12-03" });
-  });
-
-  it("keeps rescues from earlier this week with or without a recap", () => {
-    const household = { ...empty, rescuedThisWeek: 3 };
-    expect(progress(household, today)?.rescued).toBe(3);
-    expect(progress({ ...household, impactLastMonth: saved }, today)).toMatchObject({
-      rescued: 3,
-      recap: { impact: saved },
       outcomes: null,
     });
   });
 
-  it("includes last month's savings for the first three days, across New Year", () => {
-    const household = { ...empty, impactLastMonth: saved };
-    expect(progress(household, today)?.recap).toEqual({ month: "2025-12-03", impact: saved });
-    expect(progress(household, "2026-01-04")).toBeNull();
+  it("lets last month stand in, under its own name, while this month has no result", () => {
+    const before = { ...quiet, lastMonth: eaten, impactLastMonth: saved };
+    expect(month(before, today)).toEqual({
+      month: "2025-12-01",
+      current: false,
+      saved,
+      outcomes: eaten,
+    });
+    expect(month({ ...before, thisMonth: { ...nothing, discarded: 1 } }, today)?.current).toBe(
+      true,
+    );
+  });
+
+  it("has no month to report before the first result", () => {
+    expect(month(quiet, today)).toBeNull();
+    expect(overview([dated(1)], quiet, [], [], today).month).toBeNull();
+  });
+
+  it("compares discards with all of last month only when both months have an outcome", () => {
+    const last = { ...nothing, eaten: 1, discarded: 3 };
+    const one = { ...nothing, discarded: 1 };
+    expect(comparison({ ...quiet, lastMonth: last, thisMonth: one }, today)).toEqual({
+      kind: "fewer",
+      count: 2,
+      month: "2025-12-01",
+    });
+    expect(comparison({ ...quiet, lastMonth: one, thisMonth: last }, today)).toEqual({
+      kind: "more",
+      count: 2,
+      month: "2025-12-01",
+    });
+    expect(comparison({ ...quiet, lastMonth: last, thisMonth: last }, today)).toBeNull();
+    expect(comparison({ ...quiet, lastMonth: last }, today)).toBeNull();
+    expect(comparison({ ...quiet, thisMonth: last }, today)).toBeNull();
+  });
+
+  it("passes the week's rescues through", () => {
+    expect(overview([], { ...quiet, rescuedThisWeek: 3 }, [], [], today).rescuedThisWeek).toBe(3);
   });
 });
 
-describe("monthly savings trend", () => {
-  const months = (...values: number[]) =>
-    values.map((saved_cents, i) => ({
-      month: `2026-0${i + 1}-01`,
+describe("statistics from the impact report", () => {
+  const tally = (thrown_away = 0, eaten = 0) => ({ eaten, frozen: 0, thrown_away });
+  const months = (...entries: [saved: number, wasted: number, thrown?: number][]) =>
+    entries.map(([saved_cents, wasted_cents, thrown = 0], index) => ({
+      month: `2025-${String(index + 8).padStart(2, "0")}-01`,
+      tally: tally(thrown, saved_cents ? 1 : 0),
       saved_cents,
+      wasted_cents,
     }));
-
-  it("waits for two months with savings", () => {
-    for (const input of [[], months(0, 0), months(0, 2, 0)])
-      expect(savingsTrend(input)).toEqual([]);
+  const report = (more: Partial<ImpactReport> = {}): ImpactReport => ({
+    range: "3m",
+    month: "2025-12-01",
+    currency: "EUR",
+    rescued_cents: 0,
+    wasted_cents: 0,
+    rescued_items: 0,
+    exact_count: 0,
+    estimated_count: 0,
+    tally: tally(),
+    months: [],
+    biggest_saves: [],
+    top_wasted: [],
+    entries: [],
+    spending: [],
+    ...more,
   });
 
-  it("keeps a gap for zero months and scales every value by the same peak", () => {
-    expect(savingsTrend(months(0, 2, 0, 4, 2))).toEqual([
-      { month: "2026-02-01", share: 0.5 },
-      { month: "2026-03-01", share: 0 },
-      { month: "2026-04-01", share: 1 },
-      { month: "2026-05-01", share: 0.5 },
-    ]);
+  it("starts the trend at the first month with a record and adds up what it shows", () => {
+    const { trend } = statistics(
+      report({ months: months([0, 0], [0, 0, 2], [300, 0], [0, 0], [500, 120]) }),
+    );
+    expect(trend).toEqual({
+      months: [
+        { month: "2025-09-01", saved: 0, wasted: 0 },
+        { month: "2025-10-01", saved: 300, wasted: 0 },
+        { month: "2025-11-01", saved: 0, wasted: 0 },
+        { month: "2025-12-01", saved: 500, wasted: 120 },
+      ],
+      peak: 500,
+      saved: 800,
+      wasted: 120,
+    });
+  });
+
+  it("has no trend while no month has a value, or in the first month", () => {
+    expect(statistics(report({ months: months([0, 0, 1], [0, 0]) })).trend).toBeNull();
+    expect(statistics(report({ months: months([0, 0], [300, 120]) })).trend).toBeNull();
+    expect(statistics(report()).trend).toBeNull();
+  });
+
+  it("previews three saves and three wasted foods", () => {
+    const save = (id: string) =>
+      ({ id, value_cents: 100 }) as ImpactReport["biggest_saves"][number];
+    const food = (food_id: string) => ({ food_id, times: 2 }) as ImpactReport["top_wasted"][number];
+    const all = statistics(
+      report({
+        biggest_saves: ["a", "b", "c", "d"].map(save),
+        top_wasted: ["x", "y", "z"].map(food),
+      }),
+    );
+    expect(all.saves.map((entry) => entry.id)).toEqual(["a", "b", "c"]);
+    expect(all.wasted.map((entry) => entry.food_id)).toEqual(["x", "y", "z"]);
+  });
+
+  it("reports spending for the newest month with a receipt, and none without receipts", () => {
+    const spending = [
+      { month: "2025-10-01", cents: 4200, categories: [] },
+      { month: "2025-11-01", cents: 8640, categories: [] },
+      { month: "2025-12-01", cents: 0, categories: [] },
+    ];
+    expect(statistics(report({ spending })).spending).toEqual({ month: "2025-11-01", cents: 8640 });
+    expect(
+      statistics(report({ spending: [{ month: "2025-12-01", cents: 0, categories: [] }] }))
+        .spending,
+    ).toBeNull();
   });
 });

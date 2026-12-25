@@ -133,11 +133,12 @@
     "streak_other": "Streak: {{count}} weeks",
     "streakKept": "This week already counts.",
     "streakOpen": "This week counts as soon as something is unpacked, used up or checked.",
-    "more": "+ {{count}} more",
+    "showAll": "Show all {{count}}",
     "basket_one": "{{count}} item is waiting in your basket",
     "basket_other": "{{count}} items are waiting in your basket",
     "calm": "Nothing urgent today",
     "emptyStock": "Your stock is empty",
+    "emptyBody": "After your next shop, this shows what wants eating first.",
     "unpack": "Unpack shopping",
     "reminder": {
       "label": "Reminders",
@@ -160,15 +161,44 @@
       "next3_other": "{{count}} items in the next 3 days"
     },
     "less": "Show less",
-    "stock": "In stock",
-    "viewAll": "View all",
     "nextDate": "Next expiry",
-    "soon": "{{count}} soon",
     "shoppers": "At the store · {{names}}",
     "shopping": "Shopping list",
-    "saved": "{{money}} saved",
+    "shoppingEmpty": "Nothing to buy",
+    "open_one": "to buy",
+    "open_other": "to buy",
+    "members": "Members: {{names}}",
+    "atHome_one": "item at home",
+    "atHome_other": "items at home",
+    "otherPlaces": "Other places",
+    "month": {
+      "saved": "saved",
+      "used": "{{used}} of {{total}}",
+      "usedLabel": "eaten or frozen",
+      "noneThrown": "nothing thrown away",
+      "pending": "{{month}}: nothing recorded yet",
+      "none": "Nothing recorded yet. What you eat, freeze or throw away counts here."
+    },
     "fewer": "{{count}} fewer thrown away so far than in all of {{month}}.",
-    "recap": "You saved {{money}} in {{month}}."
+    "moreThrown": "{{count}} more thrown away so far than in all of {{month}}.",
+    "report": "View report",
+    "trend": {
+      "title": "Trend",
+      "total_other": "{{parts}} in {{count}} months",
+      "saved": "{{money}} saved",
+      "wasted": "{{money}} wasted",
+      "month": "{{month}}: {{parts}}",
+      "noValue": "no value"
+    },
+    "saves": "Biggest saves",
+    "wasted": "Thrown away most",
+    "last3": "last 3 months",
+    "receipts": "Receipts in {{month}}",
+    "receiptsNote": "Only what came home with a receipt.",
+    "stats": {
+      "failed": "The trend and lists could not be loaded.",
+      "retry": "Try again"
+    }
   },
   "assistantPromo": {
     "cta": "Connect your assistant",
@@ -492,7 +522,6 @@
   },
   "household": {
     "title": "Household",
-    "thisMonth": "This month",
     "members": "Members",
     "you": "you",
     "role": {

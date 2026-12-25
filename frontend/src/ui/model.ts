@@ -108,7 +108,7 @@ export type Household = {
   needsInvite: boolean;
   locations: Location[];
   thisMonth: MonthStats;
-  lastMonthDiscarded: number;
+  lastMonth: MonthStats;
   rescuedThisWeek: number;
   /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
   weekStreak: number;

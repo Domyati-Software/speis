@@ -133,11 +133,12 @@
     "streak_other": "Serie: {{count}} Wochen",
     "streakKept": "Diese Woche zählt schon.",
     "streakOpen": "Diese Woche zählt, sobald etwas ausgepackt, aufgebraucht oder geprüft wird.",
-    "more": "+ {{count}} mehr",
+    "showAll": "Alle {{count}} ansehen",
     "basket_one": "{{count}} Sache wartet im Korb",
     "basket_other": "{{count}} Sachen warten im Korb",
     "calm": "Heute eilt nichts",
     "emptyStock": "Dein Vorrat ist leer",
+    "emptyBody": "Nach dem nächsten Einkauf steht hier, was zuerst gegessen werden will.",
     "unpack": "Einkauf auspacken",
     "reminder": {
       "label": "Erinnerungen",
@@ -160,15 +161,44 @@
       "next3_other": "{{count}} Sachen in den nächsten 3 Tagen"
     },
     "less": "Weniger",
-    "stock": "Im Vorrat",
-    "viewAll": "Alle ansehen",
     "nextDate": "Nächstes Datum",
-    "soon": "{{count}} bald",
     "shoppers": "Gerade einkaufen · {{names}}",
     "shopping": "Einkaufsliste",
-    "saved": "{{money}} gespart",
+    "shoppingEmpty": "Nichts offen",
+    "open_one": "offen",
+    "open_other": "offen",
+    "members": "Mitglieder: {{names}}",
+    "atHome_one": "Sache zu Hause",
+    "atHome_other": "Sachen zu Hause",
+    "otherPlaces": "Weitere Orte",
+    "month": {
+      "saved": "gespart",
+      "used": "{{used}} von {{total}}",
+      "usedLabel": "gegessen oder eingefroren",
+      "noneThrown": "nichts weggeworfen",
+      "pending": "{{month}}: noch nichts erfasst",
+      "none": "Noch nichts erfasst. Hier zählt, was ihr esst, einfriert oder wegwerft."
+    },
     "fewer": "Bisher {{count}} weniger weggeworfen als im ganzen {{month}}.",
-    "recap": "Im {{month}} habt ihr {{money}} gespart."
+    "moreThrown": "Bisher {{count}} mehr weggeworfen als im ganzen {{month}}.",
+    "report": "Bericht ansehen",
+    "trend": {
+      "title": "Verlauf",
+      "total_other": "In {{count}} Monaten {{parts}}",
+      "saved": "{{money}} gerettet",
+      "wasted": "{{money}} weggeworfen",
+      "month": "{{month}}: {{parts}}",
+      "noValue": "kein Wert"
+    },
+    "saves": "Größte Rettungen",
+    "wasted": "Am häufigsten weggeworfen",
+    "last3": "letzte 3 Monate",
+    "receipts": "Kassenbons im {{month}}",
+    "receiptsNote": "Nur was mit Bon ins Haus kam.",
+    "stats": {
+      "failed": "Verlauf und Listen ließen sich nicht laden.",
+      "retry": "Nochmal versuchen"
+    }
   },
   "assistantPromo": {
     "cta": "KI-Assistenten verbinden",
@@ -492,7 +522,6 @@
   },
   "household": {
     "title": "Haushalt",
-    "thisMonth": "Diesen Monat",
     "members": "Mitglieder",
     "you": "du",
     "role": {

@@ -13,7 +13,6 @@ import {
   consumeLabel,
   countLabel,
   type StockAction,
-  StockCard,
   StockIdentity,
   type StockView,
   type TakeOut,
@@ -56,25 +55,6 @@ export function useLotSheets(householdId: string, items: readonly StockItem[]) {
     />
   );
   return { open, sheets };
-}
-
-/** The cards of Eat soon. `list` draws the visible lots; `sheets` goes
- * on the page once. */
-export function useStockList(householdId: string, items: readonly StockItem[]) {
-  const lots = useLotSheets(householdId, items);
-  const list = (shown: readonly StockItem[]) => (
-    <div className="surface-group overflow-hidden">
-      {shown.map((item) => (
-        <StockCard
-          key={item.id}
-          householdId={householdId}
-          item={item}
-          onSelect={(view) => lots.open(item, view)}
-        />
-      ))}
-    </div>
-  );
-  return { list, sheets: lots.sheets };
 }
 
 function LotSheets({

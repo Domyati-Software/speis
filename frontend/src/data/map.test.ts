@@ -129,7 +129,7 @@ const household = toHousehold(
     rescued_this_week: 2,
     total_added: 14,
     this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
-    last_month: { eaten: 0, frozen: 0, thrown_away: 3 },
+    last_month: { eaten: 2, frozen: 0, thrown_away: 3 },
     week_streak: 5,
     week_kept: true,
   },
@@ -151,7 +151,7 @@ describe("toHousehold", () => {
     ]);
     expect(household.locations.map((l) => l.kind)).toEqual(["fridge", "freezer"]);
     expect(household.thisMonth).toEqual({ eaten: 4, frozen: 1, discarded: 1 });
-    expect(household.lastMonthDiscarded).toBe(3);
+    expect(household.lastMonth).toEqual({ eaten: 2, frozen: 0, discarded: 3 });
     expect([household.weekStreak, household.weekKept]).toEqual([5, true]);
   });
 });
