@@ -308,7 +308,7 @@ function byGround(grid: Grid, printed: Uint8Array): Uint8Array[] {
   const first = groundOf(grid, marks);
   const off = marks.filter((cell) => toColor(grid.color, cell, first) >= APART);
   if (off.length < minPrint(grid)) return [printed];
-  return onEach(grid, printed, [first, groundOf(grid, off)]);
+  return marksByGround(grid, printed, [first, groundOf(grid, off)]);
 }
 
 /**
@@ -324,7 +324,7 @@ function byCluster(grid: Grid, printed: Uint8Array): Uint8Array[] {
     const taken = new Set(cluster);
     rest = rest.filter((cell) => !taken.has(cell));
   }
-  return onEach(grid, printed, grounds);
+  return marksByGround(grid, printed, grounds);
 }
 
 /** The largest group of `marks` within `APART` of one of them, tried from up to 32 of them. */
@@ -339,7 +339,7 @@ function densest({ color }: Grid, marks: number[]): number[] {
 }
 
 /** For each of the `grounds`, the `printed` cells that are nearest to it. */
-function onEach({ color }: Grid, printed: Uint8Array, grounds: number[][]): Uint8Array[] {
+function marksByGround({ color }: Grid, printed: Uint8Array, grounds: number[][]): Uint8Array[] {
   return grounds.map((ground) =>
     printed.map((mark, cell) =>
       mark && grounds.every((g) => toColor(color, cell, ground) <= toColor(color, cell, g)) ? 1 : 0,

@@ -124,8 +124,8 @@ _TRAILING_TWO_DIGITS = re.compile(r"^(?P<name>.+?)\s{2,}(?P<tail>\d{2})$")
 # A crease over a price drops its comma or draws a stroke before the currency: `209 €`, `1 99 €`,
 # `3,38/€`, `3,387€`.
 _CREASED_PRICE = re.compile(
-    rf"^(?P<name>.+?)\s{{2,}}(?P<amount>\d{{1,3}}?(?:[.,]\d\d(?=[\d/|\\])| ?\d\d))"
-    rf"(?:(?<=[.,]\d\d)[\d/|\\])?\s*{CURR_SYM}$"
+    rf"^(?P<name>.+?)\s{{2,}}(?P<amount>\d{{1,3}}[.,]\d\d(?=[\d/|\\]\s*{CURR_SYM}$)"
+    rf"|\d{{1,3}} ?\d\d(?=\s*{CURR_SYM}$))"
 )
 # `Pfand` whose `f` OCR misread or lost, alone or with its count: `Prand  Ax`.
 _MISREAD_DEPOSIT = re.compile(r"(?i)P\w?AND(?:\s+\w?[x×*]\W?)?")  # noqa: RUF001
@@ -385,7 +385,7 @@ def _lex_fallback(index: int, raw: str, pat: GrammarPatterns, *, allow_ocr3: boo
                 misread_cents=amount_cents(match["base"]),
             )
     if (
-        (match := _CREASED_PRICE.fullmatch(raw))
+        (match := _CREASED_PRICE.match(raw))
         and (base_nm := clean_name(match["name"]))
         and not TAX_WORD.search(match["name"])
         and not _TAX_LINE.match(raw)
