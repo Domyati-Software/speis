@@ -246,6 +246,53 @@ test("every row says in words whether its date is a use-by or a best-before date
   }
 });
 
+for (const view of ["Liste", "Bilder"] as const)
+  test(`a food keeps its date while its batches come and go, in the view ${view}`, async ({
+    page,
+  }) => {
+    const id = await signIn(page);
+    // The app asks for the stock again once what it has is 10 seconds old.
+    const later = (await stopClock(page)).add({ seconds: 11 });
+    const { fridge } = await placeIds(page, id);
+    const food_id = await foodId(page, id, "Milch");
+    const batch = (days: number) => ({
+      type: "add",
+      food_id,
+      location_id: fridge,
+      expires_on: day(days, later),
+      date_kind: "use_by",
+    });
+    await sendCommands(page, id, [batch(1)]);
+    await page.goto(`/h/${id}/inventory`);
+    if (view === "Bilder") await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
+    const milk = row(page, "Milch").first();
+    await expect(milk).toContainText("Verbrauchsdatum");
+
+    // Someone else puts a second one in the fridge, and the open page hears of it.
+    await sendCommands(page, id, [batch(6)]);
+    await page.clock.setFixedTime(later.epochMilliseconds);
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(milk).toContainText("in 2 Teilen");
+    await expect(milk).toContainText("Morgen");
+    if (view === "Bilder") return;
+
+    // Opened, each batch has its own date. Once the later one is gone, the row says the date again.
+    const batches = page.getByRole("button", { name: "Aktionen für Milch" });
+    await page.getByRole("button", { name: "Alle Milch zeigen" }).click();
+    await expect(batches).toHaveCount(2);
+    await expect(milk).not.toContainText("Morgen");
+    await batches.last().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Trinken" }).click();
+    await expect(batches).toHaveCount(1);
+    await expect(milk).toContainText("Morgen");
+    await expect(milk).toContainText("Verbrauchsdatum");
+
+    // Undo brings the other one back, below the row as before.
+    await page.getByRole("button", { name: "Rückgängig" }).click();
+    await expect(batches).toHaveCount(2);
+    await expect(row(page, "Milch").filter({ hasText: "6 Tage" })).toBeVisible();
+  });
+
 test("Inventory can show pictures instead of rows, and this device remembers it", async ({
   page,
 }) => {

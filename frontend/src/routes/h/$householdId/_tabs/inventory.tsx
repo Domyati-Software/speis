@@ -635,9 +635,11 @@ function FoodTile({ group: { lots }, size }: { group: FoodGroup; size: "category
 const FoodRow = memo(function FoodRow({ group, householdId, unsureIds, onAct }: FoodProps) {
   const { t } = useTranslation();
   const lotName = useLotName();
-  const [expanded, setExpanded] = useState(false);
+  const [opened, setOpened] = useState(false);
   const first = group.lots[0];
   const single = group.lots.length === 1;
+  // An open row can shrink to one batch, which has nothing to list and shows its own date again.
+  const expanded = opened && !single;
 
   if (!first) return null;
   const label = lotName(first, first.variant);
@@ -675,14 +677,14 @@ const FoodRow = memo(function FoodRow({ group, householdId, unsureIds, onAct }: 
             type="button"
             aria-expanded={expanded}
             aria-label={t(expanded ? "inventory.collapse" : "inventory.expand", { name: label })}
-            onClick={() => setExpanded(!expanded)}
+            onClick={() => setOpened(!expanded)}
             className="pressable icon-button"
           >
             <Icon name={expanded ? "chevronUp" : "chevronDown"} size={18} />
           </button>
         )}
       </div>
-      {!single && expanded && (
+      {expanded && (
         <div className="flex flex-col gap-0.5 pr-1 pb-2.5 pl-4 min-[400px]:pl-[72px] animate-[fade-in_150ms_ease-out]">
           {group.lots.map((lot) => (
             <BatchRow key={lot.id} lot={lot} householdId={householdId} onAct={onAct} />
