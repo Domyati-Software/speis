@@ -16,12 +16,14 @@ test("opening a custom dairy food gives it a date three days out", async ({ page
     },
   ]);
   await page.reload();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
 
   await page.getByRole("button", { name: /^Aktionen für Hofmilch/ }).click();
   await page
     .getByRole("dialog", { name: /^Aktionen für Hofmilch/ })
     .getByRole("button", { name: "Als geöffnet markieren" })
     .click();
+  await page.getByRole("link", { name: "Zuhause", exact: true }).click();
   await expect(page.getByText(/geöffnet heute/i)).toBeVisible();
 
   const stock = async () =>

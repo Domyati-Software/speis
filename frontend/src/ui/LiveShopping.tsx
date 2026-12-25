@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import type { ShoppingItem } from "./model";
 import { TabPage } from "./Page";
+import { useOnline } from "./useOnline";
 
 export function duringInteraction(before: ShoppingItem[], latest: ShoppingItem[]) {
   const byId = new Map(latest.map((item) => [item.id, item]));
@@ -132,6 +134,48 @@ export function useLiveChanges(items: ShoppingItem[] | undefined, local: boolean
     return () => clearTimeout(timer);
   }, [highlight]);
   return { notice, highlight };
+}
+
+/** What the others just changed. A tap goes to the entry. */
+export function LiveNotice({
+  notice,
+  items,
+}: {
+  notice: ReturnType<typeof changes>;
+  items: ShoppingItem[];
+}) {
+  const { t } = useTranslation();
+  const online = useOnline();
+  const first = notice[0];
+  const message = !online
+    ? t("shopping.disconnected")
+    : first && notice.length === 1 && first.added
+      ? t("shopping.liveAdded", { name: first.item.name })
+      : first
+        ? t("shopping.changes", { count: notice.length })
+        : "";
+  const target = notice.find(({ item }) => items.some((row) => row.id === item.id));
+  const show = () => {
+    const row = Array.from(document.querySelectorAll<HTMLElement>("[data-shopping]")).find(
+      (row) => row.dataset.shopping === target?.item.id,
+    );
+    row?.querySelector<HTMLInputElement>("input[type=checkbox]")?.focus({ preventScroll: true });
+  };
+  return (
+    <>
+      <button
+        type="button"
+        disabled={!target || !online}
+        className="pressable h-11 w-full truncate empty:hidden rounded-xl px-2 text-sm font-bold text-brand-ink enabled:bg-brand-soft"
+        onClick={show}
+      >
+        {message}
+      </button>
+      <span className="sr-only" role="status" aria-atomic="true">
+        {message}
+      </span>
+    </>
+  );
 }
 
 type Position = { id: string; top: number };

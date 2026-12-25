@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useFoodMap, useStock } from "../data/queries";
 import { assessStock, countQueue, skippedLotIds } from "./drift";
@@ -15,6 +16,50 @@ function CheckCount({ count }: { count: number }) {
     >
       {count}
     </Replay>
+  );
+}
+
+/** How many lots today's check would ask about. 0 while the stock loads or is empty. */
+export function useCheckCount(householdId: string): number {
+  const stock = useStock(householdId).data;
+  const foods = useFoodMap(householdId);
+  const today = useToday();
+  return useMemo(
+    () =>
+      stock?.length
+        ? countQueue(
+            assessStock(stock, foods ?? new Map(), today),
+            today,
+            "smart",
+            skippedLotIds(householdId, today),
+          )
+        : 0,
+    [stock, foods, today, householdId],
+  );
+}
+
+/**
+ * Home's notice that a check is due. It stands above the food, because stock nobody has
+ * confirmed makes everything under it less true.
+ */
+export function FridgeCheckNotice({ householdId, count }: { householdId: string; count: number }) {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/h/$householdId/check"
+      params={{ householdId }}
+      aria-label={`${t("check.title")} · ${count}`}
+      className="pressable flex min-h-[60px] items-center gap-3 rounded-2xl border border-green-line/20 bg-brand-soft px-4 py-2 text-base font-extrabold text-ink no-underline pointer-hover:border-green-line"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-card text-brand-ink">
+        <Icon name="fridgeCheck" />
+      </span>
+      <span className="min-w-0 flex-1 tabular-nums">
+        {t("check.title")}
+        <span className="block text-note text-brand-ink">{t("home.checkDue", { count })}</span>
+      </span>
+      <Icon name="chevronRight" className="shrink-0 text-ink-2" />
+    </Link>
   );
 }
 

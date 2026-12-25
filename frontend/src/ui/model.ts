@@ -113,7 +113,7 @@ export type Household = {
   needsInvite: boolean;
   locations: Location[];
   thisMonth: MonthStats;
-  lastMonthDiscarded: number;
+  lastMonth: MonthStats;
   rescuedThisWeek: number;
   /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
   weekStreak: number;
@@ -560,7 +560,7 @@ export function addMonths(date: IsoDate, months: number): IsoDate {
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
-/** The month the recap on Eat soon is about, in the first three days of a new one. Null as long as
+/** The month the recap on Home is about, in the first three days of a new one. Null as long as
  * the total is of an older month: the household can be in another timezone than the phone, and a
  * cached total can be from before the month turned. */
 export function recapMonth(impact: LastMonthImpact | undefined, today: IsoDate): IsoDate | null {
