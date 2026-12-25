@@ -23,7 +23,7 @@ from speis.receipts.generic import parse_document
 from speis.receipts.letters import printed, settled
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery, named
 from speis.receipts.locate import PhotoBox
-from speis.receipts.stores import read_receipt
+from speis.receipts.stores import StoreReceipt, read_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
 MAX_PIXELS = 50_000_000
@@ -379,6 +379,7 @@ def close_read(image: Image.Image, read: Read) -> Read:
     # A short, narrow receipt is enlarged both ways first: even a read that parses can miss
     # whole items where the price column ran together.
     compact = narrow and max(ys) - min(ys) + 2 * height <= DETECT_EDGE / 2
+    preserve = None
     if compact:
         scale_x, scale_y = 2, 2
     elif stacked:
@@ -390,7 +391,13 @@ def close_read(image: Image.Image, read: Read) -> Read:
             pass
         else:
             if parsed.missing is None:
-                return read
+                if (
+                    parsed.price_note is None
+                    or not parsed.total_cents
+                    or not any(line.amount_cents for line in parsed.lines)
+                ):
+                    return read
+                preserve = parsed
         scale_x, scale_y = 1, 2
     elif narrow and (sparse or height < SMALL_PRINT):
         scale_x, scale_y = 2, 2
@@ -414,14 +421,33 @@ def close_read(image: Image.Image, read: Read) -> Read:
         # A reread that finds more boxes but loses every amount is no closer.
         first, sums = read, _sums(read)
     if sums is None or not sums.short:
-        return first
+        return _keep_rows(read, first, preserve)
     rereads = [lambda: stretched] if first is read else []
     rereads.append(
         lambda: Read(
             _bands(image, xs, ys, height, (2, 2), compact=compact, sparse=sparse), read.score
         )
     )
-    return _closest(sums.observed + sums.short, first, sums.short, rereads)
+    best = _closest(sums.observed + sums.short, first, sums.short, rereads)
+    return _keep_rows(read, best, preserve)
+
+
+def _keep_rows(read: Read, best: Read, preserve: StoreReceipt | None) -> Read:
+    """A second look for prices alone must not replace the products or lose their total."""
+    if preserve is None or best is read:
+        return best
+    candidate = _parse_read(best)
+    if (
+        candidate is None
+        or candidate.total_cents != preserve.total_cents
+        or candidate.store != preserve.store
+    ):
+        return read
+    if [(r.text, r.name, r.units) for r in candidate.lines] != [
+        (r.text, r.name, r.units) for r in preserve.lines
+    ]:
+        return read
+    return best if candidate.missing is None else read
 
 
 def _closest(total: int, first: Read, gap: int, rereads: Iterable[Callable[[], Read]]) -> Read:
@@ -485,24 +511,34 @@ class _Sums(NamedTuple):
     short: int
 
 
-def _sums(read: Read) -> _Sums | None:
-    """None when no parser reads `read` as groceries, it reads no amount or it misses items."""
+def _parse_read(read: Read) -> StoreReceipt | None:
     words = [box_word(text, box) for text, box in read.boxes]
     try:
-        parsed = read_receipt("\n".join(map(text, lines(words))), "photo", proven_only=True)
-    except (NotGrocery, NotAReceipt):
+        return read_receipt("\n".join(map(text, lines(words))), "photo", proven_only=True)
+    except NotAReceipt:
         return None
-    priced = [line for line in parsed.lines if line.unit_price_cents is not None]
+
+
+def _sums(read: Read) -> _Sums | None:
+    parsed = _parse_read(read)
+    if parsed is None:
+        return None
+    priced = [price for line in parsed.lines if (price := line.amount_cents) is not None]
     if not priced:
         return None
     match parsed.missing:
         case None:
-            short = 0
+            # A balanced read includes deposits and returns absent from the grocery rows.
+            if parsed.total_cents is not None and parsed.price_note is None:
+                return _Sums(parsed.total_cents, 0)
+            observed = sum(priced)
+            short = max(0, (parsed.total_cents or 0) - observed)
         case AmountMissing(cents=missing):
             short = missing
+            observed = parsed.total_cents - short if parsed.total_cents else sum(priced)
         case _:
             return None
-    return _Sums(sum(line.units * (line.unit_price_cents or 0) for line in priced), short)
+    return _Sums(observed, short)
 
 
 def _gap(read: Read, total: int) -> int | None:

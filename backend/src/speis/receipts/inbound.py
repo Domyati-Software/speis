@@ -74,6 +74,7 @@ from speis.receipts.shortcut import (
 )
 from speis.receipts.stores import STORE_NAMES, ReceiptTooLarge, StoreReceipt
 from speis.receipts.waiting import keep_waiting, summary, upload_digest
+from speis.receipts.waiting_photos import expire_photos
 
 # The mail worker rejects bigger mail before it gets here.
 MAX_MAIL_BYTES = 5 * 1024 * 1024
@@ -770,7 +771,7 @@ async def _mail_arrived(
     return owner_ids
 
 
-async def forget_old_receipts(db: AsyncSession) -> None:
+async def forget_old_receipts(db: AsyncSession) -> float | None:
     """Receipts nobody reviewed in KEEP_WAITING go away, and so do requests to confirm
     forwarding."""
     # Keep only the fingerprints for replay protection after recovery expires.
@@ -781,22 +782,24 @@ async def forget_old_receipts(db: AsyncSession) -> None:
     )
     for table in (FailedReceiptMail, WaitingReceipt, ForwardingConfirmation):
         await db.execute(sql_delete(table).where(table.received_at < func.now() - KEEP_WAITING))
+    return await expire_photos(db)
 
 
 def forget_old_receipts_hourly(
     alchemy: SQLAlchemyAsyncConfig,
 ) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
-    """Runs forget_old_receipts at start and every hour while the app runs. Every worker runs
+    """Runs forget_old_receipts at startup, hourly, and when photos expire. Every worker runs
     it, which is harmless, and a failed run waits for the next."""
 
     async def run() -> None:
         while True:
+            delay = None
             try:
                 async with alchemy.get_session() as db, db.begin():
-                    await forget_old_receipts(db)
+                    delay = await forget_old_receipts(db)
             except Exception as error:
                 logger.error("Forgetting old waiting receipts failed (%s)", type(error).__name__)
-            await anyio.sleep(CLEANUP_SECONDS)
+            await anyio.sleep(CLEANUP_SECONDS if delay is None else min(delay, CLEANUP_SECONDS))
 
     @asynccontextmanager
     async def lifespan(_: Litestar) -> AsyncIterator[None]:

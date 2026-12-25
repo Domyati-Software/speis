@@ -5,7 +5,7 @@ import pytest
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
 from speis.receipts.edeka import parse_edeka, parse_edeka_kassenbon, parse_edeka_print
-from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
+from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine, UnreadPrices
 from speis.receipts.photo import PhotoLine, Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 from tests.stock_helpers import MILK, Home, command, text_pdf
@@ -431,6 +431,7 @@ def test_a_paper_kassenbon_reads_its_items_against_the_subtotal_not_the_deposit_
         ReceiptLine("BEBE REINIGUNGSTÜCHER", "BEBE REINIGUNGSTÜCHER", 1, 199),
     ]
     assert receipt.missing is None
+    assert receipt.total_cents == 1560
 
 
 def test_a_kassenbon_whose_amounts_slid_down_pairs_them_in_order() -> None:
@@ -489,13 +490,14 @@ def test_a_kassenbon_name_without_an_amount_is_an_item_without_a_price() -> None
     assert receipt.missing is None
 
 
-def test_a_kassenbon_subtotal_above_the_amounts_read_names_what_is_missing() -> None:
+def test_a_kassenbon_with_an_unread_price_does_not_claim_a_missing_item() -> None:
     text = "EDEKA\n*** KASSENBON ***\nSennenkäse  1,39\nSENSODYNE\nZWISCHENSUMME  2,87"
 
     receipt = parse_receipt(text, PHOTO_PARSERS)
 
     assert [line.name for line in receipt.lines] == ["SENNENKÄSE", "SENSODYNE"]
-    assert receipt.missing == AmountMissing(148)
+    assert receipt.missing is None
+    assert receipt.price_note == UnreadPrices(1)
 
 
 @pytest.mark.parametrize(
@@ -546,7 +548,17 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
             "product": None,
         },
         "unit_price_cents": 144,
+        "line_price_cents": 144,
     }
     assert receipt["items"][1]["text"] is None
     assert receipt["items"][1]["match"] == {"type": "unknown", "product": None}
     assert receipt["missing"] is None
+
+
+def test_an_edeka_paper_photo_with_a_lost_price_still_knows_its_total() -> None:
+    receipt = parse_receipt(
+        "EDEKA\nEUR\nMilch  1,29 B\nBrot\nPosten: 2\nSUMME  €  3,28", PHOTO_PARSERS
+    )
+    assert receipt.total_cents == 328
+    assert receipt.missing is None
+    assert receipt.price_note == UnreadPrices(1)

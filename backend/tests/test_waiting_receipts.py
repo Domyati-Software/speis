@@ -353,6 +353,7 @@ async def test_a_photo_without_lines_is_not_saved(
         "missing": None,
         "store": "rewe",
         "total_cents": None,
+        "price_note": None,
         "capture_id": None,
         "recent_adds": None,
         "waiting_id": None,

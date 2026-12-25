@@ -13,7 +13,6 @@ from speis.receipts.lines import (
     bought,
     named,
     receipt_text,
-    unit_cents_from_total,
     units,
 )
 from speis.receipts.till_items import (
@@ -31,7 +30,7 @@ from speis.receipts.till_lines import (
     lex_line,
     standalone_total,
 )
-from speis.receipts.verify import printed_total
+from speis.receipts.verify import checked
 
 _TRAILING_GARBLED_PRICE = re.compile(
     r"^(?P<name>.+?)\s+(?:\d+[.,]\d{0,1}|\d{4,}|[A-Z]{2,}|[.,*]+)$"
@@ -241,12 +240,7 @@ def _assemble_structural_items(lines: list[LineNode], schema: ReceiptSchema) -> 
             continue
         if bought(name, ""):
             qty = units(count or 1)
-            price = (
-                line.unit_price
-                if line.unit_price is not None
-                else unit_cents_from_total(line.cents, qty)
-            )
-            items.append(ReceiptLine(name, name, qty, price))
+            items.append(ReceiptLine(name, name, qty, line.unit_price).priced(line.cents))
             last = (len(items) - 1, line.cents)
         else:
             last = None
@@ -276,9 +270,10 @@ def read_structure(text: str, columns: list[str | None] | None) -> ParsedReceipt
     parsed = _assemble_structural_items(_clean_names(body, columns), schema)
     if len(parsed.lines) < 2:
         return None
-    read = sum(node.cents or 0 for node in body if node.cents is not None)
-    total = printed_total(total)
-    missing = (
-        AmountMissing(total - read) if total is not None and 0 < read < total else parsed.missing
-    )
-    return ParsedReceipt(parsed.lines, missing, total)
+    read = sum(node.cents or 0 for node in body if node.role != "subtotal")
+    if isinstance(parsed.missing, AmountMissing):
+        read -= parsed.missing.cents
+    receipt = checked(parsed.lines, total, read)
+    if total is None and parsed.missing and receipt.price_note is None:
+        return parsed
+    return receipt

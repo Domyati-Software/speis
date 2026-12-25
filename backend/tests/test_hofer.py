@@ -25,10 +25,10 @@ HOFER PREIS  3,49
 6 Artikel
 """
 ROWS = [
-    ReceiptLine("ALDI 200021", "BIO-KEFIR 500ML", 2),
-    ReceiptLine("ALDI 112910", "BIO-ESL LEICHTM.", 1),
-    ReceiptLine("ALDI 771899", "REDBULLWINTER250ML", 1),
-    ReceiptLine("ALDI 100781", "LAUGENSTANGERL", 1),
+    ReceiptLine("ALDI 200021", "BIO-KEFIR 500ML", 2, 129),
+    ReceiptLine("ALDI 112910", "BIO-ESL LEICHTM.", 1, 161),
+    ReceiptLine("ALDI 771899", "REDBULLWINTER250ML", 1, 159),
+    ReceiptLine("ALDI 100781", "LAUGENSTANGERL", 1, 46),
 ]
 
 
@@ -38,6 +38,8 @@ def test_a_hofer_receipt_reads_its_items_by_article_number_without_deposits() ->
     assert receipt.store == "hofer"
     assert receipt.lines == ROWS
     assert receipt.missing is None
+    assert receipt.total_cents == 349
+    assert receipt.price_note is None
 
 
 def test_a_hofer_receipt_counts_the_items_no_line_was_read_for() -> None:

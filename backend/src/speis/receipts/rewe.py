@@ -6,21 +6,18 @@ from collections.abc import Callable
 from itertools import takewhile
 from typing import NamedTuple
 
-from msgspec.structs import replace
-
 from speis.receipts.lines import (
     AMOUNT,
     INVOICE,
     NotAReceipt,
     ParsedReceipt,
     ReceiptLine,
-    body,
+    after,
     bought,
     cents,
     named,
     receipt_text,
     stripped,
-    unit_cents,
     units,
 )
 from speis.receipts.verify import checked
@@ -29,6 +26,9 @@ _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
 # The first column of a photo's line: the text up to the first gap between boxes.
 _COLUMN = re.compile(r"\S+(?: \S+)*")
+# When a count and a price share a row, a tax letter identifies the line amount.
+_PHOTO_PRICE = re.compile(r"(?:^|\s)(-?\d{1,7}[.,]\d\d)(?:\s+[AB]\b|\s*[A-Z8]{0,2}\s*\*?$)")
+_PHOTO_TOTAL = re.compile(r"(?:EUR\s*)?(-?\d{1,7}[.,]\d\d)")
 _TAX_COLUMN = re.compile(r"[AB]{2,}")
 # OCR puts words of about one height on one line. The `EUR` over the prices stands between the
 # last line of the store's head, REWE's `UID Nr.` or Nahkauf's `Steuernummer`, and the first
@@ -45,6 +45,7 @@ _PAYMENT = re.compile(rf"\bGeg\.?\s+\S+.*?(?:\bEUR\b|{AMOUNT})")
 _CARD = re.compile(r"\b(?:Mastercard|VISA|Girocard)\b", re.IGNORECASE)
 _REWE_PRICE = re.compile(rf"{AMOUNT}\s+[AB](?:\s*\*)?$")
 _SUMME = r"(?:SUMME|[UI]MME(?=\s+EUR\b))"
+_SUM_LABEL = re.compile(rf"^{_SUMME}\b")
 _SUMME_EUR = re.compile(rf"\b{_SUMME}\s+EUR\b(?P<amount>\s+{AMOUNT})?")
 _POSTEN = re.compile(r"\bPosten:\s*\d+")
 _OTHER_STORE = re.compile(
@@ -86,12 +87,14 @@ def _pdf_item(line: str) -> tuple[str, str] | None:
 
 
 def _photo_item(line: str) -> tuple[str, str] | None:
-    """No amount, so `bought` drops deposits and empties by name. A first column that is only
+    """Keep the first column even if the price is lost. A first column that is only
     `EUR` is the currency of the total, which OCR may put on a line of its own. Weight lines
     (`1,614 kg x 1,29 EUR/kg`, `0,850 kg`, `Handeingabe E-Bon`) are no items either."""
     if _WEIGHT.match(line):
         return None
-    column = _COLUMN.match(line)
+    price = _PHOTO_PRICE.search(line)
+    name = line[: price.start()].rstrip() if price else line
+    column = _COLUMN.match(name)
     if (
         column is None
         or _HEADER.fullmatch(column[0])
@@ -99,7 +102,7 @@ def _photo_item(line: str) -> tuple[str, str] | None:
         or not named(column[0])
     ):
         return None
-    return column[0], ""
+    return column[0], price[1] if price else ""
 
 
 # A PDF's text is exact: each item line ends in its amount and tax letter, so a divider or a
@@ -152,7 +155,7 @@ def parse_nahkauf(text: str) -> ParsedReceipt:
 
 
 def parse_rewe_photo(text: str) -> ParsedReceipt:
-    """The items of a photo of a paper receipt. Its prices play no part. Without a `REWE`
+    """The items of a photo of a paper receipt. Without a `REWE`
     header, REWE's till layout (`Geg.` payment, `Stk` counts, or `A`/`B` tax letters with
     `SUMME EUR`) still identifies it."""
     text = _header_apart(text)
@@ -172,7 +175,7 @@ def parse_nahkauf_photo(text: str) -> ParsedReceipt:
     text = _header_apart(text)
     if not _NAHKAUF_PHOTO.search(text):
         raise NotAReceipt
-    return ParsedReceipt(_photo_body(stripped(text))[0])
+    return _photo_body(stripped(text))[0]
 
 
 def _header_apart(text: str) -> str:
@@ -197,28 +200,57 @@ def _header_apart(text: str) -> str:
     return text
 
 
-def _items_of(lines: list[str], rules: _Rules) -> list[ReceiptLine]:
-    items: list[ReceiptLine] = []
+def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedReceipt:
+    entries: list[tuple[str, str, int]] = []
     amounts: list[str] = []
-    last: int | None = None
     for line in lines:
         if count := rules.quantity.fullmatch(line):
-            if last is not None:
-                qty = units(int(count["units"]))
-                items[last] = replace(
-                    items[last], units=qty, unit_price_cents=unit_cents(amounts[last], qty)
-                )
+            if entries:
+                name, amount, _ = entries[-1]
+                entries[-1] = name, amount, units(int(count["units"]))
+            # A curled price column may land on the count line above, after its unit price.
+            if (
+                rules is _PHOTO
+                and (extra := _PHOTO_PRICE.search(line))
+                and _AMOUNT.search(line, 0, extra.start())
+            ):
+                amounts.append(extra[1])
             continue
-        if (found := rules.item(line)) is None:
-            continue
-        name = receipt_text(found[0])
-        if not bought(name, found[1]):
-            last = None
-            continue
-        items.append(ReceiptLine(name, name, 1, unit_cents(found[1], 1)))
-        amounts.append(found[1])
-        last = len(items) - 1
-    return items
+        if found := rules.item(line):
+            name, amount = found
+            if name.casefold().startswith("zwischensumme"):
+                continue
+            entries.append((receipt_text(name), amount, 1))
+            if amount:
+                amounts.append(amount)
+        # An amount can slide onto a row of its own or a weight detail.
+        elif (
+            rules is _PHOTO
+            and (price := _PHOTO_PRICE.search(line))
+            and (not line[: price.start()].strip() or _WEIGHT.match(line))
+        ):
+            amounts.append(price[1])
+
+    # The amount column may sit one row high, even the total on the last item.
+    if len(amounts) == len(entries) + 1 and cents(amounts[-1]) == total:
+        amounts.pop()
+    align = len(amounts) == len(entries)
+    items: list[ReceiptLine] = []
+    observed = 0
+    uncertain = False
+    for i, (name, own, qty) in enumerate(entries):
+        amount = amounts[i] if align else own
+        if amount:
+            observed += cents(amount)
+        if bought(name, amount):
+            items.append(ReceiptLine(name, name, qty).priced(amount))
+        elif not amount:
+            uncertain = True
+    # Two tax letters in a single box mean the price column ran together.
+    stacked = rules is _PHOTO and any(
+        _TAX_COLUMN.fullmatch(line.rpartition(" ")[2]) for line in lines
+    )
+    return checked(items, total, observed, uncertain_prices=uncertain or stacked)
 
 
 def _parse_photo_without_name(text: str) -> ParsedReceipt:
@@ -226,7 +258,7 @@ def _parse_photo_without_name(text: str) -> ParsedReceipt:
     stores print `SUMME` too, so it takes a sign of REWE's till under the items and refuses a line
     that names another store."""
     lines = stripped(text)
-    items, body_lines, end = _photo_body(lines)
+    receipt, body_lines, end = _photo_body(lines)
     if (
         INVOICE.search(text)
         or _POSTEN.search(text)
@@ -243,16 +275,16 @@ def _parse_photo_without_name(text: str) -> ParsedReceipt:
         bool(_SUMME_EUR.search(lines[end])) or any(_HEADER.fullmatch(line) for line in footer[:2])
     )
     has_taxed_total = (
-        len(items) >= 2
+        len(receipt.lines) >= 2
         and sum(bool(_REWE_PRICE.search(line)) for line in body_lines) >= 2
         and bool((summe := _SUMME_EUR.search(lines[end])) and summe["amount"])
     )
     if not (has_payment or has_stk or has_taxed_total):
         raise NotAReceipt
-    return ParsedReceipt(items)
+    return receipt
 
 
-def _photo_body(lines: list[str]) -> tuple[list[ReceiptLine], list[str], int]:
+def _photo_body(lines: list[str]) -> tuple[ParsedReceipt, list[str], int]:
     """The items of a photo after the `EUR` header, or the last head line, or from the top, up to
     the total; with the lines they stand on and the total's index."""
     end = next((i for i, line in enumerate(lines) if _PHOTO.total.fullmatch(line)), None)
@@ -262,10 +294,18 @@ def _photo_body(lines: list[str]) -> tuple[list[ReceiptLine], list[str], int]:
     if start is None:
         start = max((i for i, line in enumerate(lines[:end]) if _HEAD_END.match(line)), default=-1)
     body_lines = lines[start + 1 : end]
-    items = _items_of(body_lines, _PHOTO)
-    if not items:
+    receipt = _items_of(body_lines, _PHOTO, _total(lines, end))
+    if not receipt.lines:
         raise NotAReceipt
-    return items, body_lines, end
+    return receipt, body_lines, end
+
+
+def _total(lines: list[str], end: int) -> int | None:
+    tail = _SUM_LABEL.sub("", lines[end]).strip()
+    if tail in ("", "EUR") and end + 1 < len(lines):
+        tail = lines[end + 1]
+    match = _PHOTO_TOTAL.fullmatch(tail)
+    return cents(match[1]) if match else None
 
 
 def _parse(text: str, rules: _Rules) -> ParsedReceipt:
@@ -276,7 +316,11 @@ def _parse(text: str, rules: _Rules) -> ParsedReceipt:
     head = takewhile(lambda line: not _HEADER.fullmatch(line.strip()), text.splitlines())
     if not any(map(rules.store.search, head)) and not (rules.sign and rules.sign.search(text)):
         raise NotAReceipt
-    return ParsedReceipt(_items_of(body(text, _HEADER, rules.total), rules))
+    lines = after(text, _HEADER)
+    for end, line in enumerate(lines):
+        if rules.total.fullmatch(line):
+            return _items_of(lines[:end], rules, _total(lines, end))
+    raise NotAReceipt
 
 
 def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
@@ -337,7 +381,7 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
                 and bought(key, item["amount"])
             ):
                 qty = units(int(quantity)) if quantity.isdigit() else 1
-                items.append(ReceiptLine(key, printed, qty, unit_cents(item["amount"], qty)))
+                items.append(ReceiptLine(key, printed, qty).priced(item["amount"]))
         elif line:
             name.append(line)
     if not items or (not has_store and header is None and len(items) < 2):

@@ -6,7 +6,15 @@ import pytest
 from PIL import Image
 
 from speis.receipts.aldi import article_line, parse_aldi, readable_name
-from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
+from speis.receipts.lines import (
+    AmountMissing,
+    ItemsMissing,
+    NotAReceipt,
+    ParsedReceipt,
+    PriceMismatch,
+    ReceiptLine,
+    UnreadPrices,
+)
 from speis.receipts.photo import Word, lines, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 from tests.stock_helpers import Home
@@ -60,9 +68,9 @@ def test_aldi_items_end_at_the_total_the_banner_the_payment_or_the_photo(end: st
     {end}
     477931 Flammkuchenteig  1,99 A
     """
-    expected = [ReceiptLine("ALDI 665935", "SCHMAND LF 24%", 1)]
+    expected = [ReceiptLine("ALDI 665935", "SCHMAND LF 24%", 1, 99)]
     if not end:
-        expected.append(ReceiptLine("ALDI 477931", "FLAMMKUCHENTEIG", 1))
+        expected.append(ReceiptLine("ALDI 477931", "FLAMMKUCHENTEIG", 1, 199))
 
     assert parse_aldi(text).lines == expected
 
@@ -73,9 +81,10 @@ def test_an_aldi_line_whose_name_ocr_lost_is_named_by_its_number() -> None:
     assert parse_aldi(text) == ParsedReceipt(
         [
             ReceiptLine("ALDI 662480", "662480", 1),
-            ReceiptLine("ALDI 598226", "BRIEFFACH UND MÜLL", 1),
+            ReceiptLine("ALDI 598226", "BRIEFFACH UND MÜLL", 1, 279),
         ],
         total_cents=279,
+        price_note=UnreadPrices(1),
     )
 
 
@@ -125,9 +134,9 @@ def test_an_aldi_receipt_without_its_header_reads_by_article_numbers_and_tax_let
     """
 
     assert parse_aldi(text).lines == [
-        ReceiptLine("ALDI 700351", "FLEXI KORB EIMER", 1),
-        ReceiptLine("ALDI 700351", "FLEXI KORB EIMER", 1),
-        ReceiptLine("ALDI 702002", "AUFBEWAHRUNGSBOX", 1),
+        ReceiptLine("ALDI 700351", "FLEXI KORB EIMER", 1, 599),
+        ReceiptLine("ALDI 700351", "FLEXI KORB EIMER", 1, 599),
+        ReceiptLine("ALDI 702002", "AUFBEWAHRUNGSBOX", 1, 1999),
     ]
 
 
@@ -175,15 +184,16 @@ def test_an_aldi_nord_receipt_without_article_numbers_reads_names_counts_and_wei
 
     assert parse_aldi(text) == ParsedReceipt(
         [
-            ReceiptLine("MANDEL-/KOKOSNUSSDRINK", "MANDEL-/KOKOSNUSSDRINK", 12),
-            ReceiptLine("MANDARINEN", "MANDARINEN", 1),
-            ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
-            ReceiptLine("SCHLAUFEN TRAGETASCHE", "SCHLAUFEN TRAGETASCHE", 1),
-            ReceiptLine("MANDARINEN", "MANDARINEN", 1),
+            ReceiptLine("MANDEL-/KOKOSNUSSDRINK", "MANDEL-/KOKOSNUSSDRINK", 12, 109),
+            ReceiptLine("MANDARINEN", "MANDARINEN", 1, 145),
+            ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1, 141),
+            ReceiptLine("SCHLAUFEN TRAGETASCHE", "SCHLAUFEN TRAGETASCHE", 1, 20),
+            ReceiptLine("MANDARINEN", "MANDARINEN", 1, 145),
             ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
             ReceiptLine("WRAPS", "WRAPS", 1),
         ],
         total_cents=2000,
+        price_note=UnreadPrices(2),
     )
 
 
@@ -210,11 +220,11 @@ def test_an_aldi_nord_photo_cut_above_its_header_reads_by_its_layout() -> None:
 
     assert receipt.store == "aldi"
     assert receipt.lines == [
-        ReceiptLine("MANDEL-/KOKOSNUSSDRINK", "MANDEL-/KOKOSNUSSDRINK", 12),
-        ReceiptLine("MANDARINEN", "MANDARINEN", 1),
-        ReceiptLine("RADIESCHEN", "RADIESCHEN", 4),
-        ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
-        ReceiptLine("ZUGBANDSÄCKE", "ZUGBANDSÄCKE", 1),
+        ReceiptLine("MANDEL-/KOKOSNUSSDRINK", "MANDEL-/KOKOSNUSSDRINK", 12, 109),
+        ReceiptLine("MANDARINEN", "MANDARINEN", 1, 145),
+        ReceiptLine("RADIESCHEN", "RADIESCHEN", 4, 59),
+        ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1, 141),
+        ReceiptLine("ZUGBANDSÄCKE", "ZUGBANDSÄCKE", 1, 259),
     ]
 
 
@@ -260,10 +270,10 @@ def test_an_aldi_sued_receipt_with_short_article_numbers_keys_them_as_the_long_o
 
     assert parse_aldi(text) == ParsedReceipt(
         [
-            ReceiptLine("ALDI 46200", "EIFELER", 1),
-            ReceiptLine("ALDI 5001", "EIER AUS BODENHALTUNG", 1),
-            ReceiptLine("ALDI 6019", "SPEISEQUARK MAGERSTUFE", 1),
-            ReceiptLine("ALDI 5001", "EIER AUS BODENHALTUNG", 1),
+            ReceiptLine("ALDI 46200", "EIFELER", 1, 69),
+            ReceiptLine("ALDI 5001", "EIER AUS BODENHALTUNG", 1, 119),
+            ReceiptLine("ALDI 6019", "SPEISEQUARK MAGERSTUFE", 1, 69),
+            ReceiptLine("ALDI 5001", "EIER AUS BODENHALTUNG", 1, 119),
         ],
         missing=ItemsMissing(1),
         total_cents=376,
@@ -306,3 +316,41 @@ async def test_a_photo_of_an_aldi_receipt_upside_down_lists_its_items(anna: Home
     assert [(item["text"], item["units"]) for item in items] == [
         (row["text"], row["units"]) for row in upright
     ]
+
+
+def test_a_printed_article_count_checks_the_lines_even_when_a_price_is_unreadable() -> None:
+    body = "ALDI SÜD\n123456 Butter  1,29 A\n234567 Brot\nSumme  3,28"
+    receipt = parse_aldi(body + "\n3 Artikel")
+    assert receipt.price_note == UnreadPrices(1)
+    assert receipt.missing == ItemsMissing(1)
+    assert parse_aldi(body).missing is None
+    priced = body.replace("Brot", "Brot  1,09 A")
+    assert parse_aldi(priced).missing == AmountMissing(90)
+    complete = parse_aldi(priced + "\n2 Artikel")
+    assert complete.missing is None
+    assert complete.price_note == PriceMismatch()
+
+
+def test_deposits_returns_and_cancellations_affect_only_the_paid_amount() -> None:
+    receipt = parse_aldi(
+        "ALDI\n123456 Wasser  1,29 A\n*Pfand  0,25 B\n234567 Leergut  0,15- B\nSumme  1,39"
+    )
+    assert receipt == ParsedReceipt([ReceiptLine("ALDI 123456", "WASSER", 1, 129)], total_cents=139)
+    nord = parse_aldi("ALDI\nMILCH  1,09 C\nBROT  2,99 C\nBROT  MINUS  2,99- C\nSUMME  1,09")
+    assert nord == ParsedReceipt([ReceiptLine("MILCH", "MILCH", 1, 109)], total_cents=109)
+
+
+def test_a_numbered_starred_deposit_counts_towards_both_checks() -> None:
+    parsed = parse_aldi(
+        "ALDI\n123456 Wasser  0,79 B\n234567 *Pfand  0,25 A\nSumme  1,04\n2 Artikel"
+    )
+    assert parsed == ParsedReceipt([ReceiptLine("ALDI 123456", "WASSER", 1, 79)], total_cents=104)
+
+
+def test_an_aldi_amount_on_the_next_line_belongs_to_the_unpriced_item_above() -> None:
+    receipt = parse_aldi(
+        "ALDI SÜD\n317329 Meersalzschinken  EUR\n2.49 A\n203713 Ital. Salami  1,99 A\nSumme  4,48"
+    )
+    assert receipt.price_note is None
+    assert receipt.missing is None
+    assert [line.amount_cents for line in receipt.lines] == [249, 199]

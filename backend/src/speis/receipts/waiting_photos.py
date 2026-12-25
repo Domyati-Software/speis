@@ -6,12 +6,13 @@ a page that was replaced is gone under its old id.
 """
 
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import NamedTuple
 from uuid import UUID
 
 import anyio.to_thread
 import msgspec
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import WaitingReceipt, WaitingReceiptPhoto
@@ -37,8 +38,8 @@ class SavedPhotos(NamedTuple):
 async def pages_to_keep(
     receipt: ParsedReceipt, rows: Sequence[Sequence[PrintedWord]], images: Sequence[Photo]
 ) -> list[PhotoPage]:
-    """None unless something is missing that a member could find beside the lines marked on it."""
-    if receipt.missing is None:
+    """Only keep the photo if checking an item or price could help."""
+    if receipt.missing is None and receipt.price_note is None:
         return []
     async with SHRINKING:
         return await anyio.to_thread.run_sync(_pages, receipt, rows, images)
@@ -110,3 +111,48 @@ async def photo_content(
             WaitingReceipt.household_id == household_id,
         )
     )
+
+
+async def keep_for_undo(
+    db: AsyncSession, household_id: UUID, receipt_id: UUID, take_id: UUID
+) -> None:
+    """Disconnect the pages from every read path before the waiting receipt is deleted."""
+    # Serialize with a move before changing the owner of any page.
+    receipt = (
+        select(WaitingReceipt.id)
+        .where(WaitingReceipt.id == receipt_id, WaitingReceipt.household_id == household_id)
+        .with_for_update()
+        .scalar_subquery()
+    )
+    await db.execute(
+        update(WaitingReceiptPhoto)
+        .where(WaitingReceiptPhoto.receipt_id == receipt)
+        .values(
+            receipt_id=None,
+            household_id=household_id,
+            take_id=take_id,
+            expires_at=func.statement_timestamp() + timedelta(hours=24),
+        )
+    )
+
+
+async def restore_photos(
+    db: AsyncSession, household_id: UUID, receipt_id: UUID, take_id: UUID
+) -> None:
+    await db.execute(
+        update(WaitingReceiptPhoto)
+        .where(
+            WaitingReceiptPhoto.household_id == household_id,
+            WaitingReceiptPhoto.take_id == take_id,
+            WaitingReceiptPhoto.expires_at > func.statement_timestamp(),
+        )
+        .values(receipt_id=receipt_id, household_id=None, take_id=None, expires_at=None)
+    )
+
+
+async def expire_photos(db: AsyncSession) -> float | None:
+    """Delete expired pages and tell the cleanup loop how soon the next ones expire."""
+    expires = WaitingReceiptPhoto.expires_at
+    await db.execute(delete(WaitingReceiptPhoto).where(expires <= func.statement_timestamp()))
+    remaining = await db.scalar(select(func.min(expires) - func.clock_timestamp()))
+    return max(0.0, remaining.total_seconds()) if remaining is not None else None

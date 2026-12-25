@@ -51,6 +51,7 @@ from speis.receipts.lines import (
     NotAReceipt,
     NotGrocery,
     ParsedReceipt,
+    PriceNote,
     fits_search_budget,
 )
 from speis.receipts.locate import PhotoBox
@@ -137,6 +138,7 @@ class ReceiptItem(Struct):
     units: int
     match: Resolution | NotFood
     unit_price_cents: int | None = None
+    line_price_cents: int | None = None
     edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
     boxes: list[PhotoBox] | msgspec.UnsetType = msgspec.UNSET
     manual: bool | msgspec.UnsetType = msgspec.UNSET
@@ -165,13 +167,14 @@ class Receipt(Struct):
     store: str
     # The total the receipt prints, None when none was read. What is missing counts towards it.
     total_cents: int | None = None
+    price_note: PriceNote | None = None
     # The photo's capture when receipt collection kept it: send the review there once added.
     capture_id: UUID | None = None
     recent_adds: list[RecentAdd] | None = None
     # The waiting receipt it is saved as. Adding it takes it off the list with `take_receipt`.
     waiting_id: UUID | None = None
     # The pages of the photo it waits with, for `GET /waiting/{id}/photos/{photo_id}`. Only a
-    # receipt with something missing keeps them.
+    # receipt with missing items or uncertain prices keeps them.
     photos: list[UUID] | msgspec.UnsetType = msgspec.UNSET
 
 
@@ -246,7 +249,7 @@ class MoveReceipt(Struct):
     destination_id: UUID
     lines: list[ParkReceiptLine] | None = None
     # The items added by hand that the receipt had when the review of `lines` was opened.
-    opened_by_hand: list[PrintedName] | None = None
+    opened_by_hand: list[PrintedName | ParkReceiptLine] | None = None
 
 
 class ParkReceipt(Struct):
@@ -255,6 +258,7 @@ class ParkReceipt(Struct):
     missing: ItemsMissing | AmountMissing | None = None
     # The clients that park a receipt know no total.
     total_cents: None = None
+    price_note: None = None
     capture_id: UUID | None = None
 
 
@@ -402,7 +406,12 @@ async def _open(
     """The waiting receipt's items like a fresh read, matched now, so links made since it was
     saved count. An answer to an `upload` shows its photo only if that is the one saved."""
     parsed = msgspec.convert(
-        {"lines": waiting.lines, "missing": waiting.missing, "total_cents": waiting.total_cents},
+        {
+            "lines": waiting.lines,
+            "missing": waiting.missing,
+            "total_cents": waiting.total_cents,
+            "price_note": waiting.price_note,
+        },
         ParsedReceipt,
     )
     receipt = await match_receipt(db, waiting.household_id, parsed, waiting.store)
@@ -873,6 +882,7 @@ async def match_receipt(
             units=line.units,
             match=_counter_match(store, line.name) if line.text is None else matches[line.text],
             unit_price_cents=line.unit_price_cents,
+            line_price_cents=line.amount_cents,
         )
         for line in parsed.lines
     ]
@@ -887,5 +897,6 @@ async def match_receipt(
         recent_adds=await recent_adds(db, household_id, food_ids) or None,
         missing=parsed.missing,
         total_cents=parsed.total_cents,
+        price_note=parsed.price_note,
         store=store,
     )

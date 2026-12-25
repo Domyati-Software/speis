@@ -2,7 +2,14 @@
 
 from collections.abc import Iterable
 
-from speis.receipts.lines import AmountMissing, ItemsMissing, ParsedReceipt, ReceiptLine
+from speis.receipts.lines import (
+    AmountMissing,
+    ItemsMissing,
+    ParsedReceipt,
+    PriceMismatch,
+    ReceiptLine,
+    UnreadPrices,
+)
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 
 MAX_TOTAL_CENTS = MAX_UNIT_PRICE_CENTS * MAX_UNITS
@@ -25,29 +32,30 @@ def checked(
     total_cents: int | None,
     observed_cents: int,
     *,
-    has_priced_line: bool = True,
+    printed_count: int | None = None,
+    read_count: int = 0,
+    subtotal: int | None = None,
+    uncertain_prices: bool = False,
 ) -> ParsedReceipt:
-    """The lines with the total printed under them, and what the amounts read fall short of it."""
-    missing = amount_missing(total_cents, observed_cents, has_priced_line=has_priced_line)
-    return ParsedReceipt(lines, missing, printed_total(total_cents))
-
-
-def amount_missing(
-    total_cents: int | None,
-    observed_cents: int,
-    *,
-    has_priced_line: bool = True,
-) -> AmountMissing | None:
-    """Return the positive gap between a printed total and observed signed cents, if any. A total
-    that is not worth showing has none."""
+    """Check before merging repeated items. A count shortfall stands on its own.
+    Only a complete set of prices can show a shortfall in money."""
     total = printed_total(total_cents)
-    if total is None or not has_priced_line or total <= observed_cents:
-        return None
-    return AmountMissing(total - observed_cents)
-
-
-def items_missing(printed_count: int | None, read_count: int) -> ItemsMissing | None:
-    """Return how many printed items are missing from the rows read, if any."""
-    if printed_count is None or printed_count <= read_count:
-        return None
-    return ItemsMissing(printed_count - read_count)
+    target = printed_total(subtotal) if subtotal is not None else total
+    count_gap = (
+        ItemsMissing(printed_count - read_count)
+        if printed_count is not None and read_count < printed_count
+        else None
+    )
+    unread = sum(line.amount_cents is None for line in lines)
+    if unread:
+        return ParsedReceipt(lines, count_gap, total, UnreadPrices(unread))
+    if count_gap or not lines or target is None or observed_cents == target:
+        return ParsedReceipt(lines, count_gap, total)
+    if (
+        uncertain_prices
+        or printed_count is not None
+        or not 0 <= observed_cents < target
+        or (total is not None and target - observed_cents > total)
+    ):
+        return ParsedReceipt(lines, None, total, PriceMismatch())
+    return ParsedReceipt(lines, AmountMissing(target - observed_cents), total)

@@ -6,7 +6,7 @@ export const STORES = [
   { key: "aldi", name: "Aldi", pdf: false, photo: true, byEmail: false },
   { key: "lidl", name: "Lidl", pdf: false, photo: true, byEmail: false },
   { key: "netto", name: "Netto", pdf: false, photo: true, byEmail: false },
-  { key: "kaufland", name: "Kaufland", pdf: true, photo: false, byEmail: false },
+  { key: "kaufland", name: "Kaufland", pdf: true, photo: true, byEmail: false },
   { key: "rewe", name: "REWE", pdf: true, photo: true, byEmail: true },
   { key: "nahkauf", name: "Nahkauf", pdf: true, photo: true, byEmail: true },
   { key: "edeka", name: "EDEKA", pdf: true, photo: true, byEmail: true },

@@ -8,7 +8,7 @@ from speis.receipts.dm import parse_dm, parse_dm_photo
 from speis.receipts.edeka import parse_edeka_photo, parse_edeka_print
 from speis.receipts.flink import parse_flink
 from speis.receipts.generic import Section, parse_generic, parse_sections
-from speis.receipts.kaufland import parse_kaufland
+from speis.receipts.kaufland import parse_kaufland, parse_kaufland_photo
 from speis.receipts.lidl import parse_lidl
 from speis.receipts.lines import (
     AmountMissing,
@@ -42,8 +42,7 @@ type Parsers = Mapping[str, Parser]
 
 OTHER = "other"
 
-# Keyed by the store, as `RECEIPT_STORES` in the frontend names it. A PDF's text is exact. A
-# photo's prices are not, so a photo reads with rules that ignore them. Nahkauf comes before REWE,
+# Keyed by the store, as `RECEIPT_STORES` in the frontend names it. Nahkauf comes before REWE,
 # whose till prints Nahkauf's eBon too, and HOFER before Aldi, whose rules read HOFER's layout.
 PARSERS: Parsers = {
     "kaufland": parse_kaufland,
@@ -57,6 +56,7 @@ PARSERS: Parsers = {
     "rossmann": parse_rossmann,
 }
 PHOTO_CHAIN_PARSERS: Parsers = {
+    "kaufland": parse_kaufland_photo,
     "hofer": parse_hofer,
     "aldi": parse_aldi,
     "nahkauf": parse_nahkauf_photo,
@@ -91,8 +91,10 @@ class StoreReceipt(ParsedReceipt, frozen=True, kw_only=True):
     store: str
 
 
-def _of_store(parsed: ParsedReceipt, store: str) -> StoreReceipt:
-    return StoreReceipt(merged(parsed.lines), parsed.missing, parsed.total_cents, store=store)
+def of_store(parsed: ParsedReceipt, store: str) -> StoreReceipt:
+    return StoreReceipt(
+        merged(parsed.lines), parsed.missing, parsed.total_cents, parsed.price_note, store=store
+    )
 
 
 class ReceiptTooLarge(Exception):
@@ -131,7 +133,7 @@ def read_chain(
             continue
         if not parsed.lines:
             continue
-        receipt = _of_store(parsed, store)
+        receipt = of_store(parsed, store)
         if store == "rewe" and channel == "photo" and not has_rewe_header(text):
             return admit(receipt, text, channel="photo")
         return receipt
@@ -166,6 +168,8 @@ def read_other(
                 missing = sec.document.receipt.missing
         elif rejected_reason is None:
             rejected_reason = rel.reason
+    if len(kept) == 1:
+        return of_store(kept[0], OTHER)
     if kept:
         lines = [line for receipt in kept for line in receipt.lines]
         return StoreReceipt(merged(lines), missing, summed_total(kept), store=OTHER)
@@ -219,7 +223,7 @@ def parse_receipt(
     if len(parsers) == 1 and OTHER in parsers:
         parsed = parsers[OTHER](text)
         if parsed.lines:
-            return _of_store(parsed, OTHER)
+            return of_store(parsed, OTHER)
         raise NotAReceipt
     effective_channel: Channel = channel or (
         "photo" if ("aldi" in parsers or "lidl" in parsers) else "pdf"
@@ -232,7 +236,7 @@ def parse_receipt(
             return read_other(text, effective_channel, rows=rows, proven_only=proven_only)
         parsed = other_parser(text)
         if parsed.lines:
-            return _of_store(parsed, OTHER)
+            return of_store(parsed, OTHER)
     raise NotAReceipt
 
 

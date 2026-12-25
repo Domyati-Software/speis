@@ -774,7 +774,7 @@ class WaitingReceipt(Base):
     lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
     # What the receipt shows was not read, as `ParsedReceipt.missing`.
     missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
-    # The total it prints. None when none was read, or it arrived before Speis kept it.
+    price_note: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     total_cents: Mapped[int | None] = mapped_column(default=None)
     capture_id: Mapped[UUID | None] = mapped_column(default=None)
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -784,20 +784,32 @@ class WaitingReceipt(Base):
 
 
 class WaitingReceiptPhoto(Base):
-    """One page of a waiting receipt that was read incompletely, so its members can find what is
-    missing. It goes with the receipt. A better photo replaces all pages, and so their ids."""
+    """A page belongs to its waiting receipt or, temporarily, to the event that took it."""
 
     __tablename__ = "waiting_receipt_photos"
     __table_args__ = (
         UniqueConstraint("receipt_id", "page", name="uq_waiting_receipt_photos_page"),
+        Index("ix_waiting_receipt_photos_household_id", "household_id", "take_id"),
+        ForeignKeyConstraint(
+            ["household_id", "take_id"], ["events.household_id", "events.id"], ondelete="CASCADE"
+        ),
+        CheckConstraint(
+            "(receipt_id IS NULL) = (take_id IS NOT NULL) AND "
+            "(receipt_id IS NULL) = (household_id IS NOT NULL) AND "
+            "(receipt_id IS NULL) = (expires_at IS NOT NULL)",
+            name="owner",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    receipt_id: Mapped[UUID] = mapped_column(ForeignKey("waiting_receipts.id", ondelete="CASCADE"))
+    receipt_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("waiting_receipts.id", ondelete="CASCADE")
+    )
+    household_id: Mapped[UUID | None]
+    take_id: Mapped[UUID | None]
+    expires_at: Mapped[datetime | None] = mapped_column(index=True)
     page: Mapped[int]
-    # For each line of the receipt, the corners of its words on this page, as `PhotoBox.corners`.
     boxes: Mapped[list[list[list[list[float]]]]] = mapped_column(JSONB())
-    # A JPEG without metadata.
     content: Mapped[bytes] = mapped_column(LargeBinary())
 
 

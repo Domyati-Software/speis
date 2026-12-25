@@ -13,10 +13,9 @@ from speis.receipts.lines import (
     named,
     receipt_text,
     stripped,
-    unit_cents,
     units,
 )
-from speis.receipts.verify import amount_missing, printed_total
+from speis.receipts.verify import checked
 
 _HEADER = re.compile(r"BILLA(?:\s+(?:AG|PLUS))?", re.I)
 _AMOUNT = r"\d{1,7}[.,]\d\d"
@@ -86,11 +85,10 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
             and bought(name, amount)
             and not name.startswith(("EINWEGPFAND", "NIMM MEHR", "PREISKORREKTUR"))
         ):
-            items.append(ReceiptLine(printed, name, count, unit_cents(amount, count)))
+            items.append(ReceiptLine(printed, name, count).priced(amount))
     if not items or (header is None and (taxed < 2 or "." not in total[1])):
         raise NotAReceipt
-    missing = amount_missing(cents(total[1]), observed)
-    return ParsedReceipt(items, missing, printed_total(cents(summe[1])))
+    return checked(items, cents(summe[1]), observed, subtotal=cents(total[1]))
 
 
 def parse_billa_photo(text: str) -> ParsedReceipt:

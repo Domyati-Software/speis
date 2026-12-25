@@ -286,8 +286,8 @@ def _table_items(rows: list[_Row], *, gross: bool) -> list[ReceiptLine]:
         if not bought(text, ""):
             continue
         # A net row's gross price is not printed, so none is claimed.
-        price = (round(row.total / row.qty) or None) if gross else None
-        items.append(ReceiptLine(text, row.name, units(row.qty), price))
+        item = ReceiptLine(text, row.name, units(row.qty))
+        items.append(item.priced(row.total) if gross else item)
     return items
 
 

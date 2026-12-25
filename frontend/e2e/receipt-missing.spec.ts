@@ -271,6 +271,21 @@ for (const { locale, labels } of [
     const review = page.getByRole("region", { name: labels.receipt, exact: true });
     await expect(figures(review)).toBeVisible();
     await expectFits(page, review);
+    await page.setViewportSize({ ...PHONE, width: 320 });
+    const action = review.getByRole("button", {
+      name: locale === "de" ? "Kein Lebensmittel" : "Not food",
+      exact: true,
+    });
+    await expect(action).toBeVisible();
+    expect(
+      await action.evaluate((button) => {
+        const text = document.createRange();
+        if (!button.lastChild) return false;
+        text.selectNodeContents(button.lastChild);
+        return text.getClientRects().length === 1 && button.scrollWidth <= button.clientWidth;
+      }),
+    ).toBe(true);
+    await page.setViewportSize(PHONE);
     await shots(page, `long-list-${locale}`, { narrow: true });
 
     await review.getByRole("button", { name: labels.open }).click();
@@ -292,8 +307,9 @@ test("missing items are added beside the photo, and adding the receipt asks whil
   expect(receipt.missing).toEqual({ type: "items_missing", count: 1 });
   // Only a count is missing, so there is no amount to show as read.
   await expect(figures(review)).toHaveText(/^1 Artikel fehltSumme105,80\s€$/);
-  // The Aldi lines have no price, and none is made up for them.
-  await expect(review.getByRole("listitem").first()).not.toContainText("€");
+  await expect(review.getByRole("listitem").filter({ hasText: /MEERSALZSCHINKEN/i })).toContainText(
+    /2,49\s€/,
+  );
   await shots(page, "needs-food");
   // What still needs a food has its own question, which is not the one asked here.
   for (;;) {
@@ -506,4 +522,39 @@ test("a receipt kept for later opens with its photo again, on which the missing 
     return requests.map((request) => request.url).filter((url) => url.includes("/photos/"));
   });
   expect(cached).toEqual([]);
+});
+
+test("an unread price offers the photo and allows adding without confirmation", async ({
+  page,
+}) => {
+  const household = await openAdd(page);
+  const line = { name: "MILCH", text: "MILCH", units: 1 };
+  const parked = await page.request.post(`/api/households/${household}/receipts/waiting`, {
+    headers: { origin: new URL(page.url()).origin },
+    data: { store: "rewe", lines: [line] },
+  });
+  const { id } = await parked.json();
+  await readAs(page, {
+    store: "rewe",
+    items: [
+      {
+        ...line,
+        boxes: printedAt(0.25),
+        match: { type: "known", food_id: await foodId(page, household, "Milch"), variant: null },
+      },
+    ],
+    total_cents: 129,
+    missing: null,
+    price_note: { type: "unread_prices", count: 1 },
+    waiting_id: id,
+    photos: [crypto.randomUUID()],
+  });
+  const review = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(figures(review)).toHaveText(/^1 Preis nicht lesbarSumme1,29\s€$/);
+  await review.getByRole("button", { name: "Bon-Foto prüfen" }).click();
+  await expect(photo(review)).toBeVisible();
+  await review.getByRole("button", { name: "Liste", exact: true }).click();
+  await review.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(review).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

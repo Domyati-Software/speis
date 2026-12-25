@@ -92,7 +92,7 @@ test("the add screen names the stores whose receipts it reads", async ({ page })
     await expect(stores.getByRole("img", { name: store })).toBeVisible();
   }
   await expect(page.getByLabel("Kassenbon einlesen")).toHaveAccessibleDescription(
-    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
+    "Den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, Kaufland, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild. Bons anderer Läden gehen, wenn Speis jeden Preis lesen kann.",
   );
 });
 
@@ -125,7 +125,7 @@ test("each file that is no receipt Speis reads says why", async ({ page }) => {
   await expect
     .soft(
       page.getByText(
-        "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, REWE, Nahkauf, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
+        "Das sieht nach einem Scan aus. Speis liest den digitalen eBon als PDF, einen Bon von Aldi, Lidl, Netto, Kaufland, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR oder HOFER als Foto, den Bon in der EDEKA-App als Screenshots und den Bon aus der Lidl-Plus-App als Bild.",
       ),
     )
     .toBeVisible();

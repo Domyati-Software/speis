@@ -298,7 +298,7 @@ async def _handle(db: AsyncSession, ctx: Context, command: Command) -> Record:
             await delete_recipe(db, ctx.household_id, command)
             return Record()
         case TakeReceipt():
-            taken = await take_waiting(db, ctx.household_id, command.receipt_id)
+            taken = await take_waiting(db, ctx.household_id, command.receipt_id, command.id)
             if taken is None:
                 log_step("gone", ctx.household_id, command.receipt_id)
                 raise Rejected("receipt_gone")
@@ -921,7 +921,7 @@ async def _undo(db: AsyncSession, ctx: Context, command: Undo) -> Record:
     )
     links = [await replace_link(db, ctx, key, state) for key, state in stored.links]
     if stored.waiting is not None:
-        await untake_waiting(db, ctx.household_id, stored.waiting)
+        await untake_waiting(db, ctx.household_id, stored.waiting, event.id)
         log_step("undone", ctx.household_id, stored.waiting.id)
     if stored.children:
         await db.execute(

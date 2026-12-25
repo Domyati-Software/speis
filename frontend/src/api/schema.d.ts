@@ -1876,7 +1876,7 @@ export interface components {
             /** Format: uuid */
             destination_id: string;
             lines?: components["schemas"]["ParkReceiptLine"][] | null;
-            opened_by_hand?: string[] | null;
+            opened_by_hand?: (string | components["schemas"]["ParkReceiptLine"])[] | null;
         };
         /** Names */
         Names: {
@@ -1992,6 +1992,11 @@ export interface components {
         PhotoUpload: {
             file: string[];
         };
+        /** PriceMismatch */
+        PriceMismatch: {
+            /** @constant */
+            type: "price_mismatch";
+        };
         /** Product */
         Product: {
             name: string | null;
@@ -2014,6 +2019,7 @@ export interface components {
             missing: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
             store: string;
             total_cents?: number | null;
+            price_note?: components["schemas"]["UnreadPrices"] | components["schemas"]["PriceMismatch"] | null;
             capture_id?: string | null;
             recent_adds?: components["schemas"]["RecentAdd"][] | null;
             waiting_id?: string | null;
@@ -2030,6 +2036,7 @@ export interface components {
             units: number;
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
             unit_price_cents?: number | null;
+            line_price_cents?: number | null;
             edits?: components["schemas"]["ReviewEdits"];
             boxes?: components["schemas"]["PhotoBox"][];
             manual?: boolean;
@@ -2457,6 +2464,12 @@ export interface components {
             suggested_variant?: string | null;
             /** @constant */
             type: "unknown";
+        };
+        /** UnreadPrices */
+        UnreadPrices: {
+            count: number;
+            /** @constant */
+            type: "unread_prices";
         };
         /** UseUp */
         UseUp: {

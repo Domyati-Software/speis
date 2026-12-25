@@ -21,10 +21,8 @@ from speis.receipts.lines import (
     receipt_text,
     stated_count,
     stripped,
-    unit_cents,
 )
-from speis.receipts.verify import amount_missing, checked
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS
+from speis.receipts.verify import checked
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
 _TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})\s*€")
@@ -88,6 +86,7 @@ _TORN_AMOUNT = re.compile(
     r"(?:\d{1,3}(?:\s+|:)?\d{2}\s*\*?[AB8]W?|\d{2}\s+\*?[AB8]W?|\d+[.,](?:\s*\*?[AB8]W?)?)$"
 )
 _SUBTOTAL = re.compile(rf"(?i:zwischensum+e)\b\s*(?P<amount>{_PHOTO_AMOUNT})?")
+_DUE = re.compile(rf"(?i:zu\s+zahlen|summe)\s*(?:€|EUR)?\s*({_PHOTO_AMOUNT})")
 _KASSENBON_ITEM = re.compile(rf"(?:(?P<name>.*?\S)\s+)?(?P<amount>{_PHOTO_AMOUNT})")
 # A brand alone on its line, whose product the till wraps onto the next: `SENSODYNE`.
 _BRAND = re.compile(r"[^\sa-zäöüß]+")
@@ -181,24 +180,21 @@ def parse_edeka_kassenbon(text: str) -> ParsedReceipt:
         names.append((receipt_text(brand), None))
     printed = _SUBTOTAL.fullmatch(lines[end])
     subtotal = cents(printed["amount"]) if printed and printed["amount"] else None
+    due = next((cents(m[1]) for line in lines[end + 1 :] if (m := _DUE.fullmatch(line))), None)
     if amounts[1:] and subtotal != sum(amounts) and amounts[-1] == sum(amounts[:-1]):
+        # OCR shifted the entire amount column up, including the deposit return and change.
         subtotal, amounts = amounts[-1], amounts[:-1]
+        due = None
     if len(amounts) == len(names):
         names = [(name, amount) for (name, _), amount in zip(names, amounts, strict=True)]
     found = [
-        ReceiptLine(
-            name, name, 1, amount if amount and 0 < amount <= MAX_UNIT_PRICE_CENTS else None
-        )
+        ReceiptLine(name, name, 1).priced(amount)
         for name, amount in names
         if bought(name, str(amount or ""))
     ]
     if not found:
         raise NotAReceipt
-    # Check detached money tokens directly against the subtotal before deposit returns. The amount
-    # due stands under those, where OCR may read another amount beside it, so no total is known.
-    return ParsedReceipt(
-        found, amount_missing(subtotal, sum(amounts), has_priced_line=bool(amounts))
-    )
+    return checked(found, due, sum(amounts), subtotal=subtotal)
 
 
 def _app_without_header(text: str) -> ParsedReceipt:
@@ -283,7 +279,7 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
                 entries.append((receipt_text(name), count_only["price"], count_only["count"], ""))
             continue
         cleaned = _TORN_AMOUNT.sub("", _DETACHED_COUNT.sub("", line).strip())
-        if named(cleaned):
+        if named(cleaned) and not re.fullmatch(r"[AB]{2,}", cleaned):
             entries.append((receipt_text(cleaned), None, None, ""))
     # A count line whose count times its price makes its amount keeps that amount.
     if len(amounts) == len(entries) and not any(
@@ -326,16 +322,15 @@ def _build_receipt(
     for name, price, count, amount in entries:
         if bought(name, amount):
             qty = (stated_count(amount, price, count) if amount or count else None) or 1
-            found.append(replace(line(name), units=qty, unit_price_cents=unit_cents(amount, qty)))
+            found.append(replace(line(name), units=qty).priced(amount))
         elif amount.startswith("-"):
             cancelled = next(
                 (i for i in reversed(range(len(found))) if found[i].name == name), None
             )
             if cancelled is not None:
                 found.pop(cancelled)
-    return checked(
-        found, cents(total), sum(cents(a) for a in amounts), has_priced_line=bool(amounts)
-    )
+    uncertain = any(not amount and not bought(name, amount) for name, _, _, amount in entries)
+    return checked(found, cents(total), sum(map(cents, amounts)), uncertain_prices=uncertain)
 
 
 def _items(

@@ -17,6 +17,7 @@ import type { FoodChoice, Incomplete, Receipt, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   moveLines,
+  openedByHand,
   type ReceiptReview,
   receipt,
   receiptReview,
@@ -227,6 +228,7 @@ describe("undoing a move", () => {
       { type: "add_manual", food: cream },
     ],
   );
+  const manual = { ...byHand("cream"), edits: moveLines(original)[2]?.edits };
   const saved = (items: ReceiptItem[]): Receipt => ({
     items,
     incomplete: null,
@@ -242,7 +244,7 @@ describe("undoing a move", () => {
       totalCents: 389,
       photos: { kind: "saved", receiptId: "waiting-1", ids: ["page-1"] },
     };
-    const read = saved([{ ...milkLine, boxes }, waterLine, byHand("cream")]);
+    const read = saved([{ ...milkLine, boxes }, waterLine, manual]);
 
     const restored = restoredReview({ ...read, incomplete }, context(), original);
 
@@ -252,6 +254,24 @@ describe("undoing a move", () => {
     expect(commitReceipt(restored, context()).send).toContainEqual(
       expect.objectContaining({ type: "create_food", id: create.id }),
     );
+  });
+
+  it("sends the original manual quantity and edits and respects changes on undo", () => {
+    const changed = { ...manual, units: 2, offered: { ...manual.offered, units: 2 } };
+    expect(openedByHand([milkLine, changed])).toEqual([
+      {
+        text: null,
+        name: "cream",
+        units: 2,
+        unit_price_cents: null,
+        edits: manual.edits,
+        manual: true,
+      },
+    ]);
+    for (const item of [changed, { ...manual, edits: { ...manual.edits, checked: false } }]) {
+      const read = saved([milkLine, waterLine, item]);
+      expect(restoredReview(read, context(), original)).toEqual(receiptReview(read, context()));
+    }
   });
 
   it.each([

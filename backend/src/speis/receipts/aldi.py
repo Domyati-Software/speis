@@ -17,7 +17,7 @@ from speis.receipts.lines import (
     stated_count,
     stripped,
 )
-from speis.receipts.verify import items_missing, printed_total
+from speis.receipts.verify import checked
 
 # The number, then the name up to the first gap between columns and the price when OCR read
 # them. Aldi Süd printed 4- or 5-digit numbers until 2019, which the name always follows. HOFER
@@ -29,6 +29,9 @@ _ITEM = re.compile(
 )
 # OCR reads `,` as `.` on some photos (`0.99 A`).
 _AMOUNT = re.compile(r"-?\d+[,.]\d\d")
+_PRICE = re.compile(r"(?:^|\s)(-?\d{1,7}[,.]\d\d)(-?)(?=\s|[A-E]?$)")
+_DETACHED_PRICE = re.compile(r"-?\d{1,7}[,.]\d\d-?\s*[A-E]?")
+_NORD_WEIGHT_PRICE = re.compile(r"\d+[,.]\d{3}\s+\d+[,.]\d\d\s+(\d+[,.]\d\d)(?:\s*[CD])?")
 _PRICED_ITEM = re.compile(
     rf"(?P<number>\d{{6}})\s+(?P<name>\S+(?: \S+)*)\s+(?P<amount>{_AMOUNT.pattern})(?P<tail>.*)"
 )
@@ -155,7 +158,7 @@ def parse_aldi(text: str) -> ParsedReceipt:
         body_lines = _body_without_header(text)
     body_lines = list(takewhile(lambda line: not _END.fullmatch(line), body_lines))
     if not any(map(_item, body_lines)):
-        return ParsedReceipt(_nord_items(body_lines), total_cents=_total(text))
+        return _nord_items(text, body_lines)
     return _numbered_items(text, body_lines)
 
 
@@ -180,32 +183,55 @@ def _numbered_items(text: str, body_lines: list[str]) -> ParsedReceipt:
     """One item for every numbered line up to the total, the banner or the payment under them,
     or the end of the photo, keyed by article number. A line whose price or name OCR could not
     read is still an item, named by its number when the name is lost. `missing` counts the
-    `35 Artikel` under the total that no line was read for, and is None when the photo shows no
-    count."""
+    `35 Artikel` under the total that no line was read for, even if OCR lost their prices."""
     items: list[ReceiptLine] = []
-    read = 0
-    for line in body_lines:
-        if (item := _item(line)) is None:
+    observed = read = 0
+    uncertain = False
+    for i, line in enumerate(body_lines):
+        item = _item(line)
+        if item is None and not line.lstrip("*").upper().startswith(("PFAND", "LEERG", "RABATT")):
             continue
-        read += 1
-        if item["deposit"]:
-            continue
-        name = receipt_text(item["name"] or item["number"])
-        amount = _AMOUNT.search(item["rest"] or "")
-        if bought(name, amount[0] if amount else ""):
-            items.append(ReceiptLine(f"ALDI {item['number']}", name, 1))
-    printed_count = next(
-        (int(m["count"]) for m in map(_COUNT.fullmatch, stripped(text)) if m), None
+        amount = _price(line)
+        if not amount and i + 1 < len(body_lines) and _DETACHED_PRICE.fullmatch(body_lines[i + 1]):
+            amount = _price(body_lines[i + 1])
+        observed += cents(amount) if amount else 0
+        if item is not None:
+            read += 1
+            name = receipt_text(item["name"] or item["number"])
+            if amount and (price := _PRICE.search(name)):
+                name = name[: price.start()].strip() or item["number"]
+            if not item["deposit"] and bought(name.lstrip("*"), amount):
+                items.append(ReceiptLine(f"ALDI {item['number']}", name, 1).priced(amount))
+                continue
+        if not amount:
+            uncertain = True
+    return _checked(text, items, observed, read, uncertain)
+
+
+def _price(line: str) -> str:
+    price = _PRICE.search(line)
+    if not price:
+        return ""
+    return "-" + price[1].lstrip("-") if price[2] else price[1]
+
+
+def _checked(
+    text: str, items: list[ReceiptLine], observed: int, read: int, uncertain: bool
+) -> ParsedReceipt:
+    lines = stripped(text)
+    count = next((int(m["count"]) for m in map(_COUNT.fullmatch, lines) if m), None)
+    found = next(filter(None, map(_TOTAL.fullmatch, lines)), None)
+    return checked(
+        items,
+        cents(found["amount"]) if found else None,
+        observed,
+        printed_count=count,
+        read_count=read,
+        uncertain_prices=uncertain,
     )
-    return ParsedReceipt(items, items_missing(printed_count, read), _total(text))
 
 
-def _total(text: str) -> int | None:
-    found = next(filter(None, map(_TOTAL.fullmatch, stripped(text))), None)
-    return printed_total(cents(found["amount"])) if found else None
-
-
-def _nord_items(lines: list[str]) -> list[ReceiptLine]:
+def _nord_items(text: str, lines: list[str]) -> ParsedReceipt:
     """Aldi Nord's items until 2020, keyed by name, from the first line with tax letter C or D
     or a count: `MANDARINEN  1,45  C`. The count line `12 x  1,09` stands above its item, the
     weight under a weighed item, which is 1. A line whose price OCR lost is still an item. A
@@ -220,22 +246,40 @@ def _nord_items(lines: list[str]) -> list[ReceiptLine]:
     )
     items: list[ReceiptLine] = []
     each: re.Match[str] | None = None
+    observed = 0
+    uncertain = False
+    detached = ""
     for line in lines[start:]:
         if count_line := _NORD_EACH.fullmatch(line):
             each = count_line
             continue
-        name = receipt_text(column[0]) if (column := _COLUMN.match(line)) else ""
-        if _NORD_WEIGHT.fullmatch(line) or not named(name):
+        if weight := _NORD_WEIGHT_PRICE.fullmatch(line):
+            if items and items[-1].amount_cents is None:
+                items[-1] = items[-1].priced(weight[1])
+                observed += cents(weight[1])
             continue
-        amount = found[0] if (found := _AMOUNT.search(line)) else ""
+        if _NORD_WEIGHT.fullmatch(line):
+            continue
+        price = _PRICE.search(line)
+        label = line[: price.start()].strip() if price else line
+        name = receipt_text(column[0]) if (column := _COLUMN.match(label)) else ""
+        if not named(name):
+            detached = _price(line)
+            continue
+        amount = _price(line) or detached
+        detached = ""
         if _NORD_CANCEL.fullmatch(line):
             taken_back = [i for i, item in enumerate(items) if item.name == name]
             if taken_back:
-                del items[taken_back[-1]]
-        elif bought(name, amount):
-            items.append(ReceiptLine(name, name, _nord_units(each, amount)))
+                observed -= items.pop(taken_back[-1]).amount_cents or 0
+        else:
+            observed += cents(amount) if amount else 0
+            if bought(name.lstrip("*"), amount):
+                items.append(ReceiptLine(name, name, _nord_units(each, amount)).priced(amount))
+            elif not amount:
+                uncertain = True
         each = None
-    return items
+    return _checked(text, items, observed, sum(item.units for item in items), uncertain)
 
 
 def _nord_units(each: re.Match[str] | None, amount: str) -> int:

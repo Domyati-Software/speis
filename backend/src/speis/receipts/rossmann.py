@@ -13,7 +13,6 @@ from speis.receipts.lines import (
     receipt_text,
     stated_count,
     stripped,
-    unit_cents,
 )
 from speis.receipts.verify import checked
 
@@ -66,7 +65,7 @@ def parse_rossmann(text: str) -> ParsedReceipt:
         paid += cents(amount)
         if bought(name, amount):
             count = stated_count(amount, row["price"], row["count"]) or 1
-            rows.append(ReceiptLine(name, name, count, unit_cents(amount, count)))
+            rows.append(ReceiptLine(name, name, count).priced(amount))
     if not rows or subtotal - saved != total or subtotal < paid:
         raise NotAReceipt
     return checked(rows, total, paid - saved)

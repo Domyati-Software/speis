@@ -51,6 +51,29 @@ class ReceiptLine(Struct, frozen=True):
     units: int
     unit_price_cents: int | None = None
     search_name: str | msgspec.UnsetType | None = msgspec.UNSET
+    # Absent on old receipts and exact multiples. Explicit null means a merged row
+    # has a known unit price but at least one of its amounts was unreadable.
+    line_price_cents: int | msgspec.UnsetType | None = msgspec.UNSET
+
+    @property
+    def amount_cents(self) -> int | None:
+        if self.line_price_cents is not msgspec.UNSET:
+            return self.line_price_cents
+        return None if self.unit_price_cents is None else self.unit_price_cents * self.units
+
+    def priced(self, amount: str | int | None) -> "ReceiptLine":
+        """Keep the printed amount even when it cannot be split into whole cents per unit."""
+        paid = (cents(amount) if amount else None) if isinstance(amount, str) else amount
+        if paid is None or not 0 <= paid <= MAX_UNIT_PRICE_CENTS * self.units:
+            return self
+        price = self.unit_price_cents or unit_cents_from_total(paid, self.units)
+        return replace(
+            self, unit_price_cents=price, line_price_cents=_override(paid, price, self.units)
+        )
+
+
+def _override(paid: int | None, price: int | None, count: int) -> int | msgspec.UnsetType | None:
+    return msgspec.UNSET if paid == (None if price is None else price * count) else paid
 
 
 class ItemsMissing(Struct, frozen=True, tag="items_missing"):
@@ -67,6 +90,17 @@ class AmountMissing(Struct, frozen=True, tag="amount_missing"):
     cents: Annotated[int, Meta(ge=1)]
 
 
+class UnreadPrices(Struct, frozen=True, tag="unread_prices"):
+    count: int
+
+
+class PriceMismatch(Struct, frozen=True, tag="price_mismatch"):
+    """The amounts disagree without evidence of a missing line."""
+
+
+type PriceNote = UnreadPrices | PriceMismatch
+
+
 class ParsedReceipt(Struct, frozen=True):
     """`missing` says what the receipt itself shows was not read, None when nothing was or the
     receipt prints nothing to check against. `total_cents` is the total it prints, None when no
@@ -75,6 +109,7 @@ class ParsedReceipt(Struct, frozen=True):
     lines: list[ReceiptLine]
     missing: ItemsMissing | AmountMissing | None = None
     total_cents: int | None = None
+    price_note: PriceNote | None = None
 
 
 class ParsedDocument(Struct, frozen=True):
@@ -123,13 +158,6 @@ def stated_count(amount: str, price: str | None, count: str | None) -> int | Non
     return units(paid // each) if each > 0 and paid % each == 0 else None
 
 
-def unit_cents(amount: str, count: int) -> int | None:
-    """Per-unit positive price in cents from a printed line total, or None if unavailable."""
-    if not amount:
-        return None
-    return unit_cents_from_total(cents(amount), count)
-
-
 def unit_cents_from_total(total_cents: int, count: int) -> int | None:
     if not 0 < total_cents <= MAX_UNIT_PRICE_CENTS * count:
         return None
@@ -154,6 +182,8 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
         if line.text is not None and line.text in at:
             first = found[at[line.text]]
             combined = units(first.units + line.units)
+            left, right = first.amount_cents, line.amount_cents
+            paid = left + right if left is not None and right is not None else None
             price = first.unit_price_cents
             if first.unit_price_cents is not None and line.unit_price_cents is not None:
                 price = round(
@@ -166,6 +196,7 @@ def merged(lines: list[ReceiptLine]) -> list[ReceiptLine]:
                 first,
                 units=combined,
                 unit_price_cents=price,
+                line_price_cents=_override(paid, price, combined),
                 search_name=first.search_name
                 if isinstance(first.search_name, str)
                 else line.search_name,
@@ -208,11 +239,13 @@ def after(text: str, header: re.Pattern[str]) -> list[str]:
     return lines[start + 1 :]
 
 
-def body(text: str, header: re.Pattern[str], total: re.Pattern[str]) -> list[str]:
+def body(
+    text: str, header: re.Pattern[str], total: re.Pattern[str]
+) -> tuple[list[str], re.Match[str]]:
     """The stripped lines after the first header line and before the first total line after
     it. Without either it is not this store's receipt."""
     rest = after(text, header)
-    end = next((i for i, line in enumerate(rest) if total.fullmatch(line)), None)
-    if end is None:
-        raise NotAReceipt
-    return rest[:end]
+    for i, line in enumerate(rest):
+        if found := total.fullmatch(line):
+            return rest[:i], found
+    raise NotAReceipt

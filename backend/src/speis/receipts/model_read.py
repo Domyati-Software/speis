@@ -10,9 +10,9 @@ from msgspec import Struct
 from speis.foods.till import billa_product_name, till_of
 from speis.receipts.aldi import article_line
 from speis.receipts.edeka import counter_category
-from speis.receipts.lines import NotAReceipt, ReceiptLine, merged, receipt_text, units
-from speis.receipts.stores import OTHER, STORE_NAMES, StoreReceipt
-from speis.receipts.verify import MAX_TOTAL_CENTS, amount_missing, printed_total
+from speis.receipts.lines import NotAReceipt, ReceiptLine, receipt_text, units
+from speis.receipts.stores import OTHER, STORE_NAMES, StoreReceipt, of_store
+from speis.receipts.verify import MAX_TOTAL_CENTS, checked, printed_total
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
@@ -92,6 +92,7 @@ class AnswerLine(Struct):
     units: int
     unit_price_cents: int | None
     search_name: str | None = None
+    amount_cents: int | None = None
 
 
 class Answer(Struct):
@@ -189,11 +190,12 @@ def parse_answer(text: str) -> Answer:
     return parse_compact(msgspec.json.decode(text, type=CompactAnswer))
 
 
-def _build_lines(answer: Answer) -> tuple[str, list[ReceiptLine], int, bool]:
+def answered_receipt(answer: Answer) -> StoreReceipt:
+    """The receipt a model or shortcut describes, keyed and merged like a parsed receipt."""
+    if not answer.is_receipt:
+        raise NotAReceipt
     store = answer.store if answer.store in STORE_NAMES else OTHER
     lines: list[ReceiptLine] = []
-    observed = 0
-    all_priced = True
     for line in answer.lines:
         name = line.name.strip()
         key: str | None = receipt_text(name)
@@ -209,10 +211,6 @@ def _build_lines(answer: Answer) -> tuple[str, list[ReceiptLine], int, bool]:
         if price is not None and not 1 <= price <= MAX_UNIT_PRICE_CENTS:
             price = None
         count = units(line.units)
-        if price is None:
-            all_priced = False
-        else:
-            observed += price * count
         displayed_name = name[:RECEIPT_TEXT_LENGTH].rstrip()
         search_name = (
             line.search_name.strip()[:RECEIPT_TEXT_LENGTH].rstrip() if line.search_name else None
@@ -226,23 +224,11 @@ def _build_lines(answer: Answer) -> tuple[str, list[ReceiptLine], int, bool]:
                 count,
                 price,
                 search_name=search_name if search_name is not None else msgspec.UNSET,
-            )
+            ).priced(line.amount_cents)
         )
-    return store, lines, observed, all_priced
-
-
-def answered_receipt(answer: Answer) -> StoreReceipt:
-    """The receipt a model's answer describes, keyed and merged as the parsers do. Raises
-    `NotAReceipt` when the model says it is none, as the parsers do."""
-    if not answer.is_receipt:
-        raise NotAReceipt
-    store, lines, observed, all_priced = _build_lines(answer)
-    missing = amount_missing(
-        answer.total_cents,
-        observed + sum(adj.amount_cents for adj in answer.adjustments),
-        has_priced_line=all_priced and bool(lines),
-    )
-    return StoreReceipt(merged(lines), missing, printed_total(answer.total_cents), store=store)
+    observed = sum(line.amount_cents or 0 for line in lines)
+    observed += sum(adj.amount_cents for adj in answer.adjustments)
+    return of_store(checked(lines, answer.total_cents, observed), store)
 
 
 def answered_or_none(answer: Answer) -> StoreReceipt | None:
