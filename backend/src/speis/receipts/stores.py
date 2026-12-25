@@ -56,9 +56,10 @@ PARSERS: Parsers = {
     "dm": parse_dm,
     "rossmann": parse_rossmann,
 }
+# The stores whose items each start with an article number. A photo is read as theirs first.
+NUMBERED_PARSERS: Parsers = {"hofer": parse_hofer, "aldi": parse_aldi}
 PHOTO_CHAIN_PARSERS: Parsers = {
-    "hofer": parse_hofer,
-    "aldi": parse_aldi,
+    **NUMBERED_PARSERS,
     "nahkauf": parse_nahkauf_photo,
     "rewe": parse_rewe_photo,
     "edeka": parse_edeka_photo,

@@ -7,7 +7,7 @@ from PIL import Image
 
 from speis.receipts.aldi import article_line, parse_aldi, readable_name
 from speis.receipts.lines import ItemsMissing, NotAReceipt, ParsedReceipt, ReceiptLine
-from speis.receipts.photo import Word, lines, text
+from speis.receipts.photo import Word, lines, page_lines, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 from tests.stock_helpers import Home
 
@@ -89,9 +89,10 @@ WEIGHT_ON_A_ROW_OF_ITS_OWN = [
     ids=["names-split-across-rows", "weight-on-a-row-of-its-own"],
 )
 def test_a_name_ocr_split_into_boxes_reads_whole(words: list[Word]) -> None:
-    transcript = "\n".join(["ALDI SÜD", *map(text, lines(words))])
+    header = Word("ALDI SÜD", x=340, y=250, height=35, width=130)
+    page = page_lines([header, *words], 700, cut_top=False, cut_bottom=False)
 
-    names = {line.text: line.name for line in parse_aldi(transcript).lines}
+    names = {line.text: line.name for line in parse_aldi("\n".join(row.text for row in page)).lines}
 
     assert names["ALDI 191940"] == "GARNELEN ASC NATUR"
     assert names["ALDI 695361"] == "GRANA P. GER. 150G"
@@ -192,7 +193,8 @@ def test_an_aldi_refund_is_no_purchase(refund: str) -> None:
     assert parse_aldi(text).lines == [ReceiptLine("ALDI 234567", "MILCH", 1)]
 
 
-def test_an_aldi_nord_cancellation_in_the_box_of_a_split_name_takes_the_item_back() -> None:
+def test_an_aldi_nord_cancellation_takes_back_a_name_that_both_rows_cut_at_the_first_box() -> None:
+    """Rows without an article number are named by their first box, so both are `SCHLAUFEN`."""
     text = """
     ALDI
     2 x 1,99

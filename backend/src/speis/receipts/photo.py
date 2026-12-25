@@ -16,11 +16,12 @@ import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
+from speis.receipts.aldi import numbers_its_items
 from speis.receipts.columns import reseated, text
 from speis.receipts.fields import names_on, starts_numbered
 from speis.receipts.generic import parse_document
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
-from speis.receipts.stores import read_receipt
+from speis.receipts.stores import NUMBERED_PARSERS, read_chain, read_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
 MAX_PIXELS = 50_000_000
@@ -528,15 +529,14 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
         else:
             found.append([word])
             first_level = level
-    return _names_rejoined([sorted(line, key=lambda word: word.x) for line in found])
+    return [sorted(line, key=lambda word: word.x) for line in found]
 
 
 def _names_rejoined(rows: list[list[Word]]) -> list[list[Word]]:
-    """The rows with each split name of an Aldi receipt in one of them. Where the slant bends
-    within a line, the boxes of a name can come out a row apart. Aldi prints a 6-digit number at
-    the start of every item, so a name in a row without one, or off the line of the name before
-    it, goes on the numbered row whose name it touches. Other stores print nothing that tells
-    whose name such a box is, so their rows stay as they are."""
+    """The rows of an Aldi or HOFER receipt with each split name in one of them. Where the slant
+    bends within a line, the boxes of a name can come out a row apart. A 6-digit number starts
+    every item, so a name in a row without one, or off the line of the name before it, goes on
+    the numbered row whose name it touches."""
     slant = median([word.slope for row in rows for word in row if word.slope] or [0.0])
     found: list[list[Word]] = []
     numbered: list[list[Word]] = []
@@ -752,9 +752,18 @@ def page_lines(
             cut_bottom and word.y + word.height / 2 >= height - EDGE
         )
 
-    rows = reseated([line for line in lines(words) if not any(map(cut, line))])
+    found = [line for line in lines(words) if not any(map(cut, line))]
+    rows = reseated(found)
+    if _has_numbered_rows("\n".join(map(text, rows))):
+        rows = reseated(_names_rejoined(found))
     page = [PhotoLine(text(row), row) for row in rows]
     return recover_total(image, page) if image is not None else page
+
+
+def _has_numbered_rows(transcript: str) -> bool:
+    """Whether the rows are of a store that numbers its items, and show it. Only then can a box
+    move to another row: every other receipt keeps the rows that `lines` found."""
+    return read_chain(transcript, NUMBERED_PARSERS) is not None and numbers_its_items(transcript)
 
 
 def stitch(pages: list[list[PhotoLine]]) -> list[PhotoLine]:

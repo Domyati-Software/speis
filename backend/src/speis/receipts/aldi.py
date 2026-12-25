@@ -4,7 +4,7 @@ chain, whose till prints the same layout. Pure: no database, no network."""
 import re
 from itertools import takewhile
 
-from speis.receipts.fields import name_and_rest
+from speis.receipts.fields import name_and_rest, starts_numbered
 from speis.receipts.lines import (
     INVOICE,
     NotAReceipt,
@@ -118,6 +118,12 @@ def _numbered_start(lines: list[str], before_end: list[str]) -> int | None:
     if len(priced) < 2 or not has_sign:
         return None
     return next(i for i, line in enumerate(lines) if _has_name(line))
+
+
+def numbers_its_items(text: str) -> bool:
+    """Whether several lines of an Aldi or HOFER receipt have a 6-digit number and a name. One
+    number may be anything, such as a date above the unnumbered items of old Aldi Nord."""
+    return sum(starts_numbered(line) and _has_name(line) for line in stripped(text)) >= 2
 
 
 def _has_name(line: str) -> bool:
