@@ -56,7 +56,7 @@ async function stockedPlaces(page: Page): Promise<Temporal.ZonedDateTime> {
 }
 
 const row = (page: Page, name: string) =>
-  page.getByRole("link", { name: new RegExp(`^${name}\\b`) });
+  page.getByRole("link", { name: new RegExp(`^(×\\d+ )?${name}\\b`) });
 
 test("a place in Inventory folds away, stays folded, and still answers a search", async ({
   page,
@@ -143,48 +143,106 @@ test("a place that folds has the same heading as any other group, in light and d
   }
 });
 
-test("Inventory's categories open on demand, and the chosen one stays in view and clears alone", async ({
+/** The button above the food that names the chosen category, and the sheet it opens. */
+const picker = (page: Page) => page.getByRole("button", { name: /^Kategorie: / });
+const categorySheet = (page: Page) => page.getByRole("dialog", { name: "Kategorie", exact: true });
+
+test("one category is picked from a sheet, together with a place, and given up again", async ({
   page,
 }) => {
   await stockedPlaces(page);
-  const toggle = page.getByRole("button", { name: "Nach Kategorie filtern" });
-  const choices = page.getByRole("group", { name: "Kategorie", exact: true });
+  const sheet = categorySheet(page);
   const shelf = page.getByRole("heading", { name: "Kühlschrank" }).getByRole("button");
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(choices).toBeHidden();
-  await shot(page, "inventory-filters-collapsed");
+  await expect(picker(page)).toHaveText("Kategorie: Alle Kategorien");
+  await expect(page.getByRole("status").filter({ hasText: "12 Lebensmittel" })).toBeVisible();
+  await shot(page, "inventory-list");
 
   await shelf.click();
   await expect(row(page, "Milch")).toBeHidden();
-  await toggle.focus();
+  await picker(page).focus();
   await page.keyboard.press("Enter");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  await shot(page, "inventory-filters-open");
-  await choices.getByRole("button", { name: /^Milchprodukte/ }).click();
+  await expect(sheet.getByRole("button", { pressed: true })).toHaveText("Alle Kategorien");
+  await shot(page, "inventory-category-sheet");
+  await sheet.getByRole("button", { name: /^Milchprodukte/ }).click();
 
-  // The choices make way for the food, also food in a folded place.
-  await expect(choices).toBeHidden();
-  await expect(toggle).toBeFocused();
+  // The sheet makes way for the food, also food in a folded place.
+  await expect(sheet).toBeHidden();
+  await expect(picker(page)).toBeFocused();
+  await expect(picker(page)).toHaveText(/^Kategorie: Milchprodukte/);
   await expect(row(page, "Milch")).toBeVisible();
   await expect(row(page, "Reis")).toBeHidden();
-  const active = page.getByRole("button", { name: /^Filter „Milchprodukte.*“ entfernen$/ });
-  await expect(active).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "3 Lebensmittel" })).toBeVisible();
   await shot(page, "inventory-category-active");
 
-  // Clearing the category leaves the chosen place alone.
-  const place = page
-    .getByRole("group", { name: "Ort", exact: true })
-    .getByRole("button", { name: /^Kühlschrank/ });
-  await place.click();
-  await active.click();
-  await expect(active).toBeHidden();
-  await expect(place).toHaveAttribute("aria-pressed", "true");
+  // Giving up the category leaves the chosen place alone.
+  const places = page.getByRole("group", { name: "Ort", exact: true });
+  const fridge = places.getByRole("button", { name: /^Kühlschrank/ });
+  await fridge.click();
+  await expect(row(page, "Milch")).toBeVisible();
+  await expect(row(page, "Gurke")).toBeHidden();
+  await picker(page).click();
+  await expect(sheet.getByRole("button", { pressed: true })).toHaveText(/^Milchprodukte/);
+  await sheet.getByRole("button", { name: "Alle Kategorien" }).click();
+  await expect(fridge).toHaveAttribute("aria-pressed", "true");
   await expect(row(page, "Gurke")).toBeVisible();
 });
 
-test("the food nobody is sure about stays on top while categories open and places fold", async ({
+test("a category with nothing in the chosen place can be given up on the spot", async ({
   page,
 }) => {
+  await stockedPlaces(page);
+  await picker(page).click();
+  await categorySheet(page)
+    .getByRole("button", { name: /^Milchprodukte/ })
+    .click();
+  const places = page.getByRole("group", { name: "Ort", exact: true });
+  await places.getByRole("button", { name: "Gefrierfach · 0" }).click();
+  await expect(page.getByText("Keine passenden Lebensmittel")).toBeVisible();
+  await shot(page, "inventory-category-nothing");
+  await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
+  await expect(picker(page)).toHaveText("Kategorie: Alle Kategorien");
+  await expect(row(page, "Milch")).toBeVisible();
+  await expect(row(page, "Reis")).toBeVisible();
+});
+
+test("every row says in words whether its date is a use-by or a best-before date", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  const places = await placeIds(page, id);
+  const add = async (name: string, days: number, date_kind: string) => ({
+    type: "add",
+    food_id: await foodId(page, id, name),
+    location_id: places.fridge,
+    expires_on: day(days),
+    date_kind,
+  });
+  await sendCommands(page, id, [
+    await add("Hackfleisch", 1, "use_by"),
+    await add("Hackfleisch", 3, "use_by"),
+    await add("Milch", 2, "best_before"),
+    await add("Milch", 6, "best_before"),
+  ]);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/h/${id}/inventory`);
+    await expect(row(page, "Hackfleisch")).toContainText("Verbrauchen bis");
+    await expect(row(page, "Milch")).toContainText("mindestens haltbar bis");
+    for (const [name, kind] of [
+      ["Hackfleisch", "Verbrauchen bis"],
+      ["Milch", "mindestens haltbar bis"],
+    ] as const) {
+      await page.getByRole("button", { name: `Alle ${name} zeigen` }).click();
+      // The food itself and its two batches.
+      await expect(row(page, name)).toHaveCount(3);
+      await expect(row(page, name).filter({ hasText: kind })).toHaveCount(2);
+    }
+    await shot(page, `inventory-batches-${width}`);
+    expect(await outside(page, "")).toEqual([]);
+  }
+});
+
+test("the food nobody is sure about stays on top while places fold", async ({ page }) => {
   const id = await signIn(page);
   const places = await placeIds(page, id);
   const add = async (name: string, kind: string, ago: number, days: number) => ({
@@ -202,7 +260,6 @@ test("the food nobody is sure about stays on top while categories open and place
     await add("Reis", "pantry", 0, 300),
   ]);
   const unsure = page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ });
-  const choices = page.getByRole("group", { name: "Kategorie", exact: true });
   const shelf = page.getByRole("heading", { name: "Kühlschrank" }).getByRole("button");
   const top = async (part: Locator) => (await part.boundingBox())?.y ?? Number.NaN;
   for (const width of [390, 320]) {
@@ -210,10 +267,7 @@ test("the food nobody is sure about stays on top while categories open and place
     await page.goto(`/h/${id}/inventory`);
     await expect(unsure).toBeVisible();
     const before = await top(unsure);
-    await page.getByRole("button", { name: "Nach Kategorie filtern" }).click();
-    await expect(choices).toBeVisible();
-    expect(await top(unsure)).toBe(before);
-    expect(await top(choices)).toBeGreaterThan(before);
+    expect(await top(picker(page))).toBeGreaterThan(before);
     await shot(page, `inventory-unsure-${width}`);
     await shelf.click();
     await expect(row(page, "Paprika")).toBeHidden();
@@ -231,7 +285,9 @@ const outside = (page: Page, beyond: string) =>
   page.evaluate((beyond) => {
     const found: string[] = [];
     const past = ({ left, right }: DOMRect) => left < -0.5 || right > innerWidth + 0.5;
-    const main = document.querySelector("main") as HTMLElement;
+    // A sheet covers the page, so while one is open it is what has to fit.
+    const main = (document.querySelector('[role="dialog"]') ??
+      document.querySelector("main")) as HTMLElement;
     const skipped = `.storage-filters, .sr-only, .truncate${beyond && `, ${beyond}`}`;
     const wide = document.documentElement.scrollWidth;
     if (wide > innerWidth && !beyond) found.push(`the page is ${wide} px wide`);
@@ -315,9 +371,7 @@ const LONG_NAMES = {
     all: /^Alle · /,
     place: "Ort",
     category: "Kategorie",
-    filter: "Nach Kategorie filtern",
-    remove: "entfernen",
-    clear: "Filter zurücksetzen",
+    every: "Alle Kategorien",
     unsure: /wir unsicher sind/,
     due: "1 fällig",
     toCheck: "1 prüfen",
@@ -332,9 +386,7 @@ const LONG_NAMES = {
     all: /^All · /,
     place: "Location",
     category: "Category",
-    filter: "Filter by category",
-    remove: "Remove the",
-    clear: "Clear filters",
+    every: "All categories",
     unsure: /we are not sure about/,
     due: "1 due",
     toCheck: "1 to check",
@@ -398,8 +450,13 @@ for (const [language, words] of Object.entries(LONG_NAMES))
         add(2, "pantry", 200, 0),
       ]);
 
-      const chooser = page.getByRole("button", { name: words.filter });
-      const choices = page.getByRole("group", { name: words.category, exact: true });
+      const chooser = page.getByRole("button", { name: `${words.category}: ` });
+      const choices = page.getByRole("dialog", { name: words.category, exact: true });
+      const choose = async (name: string) => {
+        await choices.getByRole("button", { name }).click();
+        await expect(choices).toBeHidden();
+        await expect(chooser).toHaveText(`${words.category}: ${name}`);
+      };
       const group = page.getByRole("group", { name: words.place, exact: true });
       const heading = (name: string) => page.getByRole("heading", { name }).getByRole("button");
       // With doubled text this covers the filters and the headings, not the foods.
@@ -417,34 +474,29 @@ for (const [language, words] of Object.entries(LONG_NAMES))
         );
         await expect(page.getByRole("link", { name: words.unsure })).toBeVisible();
         await expect(heading(fridge as string)).toBeVisible();
-        await fits("filter closed");
+        await fits("sheet closed");
         // Room for a word or two of what someone looks for.
         const search = await page.getByRole("searchbox").boundingBox();
         expect.soft(search?.width, "the search field").toBeGreaterThan(100);
 
         await chooser.click();
-        await expect(choices.getByRole("button")).toHaveCount(3);
-        await fits("filter open");
+        await expect(choices.getByRole("button", { pressed: true })).toHaveText(words.every);
+        await fits("sheet open");
         for (const name of words.categories) {
-          if (await choices.isHidden()) await chooser.click();
-          await choices.getByRole("button", { name }).click();
-          const chip = page.getByRole("button", { name: words.remove }).filter({ hasText: name });
-          await expect(chip).toBeVisible();
+          await choose(name);
           // The list follows the filter a moment later.
           await expect(heading(fridge as string)).toBeHidden();
           await fits(`category ${name}`);
-          await chooser.click();
-          await expect(choices.getByRole("button", { pressed: true })).toHaveText(new RegExp(name));
-          await fits(`category ${name}, choices open`);
-          await chooser.click();
           await group.getByRole("button", { name: fridge }).click();
-          await expect(page.getByRole("button", { name: words.clear })).toBeVisible();
           await expect(page.getByRole("heading", { name: pantry })).toBeHidden();
           await fits(`category ${name} and a place`);
           await group.getByRole("button", { name: words.all }).click();
-          await chip.click();
-          await expect(heading(fridge as string)).toBeVisible();
+          await chooser.click();
+          await expect(choices.getByRole("button", { pressed: true })).toContainText(name);
+          await fits(`category ${name}, sheet open`);
         }
+        await choose(words.every);
+        await expect(heading(fridge as string)).toBeVisible();
         await group.getByRole("button", { name: fridge }).click();
         await expect(heading(fridge as string)).toBeHidden();
         await fits("a place");

@@ -224,14 +224,13 @@
   "inventory": {
     "title": "Inventory",
     "search": "Search inventory",
-    "matches_one": "{{count}} result",
-    "matches_other": "{{count}} results",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
     "filterLabel": "Location",
     "categoryLabel": "Category",
     "all": "All",
     "outOfStock": "Out of stock",
     "unsure": "Unsure",
-    "stillThere": "Still there?",
     "batches_one": "in {{count}} place",
     "batches_other": "in {{count}} parts",
     "expand": "Show all {{name}}",
@@ -239,8 +238,7 @@
     "noMatches": "No matching items",
     "searchAll": "Search all foods",
     "emptyLocation": "Nothing here.",
-    "filterByCategory": "Filter by category",
-    "removeFilter": "Remove the {{name}} filter",
+    "allCategories": "All categories",
     "clearFilters": "Clear filters"
   },
   "check": {

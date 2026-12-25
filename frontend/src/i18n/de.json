@@ -224,14 +224,13 @@
   "inventory": {
     "title": "Vorrat",
     "search": "Im Vorrat suchen",
-    "matches_one": "{{count}} Treffer",
-    "matches_other": "{{count}} Treffer",
+    "items_one": "{{count}} Lebensmittel",
+    "items_other": "{{count}} Lebensmittel",
     "filterLabel": "Ort",
     "categoryLabel": "Kategorie",
     "all": "Alle",
     "outOfStock": "Nicht mehr da",
     "unsure": "Unsicher",
-    "stillThere": "Noch da?",
     "batches_one": "an {{count}} Stelle",
     "batches_other": "in {{count}} Teilen",
     "expand": "Alle {{name}} zeigen",
@@ -239,8 +238,7 @@
     "noMatches": "Keine passenden Lebensmittel",
     "searchAll": "Alle Lebensmittel durchsuchen",
     "emptyLocation": "Hier ist nichts.",
-    "filterByCategory": "Nach Kategorie filtern",
-    "removeFilter": "Filter „{{name}}“ entfernen",
+    "allCategories": "Alle Kategorien",
     "clearFilters": "Filter zurücksetzen"
   },
   "check": {

@@ -238,6 +238,24 @@ export function Pill({ badge, children }: { badge: ExpiryBadge; children?: React
   );
 }
 
+/** How soon, in words alone. In a long list only what is due stands out, by its colour. */
+function DueText({ badge }: { badge: ExpiryBadge }) {
+  const tone = {
+    red: "text-danger-ink",
+    amber: "text-amber-ink",
+    green: "text-ink",
+    none: "text-ink-2",
+  };
+  return (
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap text-sm font-extrabold tabular-nums ${tone[badge.tone]}`}
+    >
+      {badge.check && <Icon name="eye" size={14} />}
+      {badge.label}
+    </span>
+  );
+}
+
 export function useBadge(): (item: DatedItem) => ExpiryBadge {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -294,13 +312,17 @@ export function ExpiryStack({
       </span>
     );
   }
-  const placement = row
-    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-(--badge-indent,54px)"
-    : "flex-col items-end gap-[3px]";
+  if (layout === "row") {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-1.5">
+        {short && label}
+        <DueText badge={badge} />
+        {!short && label}
+      </span>
+    );
+  }
   return (
-    <span
-      className={`flex shrink-0 ${placement} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
-    >
+    <span className="flex shrink-0 flex-col items-end gap-[3px]">
       {caption && (
         <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
           {label}
@@ -383,6 +405,7 @@ export function SectionTitle({
   count,
   filter,
   fold,
+  plain = false,
   aside,
 }: {
   children: ReactNode;
@@ -393,6 +416,8 @@ export function SectionTitle({
   /** Makes the heading a button that folds the rows with the id `rows` away. Once they are, it
    * shows `due`, so food that turned urgent is not out of sight. */
   fold?: { open: boolean; rows: string; onToggle: () => void; due: ExpiryBadge | null };
+  /** The count as a bare number, without the chip behind it. */
+  plain?: boolean;
   aside?: ReactNode;
 }) {
   // A long name breaks beside its count instead of pushing it off the screen.
@@ -403,7 +428,7 @@ export function SectionTitle({
         <>
           {/* Read as "Fridge · 7", the chip being a number without words. */}
           <span className="sr-only"> · </span>
-          <CountChip count={count} filter={filter} />
+          <CountChip count={count} filter={filter} plain={plain} />
         </>
       )}
     </>
@@ -425,8 +450,8 @@ export function SectionTitle({
             </span>
             {!fold.open && fold.due && (
               <>
-                <span className="sr-only"> · </span>
-                <Pill badge={fold.due} />
+                <span className="-mx-1 text-ink-2"> · </span>
+                <DueText badge={fold.due} />
               </>
             )}
           </span>
@@ -452,18 +477,20 @@ export function CountChip({
   count,
   filter,
   label,
+  plain = false,
 }: {
   count: number;
   filter?: unknown;
   /** What is counted, read out after the number where the heading does not say it. */
   label?: string;
+  plain?: boolean;
 }) {
   return (
     <Replay
       on={count}
       scope={filter}
       play="pop-in"
-      className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-note font-extrabold text-ink-2 tabular-nums"
+      className={`inline-flex shrink-0 items-center justify-center font-extrabold text-ink-2 tabular-nums ${plain ? "text-sm" : "h-[22px] min-w-[22px] rounded-full bg-chip px-1.5 text-note"}`}
     >
       {count}
       {label && <span className="sr-only"> {label}</span>}

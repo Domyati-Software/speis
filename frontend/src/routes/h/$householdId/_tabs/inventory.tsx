@@ -30,21 +30,18 @@ import {
 import { TabPage } from "../../../../ui/Page";
 import {
   Avatar,
-  Choice,
   ExpiryStack,
   LevelBars,
-  LevelLabel,
-  Pill,
   SectionTitle,
   SkeletonList,
   Tile,
-  useBadge,
   useLanguage,
   useLotKind,
   useLotName,
   useName,
   useToday,
 } from "../../../../ui/parts";
+import { Sheet } from "../../../../ui/Sheet";
 import { countLabel, type StockView, showsTimes } from "../../../../ui/StockCard";
 import { useLotSheets } from "../../../../ui/StockList";
 import { StorageArt } from "../../../../ui/StorageArt";
@@ -81,7 +78,6 @@ function Inventory() {
   );
   const { query, category } = selection;
   const [choosing, setChoosing] = useState(false);
-  const categoryToggle = useRef<HTMLButtonElement>(null);
   const ids = useId();
   const { folded, toggle: toggleFold } = useFoldedPlaces(householdId);
   // The field answers each key at once. The list follows when there is time, and a row that the
@@ -144,12 +140,6 @@ function Inventory() {
     label: name(names),
   }));
   const activeCategory = categories.find((entry) => entry.key === category);
-  /** Closes the choices, so the food they filter is in view, and keeps the focus on their button. */
-  const pickCategory = (key: string | null) => {
-    setSelection({ ...selection, category: key });
-    setChoosing(false);
-    categoryToggle.current?.focus();
-  };
   // A search or a filter looks into every place, so what it finds is never folded away.
   const foldable =
     activeLocation.kind === "all" && !shown.query.trim() && !shown.category && sections.length > 1;
@@ -182,72 +172,36 @@ function Inventory() {
       ) : (
         <>
           <UnsureCard householdId={householdId} count={actionableUnsureCount} />
-          {/* With large text the filter moves under the search, which keeps the full width. */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <div className="field min-w-0 flex-1 basis-48 pr-1">
-              <Icon name="search" size={20} className="shrink-0" />
-              <input
-                type="search"
-                enterKeyHint="search"
-                aria-label={t("recipes.have.label")}
-                placeholder={t("inventory.search")}
-                value={query}
-                onChange={(event) => setSelection({ ...selection, query: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                    void navigate({
-                      to: "/h/$householdId/inventory/have",
-                      params: { householdId },
-                      search: { q: query.trim() },
-                    });
-                  }
-                }}
-              />
-              <Link
-                to="/h/$householdId/inventory/have"
-                params={{ householdId }}
-                search={{ q: query.trim() || undefined }}
-                aria-label={t("recipes.have.placeholder")}
-                title={t("recipes.have.placeholder")}
-                className="pressable flex size-(--target-size) shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
-              >
-                <Icon name="chevronRight" size={19} />
-              </Link>
-            </div>
-            {(categories.length > 1 || category) && (
-              <button
-                ref={categoryToggle}
-                type="button"
-                aria-label={t("inventory.filterByCategory")}
-                aria-expanded={choosing}
-                aria-controls={choosing ? `${ids}-categories` : undefined}
-                onClick={() => setChoosing(!choosing)}
-                className={`pressable field shrink-0 justify-center px-0 max-sm:w-(--field-size) sm:px-4 ${category || choosing ? "border-green-line bg-brand-soft text-brand-ink" : "text-ink"}`}
-              >
-                <Icon name="filter" size={21} className="shrink-0" />
-                <span aria-hidden="true" className="hidden font-bold sm:block">
-                  {t("inventory.categoryLabel")}
-                </span>
-              </button>
-            )}
-          </div>
-          {choosing && (categories.length > 1 || category) && (
-            <fieldset
-              id={`${ids}-categories`}
-              aria-label={t("inventory.categoryLabel")}
-              className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
+          <div className="field pr-1">
+            <Icon name="search" size={20} className="shrink-0" />
+            <input
+              type="search"
+              enterKeyHint="search"
+              aria-label={t("recipes.have.label")}
+              placeholder={t("inventory.search")}
+              value={query}
+              onChange={(event) => setSelection({ ...selection, query: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  void navigate({
+                    to: "/h/$householdId/inventory/have",
+                    params: { householdId },
+                    search: { q: query.trim() },
+                  });
+                }
+              }}
+            />
+            <Link
+              to="/h/$householdId/inventory/have"
+              params={{ householdId }}
+              search={{ q: query.trim() || undefined }}
+              aria-label={t("recipes.have.placeholder")}
+              title={t("recipes.have.placeholder")}
+              className="pressable flex size-(--target-size) shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
             >
-              {categories.map(({ key, label, count }) => (
-                <Choice
-                  key={key}
-                  on={key === category}
-                  onClick={() => pickCategory(key === category ? null : key)}
-                >
-                  {label} · {count}
-                </Choice>
-              ))}
-            </fieldset>
-          )}
+              <Icon name="chevronRight" size={19} />
+            </Link>
+          </div>
           <fieldset
             ref={filters}
             aria-label={t("inventory.filterLabel")}
@@ -282,33 +236,23 @@ function Inventory() {
               />
             )}
           </fieldset>
-          {(query || activeLocation.kind !== "all" || category) && (
-            <div className="-mt-2 -mb-1 flex min-w-0 flex-wrap items-center gap-x-3 text-sm font-bold">
-              {activeCategory && (
-                <button
-                  type="button"
-                  aria-label={t("inventory.removeFilter", { name: activeCategory.label })}
-                  onClick={() => pickCategory(null)}
-                  className="pressable inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-3xl border border-green-line bg-brand-soft py-1.5 pr-3 pl-3.5 text-left font-extrabold text-brand-ink"
-                >
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{activeCategory.label}</span>
-                  <Icon name="close" size={16} className="shrink-0" />
-                </button>
-              )}
-              <span role="status" className="text-ink-2">
-                {t("inventory.matches", { count: resultCount })}
+          {stock.data && (
+            <div className="-my-2 flex min-w-0 items-center justify-between gap-3 text-sm font-bold">
+              <span role="status" className="px-0.5 text-ink-2">
+                {t("inventory.items", { count: resultCount })}
               </span>
-              {(query || activeLocation.kind !== "all") && (
+              {(categories.length > 1 || category) && (
                 <button
                   type="button"
-                  onClick={() => {
-                    filters.current?.scrollTo({ left: 0 });
-                    setSelection(NO_FILTERS);
-                  }}
-                  className="pressable action-text -mr-2 ml-auto min-w-0 text-left"
+                  aria-haspopup="dialog"
+                  onClick={() => setChoosing(true)}
+                  className="pressable action-text -mr-2 min-w-0 text-left"
                 >
-                  <Icon name="close" size={16} />
-                  {t("inventory.clearFilters")}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    <span className="sr-only">{t("inventory.categoryLabel")}: </span>
+                    {activeCategory?.label ?? t("inventory.allCategories")}
+                  </span>
+                  <Icon name="chevronDown" size={16} className="shrink-0" />
                 </button>
               )}
             </div>
@@ -335,6 +279,16 @@ function Inventory() {
                   <Icon name="chevronRight" size={18} />
                 </Link>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  filters.current?.scrollTo({ left: 0 });
+                  setSelection(NO_FILTERS);
+                }}
+                className="pressable action-text"
+              >
+                {t("inventory.clearFilters")}
+              </button>
             </div>
           ) : activeLocation.kind === "outOfStock" ? (
             <OutOfStockGrid foods={emptyMatches} householdId={householdId} />
@@ -348,6 +302,7 @@ function Inventory() {
                     <SectionTitle
                       count={section.items.length}
                       filter={`${shown.category} ${shown.query}`}
+                      plain
                       fold={
                         foldable
                           ? {
@@ -383,6 +338,39 @@ function Inventory() {
             </div>
           )}
         </>
+      )}
+      {choosing && (
+        <Sheet title={t("inventory.categoryLabel")} onClose={() => setChoosing(false)}>
+          <div className="-mx-1 min-h-0 overflow-y-auto px-1">
+            <div className="surface-group divide-y divide-divider overflow-clip">
+              {[{ key: null, label: t("inventory.allCategories"), count: null }, ...categories].map(
+                ({ key, label, count }) => {
+                  const on = key === category;
+                  return (
+                    <button
+                      key={key ?? "all"}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setSelection({ ...selection, category: key });
+                        setChoosing(false);
+                      }}
+                      className={`pressable flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left text-base font-bold pointer-hover:bg-chip ${on ? "text-brand-ink" : "text-ink"}`}
+                    >
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+                      {on && <Icon name="check" size={18} strokeWidth={3} className="shrink-0" />}
+                      {count !== null && (
+                        <span className="min-w-6 shrink-0 text-right text-ink-2 tabular-nums">
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          </div>
+        </Sheet>
       )}
       {lots.sheets}
     </TabPage>
@@ -598,8 +586,8 @@ const FoodCard = memo(function FoodCard({
             <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-note font-semibold leading-tight text-ink-2">
               {unsure ? (
                 <>
-                  <span className="inline-flex items-center gap-1 font-extrabold text-amber-ink">
-                    <Icon name="question" size={13} />
+                  <span className="inline-flex items-center gap-1 text-sm font-extrabold text-amber-ink">
+                    <Icon name="question" size={14} />
                     {t("inventory.unsure")}
                   </span>
                   {t("flows.unsure.lastConfirmed", {
@@ -608,32 +596,22 @@ const FoodCard = memo(function FoodCard({
                 </>
               ) : (
                 <>
+                  {(single || !expanded) && <ExpiryStack item={first} layout="row" />}
                   {frozen && <FrozenSince day={frozen} />}
-                  {single ? (
-                    <>
-                      {kind && <span className="font-bold">{kind}</span>}
-                      {first.counted ? countLabel(t, first) : <LevelLabel level={first.level} />}
-                    </>
-                  ) : (
-                    [
-                      kind,
-                      first.counted ? countLabel(t, { ...first, units }) : null,
-                      t("inventory.batches", { count: group.lots.length }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  )}
+                  {[kind, single ? null : t("inventory.batches", { count: group.lots.length })]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </>
               )}
             </span>
           </span>
-          {unsure ? (
-            <span className="text-note font-extrabold text-brand-ink">
-              {t("inventory.stillThere")}
-            </span>
-          ) : (
-            (single || !expanded) && <ExpiryStack item={first} layout="row" />
-          )}
+          <span className="flex shrink-0 items-center text-note font-bold text-ink-2 tabular-nums">
+            {first.counted ? (
+              countLabel(t, single ? first : { ...first, units })
+            ) : single ? (
+              <LevelBars level={first.level} />
+            ) : null}
+          </span>
         </Link>
         {single ? (
           <LotActions lot={first} onAct={onAct} />
@@ -671,7 +649,6 @@ function BatchRow({
 }) {
   const { t } = useTranslation();
   const lotName = useLotName();
-  const badge = useBadge();
   const language = useLanguage();
   const today = useToday();
   // In a freezer, how long it has been in says more than whether it is open.
@@ -698,7 +675,7 @@ function BatchRow({
           {lot.location.name}
         </span>
         {lot.addedBy && <Avatar member={lot.addedBy} />}
-        <Pill badge={badge(lot)} />
+        <ExpiryStack item={lot} layout="row" />
       </Link>
       <LotActions lot={lot} onAct={onAct} />
     </div>
