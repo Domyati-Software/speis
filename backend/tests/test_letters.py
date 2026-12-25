@@ -17,7 +17,6 @@ from speis.receipts.letters import printed, settled
         pytest.param("Salami", "Salani", "Salami", id="m stays an m"),
         pytest.param("ZITRONE HO", "ZITRONE MO", "ZITRONE MO", id="H is an M"),
         pytest.param("Fol Ep1", "Fol Epi", "Fol Epi", id="1 after a letter"),
-        pytest.param("Fol Ept", "Fol Epi", "Fol Epi", id="dot that ran into its stem"),
         pytest.param("Bruzz1kracher", "Bruzzlkracher", "Bruzzlkracher", id="1 within a word"),
         pytest.param("BI0-KEFIR", "BIO-KEFIR", "BIO-KEFIR", id="0 that ends a word"),
         pytest.param("RedBul1Winter", "RedBulIWinter", "RedBul1Winter", id="a capital I"),

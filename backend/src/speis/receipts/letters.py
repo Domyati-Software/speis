@@ -6,8 +6,7 @@ from difflib import SequenceMatcher
 # Where two models read the same letter differently, the letter of these pairs that counts. Small
 # print loses the dots of an umlaut, the last stroke of an `m` and the inner strokes of an `M`
 # more often than a smudge adds them. The dots of an `Ä` can run together, so one of the models
-# reads an `Á`, and the dot of an `i` can run into its stem, which then reads as a `t`. Each rule
-# is here because a saved photo shows it.
+# reads an `Á`. Each rule is here because a saved photo shows it.
 _PRINTED_OF = {
     ("a", "ä"): "ä",
     ("u", "ü"): "ü",
@@ -17,7 +16,6 @@ _PRINTED_OF = {
     ("Á", "Ä"): "Ä",
     ("n", "m"): "m",
     ("H", "M"): "M",
-    ("t", "i"): "i",
 }
 # A digit within a word that the other model reads as a letter: `Bruzz1kracher`, `BI0`.
 _LETTER_FOR = {"1": "li", "0": "O"}
@@ -40,8 +38,8 @@ _MILLILITRES = re.compile(r"(?<=\d)(\s?)m1\b")
 def settled(first: str, second: str) -> str:
     """The text of one box, from what two models read on it, their letters lined up. It is
     `first`, with a letter of `second` only for the pairs in `_PRINTED_OF`, for a digit within a
-    word, the comma of a decimal and the period after a word, and with a period that ends the
-    box, see `adds_period`."""
+    word, the comma of a decimal and the period after a word, and with a period that only `second`
+    sees at the end of the box, after the word it ends with."""
     letters = list(first)
     places = [i for i, letter in enumerate(letters) if letter != " "]
     one = "".join(first.split())
@@ -52,18 +50,13 @@ def settled(first: str, second: str) -> str:
             continue
         for place, other in zip(places[start:end], two[other_start:other_end], strict=True):
             letters[place] = _seen(first, place, other)
-    if adds_period(first, second):
+    if (
+        second.endswith(".")
+        and _WORD_END.search(first)
+        and second[-3:-1].lower() == first[-2:].lower()
+    ):
         letters.append(".")
     return "".join(letters)
-
-
-def adds_period(first: str, second: str) -> bool:
-    """Whether only `second` sees a period at the end of the box, after the word it ends with."""
-    return (
-        second.endswith(".")
-        and bool(_WORD_END.search(first))
-        and second[-3:-1].lower() == first[-2:].lower()
-    )
 
 
 def _seen(first: str, place: int, other: str) -> str:

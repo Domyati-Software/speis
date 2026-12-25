@@ -228,7 +228,7 @@ A new error code in Python without an `errors.<code>` key in `en.json` fails `ts
 | Service worker | `vite-plugin-pwa` (Workbox) | Precaches the app shell and writes the manifest. |
 | Barcode decoding | `barcode-detector` | Native API on Android, ZXing WebAssembly on iOS. |
 | Receipt text | `pypdf` | Pure Python. A REWE eBon and a Kaufland receipt are digital PDFs with a text layer, so they need no OCR. |
-| Receipt photos | `rapidocr` with `onnxruntime` | PP-OCRv6 small detection and recognition models, 31 MB, shipped in the wheel. A second recognition model for Latin letters, 8 MB, in the repository, corrects single letters and adds about 40 % to the reading time. Reads a raw phone photo of an Aldi receipt without image cleanup in 2 to 3 s on one CPU core, at a peak of about 600 MB. Pulls in OpenCV and NumPy, so the Docker image grew from 559 MB to 1.01 GB. Seven other local engines read receipts worse or cost too much (see Receipt photos). |
+| Receipt photos | `rapidocr` with `onnxruntime` | PP-OCRv6 small detection and recognition models, 31 MB, shipped in the wheel. A second recognition model for Latin letters, 8 MB, in the repository, corrects single letters and adds 30 to 40 % to the reading time. Reads a raw phone photo of an Aldi receipt without image cleanup in 2 to 3 s on one CPU core, at a peak of about 600 MB. Pulls in OpenCV and NumPy, so the Docker image grew from 559 MB to 1.01 GB. Seven other local engines read receipts worse or cost too much (see Receipt photos). |
 | Translations | `react-i18next` | German and English JSON files. |
 | Tool versions and tasks | mise | One file pins Python, Node, uv, and pnpm, and defines the tasks for both halves. |
 | Git hooks | lefthook | Fast, language-neutral, configured in one YAML file. |
@@ -889,11 +889,10 @@ On small or blurred print the engine misreads single letters: `Mülls.` as `Mü1
 
 - `ä`, `ü` and `Ä` over `a`, `u` and `A`, because small print loses the dots (`Hähn.`, `Mülls.`, `Äpfel`). An `Á` that only one model reads is an `Ä` whose dots ran together.
 - `m` over `n` and `M` over `H`, because the last or the inner strokes run together (`Schlemmerf.`, `SALAME MO`).
-- `i` over `t`, because the dot runs into the stem (`Fol Epi`).
 
 A rule is there only when a saved photo or a corpus receipt shows it. On those the models never differ in the dots of `ö`, `Ö` or `Ü`, so these are not in the list. The price is a smudge: a speck over `APFEL` can make it `ÄPFEL`.
 
-A `1` or `0` becomes the letter that the second model reads only within a word (`Räucher1.`, `BI0-Kefir`). It stays a digit in a word that starts with one (`2in1`), before another digit, a decimal or a unit (`B12`, `Milch1l`), and as the end of a name after a single letter or `No` (`K1`, `No1`). A longer name that really ends in `1` can get an `l`. Between two digits a comma wins over a period (`3,8%`), and after a word a period wins over a comma (`Ital. Salami`), whichever model read it. A last period that only the second model sees counts (`BORDEL.`), but only when the model still sees it without the lowest fifth of the box, where the letters of the row below reach in. A real period that only this model sees is lost when it stands that low.
+A `1` or `0` becomes the letter that the second model reads only within a word (`Räucher1.`, `BI0-Kefir`). It stays a digit in a word that starts with one (`2in1`), before another digit, a decimal or a unit (`B12`, `Milch1l`), and as the end of a name after a single letter or `No` (`K1`, `No1`). A longer name that really ends in `1` can get an `l`. Between two digits a comma wins over a period (`3,8%`), and after a word a period wins over a comma (`Ital. Salami`), whichever model read it. A last period after a word counts when only the second model sees it (`BORDEL.`). The price is the top of a letter in the row below, which can look like one.
 
 `printed()` then puts right what both models can misread and no till prints: `Mü11s.` is `Mülls.`, `250m1` is `250ml`, and `10×200` is `10x200`. Capitals such as `MÜ11S.` stay, because a capital `L` has a foot and does not look like a `1`.
 

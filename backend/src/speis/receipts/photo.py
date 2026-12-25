@@ -19,7 +19,7 @@ from PIL import Image, ImageOps
 
 from speis.receipts.columns import reseated, text
 from speis.receipts.generic import parse_document
-from speis.receipts.letters import adds_period, printed, settled
+from speis.receipts.letters import printed, settled
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
 from speis.receipts.stores import read_receipt
 
@@ -49,8 +49,6 @@ _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 LATIN_MODEL = Path(__file__).with_name("models") / "latin_PP-OCRv5_rec_mobile.onnx"
 # How far past the end of a box that model sees, in heights of the box.
 PAST_END = 0.15
-# The lowest part of a box, in heights, where the letters of the row below can reach in.
-ROW_BELOW = 0.2
 _engine: Any = None
 _latin: Any = None
 _tuned_session_options: Any = None
@@ -178,7 +176,7 @@ def retry_photo(image: Image.Image, words: list[Word], page: list[PhotoLine]) ->
                 min(image.height, ceil(max(word.y + word.height / 2 for word in words) + pad)),
             )
         )
-    retried_words = [box_word(text, box) for text, box in proofread(again, ocr(again)).boxes]
+    retried_words = [box_word(text, box) for text, box in ocr(again).boxes]
     retried = page_lines(retried_words, again.height, cut_top=False, cut_bottom=False, image=again)
     return retried if _reads([line.text for line in retried]) else page
 
@@ -248,24 +246,16 @@ def proofread(image: Image.Image, read: Read) -> Read:
     if not worded:
         return read
     boxes = list(read.boxes)
-    seconds = dict(zip(worded, second_read(image, [boxes[i][1] for i in worded]), strict=True))
-    # The corner of a letter in the row below can look like a last period. A printed one mostly
-    # stands higher, so it counts only when the model sees it without the lowest part of the box.
-    ended = [i for i in worded if adds_period(boxes[i][0], seconds[i])]
-    if ended:
-        above = second_read(image, [boxes[i][1] for i in ended], cut=ROW_BELOW)
-        for i, again in zip(ended, above, strict=True):
-            if not again.endswith("."):
-                seconds[i] = seconds[i].rstrip(".")
-    for i, second in seconds.items():
+    seconds = second_read(image, [boxes[i][1] for i in worded])
+    for i, second in zip(worded, seconds, strict=True):
         first, box = boxes[i]
         boxes[i] = (printed(settled(first, second)), box)
     return read._replace(boxes=boxes)
 
 
-def second_read(image: Image.Image, boxes: list[Any], *, cut: float = 0.0) -> tuple[str, ...]:
-    """What the model for Latin letters reads in each box, without the lowest `cut` of its height.
-    It sees some paper past the right end, where the detector can cut off a last period."""
+def second_read(image: Image.Image, boxes: list[Any]) -> tuple[str, ...]:
+    """What the model for Latin letters reads in each box. It sees some paper past the right end,
+    where the detector can cut off a last period."""
     import numpy
     from rapidocr.utils.process_img import get_rotate_crop_image
 
@@ -277,8 +267,7 @@ def second_read(image: Image.Image, boxes: list[Any], *, cut: float = 0.0) -> tu
         height = numpy.linalg.norm(bottom_left - top_left)
         along = (top_right - top_left) / max(numpy.linalg.norm(top_right - top_left), 1)
         corners[1:3] += along * height * PAST_END
-        crop = get_rotate_crop_image(pixels, corners)
-        crops.append(crop[: ceil(len(crop) * (1 - cut))])
+        crops.append(get_rotate_crop_image(pixels, corners))
     return get_latin().recognize_txt(crops).txts
 
 
