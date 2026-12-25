@@ -123,6 +123,7 @@ export function ReceiptReviewScreen({
         linked={review.linked}
         pendingCreates={review.pendingCreates}
         missing={review.missing}
+        totalCents={review.totalCents}
         photos={review.photos}
         householdId={householdId}
         locations={context.locations}

@@ -3,10 +3,19 @@ import { useTranslation } from "react-i18next";
 import { normalizeVariant } from "../data/apply";
 import type { CategoryInfo } from "../data/map";
 import { Icon } from "../ui/Icon";
+import { formatMoney } from "../ui/impactFormat";
 import type { FoodChoice } from "../ui/model";
-import { Checkbox, SectionTitle, Tile, useLotKind, useLotName, useName } from "../ui/parts";
+import {
+  Checkbox,
+  SectionTitle,
+  Tile,
+  useLanguage,
+  useLotKind,
+  useLotName,
+  useName,
+} from "../ui/parts";
 import { useExpiryLine, VariantMissing } from "./DraftForm";
-import { hintedFood, printedHint, type ReceiptRow } from "./receipt";
+import { hintedFood, linePrice, printedHint, type ReceiptRow } from "./receipt";
 import { variantMissing } from "./unpack";
 
 export type FoodLine = Extract<ReceiptRow["line"], { kind: "food" }>;
@@ -147,6 +156,7 @@ export function NeedsFoodRow({
           {row.name}
           {row.units > 1 && ` ×${row.units}`}
         </span>
+        <LinePrice row={row} />
       </button>
       {suggestedCategoryInfo && quickName && (
         <button
@@ -209,10 +219,114 @@ export function NotFoodRow({
         <span className="block break-words font-semibold text-ink-2">{row.name}</span>
         {remembered && <Remembered />}
       </span>
+      <LinePrice row={row} />
       <button type="button" onClick={onIsFood} className="pressable action-text shrink-0">
         {t("add.receipt.isFood")}
       </button>
     </li>
+  );
+}
+
+/** The line's price, as printed for all its packs. A line without one leaves it out. */
+export function LinePrice({ row }: { row: ReceiptRow }) {
+  const language = useLanguage();
+  const cents = linePrice(row);
+  if (cents === null) return null;
+  return (
+    <span className="shrink-0 text-base font-bold leading-snug tabular-nums">
+      {formatMoney(cents, "EUR", language, false)}
+    </span>
+  );
+}
+
+/** The printed line, or that there is none, and null when the food's name already says it. */
+function rowHint(row: ReceiptRow, line: FoodLine, manual: string): string | null {
+  return row.manual ? manual : printedHint(normalizeVariant(line.draft.variant), row.name);
+}
+
+/** A food line's name with its printed line, for a control that acts on it. */
+export function useFoodLabel(): (row: ReceiptRow, line: FoodLine) => string {
+  const { t } = useTranslation();
+  const lotName = useLotName();
+  return (row, line) => {
+    const label = lotName(line.draft.food, normalizeVariant(line.draft.variant));
+    const hint = rowHint(row, line, t("add.receipt.manual"));
+    return hint ? `${label} · ${hint}` : label;
+  };
+}
+
+/** The food of a line: its picture, its name, whether Speis guessed it, the printed line, and when
+ * and where it goes. */
+export function FoodSummary({
+  row,
+  line,
+  remembered = false,
+  recentId,
+}: {
+  row: ReceiptRow;
+  line: FoodLine;
+  /** The member chose this food or its variety for the line, and adding the receipt saves that. */
+  remembered?: boolean;
+  /** Names the note about what was added before, for the line's checkbox. */
+  recentId?: string;
+}) {
+  const { t } = useTranslation();
+  const lotName = useLotName();
+  const lotKind = useLotKind();
+  const expiryLine = useExpiryLine();
+  const { draft, suggested, recent } = line;
+  const variant = normalizeVariant(draft.variant);
+  const kind = lotKind(draft.food, variant);
+  const hint = rowHint(row, line, t("add.receipt.manual")) ?? (kind === null ? row.name : null);
+  // The printed line below already says a variety that starts it, except when that is the name.
+  const repeated = kind === null && !row.manual && variant && row.name.startsWith(variant);
+  const [expiry] = expiryLine({ ...draft, estimated: !draft.expiryTouched });
+  const minutes = recent
+    ? Math.max(1, Math.floor((Date.now() - Date.parse(recent.at)) / 60000))
+    : 0;
+  return (
+    <>
+      <Tile
+        short={draft.food.short}
+        icon={draft.food.icon}
+        variant={variant}
+        tile={draft.food.tile}
+        size="md"
+        homemade={draft.food.homemade}
+        count={draft.units}
+      />
+      <span className="min-w-0 flex-1 text-xs font-semibold text-ink-2">
+        <span className="flex flex-wrap items-center gap-x-1.5">
+          <span className="min-w-0 break-words text-base font-bold leading-snug text-ink">
+            {lotName(draft.food, repeated ? null : variant)}
+          </span>
+          {suggested && (
+            <span className="rounded-full bg-amber-fill px-1.5 text-micro font-extrabold leading-5 text-amber-fill-ink">
+              {t("add.receipt.guess")}
+            </span>
+          )}
+          {variantMissing(draft.food, variant) && <VariantMissing />}
+        </span>
+        {hint && <span className="block break-words">{hint}</span>}
+        {recent && (
+          <span id={recentId} className="block break-words text-note">
+            {recent.full
+              ? t("add.receipt.recent", {
+                  name: recent.by,
+                  when:
+                    minutes >= 60
+                      ? t("add.receipt.hours", { count: Math.floor(minutes / 60) })
+                      : t("add.receipt.minutes", { count: minutes }),
+                })
+              : t("add.receipt.partial", { count: recent.units })}
+          </span>
+        )}
+        {remembered && <Remembered />}
+        <span className="block break-words">
+          {[kind, expiry, draft.location.name].filter(Boolean).join(" · ")}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -221,21 +335,17 @@ export function NotFoodRow({
  * can tell a wrong guess, and offers "Ändern" to pick another food. Tapping the row opens it.
  */
 export function FoodRow({
-  name: printed,
-  manual = false,
-  highlight,
-  inactive,
+  row,
   line,
   remembered,
+  highlight,
+  inactive,
   onToggle,
   onOpen,
   onPickOther,
 }: {
-  name: string;
-  /** Added by hand, so there is no printed line to show. */
-  manual?: boolean;
+  row: ReceiptRow;
   line: FoodLine;
-  /** The member chose this food or its variety for the line, and adding the receipt saves that. */
   remembered: boolean;
   highlight: boolean;
   inactive: boolean;
@@ -244,105 +354,52 @@ export function FoodRow({
   onPickOther?: () => void;
 }) {
   const { t } = useTranslation();
-  const lotName = useLotName();
-  const lotKind = useLotKind();
-  const expiryLine = useExpiryLine();
-  const { draft, checked, suggested } = line;
-  const variant = normalizeVariant(draft.variant);
-  const label = lotName(draft.food, variant);
-  const hint = manual ? t("add.receipt.manual") : printedHint(variant, printed);
-  const full = hint ? `${label} · ${hint}` : label;
-  const text = suggested ? "break-words" : "truncate";
+  const label = useFoodLabel()(row, line);
   const description = useId();
-  const recent = line.recent;
-  const minutes = recent
-    ? Math.max(1, Math.floor((Date.now() - Date.parse(recent.at)) / 60000))
-    : 0;
+  const { checked, recent } = line;
   const dimmed = checked || recent ? "" : "opacity-55";
   return (
     <li
       inert={inactive}
-      className={`flex min-h-16 items-center gap-1 pr-1.5 ${highlight ? highlightedRow : ""}`}
+      className={`isolate flex min-h-16 items-start py-1.5 pr-3.5 ${highlight ? highlightedRow : "relative"}`}
     >
       <div className="contents" inert={highlight}>
         <Checkbox
           checked={checked}
           describedBy={recent ? description : undefined}
           onChange={onToggle}
-          label={full}
-          className="flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
+          label={label}
+          className="relative z-10 flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
         />
+        {/* The button covers the row, so the price opens it too. */}
         <button
           type="button"
           onClick={onOpen}
-          className={`flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 text-left ${dimmed}`}
+          className={`flex min-w-0 flex-1 items-start gap-3 py-1 text-left after:absolute after:inset-0 after:rounded-2xl ${dimmed}`}
         >
-          <Tile
-            short={draft.food.short}
-            icon={draft.food.icon}
-            variant={variant}
-            tile={draft.food.tile}
-            size="md"
-            homemade={draft.food.homemade}
-            count={draft.units}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <span className={`min-w-0 font-bold leading-snug ${text}`}>{label}</span>
-              {variantMissing(draft.food, variant) && <VariantMissing />}
-            </span>
-            {recent && (
-              <span
-                id={description}
-                className="block break-words text-note font-semibold text-ink-2"
-              >
-                {recent.full
-                  ? t("add.receipt.recent", {
-                      name: recent.by,
-                      when:
-                        minutes >= 60
-                          ? t("add.receipt.hours", { count: Math.floor(minutes / 60) })
-                          : t("add.receipt.minutes", { count: minutes }),
-                    })
-                  : t("add.receipt.partial", { count: recent.units })}
-              </span>
-            )}
-            {hint && (
-              <span className="block break-words text-xs font-semibold text-ink-2">{hint}</span>
-            )}
-            {remembered && <Remembered />}
-            <span className="block truncate text-xs font-semibold text-ink-2">
-              {suggested && (
-                <span className="mr-1.5 inline-block rounded-full bg-amber-fill px-1.5 text-micro font-extrabold leading-5 text-amber-fill-ink">
-                  {t("add.receipt.guess")}
-                </span>
-              )}
-              {[
-                lotKind(draft.food, variant),
-                ...expiryLine({ ...draft, estimated: !draft.expiryTouched }),
-                draft.location.name,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </span>
-          {!onPickOther && !inactive && !highlight && (
-            <Icon name="chevronRight" size={18} className="mr-1 shrink-0 text-ink-3" />
-          )}
+          <FoodSummary row={row} line={line} remembered={remembered} recentId={description} />
         </button>
       </div>
-      {onPickOther && (
-        <button
-          aria-describedby={highlight ? "receipt-tip" : undefined}
-          type="button"
-          onClick={onPickOther}
-          aria-label={t("add.receipt.changeLabel", { name: full })}
-          className={`pressable inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border-[1.5px] border-brand/35 bg-card px-3 text-sm font-extrabold text-brand-ink ${dimmed}`}
-        >
-          <Icon name="pencil" size={14} className="shrink-0" />
-          {t("add.receipt.change")}
-        </button>
-      )}
+      <div className={`flex shrink-0 flex-col items-end self-stretch pt-1 pl-2 ${dimmed}`}>
+        <LinePrice row={row} />
+        {onPickOther ? (
+          <button
+            aria-describedby={highlight ? "receipt-tip" : undefined}
+            type="button"
+            onClick={onPickOther}
+            aria-label={t("add.receipt.changeLabel", { name: label })}
+            className="pressable relative z-10 mt-auto -mr-2 -mb-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-extrabold text-brand-ink"
+          >
+            <Icon name="pencil" size={14} className="shrink-0" />
+            {t("add.receipt.change")}
+          </button>
+        ) : (
+          !inactive &&
+          !highlight && (
+            <Icon name="chevronRight" size={18} className="my-auto shrink-0 text-ink-3" />
+          )
+        )}
+      </div>
     </li>
   );
 }

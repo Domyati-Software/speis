@@ -45,12 +45,13 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   const milk = list.getByRole("checkbox", { name: "H-Milch · MINUS L · H-MILCH MINUS L" });
   await expect(milk).toBeChecked();
   await expect(
-    list.getByRole("button", { name: /^×2 H-Milch · MINUS L H-MILCH MINUS L / }),
+    list.getByRole("button", { name: /^×2 H-Milch · MINUS L Geraten H-MILCH MINUS L / }),
   ).toBeVisible();
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toBeChecked();
   await expect(list.getByRole("button", { name: /^Lebensmittel ändern: / }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
+  await list.getByRole("button", { name: "So geht’s" }).click();
   await expect(
     list.getByRole("listitem").filter({ hasText: "Lebensmittel zuordnen" }),
   ).toContainText("1 offen");
@@ -421,7 +422,7 @@ test("a receipt line's variety starts as its printed name, and the next receipt 
   const list = page.getByRole("region", { name: "Kassenbon" });
 
   await expect(list.getByRole("checkbox", { name: "Joghurt · ALMIGHURT ERD." })).toBeChecked();
-  await list.getByRole("button", { name: /^Joghurt · ALMIGHURT ERD\./ }).click();
+  await list.getByRole("button", { name: /^Joghurt Geraten ALMIGHURT ERD\./ }).click();
   const form = page.getByRole("dialog", { name: "ALMIGHURT ERD." });
   const variety = form.getByLabel("Sorte", { exact: true });
   await expect(variety).toHaveValue("ALMIGHURT ERD.");
@@ -570,9 +571,8 @@ test("a collected photo says how many items it missed, and adding it sends how e
   await page.getByRole("button", { name: "Bon lesen" }).click();
 
   const list = page.getByRole("region", { name: "Kassenbon" });
-  await expect(
-    list.getByRole("status").getByText("2 Artikel auf dem Bon wurden nicht gelesen."),
-  ).toBeVisible();
+  // Without a total, the card says only how many are missing.
+  await expect(list.getByRole("status")).toHaveText("2 Artikel fehlen");
 
   await list.getByRole("checkbox", { name: "Garnelen · ASC NATUR · GARNELEN ASC NATUR" }).uncheck();
   const review = page.waitForRequest(`**/receipts/captures/${captureId}/review`);
@@ -609,7 +609,7 @@ test("the screenshots of an EDEKA receipt go up together and open as one list th
 
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("2 Zeilen", { exact: true })).toBeVisible();
-  await expect(list.getByRole("status").getByText("Artikel für 1,29 € fehlen.")).toBeVisible();
+  await expect(list.getByRole("status")).toHaveText(/^Fehlt1,29\s€$/);
   const [together, ...more] = uploads;
   expect(more).toEqual([]);
   if (!together) throw new Error("no upload");

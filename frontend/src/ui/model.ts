@@ -467,6 +467,8 @@ export type Receipt = {
   recentAdds?: components["schemas"]["RecentAdd"][];
   items: ReceiptItem[];
   missing: Missing | null;
+  /** The total it prints, null when none was read. */
+  totalCents?: number | null;
   store: string;
   captureId: string | null;
   /** The waiting receipt it is saved as, until someone adds it or throws it away. */

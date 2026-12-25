@@ -26,11 +26,12 @@ import { NewProduct } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
 import {
   AddAnywaySheet,
-  AddMissingButton,
   AddMissingPanel,
-  MissingNotice,
+  AddMissingRow,
+  MissingBar,
+  SumCard,
 } from "./ReceiptIncomplete";
-import { ReceiptPhotoView } from "./ReceiptPhotoView";
+import { PhotoButton, ReceiptPhotoView } from "./ReceiptPhotoView";
 import { type FoodLine, FoodRow, Group, NeedsFoodRow, NotFoodRow } from "./ReceiptRows";
 import { ReceiptSteps } from "./ReceiptSteps";
 import {
@@ -40,7 +41,7 @@ import {
   type ReceiptEvent,
   type ReceiptReview,
   type ReceiptRow,
-  stillMissing,
+  receiptSums,
   teaches,
   unitsToAdd,
 } from "./receipt";
@@ -97,6 +98,7 @@ export function ReceiptList({
   pendingCreates = [],
   resolveBarcode,
   missing,
+  totalCents,
   photos,
   householdId,
   locations,
@@ -115,6 +117,8 @@ export function ReceiptList({
   pendingCreates?: readonly FoodCreation[];
   resolveBarcode?: (code: string) => Promise<ScanResult>;
   missing: Missing | null;
+  /** The total the receipt prints, to show beside what is missing. */
+  totalCents?: number | null;
   /** Shown beside the list when something is missing and the lines read have a place on it. */
   photos?: ReceiptPhotos;
   householdId: string;
@@ -174,9 +178,9 @@ export function ReceiptList({
   const [view, setView] = useState<"list" | "photo">("list");
   const [marked, setMarked] = useState<number | null>(null);
   const [addingMissing, setAddingMissing] = useState(false);
-  const incomplete = missing !== null && !guide;
-  const unread = stillMissing({ rows, missing });
-  const pages = incomplete && rows.some((row) => row.boxes?.length) ? photos : undefined;
+  const sums = guide ? null : receiptSums({ rows, missing, totalCents });
+  const unread = sums?.missing ?? null;
+  const pages = sums && rows.some((row) => row.boxes?.length) ? photos : undefined;
   const photo = view === "photo" ? pages : undefined;
   const swipe = useSwipe((direction) => {
     if (pages) setView(direction === "left" ? "photo" : "list");
@@ -275,8 +279,7 @@ export function ReceiptList({
   const renderFood = ({ row, line, index }: FoodPlaced) => (
     <FoodRow
       key={index}
-      name={row.name}
-      manual={row.manual}
+      row={row}
       line={line}
       remembered={teaches(row, links)}
       highlight={target?.index === index}
@@ -307,7 +310,7 @@ export function ReceiptList({
           <Icon name="close" size={22} />
         </button>
         <div className="min-w-0">
-          <h1 className="form-title">{t("add.receipt.title")}</h1>
+          <h1 className="form-title max-[374px]:text-lead">{t("add.receipt.title")}</h1>
           <p className="m-0 text-note font-semibold text-ink-2">
             {t("add.receipt.lines", { count: rows.filter((row) => !row.manual).length })}
           </p>
@@ -326,9 +329,9 @@ export function ReceiptList({
             type="button"
             onClick={onLater}
             aria-describedby={laterHint}
-            className="pressable action-secondary action-compact ml-auto shrink-0 whitespace-nowrap"
+            className="pressable action-secondary action-compact ml-auto shrink-0 whitespace-nowrap max-[374px]:px-2.5"
           >
-            <Icon name="clock" size={16} />
+            <Icon name="clock" size={16} className="max-[374px]:hidden" />
             {t("add.receipt.later")}
           </button>
         )}
@@ -379,9 +382,8 @@ export function ReceiptList({
         <div
           inert={covered}
           {...swipe}
-          className="flex min-h-0 flex-1 scroll-pt-14 scroll-pb-56 flex-col gap-3 overflow-y-auto px-4 pb-4"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4"
         >
-          {unread && <MissingNotice missing={unread} hint={t("add.receipt.photoHint")} />}
           <ReceiptPhotoView
             householdId={householdId}
             photos={photo}
@@ -394,6 +396,12 @@ export function ReceiptList({
             onNotFood={(index) => onChange({ type: "not_food", index })}
             onIsFood={(index) => onChange({ type: "is_food", index })}
           />
+          {sums && (
+            // Hidden and not gone behind the search, which gives focus back to its button here.
+            <div hidden={addingMissing} className="shrink-0">
+              <MissingBar sums={sums} onAdd={() => setAddingMissing(true)} />
+            </div>
+          )}
         </div>
       )}
 
@@ -405,27 +413,22 @@ export function ReceiptList({
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
       >
-        {canLater && (
-          <p
-            id={laterHint}
-            className="m-0 flex items-start gap-2.5 rounded-2xl bg-brand-soft/75 px-3.5 py-2.5 text-note font-semibold leading-snug text-brand-ink"
-          >
-            <Icon name="clock" size={16} className="mt-0.5 shrink-0" />
-            <span>{t("add.receipt.laterHint")}</span>
-          </p>
-        )}
         {overview?.intro}
-        {unread && (
-          <MissingNotice
-            missing={unread}
-            hint={pages && t("add.receipt.photoHint")}
-            onInspect={pages && (() => setView("photo"))}
+        {sums && (
+          <SumCard
+            sums={sums}
+            picture={
+              pages && (
+                <PhotoButton
+                  householdId={householdId}
+                  photos={pages}
+                  onOpen={() => setView("photo")}
+                />
+              )
+            }
           />
         )}
-        {explains && <ReceiptSteps rows={rows} onClose={explains.onClose} />}
-        {/* The steps say how to give a line its food, but not that a moved receipt's food is
-            missing in this household. */}
-        {needsFood.length > 0 && !guide && (unavailable || !explains) && (
+        {needsFood.length > 0 && !guide && (
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t(unavailable ? "add.receipt.reviewHere" : "add.receipt.open", {
               count: needsFood.length,
@@ -455,9 +458,10 @@ export function ReceiptList({
           </Group>
         )}
 
-        {remaining.length > 0 && (
+        {(remaining.length > 0 || sums) && (
           <Group title={t("add.receipt.food")} tip={targetIsFood ? target : undefined}>
             {remaining.map(renderFood)}
+            {sums && <AddMissingRow onClick={() => setAddingMissing(true)} />}
           </Group>
         )}
 
@@ -479,12 +483,21 @@ export function ReceiptList({
             ))}
           </Group>
         )}
+        {explains && <ReceiptSteps rows={rows} onClose={explains.onClose} />}
+        {canLater && (
+          <p
+            id={laterHint}
+            className="m-0 flex items-start gap-2 text-note font-semibold leading-snug text-ink-2"
+          >
+            <Icon name="clock" size={16} className="mt-px shrink-0" />
+            <span>{t("add.receipt.laterHint")}</span>
+          </p>
+        )}
       </div>
 
       {!target && (
         <div
           inert={covered}
-          // Hidden and not gone behind the search, which gives focus back to its button here.
           hidden={addingMissing}
           className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]"
         >
@@ -498,20 +511,16 @@ export function ReceiptList({
               {overview.start}
             </PrimaryButton>
           ) : (
-            <div className="flex gap-2">
-              {incomplete && (
-                <AddMissingButton main={unread !== null} onClick={() => setAddingMissing(true)} />
-              )}
-              <button
-                type="button"
-                onClick={() => (needsFood.length > 0 || unread ? setConfirming(true) : onAdd())}
-                disabled={correction?.disabled || empty}
-                className={`pressable min-w-0 flex-1 tabular-nums ${incomplete && unread ? "action-outline" : "action-primary shadow-md"}`}
-              >
-                <Icon name={ending.icon} size={22} />
+            <PrimaryButton
+              size="lg"
+              icon={ending.icon}
+              disabled={correction?.disabled || empty}
+              onClick={() => (needsFood.length > 0 || unread ? setConfirming(true) : onAdd())}
+            >
+              <span className="tabular-nums">
                 {done ? t("common.done") : empty ? t("add.receipt.nothingChecked") : ending.label}
-              </button>
-            </div>
+              </span>
+            </PrimaryButton>
           )}
         </div>
       )}

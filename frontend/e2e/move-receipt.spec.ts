@@ -93,9 +93,10 @@ test("an item added by hand moves with its receipt, which waits there with it", 
   const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
   await waiting.getByRole("button", { name: "Ansehen" }).click();
   const list = page.getByRole("region", { name: "Kassenbon", exact: true });
-  await expect(list.getByText("2 Artikel auf dem Bon wurden nicht gelesen.")).toBeVisible();
+  await expect(list.getByText("2 Artikel fehlen", { exact: true })).toBeVisible();
   // It waits without a photo, so there is none to look at.
   await expect(list.getByRole("button", { name: "Foto", exact: true })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "Bon-Foto prüfen" })).toHaveCount(0);
   await list.getByRole("button", { name: "Fehlenden Artikel hinzufügen" }).click();
   const search = page.getByRole("dialog", { name: "Fehlenden Artikel hinzufügen" });
   await search
@@ -112,7 +113,7 @@ test("an item added by hand moves with its receipt, which waits there with it", 
   await page.reload();
   await waiting.getByRole("button", { name: "Ansehen" }).click();
   await expect(butter).toBeChecked();
-  await expect(list.getByText("1 Artikel auf dem Bon wurde nicht gelesen.")).toBeVisible();
+  await expect(list.getByText("1 Artikel fehlt", { exact: true })).toBeVisible();
   await expect(list.getByText("1 Zeile", { exact: true })).toBeVisible();
   await list.getByRole("button", { name: "2 hinzufügen" }).click();
   const incomplete = page.getByRole("dialog", { name: "Kassenbon unvollständig" });
@@ -176,6 +177,7 @@ test("a pending custom food needs a destination choice, and undo restores the or
   await list.getByRole("button", { name: /Verschieben/ }).click();
   await choose(page);
   // The other household is new, so its steps show. They do not say why the food is missing.
+  await list.getByRole("button", { name: "So geht’s" }).click();
   await expect(
     list.getByRole("listitem").filter({ hasText: "Lebensmittel zuordnen" }),
   ).toContainText("1 offen");

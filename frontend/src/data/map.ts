@@ -728,7 +728,7 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, store, capture_id, waiting_id, recent_adds, photos }: ApiReceipt,
+  { items, missing, total_cents, store, capture_id, waiting_id, recent_adds, photos }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
@@ -767,6 +767,7 @@ export function toReceipt(
       };
     }),
     missing,
+    totalCents: total_cents ?? null,
     store,
     ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,

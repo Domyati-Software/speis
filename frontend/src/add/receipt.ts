@@ -113,12 +113,52 @@ export function stillMissing({
   return { ...missing, count: missing.count - found };
 }
 
+/** What the receipt prints and what of it was read. A figure that is not known is null. */
+export type ReceiptSums = {
+  readCents: number | null;
+  totalCents: number | null;
+  /** What is still missing, null once the member added it. */
+  missing: Missing | null;
+  /** The packs added by hand. */
+  byHand: number;
+};
+
+/**
+ * What was read of a receipt that Speis read incompletely, null when nothing was missing. The
+ * amount read is the printed total less what it is short, so discounts and deposits, which are no
+ * rows, count too.
+ */
+export function receiptSums({
+  rows,
+  missing,
+  totalCents = null,
+}: Pick<ReceiptReview, "missing" | "totalCents"> & {
+  rows: readonly ReceiptRow[];
+}): ReceiptSums | null {
+  if (missing === null) return null;
+  const read =
+    missing.type === "amount_missing" && totalCents !== null ? totalCents - missing.cents : -1;
+  return {
+    readCents: read < 0 ? null : read,
+    totalCents,
+    missing: stillMissing({ rows, missing }),
+    byHand: unitsToAdd(rows.filter((row) => row.manual)),
+  };
+}
+
+/** What the line cost, null when no price was read. */
+export function linePrice({ unitPriceCents, units }: ReceiptRow): number | null {
+  return unitPriceCents == null ? null : unitPriceCents * units;
+}
+
 export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
   linked: ReadonlyMap<string, Choice>;
   /** What the receipt itself shows was not read. */
   missing: Missing | null;
+  /** The total it prints, null when none was read. */
+  totalCents?: number | null;
   /** The store that printed it, so its links say where a line came from. */
   store: string;
   /** Custom foods created during review; sent only when the receipt is actually added. */
@@ -164,7 +204,7 @@ function printedProduct(row: { text: string | null; name: string }): string | nu
 }
 
 export function receiptReview(
-  { items, missing, store, captureId, waitingId, recentAdds, photos }: Receipt,
+  { items, missing, totalCents, store, captureId, waitingId, recentAdds, photos }: Receipt,
   context: UnpackContext,
 ): ReceiptReview {
   const linked = new Map<string, Choice>();
@@ -241,6 +281,7 @@ export function receiptReview(
     rows: reconciled,
     linked,
     missing,
+    totalCents,
     store,
     pendingCreates: [],
     captureId,

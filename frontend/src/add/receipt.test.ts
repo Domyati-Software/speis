@@ -19,12 +19,14 @@ import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
   hintedFood,
+  linePrice,
   linksToSave,
   printedHint,
   type ReceiptEvent,
   type ReceiptReview,
   receipt,
   receiptReview,
+  receiptSums,
   reviewedLines,
   stillMissing,
 } from "./receipt";
@@ -1015,5 +1017,66 @@ describe("items added by hand", () => {
     expect(stillMissing({ rows: rows.slice(0, 1), missing })).toEqual(missing);
     expect(stillMissing({ rows, missing })).toBeNull();
     expect(stillMissing({ rows, missing: null })).toBeNull();
+  });
+});
+
+describe("the sums of an incomplete receipt", () => {
+  const cents = { type: "amount_missing", cents: 40 } as const;
+  const items = { type: "items_missing", count: 2 } as const;
+  const byHand: ReceiptEvent = { type: "add_manual", food: water };
+  const sums = (
+    missing: ReceiptReview["missing"],
+    totalCents: number | null | undefined,
+    events: ReceiptEvent[] = [],
+  ) => receiptSums({ rows: review([milkLine], events).rows, missing, totalCents });
+
+  it("has none when nothing is missing", () => {
+    expect(sums(null, 856)).toBeNull();
+    expect(sums(null, 856, [byHand])).toBeNull();
+  });
+
+  it("takes what was read from the printed total", () => {
+    expect(sums(cents, 856)).toEqual({
+      readCents: 816,
+      totalCents: 856,
+      missing: cents,
+      byHand: 0,
+    });
+  });
+
+  it("keeps the amounts once the missing item is added by hand", () => {
+    expect(sums(cents, 856, [byHand])).toEqual({
+      readCents: 816,
+      totalCents: 856,
+      missing: null,
+      byHand: 1,
+    });
+  });
+
+  it("says how many are left when only some were added", () => {
+    expect(sums(items, 856, [byHand])).toMatchObject({
+      missing: { ...items, count: 1 },
+      byHand: 1,
+    });
+  });
+
+  it("makes up no amount without a total, or when only a count is missing", () => {
+    expect(sums(cents, null)).toMatchObject({ readCents: null, totalCents: null });
+    expect(sums(cents, undefined)).toMatchObject({ readCents: null, totalCents: null });
+    expect(sums(items, 856)).toMatchObject({ readCents: null, totalCents: 856 });
+  });
+});
+
+describe("linePrice", () => {
+  it("is the price of all packs, and none for a line without a price or added by hand", () => {
+    const { rows } = review(
+      [{ ...milkLine, unitPriceCents: 189 }, waterLine],
+      [{ type: "add_manual", food: cream }],
+    );
+    expect(rows.map((row) => [row.units, linePrice(row)])).toEqual([
+      [2, 378],
+      [waterLine.units, null],
+      [1, null],
+    ]);
   });
 });

@@ -5,6 +5,7 @@ import { useReceiptPhoto } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import type { PhotoBox, ReceiptPhotos } from "../ui/model";
 import { Checkbox, Choice, Spinner, useLotName } from "../ui/parts";
+import { FoodSummary, LinePrice, useFoodLabel } from "./ReceiptRows";
 import type { ReceiptRow } from "./receipt";
 
 type Placed = { index: number; row: ReceiptRow };
@@ -24,18 +25,11 @@ function points(corners: PhotoBox["corners"], scale: number): string {
 
 /** An outline says what the review knows of its line: a food to add, one left out, no food yet, or
  * no food at all. The left-out one is dashed, so it does not rest on colour alone. */
-function outline({ line }: ReceiptRow, selected: boolean): string {
-  if (line.kind === "needs_food")
-    return selected
-      ? "fill-amber-fill/70 stroke-amber-line"
-      : "fill-amber-fill/50 stroke-amber-line/70";
-  if (line.kind === "not_food")
-    return selected ? "fill-black/35 stroke-white" : "fill-black/20 stroke-black/40";
-  if (!line.checked)
-    return selected
-      ? "fill-white/45 stroke-white"
-      : "fill-white/25 stroke-white [stroke-dasharray:4_3]";
-  return selected ? "fill-brand/45 stroke-brand" : "fill-brand/25 stroke-brand/60";
+function outline({ line }: ReceiptRow): string {
+  if (line.kind === "needs_food") return "fill-amber-fill/50 stroke-amber-line/70";
+  if (line.kind === "not_food") return "fill-black/20 stroke-black/40";
+  if (!line.checked) return "fill-white/25 stroke-white [stroke-dasharray:4_3]";
+  return "fill-brand/25 stroke-brand/60";
 }
 
 /**
@@ -80,26 +74,33 @@ export function ReceiptPhotoView({
   const row = selected === null ? undefined : rows[selected];
   return (
     <>
-      <div className={`sticky top-0 z-10 -mb-2 flex justify-end ${shown ? "" : "invisible"}`}>
-        <Choice on={blurred} onClick={() => setBlurred(!blurred)}>
-          <Icon name="eye" size={16} />
-          {t("add.receipt.blurRead")}
-        </Choice>
+      <div
+        className={`relative min-h-44 flex-[1_0_0] overflow-hidden rounded-t-2xl bg-chip ${row ? "" : "rounded-b-2xl"}`}
+      >
+        {/* The room at the end lets the last printed line scroll clear of the button. */}
+        <div className="absolute inset-0 flex scroll-pt-3 scroll-pb-16 flex-col gap-2 overflow-y-auto overscroll-contain pb-16">
+          {photos.kind === "local"
+            ? photos.files.map((file, number) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a page is its place in the upload
+                <Page key={number} photo={file} {...page(number)} />
+              ))
+            : photos.ids.map((id, number) => (
+                <SavedPage
+                  key={id}
+                  householdId={householdId}
+                  receiptId={photos.receiptId}
+                  photoId={id}
+                  {...page(number)}
+                />
+              ))}
+        </div>
+        <div className={`absolute right-2 bottom-2.5 ${shown ? "" : "invisible"}`}>
+          <Choice on={blurred} onClick={() => setBlurred(!blurred)}>
+            <Icon name="eye" size={16} />
+            {t("add.receipt.blurRead")}
+          </Choice>
+        </div>
       </div>
-      {photos.kind === "local"
-        ? photos.files.map((file, number) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: a page is its place in the upload
-            <Page key={number} photo={file} {...page(number)} />
-          ))
-        : photos.ids.map((id, number) => (
-            <SavedPage
-              key={id}
-              householdId={householdId}
-              receiptId={photos.receiptId}
-              photoId={id}
-              {...page(number)}
-            />
-          ))}
       {row && selected !== null && (
         <LineDetail
           row={row}
@@ -165,9 +166,52 @@ function SavedPage({
 
 function PageNotice({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-[45dvh] flex-col items-center justify-center gap-3 rounded-2xl bg-card px-6 text-center text-sm font-bold text-ink-2">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pt-16 text-center text-sm font-bold text-ink-2">
       {children}
     </div>
+  );
+}
+
+const picture = "size-full rounded-xl bg-chip object-cover object-top";
+
+function Picture({ photo }: { photo: Blob }) {
+  return <img src={useObjectUrl(photo)} alt="" className={picture} />;
+}
+
+/** Without the photo yet, or when it does not load, the frame stays empty. The photo view says why. */
+function SavedPicture(page: { householdId: string; receiptId: string; photoId: string }) {
+  const { data } = useReceiptPhoto(page.householdId, page.receiptId, page.photoId);
+  return data ? <Picture photo={data} /> : <span className={`block ${picture}`} />;
+}
+
+/** The first page in small, which opens the photo view. */
+export function PhotoButton({
+  householdId,
+  photos,
+  onOpen,
+}: {
+  householdId: string;
+  photos: ReceiptPhotos;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const file = photos.kind === "local" ? photos.files[0] : undefined;
+  const id = photos.kind === "saved" ? photos.ids[0] : undefined;
+  return (
+    <button
+      type="button"
+      aria-label={t("add.receipt.inspectPhoto")}
+      onClick={onOpen}
+      className="pressable relative h-27 w-21 shrink-0 rounded-xl"
+    >
+      {file && <Picture photo={file} />}
+      {photos.kind === "saved" && id && (
+        <SavedPicture householdId={householdId} receiptId={photos.receiptId} photoId={id} />
+      )}
+      <span className="absolute right-1 bottom-1 flex size-7 items-center justify-center rounded-full bg-card text-brand-ink">
+        <Icon name="search" size={14} />
+      </span>
+    </button>
   );
 }
 
@@ -182,7 +226,7 @@ function useObjectUrl(blob: Blob): string | undefined {
   return url;
 }
 
-/** Scrolls the tapped line clear of its detail. The scroll padding of the page leaves room for it. */
+/** Keeps the tapped line in view when its detail takes room below the photo. */
 function reveal(mark: SVGGElement | null) {
   mark?.scrollIntoView({ block: "nearest" });
 }
@@ -202,7 +246,7 @@ function Page({
   const url = useObjectUrl(photo);
   const alt = t("add.receipt.pageAlt", { number: number + 1 });
   return (
-    <div className="relative shrink-0 overflow-hidden rounded-2xl bg-cam">
+    <div className="relative shrink-0 overflow-hidden bg-cam">
       <img src={url} alt={alt} onLoad={onShown} className="block w-full select-none" />
       {blurred && (
         <>
@@ -259,9 +303,20 @@ function Page({
                 <polygon
                   key={points(word, 1)}
                   points={points(word, 1000)}
+                  strokeWidth={1.5}
                   strokeLinejoin="round"
                   vectorEffect="non-scaling-stroke"
-                  className={`transition-colors motion-reduce:transition-none group-focus-visible:stroke-white group-focus-visible:[filter:drop-shadow(0_0_2px_black)] group-focus-visible:[stroke-width:4] ${on ? "[stroke-width:3]" : "[stroke-width:1.5]"} ${blurred && !on ? "fill-white/30 stroke-white/25" : outline(row, on)}`}
+                  className={`transition-colors motion-reduce:transition-none ${blurred && !on ? "fill-white/30 stroke-white/25" : outline(row)}`}
+                />
+              ))}
+              {/* The frame is a shape of its own, as its shadow would darken the print in the tint. */}
+              {corners.map((word) => (
+                <polygon
+                  key={points(word, 1)}
+                  points={points(word, 1000)}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  className={`fill-none stroke-white [filter:drop-shadow(0_0_2px_black)] group-focus-visible:[stroke-width:4] ${on ? "[stroke-width:3]" : "[stroke-width:0]"}`}
                 />
               ))}
             </g>
@@ -272,7 +327,7 @@ function Page({
   );
 }
 
-/** What the tapped line became, and the answers to it, over the lower edge of the photo. */
+/** What the tapped line became, and the answers to it, joined to the lower edge of the photo. */
 function LineDetail({
   row,
   onClose,
@@ -291,84 +346,92 @@ function LineDetail({
   onIsFood: () => void;
 }) {
   const { t } = useTranslation();
-  const lotName = useLotName();
+  const foodLabel = useFoodLabel();
   const { line } = row;
-  const food = line.kind === "food" ? lotName(line.draft.food, line.draft.variant) : null;
+  const label = line.kind === "food" ? foodLabel(row, line) : row.name;
+  // Three answers fit one row of a phone, without their icons on a small one. Where even that is
+  // too wide, they wrap.
+  const answer = "pressable action-inline grow gap-1 whitespace-nowrap px-1.5 text-note";
+  const answerIcon = "shrink-0 max-[389px]:hidden";
   return (
     <section
       aria-label={row.name}
-      className="sticky bottom-0 z-20 rounded-2xl border border-line bg-card p-3 shadow-lg"
+      className="shrink-0 rounded-b-2xl border border-line border-t-0 bg-card px-3 pt-1.5 pb-3"
     >
-      <div className="flex items-center gap-1">
-        {line.kind === "food" && food && (
-          <Checkbox
-            checked={line.checked}
-            onChange={onToggle}
-            label={food}
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
-          />
+      <div className="-mx-1 flex items-start">
+        {line.kind === "food" ? (
+          <>
+            <Checkbox
+              checked={line.checked}
+              onChange={onToggle}
+              label={label}
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
+            />
+            <div
+              className={`flex min-w-0 flex-1 items-start gap-3 py-1 pl-1 ${line.checked ? "" : "opacity-55"}`}
+            >
+              <FoodSummary row={row} line={line} />
+            </div>
+          </>
+        ) : (
+          <div className="min-w-0 flex-1 py-1 pl-1">
+            <p className="m-0 break-words font-bold leading-snug">
+              {row.name}
+              {row.units > 1 && ` ×${row.units}`}
+            </p>
+            <p className="m-0 text-xs font-semibold text-ink-2">
+              {t(line.kind === "needs_food" ? "add.receipt.needsFood" : "add.receipt.notFood")}
+            </p>
+          </div>
         )}
-        <div className="min-w-0 flex-1 px-1">
-          <p className="m-0 break-words font-extrabold leading-snug">
-            {food ?? row.name}
-            {row.units > 1 && ` ×${row.units}`}
-          </p>
-          <p className="m-0 break-words text-note font-semibold text-ink-2">
-            {food
-              ? row.name
-              : t(line.kind === "needs_food" ? "add.receipt.needsFood" : "add.receipt.notFood")}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("common.close")}
-          className="pressable icon-button"
-        >
-          <Icon name="close" size={18} />
-        </button>
-      </div>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {line.kind === "food" && (
+        <div className="flex shrink-0 flex-col-reverse items-end pl-2 min-[360px]:flex-row min-[360px]:items-start">
+          <span className="pt-1 pr-1 min-[360px]:pr-0">
+            <LinePrice row={row} />
+          </span>
           <button
             type="button"
-            onClick={onEdit}
-            className="pressable action-secondary action-inline"
+            onClick={onClose}
+            aria-label={t("common.close")}
+            className="pressable icon-button -mt-1.5 -mr-1"
           >
-            <Icon name="pencil" size={15} />
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {line.kind === "food" && (
+          <button type="button" onClick={onEdit} className={`action-secondary ${answer}`}>
+            <Icon name="pencil" size={15} className={answerIcon} />
             {t("add.receipt.editItem")}
           </button>
         )}
-        {line.kind !== "not_food" && (
+        {line.kind === "not_food" ? (
+          <button type="button" onClick={onIsFood} className={`action-secondary ${answer}`}>
+            <Icon name="plus" size={15} className={answerIcon} />
+            {t("add.receipt.isFood")}
+          </button>
+        ) : (
           <>
             <button
               type="button"
               onClick={onPickFood}
-              className={`pressable action-inline ${food ? "action-outline" : "action-secondary"}`}
+              aria-label={
+                line.kind === "food" ? t("add.receipt.changeLabel", { name: label }) : undefined
+              }
+              className={`${line.kind === "food" ? "action-outline" : "action-secondary"} ${answer}`}
             >
-              <Icon name="search" size={15} />
-              {t(food ? "add.receipt.changeFood" : "add.receipt.pickFood")}
+              <Icon name="search" size={15} className={answerIcon} />
+              {t(line.kind === "food" ? "add.receipt.change" : "add.receipt.pickFood")}
             </button>
             <button
               type="button"
               onClick={onNotFood}
               data-tone="quiet"
-              className="pressable action-outline action-inline"
+              className={`action-outline ${answer}`}
             >
-              <Icon name="ban" size={15} />
               {t("add.receipt.notFood")}
             </button>
           </>
-        )}
-        {line.kind === "not_food" && (
-          <button
-            type="button"
-            onClick={onIsFood}
-            className="pressable action-secondary action-inline"
-          >
-            <Icon name="plus" size={15} />
-            {t("add.receipt.isFood")}
-          </button>
         )}
       </div>
     </section>

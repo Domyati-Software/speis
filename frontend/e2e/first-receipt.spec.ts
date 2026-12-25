@@ -74,12 +74,14 @@ test("a new household's first receipt says what to do and counts it down", async
   await upload(page, ...RECEIPT);
   const list = page.getByRole("region", { name: "Kassenbon" });
   const steps = list.getByRole("region", { name: "So geht’s" });
+  await expect(steps).toHaveText("So geht’sSchritt 1 von 3");
+  await settledShot(page, "first-receipt-folded");
+  await steps.getByRole("button", { name: "So geht’s" }).click();
   await expect(steps.getByRole("listitem")).toHaveText([
     /^1Lebensmittel zuordnen1 offenTipp bei jeder offenen Zeile/,
     "2Vorschläge prüfen2 geraten",
     "3Zum Vorrat hinzufügen2 Teile",
   ]);
-  await expect(list.getByText(/kennt Speis noch nicht/)).toBeHidden();
   await settledShot(page, "first-receipt-open");
 
   await list.getByRole("button", { name: "Kein Lebensmittel", exact: true }).click();
@@ -125,6 +127,7 @@ test("the closed steps stay closed, and the first receipt still gets its recap",
   await upload(page, ...RECEIPT);
   const list = page.getByRole("region", { name: "Kassenbon" });
   const steps = list.getByRole("region", { name: "So geht’s" });
+  await steps.getByRole("button", { name: "So geht’s" }).click();
   await steps.getByRole("button", { name: "Anleitung schließen" }).click();
   await expect(steps).toBeHidden();
   await expect(list.getByText(/^1 Zeile kennt Speis noch nicht\./)).toBeVisible();

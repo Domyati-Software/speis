@@ -770,6 +770,12 @@ describe("piecesIn", () => {
 });
 
 describe("toReceipt", () => {
+  it("keeps the printed total, and has none for a receipt saved before it was kept", () => {
+    const saved = { items: [], store: "spar", missing: null };
+    expect(toReceipt({ ...saved, total_cents: 856 }, foods).totalCents).toBe(856);
+    expect(toReceipt(saved, foods).totalCents).toBeNull();
+  });
+
   it("keeps each line's key, name and units, takes its best match, and keeps what is missing", () => {
     expect(
       toReceipt(
