@@ -20,10 +20,8 @@ export function Locations({ household }: { household: Household }) {
   const [adding, setAdding] = useState(false);
   const locations = household.locations;
 
-  const unitsIn = (location: Location) =>
-    (stock ?? [])
-      .filter((item) => item.location.id === location.id)
-      .reduce((sum, item) => sum + item.units, 0);
+  const lotsIn = (location: Location) =>
+    (stock ?? []).filter((item) => item.location.id === location.id).length;
 
   const move = (index: number, by: -1 | 1) => {
     const ids = locations.map((l) => l.id);
@@ -38,10 +36,10 @@ export function Locations({ household }: { household: Household }) {
   };
 
   const remove = (location: Location) => {
-    const units = unitsIn(location);
-    if (units > 0) {
+    const count = lotsIn(location);
+    if (count > 0) {
       toast({
-        message: t("household.locations.notEmpty", { name: location.name, count: units }),
+        message: t("household.locations.notEmpty", { name: location.name, count }),
         tone: "error",
       });
       return;
@@ -86,7 +84,7 @@ export function Locations({ household }: { household: Household }) {
           ) : (
             <div key={location.id} className={`${ROW} py-2`}>
               {!editing && (
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-chip text-brand-ink">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-ink">
                   <Icon name={kindIcons[location.kind]} size={21} />
                 </span>
               )}
@@ -126,8 +124,8 @@ export function Locations({ household }: { household: Household }) {
               ) : (
                 <span className="shrink-0 rounded-full bg-chip px-2.5 py-1 text-note font-bold text-ink-3 tabular-nums">
                   {stock
-                    ? unitsIn(location) > 0
-                      ? t("household.locations.count", { count: unitsIn(location) })
+                    ? lotsIn(location) > 0
+                      ? t("household.locations.count", { count: lotsIn(location) })
                       : t("household.locations.empty")
                     : null}
                 </span>

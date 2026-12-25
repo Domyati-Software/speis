@@ -179,17 +179,25 @@ export function ExpiredSheet({
         />
       }
       eyebrow={
-        <span
-          className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-extrabold ${
-            estimated
-              ? "bg-chip text-chip-ink"
-              : useBy
-                ? "bg-danger/15 text-danger-ink"
-                : "bg-brand-soft text-brand-ink"
-          }`}
-        >
-          {!estimated && <Icon name="calendar" size={12} />}
-          {t(estimated ? "flows.expired.estimatedTag" : "flows.expired.manualTag")}
+        <span className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-micro font-extrabold ${
+              estimated
+                ? "bg-chip text-chip-ink"
+                : useBy
+                  ? "bg-danger/15 text-danger-ink"
+                  : "bg-brand-soft text-brand-ink"
+            }`}
+          >
+            {!estimated && <Icon name="calendar" size={12} />}
+            {t(estimated ? "flows.expired.estimatedTag" : "flows.expired.manualTag")}
+          </span>
+          {/* One food asked about on its own is not the first of a queue. */}
+          {total > 1 && (
+            <span className="text-xs font-bold text-ink-2">
+              {t("flows.expired.position", { position, count: total })}
+            </span>
+          )}
         </span>
       }
       label={t("flows.expired.label")}
@@ -241,61 +249,53 @@ export function ExpiredSheet({
             <span className="text-xs font-semibold">{t("flows.expired.stillFineHint")}</span>
           </button>
         )}
-        <div className="flex flex-col">
-          <button
-            type="button"
-            onClick={estimated ? () => setFixing((open) => !open) : editDate}
-            aria-expanded={estimated ? fixing : undefined}
-            aria-controls={estimated ? fixId : undefined}
-            data-tone="quiet"
-            className="pressable action-text -my-1 self-center"
-          >
-            <Icon name="calendar" size={14} />
-            {t(
-              estimated
-                ? "flows.expired.fix"
-                : useBy
-                  ? "flows.expired.correctDate"
-                  : "flows.expired.changeDate",
-            )}
-          </button>
-          {estimated && (
-            <DisclosurePanel id={fixId} open={fixing}>
-              <div className="flex flex-col gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={editDate}
-                  data-tone="quiet"
-                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left"
-                >
-                  <Icon name="calendar" size={16} className="shrink-0" />
-                  {t(useBy ? "flows.expired.correctDate" : "flows.expired.setBestBefore")}
-                </button>
-                <button
-                  type="button"
-                  onClick={correctKind}
-                  data-tone="quiet"
-                  className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left"
-                >
-                  <Icon name={useBy ? "eye" : "warn"} size={16} className="shrink-0" />
-                  {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
-                </button>
-              </div>
-            </DisclosurePanel>
-          )}
-        </div>
       </div>
-      <div className="-mt-1 -mb-2.5 mx-1 flex items-center justify-between">
-        {/* One food asked about on its own is not the first of a queue. */}
-        {total > 1 && (
-          <span className="text-note font-bold text-ink-2">
-            {t("flows.expired.position", { position, count: total })}
-          </span>
-        )}
-        <button type="button" onClick={onLater} className="pressable action-text ml-auto">
+      <div className="-mx-2 -mt-1 -mb-2.5 flex flex-wrap items-center justify-between">
+        <button
+          type="button"
+          onClick={estimated ? () => setFixing((open) => !open) : editDate}
+          aria-expanded={estimated ? fixing : undefined}
+          aria-controls={estimated ? fixId : undefined}
+          data-tone="quiet"
+          className="pressable action-text"
+        >
+          <Icon name="calendar" size={16} />
+          {t(
+            estimated
+              ? "flows.expired.fix"
+              : useBy
+                ? "flows.expired.correctDate"
+                : "flows.expired.changeDate",
+          )}
+        </button>
+        <button type="button" onClick={onLater} className="pressable action-text">
           {t("flows.expired.later")}
         </button>
       </div>
+      {estimated && (
+        <DisclosurePanel id={fixId} open={fixing}>
+          <div className="flex flex-col gap-2 pt-2">
+            <button
+              type="button"
+              onClick={editDate}
+              data-tone="quiet"
+              className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left"
+            >
+              <Icon name="calendar" size={16} className="shrink-0" />
+              {t(useBy ? "flows.expired.correctDate" : "flows.expired.setBestBefore")}
+            </button>
+            <button
+              type="button"
+              onClick={correctKind}
+              data-tone="quiet"
+              className="pressable action-outline action-inline w-full justify-start gap-2 rounded-2xl py-2 text-left"
+            >
+              <Icon name={useBy ? "eye" : "warn"} size={16} className="shrink-0" />
+              {t(useBy ? "flows.expired.markBestBefore" : "flows.expired.markUseBy")}
+            </button>
+          </div>
+        </DisclosurePanel>
+      )}
     </Sheet>
   );
 }

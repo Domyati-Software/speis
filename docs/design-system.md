@@ -105,11 +105,11 @@ Every screen is one of five kinds. Pick the kind first, because it decides the f
 | Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
 | Sheet | The row menu, moving, quantities, pickers, confirmations | Over the page it belongs to. See below. |
 
-A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
+A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. The shopping list is the exception. It is read in the shop, where seeing more of it at once matters most, so its aisles share one surface and each starts with a small heading inside it. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
 
 A lot is drawn the same way wherever it is listed:
 
-- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name.
+- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name. In the head of its sheet the amount is in the `subtitle`. On the shopping list the stepper says it, and an entry in the basket, which has no stepper, says “×4” after the name.
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
 - The date is `ExpiryStack` with `layout="row"`: the badge, with what kind of date it is beside or under it.
 
@@ -161,11 +161,12 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | One of several steps in a sheet | `option-row`. |
 | Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
-| Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
+| Selection | `Choice` for a filter or a preset, `Segmented` for one of two or three values, `SwitchRow` for an independent setting and `Stepper` for a count. A `role="switch"` in a toolbar draws `SwitchMark` with `size="sm"`. |
+| A topic of settings | `SettingCard`: the `SwitchRow` first and, while it is on, its options below as `SettingOption`. `PresetNumber` offers a few numbers and any other. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. Pass `fold` where a group can be folded away: the whole heading becomes the button and the count stays in view. Give it `dueBadge` as `due`, so a folded group still says how much of it is due or past its date, or how much to check when only best-before dates have passed. |
 | Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
-| Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
+| Sheet | `Sheet` with a `title` that names the food or asks the question, and the food's `Tile` as `lead`. Keep the display typeface for pages. |
 | Word after an action | `useUndoable` for a stock action, `useToast` for anything else. Pass `tone="error"` when it failed. See Toasts. |
 | Short uppercase label | `section-label`. |
 | Empty list | `EmptyState` with the first useful action inside it. |
@@ -175,7 +176,7 @@ Give each field a label independent of its placeholder. Aim for 44 px touch targ
 
 The [recipe editor](../frontend/src/recipes/RecipeForm.tsx) shows how the pieces fit together. A name enables Save, Enter moves from the name to ingredient search, and quantities stay beside each ingredient. The [ingredient picker](../frontend/src/recipes/IngredientEditor.tsx) supports keyboard selection and adding an unfamiliar food.
 
-The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. The categories open from the filter button beside the search and close once one is chosen. The chosen one stays under the places as a chip that clears only itself. Under “All”, a tap on a place's heading folds it, and this device remembers that. A folded heading shows how many items are due today or past their date (“2 due”), in the shared badge. When all of them are past a best-before date, it asks to check them instead (“2 to check”). A search or a category opens every place, so a match is never folded away. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row.
+The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. The categories open from the filter button beside the search and close once one is chosen. The chosen one stays under the places as a chip that clears only itself. Under “All”, a tap on a place's heading folds it, and this device remembers that. A folded heading shows how many items are due today or past their date (“2 due”), in the shared badge. When all of them are past a best-before date, it asks to check them instead (“2 to check”). A search or a category opens every place, so a match is never folded away. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row. In a row narrower than 320 px the badge moves under the name.
 
 ## Motion
 

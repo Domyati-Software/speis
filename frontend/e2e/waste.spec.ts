@@ -87,8 +87,11 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await expect(top.getByText("Joghurt")).toBeVisible();
   await expect(top.getByText("−1,89 €")).toBeVisible();
 
-  // Switching timeframe to 3M includes last month's 3 discarded milks (4 total)
-  await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
+  // Switching timeframe to 3 months includes last month's 3 discarded milks (4 total)
+  await page
+    .getByRole("group", { name: "Zeitraum" })
+    .getByRole("button", { name: "3 Monate" })
+    .click();
   await expect(top.getByText("4-mal")).toBeVisible();
 
   // Tapping an earlier month bar in the 6-month trend updates the summary pill
@@ -184,7 +187,10 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
     - text: Dazu 1 Artikel nicht doppelt gekauft
   `);
 
-  await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
+  await page
+    .getByRole("group", { name: "Zeitraum" })
+    .getByRole("button", { name: "3 Monate" })
+    .click();
   await expect(hero.getByRole("heading")).toHaveText(
     "In den letzten 3 Monaten 21 Artikel gerettet",
   );

@@ -1103,8 +1103,7 @@
     "offline": "The invite can't be loaded right now. Are you online?",
     "home": "Go to the app",
     "enterCode": "Join with an invite code",
-    "codePlaceholder": "e.g. 4KQ7-M2XD-9HBF-T3WC",
-    "go": "Continue"
+    "codeHint": "The others find the code under Settings › Members."
   },
   "firstRun": {
     "title": "What might you buy twice?",
@@ -1370,13 +1369,14 @@
       "nothing": "Nothing thrown away.",
       "thrownAway": "thrown away",
       "shorten_one": "Expect {{count}} day from now on",
-      "shorten_other": "Expect {{count}} days from now on"
+      "shorten_other": "Expect {{count}} days from now on",
+      "tipDays_zero": "Usually on the day you bought it"
     },
     "impact": {
       "title": "Food value and waste",
       "rangeLabel": "Timeframe",
       "rangeMonth": "Month",
-      "range3m": "3M",
+      "range3m": "3 months",
       "rangeYear": "Year",
       "rescuedKicker": "Your savings",
       "howCalculated": "How it's calculated",
@@ -1463,9 +1463,6 @@
       "defaultName": "Home",
       "create": "Create household",
       "or": "or",
-      "joinLabel": "Join with an invite code",
-      "join": "Join",
-      "joinHint": "Your partner finds the code under Household.",
       "failed": "That did not work. Try again.",
       "demo": {
         "loading": "Loading the sample receipt…",
@@ -1525,7 +1522,7 @@
       },
       "invite": {
         "title": "Who else lives with you?",
-        "body": "Share a shopping list and see what’s in the fridge. When one person corrects a receipt, Speis remembers it for everyone.\nYou can also invite people later under Household.",
+        "body": "Share a shopping list and see what’s in the fridge. When one person corrects a receipt, Speis remembers it for everyone.\nYou can also invite people later under Settings › Members.",
         "skip": "Skip",
         "later": "Invite later",
         "next": "Next"
@@ -1590,7 +1587,7 @@
         "customLabel": "Choose time",
         "allow": "Allow notifications",
         "notNow": "Not now",
-        "confirm": "Your phone asks once more to confirm. Change it any time under Household."
+        "confirm": "Your phone asks once more to confirm. Change it any time in Settings."
       }
     },
     "reminder": {
@@ -1609,9 +1606,7 @@
       "warningDaysBefore_other": "{{count}} days before",
       "warningDayOnDate": "On the day",
       "warningDayAfter": "Day after",
-      "addCustomWarningDay": "Custom days",
       "customWarningDayLabel": "Days before expiry (1–30)",
-      "customWarningDayHint": "Between 1 and 30 days before a food’s date.",
       "duplicateWarningDay": "That day is already selected.",
       "removeWarningDay": "Remove {{label}}",
       "at": "Reminder times",
@@ -1631,13 +1626,7 @@
       "check": "Fridge check",
       "checkHint": "Reminds you to check older items in {{household}}.",
       "checkFrequency": "Frequency",
-      "checkDays_one": "{{count}} day",
-      "checkDays_other": "{{count}} days",
-      "checkCustom": "Custom",
       "checkCustomLabel": "Check every how many days",
-      "checkCustomUnit": "days",
-      "checkCustomSave": "Save",
-      "checkCustomRange": "1 to 60 days",
       "checkOnExpiryDays": "On expiry days",
       "checkCombined": "Combined",
       "checkSeparate": "Separate",
@@ -1671,15 +1660,14 @@
       "afterShopPresetHours_one": "{{count}} hr",
       "afterShopPresetHours_other": "{{count}} hrs",
       "afterShopCustomLabel": "Custom minutes (15–1440)",
-      "afterShopCustomUnit": "min",
-      "afterShopCustomSave": "Save",
-      "afterShopCustomRange": "Choose between 15 and 1440 minutes.",
       "receipts": "Receipt notifications",
       "receiptsHint": "Notify when receipts wait for review or eBons are added automatically.",
       "receiptAutoLabel": "Automatic eBons",
       "receiptAutoSilent": "Silent",
       "receiptAutoSound": "With sound",
-      "receiptAutoHint": "Choose whether automatically added eBons arrive silently or with sound."
+      "receiptAutoHint": "Choose whether automatically added eBons arrive silently or with sound.",
+      "customRange": "Choose a number from {{min}} to {{max}}.",
+      "minutesUnit": "min"
     },
     "install": {
       "title": "Install Speis",
@@ -1825,7 +1813,9 @@
       "addText": "Put “{{query}}” on the list",
       "categorySub": "{{items}}, all places · soonest first",
       "backToHave": "Back to Do I have",
-      "nothing": "None of this at home."
+      "nothing": "None of this at home.",
+      "emptyTitle": "Nothing at home yet",
+      "emptyBody": "What you unpack is listed here by kind. You can already search."
     }
   },
   "takeOut": {
@@ -1833,7 +1823,6 @@
       "eaten": "How many packs to use up?",
       "discarded": "How many packs to throw away?"
     },
-    "menu": "More actions",
     "eaten": "How many to use up?",
     "discarded": "How many to throw away?",
     "remaining_zero": "None left",

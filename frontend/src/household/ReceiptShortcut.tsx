@@ -4,7 +4,7 @@ import { useReceiptShortcut } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { SkeletonList } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { HINT_TEXT, Step, useCopy, useServerChange } from "./parts";
+import { HINT_TEXT, SMALL_BUTTON, Step, useCopy, useServerChange } from "./parts";
 import { ShortcutPreview } from "./ShortcutPreview";
 
 export const APPLE_INTELLIGENCE_PROMPT = `Extract the purchased items from this supermarket receipt photo as a JSON dictionary with keys:
@@ -58,7 +58,7 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
               href={iCloudUrl}
               target="_blank"
               rel="noreferrer"
-              className={`${ACTION} w-full bg-brand text-white no-underline sm:w-auto`}
+              className="pressable action-primary action-inline w-full sm:w-auto"
             >
               <Icon name="plus" size={18} className="shrink-0" />
               {t("household.receiptShortcut.addToShortcuts")}
@@ -68,7 +68,6 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
             text={shortcutUrl}
             label={t("household.receiptShortcut.copyLink")}
             message={t("household.receiptShortcut.copied")}
-            primary={!iCloudUrl}
             disabled={pending}
           />
           <button
@@ -76,7 +75,8 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
             disabled={pending}
             onClick={renew}
             aria-describedby="replace-hint"
-            className={`${ACTION} text-ink-2 pointer-hover:bg-chip sm:ml-auto`}
+            data-tone="quiet"
+            className="pressable action-text"
           >
             <Icon name="undo" size={17} className="shrink-0" />
             {t("household.receiptShortcut.newLink")}
@@ -135,7 +135,6 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
                   text={APPLE_INTELLIGENCE_PROMPT}
                   label={t("household.receiptShortcut.copyPrompt")}
                   message={t("household.receiptShortcut.promptCopied")}
-                  primary
                   disabled={pending}
                 />
               </div>
@@ -174,20 +173,15 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
   );
 }
 
-const ACTION =
-  "pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-sm font-extrabold disabled:opacity-50 sm:px-3.5";
-
 function CopyButton({
   text,
   label,
   message,
-  primary,
   disabled,
 }: {
   text: string;
   label: string;
   message: string;
-  primary?: boolean;
   disabled: boolean;
 }) {
   const copyText = useCopy();
@@ -207,7 +201,7 @@ function CopyButton({
       type="button"
       onClick={() => void copy()}
       disabled={disabled}
-      className={`${ACTION} self-start ${primary ? "bg-brand text-white" : "bg-brand-soft text-brand-ink pointer-hover:bg-panel"}`}
+      className={`${SMALL_BUTTON} self-start`}
     >
       <span className="grid shrink-0 *:col-start-1 *:row-start-1 motion-safe:*:transition-[opacity,transform] motion-safe:*:duration-200 motion-safe:*:ease-(--ease-out)">
         <Icon
