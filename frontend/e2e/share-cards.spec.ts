@@ -60,7 +60,14 @@ async function invite(page: Page, householdId: string): Promise<string> {
 }
 
 const food = (id: string, icon: "milk" | "carrot" | null, tile: "blue" | "peach" | "cream") => ({
-  food: { id, names: { de: id, en: id }, short: { de: "Ab", en: "Ab" }, icon, tile, homemade: false },
+  food: {
+    id,
+    names: { de: id, en: id },
+    short: { de: "Ab", en: "Ab" },
+    icon,
+    tile,
+    homemade: false,
+  },
   variant: null,
   units: 3,
 });
@@ -191,7 +198,7 @@ test("a milestone is shared from its celebration", async ({ page }) => {
   await expect(celebration).toBeHidden();
 });
 
-/** Eats and freezes food in time, skips a purchase and throws one thing away. */
+/** Eats three things in time and throws one away, so nothing is left to ask about later. */
 async function rescueFood(page: Page, householdId: string) {
   const location_id = await fridge(page, householdId);
   const [milk, bread] = [
@@ -202,7 +209,7 @@ async function rescueFood(page: Page, householdId: string) {
   const add = { type: "add", date_kind: "best_before", unit_price_cents: 189 };
   await sendCommands(page, householdId, [
     { ...add, ...lot(milk), units: 3 },
-    { ...add, ...lot(bread), units: 2 },
+    { ...add, ...lot(bread), units: 1 },
     { type: "use_up", lot: lot(milk), units: 2 },
     { type: "use_up", lot: lot(bread), units: 1 },
     { type: "discard", lot: lot(milk), units: 1 },
