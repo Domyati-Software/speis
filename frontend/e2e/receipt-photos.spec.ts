@@ -213,7 +213,7 @@ const PHOTOS: Photo[] = [
       ["NUTELLA"],
     ],
     wrong:
-      "Camera shake prints the names on the left twice, so OCR reads none of the 11 as printed and SUMME as SUNNE, and the photo is called no receipt.",
+      "OCR reads none of the 11 names as printed and SUMME as SUNNE, and the photo is called no receipt.",
   },
   {
     file: "rewe-pfungstadt-2026-12-05.jpg",
