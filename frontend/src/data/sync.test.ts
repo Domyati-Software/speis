@@ -2,12 +2,14 @@ import { QueryClient } from "@tanstack/react-query";
 import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
+import { toMe } from "./map";
 import type { ApiMe, ApiRecipe, ApiStock, Command, ReceiptLink } from "./speis";
 import {
   type CommandEnd,
   createSync,
   keys,
   type OutboxEntry,
+  receiveProfile,
   restoreCachedMe,
   type SyncData,
 } from "./sync";
@@ -779,6 +781,26 @@ it("shares an account check and retries failed confirmation on reconnect", async
   await sync.flush();
   expect(me).toHaveBeenCalledTimes(2);
   expect(send).toHaveBeenCalledTimes(3);
+});
+
+it("reads the account again when a setting was saved during the read", async () => {
+  const client = new QueryClient();
+  let answerOld!: (me: ApiMe) => void;
+  const old = new Promise<ApiMe>((resolve) => {
+    answerOld = resolve;
+  });
+  const saved = { ...user(), digest_times: ["12:45"] };
+  const me = vi.fn<SyncData["me"]>().mockReturnValueOnce(old).mockResolvedValue(saved);
+  const sync = createSync({ ...api, me }, client, "anna");
+  client.setQueryData(keys.me, toMe(user()));
+
+  const read = sync.me();
+  receiveProfile(client, toMe(saved), () => toMe(saved));
+  answerOld(user());
+
+  expect(await read).toBe(saved);
+  expect(client.getQueryData(keys.me)).toMatchObject({ digestTimes: ["12:45"] });
+  expect(me).toHaveBeenCalledTimes(2);
 });
 
 it("only evicts household queries when membership changes", () => {

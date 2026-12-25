@@ -249,20 +249,24 @@ export function createSync(
     receive(queryClient, keys.me, toMe(me));
   }
 
+  async function readAccount(account: number): Promise<ApiMe | null> {
+    const changes = () => queryClient.getQueryState(keys.me)?.dataUpdateCount;
+    const before = changes();
+    const current = await data.me();
+    if (account !== session || !current || current.id !== userId) return null;
+    // A setting was saved during this read. The answer may be older and would take it back.
+    if (changes() !== before) return readAccount(account);
+    applyAccount(current);
+    return current;
+  }
+
   // Session queries, offline startup and recovery after a 404 share one request.
   let checking: Promise<ApiMe | null> | undefined;
   function me() {
     const account = session;
-    checking ??= data
-      .me()
-      .then((current) => {
-        if (account !== session || !current || current.id !== userId) return null;
-        applyAccount(current);
-        return current;
-      })
-      .finally(() => {
-        if (account === session) checking = undefined;
-      });
+    checking ??= readAccount(account).finally(() => {
+      if (account === session) checking = undefined;
+    });
     return checking;
   }
 

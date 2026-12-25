@@ -30,6 +30,8 @@ export function useChangeFirstCheck(householdId: string) {
     const save = async (request: Promise<ApiFirstCheck>) => {
       try {
         const check = await request;
+        // A read that began before this change would end later and put the old check back.
+        await queryClient.cancelQueries({ queryKey: key });
         receive(queryClient, key, check);
         return check;
       } catch (error) {
