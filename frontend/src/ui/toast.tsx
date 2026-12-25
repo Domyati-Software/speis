@@ -91,7 +91,7 @@ const ToastContext = createContext<Toasts | null>(null);
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts] = useState(createToasts);
-  const toast = useSyncExternalStore(toasts.subscribe, toasts.current);
+  const toast = useSyncExternalStore(toasts.subscribe, toasts.current, toasts.current);
   useServerAnswers(toasts);
   useLeaving(toasts);
   return (
