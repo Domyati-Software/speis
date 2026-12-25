@@ -526,8 +526,18 @@ const SMALL: Record<string, Small> = {
       await page.getByLabel(/Name/).fill("Codex");
       return press(button(page, "Schlüssel erstellen"));
     },
-    // The key itself is lost with the answer. The list says that there is one, to remove it.
-    shown: (page) => expect(button(page, "Codex trennen")).toBeVisible(),
+    // The key itself is lost with the answer, so it says what to do before there is another.
+    shown: async (page) => {
+      await expect(page.getByText("Schlüssel für „Codex“ nicht bestätigt")).toBeVisible();
+      await expect(button(page, "Schlüssel erstellen")).toBeHidden();
+      await button(page, "Codex trennen").press("Enter");
+      await expect(button(page, "Codex trennen")).toBeHidden();
+      await button(page, "Neuer Schlüssel").press("Enter");
+      await expect(page.getByLabel(/Name/)).toHaveValue("Codex");
+      await button(page, "Schlüssel erstellen").press("Enter");
+      await expect(page.getByText("Schlüssel für Codex erstellt")).toBeVisible();
+      await expect(button(page, "Codex trennen")).toHaveCount(1);
+    },
   },
   "disconnecting an assistant": {
     what: "„Claude“ trennen",
