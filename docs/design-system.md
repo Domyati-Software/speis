@@ -112,6 +112,8 @@ A lot is drawn the same way wherever it is listed:
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
 - The date is `ExpiryStack` with `layout="row"`: the badge, with what kind of date it is beside or under it.
 
+Eat soon shows at most one secondary banner under the food. [`homeBanner`](../frontend/src/ui/homeBanner.ts) picks it, in this order: receipts that wait, last month's recap, the reminder offer, the invite, the AI assistant. A new banner or promo card gets a place in that order, not a place of its own on the screen. Every banner can be finished or closed, so none blocks the ones after it. The dinner idea belongs to the food list. The basket and the automatic eBons report food that has just moved and ask about it. These stay outside the order.
+
 The offer to connect an AI assistant is a whole card on Eat soon only. Recipes and the shopping list say it in one line (`AssistantPromo`), and dismissing either hides both.
 
 ### Sheets
@@ -146,7 +148,7 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
 | Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
-| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
+| Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. Pass `fold` where a group can be folded away: the whole heading becomes the button and the count stays in view. |
 | Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
 | Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
 | Short uppercase label | `section-label`. |
@@ -157,7 +159,7 @@ Give each field a label independent of its placeholder. Aim for 44 px touch targ
 
 The [recipe editor](../frontend/src/recipes/RecipeForm.tsx) shows how the pieces fit together. A name enables Save, Enter moves from the name to ingredient search, and quantities stay beside each ingredient. The [ingredient picker](../frontend/src/recipes/IngredientEditor.tsx) supports keyboard selection and adding an unfamiliar food.
 
-The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row.
+The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. The categories open from the filter button beside the search and close once one is chosen. The chosen one stays under the places as a chip that clears only itself. Under “All”, a tap on a place's heading folds it, and this device remembers that. A search or a category opens every place, so a match is never folded away. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row.
 
 ## Motion
 

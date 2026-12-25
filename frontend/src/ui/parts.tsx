@@ -366,6 +366,7 @@ export function SectionTitle({
   children,
   count,
   filter,
+  fold,
   aside,
 }: {
   children: ReactNode;
@@ -373,20 +374,45 @@ export function SectionTitle({
   /** What the rows were filtered by, where they can be. A count that differs because the filter
    * does is not a row coming or going, and stays still. */
   filter?: unknown;
+  /** Makes the heading a button that folds the rows with the id `rows` away. */
+  fold?: { open: boolean; rows: string; onToggle: () => void };
   aside?: ReactNode;
 }) {
+  const title = (
+    <>
+      {children}
+      {count !== undefined && (
+        <>
+          {/* Read as "Fridge · 7", the chip being a number without words. */}
+          <span className="sr-only"> · </span>
+          <CountChip count={count} filter={filter} />
+        </>
+      )}
+    </>
+  );
+  if (fold) {
+    return (
+      <h2 className="section-title -my-2 text-ink-3">
+        <button
+          type="button"
+          aria-expanded={fold.open}
+          aria-controls={fold.open ? fold.rows : undefined}
+          onClick={fold.onToggle}
+          className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 text-left"
+        >
+          {title}
+          <Icon
+            name="chevronDown"
+            size={18}
+            className={`disclosure-chevron mr-3 ml-auto shrink-0 text-ink-2 ${fold.open ? "is-open" : ""}`}
+          />
+        </button>
+      </h2>
+    );
+  }
   return (
     <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
-      <h2 className="section-title flex items-center gap-2">
-        {children}
-        {count !== undefined && (
-          <>
-            {/* Read as "Fridge · 7", the chip being a number without words. */}
-            <span className="sr-only"> · </span>
-            <CountChip count={count} filter={filter} />
-          </>
-        )}
-      </h2>
+      <h2 className="section-title flex items-center gap-2">{title}</h2>
       {aside}
     </div>
   );

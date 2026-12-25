@@ -205,6 +205,8 @@
     "noMatches": "Keine passenden Lebensmittel",
     "searchAll": "Alle Lebensmittel durchsuchen",
     "emptyLocation": "Hier ist nichts.",
+    "filterByCategory": "Nach Kategorie filtern",
+    "removeFilter": "Filter „{{name}}“ entfernen",
     "clearFilters": "Filter zurücksetzen"
   },
   "check": {
@@ -540,6 +542,7 @@
     "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
+    "inviteDismiss": "Einladungshinweis ausblenden",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
     "inviteValid": "Alle mit dem Link können bis {{day}}, 24 Uhr beitreten.",
     "yours": "Deine Haushalte",

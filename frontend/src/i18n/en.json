@@ -205,6 +205,8 @@
     "noMatches": "No matching items",
     "searchAll": "Search all foods",
     "emptyLocation": "Nothing here.",
+    "filterByCategory": "Filter by category",
+    "removeFilter": "Remove the {{name}} filter",
     "clearFilters": "Clear filters"
   },
   "check": {
@@ -540,6 +542,7 @@
     "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
     "signOut": "Sign out",
     "invite": "Invite someone",
+    "inviteDismiss": "Dismiss invite suggestion",
     "inviteFailed": "Couldn't create a code. Are you online?",
     "inviteValid": "Anyone with the link can join until the end of {{day}}.",
     "yours": "Your households",

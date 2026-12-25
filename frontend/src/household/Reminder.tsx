@@ -110,7 +110,7 @@ function CheckRow({ householdId }: { householdId: string }) {
   // Empty while there is no check to show.
   return stock ? (
     <div className="rounded-3xl border border-line bg-card px-3.5 py-1.5 empty:hidden">
-      <FirstCheck householdId={householdId} stock={stock} place="settings" />
+      <FirstCheck householdId={householdId} stock={stock} />
     </div>
   ) : null;
 }
