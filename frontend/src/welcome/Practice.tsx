@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useFoods, type useHousehold } from "../data/queries";
 import type { Household } from "../ui/model";
 import { PrimaryButton, useLanguage } from "../ui/parts";
-import { Demo } from "./Demo";
+import { Demo, type PracticeOutcome } from "./Demo";
 import { demoReceipt, type Sample } from "./demoReceipt";
 import { Page, type Progress, Quiet } from "./WelcomePage";
 
@@ -43,7 +43,7 @@ export function Practice({
   state: Exclude<PracticeState, { kind: "omitted" }>;
   progress: Progress;
   onBack?: () => void;
-  onDone: () => void;
+  onDone: (outcome: PracticeOutcome) => void;
 }) {
   const { t } = useTranslation();
   if (state.kind === "ready") {
@@ -62,7 +62,7 @@ export function Practice({
     <Page
       progress={progress}
       onBack={onBack}
-      headerAction={<Quiet onClick={onDone}>{t("flows.welcome.demo.skip")}</Quiet>}
+      headerAction={<Quiet onClick={() => onDone("skipped")}>{t("flows.welcome.demo.skip")}</Quiet>}
       footer={
         state.kind === "failed" && (
           <PrimaryButton onClick={state.retry}>{t("flows.welcome.retry")}</PrimaryButton>

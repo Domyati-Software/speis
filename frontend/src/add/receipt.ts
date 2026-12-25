@@ -85,6 +85,14 @@ export function acceptsLine(line: ReceiptRow["line"]): boolean {
   return line.kind === "not_food" || (line.kind === "food" && line.checked);
 }
 
+/** The packs of every checked line, which is what the add button says. */
+export function unitsToAdd(rows: readonly ReceiptRow[]): number {
+  return rows.reduce(
+    (sum, { line, units }) => sum + (line.kind === "food" && line.checked ? units : 0),
+    0,
+  );
+}
+
 export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
@@ -481,6 +489,50 @@ export function receipt(
   }
 }
 
+type Link = Choice & { name: string; picked: boolean };
+
+/**
+ * What adding this review links: the choice of every printed text that differs from what the
+ * server remembers. A text's choice is the food of its first checked row, or not food; an
+ * unchecked row is no choice. `picked` is false for a guess the member left as it was, which is
+ * Speis's choice, not theirs.
+ */
+export function linksToSave({
+  rows,
+  linked,
+}: {
+  rows: readonly ReceiptRow[];
+  linked: ReceiptReview["linked"];
+}): Map<string, Link> {
+  const links = new Map<string, Link>();
+  const chosen = new Set<string>();
+  for (const { text, name, line } of rows) {
+    if (text === null || chosen.has(text) || !acceptsLine(line)) continue;
+    chosen.add(text);
+    const choice =
+      line.kind === "food"
+        ? { foodId: line.draft.food.id, variant: normalizeVariant(line.draft.variant) }
+        : NOT_FOOD;
+    if (sameChoice(linked.get(text), choice)) continue;
+    links.set(text, { ...choice, name, picked: !(line.kind === "food" && line.suggested) });
+  }
+  return links;
+}
+
+/**
+ * Whether the row says it is remembered: the member chose its food, its variety or not food,
+ * and adding the receipt saves that. A variety Speis filled in by itself is saved too, but the
+ * member taught nothing there.
+ */
+export function teaches(
+  { text, line, edits }: ReceiptRow,
+  links: ReadonlyMap<string, { picked: boolean }>,
+): boolean {
+  if (text === null || !acceptsLine(line)) return false;
+  const chose = edits?.choice !== undefined || edits?.variant != null;
+  return chose && links.get(text)?.picked === true;
+}
+
 /**
  * Adds for every checked row, and one link for every text whose choice differs from what
  * the server remembers. A text's choice is the food of a checked row or not food; an unchecked
@@ -489,49 +541,34 @@ export function receipt(
  * got the receipt: never twice, from a retry, another tab or another member.
  */
 export function commitReceipt(
-  { rows, linked, store, pendingCreates = [], waitingId }: ReceiptReview,
+  review: ReceiptReview,
   context: UnpackContext,
 ): { entries: SessionEntry[]; send: Command[] } {
+  const { rows, store, pendingCreates = [], waitingId } = review;
   const take: Command | null =
     waitingId === null ? null : { type: "take_receipt", ...stamp(context), receipt_id: waitingId };
   const entries: SessionEntry[] = [];
   const adds: Command[] = [];
   const usedFoodIds = new Set<string>();
-  const chosen = new Map<string, Choice & { name: string; picked: boolean }>();
-  for (const { text, name, line } of rows) {
-    if (!acceptsLine(line)) continue;
-    if (line.kind === "food") {
-      usedFoodIds.add(line.draft.food.id);
-      const added = commit(take ? { ...line.draft, take: take.id } : line.draft, context);
-      entries.push(added.entry);
-      adds.push(...added.send);
-    }
-    if (text !== null && !chosen.has(text)) {
-      // A guess the member left as it was is Speis's, not theirs.
-      const picked = !(line.kind === "food" && line.suggested);
-      chosen.set(text, {
-        ...(line.kind === "food"
-          ? { foodId: line.draft.food.id, variant: normalizeVariant(line.draft.variant) }
-          : NOT_FOOD),
-        name,
-        picked,
-      });
-    }
+  for (const { line } of rows) {
+    if (line.kind !== "food" || !line.checked) continue;
+    usedFoodIds.add(line.draft.food.id);
+    const added = commit(take ? { ...line.draft, take: take.id } : line.draft, context);
+    entries.push(added.entry);
+    adds.push(...added.send);
   }
-  const links = [...chosen]
-    .filter(([text, choice]) => !sameChoice(linked.get(text), choice))
-    .map(
-      ([text, choice]): Command => ({
-        type: "link_receipt_text",
-        ...stamp(context, take?.id),
-        text,
-        food_id: choice.foodId,
-        variant: choice.variant,
-        picked: choice.picked,
-        store,
-        name: choice.name,
-      }),
-    );
+  const links = [...linksToSave(review)].map(
+    ([text, { foodId, variant, picked, name }]): Command => ({
+      type: "link_receipt_text",
+      ...stamp(context, take?.id),
+      text,
+      food_id: foodId,
+      variant,
+      picked,
+      store,
+      name,
+    }),
+  );
   const creates = creationCommands(
     ...pendingCreates.filter((c) => usedFoodIds.has(c.create.id)),
   ).map((command) => (take ? { ...command, receipt: take.id } : command));

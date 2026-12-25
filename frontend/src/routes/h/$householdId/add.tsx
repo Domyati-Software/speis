@@ -493,15 +493,13 @@ function Unpack({
     // A household's first receipt gets a recap of what it did, on Eat soon. Every later one
     // stays as it was.
     const leaving = !hasStaged();
-    const undoRecap = leaving
-      ? recordFirstReceipt(householdId, entries, household?.totalAdded)
-      : null;
-    if (leaving) saveAndLeave(undoRecap !== null);
+    const undoFirst = recordFirstReceipt(householdId, entries, household?.totalAdded, leaving);
+    if (leaving) saveAndLeave(undoFirst !== null);
     if (entries.length === 0) return;
     toast({
       message: t("add.receipt.added", { count: addedCount(entries) }),
       undo: () => {
-        undoRecap?.();
+        undoFirst?.();
         for (const entry of [...entries].reverse()) undoEntry(entry);
         // The take goes last: undoing it puts a waiting receipt back.
         for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);
@@ -608,6 +606,7 @@ function Unpack({
           read={overlay.read}
           context={context}
           householdId={householdId}
+          totalAdded={household?.totalAdded}
           resolveBarcode={(code) => {
             // Don't scan the same package again when the receipt closes.
             setScanning(false);

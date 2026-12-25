@@ -1,21 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canShareFile, copyFile, shareFile } from "./deliver";
+import { canSharePictures, copyFile, shareFile } from "./deliver";
 
 const file = new File(["png"], "speis-100.png", { type: "image/png" });
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe("canShareFile", () => {
-  it("needs a share sheet that takes this file", () => {
+describe("canSharePictures", () => {
+  it("needs a share sheet that takes pictures", () => {
     vi.stubGlobal("navigator", {});
-    expect(canShareFile(file)).toBe(false);
+    expect(canSharePictures()).toBe(false);
     // Desktop Safari before 15 and some WebViews share text only.
     vi.stubGlobal("navigator", { share: vi.fn() });
-    expect(canShareFile(file)).toBe(false);
+    expect(canSharePictures()).toBe(false);
     vi.stubGlobal("navigator", { share: vi.fn(), canShare: () => false });
-    expect(canShareFile(file)).toBe(false);
+    expect(canSharePictures()).toBe(false);
     vi.stubGlobal("navigator", { share: vi.fn(), canShare: () => true });
-    expect(canShareFile(file)).toBe(true);
+    expect(canSharePictures()).toBe(true);
   });
 });
 

@@ -363,6 +363,24 @@ async def _spending(
     ]
 
 
+def _rescued_foods(saves: list[ImpactSave]) -> list[ImpactRescuedFood]:
+    """The units eaten and frozen by food and variety, most first. Foods rescued equally often
+    keep the order of `saves`. A purchase skipped because the food was at home rescued none."""
+    foods: dict[tuple[UUID | None, str | None], ImpactRescuedFood] = {}
+    for save in saves:
+        if save.kind == "avoid_duplicate":
+            continue
+        food = foods.setdefault(
+            (save.food_id, save.variant),
+            ImpactRescuedFood(save.food_id, save.variant, eaten=0, frozen=0),
+        )
+        if save.kind == "use_up":
+            food.eaten += save.units
+        else:
+            food.frozen += save.units
+    return sorted(foods.values(), key=lambda food: -(food.eaten + food.frozen))
+
+
 async def load_impact(
     db: AsyncSession,
     household_id: UUID,
@@ -464,8 +482,7 @@ async def load_impact(
 
     rescued_cents = 0
     wasted_cents = 0
-    avoided_items = 0
-    rescued_by_food: dict[tuple[UUID | None, str | None], ImpactRescuedFood] = {}
+    rescued_items = 0
     exact_count = 0
     estimated_count = 0
     saves: list[ImpactSave] = []
@@ -503,24 +520,16 @@ async def load_impact(
             )
         elif is_rescued and row.kind in SAVE_KINDS:
             rescued_cents += val_cents
+            rescued_items += row.units
             if is_exact:
                 exact_count += row.units
             else:
                 estimated_count += row.units
             if row.kind == "avoid_duplicate":
                 variant = msgspec.convert(row.payload["command"], AvoidDuplicate).variant
-                avoided_items += row.units
             else:
                 cmd_type = UseUp if row.kind == "use_up" else Freeze
                 variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
-                rescued = rescued_by_food.setdefault(
-                    (row.food_id, variant),
-                    ImpactRescuedFood(row.food_id, variant, eaten=0, frozen=0),
-                )
-                if row.kind == "use_up":
-                    rescued.eaten += row.units
-                else:
-                    rescued.frozen += row.units
             saves.append(
                 ImpactSave(
                     id=row.id,
@@ -562,10 +571,9 @@ async def load_impact(
         currency=currency,
         rescued_cents=rescued_cents,
         wasted_cents=wasted_cents,
-        rescued_items=exact_count + estimated_count,
-        avoided_items=avoided_items,
-        # The events came newest first, and foods rescued equally often keep that order.
-        rescued_foods=sorted(rescued_by_food.values(), key=lambda f: -(f.eaten + f.frozen)),
+        rescued_items=rescued_items,
+        avoided_items=sum(save.units for save in saves if save.kind == "avoid_duplicate"),
+        rescued_foods=_rescued_foods(saves),
         exact_count=exact_count,
         estimated_count=estimated_count,
         tally=range_tally,

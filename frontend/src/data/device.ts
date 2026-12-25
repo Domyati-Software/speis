@@ -18,24 +18,41 @@ export function rememberHousehold(householdId: string) {
   }
 }
 
-const WELCOMED = "speis.welcomed";
+/**
+ * A mark this device keeps under a key, as the time it was set. Without storage it reads as set,
+ * so what it guards does not come back every time.
+ */
+function mark(key: string) {
+  return {
+    isSet(): boolean {
+      try {
+        return localStorage.getItem(key) !== null;
+      } catch {
+        return true;
+      }
+    },
+    set() {
+      try {
+        localStorage.setItem(key, new Date().toISOString());
+      } catch {
+        return;
+      }
+    },
+    clear() {
+      try {
+        localStorage.removeItem(key);
+      } catch {
+        return;
+      }
+    },
+  };
+}
+
+const welcomed = mark("speis.welcomed");
 
 /** Whether this device went through the Home Screen and reminder steps. */
-export function deviceWelcomed(): boolean {
-  try {
-    return localStorage.getItem(WELCOMED) !== null;
-  } catch {
-    return true;
-  }
-}
-
-export function rememberDeviceWelcomed() {
-  try {
-    localStorage.setItem(WELCOMED, new Date().toISOString());
-  } catch {
-    return;
-  }
-}
+export const deviceWelcomed = welcomed.isSet;
+export const rememberDeviceWelcomed = welcomed.set;
 
 const MILESTONE_PREFIX = "speis.milestone.";
 
@@ -58,34 +75,15 @@ export function rememberCelebratedMilestone(householdId: string, milestone: numb
   }
 }
 
-const FIRST_RECEIPT_PREFIX = "speis.firstReceipt.";
+/**
+ * Set once this device has added a receipt to the household. Taking that receipt back clears it,
+ * which makes the next one the first again.
+ */
+export const firstReceiptMark = (householdId: string) => mark(`speis.firstReceipt.${householdId}`);
 
-/** Whether this device has added a receipt to the household before. */
-export function firstReceiptSeen(householdId: string): boolean {
-  try {
-    return localStorage.getItem(`${FIRST_RECEIPT_PREFIX}${householdId}`) !== null;
-  } catch {
-    // Without storage the recap would come back after every receipt.
-    return true;
-  }
-}
-
-export function rememberFirstReceipt(householdId: string) {
-  try {
-    localStorage.setItem(`${FIRST_RECEIPT_PREFIX}${householdId}`, new Date().toISOString());
-  } catch {
-    return;
-  }
-}
-
-/** Taking a first receipt back makes the next one the first again. */
-export function forgetFirstReceipt(householdId: string) {
-  try {
-    localStorage.removeItem(`${FIRST_RECEIPT_PREFIX}${householdId}`);
-  } catch {
-    return;
-  }
-}
+/** Set once this device is done with the "how this works" block of the household's receipt review. */
+export const receiptStepsMark = (householdId: string) =>
+  mark(`speis.receiptStepsClosed.${householdId}`);
 
 export const WELCOME_STEPS = ["intro", "demo", "home", "notify", "household"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];

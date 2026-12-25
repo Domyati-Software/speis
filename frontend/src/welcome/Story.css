@@ -1,0 +1,221 @@
+/* The story: a list of steps, each named with the one thing it teaches. The picked one takes
+   its lesson's colour, and the lesson and its demo stand beside the list. No row changes size when
+   it is picked, so nothing on the page moves. */
+.story-list {
+  counter-reset: stop;
+}
+.story-step {
+  --tint: var(--pop);
+  --ink: var(--deep);
+}
+.story-step[data-lesson="dates"] {
+  --tint: var(--sky);
+}
+.story-step[data-lesson="restock"] {
+  --tint: var(--lime);
+}
+.story-step[data-lesson="bots"] {
+  --tint: var(--pine);
+  --ink: var(--cream);
+}
+.story-step[data-lesson="sync"] {
+  --tint: var(--blush);
+}
+.story-copy {
+  counter-increment: stop;
+  position: relative;
+  padding: 18px 20px 18px 84px;
+  border: 2px solid transparent;
+  border-bottom-color: var(--rule);
+}
+.story-copy::before {
+  content: "0" counter(stop);
+  position: absolute;
+  left: 18px;
+  top: 24px;
+  color: transparent;
+  font: italic 600 46px / 1 var(--font-display);
+  letter-spacing: -0.06em;
+  -webkit-text-stroke: 1.5px var(--accent);
+}
+.story-copy .feature-label {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.story-copy h3 {
+  font: 650 28px / 1.08 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.story-copy h3 button {
+  scroll-margin-bottom: 24px;
+  text-align: left;
+  letter-spacing: inherit;
+  text-wrap: inherit;
+  cursor: pointer;
+}
+.story-copy h3 button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.story-step[data-open] h3 button::after {
+  content: none;
+}
+.story-step:not([data-open]) .story-copy:hover h3 {
+  color: var(--accent);
+}
+.story-copy .story-body {
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.story-copy .story-hint {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 850;
+  line-height: 1.3;
+}
+.story-hint svg {
+  flex-shrink: 0;
+}
+.story-step:has(+ [data-open]) .story-copy {
+  border-color: transparent;
+}
+/* The picked row and its lesson keep their colour in both themes, so what sits on them keeps the
+   light theme's ink. */
+.story-step[data-open] .story-copy,
+.story-lesson {
+  border: 2px solid var(--edge);
+  border-radius: 28px;
+  background: var(--tint);
+  color: var(--ink);
+  box-shadow: var(--hard);
+  --accent: var(--pine);
+  --muted: var(--ink);
+}
+.story-lesson {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin-bottom: 22px;
+  padding: clamp(20px, 2.2vw, 30px);
+}
+.story-teaches {
+  display: block;
+  margin-block: 6px 8px;
+  font: 650 clamp(30px, 2.9vw, 40px) / 1.04 var(--font-display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.story-lesson .story-why {
+  font-size: 17px;
+  line-height: 1.45;
+}
+.story-step[data-lesson="bots"][data-open] .story-copy,
+.story-step[data-lesson="bots"] .story-lesson {
+  --accent: var(--lime);
+}
+.story-stage > :not(.story-lesson) {
+  border: 2px solid var(--edge);
+  border-radius: 36px;
+  box-shadow: 8px 10px 0 var(--edge);
+}
+@media (min-width: 900px) {
+  .story-list {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    grid-template-rows: repeat(var(--steps), auto) 1fr;
+    column-gap: clamp(24px, 3.6vw, 48px);
+  }
+  .story-step {
+    display: contents;
+  }
+  .story-copy {
+    grid-column: 1;
+  }
+  /* Every demo lies in the same cell, so the cell is as tall as the tallest of them. A shorter
+     one follows the page down beside the list. */
+  .story-stage {
+    grid-area: 1 / 2 / -1 / 3;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--header-height) + 10px);
+  }
+  .story-step:not([data-open]) .story-stage {
+    visibility: hidden;
+  }
+}
+@media (max-width: 899px) {
+  /* Under its own heading the lesson belongs to the picked row: the two make one card. */
+  .story-step[data-open] .story-copy {
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0;
+  }
+  .story-step[data-open] .story-hint {
+    display: none;
+  }
+  .story-stage {
+    padding-bottom: 32px;
+  }
+  .story-step:not([data-open]) .story-stage {
+    display: none;
+  }
+  .story-lesson {
+    /* Positioned like the row above, so it lies over that row's shadow. */
+    position: relative;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 0;
+    border-top: 0;
+    border-radius: 0 0 28px 28px;
+  }
+  .story-lesson::before {
+    content: "";
+    align-self: stretch;
+    border-top: 2px dashed color-mix(in srgb, currentColor 40%, transparent);
+  }
+}
+.story-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 4px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.story-next:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .story-copy {
+    padding: 16px 14px 16px 62px;
+  }
+  .story-copy::before {
+    left: 10px;
+    font-size: 36px;
+  }
+  .story-copy h3 {
+    font-size: 23px;
+  }
+  .story-lesson {
+    margin-bottom: 16px;
+  }
+  .story-teaches {
+    font-size: 28px;
+  }
+  .story-lesson .story-why {
+    font-size: 16px;
+  }
+  .story-stage > :not(.story-lesson) {
+    border-radius: 24px;
+    box-shadow: 5px 6px 0 var(--edge);
+  }
+}

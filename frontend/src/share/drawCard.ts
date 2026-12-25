@@ -2,12 +2,16 @@ import { encode } from "uqr";
 import { FOOD_ICONS, type FoodIconName } from "../ui/foodIcons.gen";
 import { resolveIllustration } from "../ui/foodModifiers";
 import type { TileHue } from "../ui/model";
-import { type MosaicSlot, mosaicLayout, type RescuedFood } from "../ui/rescued";
+import { type MosaicSlot, mosaicLayout } from "../ui/mosaic";
+import type { RescuedFood } from "../ui/rescued";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
   type CardWords,
   cardFileName,
+  type InviteCard,
+  type MilestoneCard,
+  type MonthlyCard,
   monthlyFigures,
   periodName,
   type ShareCard,
@@ -44,6 +48,13 @@ export const TILE: Record<TileHue, { ground: string; letters: string }> = {
   tin: { ground: "#e2e6ec", letters: "#3b4656" },
 };
 
+/** What each card is drawn on, and the colours of the footer on it. */
+const SURFACE: Record<ShareCard["kind"], { ground: string; ink: string; quiet: string }> = {
+  monthly: { ground: COLOR.forest, ink: COLOR.card, quiet: COLOR.onForest },
+  milestone: { ground: COLOR.brandSoft, ink: COLOR.ink, quiet: COLOR.ink2 },
+  invite: { ground: COLOR.panel, ink: COLOR.ink, quiet: COLOR.ink2 },
+};
+
 const MARGIN = 80;
 const CENTER = CARD_WIDTH / 2;
 const INNER = CARD_WIDTH - 2 * MARGIN;
@@ -56,6 +67,10 @@ export async function drawCard(card: ShareCard, words: CardWords): Promise<File>
   canvas.height = CARD_HEIGHT;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("no 2d canvas");
+  const { ground, ink, quiet } = SURFACE[card.kind];
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+  drawFooter(ctx, logo, ink, quiet);
   switch (card.kind) {
     case "monthly":
       drawMonthly(ctx, card, words);
@@ -67,8 +82,6 @@ export async function drawCard(card: ShareCard, words: CardWords): Promise<File>
       drawInvite(ctx, card, words);
       break;
   }
-  if (card.kind === "monthly") drawFooter(ctx, logo, COLOR.card, COLOR.onForest);
-  else drawFooter(ctx, logo, COLOR.ink, COLOR.ink2);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("the canvas gave no picture");
   return new File([blob], cardFileName(card), { type: "image/png" });
@@ -114,10 +127,8 @@ function drawFooter(ctx: Ink, logo: HTMLImageElement, ink: string, quiet: string
 const GAP = 20;
 
 /** A period's savings over the mosaic of its foods, on the dark green of the Impact page. */
-function drawMonthly(ctx: Ink, card: Extract<ShareCard, { kind: "monthly" }>, words: CardWords) {
+function drawMonthly(ctx: Ink, card: MonthlyCard, words: CardWords) {
   const { t, language } = words;
-  ctx.fillStyle = COLOR.forest;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   const { columns, rows, tiles, more } = mosaicLayout(card.rescued.foods);
   const cell = (INNER - (columns - 1) * GAP) / columns;
   const mosaic = Math.max(0, rows * (cell + GAP) - GAP);
@@ -230,13 +241,7 @@ const RING: readonly FoodIconName[] = [
   "milk",
 ];
 
-function drawMilestone(
-  ctx: Ink,
-  { milestone }: Extract<ShareCard, { kind: "milestone" }>,
-  { t, language }: CardWords,
-) {
-  ctx.fillStyle = COLOR.brandSoft;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
+function drawMilestone(ctx: Ink, { milestone }: MilestoneCard, { t, language }: CardWords) {
   const y = 480;
   RING.forEach((name, index) => {
     const angle = (index / RING.length) * Math.PI * 2 - Math.PI / 2;
@@ -283,10 +288,8 @@ function drawMilestone(
 /** Light modules around a code, as the standard asks for, so a camera can tell it from the card. */
 const QUIET_ZONE = 4;
 
-function drawInvite(ctx: Ink, card: Extract<ShareCard, { kind: "invite" }>, words: CardWords) {
+function drawInvite(ctx: Ink, card: InviteCard, words: CardWords) {
   const { t } = words;
-  ctx.fillStyle = COLOR.panel;
-  ctx.fillRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
   const centered = { align: "center", width: INNER } as const;
   text(ctx, t("shareCard.invite.heading"), CENTER, 160, {
     ...centered,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { components } from "../api/schema";
+import type { ApiImpact } from "../data/speis";
 import { createI18n, type Language } from "../i18n";
 import type { RescuedFood } from "../ui/rescued";
 import { cardFileName, cardText, messageWith, monthlyCard, type ShareCard } from "./cards";
@@ -46,9 +46,7 @@ const milk: RescuedFood["food"] = {
   homemade: false,
 };
 
-const report = (
-  change: Partial<components["schemas"]["ImpactReport"]>,
-): components["schemas"]["ImpactReport"] => ({
+const report = (change: Partial<ApiImpact>): ApiImpact => ({
   range: "month",
   month: "2026-12-01",
   currency: "EUR",
@@ -69,11 +67,8 @@ const report = (
 });
 
 describe("the monthly card", () => {
-  const card = (change: Partial<components["schemas"]["ImpactReport"]> = {}) => {
-    const made = monthlyCard(report(change), new Map([["milk", milk]]));
-    if (!made) throw new Error("no card");
-    return made;
-  };
+  const card = (change: Partial<ApiImpact> = {}) =>
+    monthlyCard(report(change), new Map([["milk", milk]]));
   // Intl puts no-break and thin spaces into numbers and ranges.
   const said = (made: ShareCard, language: Language) =>
     cardText(made, words(language)).replace(/[\u00a0\u2009\u202f]/g, " ");
@@ -111,9 +106,5 @@ describe("the monthly card", () => {
       "Dezember 2026: ~23,40 € gespart, 14 gerettet oder nicht doppelt gekauft, 92 % gegessen oder eingefroren",
     );
     expect(said(old, "en")).toContain("14 rescued or not bought twice");
-  });
-
-  it("does not exist before anything was saved", () => {
-    expect(monthlyCard(report({ rescued_items: 0 }), new Map())).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { components } from "../api/schema";
 import { useFoodMap, useImpact } from "../data/queries";
+import type { ApiImpact } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import type { IsoDate } from "../ui/model";
 import type { RescuedFood } from "../ui/rescued";
@@ -14,7 +14,7 @@ export function ShareSavings({
   report,
   foods,
 }: {
-  report: components["schemas"]["ImpactReport"] | undefined;
+  report: ApiImpact | undefined;
   foods: ReadonlyMap<string, RescuedFood["food"]> | undefined;
 }) {
   const { t } = useTranslation();

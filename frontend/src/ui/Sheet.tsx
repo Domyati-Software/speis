@@ -113,7 +113,9 @@ export function Sheet({
   useSheetExit(wrapper);
   const opener = useRef<HTMLElement | null | undefined>(undefined);
   if (opener.current === undefined && typeof document !== "undefined") {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Focus on the body is no focus: the button that had it was disabled or is gone.
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
   }
 
   useEffect(() => {
