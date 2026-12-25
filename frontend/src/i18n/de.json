@@ -1340,8 +1340,31 @@
       "rescuedKicker": "Eure Ersparnis",
       "howCalculated": "So wird gerechnet",
       "saved": "Warenwert",
-      "rescuedItems_one": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
-      "rescuedItems_other": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
+      "rescued": {
+        "period": {
+          "month": "Diesen Monat",
+          "3m": "In den letzten 3 Monaten",
+          "year": "In den letzten 12 Monaten"
+        },
+        "pastPeriod": {
+          "month": "Im {{month}}",
+          "3m": "In den 3 Monaten bis {{month}}",
+          "year": "In den 12 Monaten bis {{month}}"
+        },
+        "headline_one": "{{period}} {{count}} Artikel gerettet",
+        "headline_other": "{{period}} {{count}} Artikel gerettet",
+        "combined_one": "{{period}} {{count}} Artikel gerettet oder nicht doppelt gekauft",
+        "combined_other": "{{period}} {{count}} Artikel gerettet oder nicht doppelt gekauft",
+        "onlyAvoided_one": "{{period}} {{count}} Artikel nicht doppelt gekauft",
+        "onlyAvoided_other": "{{period}} {{count}} Artikel nicht doppelt gekauft",
+        "none": "{{period}} noch nichts gerettet",
+        "nonePast": "{{period}} nichts gerettet",
+        "avoided_one": "Dazu {{count}} Artikel nicht doppelt gekauft",
+        "avoided_other": "Dazu {{count}} Artikel nicht doppelt gekauft",
+        "including": "Darunter {{names}}",
+        "more_one": "{{count}} weiteres Lebensmittel",
+        "more_other": "{{count}} weitere Lebensmittel"
+      },
       "emptyHero": "Hier seht ihr, was ihr spart, wenn ihr Lebensmittel rechtzeitig esst, einfriert oder nicht doppelt kauft.",
       "usageTitle": "Was aus eurem Essen wurde",
       "usageHeadline": "{{pct}} % gegessen oder eingefroren",

@@ -18,6 +18,8 @@ import {
   useLotName,
   useName,
 } from "../../../../ui/parts";
+import { endsThisMonth } from "../../../../ui/rescued";
+import { SavingsCard } from "../../../../ui/SavingsCard";
 import { Sheet } from "../../../../ui/Sheet";
 import { Spending } from "../../../../ui/Spending";
 import { useUndoable } from "../../../../ui/toast";
@@ -34,6 +36,8 @@ const SAVE_LABELS = {
   freeze: "flows.impact.savedFrozen",
   avoid_duplicate: "flows.impact.savedAvoided",
 } as const;
+
+const NO_FOODS: ReadonlyMap<string, FoodChoice> = new Map();
 
 const COLORS = {
   eaten: "var(--brand-ink)",
@@ -86,7 +90,6 @@ function ImpactPage() {
       ] as const)
     : [];
 
-  const hasEstimates = (impact?.estimated_count ?? 0) > 0;
   const maxTrendCents = impact
     ? Math.max(100, ...impact.months.map((m) => Math.max(m.saved_cents, m.wasted_cents)))
     : 100;
@@ -120,40 +123,11 @@ function ImpactPage() {
         <SkeletonList count={4} />
       ) : (
         <>
-          <section className="flex flex-col gap-3 surface-report p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-on-forest">
-                {t("flows.impact.rescuedKicker")}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowMethod(true)}
-                className="pressable -my-1 min-h-11 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-on-forest"
-              >
-                ~ {t("flows.impact.howCalculated")}
-              </button>
-            </div>
-
-            {impact.rescued_items > 0 ? (
-              <>
-                <div>
-                  <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
-                    {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
-                  </div>
-                  <div className="mt-1 text-xs font-bold text-on-forest">
-                    {t("flows.impact.saved")}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-on-forest">
-                  <span>{t("flows.impact.rescuedItems", { count: impact.rescued_items })}</span>
-                </div>
-              </>
-            ) : (
-              <p className="m-0 text-sm font-semibold text-on-forest">
-                {t("flows.impact.emptyHero")}
-              </p>
-            )}
-          </section>
+          <SavingsCard
+            report={impact}
+            foods={foods ?? NO_FOODS}
+            onExplain={() => setShowMethod(true)}
+          />
           {before &&
             currentMonthTally &&
             (currentMonthTally.thrown_away > 0 || before.tally.thrown_away > 0) && (
@@ -286,7 +260,11 @@ function ImpactPage() {
             </section>
           )}
 
-          <Spending householdId={householdId} months={impact.spending} currency={impact.currency} />
+          <Spending
+            householdId={householdId}
+            months={impact.spending ?? []}
+            currency={impact.currency}
+          />
 
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">
@@ -362,7 +340,11 @@ function ImpactPage() {
 
           <section className="flex flex-col gap-1.5">
             <SectionTitle count={impact.entries.length}>
-              {range === "month" ? t("flows.waste.thisMonth") : t("flows.waste.title")}
+              {range !== "month"
+                ? t("flows.waste.title")
+                : endsThisMonth(impact)
+                  ? t("flows.waste.thisMonth")
+                  : monthName(impact.month as IsoDate, "long")}
             </SectionTitle>
             {impact.entries.length === 0 ? (
               <p className="mx-1 my-0 text-sm font-semibold text-ink-2">

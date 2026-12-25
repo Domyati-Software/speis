@@ -37,6 +37,12 @@ export type ApiBooking = Schemas["Booking"];
 export type ApiCheckOptions = Schemas["CheckOptions"];
 export type ApiLotKey = Schemas["LotKey"];
 
+type LaterImpactFields = "spending" | "rescued_foods" | "avoided_items";
+/** The later fields are missing in a report the phone cached before an update, and in one the old
+ * server answers while a deploy rolls. */
+export type ApiImpact = Omit<Schemas["ImpactReport"], LaterImpactFields> &
+  Partial<Pick<Schemas["ImpactReport"], LaterImpactFields>>;
+
 /**
  * Everything the app reads from and writes to the server, in the API's own shapes.
  * `map.ts` turns them into the screens' view models. Writes go through the outbox in `sync.ts`.
@@ -47,7 +53,7 @@ export interface SpeisData {
   household(householdId: string): Promise<ApiHousehold>;
   stats(householdId: string): Promise<ApiStats>;
   waste(householdId: string, month: string): Promise<Schemas["WasteLog"]>;
-  impact(householdId: string, range: "month" | "3m" | "year"): Promise<Schemas["ImpactReport"]>;
+  impact(householdId: string, range: "month" | "3m" | "year"): Promise<ApiImpact>;
   stock(householdId: string): Promise<ApiStock>;
   foods(householdId: string): Promise<ApiCatalog>;
   barcodes(householdId: string): Promise<Alias[]>;

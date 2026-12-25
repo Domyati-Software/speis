@@ -1340,8 +1340,31 @@
       "rescuedKicker": "Your savings",
       "howCalculated": "How it's calculated",
       "saved": "Food value",
-      "rescuedItems_one": "{{count}} item saved or skipped",
-      "rescuedItems_other": "{{count}} items saved or skipped",
+      "rescued": {
+        "period": {
+          "month": "this month",
+          "3m": "in the last 3 months",
+          "year": "in the last 12 months"
+        },
+        "pastPeriod": {
+          "month": "in {{month}}",
+          "3m": "in the 3 months to {{month}}",
+          "year": "in the 12 months to {{month}}"
+        },
+        "headline_one": "{{count}} item rescued {{period}}",
+        "headline_other": "{{count}} items rescued {{period}}",
+        "combined_one": "{{count}} item rescued or not bought twice {{period}}",
+        "combined_other": "{{count}} items rescued or not bought twice {{period}}",
+        "onlyAvoided_one": "{{count}} item not bought twice {{period}}",
+        "onlyAvoided_other": "{{count}} items not bought twice {{period}}",
+        "none": "Nothing rescued yet {{period}}",
+        "nonePast": "Nothing rescued {{period}}",
+        "avoided_one": "Plus {{count}} item not bought twice",
+        "avoided_other": "Plus {{count}} items not bought twice",
+        "including": "Including {{names}}",
+        "more_one": "{{count}} more food",
+        "more_other": "{{count}} more foods"
+      },
       "emptyHero": "Eat or freeze food near expiry, or skip a purchase you already have at home, to see your savings here.",
       "usageTitle": "What happened to your food",
       "usageHeadline": "{{pct}}% eaten or frozen",

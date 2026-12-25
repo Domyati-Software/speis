@@ -65,6 +65,42 @@ async def test_impact_counts_rescued_near_expiry_and_excludes_far_and_undone(
     assert stats["rescued_cents_this_month"] == 115
 
 
+async def test_rescued_foods_add_up_by_food_and_variety_without_skipped_purchases(
+    anna: Home,
+) -> None:
+    now = datetime.now(ZoneInfo("Europe/Berlin"))
+    soon = (now + timedelta(days=2)).date().isoformat()
+    far = (now + timedelta(days=20)).date().isoformat()
+    bio = anna.key(food_id=MILK, expires_on=soon, variant="Bio")
+    cream = anna.key(food_id=CREAM, expires_on=soon)
+    undone = at(now, command("use_up", lot=cream))
+    await anna.send(
+        at(now, anna.add(MILK, units=4, expires_on=soon, variant="Bio")),
+        at(now, anna.add(MILK, units=1, expires_on=far)),
+        at(now, anna.add(CREAM, units=3, expires_on=soon)),
+        at(now, command("use_up", lot=bio)),
+        at(now, command("use_up", lot=bio)),
+        at(now, command("freeze", lot=bio, to_location_id=anna.freezer, expires_on=far)),
+        at(now, command("use_up", lot=anna.key(food_id=MILK, expires_on=far))),
+        at(now, command("use_up", lot=cream)),
+        undone,
+        at(now, command("undo", event_id=undone["id"])),
+        at(now, command("discard", lot=cream)),
+        at(now, command("avoid_duplicate", food_id=MILK, variant="Bio", units=2)),
+        at(month_start() - timedelta(days=1), command("avoid_duplicate", food_id=CREAM)),
+    )
+
+    report = await anna.get_json("impact")
+
+    assert report["rescued_foods"] == [
+        {"food_id": MILK, "variant": "Bio", "eaten": 2, "frozen": 2},
+        {"food_id": CREAM, "variant": None, "eaten": 1, "frozen": 0},
+    ]
+    assert report["avoided_items"] == 2
+    assert report["rescued_items"] == 4 + 1 + 2
+    assert (await anna.get_json("impact?range=3m"))["avoided_items"] == 3
+
+
 async def test_receipt_price_is_exact_and_teaches_household_price_habit(anna: Home) -> None:
     now = datetime.now().astimezone()
     soon = (now + timedelta(days=1)).date().isoformat()
