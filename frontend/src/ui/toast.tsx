@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
   type ReactNode,
@@ -10,7 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { learnedShelfLife } from "../data/apply";
 import { setMinQuantityCommand } from "../data/commands";
-import { useCommands, useFoodMap, useHousehold, useSpeis } from "../data/queries";
+import { meQuery, useCommands, useFoodMap, useHousehold, useSpeis } from "../data/queries";
 import type { Command, CommandResult } from "../data/speis";
 import { Icon } from "./Icon";
 import { durationLabel, type StockItem } from "./model";
@@ -253,7 +254,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     };
   }, [dismiss]);
 
-  const { sync } = useSpeis();
+  const { data, sync } = useSpeis();
+  // Signing out has saved what was waiting, so there is nothing left to undo.
+  const { data: signedOut } = useQuery({
+    ...meQuery(data),
+    enabled: false,
+    select: (me) => me === null,
+  });
+  useEffect(() => {
+    if (signedOut) dismiss();
+  }, [signedOut, dismiss]);
+
   useEffect(
     () =>
       sync.onResult((result) => {

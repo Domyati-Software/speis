@@ -30,11 +30,11 @@ export function Locations({ household }: { household: Household }) {
     const [moved] = ids.splice(index, 1);
     if (!moved) return;
     ids.splice(index + by, 0, moved);
-    const restore = admin.preview((h) => ({
-      ...h,
-      locations: ids.flatMap((id) => h.locations.filter((l) => l.id === id)),
-    }));
-    void change(() => admin.orderLocations(ids), restore);
+    const { save } = admin.preview(
+      (h) => ({ ...h, locations: ids.flatMap((id) => h.locations.filter((l) => l.id === id)) }),
+      () => admin.orderLocations(ids),
+    );
+    void change(save);
   };
 
   const remove = (location: Location) => {
@@ -50,14 +50,14 @@ export function Locations({ household }: { household: Household }) {
       toast({ message: t("household.errors.last_location"), tone: "error" });
       return;
     }
-    const restore = admin.preview((h) => ({
-      ...h,
-      locations: h.locations.filter((l) => l.id !== location.id),
-    }));
+    const { save, undo } = admin.preview(
+      (h) => ({ ...h, locations: h.locations.filter((l) => l.id !== location.id) }),
+      () => admin.deleteLocation(location.id),
+    );
     toast({
       message: t("household.locations.deleted", { name: location.name }),
-      undo: restore,
-      commit: () => void change(() => admin.deleteLocation(location.id), restore),
+      undo,
+      commit: () => void change(save),
     });
   };
 

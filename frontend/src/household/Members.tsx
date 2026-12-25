@@ -72,15 +72,15 @@ function MemberActions({
     if (await change(() => admin.setRole(member.id, role))) onDone();
   };
   const remove = () => {
-    const restore = admin.preview((h) => ({
-      ...h,
-      members: h.members.filter((m) => m.id !== member.id),
-    }));
+    const { save, undo } = admin.preview(
+      (h) => ({ ...h, members: h.members.filter((m) => m.id !== member.id) }),
+      () => admin.removeMember(member.id),
+    );
     onDone();
     toast({
       message: t("household.removed", { name: member.name }),
-      undo: restore,
-      commit: () => void change(() => admin.removeMember(member.id), restore),
+      undo,
+      commit: () => void change(save),
     });
   };
 

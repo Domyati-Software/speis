@@ -77,6 +77,59 @@ export function useData(): SpeisData {
   return useSpeis().data;
 }
 
+type Unsaved<T> = { change: (shown: T) => T; save: () => Promise<void> };
+
+/**
+ * Changes a page shows while their toast still offers to undo them. They stay out of the cache,
+ * which holds only what the server said, and each reader makes them to that. So an answer that
+ * arrives in the meantime cannot bring back what someone just removed.
+ */
+function unsavedChanges<T>() {
+  let list: readonly Unsaved<T>[] = [];
+  const readers = new Set<() => void>();
+  const update = (next: readonly Unsaved<T>[]) => {
+    list = next;
+    for (const read of readers) read();
+  };
+  return {
+    list: () => list,
+    subscribe(read: () => void) {
+      readers.add(read);
+      return () => void readers.delete(read);
+    },
+    /** `save` sends the change, once however often it is called. Saved, refused or undone, it ends
+     * here, and `refresh` asks the server what holds now. */
+    add(change: Unsaved<T>["change"], request: () => Promise<unknown>, refresh: () => unknown) {
+      let saving: Promise<void> | undefined;
+      const undo = () => {
+        update(list.filter((other) => other !== unsaved));
+        void refresh();
+      };
+      const save = () => {
+        saving ??= request()
+          .then(() => undefined)
+          .finally(undo);
+        return saving;
+      };
+      const unsaved = { change, save };
+      update([...list, unsaved]);
+      return { save, undo };
+    },
+  };
+}
+
+const unsavedHouseholds = unsavedChanges<Household>();
+const unsavedMe = unsavedChanges<Me>();
+
+/** Makes the unsaved changes to what the server said. */
+function useWithUnsaved<T>({ subscribe, list }: ReturnType<typeof unsavedChanges<T>>) {
+  const unsaved = useSyncExternalStore(subscribe, list, list);
+  return useCallback(
+    (saved: T) => unsaved.reduce((shown, { change }) => change(shown), saved),
+    [unsaved],
+  );
+}
+
 export const meQuery = (data: SpeisData) =>
   queryOptions({
     queryKey: keys.me,
@@ -117,21 +170,29 @@ const foodsQuery = ({ data }: Speis, householdId: string) =>
   });
 
 export function useMe() {
-  return useQuery(meQuery(useData()));
+  const withUnsaved = useWithUnsaved(unsavedMe);
+  return useQuery({
+    ...meQuery(useData()),
+    select: useCallback((me: Me | null) => me && withUnsaved(me), [withUnsaved]),
+  });
 }
 
 export function useHousehold(householdId: string) {
   const language = useLanguage();
+  const withUnsaved = useWithUnsaved(unsavedHouseholds);
   return useQuery({
     ...householdQuery(useSpeis(), useQueryClient(), householdId),
     select: useCallback(
-      (household: Household): Household => ({
-        ...household,
-        locations: household.locations.map((place) =>
-          place.defaultNames ? { ...place, name: place.defaultNames[language] } : place,
-        ),
-      }),
-      [language],
+      (saved: Household): Household => {
+        const household = withUnsaved(saved);
+        return {
+          ...household,
+          locations: household.locations.map((place) =>
+            place.defaultNames ? { ...place, name: place.defaultNames[language] } : place,
+          ),
+        };
+      },
+      [language, withUnsaved],
     ),
   });
 }
@@ -865,13 +926,13 @@ export function useHouseholdAdmin(householdId: string) {
   );
   return useMemo(
     () => ({
-      /** Shows a change before the server has it. `restore` takes it back. */
-      preview(change: (household: Household) => Household): () => void {
-        const key = keys.household(householdId);
-        const before = queryClient.getQueryData<Household>(key);
-        if (before) queryClient.setQueryData(key, change(before));
-        return () => queryClient.setQueryData(key, before);
-      },
+      /** Shows a change at once. `save` sends it, `undo` takes it back. */
+      preview: (change: (household: Household) => Household, request: () => Promise<unknown>) =>
+        unsavedHouseholds.add(
+          (shown) => (shown.id === householdId ? change(shown) : shown),
+          request,
+          () => queryClient.invalidateQueries({ queryKey: keys.household(householdId) }),
+        ),
       autoAdd: (enabled: boolean) => data.autoAdd(householdId, enabled).then(store),
       rename: (name: string) => data.renameHousehold(householdId, name).then(store),
       setRole: (userId: string, role: Role) =>
@@ -909,21 +970,20 @@ export function useMyHouseholds() {
         const me = await data.setMainHousehold(householdId);
         queryClient.setQueryData(keys.me, toMe(me));
       },
-      /** Hides the household now. `restore` brings it back if the leave is undone or fails. */
-      hide(householdId: string): () => void {
-        const before = queryClient.getQueryData<Me | null>(keys.me);
-        if (before) {
-          queryClient.setQueryData(keys.me, {
-            ...before,
-            households: before.households.filter((h) => h.id !== householdId),
-          });
-        }
-        return () => queryClient.setQueryData(keys.me, before);
-      },
-      leave: async (householdId: string, userId: string) => {
-        await data.removeMember(householdId, userId);
-        sync.forget(householdId);
-        await queryClient.invalidateQueries({ queryKey: keys.me });
+      /** Takes the household off your list at once. `save` leaves it, `undo` stays in it. */
+      leave(householdId: string, userId: string) {
+        const without = (me: Me): Me => ({
+          ...me,
+          households: me.households.filter((h) => h.id !== householdId),
+        });
+        const request = async () => {
+          await data.removeMember(householdId, userId);
+          sync.forget(householdId);
+          queryClient.setQueryData<Me | null>(keys.me, (me) => me && without(me));
+        };
+        return unsavedMe.add(without, request, () =>
+          queryClient.invalidateQueries({ queryKey: keys.me }),
+        );
       },
     }),
     [data, queryClient, sync],
@@ -976,6 +1036,9 @@ export function useSignOut() {
   const { t } = useTranslation();
   return async () => {
     if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) return false;
+    // The toast that offers to undo a change goes with the session, so the change is saved now.
+    const unsaved = [...unsavedHouseholds.list(), ...unsavedMe.list()];
+    await Promise.allSettled(unsaved.map(({ save }) => save()));
     await signOff(data).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await data.signOut();

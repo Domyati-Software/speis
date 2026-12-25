@@ -1,0 +1,221 @@
+import { expect, type Page, test } from "@playwright/test";
+import { day, foodId, sendCommands, signIn } from "./support";
+
+test.describe.configure({ mode: "parallel" });
+
+/** Sends a change to the server that this page does not know of, as someone else would. */
+async function elsewhere(page: Page, method: string, path: string, body: object) {
+  const answer = await page.evaluate(
+    async ({ method, path, body }) => {
+      const headers = { "content-type": "application/json" };
+      const response = await fetch(path, { method, headers, body: JSON.stringify(body) });
+      return { ok: response.ok, json: await response.json() };
+    },
+    { method, path, body },
+  );
+  expect(answer.ok).toBe(true);
+  return answer.json;
+}
+
+type Place = { id: string; kind: string };
+const placesOf = (page: Page, household: string): Promise<Place[]> =>
+  page.evaluate(async (path) => (await (await fetch(path)).json()).locations, household);
+
+const undoOf = (page: Page) => page.getByRole("button", { name: "Rückgängig" });
+const removeButton = (page: Page, place: string) =>
+  page.getByRole("button", { name: `${place} löschen` });
+
+/** Rests on undo with the keyboard, which stops the toast's time until `endToast`. */
+async function rest(page: Page) {
+  await undoOf(page).focus();
+}
+
+async function endToast(page: Page) {
+  await undoOf(page).blur();
+  await page.clock.fastForward(5000);
+}
+
+async function removePlace(page: Page, place: string) {
+  await removeButton(page, place).press("Enter");
+  await rest(page);
+}
+
+async function openPlaces(page: Page) {
+  await page.getByRole("link", { name: /^Orte/ }).click();
+  await page.getByRole("button", { name: "Ändern", exact: true }).click();
+}
+
+/** Signs in and opens the settings. `renameFreezer` tells an old answer from a newer one. */
+async function settings(page: Page) {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/settings`);
+  await expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Vorratskammer");
+  const household = `/api/households/${id}`;
+  const places = await placesOf(page, household);
+  const idOf = (kind: string) => places.find((place) => place.kind === kind)?.id;
+  const renameFreezer = (name: string) =>
+    elsewhere(page, "PATCH", `${household}/locations/${idOf("freezer")}`, { name });
+  return { id, household, idOf, renameFreezer };
+}
+
+for (const [then, gone] of [
+  ["undone", false],
+  ["saved", true],
+] as const) {
+  test(`a deleted place stays off a list that is still loading, until it is ${then}`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const { household, renameFreezer } = await settings(page);
+    let load = () => {};
+    const held = new Promise<void>((resolve) => {
+      load = resolve;
+    });
+    await page.route(household, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const loading = page.waitForRequest((request) => request.url().endsWith(household));
+    await openPlaces(page);
+    await loading;
+    await removePlace(page, "Vorratskammer");
+    await renameFreezer("Truhe");
+    load();
+    await expect(removeButton(page, "Truhe")).toBeVisible();
+    await expect(removeButton(page, "Vorratskammer")).toBeHidden();
+
+    // The toast ends, and the list asks the server again.
+    await renameFreezer("Eisfach");
+    if (gone) await endToast(page);
+    else await undoOf(page).press("Enter");
+    await expect(removeButton(page, "Eisfach")).toBeVisible();
+    await expect(removeButton(page, "Vorratskammer")).toBeVisible({ visible: !gone });
+    expect(await placesOf(page, household)).toHaveLength(gone ? 2 : 3);
+  });
+}
+
+test("a deleted place that got food meanwhile comes back, and the app says why", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { id, household, idOf } = await settings(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await expect(removeButton(page, "Vorratskammer")).toBeHidden();
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id: await foodId(page, id, "Joghurt"),
+      location_id: idOf("pantry"),
+      expires_on: day(5),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+  await endToast(page);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(removeButton(page, "Vorratskammer")).toBeVisible();
+  expect(await placesOf(page, household)).toHaveLength(3);
+});
+
+test("a second deleted place stays off the list while the first is saved", async ({ page }) => {
+  const { household, renameFreezer } = await settings(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await expect(removeButton(page, "Vorratskammer")).toBeHidden();
+  await renameFreezer("Truhe");
+  await removePlace(page, "Kühlschrank");
+  // The answer that saves the first place still lists the second.
+  await expect(removeButton(page, "Truhe")).toBeVisible();
+  await expect(removeButton(page, "Kühlschrank")).toBeHidden();
+  await undoOf(page).press("Enter");
+  await expect(removeButton(page, "Kühlschrank")).toBeVisible();
+  await expect(removeButton(page, "Vorratskammer")).toBeHidden();
+  expect(await placesOf(page, household)).toHaveLength(2);
+});
+
+test("signing out right after deleting a place still deletes it", async ({ page }) => {
+  const name = `E2E ${crypto.randomUUID().slice(0, 8)}`;
+  const id = await signIn(page, name);
+  await page.goto(`/h/${id}/settings`);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await page.getByRole("button", { name: "Zurück zum Haushalt" }).press("Enter");
+  await rest(page);
+  await page.getByRole("button", { name: "Abmelden" }).press("Enter");
+  await expect(page).toHaveURL(/\/login/);
+  // It is saved, so its undo goes long before the toast's time is up.
+  await expect(undoOf(page)).toBeHidden({ timeout: 2000 });
+  await page.getByLabel("Dein Name").fill(name);
+  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await expect(page).toHaveURL(new RegExp(`/h/${id}`));
+  expect(await placesOf(page, `/api/households/${id}`)).toHaveLength(2);
+});
+
+/** Someone with two households, on the settings page of the one just made. */
+async function twoHouseholds(page: Page) {
+  const { id: first, household } = await settings(page);
+  const { id: second } = await elsewhere(page, "POST", "/api/households", { name: "Berghütte" });
+  await page.goto(`/h/${second}/settings`);
+  const bubble = page.getByTestId("home-bubble");
+  await expect(bubble).toContainText("Berghütte");
+  const sheet = page.getByRole("dialog", { name: "Haushalt wechseln" });
+  return { first, second, household, bubble, sheet };
+}
+
+test("a place deleted in one household stays in the other", async ({ page }) => {
+  await page.clock.install();
+  const { first, second, bubble, sheet } = await twoHouseholds(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await bubble.press("Enter");
+  await rest(page);
+  await sheet
+    .getByRole("button", { name: /Zuhause/ })
+    .first()
+    .press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/h/${first}`));
+  await rest(page);
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).press("Enter");
+  await rest(page);
+  const places = page.getByRole("link", { name: /^Orte/ });
+  await expect(places).toContainText("Vorratskammer");
+  await endToast(page);
+  await expect(undoOf(page)).toBeHidden();
+  await expect.poll(() => placesOf(page, `/api/households/${second}`)).toHaveLength(2);
+  await expect(places).toContainText("Vorratskammer");
+  expect(await placesOf(page, `/api/households/${first}`)).toHaveLength(3);
+});
+
+for (const [then, gone] of [
+  ["undone", false],
+  ["saved", true],
+] as const) {
+  test(`a household someone left stays off their list, until it is ${then}`, async ({ page }) => {
+    await page.clock.install();
+    const { first, second, household, bubble, sheet } = await twoHouseholds(page);
+    await page.getByRole("link", { name: /^Deine Haushalte/ }).click();
+    await page.getByRole("button", { name: "„Berghütte“ verlassen" }).press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/h/${first}$`));
+    await rest(page);
+    // Coming back to the app asks for the list again. The new name shows that it has arrived.
+    await elsewhere(page, "PATCH", household, { name: "Stadtwohnung" });
+    await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+    await expect(bubble).toContainText("Stadtwohnung");
+    await bubble.press("Enter");
+    await rest(page);
+    await expect(sheet.getByText("Stadtwohnung")).toBeVisible();
+    await expect(sheet.getByText("Berghütte")).toBeHidden();
+    await sheet.getByRole("button", { name: "Schließen" }).press("Enter");
+
+    await rest(page);
+    if (gone) await endToast(page);
+    else await undoOf(page).press("Enter");
+    await expect(page).toHaveURL(new RegExp(gone ? `/h/${first}$` : `/h/${second}/settings$`));
+    await bubble.click();
+    await expect(sheet.getByText("Berghütte").first()).toBeVisible({ visible: !gone });
+    const households = () =>
+      page.evaluate(async () => (await (await fetch("/api/me")).json()).households.length);
+    await expect.poll(households).toBe(gone ? 1 : 2);
+  });
+}

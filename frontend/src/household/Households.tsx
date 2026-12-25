@@ -122,18 +122,18 @@ export function Leave({ household }: { household: Household }) {
         ? me.mainHouseholdId
         : me.households.find((h) => h.id !== household.id)?.id;
     if (!next) return;
-    const restore = mine.hide(household.id);
+    const { save, undo } = mine.leave(household.id, me.id);
     await router.navigate({ to: "/h/$householdId", params: { householdId: next } });
     toast({
       message: t("household.leave.done", { name: household.name }),
       undo: () => {
-        restore();
+        undo();
         void router.navigate({
           to: "/h/$householdId/settings",
           params: { householdId: household.id },
         });
       },
-      commit: () => void change(() => mine.leave(household.id, me.id), restore),
+      commit: () => void change(save),
     });
   };
 
