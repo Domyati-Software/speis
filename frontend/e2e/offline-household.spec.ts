@@ -276,8 +276,8 @@ const saveAsEarlierVersion = (page: Page, profile: { lists: string[] } | "failed
     profile,
   );
 
-// The service worker reloads every open tab after an update (`takeover.spec.ts`). These cover the tabs
-// it cannot reach, and what a tab saved just before.
+// A tab of the earlier version does not reload when it opened before a service worker was there, or
+// when the update came while it was still starting.
 for (const [then, failed] of [
   ["saves once more", false],
   ["saves once more after its requests failed", true],
@@ -310,7 +310,8 @@ test("a household someone was removed from while Speis was rolled back stays gon
   await expectRecovery(context, home);
 });
 
-// Nothing on the device tells these apart from a tab that outlived an update, so the household stays.
+// Nothing on the device tells these apart from an open tab after an update, so the household stays. The
+// same can happen after an update, when such a tab heard of the removal.
 for (const [then, copy] of [
   ["an older tab of it saved last", ({ own, shared }) => ({ lists: [own, shared] })],
   ["its requests failed", () => "failed"],
@@ -318,7 +319,7 @@ for (const [then, copy] of [
   string,
   (home: { own: string; shared: string }) => Parameters<typeof saveAsEarlierVersion>[1],
 ][]) {
-  test(`known limit: a household someone was removed from during a rollback shows until the next connection, when the earlier version heard of it and then ${then}`, async ({
+  test(`known limit: a household someone was removed from shows until the next connection, when the earlier version heard of it and then ${then}`, async ({
     page,
     context,
     browser,

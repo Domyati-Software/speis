@@ -15,11 +15,11 @@ export async function getRouter() {
       },
     },
   });
-  if (!import.meta.env.SSR) keepUpdated();
   const speis = await openSession(queryClient);
 
   if (!import.meta.env.SSR) {
     listenForInstall();
+    keepUpdated();
     if (import.meta.env.PROD && "serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js");
     }

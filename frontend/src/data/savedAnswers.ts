@@ -171,12 +171,12 @@ export function createSavedAnswers(
   }
 
   /**
-   * An earlier version saved a copy after this one ran: after a rollback, or in a tab that the
-   * service worker could not reload after the update (`sw.ts`). Nothing tells the two apart, and an
-   * update must not cost the household. So a household goes only when the copy has a profile that does
-   * not list it. A copy has no profile once the request for it failed. Known limit: a removed
-   * household can show until the next connection, if that version lost what it had heard.
-   * `docs/technical-design.md` says how.
+   * An earlier version saved a copy after this one ran: in a page still open after the update, or
+   * after a rollback. Nothing tells the two apart, and an update must not cost the household. So a
+   * household goes only when the copy has a profile that does not list it. A copy has no profile once
+   * the request for it failed. Known limit: if the earlier version heard of a removal and its last
+   * copy does not say so, the old list of that household can show until the next connection.
+   * `docs/technical-design.md` names the ways into it.
    */
   function keepShared(
     saved: IDBObjectStore,

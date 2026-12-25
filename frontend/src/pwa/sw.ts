@@ -1,4 +1,5 @@
 /// <reference lib="webworker" />
+import { clientsClaim } from "workbox-core";
 import {
   addPlugins,
   cleanupOutdatedCaches,
@@ -46,39 +47,9 @@ registerRoute(
   "POST",
 );
 
-/** How long a page has to reload itself before the worker does it. */
-const RELOAD_MS = 3_000;
-let firstInstall = false;
-
-/** Reloads this page, unless it has done so itself. It then has another id. */
-async function reload(id: string) {
-  const page = (await self.clients.get(id)) as WindowClient | undefined;
-  // Firefox does not load a page again at an address with a `#`.
-  await page?.navigate(page.url.replace(/#.*/, ""));
-}
-
-/**
- * No page of an earlier version may stay open, as it would go on saving in its own way. A page
- * reloads itself when a new version takes over, at the screen it shows (`update.ts`). A page of an
- * earlier version can miss that. The worker then reloads it, at the address it was opened at, which
- * is all a worker knows.
- */
-async function takeOver() {
-  await self.clients.claim();
-  if (firstInstall) return;
-  const before = await self.clients.matchAll({ type: "window" });
-  // Nothing waits for this. A page loads only once the worker is active, so waiting would block both.
-  setTimeout(() => {
-    for (const { id } of before) reload(id).catch(() => undefined);
-  }, RELOAD_MS);
-}
-
-// A new version takes over at once.
+// A new version takes over at once, and `update.ts` reloads the open pages onto it.
 void self.skipWaiting();
-self.addEventListener("install", () => {
-  firstInstall = !self.registration.active;
-});
-self.addEventListener("activate", (event) => event.waitUntil(takeOver()));
+clientsClaim();
 
 self.addEventListener("push", (event) => {
   const push = event.data?.json() as Push | undefined;
