@@ -1907,6 +1907,8 @@
       "cookBody": "When dinner is done, say what ran out and what is left. Speis adjusts your stock and can put the leftovers in the fridge.",
       "botsNew": "Ask the AI you already use",
       "botsBody": "Gemini, ChatGPT and Claude can check your stock, match your recipes and add to the list.",
+      "syncNew": "Speis asks before it is wrong",
+      "syncBody": "A kitchen changes without anyone telling the app. Speis asks about food nobody has confirmed for a while. One tap answers: still here, less or gone.",
       "notTitle": "When Speis isn’t the right pick",
       "notNutrition": "You want calories, macros or a weekly meal plan. Speis tracks what’s at home.",
       "notStores": "You shop outside Germany and Austria. Other receipts only work when Speis can read every price.",
@@ -2044,6 +2046,22 @@
       "portion": "1 portion · Tomorrow",
       "used": "Used up",
       "back": "Back to recipe"
+    },
+    "check": {
+      "when": "Sunday · 10:15 am",
+      "title": "Is that",
+      "accent": "still right?",
+      "body": "Someone ate the yogurt and told nobody. Speis asks, you tap.",
+      "yogurt": "Yogurt",
+      "gone": "Gone",
+      "again": "Check again",
+      "also": "Speis also asks",
+      "shopWhen": "After a shop",
+      "shopAsk": "Still have the open milk from Saturday?",
+      "pushWhen": "In your reminder",
+      "pushAsk": "Yogurt expires today. Also: is the milk still there?",
+      "freezerWhen": "From the freezer",
+      "freezerAsk": "Ice cream has been frozen for 4 months. Eat it this week?"
     },
     "faq": {
       "title": "Common questions",

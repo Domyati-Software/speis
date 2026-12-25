@@ -49,7 +49,6 @@ export function KitchenDemo({
         </>
       }
       body={t(milkUsed ? "landing.kitchen.empty" : "landing.kitchen.body")}
-      teaches="dates"
     >
       <div className="kitchen-scene">
         <div className="kitchen-stock">
@@ -155,7 +154,6 @@ export function ShoppingDemo({
       when={t("landing.shopping.when")}
       title={t("landing.shopping.title")}
       body={t(items.milk ? "landing.shopping.restocked" : "landing.shopping.body")}
-      teaches="restock"
     >
       <div className="shopping-scene">
         <div className="shopping-preview" id="shopping-list">

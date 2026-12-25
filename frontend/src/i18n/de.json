@@ -1907,6 +1907,8 @@
       "cookBody": "Nach dem Kochen sagt ihr, was leer ist und was übrig blieb. Speis passt den Vorrat an und legt Reste auf Wunsch in den Kühlschrank.",
       "botsNew": "Fragt die KI, die ihr schon nutzt",
       "botsBody": "Gemini, ChatGPT und Claude sehen in euren Vorrat, gleichen eure Rezepte ab und ergänzen die Liste.",
+      "syncNew": "Speis fragt, bevor es falsch liegt",
+      "syncBody": "Eine Küche ändert sich, ohne dass es jemand einträgt. Speis fragt nach dem, was länger niemand bestätigt hat. Ein Tipp genügt: noch da, weniger oder weg.",
       "notTitle": "Wann Speis nicht passt",
       "notNutrition": "Ihr wollt Kalorien, Makros oder einen Wochenplan. Speis kennt, was zu Hause liegt.",
       "notStores": "Ihr kauft außerhalb von Deutschland und Österreich ein. Andere Bons klappen nur, wenn Speis jeden Preis lesen kann.",
@@ -2044,6 +2046,22 @@
       "portion": "1 Portion · Morgen",
       "used": "Verbraucht",
       "back": "Zurück zum Rezept"
+    },
+    "check": {
+      "when": "Sonntag · 10:15 Uhr",
+      "title": "Stimmt das",
+      "accent": "noch?",
+      "body": "Jemand hat den Joghurt gegessen und nichts gesagt. Speis fragt, ihr tippt.",
+      "yogurt": "Joghurt",
+      "gone": "Weg",
+      "again": "Nochmal prüfen",
+      "also": "Speis fragt auch",
+      "shopWhen": "Nach dem Einkauf",
+      "shopAsk": "Noch Milch vom Samstag da? War schon offen.",
+      "pushWhen": "In eurer Erinnerung",
+      "pushAsk": "Joghurt läuft heute ab. Und: Ist Milch noch da?",
+      "freezerWhen": "Aus dem Gefrierfach",
+      "freezerAsk": "Eis ist seit 4 Monaten eingefroren. Diese Woche essen?"
     },
     "faq": {
       "title": "Häufige Fragen",

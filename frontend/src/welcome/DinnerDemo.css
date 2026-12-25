@@ -1,6 +1,18 @@
+/* The assistants a household can ask, beside the lesson. */
+.assistant-logos {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+.assistant-logos img {
+  width: 46px;
+  height: 46px;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--cream);
+}
 .assistant-scene {
   padding: clamp(26px, 3vw, 48px);
-  border-radius: 36px;
   display: grid;
   place-items: center;
   background:
@@ -177,12 +189,6 @@
   border-top: 1px dashed #c5c6b5;
 }
 .recipe-undo {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  cursor: pointer;
-  min-height: 44px;
-  font-weight: 740;
   float: right;
 }
 .save-portion {
@@ -251,7 +257,6 @@
 @media (max-width: 767px) {
   .recipe-scene,
   .assistant-scene {
-    border-radius: 24px;
     padding-inline: 6%;
   }
   .assistant-scene {

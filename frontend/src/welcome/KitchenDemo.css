@@ -5,7 +5,6 @@
   isolation: isolate;
   overflow: clip;
   padding: clamp(60px, 6vw, 94px) 20px 30px;
-  border-radius: 36px;
   background: #e8cb9d;
 }
 .kitchen-scene::before {
@@ -226,22 +225,6 @@
 .shopping-progress progress {
   flex: 1;
   width: 0;
-  height: 7px;
-  appearance: none;
-  border: none;
-  background: #dfeadd;
-  border-radius: 999px;
-  overflow: hidden;
-}
-.shopping-progress progress::-webkit-progress-bar {
-  background: #dfeadd;
-}
-.shopping-progress progress::-webkit-progress-value {
-  background: #147247;
-  border-radius: 999px;
-}
-.shopping-progress progress::-moz-progress-bar {
-  background: #147247;
 }
 .grocery-bag {
   position: absolute;
@@ -390,7 +373,6 @@
   }
   .kitchen-scene {
     padding: clamp(48px, 15vw, 88px) 12px 18px;
-    border-radius: 24px;
   }
   .kitchen-stock li {
     min-height: 48px;
@@ -409,7 +391,6 @@
     width: 45px;
   }
   .shopping-scene {
-    border-radius: 24px;
     padding-inline: 6%;
   }
   .shopping-scene .shopping-aware-note {

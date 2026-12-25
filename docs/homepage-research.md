@@ -59,6 +59,12 @@ Grocy already prioritizes dishes by expiry and KitchenPal lets cooks deduct food
 
 See [dinner selection and stock changes](../frontend/src/recipes/model.ts) and the [finished cooking screen](../frontend/src/recipes/CookSheet.tsx). An ingredient being present doesn’t guarantee enough for every serving. The example says three of four ingredients are at home.
 
+### Sunday · Speis asks what is still true
+
+Stock goes wrong when someone eats without telling the app. End the story with the questions Speis asks to catch up. The visitor answers a fridge check of three foods with **Still here**, **Less** or **Gone**. Beside it stand three other moments, each in the app’s own words: the question about an older open pack after a shop, the fridge check question that rides along in the expiry reminder, and the note about food frozen for months.
+
+See [which lots the check asks about](../frontend/src/ui/drift.ts), the [question after a purchase](../frontend/src/add/ReplacementPrompt.tsx) and the [reminder texts](../backend/src/speis/notifications/text.py). The reasons on the example cards use the app’s wording. The days in them are made up for the story.
+
 ## How much work each app asks for
 
 Second pass on 24 December 2026, for the comparison section under the hero. I read each product’s public pages for how food gets in, what a receipt scan costs and what keeps the stock current. Nothing here was tested in the apps. “Not stated” means the page doesn’t mention it.
@@ -95,9 +101,10 @@ Second pass on 24 December 2026, for the comparison section under the hero. I re
 | Dates are estimated for you | Expireless and Mealyo also propose dates | The Speis estimate learns from the household’s own package dates |
 | The list fills itself | Pastro, Well Stockd, SeePantry, Grocy and Fango restock too | True for Speis, shown as a convenience, not as a difference |
 | Cooking updates your kitchen | After cooking, Speis asks for each ingredient whether it is used up, and can store the leftover portions | No other app was checked for this, so the card makes no comparison |
+| Speis asks before it is wrong | Speis asks about food nobody confirmed for a while: in the fridge check, after a shop, in the reminder and for food frozen over three months | Pantry Assistant also offers check-ins about what’s still there, so the card makes no comparison |
 | Ask Gemini, ChatGPT or Claude | Well Stockd, Pantry Assistant, Savera and CoPantry connect assistants as well | Shown as a bonus card |
 
-Each step of the story is named with one of these cards, and the picked step shows it in full above its demo: corrections with the receipt, dates with the kitchen, the list with the shop, assistants with the chat and cooking with the recipe. The cards that fit no single step, email and store coverage, stand below the story with the one on when Speis is the wrong choice.
+Each step of the story is named with one of these cards, and the picked step shows it in full above its demo: corrections with the receipt, dates with the kitchen, the list with the shop, assistants with the chat, cooking with the recipe and the questions Speis asks with a fridge check. The cards that fit no single step, email and store coverage, stand below the story with the one on when Speis is the wrong choice.
 
 The cards compare against ways of working, not named brands. The last card says when Speis is the wrong choice: for nutrition tracking, for stores outside Germany and Austria and for receipts Speis can’t read fully.
 

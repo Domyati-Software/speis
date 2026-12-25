@@ -1,78 +1,105 @@
-import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import {
+  Children,
+  type CSSProperties,
+  createContext,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
+import { Elsewhere } from "./Swap";
+import { lively } from "./useSeen";
 
-type StepId = "ereceipts" | "problem" | "shopping" | "assistant" | "recipes";
-
-/** What a step can teach about Speis. */
-const lessons = {
-  learn: "people",
-  dates: "calendar",
-  restock: "basket",
-  bots: "sparkle",
-  cook: "pot",
+/** The steps of the story and the one thing each teaches about Speis. `old` is the chore it
+ *  replaces, for the lessons other apps were checked against. */
+const steps = {
+  ereceipts: { lesson: "learn", icon: "people", old: "landing.swap.learnOld" },
+  problem: { lesson: "dates", icon: "calendar", old: "landing.swap.datesOld" },
+  shopping: { lesson: "restock", icon: "basket", old: "landing.swap.restockOld" },
+  assistant: { lesson: "bots", icon: "sparkle", old: null },
+  recipes: { lesson: "cook", icon: "pot", old: null },
+  check: { lesson: "sync", icon: "fridgeCheck", old: null },
 } as const;
+type StepId = keyof typeof steps;
+const isStep = (id: string): id is StepId => id in steps;
 
 const Steps = createContext<{ open: StepId; show: (id: StepId) => void }>({
   open: "ereceipts",
   show: () => {},
 });
 
+/** Beside the list a demo follows the page down. Where the list ends it is pushed up under the
+ *  header: this scrolls it back out. */
+function reach(stage: HTMLElement | null, behavior: ScrollBehavior) {
+  if (!stage) return;
+  const hidden = Number.parseFloat(getComputedStyle(stage).top) - stage.getBoundingClientRect().top;
+  if (hidden > 0) window.scrollBy({ top: -hidden, behavior });
+}
+
 /**
- * Five steps in a list. The open one shows what it teaches and its demo: beside the list on a wide
- * screen, where every demo keeps its place so that picking a step moves nothing, and under its own
- * heading on a phone. All demos stay mounted, so what a visitor did in one still counts in the
- * next. A link into a closed step opens it first.
+ * The steps of the story in a list. The open one shows what it teaches and its demo: beside the
+ * list on a wide screen, where every demo keeps its place so that picking a step moves nothing,
+ * and under its own heading on a phone. All demos stay mounted, so what a visitor did in one
+ * still counts in the next. A link into a closed step opens it first.
  */
 export function Story({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<StepId>("ereceipts");
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    /** Opens the step around a link's target. Returns the target if it is in the story. */
-    function reveal(hash: string) {
+    function go(hash: string) {
       const target = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
       const step = target?.closest<HTMLElement>(".story-step");
-      if (!target || !step || !list.current?.contains(step)) return null;
-      flushSync(() => setOpen(step.id as StepId));
-      return { target, step };
-    }
-    function go(hash: string) {
-      const found = reveal(hash);
-      if (!found) return;
-      const { target, step } = found;
-      if (target !== step) {
-        target.scrollIntoView();
-        return;
+      if (!target || !step || !isStep(step.id)) return;
+      const id = step.id;
+      flushSync(() => setOpen(id));
+      const stage = step.querySelector<HTMLElement>(".story-stage");
+      if (step.getClientRects().length > 0) {
+        // A phone shows the step as one block. A link into its demo goes to that part.
+        (stage?.contains(target) ? target : step).scrollIntoView();
+      } else {
+        // On a wide screen the step has no box of its own: its row sits in the list, its demo
+        // beside it. Both have to be on the screen.
+        list.current?.scrollIntoView();
+        step.querySelector(".story-copy")?.scrollIntoView({ block: "nearest" });
+        reach(stage, "instant");
       }
-      // On a wide screen the step has no box of its own: its two halves sit in the list's grid.
-      (step.getClientRects().length > 0 ? step : list.current)?.scrollIntoView();
-      step.querySelector<HTMLElement>("h3 button")?.focus({ preventScroll: true });
-    }
-    function follow(event: MouseEvent) {
-      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey) return;
-      if (!(event.target instanceof Element)) return;
-      const link = event.target.closest<HTMLAnchorElement>('a[href^="#"]');
-      // The browser jumps right after this. By then the target has to be on the page. The same
-      // link twice changes no hash, so the scroll cannot wait for that event.
-      if (link && reveal(link.hash)) setTimeout(() => go(link.hash));
+      if (target === step) step.querySelector("button")?.focus({ preventScroll: true });
     }
     const moved = () => go(location.hash);
+    /** The same link twice changes no hash, so no event follows. */
+    function again(event: globalThis.MouseEvent) {
+      if (event.defaultPrevented || event.button) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link =
+        event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href^="#"]');
+      // After the browser's own jump, which would drop the focus.
+      if (link && link.hash === location.hash) setTimeout(moved);
+    }
     // React cannot flush a change while it is still mounting this.
     const first = setTimeout(moved);
-    document.addEventListener("click", follow);
+    document.addEventListener("click", again);
     window.addEventListener("hashchange", moved);
     return () => {
       clearTimeout(first);
-      document.removeEventListener("click", follow);
+      document.removeEventListener("click", again);
       window.removeEventListener("hashchange", moved);
     };
   }, []);
 
   return (
     <Steps value={{ open, show: setOpen }}>
-      <ol className="story-list" ref={list}>
+      <ol
+        className="story-list"
+        ref={list}
+        style={{ "--steps": Children.count(children) } as CSSProperties}
+      >
         {children}
       </ol>
     </Steps>
@@ -85,7 +112,7 @@ export function StoryStep({
   title,
   body,
   extra,
-  teaches,
+  art,
   children,
 }: {
   id: StepId;
@@ -94,31 +121,42 @@ export function StoryStep({
   body: string;
   /** Stands in the row, under the story sentence. */
   extra?: ReactNode;
-  /** The one thing about Speis this step shows. */
-  teaches: keyof typeof lessons;
+  /** Stands beside the lesson. */
+  art?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { open, show } = useContext(Steps);
   const active = open === id;
-  const button = useRef<HTMLButtonElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const { lesson, icon, old } = steps[id];
 
-  function choose() {
-    const before = button.current?.getBoundingClientRect().top ?? 0;
+  function choose({ currentTarget }: MouseEvent<HTMLButtonElement>) {
+    const before = currentTarget.getBoundingClientRect().top;
     flushSync(() => show(id));
     // On a phone a taller step above may just have closed. The heading stays under the finger.
-    const after = button.current?.getBoundingClientRect().top ?? 0;
-    if (after !== before) window.scrollBy({ top: after - before, behavior: "instant" });
+    const moved = currentTarget.getBoundingClientRect().top - before;
+    if (moved) window.scrollBy({ top: moved, behavior: "instant" });
+    reach(stage.current, lively() ? "smooth" : "instant");
+    // The address names the open step, so Back returns to it. The page stays where it is.
+    void navigate({
+      to: ".",
+      search: true,
+      hash: id,
+      replace: true,
+      resetScroll: false,
+      hashScrollIntoView: false,
+    });
   }
 
   return (
-    <li className="story-step" id={id} data-open={active || undefined} data-lesson={teaches}>
+    <li className="story-step" id={id} data-open={active || undefined} data-lesson={lesson}>
       <div className="story-copy">
         <span className="feature-label">{when}</span>
         <h3>
           <button
             type="button"
-            ref={button}
             aria-expanded={active}
             aria-controls={`${id}-demo`}
             onClick={choose}
@@ -129,35 +167,17 @@ export function StoryStep({
         <p className="story-body">{body}</p>
         {extra}
         <p className="story-hint">
-          <Icon name={lessons[teaches]} size={18} />
-          {t(`landing.swap.${teaches}New`)}
+          <Icon name={icon} size={18} />
+          {t(`landing.swap.${lesson}New`)}
         </p>
       </div>
-      <div id={`${id}-demo`} className="story-stage">
+      <div id={`${id}-demo`} className="story-stage" ref={stage}>
         <div className="story-lesson">
-          {teaches === "bots" && (
-            <span className="swap-bots">
-              {(["gemini", "chatgpt", "claude"] as const).map((bot) => (
-                <img
-                  key={bot}
-                  src={`/assistant-icons/${bot}.svg`}
-                  alt=""
-                  width="34"
-                  height="34"
-                  loading="lazy"
-                />
-              ))}
-            </span>
-          )}
+          {art}
           <div>
-            {teaches !== "bots" && teaches !== "cook" && (
-              <p className="swap-old">
-                <span className="swap-tag">{t("landing.swap.elsewhere")}</span>{" "}
-                {t(`landing.swap.${teaches}Old`)}
-              </p>
-            )}
-            <strong className="story-teaches">{t(`landing.swap.${teaches}New`)}</strong>
-            <p className="story-why">{t(`landing.swap.${teaches}Body`)}</p>
+            {old && <Elsewhere chore={t(old)} />}
+            <strong className="story-teaches">{t(`landing.swap.${lesson}New`)}</strong>
+            <p className="story-why">{t(`landing.swap.${lesson}Body`)}</p>
           </div>
         </div>
         {children}

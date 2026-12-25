@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ASSISTANT_PROVIDERS } from "../ui/AssistantProviders";
 import { Icon } from "../ui/Icon";
 import { FoodIcon } from "../ui/parts";
 import { StorageArt } from "../ui/StorageArt";
@@ -45,7 +46,20 @@ export function Assistant({
         </>
       }
       body={t("landing.assistant.body")}
-      teaches="bots"
+      art={
+        <span className="assistant-logos">
+          {ASSISTANT_PROVIDERS.map(({ id }) => (
+            <img
+              key={id}
+              src={`/assistant-icons/${id}.svg`}
+              alt=""
+              width="34"
+              height="34"
+              loading="lazy"
+            />
+          ))}
+        </span>
+      }
     >
       <div className="assistant-scene">
         <div className="assistant-chat">
@@ -154,7 +168,6 @@ export function RecipeDemo({
       when={t(saved ? "landing.recipe.later" : "landing.recipe.when")}
       title={title}
       body={caption}
-      teaches="cook"
     >
       <div className="recipe-scene">
         <img src="/landing/pasta.svg" alt="" width="250" height="250" loading="lazy" />

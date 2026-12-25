@@ -65,8 +65,7 @@
   border-radius: clamp(26px, 3.4vw, 44px);
   box-shadow: 8px 10px 0 var(--edge);
 }
-.effort-card h3,
-.swap-new {
+.effort-card h3 {
   font: 650 clamp(26px, 3vw, 40px) / 1.05 var(--font-display);
   letter-spacing: -0.045em;
 }
@@ -161,111 +160,6 @@
   text-underline-offset: 4px;
 }
 
-/* What fits no single step of the story: two chores Speis takes over, and when it is the wrong pick. */
-.swaps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 22px);
-  margin-top: clamp(40px, 5vw, 72px);
-}
-.swap {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: clamp(20px, 2.2vw, 30px);
-  border: 2px solid var(--edge);
-  border-radius: 28px;
-  background: var(--paper);
-  box-shadow: var(--hard);
-}
-.swap[data-swap="stores"] {
-  background: var(--sky);
-  color: var(--deep);
-}
-.swaps > li > .swap {
-  height: 100%;
-}
-.swap.swap-honest {
-  border-style: dashed;
-  background: none;
-  box-shadow: none;
-}
-.swap-icon,
-.swap-bots {
-  flex-shrink: 0;
-}
-.swap-icon {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 2px solid var(--edge);
-  border-radius: 50%;
-  background: var(--lime);
-  color: var(--deep);
-}
-.speis-public .swap-old {
-  color: inherit;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.6;
-}
-.swap-tag {
-  margin-right: 4px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--tomato);
-  color: #2a0d05;
-  font-size: 12px;
-  font-weight: 880;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-.swap-new {
-  display: block;
-  margin-block: 6px;
-  font-size: clamp(24px, 2.2vw, 30px);
-  text-wrap: balance;
-}
-.speis-public .swap-body {
-  color: inherit;
-  font-size: 16px;
-  line-height: 1.5;
-}
-.swap-bots {
-  display: flex;
-  gap: 8px;
-}
-.swap-bots img {
-  width: 46px;
-  height: 46px;
-  padding: 8px;
-  border-radius: 50%;
-  background: var(--cream);
-}
-.swap-reasons {
-  display: grid;
-  gap: 10px;
-}
-.swap-reason {
-  display: flex;
-  gap: 10px;
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 1.45;
-}
-.swap-reason svg {
-  flex-shrink: 0;
-  margin-top: 3px;
-  color: var(--tomato-ink);
-}
-
-@media (max-width: 899px) {
-  .swaps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @media (max-width: 767px) {
   .effort-math {
     grid-template-columns: minmax(0, 1fr);

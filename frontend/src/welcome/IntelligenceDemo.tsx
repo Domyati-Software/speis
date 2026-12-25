@@ -139,7 +139,7 @@ export function IntelligenceDemo({ scan, setScan }: { scan: Scan; setScan: (scan
           </div>
         ) : (
           <div className="demo-actions">
-            <a className="demo-view" href="#journey">
+            <a className="demo-view" href="#ocr">
               {t("landing.demo.continue")} <Icon name="down" size={17} />
             </a>
             <button type="button" className="demo-replay" onClick={() => show(null)}>
@@ -168,11 +168,10 @@ export function ReceiptGuide({ receipt }: { receipt: Receipt }) {
       when={t("landing.ocr.when")}
       title={t("landing.ocr.title")}
       body={t("landing.ocr.body")}
-      teaches="learn"
       extra={
         <ul className="receipt-ways">
           {ways.map(([icon, way]) => (
-            <li key={way} id={way === "mail" ? "receipt-mail" : undefined}>
+            <li key={way} id={`receipt-${way}`}>
               <Icon name={icon} size={16} />
               {t(`landing.tape.${way}`)}
             </li>

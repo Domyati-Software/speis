@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ReceiptStores, STORES } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
 import { FoodIcon } from "../ui/parts";
+import { CheckDemo } from "./CheckDemo";
 import { Assistant, RecipeDemo } from "./DinnerDemo";
 import { type Scan, useDemoFoods } from "./demoFoods";
 import { Effort } from "./Effort";
@@ -16,10 +17,13 @@ import { lively, useAway, useSeen } from "./useSeen";
 
 import "./illustrations.css";
 import "./Landing.css";
+import "./Story.css";
+import "./Swap.css";
 import "./Hero.css";
 import "./IntelligenceDemo.css";
 import "./KitchenDemo.css";
 import "./DinnerDemo.css";
+import "./CheckDemo.css";
 import "./Motion.css";
 
 function StartLink({ bottom = false }: { bottom?: boolean }) {
@@ -151,7 +155,7 @@ export function Landing() {
   const lean = useLean();
   useSeen(
     main,
-    ".store-line, .effort h2, .effort-card, .kitchen-story h2, .story-list, .swaps > li, .site-faq, .site-cta",
+    ".store-line, .effort h2, .effort-card, .kitchen-story h2, .story-list, .swap, .site-faq, .site-cta",
   );
   useAway(main, ".pantry-hero, .tapes, .effort-card, .kitchen-story, .site-cta");
   return (
@@ -206,6 +210,7 @@ export function Landing() {
               listed={!!list.parmesan}
               toggleParmesan={toggleParmesan}
             />
+            <CheckDemo />
           </Story>
           <MoreSwaps />
         </section>
