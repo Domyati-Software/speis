@@ -62,6 +62,8 @@ const TILE_SIZE = {
   lg: { className: "size-11 rounded-xl text-control", showLabel: false },
   xl: { className: "size-14 rounded-2xl text-lg", showLabel: true },
   category: { className: "size-12 rounded-xl text-lead", showLabel: false },
+  /** The food a sheet is about, in its header. */
+  sheet: { className: "size-12 rounded-2xl text-lead", showLabel: false },
   hero: { className: "size-[68px] rounded-2xl text-title", showLabel: true },
   card: {
     className: "size-[clamp(76px,14dvh,120px)] rounded-3xl text-[clamp(26px,5dvh,40px)]",
