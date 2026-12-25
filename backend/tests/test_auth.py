@@ -54,12 +54,22 @@ async def test_sign_in_creates_a_user_and_a_session(
     }
 
 
+@pytest.mark.parametrize(
+    ("next_path", "target"),
+    [
+        pytest.param("/", "/open/home", id="homepage"),
+        pytest.param("/en", "/open/home", id="english homepage"),
+        pytest.param("/?x=1", "/open/home", id="homepage with a query"),
+        pytest.param("/#top", "/open/home", id="homepage with a fragment"),
+        pytest.param("/en/impressum", "/en/impressum", id="another public page"),
+    ],
+)
 async def test_sign_in_from_the_homepage_opens_the_household_not_the_homepage(
-    client: AsyncTestClient, fake_google: FakeGoogle
+    client: AsyncTestClient, fake_google: FakeGoogle, next_path: str, target: str
 ) -> None:
-    response = await sign_in(client, fake_google, next_path="/")
+    response = await sign_in(client, fake_google, next_path=next_path)
 
-    assert response.headers["location"] == "/open/home"
+    assert response.headers["location"] == target
 
 
 async def test_signing_in_again_updates_the_same_user_and_keeps_the_household(

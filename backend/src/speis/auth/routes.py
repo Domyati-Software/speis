@@ -2,6 +2,7 @@ import hmac
 import time
 from datetime import datetime
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 
 import httpx
 from litestar import Controller, Request, Response, get, post
@@ -31,6 +32,7 @@ from speis.domain import Locale
 SIGN_IN_FAILED = "/login?error=sign_in_failed"
 # Opens the household or the welcome steps.
 SIGNED_IN = "/open/home"
+HOMEPAGES = ("/", "/en")
 
 
 def redirect_uri(settings: Settings) -> str:
@@ -95,8 +97,8 @@ class AuthController(Controller):
         capture_sign_in(
             analytics, user_id, provider="google", email=identity.email, created=created
         )
-        # On a first sign-in the device keeps no account yet, so "/" would show the public homepage.
-        target = SIGNED_IN if flow.next == "/" else flow.next
+        # On a first sign-in the device keeps no account yet, so it would show the public homepage.
+        target = SIGNED_IN if urlsplit(flow.next).path in HOMEPAGES else flow.next
         return Redirect(target, cookies=[session_cookie(token), cleared_flow])
 
     @post("/logout", status_code=204)
