@@ -109,7 +109,7 @@ test("someone who lives alone ticks the list off in the shopping mode", async ({
   context,
 }) => {
   const id = await signIn(page);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   const start = page.getByRole("button", { name: "Ich bin einkaufen" });
   await expect(page.getByRole("combobox", { name: "Etwas hinzufügen" })).toBeVisible();
   await expect(start).toBeHidden();
