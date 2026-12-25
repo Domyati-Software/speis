@@ -244,7 +244,7 @@ test("Enter on another button during a touch does not make it press the second a
   page,
 }) => {
   const { sent, answer } = await eatLastYoghurt(page);
-  const hint = page.getByRole("button", { name: "Einladungshinweis ausblenden" });
+  const hint = page.getByRole("button", { name: "Einladungsvorschlag ausblenden" });
   await hint.focus();
   const touch = await finger(page);
   await touch.down({ x: 145, y: middleOf(await boxOf(undoOf(page))).y });
