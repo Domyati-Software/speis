@@ -15,9 +15,10 @@ const REQUESTS = {
   firstCheck: /\/first-check$/,
   foods: /\/foods$/,
   household: /\/households\/[^/]+$/,
+  impact: /\/impact$/,
   imports: /\/ebon-imports$/,
-  mcpConnections: /\/mcp-tokens$/,
   me: /\/api\/me$/,
+  recipes: /\/recipes$/,
   stock: /\/stock$/,
 };
 type Name = keyof typeof REQUESTS;
@@ -54,13 +55,14 @@ async function savedAnswers(page: Page) {
 
 const savedNames = async (page: Page) => (await savedAnswers(page)).names;
 
-async function add(page: Page, householdId: string, name: string) {
+/** Home lists food by name in its last three days. */
+async function add(page: Page, householdId: string, name: string, daysLeft = 1) {
   await sendCommands(page, householdId, [
     {
       type: "add",
       food_id: await foodId(page, householdId, name),
       location_id: await fridge(page, householdId),
-      expires_on: day(10),
+      expires_on: day(daysLeft),
       date_kind: "best_before",
       units: 1,
     },
@@ -108,7 +110,7 @@ const openWithoutConnection = (page: Page, path: string, names = HOME) =>
  * save after that has been saved, as its clock runs on. */
 async function useOlderTab(page: Page) {
   await asksInVain(page, ["household", "stock"], 1, () =>
-    page.getByRole("link", { name: "Vorrat" }).click(),
+    page.getByRole("link", { name: "Vorrat", exact: true }).click(),
   );
   await page.clock.fastForward(4_000);
 }
@@ -132,8 +134,8 @@ test("a household the server has not confirmed for a week is gone, whatever was 
 }) => {
   await savedHome(page);
   await cutOff(context);
-  await context.route("**/mcp-tokens", (route) => route.fulfill({ status: 404, json: {} }));
-  const confirmed = HOME.filter((name) => name !== "mcpConnections");
+  await context.route("**/ebon-imports", (route) => route.fulfill({ status: 404, json: {} }));
+  const confirmed = HOME.filter((name) => name !== "imports");
   const now = Date.now();
   await page.clock.install({ time: now + 6 * DAY_MS });
   await openWithoutConnection(page, "/open/home", confirmed);
@@ -185,7 +187,7 @@ async function expectGone(context: BrowserContext, { own, list }: { own: string;
   const fresh = await context.newPage();
   await fresh.goto(list);
   await expect(fresh).toHaveURL(`/h/${own}`);
-  await expect(fresh.getByRole("link", { name: "Vorrat" })).toBeVisible();
+  await expect(fresh.getByRole("link", { name: "Vorrat", exact: true })).toBeVisible();
   expect((await savedAnswers(fresh)).households).toEqual([own]);
 }
 
@@ -212,7 +214,7 @@ for (const [clock, offset] of [
     const connected = await context.newPage();
     await connected.goto("/open/home");
     await expect(connected).toHaveURL(`/h/${home.own}`);
-    await expect(connected.getByRole("link", { name: "Vorrat" })).toBeVisible();
+    await expect(connected.getByRole("link", { name: "Vorrat", exact: true })).toBeVisible();
     await expect.poll(async () => (await savedAnswers(connected)).households).toEqual([home.own]);
     await connected.close();
 
@@ -343,7 +345,7 @@ test("food the server refuses stays gone, even when another tab heard of it in t
   await useOlderTab(page);
   const fresh = await context.newPage();
   await fresh.goto("/open/home");
-  await expect(fresh.getByRole("link", { name: "Vorrat" })).toBeVisible();
+  await expect(fresh.getByRole("link", { name: "Vorrat", exact: true })).toBeVisible();
   expect(await savedNames(fresh)).toEqual(rest);
   await expect(food(fresh, "Milch")).toBeHidden();
 });
@@ -380,7 +382,11 @@ test("food seen on day six still shows without a connection on day eight, even w
   page,
   context,
 }) => {
-  const householdId = await savedHome(page);
+  const householdId = await signIn(page);
+  await add(page, householdId, "Milch", 9);
+  await page.reload();
+  await expect(page.getByRole("link", { name: /Milch/ })).toBeVisible();
+  await expect.poll(() => savedNames(page)).toEqual(expect.arrayContaining(["me", "stock"]));
   const now = Date.now();
   await page.clock.install({ time: now + 6 * DAY_MS });
   await cutOff(page);
@@ -389,7 +395,7 @@ test("food seen on day six still shows without a connection on day eight, even w
 
   const connected = await context.newPage();
   await connected.goto("/open/home");
-  await add(connected, householdId, "Butter");
+  await add(connected, householdId, "Butter", 9);
   await connected.reload();
   await expect(food(connected, "Butter")).toBeVisible();
   await expect.poll(() => savedNames(connected)).toEqual(HOME);
