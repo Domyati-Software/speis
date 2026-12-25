@@ -59,7 +59,7 @@ Aim for a contrast ratio of at least 4.5:1 for regular text. Check the actual fo
 
 ## Type and layout
 
-Use sentence case. Write the action as a verb and name the object when the surrounding content leaves it unclear. Keep both languages in the app dictionaries. A long German label should wrap before it pushes a control off screen.
+Use sentence case. Write the action as a verb and name the object when the surrounding content leaves it unclear. Keep both languages in the app dictionaries. A long German label should wrap before it pushes a control off screen, also at twice the browser's text size.
 
 | Role | Typeface | Phone | From 640 px |
 | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ Do not write a size in square brackets on a screen. A [test](../frontend/src/ui/
 Use one page heading. Use `section-label` for short uppercase labels. Keep amounts aligned with tabular numerals. Let a recipe name or an illustrated welcome heading take more space when it is the focus of the task.
 
 - Start with a 4 px grid. Use 8 px between related rows, 12 px from tile to name, 16 px at phone edges and 24 px between form sections. Wide layouts can use 32 px insets.
-- Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Back and Close use circular targets.
+- Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Where a pill's label can wrap, use `rounded-3xl` instead of `rounded-full`: one line looks the same, and the corner of a taller one does not cut into the words. Back and Close use circular targets.
 - On phones, stack sections and leave room for the bottom tabs or fixed action and the device safe area. At 768 px, `food-grid` can show two columns. At 1024 px, move tabs into the header and place ingredients beside recipe details. Keep reading and keyboard order coherent.
 - Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Home, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
 - A focused task is one centred column of `--frame-task` at every width. That is deliberate: a task that is done step by step reads better as a column than spread across a desktop. Add or scan is the exception, with the receipt beside the food search from 1024 px.
@@ -195,7 +195,7 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | One of several steps in a sheet | `option-row`. |
 | Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
-| Selection | `Choice` for a filter or a preset (a long label wraps inside it), `Segmented` for one of two or three values, `SwitchRow` for an independent setting and `Stepper` for a count. A `role="switch"` in a toolbar draws `SwitchMark` with `size="sm"`. |
+| Selection | `Choice` for a filter or a preset (a long label wraps inside it, clear of the 24 px corner), `Segmented` for one of two or three values, `SwitchRow` for an independent setting and `Stepper` for a count. A `role="switch"` in a toolbar draws `SwitchMark` with `size="sm"`. |
 | A topic of settings | `SettingCard`: the `SwitchRow` first and, while it is on, its options below as `SettingOption`. `PresetNumber` offers a few numbers and any other. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. Pass `fold` where a group can be folded away: the whole heading becomes the button and the count stays in view. Give it `dueBadge` as `due`, so a folded group still says how much of it is due or past its date, or how much to check when only best-before dates have passed. A long name breaks, and the badge moves under it where the line is full. |

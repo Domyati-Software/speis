@@ -568,6 +568,7 @@ export function Choice({
   label?: string;
   children: ReactNode;
 }) {
+  // The corner covers half the height of one line, so that is a pill. Words that wrap stay clear.
   return (
     <button
       type="button"
@@ -575,7 +576,7 @@ export function Choice({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`pressable inline-flex max-w-full items-center gap-1.5 rounded-full border-[1.5px] py-1.5 text-left text-sm font-bold tabular-nums [overflow-wrap:anywhere] disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable inline-flex max-w-full items-center gap-1.5 rounded-3xl border-[1.5px] py-1.5 text-left text-sm font-bold tabular-nums [overflow-wrap:anywhere] disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
     >
       {children}
     </button>

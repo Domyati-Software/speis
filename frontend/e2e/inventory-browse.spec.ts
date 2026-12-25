@@ -222,16 +222,51 @@ test("the food nobody is sure about stays on top while categories open and place
   }
 });
 
-/** What reaches past the left or right edge of the phone. The row of places is left out, as it
- * scrolls sideways on purpose, and so is text that ends in an ellipsis. */
-const outside = (page: Page) =>
-  page.evaluate(() => {
+/** What reaches past the left or right edge of the phone, and the words that reach out of the shape
+ * drawn behind them, as in the round corner of a pill. The row of places is left out, as it scrolls
+ * sideways on purpose, and so are text that ends in an ellipsis and whatever `beyond` matches. */
+const outside = (page: Page, beyond: string) =>
+  page.evaluate((beyond) => {
     const found: string[] = [];
     const past = ({ left, right }: DOMRect) => left < -0.5 || right > innerWidth + 0.5;
-    const wide = document.documentElement.scrollWidth;
-    if (wide > innerWidth) found.push(`the page is ${wide} px wide`);
     const main = document.querySelector("main") as HTMLElement;
-    const skipped = ".storage-filters, .sr-only, .truncate";
+    const skipped = `.storage-filters, .sr-only, .truncate${beyond && `, ${beyond}`}`;
+    const wide = document.documentElement.scrollWidth;
+    if (wide > innerWidth && !beyond) found.push(`the page is ${wide} px wide`);
+
+    /** Whether all of `line` is on the rounded rectangle that `el` draws. */
+    const covers = (el: Element, line: DOMRect) => {
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const [tl, tr, br, bl] = [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ].map(Number.parseFloat) as [number, number, number, number];
+      // Corners that do not fit beside each other all shrink alike.
+      const shrink = Math.min(
+        1,
+        box.width / Math.max(tl + tr, bl + br, 1),
+        box.height / Math.max(tl + bl, tr + br, 1),
+      );
+      const corners = [
+        [line.left - box.left, line.top - box.top, tl],
+        [box.right - line.right, line.top - box.top, tr],
+        [box.right - line.right, box.bottom - line.bottom, br],
+        [line.left - box.left, box.bottom - line.bottom, bl],
+      ] as const;
+      return corners.every(([x, y, radius]) => {
+        const r = radius * shrink;
+        if (x < -0.5 || y < -0.5) return false;
+        return x >= r || y >= r || Math.hypot(r - x, r - y) <= r + 0.5;
+      });
+    };
+    const drawn = (el: Element) => {
+      const { backgroundColor, borderTopWidth } = getComputedStyle(el);
+      return backgroundColor !== "rgba(0, 0, 0, 0)" || borderTopWidth !== "0px";
+    };
+
     for (const el of main.querySelectorAll("a, button, input, svg")) {
       if (!el.closest(skipped) && past(el.getBoundingClientRect()))
         found.push(`${el.tagName} in "${el.closest("a, button")?.textContent}"`);
@@ -241,10 +276,30 @@ const outside = (page: Page) =>
       if (text.parentElement?.closest(skipped)) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
-      if ([...range.getClientRects()].some(past)) found.push(`"${text.textContent}"`);
+      const lines = [...range.getClientRects()];
+      if (lines.some(past)) found.push(`"${text.textContent}"`);
+      for (let el = text.parentElement; el && el !== main; el = el.parentElement) {
+        const shape = el;
+        // A list guesses the height of the rows it has not drawn yet.
+        if (!drawn(shape) || shape.matches(".inventory-list")) continue;
+        const cut = lines.filter((line) => !covers(shape, line)).length;
+        if (cut)
+          found.push(
+            `${cut} of ${lines.length} lines of "${text.textContent}" cut in "${shape.textContent}"`,
+          );
+      }
     }
     return found;
-  });
+  }, beyond);
+
+/** Doubles the size of all text, as someone does in the settings of their browser. */
+async function doubleText(page: Page) {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+}
+
+/** No name takes more lines than one of the widest letters. */
+const WIDEST = Array(6).fill("WWWWWWWWW").join(" ");
 
 const LONG_NAMES = {
   Deutsch: {
@@ -252,6 +307,7 @@ const LONG_NAMES = {
     categories: [
       "Glutenfreie Lebensmittel und Backzutaten für unsere 2 Kinder",
       "Weihnachtsplätzchenbackzutatenaufbewahrungsdosensammelsurium",
+      WIDEST,
     ],
     places: ["Gemeinschaftskellervorratskühlschranktür", "Kühlschrank in der Küche der Großeltern"],
     all: /^Alle · /,
@@ -268,6 +324,7 @@ const LONG_NAMES = {
     categories: [
       "Gluten-free groceries and baking ingredients for our 2 girls",
       "Christmascookiebakingingredientsandhomemadegingerbreadhouses",
+      WIDEST,
     ],
     places: ["Grandparentscountrysidehouserefrigerator", "Refrigerator at our grandparents' house"],
     all: /^All · /,
@@ -283,8 +340,13 @@ const LONG_NAMES = {
 } as const;
 
 for (const [language, words] of Object.entries(LONG_NAMES))
-  for (const width of [320, 390])
-    test(`the longest names of categories and places stay inside ${width} px, in ${language}`, async ({
+  for (const [width, text] of [
+    [320, "ordinary"],
+    [390, "ordinary"],
+    [320, "doubled"],
+    [390, "doubled"],
+  ] as const)
+    test(`the longest names of categories and places can be read at ${width} px with ${text} text, in ${language}`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 844 });
@@ -305,12 +367,12 @@ for (const [language, words] of Object.entries(LONG_NAMES))
         );
         expect(renamed.ok()).toBe(true);
       };
-      const [first, second] = words.categories.map((name) => ({ id: crypto.randomUUID(), name }));
-      const foods = [first, second].map((category, i) => ({
+      const categories = words.categories.map((name) => ({ id: crypto.randomUUID(), name }));
+      const foods = categories.map((category, i) => ({
         type: "create_food",
         id: crypto.randomUUID(),
-        name: ["Kekse", "Mehl"][i],
-        category: category?.id,
+        name: ["Kekse", "Mehl", "Tee"][i],
+        category: category.id,
         location_kind: "pantry",
       }));
       const add = (food: number, kind: string, days: number, ago: number) => ({
@@ -324,31 +386,42 @@ for (const [language, words] of Object.entries(LONG_NAMES))
       // The fridge asks to check what has passed, the pantry holds something due today, and one of
       // them has not been seen for weeks.
       await sendCommands(page, id, [
-        { type: "create_category", ...first },
-        { type: "create_category", ...second },
+        ...categories.map((category) => ({ type: "create_category", ...category })),
         ...foods,
         add(0, "fridge", -1, 25),
         add(1, "fridge", 200, 0),
+        add(2, "fridge", 200, 0),
         add(0, "pantry", 0, 0),
         add(1, "pantry", 200, 0),
+        add(2, "pantry", 200, 0),
       ]);
 
       const chooser = page.getByRole("button", { name: words.filter });
       const choices = page.getByRole("group", { name: words.category, exact: true });
       const group = page.getByRole("group", { name: words.place, exact: true });
       const heading = (name: string) => page.getByRole("heading", { name }).getByRole("button");
+      // With doubled text this covers the filters and the headings, not the foods.
+      const beyond = text === "doubled" ? "header, .inventory-list" : "";
+      if (text === "doubled") await doubleText(page);
       for (const [fridge, pantry] of [words.places, words.places.toReversed()] as const) {
         await rename("fridge", fridge as string);
         await rename("pantry", pantry as string);
         const fits = async (state: string) =>
-          expect.soft(await outside(page), `${state}, ${fridge}`).toEqual([]);
+          expect.soft(await outside(page, beyond), `${state}, ${fridge}`).toEqual([]);
         await page.goto(`/h/${id}/inventory`);
+        await expect(page.locator("html")).toHaveCSS(
+          "font-size",
+          text === "doubled" ? "32px" : "16px",
+        );
         await expect(page.getByRole("link", { name: words.unsure })).toBeVisible();
         await expect(heading(fridge as string)).toBeVisible();
         await fits("filter closed");
+        // Room for a word or two of what someone looks for.
+        const search = await page.getByRole("searchbox").boundingBox();
+        expect.soft(search?.width, "the search field").toBeGreaterThan(100);
 
         await chooser.click();
-        await expect(choices.getByRole("button")).toHaveCount(2);
+        await expect(choices.getByRole("button")).toHaveCount(3);
         await fits("filter open");
         for (const name of words.categories) {
           if (await choices.isHidden()) await chooser.click();
@@ -358,6 +431,10 @@ for (const [language, words] of Object.entries(LONG_NAMES))
           // The list follows the filter a moment later.
           await expect(heading(fridge as string)).toBeHidden();
           await fits(`category ${name}`);
+          await chooser.click();
+          await expect(choices.getByRole("button", { pressed: true })).toHaveText(new RegExp(name));
+          await fits(`category ${name}, choices open`);
+          await chooser.click();
           await group.getByRole("button", { name: fridge }).click();
           await expect(page.getByRole("button", { name: words.clear })).toBeVisible();
           await expect(page.getByRole("heading", { name: pantry })).toBeHidden();
@@ -377,10 +454,10 @@ for (const [language, words] of Object.entries(LONG_NAMES))
         ] as const) {
           const fold = heading(name as string);
           await fold.click();
-          await expect(fold).toHaveAccessibleName(`${name} · 2 · ${badge}`);
+          await expect(fold).toHaveAccessibleName(`${name} · 3 · ${badge}`);
           await fits(`folded with "${badge}"`);
           for (const part of [
-            fold.getByText("2", { exact: true }),
+            fold.getByText("3", { exact: true }),
             fold.getByText(badge),
             fold.locator("svg.disclosure-chevron"),
           ]) {

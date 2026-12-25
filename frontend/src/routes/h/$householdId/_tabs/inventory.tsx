@@ -182,8 +182,9 @@ function Inventory() {
       ) : (
         <>
           <UnsureCard householdId={householdId} count={actionableUnsureCount} />
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="field flex-1 pr-1">
+          {/* With large text the filter moves under the search, which keeps the full width. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <div className="field min-w-0 flex-1 basis-48 pr-1">
               <Icon name="search" size={20} className="shrink-0" />
               <input
                 type="search"
@@ -208,7 +209,7 @@ function Inventory() {
                 search={{ q: query.trim() || undefined }}
                 aria-label={t("recipes.have.placeholder")}
                 title={t("recipes.have.placeholder")}
-                className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
+                className="pressable flex size-(--target-size) shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
               >
                 <Icon name="chevronRight" size={19} />
               </Link>
@@ -288,7 +289,7 @@ function Inventory() {
                   type="button"
                   aria-label={t("inventory.removeFilter", { name: activeCategory.label })}
                   onClick={() => pickCategory(null)}
-                  className="pressable inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border border-green-line bg-brand-soft py-1.5 pr-3 pl-3.5 text-left font-extrabold text-brand-ink"
+                  className="pressable inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-3xl border border-green-line bg-brand-soft py-1.5 pr-3 pl-3.5 text-left font-extrabold text-brand-ink"
                 >
                   <span className="min-w-0 [overflow-wrap:anywhere]">{activeCategory.label}</span>
                   <Icon name="close" size={16} className="shrink-0" />
@@ -304,7 +305,7 @@ function Inventory() {
                     filters.current?.scrollTo({ left: 0 });
                     setSelection(NO_FILTERS);
                   }}
-                  className="pressable action-text -mr-2 ml-auto shrink-0"
+                  className="pressable action-text -mr-2 ml-auto min-w-0 text-left"
                 >
                   <Icon name="close" size={16} />
                   {t("inventory.clearFilters")}
