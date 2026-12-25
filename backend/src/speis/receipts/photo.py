@@ -536,8 +536,10 @@ def _names_rejoined(rows: list[list[Word]]) -> list[list[Word]]:
     """The rows of an Aldi or HOFER receipt with each split name in one of them. Where the slant
     bends within a line, the boxes of a name can come out a row apart. A 6-digit number starts
     every item, so a name in a row without one, or off the line of the name before it, goes on
-    the numbered row whose name it touches."""
-    slant = median([word.slope for row in rows for word in row if word.slope] or [0.0])
+    the numbered row whose name it touches. The slant is that of the items, as a crease can tilt
+    the header alone."""
+    first = next((i for i, row in enumerate(rows) if starts_numbered(row[0].text)), 0)
+    slant = median([word.slope for row in rows[first:] for word in row if word.slope] or [0.0])
     found: list[list[Word]] = []
     numbered: list[list[Word]] = []
     strays: list[list[Word]] = []
