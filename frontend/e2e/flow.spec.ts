@@ -120,6 +120,20 @@ test("signed-out people follow one invite link, sign in and all join", async ({
   await second.close();
 });
 
+test("someone who just signed in reaches the welcome steps while the homepage is still loading", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.route(
+    (url) => url.pathname === "/",
+    () => {},
+  );
+  await page.getByLabel("Dein Name").fill(`E2E ${crypto.randomUUID().slice(0, 8)}`);
+  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+  await expect(page.getByRole("button", { name: "Zeig mir, wie’s geht" })).toBeVisible();
+});
+
 test("a full page load after signing in elsewhere opens the welcome steps", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Dev-Anmeldung" })).toBeVisible();

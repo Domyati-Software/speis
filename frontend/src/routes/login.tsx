@@ -7,6 +7,10 @@ import { FoodIcon, useLanguage } from "../ui/parts";
 import { localizedPath } from "../welcome/publicPaths";
 import "./-login.css";
 
+/** Opens the household or the welcome steps. "/" gets there too, but only once the whole public
+ * homepage has loaded, which leaves someone who just signed in looking at it on a slow phone. */
+const SIGNED_IN = "/open/home";
+
 type LoginSearch = { error?: "sign_in_failed"; redirect?: string };
 
 /** Only a path on this site, so a crafted link cannot send someone elsewhere after sign-in. */
@@ -35,7 +39,7 @@ export const Route = createFileRoute("/login")({
   }),
   beforeLoad: async ({ context, search }) => {
     const me = await context.queryClient.ensureQueryData(meQuery(context.speis.data));
-    if (me) throw redirect({ href: search.redirect ?? "/" });
+    if (me) throw redirect({ href: search.redirect ?? SIGNED_IN });
   },
   component: Login,
 });
@@ -43,7 +47,7 @@ export const Route = createFileRoute("/login")({
 function Login() {
   const { t } = useTranslation();
   const lang = useLanguage();
-  const { error, redirect: next = "/" } = Route.useSearch();
+  const { error, redirect: next = SIGNED_IN } = Route.useSearch();
   const params = new URLSearchParams({ next, locale: lang });
   const invited = next.startsWith("/invite/");
   return (
