@@ -202,8 +202,9 @@ def upright(content: bytes) -> tuple[list[Word], Image.Image]:
 
 def proofread(image: Image.Image, page: list[PhotoLine]) -> list[PhotoLine]:
     """`page` after a second look at the names of its items, by a model that knows German letters,
-    see `settled`. Only a line that ends with a name a parser took as an item's is read again, so
-    the line of the store and the total stay as they were read, unless such a name ends them too."""
+    see `settled`. Only a line with a column that ends with a name a parser took as an item's is
+    read again, such as `PIZZA SALAME HO` with its price to the right, so the line of the store and
+    the total stay as they were read, unless such a name ends a column of theirs too."""
     if drawn(image):
         return page
     try:
