@@ -113,7 +113,7 @@ function CopyLink({ n, endpointUrl }: { n: number; endpointUrl: string }) {
         <button
           type="button"
           onClick={() => void copy(endpointUrl, t("household.mcp.urlCopied"))}
-          className="pressable action-primary action-inline"
+          className="pressable action-primary action-inline rounded-lg"
         >
           <Icon name="copy" size={14} />
           {t("household.mcp.copyUrl")}

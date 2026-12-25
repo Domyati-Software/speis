@@ -52,10 +52,10 @@ export function AssistantKey({
               {t("household.mcp.createdTitle", { name: created.name })}
             </p>
             <p className={HINT_TEXT}>{t("household.mcp.createdOnce")}</p>
-            <code className="block break-all rounded-xl border border-line bg-canvas px-3 py-2 font-mono text-xs font-bold text-ink">
+            <code className="block break-all rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs font-bold text-ink">
               {created.token}
             </code>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 [&>button]:rounded-lg">
               <button
                 type="button"
                 onClick={() => void copy(created.token, t("household.mcp.tokenCopied"))}

@@ -121,14 +121,18 @@ export function ReminderCard({
         </ol>
       )}
       {children}
-      {card.kind === "failed" && <NotConnected onRetry={() => void turnOn()} />}
+      {card.kind === "failed" && (
+        <div className="[&>div]:rounded-xl">
+          <NotConnected onRetry={() => void turnOn()} />
+        </div>
+      )}
       {(card.kind === "offer" || card.kind === "registering") && (
         <button
           type="button"
           disabled={card.kind === "registering"}
           aria-busy={card.kind === "registering"}
           onClick={() => void turnOn()}
-          className="pressable action-primary action-compact w-full"
+          className="pressable action-primary action-compact w-full rounded-xl"
         >
           <Icon name="bell" size={18} />
           {card.kind === "registering" ? t("home.reminder.connecting") : t("home.reminder.turnOn")}

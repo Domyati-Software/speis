@@ -124,7 +124,7 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
           <Step n={3} title={t("household.receiptShortcut.steps.model")}>
             <p className={HINT_TEXT}>{t("household.receiptShortcut.steps.modelHow")}</p>
             <div className="-ml-9 rounded-xl border border-line bg-canvas sm:ml-0">
-              <div className="flex items-center justify-between border-b border-line p-1.5 sm:pl-3 max-sm:[&>button]:w-full">
+              <div className="flex items-center justify-between border-b border-line p-1.5 sm:pl-3 [&>button]:rounded-lg max-sm:[&>button]:w-full">
                 <span id="prompt-title" className="sr-only text-sm font-extrabold sm:not-sr-only">
                   {t("household.receiptShortcut.prompt")}
                 </span>
