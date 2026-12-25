@@ -551,7 +551,9 @@ def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
 
     found = [word for line in retry for word in line.words]
     monkeypatch.setattr(photo, "upright", lambda _: (found, image))
-    assert photo.photo_text([b""]) == "\n".join(line.text for line in retry)
+    assert photo.photo_read([b""]) == photo.PhotoRead(
+        "\n".join(line.text for line in retry), [line.words for line in retry]
+    )
     assert seen == [(440, 380)], "a photo that a parser reads is not detected again"
 
 

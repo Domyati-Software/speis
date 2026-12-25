@@ -23,16 +23,25 @@ RECEIPT = [
 CAMERA = Image.effect_noise((400, 300), 40).convert("RGB")
 
 
-def read(monkeypatch: pytest.MonkeyPatch, image: Image.Image, rows: list[list[str]]) -> list[str]:
-    """The lines of `image` when OCR finds `rows` on it, and nothing more when it looks again."""
-    words = [
-        Word(text, x=100 + 200 * x, y=40 * y, height=30)
+def printed_lines(rows: list[list[str]]) -> str:
+    return "\n".join("  ".join(row) for row in rows)
+
+
+def boxes(rows: list[list[str]]) -> list[list[Word]]:
+    return [
+        [Word(text, x=100 + 200 * x, y=40 * y, height=30) for x, text in enumerate(row)]
         for y, row in enumerate(rows)
-        for x, text in enumerate(row)
     ]
+
+
+def read(
+    monkeypatch: pytest.MonkeyPatch, image: Image.Image, rows: list[list[str]]
+) -> photo.PhotoRead:
+    """`image` as read when OCR finds `rows` on it, and nothing more when it looks again."""
+    words = [word for row in boxes(rows) for word in row]
     monkeypatch.setattr(photo, "upright", lambda _: (words, image))
     monkeypatch.setattr(photo, "ocr", lambda _: photo.Read([], 0))
-    return photo.photo_text([b""]).split("\n")
+    return photo.photo_read([b""])
 
 
 @pytest.fixture
@@ -51,18 +60,20 @@ def reread(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 def test_only_the_names_of_items_are_respelled(
     monkeypatch: pytest.MonkeyPatch, reread: list[str]
 ) -> None:
-    lines = read(monkeypatch, CAMERA, RECEIPT)
-
-    assert lines == [
-        "NAHKAUF",
-        "HAUPTSTR. 1",
-        "EUR",
-        "SÄLÄME MO  8,99 B",
-        "MÄMN. BRUST  4,00 B",
-        "SUMME  EUR  12,99",
+    respelled = [
+        ["NAHKAUF"],
+        ["HAUPTSTR. 1"],
+        ["EUR"],
+        ["SÄLÄME MO", "8,99 B"],
+        ["MÄMN. BRUST", "4,00 B"],
+        ["SUMME", "EUR", "12,99"],
     ]
+
+    got = read(monkeypatch, CAMERA, RECEIPT)
+
+    assert got == photo.PhotoRead(printed_lines(respelled), boxes(respelled))
     assert reread == ["SALAME HO", "HAHN. BRUST"]
-    assert read_receipt("\n".join(lines), "photo").store == "nahkauf"
+    assert read_receipt(got.text, "photo").store == "nahkauf"
 
 
 def test_a_page_that_a_computer_drew_is_not_read_again(
@@ -70,7 +81,9 @@ def test_a_page_that_a_computer_drew_is_not_read_again(
 ) -> None:
     screenshot = Image.new("RGB", (400, 300), "white")
 
-    assert read(monkeypatch, screenshot, RECEIPT) == ["  ".join(row) for row in RECEIPT]
+    got = read(monkeypatch, screenshot, RECEIPT)
+
+    assert got == photo.PhotoRead(printed_lines(RECEIPT), boxes(RECEIPT))
     assert reread == []
 
 
@@ -79,7 +92,9 @@ def test_a_photo_that_is_no_receipt_is_not_read_again(
 ) -> None:
     menu = [["SALAME HO", "8,99"], ["HAHN. BRUST", "4,00"]]
 
-    assert read(monkeypatch, CAMERA, menu) == ["  ".join(row) for row in menu]
+    got = read(monkeypatch, CAMERA, menu)
+
+    assert got == photo.PhotoRead(printed_lines(menu), boxes(menu))
     assert reread == []
 
 
