@@ -35,7 +35,7 @@ function Home() {
   const shopping = useShopping(householdId).data;
   if (!items || !household)
     return (
-      <TabPage width="wide">
+      <TabPage key={householdId} width="wide">
         <SkeletonList count={5} />
       </TabPage>
     );
@@ -44,7 +44,7 @@ function Home() {
   const summary = progress(household, today);
   const firstRun = !items.length && !household.totalAdded && !summary;
   return (
-    <TabPage width="wide">
+    <TabPage key={householdId} width="wide">
       <div
         className={
           firstRun
@@ -59,7 +59,7 @@ function Home() {
           {firstRun ? (
             <FirstRun householdId={householdId} />
           ) : eatSoon.first.length ? (
-            <EatSoon key={householdId} householdId={householdId} schedule={eatSoon} />
+            <EatSoon householdId={householdId} schedule={eatSoon} />
           ) : (
             <FridgeCheckLink householdId={householdId} />
           )}
@@ -73,7 +73,7 @@ function Home() {
               })
             }
           />
-          <EbonImports key={householdId} householdId={householdId} />
+          <EbonImports householdId={householdId} />
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           {!firstRun && <Supplies householdId={householdId} supplies={supplies} />}
@@ -84,7 +84,7 @@ function Home() {
               rescued={household.rescuedThisWeek}
             />
           )}
-          <Offer key={householdId} household={household} stock={items} />
+          <Offer household={household} stock={items} />
         </div>
       </div>
       <ExpiredPrompt householdId={householdId} items={items} />
