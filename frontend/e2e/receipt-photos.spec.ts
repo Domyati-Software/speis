@@ -183,7 +183,7 @@ const PHOTOS: Photo[] = [
     store: "rewe",
     rows: REWE_DARMSTADT_7828,
     wrong:
-      "The receipt is narrow in this shot, so its small print reads badly: KNUS. JOGH. and HP PUD. CHOC are lost, HP PUD. VAN.+TOP. is cut short and H-MILCH counts ×2.",
+      "The receipt is narrow in this shot, so its small print reads badly: KNUS. JOGH. and HP PUD. VAN.+TOP. are lost, H-MILCH MINUS L reads as MINUSL and counts ×2, CLEMENT./MAND. loses its slash and SCHLEFI BORDEL. its period.",
   },
   {
     file: "rewe-darmstadt-2026-02-06-2.jpg",
