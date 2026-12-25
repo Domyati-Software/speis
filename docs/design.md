@@ -598,6 +598,7 @@ Food that was in a freezer before Speis remembered the day counts from the day i
   | An answer is tapped | It counts at once, offline too: milk 1 / 3 becomes butter 2 / 3. |
   | The server takes the answer | Nothing changes. |
   | The server refuses the answer | It no longer counts. Milk is asked again at 1 / 3, or, once it is settled elsewhere, butter is at 1 / 2. |
+  | Another tab of the same browser sends the answer, and the server refuses it | Only the other tab hears of it. Here milk is asked again at 1 / 3, but once it is settled elsewhere the answer still counts: butter 2 / 3. |
   | Undo is tapped | The answer stops counting at once: milk 1 / 3. |
   | The server takes the undo | Nothing changes. |
   | The server refuses the undo | The answer counts again: butter 2 / 3. |

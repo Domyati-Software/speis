@@ -772,9 +772,16 @@ it("counts a command another tab delivered as taken", async () => {
   const a = tab({ ...api, send });
   a.enqueue(HOUSEHOLD, [{ command: add }]);
   await a.settled();
-  const b = tab(api);
+  const delivered = vi.fn<SyncData["send"]>(async (_, commands) =>
+    commands.map(({ id }) => ({ id, status: "applied", reason: null })),
+  );
+  const b = tab({ ...api, send: delivered });
+  const heard = vi.fn();
+  b.onResult(heard);
   await b.load();
   await b.flush();
+  expect(delivered).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+  expect(heard).toHaveBeenCalledExactlyOnceWith({ id: add.id, status: "applied", reason: null });
   await a.flush();
   expect(send).toHaveBeenCalledOnce();
   expect(a.entries()).toEqual([]);

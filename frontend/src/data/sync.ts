@@ -362,7 +362,7 @@ export function createSync(
     const claim = await outbox.claim(batch);
     try {
       if (!claim || account !== session || revoked.has(householdId)) return false;
-      // Another tab sent the rest, and only that tab hears of a refusal.
+      // Another tab sent the rest or took it back, and only that tab knows which.
       const own = new Set(claim.entries);
       for (const entry of batch) if (!entry.sent && !own.has(entry)) taken.add(entry.command.id);
       if (claim.entries.length)
@@ -496,6 +496,10 @@ export function createSync(
      * Whether a command sent since the app opened has its effect: it waits or the server took it,
      * and no undo of it waits or was taken. A refusal shows in the same step as in the stock,
      * when the command leaves the outbox.
+     *
+     * Meant for commands this tab sent. It answers true without knowing in two cases: another tab
+     * delivered the command and may have heard a refusal, or another tab took it back before
+     * anyone sent it. The ids are kept until the session ends, a few dozen bytes for each command.
      */
     stands: (commandId: string) => holds(commandId) && !undos.get(commandId)?.some(holds),
     snapshots: snapshots as ReadonlyMap<string, Snapshot>,
