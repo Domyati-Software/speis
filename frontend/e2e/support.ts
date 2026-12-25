@@ -8,7 +8,8 @@ export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice
   const login = page.waitForResponse("/api/auth/dev-login");
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
   expect((await login).status()).toBeLessThan(300);
-  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+  // Dev login first loads the public site, which routes to the intro after reading the account.
+  await page.waitForURL(/\/welcome\?step=intro/);
 }
 
 export async function skipDemo(page: Page) {

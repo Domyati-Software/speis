@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { seedLivedInHousehold, signIn } from "./support";
+import { chooseLanguage, fakePush, seedLivedInHousehold, signIn } from "./support";
 
 test("Home puts today's food within reach, then links to the shelves, shopping and report", async ({
   page,
@@ -55,4 +55,22 @@ test("a calm Home keeps the household overview and shows a later date in Invento
     "true",
   );
   await expect(page.getByRole("link", { name: /^Gouda / })).toBeVisible();
+});
+
+test("English Home fits a narrow phone and shows a single offer", async ({ page }) => {
+  await fakePush(page, "default");
+  const id = await signIn(page);
+  await seedLivedInHousehold(page, id);
+  await page.goto(`/h/${id}/settings`);
+  await chooseLanguage(page, "English");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Eat soon · 2" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Fridge · 8" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^This month.*saved/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Reminders" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Invite someone" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Dismiss AI assistant suggestion" })).toBeHidden();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
