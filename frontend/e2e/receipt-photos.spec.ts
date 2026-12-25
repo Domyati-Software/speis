@@ -99,7 +99,7 @@ const PHOTOS: Photo[] = [
     store: "aldi",
     rows: ALDI_ROSSDORF,
     wrong:
-      "Three names keep only the first OCR box (GARNELEN, GRANA P., BIO HAHN.), umlauts are lost (ISLAN., STABCHEN, APFEL), and OCR misreads SCHLENNERF. and MUL1S.",
+      "OCR loses umlauts (HAHN., ISLAN. RAUCHERL., STABCHEN, KRAUTER-MIX, APFEL), misreads SCHLENNERF. and MUL1S., and reads the X of 10X200 as ×.",
   },
   {
     file: "rewe-frankfurt-2022-05-21.jpg",
@@ -176,7 +176,7 @@ const PHOTOS: Photo[] = [
     store: "aldi",
     rows: ALDI_ROSSDORF,
     wrong:
-      "The first Aldi shot at twice the size reads much the same: three names cut to the first OCR box, umlauts lost, SCHLENNERF. and MUL11S.",
+      "The first Aldi shot at twice the size reads much the same: umlauts lost, SCHLENNERF., MUL11S. and 10×200.",
   },
   {
     file: "rewe-darmstadt-2026-02-06.jpg",

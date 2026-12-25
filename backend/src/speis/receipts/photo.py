@@ -16,7 +16,7 @@ import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
-from speis.receipts.columns import reseated, text
+from speis.receipts.columns import in_name, reseated, text
 from speis.receipts.generic import parse_document
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
 from speis.receipts.stores import read_receipt
@@ -514,6 +514,13 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             dx = word.x - middle
             levels.append(word.y - local * dx - turn * dx * dx / 2)
 
+    # Where the slant bends within a line, the touching boxes of a name can still come out a row
+    # apart. Go left to right, so that a run of boxes takes the level of its first.
+    for i in sorted(range(len(words)), key=lambda i: words[i].x):
+        before = next((j for j, word in enumerate(words) if _runs_on(word, words[i])), None)
+        if before is not None:
+            levels[i] = levels[before]
+
     found: list[list[Word]] = []
     first_level = 0.0
     for level, word in sorted(zip(levels, words, strict=True), key=lambda pair: pair[0]):
@@ -528,6 +535,20 @@ def lines(words: Iterable[Word]) -> list[list[Word]]:
             found.append([word])
             first_level = level
     return [sorted(line, key=lambda word: word.x) for line in found]
+
+
+def _runs_on(a: Word, b: Word) -> bool:
+    """True when the name in `b` goes on where `a` ends, as OCR splits one printed name into
+    boxes: they touch, and where they meet their middles are at most a quarter of the shorter
+    height apart."""
+    if a.x >= b.x or a.width <= 0 or b.width <= 0 or not in_name(b.text):
+        return False
+    height = min(a.height, b.height)
+    end, start = a.x + a.width / 2, b.x - b.width / 2
+    if abs(start - end) > height / 2:
+        return False
+    seam = (end + start) / 2
+    return abs(a.y + a.slope * (seam - a.x) - b.y - b.slope * (seam - b.x)) <= height / 4
 
 
 def _overlaps_x(a: Word, b: Word) -> bool:
