@@ -51,7 +51,7 @@ test("food past its date asks what happened, one item at a time", async ({ page 
 
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page.getByText("Milch", { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Joghurt/ })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Joghurt", { exact: true })).toBeVisible();
   await expect(page.getByText("Hähnchenbrust", { exact: true })).toBeHidden();
   await expect(page.getByText("Hackfleisch", { exact: true })).toBeHidden();
 });
@@ -90,7 +90,7 @@ test("guessed expiry can be replaced with the real date from the package", async
   await expect(page.getByText("Joghurt: Datum gespeichert")).toBeVisible();
 
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await expect(page.getByRole("link", { name: /^Joghurt/ })).toBeVisible();
+  await expect(page.getByRole("main").getByText("Joghurt", { exact: true })).toBeVisible();
   await expect(page.getByText("geschätzt", { exact: true })).toBeHidden();
 });
 
