@@ -1,12 +1,17 @@
 import {
   type Browser,
   type BrowserContext,
-  expect,
+  expect as expectSoon,
   type Page,
   type Request,
   test,
 } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
+
+// Each test opens the app several times. On a busy machine the dev server takes over 10 s to hand out
+// its modules for one of them.
+const expect = expectSoon.configure({ timeout: 30_000 });
+test.describe.configure({ timeout: 120_000 });
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
