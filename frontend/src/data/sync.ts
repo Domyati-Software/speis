@@ -25,6 +25,7 @@ export type CommandEnd =
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
 
+/** Everything a query keeps of one household. All of it goes when the person is out of it. */
 const householdKeys = {
   household: (h: string) => ["household", h] as const,
   stock: (h: string) => ["stock", h] as const,
@@ -41,6 +42,9 @@ const householdKeys = {
   imports: (h: string) => ["imports", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
+  receiptPhoto: (h: string, receiptId: string, photoId: string) =>
+    ["receiptPhoto", h, receiptId, photoId] as const,
+  mailFailures: (h: string) => ["mailFailures", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpConnections: (h: string) => ["mcpConnections", h] as const,
@@ -195,6 +199,9 @@ export function createSync(
   let entries: readonly OutboxEntry[] = [];
   const inFlight = new Set<OutboxEntry>();
   const snapshots = new Map<string, Snapshot>();
+  /** The commands the server took since the app opened, and the undos sent for each command. */
+  const accepted = new Set<string>();
+  const undos = new Map<string, string[]>();
   const resultsListeners = new Set<(end: CommandEnd) => void>();
   const listeners = new Set<() => void>();
   const flushing = new Map<string, Promise<void>>();
@@ -224,6 +231,12 @@ export function createSync(
   /** The server refused the request, so there is no result that says why. */
   function refused(commands: readonly Command[]) {
     for (const { id } of commands) tell({ id, status: "rejected", reason: null });
+  }
+
+  const holds = (id: string) => accepted.has(id) || entries.some((e) => e.command.id === id);
+
+  function noteUndo(commandId: string, undoId: string) {
+    undos.set(commandId, [...(undos.get(commandId) ?? []), undoId]);
   }
 
   function forget(householdId: string) {
@@ -373,6 +386,8 @@ export function createSync(
         tell(result);
         if (result.status === "rejected") {
           console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
+        } else {
+          accepted.add(result.id);
         }
       }
     } catch (error) {
@@ -395,6 +410,9 @@ export function createSync(
     const claim = await outbox.claim(batch);
     try {
       if (!claim || account !== session || revoked.has(householdId)) return false;
+      // Another tab sent the rest or took it back, and only that tab knows which.
+      const own = new Set(claim.entries);
+      for (const entry of batch) if (!entry.sent && !own.has(entry)) accepted.add(entry.command.id);
       if (claim.entries.length)
         await submit(
           householdId,
@@ -529,13 +547,27 @@ export function createSync(
     },
 
     entries: () => entries,
+
+    /**
+     * Whether a command sent since the app opened has its effect: it waits or the server took it,
+     * and no undo of it waits or was taken. A refusal shows in the same step as in the stock,
+     * when the command leaves the outbox.
+     *
+     * Meant for commands this tab sent. It answers true without knowing in two cases: another tab
+     * delivered the command and may have heard a refusal, or another tab took it back before
+     * anyone sent it. The ids are kept until the session ends, a few dozen bytes for each command.
+     */
+    stands: (commandId: string) => holds(commandId) && !undos.get(commandId)?.some(holds),
     snapshots: snapshots as ReadonlyMap<string, Snapshot>,
 
     enqueue(householdId: string, items: readonly { command: Command; before?: Snapshot }[]) {
       if (revoked.has(householdId)) return;
       if (leaving)
         return turnDown({ status: "too_late", ids: items.map(({ command }) => command.id) });
-      for (const { command, before } of items) if (before) snapshots.set(command.id, before);
+      for (const { command, before } of items) {
+        if (before) snapshots.set(command.id, before);
+        if (command.type === "undo") noteUndo(command.event_id, command.id);
+      }
       const added = items.map(({ command }) => ({ householdId, command }));
       outbox.append(added);
       change([...entries, ...added]);
@@ -567,6 +599,7 @@ export function createSync(
               return;
             }
             if (compensate) {
+              noteUndo(commandId, undo.command.id);
               change([...entries, undo]);
               void flush();
             } else {
@@ -633,6 +666,8 @@ export function createSync(
       cancelling.clear();
       entries = [];
       snapshots.clear();
+      accepted.clear();
+      undos.clear();
       for (const listener of listeners) listener();
       await outbox.close(disposition);
     },

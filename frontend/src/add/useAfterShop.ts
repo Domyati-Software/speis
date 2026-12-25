@@ -1,8 +1,9 @@
-import { useFoodMap, useMe, useStock } from "../data/queries";
+import { useSyncExternalStore } from "react";
+import { useFoodMap, useMe, useSpeis, useStock } from "../data/queries";
 import { skippedLotIds } from "../ui/drift";
 import type { IsoDate } from "../ui/model";
 import { useOnline } from "../ui/useOnline";
-import { type AfterShop, afterShop, type Shop, useShopState } from "./afterShop";
+import { type AfterShop, afterShop, answeredLots, type Shop, useShopState } from "./afterShop";
 
 /** Shared deterministic calculation of the active "After your shop" card state for a household. */
 export function useAfterShopView(
@@ -21,12 +22,16 @@ export function useAfterShopView(
   const stock = useStock(householdId).data;
   const foods = useFoodMap(householdId);
   const shop = useShopState(householdId, today);
+  const { sync } = useSpeis();
+  // Whether an answer stands changes with the outbox, in the same step as the stock.
+  useSyncExternalStore(sync.subscribe, sync.entries);
   const activeShop = household?.showAfterShop ? shop : null;
   const now = new Date();
   const view =
     me && household && stock && foods
       ? afterShop({
           shop: activeShop?.bought ?? null,
+          answered: answeredLots(activeShop, sync.stands),
           stock,
           foods,
           today,
