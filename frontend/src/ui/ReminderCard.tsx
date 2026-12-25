@@ -93,7 +93,7 @@ function Offer({
   return (
     <section
       aria-label={t("home.reminder.label")}
-      className="flex flex-col gap-2.5 rounded-[20px] bg-card p-3.5"
+      className="flex flex-col gap-2.5 rounded-2xl bg-card p-3.5"
     >
       <div className="flex items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
@@ -126,14 +126,16 @@ function Offer({
         </ol>
       )}
       {extra?.(card)}
-      {card.kind === "failed" && <NotConnected onRetry={() => void turnOn()} />}
+      {card.kind === "failed" && (
+        <NotConnected className="rounded-xl" onRetry={() => void turnOn()} />
+      )}
       {(card.kind === "offer" || card.kind === "registering") && (
         <button
           type="button"
           disabled={card.kind === "registering"}
           aria-busy={card.kind === "registering"}
           onClick={() => void turnOn()}
-          className="pressable action-primary action-compact w-full"
+          className="pressable action-primary action-compact w-full rounded-xl"
         >
           <Icon name="bell" size={18} />
           {card.kind === "registering" ? t("home.reminder.connecting") : t("home.reminder.turnOn")}
@@ -144,10 +146,19 @@ function Offer({
 }
 
 /** Signing up failed: say so, and let the person try again. */
-export function NotConnected({ onRetry, busy }: { onRetry: () => void; busy?: boolean }) {
+/** `className` sets the corner: a smaller one inside a card. */
+export function NotConnected({
+  onRetry,
+  busy,
+  className,
+}: {
+  onRetry: () => void;
+  busy?: boolean;
+  className: string;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-danger/10 px-3.5 py-1.5">
+    <div className={`flex items-center gap-2 bg-danger/10 px-3.5 py-1.5 ${className}`}>
       <p role="alert" className="m-0 flex-1 text-sm font-extrabold text-danger-ink">
         {t("flows.reminder.notConnected")}
       </p>

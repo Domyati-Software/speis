@@ -184,7 +184,7 @@ export function History({ householdId, foodId }: { householdId: string; foodId: 
             key={entry.id}
             className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 text-sm font-semibold first:border-t-0"
           >
-            <span className="flex size-8 items-center justify-center rounded-[10px] bg-chip text-chip-ink">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-chip text-chip-ink">
               <Icon name={HISTORY_ICON[entry.kind]} size={16} />
             </span>
             <span className="min-w-0 flex-1">

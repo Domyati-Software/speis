@@ -151,7 +151,7 @@ export function EditableFoodTile({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={t("detail.changeIcon")}
-        className={`pressable relative shrink-0 ${isHero ? "rounded-[18px]" : "rounded-xl"}`}
+        className={`pressable relative shrink-0 ${isHero ? "rounded-2xl" : "rounded-xl"}`}
       >
         <Tile
           short={short}
