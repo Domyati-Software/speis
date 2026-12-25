@@ -14,6 +14,7 @@ import { keepSignedUp } from "../../../pwa/push";
 import { MilestoneCelebration } from "../../../ui/MilestoneCelebration";
 import { useToday } from "../../../ui/parts";
 import { SyncStatus } from "../../../ui/SyncStatus";
+import { HouseholdUnreachable } from "../../../welcome/HouseholdUnreachable";
 
 export const Route = createFileRoute("/h/$householdId")({
   ssr: false,
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/h/$householdId")({
       householdQuery(context.speis, context.queryClient, params.householdId),
     ),
   component: HouseholdLayout,
+  errorComponent: HouseholdUnreachable,
 });
 
 function HouseholdLayout() {

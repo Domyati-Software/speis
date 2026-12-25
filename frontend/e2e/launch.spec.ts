@@ -109,35 +109,40 @@ test("someone signed in who opens the login page never passes the homepage", asy
   expect(sightings).toEqual([]);
 });
 
-test("a launch with no connection and nothing stored says so and opens the household once back online", async ({
-  page,
-  context,
-}) => {
-  const householdId = await signedIn(page);
-  await page.goto("/impressum");
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open("keyval-store");
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const change = open.result.transaction("keyval", "readwrite");
-          change.objectStore("keyval").clear();
-          change.oncomplete = () => resolve();
-        };
-      }),
-  );
-  const sightings = await homepageSightings(context);
-  await cutConnection(context);
-  await page.goto("/");
-  await expect(page.getByRole("alert")).toHaveText(/Dein Haushalt konnte nicht geladen werden/);
-  await expect(page.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
-  await context.unroute("**/api/**");
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page).toHaveURL(`/h/${householdId}`);
-  await expect(household(page)).toBeVisible();
-  expect(sightings).toEqual([]);
-});
+for (const [opening, path] of [
+  ["a launch", () => "/"],
+  ["a link to the household", (id: string) => `/h/${id}`],
+] as const) {
+  test(`${opening} with no connection and nothing stored says so and opens the household once back online`, async ({
+    page,
+    context,
+  }) => {
+    const householdId = await signedIn(page);
+    await page.goto("/impressum");
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          const open = indexedDB.open("keyval-store");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const change = open.result.transaction("keyval", "readwrite");
+            change.objectStore("keyval").clear();
+            change.oncomplete = () => resolve();
+          };
+        }),
+    );
+    const sightings = await homepageSightings(context);
+    await cutConnection(context);
+    await page.goto(path(householdId));
+    await expect(page.getByRole("alert")).toHaveText(/Dein Haushalt konnte nicht geladen werden/);
+    await expect(page.getByRole("button", { name: "Erneut versuchen" })).toBeVisible();
+    await context.unroute("**/api/**");
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await expect(page).toHaveURL(`/h/${householdId}`);
+    await expect(household(page)).toBeVisible();
+    expect(sightings).toEqual([]);
+  });
+}
 
 test("someone whose session ended reaches the login page once, and the homepage after that", async ({
   page,
