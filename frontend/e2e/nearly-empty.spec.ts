@@ -15,15 +15,15 @@ test("marking the last milk nearly empty leaves shopping unchanged", async ({ pa
     },
   ]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: /1 Sache, bei der wir unsicher sind/ }).click();
   await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
   await page.getByRole("button", { name: "Weniger", exact: true }).click();
   await expect(page.getByText("Milch: jetzt fast leer")).toBeVisible();
 
-  await page.getByRole("link", { name: "Zurück zu Bald essen" }).click();
+  await page.getByRole("link", { name: "Zurück zur Startseite" }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   const listed = page.getByRole("checkbox", { name: "Milch von selbst hinzugefügt", exact: true });
   await expect(listed).toBeHidden();
 

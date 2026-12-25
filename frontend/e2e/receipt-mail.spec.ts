@@ -1,62 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
-import { asGmail, day, daysAgo, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
-
-/** A forwarded eBon mail as Cloudflare Email Routing hands it on: its results field first. */
-function ebonMail(from: string, ...items: string[]): string {
-  const domain = from.split("@")[1];
-  const boundary = "speis-e2e";
-  return [
-    `Authentication-Results: mx.cloudflare.net; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain}`,
-    `From: ${from}`,
-    "Subject: WG: Dein REWE eBon",
-    "MIME-Version: 1.0",
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    "",
-    `--${boundary}`,
-    "Content-Type: text/plain; charset=utf-8",
-    "",
-    "Weitergeleitet.",
-    `--${boundary}`,
-    'Content-Type: application/pdf; name="eBon.pdf"',
-    "Content-Transfer-Encoding: base64",
-    'Content-Disposition: attachment; filename="eBon.pdf"',
-    "",
-    receiptPdf(...items).toString("base64"),
-    `--${boundary}--`,
-    "",
-  ].join("\r\n");
-}
-
-/** Sends an eBon to the household's address the way the mail worker does, from the member's
- * own address unless `from` names another. */
-async function forward(page: Page, householdId: string, ...items: string[]) {
-  await forwardFrom(page, householdId, undefined, ...items);
-}
-
-async function forwardFrom(
-  page: Page,
-  householdId: string,
-  from: string | undefined,
-  ...items: string[]
-) {
-  const { email, address } = await page.evaluate(
-    async ([id, from]) => {
-      const me = await (await fetch("/api/me")).json();
-      const mail = await (await fetch(`/api/households/${id}/receipt-address`)).json();
-      return { email: (from ?? me.email) as string, address: mail.address as string };
-    },
-    [householdId, from] as const,
-  );
-  const response = await page.request.post("/api/inbound/receipts", {
-    headers: {
-      authorization: `Bearer ${process.env.EMAIL_INGEST_SECRET}`,
-      "x-speis-to": address,
-      "x-speis-from": email,
-    },
-    data: ebonMail(email, ...items),
-  });
-  expect(response.status()).toBe(204);
-}
+import {
+  asGmail,
+  day,
+  daysAgo,
+  foodId,
+  forward,
+  forwardFrom,
+  fridge,
+  receiptPdf,
+  sendCommands,
+  signIn,
+} from "./support";
 
 test("a failed forward offers recovery even with no waiting receipts", async ({ page }) => {
   const id = await signIn(page);

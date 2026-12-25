@@ -12,6 +12,7 @@ import {
   type Member,
   type MemberHue,
   type MemberRef,
+  type MonthStats,
   type Predictions,
   type Receipt,
   type ReceiptItem,
@@ -94,6 +95,14 @@ export function toMe(me: ApiMe): Me {
   };
 }
 
+function toMonthStats(tally: ApiStats["this_month"] | undefined): MonthStats {
+  return {
+    eaten: tally?.eaten ?? 0,
+    frozen: tally?.frozen ?? 0,
+    discarded: tally?.thrown_away ?? 0,
+  };
+}
+
 export function toHousehold(
   detail: ApiHousehold,
   stats: ApiStats | undefined,
@@ -122,12 +131,8 @@ export function toHousehold(
         kind,
         defaultNames: default_names ?? undefined,
       })),
-    thisMonth: {
-      eaten: stats?.this_month.eaten ?? 0,
-      frozen: stats?.this_month.frozen ?? 0,
-      discarded: stats?.this_month.thrown_away ?? 0,
-    },
-    lastMonthDiscarded: stats?.last_month.thrown_away ?? 0,
+    thisMonth: toMonthStats(stats?.this_month),
+    lastMonth: toMonthStats(stats?.last_month),
     rescuedThisWeek: stats?.rescued_this_week ?? 0,
     weekStreak: stats?.week_streak ?? 0,
     weekKept: stats?.week_kept ?? false,
@@ -139,6 +144,7 @@ export function toHousehold(
     impactLastMonth: {
       savedCents: stats?.rescued_cents_last_month ?? 0,
       currency: stats?.currency ?? "EUR",
+      month: stats?.last_month_start,
     },
     needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,

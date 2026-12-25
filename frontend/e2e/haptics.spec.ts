@@ -32,7 +32,7 @@ test("eating a food and ticking off shopping answer with a short buzz", async ({
   await expect(page.getByRole("button", { name: "Rückgängig" })).toBeVisible();
   expect(await buzzes()).toEqual([15]);
 
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   const entry = page.getByRole("checkbox", { name: "Klopapier", exact: true });
   await entry.check();
   expect(await buzzes()).toEqual([15, 10]);
