@@ -31,20 +31,33 @@ export async function signIn(page: Page, name?: string): Promise<string> {
   return new URL(page.url()).pathname.split("/")[2] as string;
 }
 
-/** Lets someone new join the household with a fresh invite code. */
-export async function join(page: Page, browser: Browser, householdId: string, name: string) {
-  const code = await page.evaluate(async (id) => {
-    const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
-    return (await response.json()).code as string;
-  }, householdId);
+/** Lets someone new join the households, each with a fresh invite code. */
+export async function join(
+  page: Page,
+  browser: Browser,
+  householdIds: string | string[],
+  name: string,
+) {
+  const codes = await page.evaluate(
+    (ids) =>
+      Promise.all(
+        ids.map(async (id) => {
+          const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
+          return (await response.json()).code as string;
+        }),
+      ),
+    [householdIds].flat(),
+  );
   const context = await browser.newContext({ locale: "de-DE" });
   const guest = await context.newPage();
   await signUp(guest, name);
-  const status = await guest.evaluate(
-    async (code) => (await fetch(`/api/invites/${code}/accept`, { method: "POST" })).status,
-    code,
-  );
-  expect(status).toBe(201);
+  for (const code of codes) {
+    const status = await guest.evaluate(
+      async (code) => (await fetch(`/api/invites/${code}/accept`, { method: "POST" })).status,
+      code,
+    );
+    expect(status).toBe(201);
+  }
   await context.close();
 }
 

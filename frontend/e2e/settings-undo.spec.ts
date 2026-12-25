@@ -45,6 +45,22 @@ async function openPlaces(page: Page) {
   await page.getByRole("button", { name: "Ändern", exact: true }).click();
 }
 
+/** Lets the server delete a place, and keeps its answer until `answer`. */
+async function holdDeletion(page: Page) {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let done = false;
+  await page.route("**/locations/*", async (route) => {
+    const response = await route.fetch();
+    done = true;
+    await held;
+    await route.fulfill({ response });
+  });
+  return { deleted: () => expect.poll(() => done).toBe(true), answer };
+}
+
 /** Signs in and opens the settings. `renameFreezer` tells an old answer from a newer one. */
 async function settings(page: Page) {
   const id = await signIn(page);
@@ -264,11 +280,17 @@ async function twoHouseholds(page: Page) {
   return { first, second, household, bubble, sheet };
 }
 
-test("a place deleted in one household stays in the other", async ({ page }) => {
+test("a person taken out of one household stays in the other", async ({ page, browser }) => {
   await page.clock.install();
   const { first, second, bubble, sheet } = await twoHouseholds(page);
-  await openPlaces(page);
-  await removePlace(page, "Vorratskammer");
+  // The same person in both, so only the household tells the two apart.
+  await join(page, browser, [first, second], "Ben");
+  await page.goto(`/h/${second}/settings/members`);
+  const ben = page.getByRole("button", { name: "Mehr zu Ben" });
+  await ben.press("Enter");
+  await page.getByRole("button", { name: "Aus dem Haushalt nehmen" }).press("Enter");
+  await rest(page);
+  await expect(ben).toBeHidden();
   await bubble.press("Enter");
   await rest(page);
   await sheet
@@ -282,13 +304,19 @@ test("a place deleted in one household stays in the other", async ({ page }) => 
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).press("Enter");
   await expect(page).toHaveURL(new RegExp(`/h/${first}/settings`));
   await rest(page);
-  const places = page.getByRole("link", { name: /^Orte/ });
-  await expect(places).toContainText("Vorratskammer");
+  await page.getByRole("link", { name: /^Mitglieder/ }).press("Enter");
+  await rest(page);
+  await expect(ben).toBeVisible();
   await endToast(page);
   await expect(undoOf(page)).toBeHidden();
-  await expect.poll(() => placesOf(page, `/api/households/${second}`)).toHaveLength(2);
-  await expect(places).toContainText("Vorratskammer");
-  expect(await placesOf(page, `/api/households/${first}`)).toHaveLength(3);
+  const people = (id: string) =>
+    page.evaluate(
+      async (path) => (await (await fetch(path)).json()).members.length as number,
+      `/api/households/${id}`,
+    );
+  await expect.poll(() => people(second)).toBe(1);
+  expect(await people(first)).toBe(2);
+  await expect(ben).toBeVisible();
 });
 
 for (const [then, gone] of [
