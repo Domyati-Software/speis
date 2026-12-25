@@ -9,6 +9,7 @@ import { Icon } from "../../../../ui/Icon";
 import { type StockItem, shortLabel, urgencyGroup } from "../../../../ui/model";
 import { TabPage } from "../../../../ui/Page";
 import {
+  EmptyState,
   SectionTitle,
   SkeletonList,
   Tile,
@@ -42,6 +43,7 @@ function DoIHave() {
 
   return (
     <TabPage width="narrow">
+      <h1 className="sr-only">{t("recipes.have.label")}</h1>
       <div className="flex items-center gap-2">
         <Link
           to="/h/$householdId/inventory"
@@ -152,7 +154,13 @@ function Browse({
           ))}
         </div>
       )}
-      {categories.length > 0 && (
+      {categories.length === 0 ? (
+        <EmptyState
+          icon="basket"
+          title={t("recipes.have.emptyTitle")}
+          body={t("recipes.have.emptyBody")}
+        />
+      ) : (
         <section className="flex flex-col gap-1.5">
           <SectionTitle
             aside={

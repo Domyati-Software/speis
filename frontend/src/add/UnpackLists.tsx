@@ -53,7 +53,7 @@ export function ShoppingChoices({
                   </span>
                 )}
               </span>
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <span className="min-w-0 flex-1 hyphens-auto [overflow-wrap:anywhere]">
                 {item.name}
                 {item.units > 1 && ` ×${item.units}`}
               </span>

@@ -1096,8 +1096,7 @@
     "offline": "Die Einladung lässt sich gerade nicht laden. Bist du online?",
     "home": "Zur App",
     "enterCode": "Mit Einladungscode beitreten",
-    "codePlaceholder": "z. B. 4KQ7-M2XD-9HBF-T3WC",
-    "go": "Weiter"
+    "codeHint": "Den Code finden die anderen unter Einstellungen › Mitglieder."
   },
   "firstRun": {
     "title": "Was willst du nicht doppelt kaufen?",
@@ -1363,13 +1362,14 @@
       "nothing": "Nichts weggeworfen.",
       "thrownAway": "weggeworfen",
       "shorten_one": "Künftig mit {{count}} Tag rechnen",
-      "shorten_other": "Künftig mit {{count}} Tagen rechnen"
+      "shorten_other": "Künftig mit {{count}} Tagen rechnen",
+      "tipDays_zero": "Meist am Tag des Einkaufs"
     },
     "impact": {
       "title": "Eure Bilanz",
       "rangeLabel": "Zeitraum",
       "rangeMonth": "Monat",
-      "range3m": "3M",
+      "range3m": "3 Monate",
       "rangeYear": "Jahr",
       "rescuedKicker": "Eure Ersparnis",
       "howCalculated": "So wird gerechnet",
@@ -1456,9 +1456,6 @@
       "defaultName": "Zuhause",
       "create": "Haushalt erstellen",
       "or": "oder",
-      "joinLabel": "Mit Einladungscode beitreten",
-      "join": "Beitreten",
-      "joinHint": "Den Code finden die anderen unter Haushalt.",
       "failed": "Das hat nicht geklappt. Versuch es nochmal.",
       "demo": {
         "loading": "Der Beispielbon wird geladen …",
@@ -1518,7 +1515,7 @@
       },
       "invite": {
         "title": "Wer wohnt noch bei dir?",
-        "body": "Ihr seht denselben Vorrat und dieselbe Einkaufsliste. Wenn jemand einen Bon korrigiert, merkt sich Speis das für alle.\nDu kannst auch später unter „Haushalt“ einladen.",
+        "body": "Ihr seht denselben Vorrat und dieselbe Einkaufsliste. Wenn jemand einen Bon korrigiert, merkt sich Speis das für alle.\nDu kannst auch später unter Einstellungen › Mitglieder einladen.",
         "skip": "Überspringen",
         "later": "Später einladen",
         "next": "Weiter"
@@ -1583,7 +1580,7 @@
         "customLabel": "Uhrzeit wählen",
         "allow": "Mitteilungen erlauben",
         "notNow": "Nicht jetzt",
-        "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit unter Haushalt."
+        "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit in den Einstellungen."
       }
     },
     "reminder": {
@@ -1602,9 +1599,7 @@
       "warningDaysBefore_other": "{{count}} Tage vorher",
       "warningDayOnDate": "Am Ablauftag",
       "warningDayAfter": "Tag danach",
-      "addCustomWarningDay": "Eigene Tage",
       "customWarningDayLabel": "Tage vorher (1–30)",
-      "customWarningDayHint": "Zwischen 1 und 30 Tagen vor dem Ablaufdatum.",
       "duplicateWarningDay": "Dieser Tag ist schon ausgewählt.",
       "removeWarningDay": "{{label}} entfernen",
       "at": "Uhrzeiten",
@@ -1624,13 +1619,7 @@
       "check": "Kühlschrank-Check",
       "checkHint": "Erinnert dich bei {{household}} daran, ältere Vorräte kurz zu prüfen.",
       "checkFrequency": "Häufigkeit",
-      "checkDays_one": "{{count}} Tag",
-      "checkDays_other": "{{count}} Tage",
-      "checkCustom": "Eigene",
       "checkCustomLabel": "Alle wie viele Tage prüfen",
-      "checkCustomUnit": "Tage",
-      "checkCustomSave": "Speichern",
-      "checkCustomRange": "1 bis 60 Tage",
       "checkOnExpiryDays": "An Ablauftagen",
       "checkCombined": "Zusammen",
       "checkSeparate": "Getrennt",
@@ -1664,15 +1653,14 @@
       "afterShopPresetHours_one": "{{count}} Std.",
       "afterShopPresetHours_other": "{{count}} Std.",
       "afterShopCustomLabel": "Eigene Minuten (15–1440)",
-      "afterShopCustomUnit": "Min.",
-      "afterShopCustomSave": "Speichern",
-      "afterShopCustomRange": "Bitte zwischen 15 und 1440 Minuten wählen.",
       "receipts": "Kassenbon-Mitteilungen",
       "receiptsHint": "Bei wartenden Kassenbons und automatisch übernommenen eBons benachrichtigen.",
       "receiptAutoLabel": "Automatische eBons",
       "receiptAutoSilent": "Stumm",
       "receiptAutoSound": "Mit Ton",
-      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen."
+      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen.",
+      "customRange": "Bitte eine Zahl von {{min}} bis {{max}}.",
+      "minutesUnit": "Min."
     },
     "install": {
       "title": "Speis installieren",
@@ -1819,7 +1807,9 @@
       "addText": "„{{query}}“ auf die Liste",
       "categorySub": "{{items}}, alle Orte · was zuerst abläuft, oben",
       "backToHave": "Zurück zu Hab ich",
-      "nothing": "Davon ist nichts zu Hause."
+      "nothing": "Davon ist nichts zu Hause.",
+      "emptyTitle": "Noch nichts im Vorrat",
+      "emptyBody": "Was du einräumst, steht hier nach Art sortiert. Suchen kannst du auch jetzt schon."
     }
   },
   "takeOut": {
@@ -1827,7 +1817,6 @@
       "eaten": "Wie viele Packungen?",
       "discarded": "Wie viele Packungen wegwerfen?"
     },
-    "menu": "Weitere Aktionen",
     "eaten": "Wie viele davon?",
     "discarded": "Wie viele wegwerfen?",
     "remaining_zero": "Keine übrig",
