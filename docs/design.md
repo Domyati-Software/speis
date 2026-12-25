@@ -82,7 +82,7 @@ Choose English or German on the welcome screen. The default names for the fridge
 
 The store logos autoplay even when the device requests reduced motion. On touchscreens the pause button sits beside the logos. With a mouse or keyboard it appears on hover or focus. The scan preview and correction recap show their results immediately with reduced motion.
 
-The optional practice session uses a sample receipt on screen. Type **Orange juice** to match **ORNG JUICE 1L** and tap **Green** to choose the grape variety. Practice leaves your inventory unchanged.
+The optional practice session uses a sample receipt on screen. After the scan it leads with what Speis already read, “Speis recognized 7 of 11 items”, above the lines that still need a decision. Fix any line right away, or tap **Review 4 items** and the guide leads through the ones still open. The button counts down with each fix and turns into **Done** when nothing is left. In the guide, type **Orange juice** to match **ORNG JUICE 1L** and tap **Green** to choose the grape variety. Practice leaves your inventory unchanged.
 
 Account setup has three steps.
 
