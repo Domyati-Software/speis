@@ -1,5 +1,15 @@
 import { devices, expect, type Page, test } from "@playwright/test";
-import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
+import {
+  day,
+  fakePush,
+  foodId,
+  fridge,
+  sendCommands,
+  signIn,
+  signUp,
+  skipDemo,
+  stopClock,
+} from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -325,9 +335,11 @@ test("Safari on an iPhone warns of a booking that would be dropped, beside a wai
   await phone.close();
 });
 
-/** A fridge, a pantry and a freezer with something in each. */
-async function stockedPlaces(page: Page): Promise<string> {
+/** A fridge, a pantry and a freezer with something in each. Returns the moment its dates count
+ * from, which the phone's clock shows. */
+async function stockedPlaces(page: Page): Promise<Temporal.ZonedDateTime> {
   const id = await signIn(page);
+  const now = await stopClock(page);
   const places: Record<string, string> = await page.evaluate(async (id) => {
     const { locations } = await (await fetch(`/api/households/${id}`)).json();
     return Object.fromEntries(
@@ -338,7 +350,7 @@ async function stockedPlaces(page: Page): Promise<string> {
     type: "add",
     food_id: await foodId(page, id, name),
     location_id: places[kind],
-    expires_on: day(days),
+    expires_on: day(days, now),
     date_kind: "best_before",
   });
   const foods: [string, string, number][] = [
@@ -357,7 +369,7 @@ async function stockedPlaces(page: Page): Promise<string> {
   ];
   await sendCommands(page, id, await Promise.all(foods.map((food) => add(...food))));
   await page.goto(`/h/${id}/inventory`);
-  return id;
+  return now;
 }
 
 const row = (page: Page, name: string) =>
@@ -366,7 +378,7 @@ const row = (page: Page, name: string) =>
 test("a place in Inventory folds away, stays folded, and still answers a search", async ({
   page,
 }) => {
-  await stockedPlaces(page);
+  const now = await stockedPlaces(page);
   const shelf = page
     .getByRole("heading", { name: "Kühlschrank" })
     .getByRole("button", { name: "Kühlschrank · 5" });
@@ -407,12 +419,12 @@ test("a place in Inventory folds away, stays folded, and still answers a search"
   // Days later the cucumber is past its date and the tomatoes are due: the folded place says so.
   await page.keyboard.press("Space");
   await expect(shelf).toHaveAccessibleName("Kühlschrank · 5");
-  await page.clock.setFixedTime(new Date(`${day(5)}T12:00:00`));
+  await page.clock.setFixedTime(new Date(`${day(5, now)}T12:00:00`));
   await page.reload();
   await expect(shelf).toHaveAccessibleName("Kühlschrank · 5 · 2 fällig");
   await shot(page, "inventory-folded-due");
   // Once only best-before dates have passed, there is something to check, not to eat today.
-  await page.clock.setFixedTime(new Date(`${day(7)}T12:00:00`));
+  await page.clock.setFixedTime(new Date(`${day(7, now)}T12:00:00`));
   await page.reload();
   await expect(shelf).toHaveAccessibleName("Kühlschrank · 5 · 3 prüfen");
   await shot(page, "inventory-folded-to-check");
