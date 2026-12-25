@@ -125,11 +125,16 @@ function drawMonthly(ctx: Ink, card: Extract<ShareCard, { kind: "monthly" }>, wo
   const top = 100 + (4 * (cell + GAP) - GAP - mosaic) / 2;
 
   const line = { family: SANS, color: COLOR.onForest, width: INNER };
-  text(ctx, periodName(card, language), MARGIN, top + 20, { ...line, weight: 800, size: 42 });
+  text(ctx, periodName(card, language), MARGIN, tiles.length > 0 ? top + 20 : top - 20, {
+    ...line,
+    weight: 800,
+    size: 42,
+  });
   text(ctx, savedMoney(card, language), MARGIN, top + 160, {
     ...line,
     weight: 650,
-    size: 140,
+    // Without foods to show, the amount is the picture.
+    size: tiles.length > 0 ? 140 : 190,
     family: DISPLAY,
     color: COLOR.card,
   });

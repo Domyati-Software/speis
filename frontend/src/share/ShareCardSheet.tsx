@@ -84,14 +84,15 @@ export function ShareCardSheet({
           {t("shareCard.failed")}
         </p>
       ) : (
-        <>
+        <div className="-mx-1 flex min-h-0 flex-col gap-3 overflow-y-auto px-1 pb-1">
           <div
             aria-busy={picture.state === "drawing"}
             className="mx-auto shrink-0 overflow-hidden rounded-2xl"
             style={{
               aspectRatio: `${CARD_WIDTH} / ${CARD_HEIGHT}`,
-              // As tall as leaves room for the heading and the buttons on a short phone.
-              width: `min(100%, 54dvh * ${CARD_WIDTH / CARD_HEIGHT})`,
+              // What the heading and the buttons leave of the sheet. A code much smaller than this is
+              // hard to scan, so on the shortest phones the sheet scrolls instead.
+              width: `min(100%, max(200px, (92dvh - 310px) * ${CARD_WIDTH / CARD_HEIGHT}))`,
             }}
           >
             {picture.state === "ready" ? (
@@ -132,7 +133,7 @@ export function ShareCardSheet({
               {t("shareCard.copy")}
             </button>
           </div>
-        </>
+        </div>
       )}
     </Sheet>
   );
