@@ -82,7 +82,7 @@ const SHADED = 0.4;
 // A sheet holds the print on it. A side that print runs on past even then, such as one along the
 // hand that holds the sheet, with no blank paper beyond, cuts rows off: an outline that cuts off
 // more than this share of the print is no outline of the sheet, and the print is. On the corpus,
-// outlines of the sheet cut off at most 2% of the print, and one along a thumb 6%.
+// outlines of the sheet cut off at most 2% of the print, and one along a thumb 11%.
 const CUT_OFF = 0.03;
 // An outline that covers less than `WEDGE` of its enclosing rectangle is a wedge that a diagonal
 // shadow cut out of the sheet, not the sheet seen at an angle.
@@ -186,34 +186,38 @@ function sheetAround(
   const rect = minAreaRect(quad);
   const sheet = area(quad) < WEDGE * area(rect) ? rect : quad;
   const outline = aroundPrint(grid, sheet, seed);
-  const cut = print.cells.filter(
-    (cell) => !inQuad(outline, middleOf(cell, grid.columns)) && onPaper(grid, sheet, cell),
-  );
-  if (cut.length > print.cells.length * CUT_OFF) return null;
+  if (cutOff(grid, outline, print.cells) > print.cells.length * CUT_OFF) return null;
   // The weakest side is the flood's own: `toFrame` can extend a weak side to the frame border and
   // hide that the flood stopped mid-floor.
   return { quad: outline, whole: whole.length > 0, weak: weakestSide(best.sides) };
 }
 
-/** Whether the print in `cell`, outside the sheet, is on its paper: no edge lies between the two.
- * Marks past an edge are on something else, such as the specks of the table beside the sheet. */
-function onPaper(grid: Grid, sheet: Quad, cell: number): boolean {
-  const p = middleOf(cell, grid.columns);
-  return sheet.some((a, i) => {
-    const b = sheet[(i + 1) % 4] as Point;
+/** How many of the marks in `cells` are print that a side of the outline cuts off. A side is the
+ * paper's edge when the colour changes along it before every mark beyond it. Those marks are on
+ * something else, such as the specks of the table beside the sheet. A side that runs between rows
+ * or along a finger has marks beyond it with no such change before them, and cuts off all. */
+function cutOff(grid: Grid, outline: Quad, cells: number[]): number {
+  const marks = cells.map((cell) => middleOf(cell, grid.columns));
+  const cut = outline.flatMap((a, i) => {
+    const b = outline[(i + 1) % 4] as Point;
     const dx = b.x - a.x;
     const dy = b.y - a.y;
-    const beyond = ((p.x - a.x) * dy - (p.y - a.y) * dx) / (Math.hypot(dx, dy) || 1);
-    if (beyond <= 0) return false;
-    // Places half a cell apart from the mark straight in to the side.
-    const from = side(p, { x: p.x + dx, y: p.y + dy });
-    for (let inwards = 0; inwards <= beyond; inwards += 0.5) {
-      const outer = colorAt(grid, from(0, -inwards));
-      const inner = colorAt(grid, from(0, -inwards - 2));
-      if (outer && inner && dist(outer, inner) >= EDGE) return false;
-    }
-    return true;
+    const past = (p: Point) => ((p.x - a.x) * dy - (p.y - a.y) * dx) / (Math.hypot(dx, dy) || 1);
+    const beyond = marks.filter((mark) => past(mark) > 0);
+    const edgeBefore = (mark: Point) => {
+      const from = side(mark, { x: mark.x + dx, y: mark.y + dy });
+      const distance = past(mark);
+      // Places half a cell apart across the side, with a cell to either side of each.
+      for (let out = -SNAP; out <= Math.min(SNAP, distance - 1); out += 0.5) {
+        const inner = colorAt(grid, from(0, out - 1 - distance));
+        const outer = colorAt(grid, from(0, out + 1 - distance));
+        if (inner && outer && dist(inner, outer) >= EDGE) return true;
+      }
+      return false;
+    };
+    return beyond.every(edgeBefore) ? [] : beyond;
   });
+  return new Set(cut).size;
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on
