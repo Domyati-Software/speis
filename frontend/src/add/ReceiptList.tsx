@@ -117,10 +117,13 @@ export function ReceiptList({
   /** Closes a receipt the server keeps waiting, so the member reviews it another time. */
   onLater?: () => void;
   onMove?: { name: string; open: () => void };
-  /** Highlight unresolved lines and put guesses first in the welcome demo. */
+  /**
+   * Teaches the review in the welcome demo and puts guesses first. It opens with `intro` over the
+   * ordinary list. `start` then leads through the lines from `current`, the first one still open;
+   * without one, nothing is left to teach and the review ends as usual.
+   */
   guide?: {
-    title: string;
-    body: string;
+    intro: ReactNode;
     start: string;
     current: GuideStep | undefined;
     skip: string;
@@ -158,7 +161,7 @@ export function ReceiptList({
   const { needsFood, foods, notFood } = sections(rows);
   if (guide) foods.sort((a, b) => Number(b.line.suggested) - Number(a.line.suggested));
   const [guidePhase, setGuidePhase] = useState<"overview" | "active" | "skipped">("overview");
-  const overview = guidePhase === "overview" && guide;
+  const overview = guidePhase === "overview" ? guide : undefined;
   const [retry, setRetry] = useState(false);
   const target = guidePhase === "active" ? guide?.current : undefined;
   const nonFood = target?.kind === "exclude";
@@ -243,7 +246,7 @@ export function ReceiptList({
       name={row.name}
       line={line}
       highlight={target?.index === index}
-      inactive={!!correction?.locked || !!overview || (!!target && target.index !== index)}
+      inactive={!!correction?.locked || (!!target && target.index !== index)}
       onToggle={() => onChange({ type: "toggle", index })}
       onOpen={() => setEditing(index)}
       onPickOther={
@@ -323,12 +326,7 @@ export function ReceiptList({
             <span>{t("add.receipt.laterHint")}</span>
           </p>
         )}
-        {overview && (
-          <div role="status" className="rounded-2xl bg-brand-soft px-4 py-3 text-brand-ink">
-            <h2 className="m-0 font-extrabold">{overview.title}</h2>
-            <p className="mt-1 mb-0 text-sm font-semibold">{overview.body}</p>
-          </div>
-        )}
+        {overview?.intro}
         {missing && (
           <p
             role="status"
@@ -374,7 +372,7 @@ export function ReceiptList({
                     type="button"
                     tabIndex={-1}
                     aria-hidden="true"
-                    disabled={!!overview || !!nonFood}
+                    disabled={nonFood}
                     onClick={() => openPicker(index)}
                     className="flex min-h-13 min-w-0 items-center gap-3 text-left"
                   >
@@ -406,7 +404,7 @@ export function ReceiptList({
                   <div className="mt-1 flex gap-2">
                     <button
                       type="button"
-                      disabled={!!overview || !!nonFood}
+                      disabled={nonFood}
                       aria-label={t("add.receipt.pickFoodLabel", {
                         name: row.units > 1 ? `${row.name} ×${row.units}` : row.name,
                       })}
@@ -419,7 +417,7 @@ export function ReceiptList({
                     </button>
                     <button
                       type="button"
-                      disabled={!!overview || !!step}
+                      disabled={!!step}
                       aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
                       onClick={() => onChange({ type: "not_food", index })}
                       className={`${answer} flex-1 px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
@@ -476,7 +474,7 @@ export function ReceiptList({
               {correction.message}
             </p>
           )}
-          {overview ? (
+          {overview?.current ? (
             <PrimaryButton size="lg" onClick={() => setGuidePhase("active")}>
               {overview.start}
             </PrimaryButton>

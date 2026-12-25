@@ -19,7 +19,7 @@ function MarketLogo() {
   );
 }
 
-/** The demo prints the same seven lines that the user will review. */
+/** The demo prints the same lines that the user will review. */
 export function PaperReceipt({ sample }: { sample: Receipt }) {
   const { t } = useTranslation();
   const language = useLanguage();

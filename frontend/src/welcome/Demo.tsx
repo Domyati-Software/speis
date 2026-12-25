@@ -8,8 +8,9 @@ import { Icon } from "../ui/Icon";
 import type { Location } from "../ui/model";
 import { PrimaryButton, Tile, useLotName, useToday } from "../ui/parts";
 import { CreateLesson } from "./CreateLesson";
-import { CATALOG, nextLesson, type Sample, type Taught, taughtLines } from "./demoReceipt";
+import { CATALOG, openLessons, type Sample, type Taught, taughtLines } from "./demoReceipt";
 import { PaperReceipt } from "./PaperReceipt";
+import { RecognizedCard } from "./RecognizedCard";
 import { ScanRecap, SpongeIcon } from "./ScanRecap";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
@@ -23,8 +24,9 @@ type Phase =
   | { kind: "learned"; taught: readonly Taught[] };
 
 /**
- * A sample shop the newcomer fixes in the real receipt review: Speis read one line wrong and left
- * three unmatched. The review runs on the same reducer as a real receipt, but nothing is ever
+ * A sample shop the newcomer fixes in the real receipt review: Speis read most lines right, one
+ * wrong and left three unmatched. The person fixes lines on their own or has the guide lead
+ * through them. The review runs on the same reducer as a real receipt, but nothing is ever
  * committed, so no command is sent and the stock stays as it was.
  */
 export function Demo({
@@ -64,7 +66,8 @@ export function Demo({
   }, [phase, context]);
 
   if (phase.kind === "review") {
-    const lesson = nextLesson(phase.read, phase.review);
+    const open = openLessons(phase.read, phase.review);
+    const [lesson] = open;
     const instructions = {
       orangeJuice: {
         kind: "pick",
@@ -106,9 +109,8 @@ export function Demo({
         householdId={householdId}
         locations={locations}
         guide={{
-          title: t("flows.welcome.demo.reviewTitle"),
-          body: t("flows.welcome.demo.reviewBody"),
-          start: t("flows.welcome.demo.reviewStart"),
+          intro: <RecognizedCard sample={phase.read} canFix={lesson !== undefined} />,
+          start: t("flows.welcome.demo.reviewStart", { count: open.length }),
           skip: t("flows.welcome.demo.skipGuide"),
           current: lesson && { index: lesson.index, ...instructions[lesson.key] },
         }}
@@ -160,7 +162,7 @@ export function Demo({
       <div className="[@media(max-height:700px)]:[&_h1]:text-xl">
         <Heading title={t("flows.welcome.demo.title")} body={t("flows.welcome.demo.body")} />
       </div>
-      <div className="relative my-auto overflow-hidden rounded-3xl bg-brand-soft px-4 py-5 [@media(max-height:740px)]:py-3">
+      <div className="relative my-auto overflow-hidden rounded-3xl bg-brand-soft px-4 py-5 [@media(max-height:790px)]:py-2">
         <PaperReceipt sample={sample} />
         {phase.kind === "scanning" && (
           <div
