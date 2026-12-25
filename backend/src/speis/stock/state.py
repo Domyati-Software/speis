@@ -98,6 +98,7 @@ class WaitingBefore(Struct, kw_only=True):
     store: str
     lines: list[dict[str, Any]]
     missing: dict[str, Any] | None
+    total_cents: int | None = None
     capture_id: UUID | None
     received_at: datetime
     upload_digest: bytes | None

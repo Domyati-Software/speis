@@ -14,7 +14,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 _STORE = re.compile(r"\bFlink SE\b")
 _HEADER = re.compile(r"Pos\s+Bezeichnung\s+Steuersatz\s+Menge\s+Betrag")
@@ -69,4 +69,4 @@ def parse_flink(text: str) -> ParsedReceipt:
     if not items:
         raise NotAReceipt
     total = next(match for line in text.splitlines() if (match := _TOTAL.fullmatch(line.strip())))
-    return ParsedReceipt(items, amount_missing(cents(total["amount"]), observed))
+    return checked(items, cents(total["amount"]), observed)

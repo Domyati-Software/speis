@@ -728,12 +728,13 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, store, capture_id, waiting_id, recent_adds }: ApiReceipt,
+  { items, missing, total_cents, store, capture_id, waiting_id, recent_adds, photos }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
   return {
-    items: items.map(({ text, name, units, match, unit_price_cents, edits }): ReceiptItem => {
+    items: items.map((item): ReceiptItem => {
+      const { text, name, units, match, unit_price_cents, edits, boxes, manual } = item;
       const offered = {
         kind: match.type,
         foodId: offeredFoodId(match),
@@ -747,6 +748,8 @@ export function toReceipt(
         offered,
         unitPriceCents: unit_price_cents ?? null,
         ...(edits && { edits, editedFood: edits.food_id ? foods.get(edits.food_id) : undefined }),
+        ...(boxes && { boxes }),
+        ...(manual && { manual }),
       };
       const linked = links.findLast((link) => link.text === text);
       if (linked) {
@@ -763,7 +766,11 @@ export function toReceipt(
             : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
       };
     }),
-    missing,
+    incomplete: missing && {
+      missing,
+      totalCents: total_cents ?? null,
+      photos: photos && waiting_id ? { kind: "saved", receiptId: waiting_id, ids: photos } : null,
+    },
     store,
     ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,

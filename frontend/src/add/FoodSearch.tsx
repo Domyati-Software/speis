@@ -94,7 +94,10 @@ export function FoodSearchPanel({
   source = "catalog",
   onClose,
   standalone = false,
+  autoFocus = true,
 }: FoodSearchProps & {
+  /** False where the keyboard would cover what someone is looking at while they search. */
+  autoFocus?: boolean;
   /** Outside a sheet nothing else closes the search, so it brings its own Cancel. */
   standalone?: boolean;
 }) {
@@ -105,7 +108,10 @@ export function FoodSearchPanel({
   const input = useRef<HTMLInputElement>(null);
 
   const prompt = !query.trim() ? guide?.prompt : undefined;
-  useEffect(() => input.current?.focus(), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the field that opens takes focus
+  useEffect(() => {
+    if (autoFocus) input.current?.focus();
+  }, []);
 
   return (
     <>

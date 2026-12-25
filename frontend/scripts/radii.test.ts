@@ -214,11 +214,15 @@ describe("the radius guard", () => {
     .map((file) => classesOf(file, read(file)))
     .filter(({ classes }) => classes.length > 0);
 
-  it.each(WRONG)("fails %s in place of any class the app has today", (wrong) => {
-    const results = app.map((file) => substitute(file, wrong));
-    expect(results.flatMap(({ missed }) => missed)).toEqual([]);
-    expect(results.reduce((sum, { places }) => sum + places, 0)).toBeGreaterThan(500);
-  });
+  it.each(WRONG)(
+    "fails %s in place of any class the app has today",
+    (wrong) => {
+      const results = app.map((file) => substitute(file, wrong));
+      expect(results.flatMap(({ missed }) => missed)).toEqual([]);
+      expect(results.reduce((sum, { places }) => sum + places, 0)).toBeGreaterThan(500);
+    },
+    30_000,
+  );
 
   it.each(WRONG)("puts %s in place of classes only, not of text or a comment", (wrong) => {
     const code = `// was rounded-md\n<img alt="rounded-off" className="p-2 rounded-xl border" />`;

@@ -13,6 +13,7 @@ from speis.receipts.lines import NotAReceipt, ParsedDocument, ParsedReceipt, str
 from speis.receipts.tables import has_unread_counts, header_roles, parse_table_sections
 from speis.receipts.till import read_till
 from speis.receipts.till_photo import WordBox, read_structure, split_2d_columns
+from speis.receipts.verify import summed_total
 from speis.receipts.wholesale import parse_net_table
 
 _DOC_TITLE = (
@@ -142,8 +143,9 @@ def parse_document(
         ),
         None,
     )
+    total = summed_total(sec.document.receipt for sec in sections)
     tier = "repaired" if any(sec.document.tier == "repaired" for sec in sections) else "exact"
-    return ParsedDocument(ParsedReceipt(merged_lines, missing), tier)
+    return ParsedDocument(ParsedReceipt(merged_lines, missing, total), tier)
 
 
 def parse_generic(

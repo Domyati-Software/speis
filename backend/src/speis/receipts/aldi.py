@@ -11,12 +11,13 @@ from speis.receipts.lines import (
     ReceiptLine,
     after,
     bought,
+    cents,
     named,
     receipt_text,
     stated_count,
     stripped,
 )
-from speis.receipts.verify import items_missing
+from speis.receipts.verify import items_missing, printed_total
 
 # The number, then the name up to the first gap between columns and the price when OCR read
 # them. Aldi Süd printed 4- or 5-digit numbers until 2019, which the name always follows. HOFER
@@ -42,6 +43,9 @@ _HOFER_TOTAL = re.compile(r"HOFER\s+PREIS\b.*")
 _END = re.compile(
     r"(?i:S\s*u\s*m\s*m\s*e)\b.*|HOFER\s+PREIS\b.*|K-U-N.*|K--.*|Bezahlung\b.*"
     r"|(?i:.*\bCardholder\b.*)"
+)
+_TOTAL = re.compile(
+    rf"(?:(?i:S\s*u\s*m\s*m\s*e)|HOFER\s+PREIS)(?:\s+(?:EUR|€))?\s+(?P<amount>{_AMOUNT.pattern})"
 )
 _SPACED_TOTAL = re.compile(r"S\s+u\s+m\s+m\s+e\b.*|K-U-N.*|K--.*")
 _COUNT = re.compile(r"(?P<count>\d+)\s+Artikel\b.*")
@@ -151,7 +155,7 @@ def parse_aldi(text: str) -> ParsedReceipt:
         body_lines = _body_without_header(text)
     body_lines = list(takewhile(lambda line: not _END.fullmatch(line), body_lines))
     if not any(map(_item, body_lines)):
-        return ParsedReceipt(_nord_items(body_lines))
+        return ParsedReceipt(_nord_items(body_lines), total_cents=_total(text))
     return _numbered_items(text, body_lines)
 
 
@@ -193,7 +197,12 @@ def _numbered_items(text: str, body_lines: list[str]) -> ParsedReceipt:
     printed_count = next(
         (int(m["count"]) for m in map(_COUNT.fullmatch, stripped(text)) if m), None
     )
-    return ParsedReceipt(items, items_missing(printed_count, read))
+    return ParsedReceipt(items, items_missing(printed_count, read), _total(text))
+
+
+def _total(text: str) -> int | None:
+    found = next(filter(None, map(_TOTAL.fullmatch, stripped(text))), None)
+    return printed_total(cents(found["amount"])) if found else None
 
 
 def _nord_items(lines: list[str]) -> list[ReceiptLine]:

@@ -12,14 +12,13 @@ from speis.receipts.aldi import article_line
 from speis.receipts.edeka import counter_category
 from speis.receipts.lines import NotAReceipt, ReceiptLine, merged, receipt_text, units
 from speis.receipts.stores import OTHER, STORE_NAMES, StoreReceipt
-from speis.receipts.verify import amount_missing
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
+from speis.receipts.verify import MAX_TOTAL_CENTS, amount_missing, printed_total
+from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
 
 # Every store Speis knows by name, with rules of its own or not, so a receipt keeps its store
 # when its rules come.
 STORES = sorted({*STORE_NAMES, OTHER})
-MAX_TOTAL_CENTS = MAX_UNIT_PRICE_CENTS * MAX_UNITS
 
 IMAGES = "These are a photo of a receipt, or screenshots of a store app in order."
 PDF = "This is a supermarket receipt as a PDF, such as a store's eBon."
@@ -176,16 +175,11 @@ def parse_compact(compact: CompactAnswer) -> Answer:
     adjustments = [
         adj for row in compact.adjustments if (adj := _parse_adjustment_row(row)) is not None
     ]
-    total = (
-        compact.total_cents
-        if compact.total_cents is not None and 0 < compact.total_cents <= MAX_TOTAL_CENTS
-        else None
-    )
     return Answer(
         store=compact.store,
         lines=lines,
         is_receipt=True,
-        total_cents=total,
+        total_cents=printed_total(compact.total_cents),
         adjustments=adjustments,
     )
 
@@ -248,7 +242,7 @@ def answered_receipt(answer: Answer) -> StoreReceipt:
         observed + sum(adj.amount_cents for adj in answer.adjustments),
         has_priced_line=all_priced and bool(lines),
     )
-    return StoreReceipt(merged(lines), missing, store=store)
+    return StoreReceipt(merged(lines), missing, printed_total(answer.total_cents), store=store)
 
 
 def answered_or_none(answer: Answer) -> StoreReceipt | None:
