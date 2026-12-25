@@ -142,10 +142,8 @@ test("the card speaks English to an English account", async ({ page }) => {
   await page.reload();
   const offer = page.getByRole("region", { name: "Reminders" });
   await expect(offer).toContainText("Remind me when needed at 08:00");
-  const [, month, date] = day(4, now).split("-").map(Number);
-  const english = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }).format(
-    new Date(2026, (month ?? 1) - 1, date),
-  );
+  const best = Temporal.PlainDate.from(day(4, now));
+  const english = best.toLocaleString("en", { month: "short", day: "numeric" });
   await expect(offer).toContainText(`Bread first on ${english}`);
   await page.screenshot({ path: test.info().outputPath("offer-en.png") });
   await routeOnce(page, "**/api/me/push-subscriptions", (route) => route.fulfill({ status: 503 }));
