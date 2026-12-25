@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { FoodIconName } from "./foodIcons.gen";
+import { type MosaicLayout, type MosaicSlot, mosaicLayout } from "./mosaic";
 import { FoodIcon, Tile, useName } from "./parts";
-import { type MosaicLayout, type MosaicSlot, mosaicLayout, type RescuedFood } from "./rescued";
+import type { RescuedFood } from "./rescued";
 
 /** The rescued foods as a picture, and as a list for a screen reader. */
 export function RescuedMosaic({ foods }: { foods: readonly RescuedFood[] }) {
