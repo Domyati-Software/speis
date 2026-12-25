@@ -53,18 +53,15 @@ const stageOf = (node: EventTarget | null) =>
   node instanceof Element ? node.closest<HTMLElement>(".story-stage") : null;
 
 /** A demo taller than the window follows the page with its lower part off the screen, and no
- *  scrolling brings a control there into view. This moves the demo up until the control that
- *  took the keyboard's focus shows. */
+ *  scrolling brings a control there into view. This moves the demo up from where it stands until
+ *  the control that took the keyboard's focus shows. */
 function showFocused({ target }: FocusEvent) {
   const stage = stageOf(target);
   if (!stage || !(target instanceof Element)) return;
   stage.style.top = "";
-  const { position, top } = getComputedStyle(stage);
-  if (position !== "sticky" || !target.matches(":focus-visible")) return;
+  if (getComputedStyle(stage).position !== "sticky" || !target.matches(":focus-visible")) return;
   const below = target.getBoundingClientRect().bottom + 16 - window.innerHeight;
-  if (below > 0) stage.style.top = `${Number.parseFloat(top) - below}px`;
-  // Where the list ends the demo moves with the page again, and scrolling does reach it.
-  target.scrollIntoView({ block: "nearest" });
+  if (below > 0) stage.style.top = `${stage.getBoundingClientRect().top - below}px`;
 }
 
 /** The demo goes back to its place once the focus is out of it. */

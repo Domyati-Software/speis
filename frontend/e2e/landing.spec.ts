@@ -329,48 +329,58 @@ for (const width of [390, 1280]) {
   });
 }
 
-test("on a short wide screen a step picked far down the list still shows its demo", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await openHomepage(page, "/en");
-  const step = page.locator("#check");
-  await step.locator("h3 button").evaluate((button) => button.scrollIntoView({ block: "center" }));
-  await openStep(page, "check");
-  const lesson = step.locator(".story-lesson");
-  await expect(lesson).toBeInViewport({ ratio: 1 });
-  const { header, top } = await underHeader(page, lesson);
-  expect(top, "the lesson starts below the header").toBeGreaterThanOrEqual(header);
-  await expect(step.getByRole("button", { name: "Still here" })).toBeInViewport();
-});
-
-test("on a short wide screen the keyboard never leaves what it focuses off the screen", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await openHomepage(page, "/en");
-  const focused = page.locator(":focus");
-  for (const id of ["ereceipts", "problem", "shopping", "assistant", "recipes", "check"]) {
-    const step = page.locator(`#${id}`);
+for (const how of ["a click", "the Enter key"]) {
+  test(`on a short wide screen a step picked far down the list by ${how} still shows its demo`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openHomepage(page, "/en");
+    const step = page.locator("#check");
     const heading = step.locator("h3 button");
     await heading.evaluate((button) => button.scrollIntoView({ block: "center" }));
-    await heading.press("Enter");
+    if (how === "a click") await heading.click();
+    else await heading.press("Enter");
     await expect(heading).toHaveAttribute("aria-expanded", "true");
-    await expect(focused, `after picking ${id}`).toBeInViewport({ ratio: 1 });
-    const controls = await step.locator(".story-stage").locator("a[href], button, input").count();
-    expect(controls, `${id} has controls to reach`).toBeGreaterThan(0);
-    let reached = 0;
-    for (let tabs = 0; reached < controls && tabs < controls + 10; tabs++) {
-      await page.keyboard.press("Tab");
-      if ((await step.locator(".story-stage :focus").count()) === 0) continue;
-      reached++;
-      await expect(focused, `control ${reached} of ${id}`).toBeInViewport({ ratio: 0.9 });
+    const lesson = step.locator(".story-lesson");
+    await expect(lesson).toBeInViewport({ ratio: 1 });
+    const { header, top } = await underHeader(page, lesson);
+    expect(top, "the lesson starts below the header").toBeGreaterThanOrEqual(header);
+    await expect(step.getByRole("button", { name: "Still here" })).toBeInViewport({ ratio: 1 });
+  });
+}
+
+for (const { width, height } of [
+  { width: 1024, height: 768 },
+  { width: 900, height: 700 },
+]) {
+  test(`in a ${width} by ${height} window the keyboard never leaves what it focuses off the screen`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openHomepage(page, "/en");
+    const focused = page.locator(":focus");
+    for (const id of ["ereceipts", "problem", "shopping", "assistant", "recipes", "check"]) {
+      const step = page.locator(`#${id}`);
+      const heading = step.locator("h3 button");
+      await heading.evaluate((button) => button.scrollIntoView({ block: "center" }));
+      await heading.press("Enter");
+      await expect(heading).toHaveAttribute("aria-expanded", "true");
+      await expect(focused, `after picking ${id}`).toBeInViewport({ ratio: 1 });
+      const controls = await step.locator(".story-stage").locator("a[href], button, input").count();
+      expect(controls, `${id} has controls to reach`).toBeGreaterThan(0);
+      let reached = 0;
+      for (let tabs = 0; reached < controls && tabs < controls + 10; tabs++) {
+        await page.keyboard.press("Tab");
+        if ((await step.locator(".story-stage :focus").count()) === 0) continue;
+        reached++;
+        await expect(focused, `control ${reached} of ${id}`).toBeInViewport({ ratio: 0.9 });
+      }
+      expect(reached, `every control of ${id} takes the focus`).toBe(controls);
     }
-    expect(reached, `every control of ${id} takes the focus`).toBe(controls);
-  }
-});
+  });
+}
 
 test("on a short wide screen the fridge check shows each food to the keyboard", async ({
   page,
