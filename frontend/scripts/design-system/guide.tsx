@@ -254,11 +254,21 @@ function Layout() {
         <article className="surface-group demo">
           <h3 className="section-title">Corner radius</h3>
           <div className="corners">
-            {["control", "row", "action", "feature"].map((k) => (
-              <div key={k}>
-                <span style={{ borderRadius: `var(--radius-${k})` }} />
-                <strong>{k}</strong>
-                <code>{token(`radius-${k}`)}</code>
+            {(
+              [
+                ["sm", "Mark"],
+                ["lg", "Part of a card"],
+                ["xl", "Compact control"],
+                ["2xl", "Card, field, action"],
+                ["3xl", "Sheet, panel"],
+              ] as const
+            ).map(([step, role]) => (
+              <div key={step}>
+                <span style={{ borderRadius: `var(--radius-${step})` }} />
+                <strong>{role}</strong>
+                <code>
+                  {step} · {token(`radius-${step}`)}
+                </code>
               </div>
             ))}
           </div>

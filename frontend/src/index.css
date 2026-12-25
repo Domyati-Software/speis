@@ -34,13 +34,16 @@
   }
 }
 
-/* The corner radii of the app, one step for each role. `static` keeps every step in the page for the stylesheets that are loaded on their own. */
+/* The corner radii of the app, one step for each role. Tailwind's own steps are cleared, so a class
+   such as `rounded-md` or a new `--radius-…` elsewhere has no effect or fails `pnpm check-radius`.
+   `static` keeps every step in the page for the stylesheets that are loaded on their own. */
 @theme static {
+  --radius-*: initial;
   /* A mark: a thin bar, a skeleton line, a 16 px tick, the tail of a speech bubble. */
   --radius-sm: 4px;
   /* A part inside a card: a small tile, a tag, a checkbox. */
   --radius-lg: 8px;
-  /* A compact control under 48 px, and the tile of a row. */
+  /* A compact control under 48 px, and the food tile of a row. */
   --radius-xl: 12px;
   /* A card or a row, and a control as tall as one: a field, a main action. */
   --radius-2xl: 16px;

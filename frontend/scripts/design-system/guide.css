@@ -397,6 +397,7 @@
   border-radius: var(--radius-sm);
 }
 .corners {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
   margin-block: 12px;
 }
@@ -415,7 +416,8 @@
   margin-bottom: 4px;
 }
 .corners strong {
-  text-transform: capitalize;
+  text-align: center;
+  line-height: 1.2;
 }
 .sizes {
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -61,10 +61,6 @@
   --target-size: 44px;
   --field-size: 50px;
   --action-size: 56px;
-  --radius-control: 12px;
-  --radius-row: 16px;
-  --radius-action: 18px;
-  --radius-feature: 24px;
 }
 
 :root[data-app-theme] {
