@@ -987,6 +987,13 @@ export function useUpdateMe() {
         };
       });
       if (changes.starter_household_name) {
+        // The household has its new name at once, also while it is still being read again.
+        const main = me.households.find((household) => household.id === me.mainHouseholdId);
+        receive<Household>(
+          queryClient,
+          keys.household(me.mainHouseholdId),
+          (old) => old && main && { ...old, name: main.name },
+        );
         await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
       }
       // Reminder times, a pause, a closed offer or another main household change what the

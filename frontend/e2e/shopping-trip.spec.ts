@@ -46,9 +46,11 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
     { type: "shopping_add", text: "Brot" },
     { type: "shopping_add", text: "Kaffee" },
   ]);
-  // The Shopping tab learns that Ben joined, so Anna does not shop alone.
+  // The Shopping tab learns that Ben joined, so Anna does not shop alone. The button to start is
+  // there before that, but only these words speak of others.
   await anna.getByRole("link", { name: "Einkaufen", exact: true }).click();
   await expect(anna.getByRole("button", { name: "Ich bin einkaufen" })).toBeVisible();
+  await expect(anna.getByText("Die anderen bekommen Bescheid")).toBeVisible();
 
   // Putting something in the basket asks once whether Anna is at the store.
   await anna.getByRole("checkbox", { name: /^Brot/ }).check();

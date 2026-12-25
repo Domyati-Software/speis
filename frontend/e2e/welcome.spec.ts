@@ -137,6 +137,26 @@ test("retrying household setup preserves the owner's saved name", async ({ page 
   expect(await account()).toMatchObject({ onboarded: true, households: [{ name: "Garden flat" }] });
 });
 
+test("a new household has its chosen name at once, before it is read again", async ({ page }) => {
+  await signUp(page);
+  await toHousehold(page);
+  await expect(page.getByText("E2E's Zuhause", { exact: true })).toBeVisible();
+  const reads: (() => void)[] = [];
+  await page.route(/\/api\/households\/[0-9a-f-]+$/, async (route) => {
+    await new Promise<void>((resolve) => reads.push(resolve));
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(page.getByRole("link", { name: /^Mitglieder/ })).toBeVisible();
+  await expect(title).toHaveText("E2E's Zuhause", { timeout: 1000 });
+  expect(reads.length).toBeGreaterThan(0);
+  for (const read of reads) read();
+  await expect(title).toHaveText("E2E's Zuhause");
+});
+
 test("household setup can retry after losing the connection", async ({ page }) => {
   const household = /\/api\/households\/[^/]+$/;
   await page.route(household, (route) => route.abort());
