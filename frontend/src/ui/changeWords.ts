@@ -28,10 +28,10 @@ export type Ended = { what: string; outcome: Outcome };
 
 /** How changes ended that were not saved, each by its name: "Nicht gespeichert: Ben entfernen." */
 export function endedWords(ended: readonly Ended[], t: TFunction, language: Language): string {
-  const together = (kind: Outcome["kind"], key: "unknown" | "notSent") => {
+  const together = (kind: "unknown" | "not_sent") => {
     const names = ended.filter(({ outcome }) => outcome.kind === kind).map(({ what }) => what);
     const what = new Intl.ListFormat(language).format(new Set(names));
-    return names.length > 0 ? [t(`ended.${key}`, { what })] : [];
+    return names.length > 0 ? [t(`ended.${kind}`, { what })] : [];
   };
   const words = {
     saved: [],
@@ -40,8 +40,15 @@ export function endedWords(ended: readonly Ended[], t: TFunction, language: Lang
         ? [t("ended.refused", { what, why: knownError(t, outcome.detail) ?? t("ended.tryAgain") })]
         : [],
     ),
-    unknown: together("unknown", "unknown"),
-    not_sent: together("not_sent", "notSent"),
+    unknown: together("unknown"),
+    not_sent: together("not_sent"),
   } satisfies Record<Outcome["kind"], string[]>;
   return Object.values(words).flat().join(" ");
+}
+
+/** The same as a message of its own, which also says what a change that was not sent needs. */
+export function endedAlone(ended: readonly Ended[], t: TFunction, language: Language): string {
+  const words = endedWords(ended, t, language);
+  const offline = ended.some(({ outcome }) => outcome.kind === "not_sent");
+  return offline ? `${words} ${t("household.errors.offline")}` : words;
 }

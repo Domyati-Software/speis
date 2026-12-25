@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useReviewCapture, useThrowAwayReceipt } from "../data/queries";
 import type { Command } from "../data/speis";
 import type { Receipt, ScanResult } from "../ui/model";
-import { useSaveNow, useToast } from "../ui/toast";
+import { useToasts } from "../ui/toast";
 import { LeaveReceiptSheet } from "./AddPage";
 import { useReceiptSteps } from "./firstReceipt";
 import { ReceiptList } from "./ReceiptList";
@@ -50,10 +50,9 @@ export function ReceiptReviewScreen({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const toast = useToast();
+  const { show: toast, send } = useToasts();
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
-  const saveNow = useSaveNow();
   const steps = useReceiptSteps(householdId, totalAdded);
   const [review, setReview] = useState(() => {
     const current = receiptReview(read, context);
@@ -110,7 +109,7 @@ export function ReceiptReviewScreen({
   const throwAway = () => {
     if (waitingId) {
       const what = throwAwayWords(t, review.store);
-      void saveNow({ what, save: throwAwayReceipt(waitingId).save }).then((outcome) => {
+      void send({ what, save: throwAwayReceipt(waitingId).save }).then((outcome) => {
         if (outcome.kind === "saved") toast({ message: t("add.waiting.thrownAway") });
       });
     }

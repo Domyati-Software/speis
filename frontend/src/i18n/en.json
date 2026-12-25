@@ -822,7 +822,7 @@
     }
   },
   "ended": {
-    "notSent": "Not saved: {{what}}.",
+    "not_sent": "Not saved: {{what}}.",
     "refused": "Did not work: {{what}}. {{why}}",
     "unknown": "Not confirmed: {{what}}. It may still be saved.",
     "tryAgain": "Please try again.",

@@ -5,7 +5,7 @@ import { Icon } from "../ui/Icon";
 import { nameIn } from "../ui/messageName";
 import type { Household, Location } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
-import { useSaveNow, useToast } from "../ui/toast";
+import { useToasts } from "../ui/toast";
 import { IconButton, ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 const kindIcons = { fridge: "box", freezer: "snow", pantry: "pack", other: "home" } as const;
@@ -14,9 +14,8 @@ export function Locations({ household }: { household: Household }) {
   const { t } = useTranslation();
   const admin = useHouseholdAdmin(household.id);
   const stock = useStock(household.id).data;
-  const toast = useToast();
+  const { show: toast, send } = useToasts();
   const change = useServerChange();
-  const saveNow = useSaveNow();
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -30,7 +29,7 @@ export function Locations({ household }: { household: Household }) {
     const [moved] = ids.splice(index, 1);
     if (!moved) return;
     ids.splice(index + by, 0, moved);
-    void saveNow({ what: t("ended.change.order"), save: admin.orderLocations(ids).save });
+    void send({ what: t("ended.change.order"), save: admin.orderLocations(ids).save });
   };
 
   const remove = (location: Location) => {

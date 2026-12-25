@@ -822,7 +822,7 @@
     }
   },
   "ended": {
-    "notSent": "Nicht gespeichert: {{what}}.",
+    "not_sent": "Nicht gespeichert: {{what}}.",
     "refused": "Ging nicht: {{what}}. {{why}}",
     "unknown": "Nicht bestätigt: {{what}}. Das kann noch gespeichert werden.",
     "tryAgain": "Versuch es noch einmal.",

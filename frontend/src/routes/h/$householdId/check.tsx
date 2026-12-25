@@ -38,7 +38,7 @@ import {
 import { haptic } from "../../../ui/haptics";
 import type { FoodChoice, Household, IsoDate, Location, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
-import { useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
+import { useRestockActions, useToasts } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean; scope?: "all"; location?: string };
 
@@ -224,8 +224,7 @@ function CheckRunner({
   const { sessionKey, scope } = mode;
   const { t } = useTranslation();
   const { send, undo } = useCommands(householdId);
-  const toast = useToast();
-  const dismissToast = useDismissToast();
+  const { show: toast, dismissCommand: dismissToast } = useToasts();
   const restock = useRestockActions(householdId);
   const lotName = useLotName();
 

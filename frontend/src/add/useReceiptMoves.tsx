@@ -9,7 +9,7 @@ import { HomeIconBadge } from "../ui/HomeIcon";
 import { nameIn } from "../ui/messageName";
 import type { HouseholdRef } from "../ui/model";
 import { Sheet } from "../ui/Sheet";
-import { useDismissToast, useToast } from "../ui/toast";
+import { useToasts } from "../ui/toast";
 import { moveLines, type ReceiptReview } from "./receipt";
 
 export type PreviousReview = {
@@ -47,8 +47,7 @@ export function useReceiptMoves(
 
   const change = useServerChange();
   const router = useRouter();
-  const toast = useToast();
-  const dismiss = useDismissToast();
+  const { show: toast, dismissCommand: dismiss } = useToasts();
   const undoKey = useRef<string | null>(null);
   const clearUndo = () => {
     if (undoKey.current) dismiss(undoKey.current);
