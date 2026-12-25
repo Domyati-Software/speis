@@ -573,7 +573,11 @@ async def test_server_side_events(
     monkeypatch.setattr(
         receipt_routes,
         "_read_photo_receipt",
-        AsyncMock(return_value=(receipt_routes.read_text(SAMPLE_RECEIPT, "photo"), None)),
+        AsyncMock(
+            return_value=receipt_routes.UploadRead(
+                receipt_routes.read_text(SAMPLE_RECEIPT, "photo"), None
+            )
+        ),
     )
 
     app = create_app(settings, analytics=recorder)

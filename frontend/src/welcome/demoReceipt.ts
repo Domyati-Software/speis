@@ -179,7 +179,7 @@ export function demoReceipt(foods: readonly FoodChoice[], language: Language): S
       match: { kind: "unknown" },
     });
   }
-  return { items, newFood, missing: null, store: "demo", captureId: null, waitingId: null };
+  return { items, newFood, incomplete: null, store: "demo", captureId: null, waitingId: null };
 }
 
 /**

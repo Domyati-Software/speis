@@ -21,7 +21,7 @@ And `expected.json`, with one row per line:
 
 `missing` is null, `items_missing` with a `count`, or `amount_missing` with `cents`.
 
-A photo so blurry that OCR spells its names differently from one read to the next ends its name in `-blurry`, such as `dm-blurry`. With its header painted out, its names need only read alike.
+A photo so blurry that OCR spells its names differently from one read to the next ends its name in `-blurry`, such as `dm-blurry`. One of creased paper, whose folds do the same, ends in `-creased`. With its header painted out, its names need only read alike.
 
 ## Adding a receipt
 

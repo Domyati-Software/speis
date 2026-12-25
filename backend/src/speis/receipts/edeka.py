@@ -23,7 +23,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import amount_missing, checked
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
@@ -194,7 +194,8 @@ def parse_edeka_kassenbon(text: str) -> ParsedReceipt:
     ]
     if not found:
         raise NotAReceipt
-    # Check detached money tokens directly against the subtotal before deposit returns.
+    # Check detached money tokens directly against the subtotal before deposit returns. The amount
+    # due stands under those, where OCR may read another amount beside it, so no total is known.
     return ParsedReceipt(
         found, amount_missing(subtotal, sum(amounts), has_priced_line=bool(amounts))
     )
@@ -332,9 +333,8 @@ def _build_receipt(
             )
             if cancelled is not None:
                 found.pop(cancelled)
-    return ParsedReceipt(
-        found,
-        amount_missing(cents(total), sum(cents(a) for a in amounts), has_priced_line=bool(amounts)),
+    return checked(
+        found, cents(total), sum(cents(a) for a in amounts), has_priced_line=bool(amounts)
     )
 
 

@@ -30,6 +30,7 @@ import {
   type WaitingReceipt,
 } from "../ui/model";
 import { useLanguage, useName } from "../ui/parts";
+import { ApiError } from "./api";
 import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
@@ -48,6 +49,7 @@ import {
   withPendingLinks,
 } from "./map";
 import { applyAll, prepareBatch } from "./optimistic";
+import { receive } from "./receive";
 import type {
   Alias,
   ApiCatalog,
@@ -59,7 +61,7 @@ import type {
   Role,
   SpeisData,
 } from "./speis";
-import { keys, type Sync } from "./sync";
+import { keys, receiveProfile, type Sync } from "./sync";
 
 export { keys };
 
@@ -353,61 +355,52 @@ export function createMembershipSaver(
     try {
       const me = toMe(await data.updateMembership(householdId, changes));
       const saved = me.households.find((h) => h.id === householdId);
-      if (!saved) return;
-      client.setQueryData<Me | null>(keys.me, (current) =>
-        current?.id === me.id
-          ? {
-              ...current,
-              households: current.households.map((h) =>
-                h.id === householdId
-                  ? {
-                      ...h,
-                      ...(changes.notify_trips !== undefined
-                        ? { notifyTrips: saved.notifyTrips }
-                        : {}),
-                      ...(changes.notify_expiry !== undefined
-                        ? { notifyExpiry: saved.notifyExpiry }
-                        : {}),
-                      ...(changes.expiry_warning_days !== undefined
-                        ? { expiryWarningDays: saved.expiryWarningDays }
-                        : {}),
-                      ...(changes.notify_check !== undefined
-                        ? { notifyCheck: saved.notifyCheck }
-                        : {}),
-                      ...(changes.check_every_days !== undefined
-                        ? { checkEveryDays: saved.checkEveryDays }
-                        : {}),
-                      ...(changes.combine_check_with_expiry !== undefined
-                        ? { combineCheckWithExpiry: saved.combineCheckWithExpiry }
-                        : {}),
-                      ...(changes.notify_freezer !== undefined
-                        ? { notifyFreezer: saved.notifyFreezer }
-                        : {}),
-                      ...(changes.freezer_after_months !== undefined
-                        ? { freezerAfterMonths: saved.freezerAfterMonths }
-                        : {}),
-                      ...(changes.freezer_every_days !== undefined
-                        ? { freezerEveryDays: saved.freezerEveryDays }
-                        : {}),
-                      ...(changes.notify_receipts !== undefined
-                        ? { notifyReceipts: saved.notifyReceipts }
-                        : {}),
-                      ...(changes.receipt_push_silent !== undefined
-                        ? { receiptPushSilent: saved.receiptPushSilent }
-                        : {}),
-                      ...(changes.show_after_shop !== undefined
-                        ? { showAfterShop: saved.showAfterShop }
-                        : {}),
-                      ...(changes.check_reminder_delay_minutes !== undefined
-                        ? { checkReminderDelayMinutes: saved.checkReminderDelayMinutes }
-                        : {}),
-                      ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
-                    }
-                  : h,
-              ),
-            }
-          : current,
-      );
+      receiveProfile(client, me, (current) => ({
+        ...current,
+        households: current.households.map((h) =>
+          h.id === householdId && saved
+            ? {
+                ...h,
+                ...(changes.notify_trips !== undefined ? { notifyTrips: saved.notifyTrips } : {}),
+                ...(changes.notify_expiry !== undefined
+                  ? { notifyExpiry: saved.notifyExpiry }
+                  : {}),
+                ...(changes.expiry_warning_days !== undefined
+                  ? { expiryWarningDays: saved.expiryWarningDays }
+                  : {}),
+                ...(changes.notify_check !== undefined ? { notifyCheck: saved.notifyCheck } : {}),
+                ...(changes.check_every_days !== undefined
+                  ? { checkEveryDays: saved.checkEveryDays }
+                  : {}),
+                ...(changes.combine_check_with_expiry !== undefined
+                  ? { combineCheckWithExpiry: saved.combineCheckWithExpiry }
+                  : {}),
+                ...(changes.notify_freezer !== undefined
+                  ? { notifyFreezer: saved.notifyFreezer }
+                  : {}),
+                ...(changes.freezer_after_months !== undefined
+                  ? { freezerAfterMonths: saved.freezerAfterMonths }
+                  : {}),
+                ...(changes.freezer_every_days !== undefined
+                  ? { freezerEveryDays: saved.freezerEveryDays }
+                  : {}),
+                ...(changes.notify_receipts !== undefined
+                  ? { notifyReceipts: saved.notifyReceipts }
+                  : {}),
+                ...(changes.receipt_push_silent !== undefined
+                  ? { receiptPushSilent: saved.receiptPushSilent }
+                  : {}),
+                ...(changes.show_after_shop !== undefined
+                  ? { showAfterShop: saved.showAfterShop }
+                  : {}),
+                ...(changes.check_reminder_delay_minutes !== undefined
+                  ? { checkReminderDelayMinutes: saved.checkReminderDelayMinutes }
+                  : {}),
+                ...(changes.icon !== undefined ? { icon: saved.icon } : {}),
+              }
+            : h,
+        ),
+      }));
     } finally {
       if (--pending === 0) {
         void client.invalidateQueries({ queryKey: keys.me });
@@ -656,10 +649,31 @@ export function useReadReceipt(householdId: string) {
         .map((e) => e.command);
       const map = new Map(toFoods(catalog, pending).map((f) => [f.id, f]));
       const links = pending.flatMap((c) => (c.type === "link_receipt_text" ? [c] : []));
-      return toReceipt(answer, map, links);
+      const receipt = toReceipt(answer, map, links);
+      // The images are here already, so the review shows them without loading them again.
+      return receipt.incomplete?.photos && upload.kind === "photo"
+        ? {
+            ...receipt,
+            incomplete: { ...receipt.incomplete, photos: { kind: "local", files: upload.files } },
+          }
+        : receipt;
     },
     [speis, queryClient, householdId],
   );
+}
+
+/** One page of the photo that waits with a receipt. It stays in memory only, and one that is gone
+ * or was replaced (404) is not asked for again. */
+export function useReceiptPhoto(householdId: string, receiptId: string, photoId: string) {
+  const data = useData();
+  return useQuery({
+    queryKey: ["receiptPhoto", householdId, receiptId, photoId],
+    queryFn: () => data.receiptPhoto(householdId, receiptId, photoId),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: 5 * 60 * 1000,
+    retry: (failures, error) =>
+      failures < 2 && !(error instanceof ApiError && error.status === 404),
+  });
 }
 
 export function useMailFailures(householdId: string) {
@@ -827,7 +841,8 @@ export function useCreateInvite(householdId: string) {
   return useMutation({
     mutationFn: () => data.createInvite(householdId),
     onSuccess: () => {
-      queryClient.setQueryData<Household>(
+      receive<Household>(
+        queryClient,
         keys.household(householdId),
         (old) => old && { ...old, needsInvite: false },
       );
@@ -848,7 +863,7 @@ export function useHouseholdAdmin(householdId: string) {
       // A refresh that began before this change still holds the household as it was. Stop it, or
       // it ends later and puts the old copy back.
       await queryClient.cancelQueries({ queryKey: keys.household(householdId) });
-      queryClient.setQueryData<Household>(keys.household(householdId), (old) => {
+      receive<Household>(queryClient, keys.household(householdId), (old) => {
         const next = toHousehold(detail, undefined, meId);
         return old
           ? {
@@ -884,6 +899,11 @@ export function useHouseholdAdmin(householdId: string) {
         data.setMemberRole(householdId, userId, role).then(store),
       removeMember: async (userId: string) => {
         await data.removeMember(householdId, userId);
+        receive<Household>(
+          queryClient,
+          keys.household(householdId),
+          (old) => old && { ...old, members: old.members.filter((m) => m.id !== userId) },
+        );
         await queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
         await queryClient.invalidateQueries({ queryKey: keys.household(householdId) });
       },
@@ -913,7 +933,7 @@ export function useMyHouseholds() {
       },
       setMain: async (householdId: string) => {
         const me = await data.setMainHousehold(householdId);
-        queryClient.setQueryData(keys.me, toMe(me));
+        receive(queryClient, keys.me, toMe(me));
       },
       /** Hides the household now. `restore` brings it back if the leave is undone or fails. */
       hide(householdId: string): () => void {
@@ -928,6 +948,11 @@ export function useMyHouseholds() {
       },
       leave: async (householdId: string, userId: string) => {
         await data.removeMember(householdId, userId);
+        receive<Me | null>(
+          queryClient,
+          keys.me,
+          (me) => me && { ...me, households: me.households.filter((h) => h.id !== householdId) },
+        );
         sync.forget(householdId);
         await queryClient.invalidateQueries({ queryKey: keys.me });
       },
@@ -943,8 +968,7 @@ export function useUpdateMe() {
   return useCallback(
     async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
       const me = toMe(await data.updateMe(changes));
-      queryClient.setQueryData<Me | null>(keys.me, (current) => {
-        if (!current || current.id !== me.id) return current;
+      receiveProfile(queryClient, me, (current) => {
         // Onboarding also creates, renames or joins a household before this request.
         if (changes.onboarded != null || changes.main_household_id != null) return me;
         return {

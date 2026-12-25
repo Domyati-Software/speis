@@ -30,7 +30,7 @@ export function context() {
 export function review(items: ReceiptItem[], events: ReceiptEvent[] = []): ReceiptReview {
   const ctx = context();
   const start = receiptReview(
-    { items, missing: null, store: "rewe", captureId: null, waitingId: null },
+    { items, incomplete: null, store: "rewe", captureId: null, waitingId: null },
     ctx,
   );
   return events.reduce((state, event) => receipt(state, event, ctx), start);

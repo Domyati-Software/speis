@@ -136,9 +136,11 @@ def main(directory: Path | None) -> None:
     retry_photo = scanner.retry_photo
     ocr = scanner.ocr
 
-    def timed(content: bytes) -> tuple[list[scanner.Word], Image.Image]:
+    def timed(
+        content: bytes, page_number: int
+    ) -> tuple[list[scanner.Word], Image.Image, scanner.Frame]:
         start = perf_counter()
-        page = upright(content)
+        page = upright(content, page_number)
         times.append((perf_counter() - start) * 1000)
         per_page_ms.append(0.0)
         return page
@@ -163,10 +165,13 @@ def main(directory: Path | None) -> None:
         return result
 
     def timed_retry(
-        image: Image.Image, words: list[scanner.Word], page: list[scanner.PhotoLine]
+        image: Image.Image,
+        words: list[scanner.Word],
+        page: list[scanner.PhotoLine],
+        frame: scanner.Frame,
     ) -> list[scanner.PhotoLine]:
         with patch.object(scanner, "ocr", timed_retry_ocr):
-            return retry_photo(image, words, page)
+            return retry_photo(image, words, page, frame)
 
     if directory:
         directory.mkdir(parents=True, exist_ok=True)
@@ -182,9 +187,8 @@ def main(directory: Path | None) -> None:
                     continue
                 pages = [photo(raw)]
             else:
-                pages = [
-                    p.read_bytes() for p in sorted(folder.glob("*.jpg"), key=lambda p: int(p.stem))
-                ]
+                paths = (p for p in folder.iterdir() if p.stem.isdigit())
+                pages = [p.read_bytes() for p in sorted(paths, key=lambda p: int(p.stem))]
             with (
                 patch.object(scanner, "upright", timed),
                 patch.object(scanner, "page_lines", timed_lines),

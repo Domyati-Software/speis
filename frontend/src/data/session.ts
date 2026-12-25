@@ -1,10 +1,8 @@
-import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import type { QueryClient } from "@tanstack/react-query";
-import { persistQueryClient } from "@tanstack/react-query-persist-client";
-import { del, get, set } from "idb-keyval";
 import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
 import type { Speis } from "./queries";
+import { createSavedAnswers, forgetOthers, outdated } from "./savedAnswers";
 import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
 
@@ -19,8 +17,8 @@ const nonPersistedKeys = new Set([
   "receiptShortcut",
   "mailFailures",
   "waitingReceipts",
+  "receiptPhoto",
 ]);
-const cacheKey = (userId: string) => `speis.cache.${userId}`;
 
 function lastAccount() {
   try {
@@ -65,60 +63,48 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   }
   const userId = me === undefined ? previous : (me?.id ?? null);
   if (me !== undefined) {
-    if (previous && previous !== userId) void del(cacheKey(previous)).catch(() => undefined);
     rememberAccount(userId);
     void releasePreviousDevice(userId).catch(() => undefined);
-    // The old shared cache can contain forwarding codes. Unattributed legacy edits are never sent.
-    void del("speis.cache").catch(() => undefined);
+    // Also what an account left that signed out in an earlier version, and the old shared cache,
+    // which can contain forwarding codes. Unattributed legacy edits are never sent.
+    void forgetOthers(userId).catch(() => undefined);
   }
   if (!userId) return guest;
 
   let active = true;
+  const answers = createSavedAnswers(queryClient, userId, {
+    maxAge: WEEK_MS,
+    skipped: nonPersistedKeys,
+  });
   const data = createApiData("", {
     userId,
     active: () => active,
+    answered: refresh,
     expired: () => void expire(),
   });
   const sync = createSync(data, queryClient, userId, !!me);
-  const key = cacheKey(userId);
-  const [unpersist, restored] = persistQueryClient({
-    queryClient,
-    persister: createAsyncStoragePersister({
-      storage: {
-        getItem: get,
-        setItem: (name, value) => (active ? set(name, value) : Promise.resolve()),
-        removeItem: del,
-      },
-      key,
-      throttleTime: 100,
-    }),
-    maxAge: WEEK_MS,
-    buster: "6",
-    dehydrateOptions: {
-      shouldDehydrateQuery: (query) =>
-        query.state.status === "success" &&
-        query.state.data != null &&
-        !nonPersistedKeys.has(String(query.queryKey[0])),
-    },
-  });
-  await Promise.all([restored.catch(() => undefined), sync.load()]);
+  await Promise.all([answers.load(), sync.load()]);
   restoreCachedMe(queryClient);
-  // A reload can beat the persisted catalog write after a household corrects a label.
-  void queryClient.invalidateQueries({ queryKey: ["foods"] });
   if (me) sync.applyAccount(me);
   const stop = sync.start();
+
+  // Without a connection at launch, TanStack Query never notices that one returns.
+  function refresh() {
+    void queryClient.refetchQueries({ type: "active", predicate: outdated });
+  }
+  window.addEventListener("online", refresh);
 
   async function close(disposition: "retain" | "discard") {
     if (!active) return;
     active = false;
     stop();
-    unpersist();
+    window.removeEventListener("online", refresh);
     window.removeEventListener("storage", changed);
     channel?.close();
     if (lastAccount() === userId) rememberAccount(null);
     queryClient.clear();
     queryClient.setQueryData(keys.me, null);
-    await Promise.all([sync.clear(disposition), del(key).catch(() => undefined)]);
+    await Promise.all([sync.clear(disposition), answers.close()]);
   }
 
   async function expire() {

@@ -31,6 +31,7 @@ from speis.receipts.till_lines import (
     lex_line,
     standalone_total,
 )
+from speis.receipts.verify import printed_total
 
 _TRAILING_GARBLED_PRICE = re.compile(
     r"^(?P<name>.+?)\s+(?:\d+[.,]\d{0,1}|\d{4,}|[A-Z]{2,}|[.,*]+)$"
@@ -232,7 +233,7 @@ def _assemble_structural_items(lines: list[LineNode], schema: ReceiptSchema) -> 
         counted = None
         last = None
         if line.cents < 0 or pending_void:
-            take_back(items, name)
+            take_back(items, name, abs(line.cents) if pending_void else None)
             pending_void = False
             continue
         if not name:
@@ -276,7 +277,8 @@ def read_structure(text: str, columns: list[str | None] | None) -> ParsedReceipt
     if len(parsed.lines) < 2:
         return None
     read = sum(node.cents or 0 for node in body if node.cents is not None)
+    total = printed_total(total)
     missing = (
         AmountMissing(total - read) if total is not None and 0 < read < total else parsed.missing
     )
-    return ParsedReceipt(parsed.lines, missing)
+    return ParsedReceipt(parsed.lines, missing, total)

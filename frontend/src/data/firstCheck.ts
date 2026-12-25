@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { keys, useData, useSpeis } from "./queries";
+import { receive } from "./receive";
 import type { ApiBooking, ApiFirstCheck } from "./speis";
 
 /**
@@ -29,7 +30,7 @@ export function useChangeFirstCheck(householdId: string) {
     const save = async (request: Promise<ApiFirstCheck>) => {
       try {
         const check = await request;
-        queryClient.setQueryData(key, check);
+        receive(queryClient, key, check);
         return check;
       } catch (error) {
         // Another member may have booked it first: show theirs.
