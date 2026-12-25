@@ -49,23 +49,28 @@ export async function stopClock(page: Page): Promise<Temporal.ZonedDateTime> {
   return now;
 }
 
-/** Keeps the page's totals in the month of `now`. The server counts by its own clock, which can
- * reach the next month during a test: then it has the same totals under last month. */
+const monthOf = (now: Temporal.ZonedDateTime) => now.toPlainDate().with({ day: 1 }).toString();
+
+/** Keeps the Impact page on the month of `now`. The page asks for the running month, and the
+ * server's own clock can reach the next one during a test. */
 export async function keepMonth(page: Page, now: Temporal.ZonedDateTime) {
-  const month = now.toPlainDate().with({ day: 1 });
   await page.route("**/impact?*", (route) => {
     const url = new URL(route.request().url());
-    if (!url.searchParams.has("month")) url.searchParams.set("month", month.toString());
+    if (!url.searchParams.has("month")) url.searchParams.set("month", monthOf(now));
     return route.continue({ url: url.href });
   });
-  await page.route("**/stats", async (route) => {
-    const response = await route.fetch();
-    const stats = await response.json();
-    if (stats.last_month_start !== month.toString()) return route.fulfill({ response });
-    const { last_month: this_month, rescued_cents_last_month: rescued_cents_this_month } = stats;
-    const json = { ...stats, this_month, rescued_cents_this_month };
-    await route.fulfill({ response, json });
-  });
+}
+
+/** The same for the household's totals, as they are now. `/stats` takes no month, but once the
+ * server is in the next one it has the same totals under last month. */
+export async function keepStats(page: Page, householdId: string, now: Temporal.ZonedDateTime) {
+  const stats = await (await page.request.get(`/api/households/${householdId}/stats`)).json();
+  const { last_month_start, last_month, rescued_cents_last_month } = stats;
+  const json =
+    last_month_start === monthOf(now)
+      ? { ...stats, this_month: last_month, rescued_cents_this_month: rescued_cents_last_month }
+      : stats;
+  await page.route("**/stats", (route) => route.fulfill({ json }));
 }
 
 /** Sends commands as the signed-in person, the way the app's outbox does: at the phone's time. */

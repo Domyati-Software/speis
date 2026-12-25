@@ -4,6 +4,7 @@ import {
   foodId,
   fridge,
   keepMonth,
+  keepStats,
   receiptPdf,
   sendCommands,
   signIn,
@@ -297,7 +298,6 @@ test.describe("on a phone", () => {
 async function withCream(page: Page, lots: number[]) {
   const id = await signIn(page);
   const now = await stopClock(page);
-  await keepMonth(page, now);
   const food_id = await foodId(page, id, "Sahne");
   const location_id = await fridge(page, id);
   await sendCommands(page, id, [
@@ -401,7 +401,8 @@ test("cancelling leaves the last unit alone, running out restocks once, undo res
 test("checking dated lots and skipping a purchase updates stock and shows the saving", async ({
   page,
 }) => {
-  const { id, field, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
+  const { id, now, field, suggestion, dialog } = await withCream(page, [1, 2, 1, 1, 1]);
+  await keepMonth(page, now);
   await suggestion.click();
   const gone = dialog.getByRole("button", { name: "Leer", exact: true });
   await expect(gone).toHaveCount(3);
@@ -443,11 +444,13 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
 test("skipping a second carton shows savings in Settings even before using any food", async ({
   page,
 }) => {
-  const { id, suggestion, dialog } = await withCream(page, [1]);
+  const { id, now, suggestion, dialog } = await withCream(page, [1]);
+  await keepMonth(page, now);
   await suggestion.click();
   const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "1 reicht" }).click();
   await saved;
+  await keepStats(page, id, now);
   await page.goto(`/h/${id}/settings`);
   const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
   await expect(thisMonth).toContainText(/Warenwert .*1,59/);
