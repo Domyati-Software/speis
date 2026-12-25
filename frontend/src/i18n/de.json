@@ -1526,7 +1526,7 @@
         "customLabel": "Uhrzeit wählen",
         "allow": "Mitteilungen erlauben",
         "notNow": "Nicht jetzt",
-        "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit unter Haushalt."
+        "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit in den Einstellungen."
       }
     },
     "reminder": {
@@ -1545,9 +1545,7 @@
       "warningDaysBefore_other": "{{count}} Tage vorher",
       "warningDayOnDate": "Am Ablauftag",
       "warningDayAfter": "Tag danach",
-      "addCustomWarningDay": "Eigene Tage",
       "customWarningDayLabel": "Tage vorher (1–30)",
-      "customWarningDayHint": "Zwischen 1 und 30 Tagen vor dem Ablaufdatum.",
       "duplicateWarningDay": "Dieser Tag ist schon ausgewählt.",
       "removeWarningDay": "{{label}} entfernen",
       "at": "Uhrzeiten",
@@ -1567,13 +1565,7 @@
       "check": "Kühlschrank-Check",
       "checkHint": "Erinnert dich bei {{household}} daran, ältere Vorräte kurz zu prüfen.",
       "checkFrequency": "Häufigkeit",
-      "checkDays_one": "{{count}} Tag",
-      "checkDays_other": "{{count}} Tage",
-      "checkCustom": "Eigene",
       "checkCustomLabel": "Alle wie viele Tage prüfen",
-      "checkCustomUnit": "Tage",
-      "checkCustomSave": "Speichern",
-      "checkCustomRange": "1 bis 60 Tage",
       "checkOnExpiryDays": "An Ablauftagen",
       "checkCombined": "Zusammen",
       "checkSeparate": "Getrennt",
@@ -1607,15 +1599,14 @@
       "afterShopPresetHours_one": "{{count}} Std.",
       "afterShopPresetHours_other": "{{count}} Std.",
       "afterShopCustomLabel": "Eigene Minuten (15–1440)",
-      "afterShopCustomUnit": "Min.",
-      "afterShopCustomSave": "Speichern",
-      "afterShopCustomRange": "Bitte zwischen 15 und 1440 Minuten wählen.",
       "receipts": "Kassenbon-Mitteilungen",
       "receiptsHint": "Bei wartenden Kassenbons und automatisch übernommenen eBons benachrichtigen.",
       "receiptAutoLabel": "Automatische eBons",
       "receiptAutoSilent": "Stumm",
       "receiptAutoSound": "Mit Ton",
-      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen."
+      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen.",
+      "customRange": "Bitte eine Zahl von {{min}} bis {{max}}.",
+      "minutesUnit": "Min."
     },
     "install": {
       "title": "Speis installieren",

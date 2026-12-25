@@ -1526,7 +1526,7 @@
         "customLabel": "Choose time",
         "allow": "Allow notifications",
         "notNow": "Not now",
-        "confirm": "Your phone asks once more to confirm. Change it any time under Household."
+        "confirm": "Your phone asks once more to confirm. Change it any time in Settings."
       }
     },
     "reminder": {
@@ -1545,9 +1545,7 @@
       "warningDaysBefore_other": "{{count}} days before",
       "warningDayOnDate": "On the day",
       "warningDayAfter": "Day after",
-      "addCustomWarningDay": "Custom days",
       "customWarningDayLabel": "Days before expiry (1–30)",
-      "customWarningDayHint": "Between 1 and 30 days before a food’s date.",
       "duplicateWarningDay": "That day is already selected.",
       "removeWarningDay": "Remove {{label}}",
       "at": "Reminder times",
@@ -1567,13 +1565,7 @@
       "check": "Fridge check",
       "checkHint": "Reminds you to check older items in {{household}}.",
       "checkFrequency": "Frequency",
-      "checkDays_one": "{{count}} day",
-      "checkDays_other": "{{count}} days",
-      "checkCustom": "Custom",
       "checkCustomLabel": "Check every how many days",
-      "checkCustomUnit": "days",
-      "checkCustomSave": "Save",
-      "checkCustomRange": "1 to 60 days",
       "checkOnExpiryDays": "On expiry days",
       "checkCombined": "Combined",
       "checkSeparate": "Separate",
@@ -1607,15 +1599,14 @@
       "afterShopPresetHours_one": "{{count}} hr",
       "afterShopPresetHours_other": "{{count}} hrs",
       "afterShopCustomLabel": "Custom minutes (15–1440)",
-      "afterShopCustomUnit": "min",
-      "afterShopCustomSave": "Save",
-      "afterShopCustomRange": "Choose between 15 and 1440 minutes.",
       "receipts": "Receipt notifications",
       "receiptsHint": "Notify when receipts wait for review or eBons are added automatically.",
       "receiptAutoLabel": "Automatic eBons",
       "receiptAutoSilent": "Silent",
       "receiptAutoSound": "With sound",
-      "receiptAutoHint": "Choose whether automatically added eBons arrive silently or with sound."
+      "receiptAutoHint": "Choose whether automatically added eBons arrive silently or with sound.",
+      "customRange": "Choose a number from {{min}} to {{max}}.",
+      "minutesUnit": "min"
     },
     "install": {
       "title": "Install Speis",
