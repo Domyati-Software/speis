@@ -312,3 +312,99 @@ export async function chooseLanguage(page: Page, language: "Deutsch" | "English"
   await page.getByRole("button", { name: language, exact: true }).click();
   expect((await saved).ok()).toBe(true);
 }
+
+type Place = "fridge" | "freezer" | "pantry";
+
+/** A household a few weeks in: stock in three places, a month of outcomes and a shopping list. */
+export async function seedLivedInHousehold(
+  page: Page,
+  householdId: string,
+  { urgent = true }: { urgent?: boolean } = {},
+) {
+  /** Days until a date that presses, or the same food a week later for a calm household. */
+  const soon = (days: number) => (urgent ? days : days + 7);
+  const { foods, places } = await page.evaluate(async (householdId) => {
+    const catalog = await (await fetch(`/api/households/${householdId}/foods`)).json();
+    const detail = await (await fetch(`/api/households/${householdId}`)).json();
+    return {
+      foods: Object.fromEntries(
+        catalog.foods.map((f: { id: string; name: { de: string } }) => [f.name.de, f.id]),
+      ) as Record<string, string>,
+      places: Object.fromEntries(
+        detail.locations.map((l: { id: string; kind: string }) => [l.kind, l.id]),
+      ) as Record<string, string>,
+    };
+  }, householdId);
+  const lot = (name: string, place: Place, expires: number) => {
+    const food_id = foods[name];
+    const location_id = places[place];
+    if (!food_id || !location_id) throw new Error(`no ${name} or no ${place}`);
+    return { food_id, location_id, expires_on: day(expires) };
+  };
+  const add = (
+    name: string,
+    place: Place,
+    expires: number,
+    { ago = 2, units = 1, cents }: { ago?: number; units?: number; cents?: number } = {},
+  ) => ({
+    type: "add",
+    occurred_at: daysAgo(ago),
+    ...lot(name, place, expires),
+    date_kind: "best_before",
+    units,
+    ...(cents ? { unit_price_cents: cents } : {}),
+  });
+
+  await sendCommands(page, householdId, [
+    // Last month: bought, and three thrown away.
+    add("Tomaten", "fridge", -30, { ago: 40, units: 3, cents: 249 }),
+    add("Toastbrot", "pantry", -28, { ago: 34, cents: 139 }),
+    // Earlier this month: what was eaten, frozen and thrown away since.
+    add("Bananen", "pantry", -8, { ago: 20, cents: 179 }),
+    add("Äpfel", "pantry", -4, { ago: 14, cents: 299 }),
+    add("Gurke", "fridge", -6, { ago: 12, cents: 89 }),
+    add("Brot", "pantry", -5, { ago: 12, cents: 329 }),
+    add("Schinken", "fridge", 1, { ago: 6, units: 2, cents: 219 }),
+    add("Spinat", "fridge", 0, { ago: 5, cents: 199 }),
+    // What is at home now.
+    add("Joghurt", "fridge", soon(0), { units: 2, cents: 79 }),
+    add("Hähnchenbrust", "fridge", soon(0), { cents: 549 }),
+    add("Milch", "fridge", soon(1), { cents: 129 }),
+    add("Paprika", "fridge", soon(2), { units: 2, cents: 99 }),
+    add("Sahne", "fridge", soon(3), { cents: 89 }),
+    add("Gouda", "fridge", 6, { cents: 249 }),
+    add("Eier", "fridge", 12, { cents: 299 }),
+    add("Butter", "fridge", 18, { cents: 229 }),
+    add("Lachs", "freezer", 80, { ago: 9, units: 2, cents: 499 }),
+    add("Hackfleisch", "freezer", 45, { ago: 9, cents: 399 }),
+    add("Brötchen", "freezer", 60, { ago: 9 }),
+    add("Nudeln", "pantry", 300, { ago: 27, units: 3, cents: 99 }),
+    add("Reis", "pantry", 400, { ago: 27, cents: 249 }),
+    add("Linsen", "pantry", 350, { ago: 27, cents: 189 }),
+    add("Mehl", "pantry", 200, { ago: 27, cents: 79 }),
+    add("Haferflocken", "pantry", 150, { ago: 27, cents: 119 }),
+    add("Kichererbsen", "pantry", 500, { ago: 27, units: 2, cents: 99 }),
+    add("Zwiebeln", "pantry", 14, { ago: 6, cents: 149 }),
+    add("Kartoffeln", "pantry", 10, { ago: 6, cents: 249 }),
+  ]);
+  await sendCommands(page, householdId, [
+    { type: "discard", occurred_at: daysAgo(32), lot: lot("Tomaten", "fridge", -30), units: 3 },
+    { type: "use_up", occurred_at: daysAgo(31), lot: lot("Toastbrot", "pantry", -28), units: 1 },
+    { type: "use_up", occurred_at: daysAgo(15), lot: lot("Bananen", "pantry", -8), units: 1 },
+    { type: "use_up", occurred_at: daysAgo(10), lot: lot("Äpfel", "pantry", -4), units: 1 },
+    { type: "discard", occurred_at: daysAgo(5), lot: lot("Gurke", "fridge", -6), units: 1 },
+    {
+      type: "freeze",
+      occurred_at: daysAgo(6),
+      lot: lot("Brot", "pantry", -5),
+      to_location_id: places.freezer,
+      expires_on: day(60),
+    },
+    { type: "use_up", occurred_at: daysAgo(1), lot: lot("Schinken", "fridge", 1), units: 2 },
+    { type: "use_up", occurred_at: daysAgo(0), lot: lot("Spinat", "fridge", 0), units: 1 },
+    { type: "shopping_add", food_id: foods.Tomaten },
+    { type: "shopping_add", food_id: foods.Bananen },
+    { type: "shopping_add", food_id: foods.Brot },
+    { type: "shopping_add", text: "Spülmittel" },
+  ]);
+}
