@@ -56,6 +56,8 @@ const OCCLUDED = 0.6;
 const CLEAR = 40;
 // Marks lie on two grounds when some lie on a colour this far from the one most ink lies on.
 const APART = 40;
+// The colours that most print lies on, this many at most, are grounds to try as well.
+const CLUSTERS = 3;
 // A side of the sheet's outline moves at most this many cells to the paper's edge, where the
 // colour changes by at least `EDGE`.
 const SNAP = 2;
@@ -108,24 +110,23 @@ export function findReceipt(image: Pixels): Found | null {
       y: clamp(p.y * grid.size, 0, image.height),
     })) as Quad;
   let fallback: Quad | null = null;
-  let best: { quad: Quad; whole: boolean; weak: number } | null = null;
+  let best: Outline | null = null;
   let fills = false;
-  for (const marks of byGround(grid, marked(grid))) {
-    const print = printRegion(grid, marks);
-    if (!print) continue;
-    const sheet = sheetAround(grid, print);
-    if (sheet === "fills") {
-      fills = true;
-    } else if (sheet) {
-      if (!best) {
+  const printed = marked(grid);
+  // The colours that most print lies on are tried only when no sheet lies on one of two grounds.
+  for (const sorted of [byGround, byCluster]) {
+    if (best || fills) break;
+    for (const marks of sorted(grid, printed)) {
+      const print = printRegion(grid, marks);
+      if (!print) continue;
+      const sheet = sheetAround(grid, print);
+      if (sheet === "fills") {
+        fills = true;
+      } else if (sheet && (!best || clearer(sheet, best))) {
         best = sheet;
-      } else {
-        const clear = sheet.whole && sheet.weak >= CLEAR;
-        const bestClear = best.whole && best.weak >= CLEAR;
-        if (clear !== bestClear ? clear : sheet.weak > best.weak) best = sheet;
       }
+      fallback ??= print.quad;
     }
-    fallback ??= print.quad;
   }
   if (best && (best.whole || !fills)) return { quad: toImage(best.quad), by: "paper" };
   if (fills) return { quad: toImage(frame(grid.columns, grid.rows)), by: "paper" };
@@ -134,13 +135,18 @@ export function findReceipt(image: Pixels): Found | null {
 
 type Print = { cells: number[]; near: number[]; quad: Quad; spread: number };
 type Sheet = { quad: Quad; edge: number; solid: number };
+type Outline = { quad: Quad; whole: boolean; weak: number };
+
+/** Whether `a` is more surely the sheet than `b`: whole with an edge on every side, or else with
+ * the clearer weakest side. */
+function clearer(a: Outline, b: Outline): boolean {
+  const clear = a.whole && a.weak >= CLEAR;
+  return clear === (b.whole && b.weak >= CLEAR) ? a.weak > b.weak : clear;
+}
 
 /** The sheet of paper that the print lies on, whether no hand hides part of it, "fills" when the
  * paper fills the frame, or null when no patch around the print is a sheet. */
-function sheetAround(
-  grid: Grid,
-  print: Print,
-): { quad: Quad; whole: boolean; weak: number } | "fills" | null {
+function sheetAround(grid: Grid, print: Print): Outline | "fills" | null {
   // A strict flood stops at a faint edge, and a loose one crosses into a table of nearly the
   // paper's colour, so its outline no longer runs along the paper's edge and the colour barely
   // changes across it. Of the floods shaped like a sheet with about the clearest outline, the
@@ -298,27 +304,65 @@ function printRegion(grid: Grid, printed: Uint8Array): Print | null {
  * a sheet.
  */
 function byGround(grid: Grid, printed: Uint8Array): Uint8Array[] {
-  const { color, ink } = grid;
-  const ground = (cells: number[]) =>
-    [0, 1, 2].map((c) =>
-      middle(
-        cells.map((cell) => color[cell * 3 + c] as number),
-        cells.map((cell) => ink[cell] as number),
-      ),
-    );
-  const marks: number[] = [];
-  printed.forEach((on, cell) => {
-    if (on) marks.push(cell);
-  });
-  const first = ground(marks);
-  const off = marks.filter((cell) => toColor(color, cell, first) >= APART);
+  const marks = cellsOf(printed);
+  const first = groundOf(grid, marks);
+  const off = marks.filter((cell) => toColor(grid.color, cell, first) >= APART);
   if (off.length < minPrint(grid)) return [printed];
-  const second = ground(off);
-  const on = (paper: number[], other: number[]) =>
+  return onEach(grid, printed, [first, groundOf(grid, off)]);
+}
+
+/**
+ * The print cells sorted by the colours that most of them lie on. A shiny wooden table is dark,
+ * light and glaring at once, and the middle of all that and the paper is the colour of neither.
+ */
+function byCluster(grid: Grid, printed: Uint8Array): Uint8Array[] {
+  const grounds: number[][] = [];
+  let rest = cellsOf(printed);
+  while (grounds.length < CLUSTERS && rest.length >= minPrint(grid)) {
+    const cluster = densest(grid, rest);
+    grounds.push(groundOf(grid, cluster));
+    const taken = new Set(cluster);
+    rest = rest.filter((cell) => !taken.has(cell));
+  }
+  return onEach(grid, printed, grounds);
+}
+
+/** The largest group of `marks` within `APART` of one of them, tried from up to 32 of them. */
+function densest({ color }: Grid, marks: number[]): number[] {
+  const every = Math.ceil(marks.length / 32);
+  let best: number[] = [];
+  for (let i = 0; i < marks.length; i += every) {
+    const near = marks.filter((cell) => toCell(color, cell, marks[i] as number) < APART);
+    if (near.length > best.length) best = near;
+  }
+  return best;
+}
+
+/** For each of the `grounds`, the `printed` cells that are nearest to it. */
+function onEach({ color }: Grid, printed: Uint8Array, grounds: number[][]): Uint8Array[] {
+  return grounds.map((ground) =>
     printed.map((mark, cell) =>
-      mark && toColor(color, cell, paper) <= toColor(color, cell, other) ? 1 : 0,
-    );
-  return [on(first, second), on(second, first)];
+      mark && grounds.every((g) => toColor(color, cell, ground) <= toColor(color, cell, g)) ? 1 : 0,
+    ),
+  );
+}
+
+/** The colour that half the ink of the `cells` lies on. */
+function groundOf({ color, ink }: Grid, cells: number[]): number[] {
+  return [0, 1, 2].map((c) =>
+    middle(
+      cells.map((cell) => color[cell * 3 + c] as number),
+      cells.map((cell) => ink[cell] as number),
+    ),
+  );
+}
+
+function cellsOf(printed: Uint8Array): number[] {
+  const cells: number[] = [];
+  printed.forEach((on, cell) => {
+    if (on) cells.push(cell);
+  });
+  return cells;
 }
 
 /** A receipt shows a few lines at least: fewer cells of print are texture or noise. */
