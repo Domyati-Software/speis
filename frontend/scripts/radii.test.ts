@@ -10,6 +10,24 @@ const failing = (file: string, code: string) =>
 const tsx = (code: string) => failing("src/ui/Probe.tsx", code);
 const css = (code: string) => failing("src/ui/probe.css", code);
 
+/** Puts a wrong class in place of every class in a file and returns those the guard lets through. */
+const substitute = (file: string, source: string, wrong: string) => {
+  const starts: number[] = [];
+  let code = "";
+  let end = 0;
+  const classes = radii(file, source).filter(({ text }) => text.startsWith("rounded-"));
+  for (const { at, text } of classes.sort((a, b) => a.at - b.at)) {
+    code += source.slice(end, at);
+    starts.push(code.length);
+    code += wrong;
+    end = at + text.length;
+  }
+  code += source.slice(end);
+  const caught = new Set(radii(file, code).flatMap(({ at, onScale }) => (onScale ? [] : [at])));
+  const missed = starts.filter((at) => !caught.has(at)).map((at) => `${file}:${at}`);
+  return { places: starts.length, missed };
+};
+
 describe("the radius guard", () => {
   it.each([
     `<b className="rounded-xl sm:rounded-t-3xl rounded-br-sm hover:rounded-full rounded-none" />`,
@@ -75,6 +93,9 @@ describe("the radius guard", () => {
     `cva("Card", { variants: { size: { sm: "Card rounded" } } });`,
     `tv({ slots: { base: "Card rounded" } });`,
     `clsx({ "Card rounded": open });`,
+    `clsx({ rounded: open });`,
+    `<b className={clsx("Card", { rounded })} />`,
+    `const LOOK = { rounded: true }; <b className={clsx(LOOK)} />`,
     `<b data-look="Card rounded" />`,
     `<Tile box="Card rounded" />`,
     `["Card", "rounded"].join(" ");`,
@@ -94,6 +115,8 @@ describe("the radius guard", () => {
     `<b className="rounded-xl" title="slightly rounded corners" />`,
     `<b>slightly rounded corners</b>`,
     `const rounded = Math.ceil(2.5); round(rounded);`,
+    `const { rounded } = price; total.rounded = { [rounded]: 1, sum: rounded };`,
+    `type Price = { rounded: number }; <Tile rounded />;`,
     `const roundedTotal = "roundedTotal well-rounded";`,
     `// a rounded card\nconst card = "border";`,
   ])("reads the word in %s as text", (code) => {
@@ -170,28 +193,23 @@ describe("the radius guard", () => {
     expect(tsx(`<b style={{ ["--radius-xl"]: size }} />`)).toEqual(["--radius-xl: size"]);
   });
 
-  // Found without the guard, so a class that the guard does not see counts as missed.
-  it.each(["rounded!", "rounded", "rounded-[17px]"])(
-    "fails %s in place of any class the app has today",
-    (wrong) => {
-      const missed: string[] = [];
-      let places = 0;
-      for (const file of sources().filter((path) => !path.endsWith(".css"))) {
-        const starts: number[] = [];
-        let length = 0;
-        const code = read(file).replace(/(?<![\w-])rounded-[^\s"'`$]+/g, (found, at: number) => {
-          starts.push(at + length);
-          length += wrong.length - found.length;
-          return wrong;
-        });
-        const caught = new Set(
-          radii(file, code).flatMap(({ at, onScale }) => (onScale ? [] : [at])),
-        );
-        places += starts.length;
-        missed.push(...starts.filter((at) => !caught.has(at)).map((at) => `${file}:${at}`));
-      }
-      expect(missed).toEqual([]);
-      expect(places).toBeGreaterThan(500);
-    },
-  );
+  it("reads the string after a generic arrow in a .ts file", () => {
+    const code = `const id = <T>(x: T) => x;\nexport const BOX = "Card rounded!";`;
+    expect(failing("src/ui/probe.ts", code)).toEqual(["rounded"]);
+  });
+
+  const WRONG = ["rounded!", "rounded", "rounded-[17px]"];
+
+  it.each(WRONG)("fails %s in place of any class the app has today", (wrong) => {
+    const results = sources()
+      .filter((file) => !file.endsWith(".css"))
+      .map((file) => substitute(file, read(file), wrong));
+    expect(results.flatMap(({ missed }) => missed)).toEqual([]);
+    expect(results.reduce((sum, { places }) => sum + places, 0)).toBeGreaterThan(500);
+  });
+
+  it.each(WRONG)("puts %s in place of classes only, not of text or a comment", (wrong) => {
+    const code = `// was rounded-md\n<img alt="rounded-off" className="p-2 rounded-xl border" />`;
+    expect(substitute("src/ui/Probe.tsx", code, wrong)).toEqual({ places: 1, missed: [] });
+  });
 });

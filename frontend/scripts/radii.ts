@@ -90,10 +90,10 @@ function inCss(file: string, source: string): Radius[] {
   return [...declared, ...lists];
 }
 
-/** Every string is read as classes, wherever it goes: text belongs in the i18n files. Only the literal
- * value of `alt`, `title`, `placeholder` or `aria-*` is text. */
+/** Every string and every key of an object is read as classes, wherever it goes: text belongs in the
+ * i18n files. Only the literal value of `alt`, `title`, `placeholder` or `aria-*` is text. */
 function inScript(file: string, code: string): Radius[] {
-  const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
   const found: Radius[] = [];
   const visit = (node: ts.Node) => {
     if (
@@ -107,6 +107,7 @@ function inScript(file: string, code: string): Radius[] {
       found.push(...inClasses(list, start));
     }
     if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) {
+      if (ts.isIdentifier(node.name)) found.push(...inClasses(node.name.text, node.getStart(tree)));
       const name = node.name.getText(tree).replace(/[["'`\]]/g, "");
       if (STYLE_PROPERTY.test(name)) {
         const value = ts.isPropertyAssignment(node) ? node.initializer : undefined;
