@@ -761,6 +761,51 @@ for (const size of [PHONE, SMALL_PHONE]) {
   }
 }
 
+test("a mouse that goes away and back while the page is busy does not undo", async ({ page }) => {
+  const { sent, answer } = await eatLastYoghurt(page);
+  await answer();
+  const { x, y } = middleOf(await boxOf(undoOf(page)));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  // The page gets both moves as one, which ends where the first began.
+  const busy = page.evaluate(() => {
+    const until = performance.now() + 400;
+    while (performance.now() < until);
+  });
+  await Promise.all([busy, page.mouse.move(x, y + 100), page.mouse.move(x, y)]);
+  await page.mouse.up();
+  await expect(undoOf(page)).toBeVisible();
+  await eat(page, "Butter");
+  await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
+});
+
+test("a finger that goes away and back does not undo, even if the browser clicks", async ({
+  page,
+}) => {
+  const { sent, answer } = await eatLastYoghurt(page);
+  await answer();
+  await undoOf(page).evaluate((button) => {
+    const at = (type: string, clientX: number) =>
+      button.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 7,
+          pointerType: "touch",
+          detail: type === "click" ? 1 : 0,
+          clientX,
+        }),
+      );
+    at("pointerdown", 300);
+    at("pointermove", 200);
+    at("pointermove", 300);
+    at("pointerup", 300);
+    at("click", 300);
+  });
+  await undoOf(page).tap();
+  await eat(page, "Butter");
+  await expect.poll(() => sent).toEqual(["use_up", "undo", "use_up"]);
+});
+
 test("a mouse dragged across the message selects its text and leaves the toast in place", async ({
   page,
 }) => {

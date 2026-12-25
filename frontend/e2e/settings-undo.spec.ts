@@ -498,6 +498,9 @@ for (const [name, { make, isBack, onServer }] of Object.entries(CHANGES)) {
     await signOutButton(page).press("Enter");
     const alert = page.getByRole("alert");
     await expect(alert).toHaveText(`${OFFLINE} ${NOT_SAVED}`, { timeout: 2000 });
+    await page.setViewportSize({ width: 320, height: 568 });
+    const isCut = (text: Element) => text.scrollHeight > text.clientHeight + 1;
+    expect(await alert.getByText(OFFLINE).evaluate(isCut)).toBe(false);
     await expect(undoOf(page)).toBeHidden();
     await expect(page).toHaveURL(/\/settings$/);
 
