@@ -1,4 +1,11 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  type Browser,
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  test,
+} from "@playwright/test";
 import {
   chooseLanguage,
   day,
@@ -364,25 +371,127 @@ test("a question settled from its row on Home leaves the count, and the one on s
   await expect(card(page).locator("legend")).toHaveText(question ?? "");
 });
 
+/**
+ * Follows the page's requests from here on. The function it returns waits until the page's next
+ * change is saved, the stock was read after that, and no request is still under way.
+ */
+function untilSaved(page: Page) {
+  const open = new Set<Request>();
+  const after = new Set<Request>();
+  let saved = false;
+  let current = false;
+  let last = Date.now();
+  const path = (request: Request) => new URL(request.url()).pathname;
+  const began = (request: Request) => {
+    if (!path(request).startsWith("/api/")) return;
+    last = Date.now();
+    open.add(request);
+    if (saved && path(request).endsWith("/stock")) after.add(request);
+  };
+  const ended = (request: Request) => {
+    if (!open.delete(request)) return;
+    last = Date.now();
+    if (path(request).endsWith("/commands")) saved = true;
+    if (after.has(request)) current = true;
+  };
+  page.on("request", began);
+  page.on("requestfinished", ended);
+  page.on("requestfailed", ended);
+  return async () => {
+    await expect
+      .poll(() => current && open.size === 0 && Date.now() - last > 500, { timeout: 20_000 })
+      .toBe(true);
+    page.off("request", began);
+    page.off("requestfinished", ended);
+    page.off("requestfailed", ended);
+  };
+}
+
+/** The same person's second device, open on Home. */
+async function secondDevice(browser: Browser, page: Page, householdId: string) {
+  const device = await browser.newContext({
+    locale: "de-DE",
+    storageState: await page.context().storageState(),
+  });
+  const second = await device.newPage();
+  await second.goto(`/h/${householdId}`);
+  return second;
+}
+
+// The last line is asked about first: milk, butter, cream.
+const THREE = receiptPdf(
+  "SAHNE               0,99 B\nBUTTER              1,99 B\nMILCH               1,89 B",
+);
+const STOCK_CHANGED = "Der Vorrat oder die Liste hat sich geändert.";
+
+test("an answer whose undo the server refuses still counts", async ({ page, browser }) => {
+  const householdId = await signIn(page);
+  const [milk] = await openedLastWeek(page, householdId, {
+    MILCH: "Milch",
+    BUTTER: "Butter",
+    SAHNE: "Sahne",
+  });
+  await page.reload();
+  const second = await secondDevice(browser, page, householdId);
+  const added = untilSaved(page);
+  await addReceipt(page, THREE, 3);
+  await added();
+  await expect(card(page).getByRole("group", { name: /^Noch Milch vom / })).toBeVisible();
+  await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
+
+  const answered = untilSaved(page);
+  await card(page).getByRole("button", { name: "Noch da" }).click();
+  // The focus keeps the message on screen for as long as it takes.
+  const undo = page.getByRole("button", { name: "Rückgängig" });
+  await undo.focus();
+  await answered();
+  await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+
+  await sendCommands(second, householdId, [
+    { type: "add", ...milk, date_kind: "best_before", units: 1 },
+  ]);
+  await undo.click();
+
+  await expect(page.getByText(STOCK_CHANGED)).toBeVisible();
+  await expect(card(page).getByRole("group", { name: /^Noch Butter vom / })).toBeVisible();
+  await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+  await second.context().close();
+});
+
+test("an answer the server refuses does not count", async ({ page, browser }) => {
+  const householdId = await signIn(page);
+  const [milk] = await openedLastWeek(page, householdId, {
+    MILCH: "Milch",
+    BUTTER: "Butter",
+    SAHNE: "Sahne",
+  });
+  // With this many, "used up" names the count it saw, so the server refuses an outdated one.
+  await sendCommands(page, householdId, [
+    { type: "add", occurred_at: daysAgo(6), ...milk, date_kind: "best_before", units: 999 },
+  ]);
+  await page.reload();
+  const second = await secondDevice(browser, page, householdId);
+  const added = untilSaved(page);
+  await addReceipt(page, THREE, 3);
+  await added();
+  await expect(card(page).getByRole("group", { name: /^Noch Milch vom / })).toBeVisible();
+  await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
+
+  await sendCommands(second, householdId, [{ type: "use_up", lot: milk, units: 1 }]);
+  await card(page).getByRole("button", { name: "Aufgebraucht" }).click();
+
+  await expect(page.getByText(STOCK_CHANGED)).toBeVisible();
+  await expect(card(page).getByRole("group", { name: /^Noch Butter vom / })).toBeVisible();
+  await expect(card(page).getByText("1 / 2", { exact: true })).toBeVisible();
+  await second.context().close();
+});
+
 const imported = (page: Page) =>
   page.getByRole("article").filter({ hasText: "automatisch hinzugefügt" });
 
-/** Waits until the page has asked the server for nothing for a second, so it has the stock. */
-async function quiet(page: Page) {
-  let last = Date.now();
-  const busy = () => {
-    last = Date.now();
-  };
-  page.on("request", busy);
-  page.on("response", busy);
-  await expect.poll(() => Date.now() - last).toBeGreaterThan(1000);
-  page.off("request", busy);
-  page.off("response", busy);
-}
-
 /**
  * Settles `lots` on another device, mails `items`, and lets Home's next look find the receipt.
- * The page still has the stock from before. With `late`, the current one reaches it only once
+ * The page still has the stock from before, read to the end. With `late`, the current one reaches it only once
  * the receipt is on screen.
  */
 async function settledElsewhereThenMailed(
@@ -392,7 +501,6 @@ async function settledElsewhereThenMailed(
   late: boolean,
   items: string[],
 ) {
-  await quiet(page);
   let release = () => {};
   const shown = new Promise<void>((resolve) => {
     release = resolve;
@@ -425,7 +533,9 @@ for (const late of [false, true]) {
       SAHNE: "Sahne",
     });
     await page.goto(`/h/${householdId}`);
+    const added = untilSaved(page);
     await addReceipt(page, receiptPdf("MILCH               1,89 B"));
+    await added();
     await expect(card(page).getByRole("group", { name: /^Noch Milch vom / })).toBeVisible();
 
     await settledElsewhereThenMailed(page, householdId, [milk ?? {}], late, [
@@ -450,13 +560,9 @@ for (const late of [false, true]) {
       JOGHURT: "Joghurt",
     });
     await page.goto(`/h/${householdId}`);
-    await addReceipt(
-      page,
-      receiptPdf(
-        "MILCH               1,89 B\nBUTTER              1,99 B\nSAHNE               0,99 B",
-      ),
-      3,
-    );
+    const added = untilSaved(page);
+    await addReceipt(page, THREE, 3);
+    await added();
     await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
 
     await settledElsewhereThenMailed(page, householdId, lots.slice(0, 3), late, [

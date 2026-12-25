@@ -298,10 +298,7 @@ export function useRestockActions(householdId: string) {
     });
 }
 
-/**
- * Sends one or more stock commands, after any they need first, and offers to undo them for five
- * seconds. `undone` runs once the stock shows the undo.
- */
+/** Sends one or more stock commands, after any they need first, and offers to undo them for five seconds. */
 export function useUndoable(householdId: string) {
   const { send, undo } = useCommands(householdId);
   const toast = useToast();
@@ -311,7 +308,6 @@ export function useUndoable(householdId: string) {
       next: Command | readonly Command[],
       message: string | Pick<Toast, "message" | "onSaving">,
       before: readonly Command[] = [],
-      undone?: () => void,
     ) => {
       const list: readonly Command[] = Array.isArray(next) ? next : [next];
       if (list.length === 0) return;
@@ -320,7 +316,7 @@ export function useUndoable(householdId: string) {
         ...(typeof message === "string" ? { message } : { ...message, commandId: list[0]?.id }),
         restock: restock(list),
         undo: () => {
-          void Promise.all([...list].reverse().map((cmd) => undo(cmd.id))).then(undone);
+          for (const cmd of [...list].reverse()) undo(cmd.id);
         },
       });
     },

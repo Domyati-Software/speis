@@ -10,7 +10,6 @@ import { PrimaryButton, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { StorageArt } from "../ui/StorageArt";
 import {
-  forgetAnswer,
   forgetShop,
   formatBookedAt,
   formatQuickDelay,
@@ -242,8 +241,7 @@ function AfterShopCardBody({
           householdId={householdId}
           item={currentQuestion}
           illustrated
-          onAnswer={() => rememberAnswer(householdId, currentQuestion.id)}
-          onUndone={() => forgetAnswer(householdId, currentQuestion.id)}
+          onAnswer={(commandId) => rememberAnswer(householdId, currentQuestion.id, commandId)}
           className="px-3.5 pt-1 pb-3.5"
         />
       )}

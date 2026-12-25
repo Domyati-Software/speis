@@ -19,8 +19,8 @@ export type Shop = {
   bought: Bought[];
   importIds: readonly string[];
   day: IsoDate;
-  /** The older lots answered in its card. */
-  answered: ReadonlySet<string>;
+  /** The answers given in its card, each with the command it sent. */
+  answers: readonly { lot: string; commandId: string }[];
 };
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
@@ -59,7 +59,7 @@ export function rememberShop(
     bought: [...bought, ...kept],
     importIds: mergedImports,
     day,
-    answered: EMPTY_IDS,
+    answers: [],
   });
   changed();
 }
@@ -93,21 +93,22 @@ export function rememberImports(
   );
 }
 
-/** Counts an answer given in the shop's card, for as long as it is not undone. */
-export function rememberAnswer(householdId: string, lot: string) {
+export function rememberAnswer(householdId: string, lot: string, commandId: string) {
   const shop = shops.get(householdId);
   if (!shop) return;
-  shops.set(householdId, { ...shop, answered: new Set([...shop.answered, lot]) });
+  shops.set(householdId, { ...shop, answers: [...shop.answers, { lot, commandId }] });
   changed();
 }
 
-export function forgetAnswer(householdId: string, lot: string) {
-  const shop = shops.get(householdId);
-  if (!shop?.answered.has(lot)) return;
-  const answered = new Set(shop.answered);
-  answered.delete(lot);
-  shops.set(householdId, { ...shop, answered });
-  changed();
+/**
+ * The lots whose answer counts. `stands` is the outbox's: an answer the server refused does not
+ * count, nor does an undone one, unless the server refused the undo.
+ */
+export function answeredLots(
+  shop: Shop | null,
+  stands: (commandId: string) => boolean,
+): ReadonlySet<string> {
+  return new Set(shop?.answers.filter((a) => stands(a.commandId)).map((a) => a.lot));
 }
 
 export function forgetShop(householdId: string) {
@@ -207,8 +208,7 @@ export function afterShop({
   const bought = shop.filter(({ lot }) => inStock.has(lotId(lot)));
   if (bought.length === 0) return bookedOnly;
   const replaced = [...replacedLots(stock, bought, foods, today, bought.length).values()];
-  // An answered lot is a question again when the server refused the answer or it was undone
-  // elsewhere.
+  // An answered lot is a question again when another phone undid the answer.
   const settled = answered.size - replaced.filter((item) => answered.has(item.id)).length;
   // An answer makes no room for one more question: three is the limit for the whole shop.
   const questions = replaced.slice(0, Math.max(0, MAX_QUESTIONS - settled));

@@ -726,6 +726,61 @@ it("queues a server undo if another tab already claimed delivery", async () => {
   expect(saved).toEqual([]);
 });
 
+it("says whether a command has its effect: waiting or taken, and not undone", async () => {
+  const command = (id: string) => ({ ...add, id });
+  const refused = new Set(["refused", "undo-of-kept"]);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const sync = tab({
+    ...api,
+    send: async (_, commands) =>
+      commands.map((c) => ({
+        id: c.id,
+        status: refused.has(c.id) ? ("rejected" as const) : ("applied" as const),
+        reason: refused.has(c.id) ? ("stock_changed" as const) : null,
+      })),
+  });
+  const send = (...commands: Command[]) =>
+    sync.enqueue(
+      HOUSEHOLD,
+      commands.map((c) => ({ command: c })),
+    );
+  const undo = (id: string, event_id: string) =>
+    ({ type: "undo", id, occurred_at: add.occurred_at, event_id }) as Command;
+
+  expect(sync.stands("kept")).toBe(false);
+  send(command("kept"), command("refused"), command("undone"));
+  expect(["kept", "refused", "undone"].map(sync.stands)).toEqual([true, true, true]);
+  await sync.settled();
+  expect(["kept", "refused", "undone"].map(sync.stands)).toEqual([true, false, true]);
+
+  send(undo("undo-of-kept", "kept"), undo("undo", "undone"));
+  expect(["kept", "undone"].map(sync.stands)).toEqual([false, false]);
+  await sync.settled();
+  expect(["kept", "undone"].map(sync.stands)).toEqual([true, false]);
+});
+
+it("counts a command the server cannot read as without effect", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const { sync } = setUp(add.id);
+  sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "valid" } }]);
+  await sync.settled();
+  expect([add.id, "valid"].map(sync.stands)).toEqual([false, true]);
+});
+
+it("counts a command another tab delivered as taken", async () => {
+  const send = vi.fn(offline.send);
+  const a = tab({ ...api, send });
+  a.enqueue(HOUSEHOLD, [{ command: add }]);
+  await a.settled();
+  const b = tab(api);
+  await b.load();
+  await b.flush();
+  await a.flush();
+  expect(send).toHaveBeenCalledOnce();
+  expect(a.entries()).toEqual([]);
+  expect(a.stands(add.id)).toBe(true);
+});
+
 it("reclaims a delivery abandoned by a closed tab", async () => {
   const time = vi.spyOn(Date, "now");
   try {
