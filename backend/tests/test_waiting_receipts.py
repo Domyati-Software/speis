@@ -13,6 +13,7 @@ from speis.receipts.lines import MAX_SEARCH_KEYS
 from speis.receipts.stores import PHOTO_PARSERS, StoreReceipt, parse_text
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
 from speis.stock.commands import RECEIPT_TEXT_LENGTH
+from speis.stock.state import stored_state
 from tests.conftest import Logged, MakeUser
 from tests.stock_helpers import MILK, Home, command, join, receipt_pdf
 
@@ -61,6 +62,7 @@ async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home
     body = opened.json()
     assert body["store"] == "rewe"
     assert body["missing"] == {"type": "items_missing", "count": 2}
+    assert body["total_cents"] is None
     assert body["capture_id"] == capture_id
     assert body["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
     assert body["items"][0]["units"] == 2
@@ -154,12 +156,15 @@ async def test_parking_a_photo_reads_and_saves_a_waiting_receipt(
         routes,
         "in_worker",
         AsyncMock(
-            return_value=parse_text(
-                "REWE\nEUR\n"
-                "H-MILCH MINUS L     1,89 B\n"
-                "SCHLAGSAHNE         0,99 B\n"
-                "SUMME EUR           2,88\n",
-                PHOTO_PARSERS,
+            return_value=(
+                parse_text(
+                    "REWE\nEUR\n"
+                    "H-MILCH MINUS L     1,89 B\n"
+                    "SCHLAGSAHNE         0,99 B\n"
+                    "SUMME EUR           2,88\n",
+                    PHOTO_PARSERS,
+                ),
+                [],
             )
         ),
     )
@@ -187,7 +192,7 @@ async def test_parking_an_empty_photo_is_rejected(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
+        routes, "in_worker", AsyncMock(return_value=(StoreReceipt(store="rewe", lines=[]), []))
     )
     photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
 
@@ -332,7 +337,7 @@ async def test_a_photo_without_lines_is_not_saved(
     anna: Home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        routes, "in_worker", AsyncMock(return_value=StoreReceipt(store="rewe", lines=[]))
+        routes, "in_worker", AsyncMock(return_value=(StoreReceipt(store="rewe", lines=[]), []))
     )
     photo = (CORPUS / "rewe-torn-single-item" / "1.jpg").read_bytes()
 
@@ -347,6 +352,7 @@ async def test_a_photo_without_lines_is_not_saved(
         "items": [],
         "missing": None,
         "store": "rewe",
+        "total_cents": None,
         "capture_id": None,
         "recent_adds": None,
         "waiting_id": None,
@@ -360,7 +366,7 @@ async def test_a_second_photo_of_the_same_receipt_finds_the_first(
     read = parse_text(
         "REWE\nEUR\nH-MILCH MINUS L     1,89 B\nSUMME EUR           1,89\n", PHOTO_PARSERS
     )
-    monkeypatch.setattr(routes, "in_worker", AsyncMock(return_value=read))
+    monkeypatch.setattr(routes, "in_worker", AsyncMock(return_value=(read, [])))
     ids = []
     for corpus in ("rewe-torn-single-item", "aldi-sued"):
         photo = (CORPUS / corpus / "1.jpg").read_bytes()
@@ -499,3 +505,21 @@ async def test_undoing_an_added_receipt_puts_it_back_to_add_again(
     assert await waiting_ids(anna) == []
     steps = [r.waiting_receipt for r in records]  # type: ignore[attr-defined]
     assert steps == ["saved", "opened", "added", "undone", "opened", "added"]
+
+
+def test_an_add_from_before_totals_were_kept_can_be_undone() -> None:
+    taken = {
+        "id": str(uuid4()),
+        "store": "rewe",
+        "lines": [],
+        "missing": {"type": "amount_missing", "cents": 40},
+        "capture_id": None,
+        "received_at": "2027-01-18T09:00:00Z",
+        "upload_digest": None,
+        "content_digest": None,
+    }
+
+    waiting = stored_state({"waiting": taken}).waiting
+
+    assert waiting is not None
+    assert waiting.total_cents is None

@@ -789,6 +789,20 @@ describe("piecesIn", () => {
 });
 
 describe("toReceipt", () => {
+  it("keeps what is known of an incomplete receipt together, and nothing for a complete one", () => {
+    const missing = { type: "amount_missing", cents: 40 } as const;
+    const saved = { items: [], store: "spar", missing, waiting_id: "waiting-1" };
+    expect(toReceipt({ ...saved, total_cents: 856, photos: ["page-1"] }, foods).incomplete).toEqual(
+      {
+        missing,
+        totalCents: 856,
+        photos: { kind: "saved", receiptId: "waiting-1", ids: ["page-1"] },
+      },
+    );
+    expect(toReceipt(saved, foods).incomplete).toEqual({ missing, totalCents: null, photos: null });
+    expect(toReceipt({ ...saved, missing: null, total_cents: 856 }, foods).incomplete).toBeNull();
+  });
+
   it("keeps each line's key, name and units, takes its best match, and keeps what is missing", () => {
     expect(
       toReceipt(
@@ -847,7 +861,7 @@ describe("toReceipt", () => {
         },
         { text: "TRAGETASCHE", units: 1, match: { kind: "not_food" } },
       ],
-      missing: { type: "items_missing", count: 1 },
+      incomplete: { missing: { type: "items_missing", count: 1 } },
     });
   });
 });

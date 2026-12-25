@@ -10,13 +10,21 @@ const failing = (file: string, code: string) =>
 const tsx = (code: string) => failing("src/ui/Probe.tsx", code);
 const css = (code: string) => failing("src/ui/probe.css", code);
 
+/** A file and the classes in it, in the order they stand. */
+const classesOf = (file: string, source: string) => ({
+  file,
+  source,
+  classes: radii(file, source)
+    .filter(({ text }) => text.startsWith("rounded-"))
+    .sort((a, b) => a.at - b.at),
+});
+
 /** Puts a wrong class in place of every class in a file and returns those the guard lets through. */
-const substitute = (file: string, source: string, wrong: string) => {
+const substitute = ({ file, source, classes }: ReturnType<typeof classesOf>, wrong: string) => {
   const starts: number[] = [];
   let code = "";
   let end = 0;
-  const classes = radii(file, source).filter(({ text }) => text.startsWith("rounded-"));
-  for (const { at, text } of classes.sort((a, b) => a.at - b.at)) {
+  for (const { at, text } of classes) {
     code += source.slice(end, at);
     starts.push(code.length);
     code += wrong;
@@ -200,23 +208,27 @@ describe("the radius guard", () => {
 
   const WRONG = ["rounded!", "rounded", "rounded-[17px]"];
 
-  /** It parses the whole app, which takes seconds while the other tests run beside it. */
-  const SWEEP_MS = 30_000;
+  // Parsing the whole app takes seconds on a busy machine, so it happens once for all of them.
+  const app = sources()
+    .filter((file) => !file.endsWith(".css"))
+    .map((file) => classesOf(file, read(file)))
+    .filter(({ classes }) => classes.length > 0);
 
   it.each(WRONG)(
     "fails %s in place of any class the app has today",
     (wrong) => {
-      const results = sources()
-        .filter((file) => !file.endsWith(".css"))
-        .map((file) => substitute(file, read(file), wrong));
+      const results = app.map((file) => substitute(file, wrong));
       expect(results.flatMap(({ missed }) => missed)).toEqual([]);
       expect(results.reduce((sum, { places }) => sum + places, 0)).toBeGreaterThan(500);
     },
-    SWEEP_MS,
+    30_000,
   );
 
   it.each(WRONG)("puts %s in place of classes only, not of text or a comment", (wrong) => {
     const code = `// was rounded-md\n<img alt="rounded-off" className="p-2 rounded-xl border" />`;
-    expect(substitute("src/ui/Probe.tsx", code, wrong)).toEqual({ places: 1, missed: [] });
+    expect(substitute(classesOf("src/ui/Probe.tsx", code), wrong)).toEqual({
+      places: 1,
+      missed: [],
+    });
   });
 });

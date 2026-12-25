@@ -15,7 +15,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 _AMOUNT = r"\d{1,4}[.,]\d\d"
 # The euro sign, which OCR may read as `£` or `e`.
@@ -38,8 +38,8 @@ _SAVED = re.compile(rf"\binsgesamt\s+{_EURO}?({_AMOUNT})\s+gespart\b")
 def parse_rossmann(text: str) -> ParsedReceipt:
     """The rows above `Zwischensumme`. The name Rossmann stands only below the total, so the
     receipt is known by its rows, an EAN before each name, and by its totals: the subtotal less
-    the coupons saved is the total exactly. The amount missing compares the subtotal with every
-    amount read."""
+    the coupons saved is the total exactly. The amount missing compares the total with every
+    amount read, less those coupons."""
     if INVOICE.search(text):
         raise NotAReceipt
     lines = stripped(text)
@@ -69,5 +69,4 @@ def parse_rossmann(text: str) -> ParsedReceipt:
             rows.append(ReceiptLine(name, name, count, unit_cents(amount, count)))
     if not rows or subtotal - saved != total or subtotal < paid:
         raise NotAReceipt
-    # Compare against pre-savings `subtotal` because item rows are printed before coupon savings.
-    return ParsedReceipt(rows, amount_missing(subtotal, paid))
+    return checked(rows, total, paid - saved)

@@ -7,6 +7,7 @@ import pytest
 from PIL import Image
 
 from speis.receipts import photo
+from speis.receipts.locate import PhotoBox, locate_items
 from speis.receipts.photo import Word
 from speis.receipts.stores import read_receipt
 
@@ -29,9 +30,18 @@ def printed_lines(rows: list[list[str]]) -> str:
 
 def boxes(rows: list[list[str]]) -> list[list[Word]]:
     return [
-        [Word(text, x=100 + 200 * x, y=40 * y, height=30) for x, text in enumerate(row)]
+        [
+            Word(text, x=100 + 200 * x, y=40 * y, height=30, boxes=(place(x, y),))
+            for x, text in enumerate(row)
+        ]
         for y, row in enumerate(rows)
     ]
+
+
+def place(column: int, row: int) -> PhotoBox:
+    left, top = column / 4, row / 10
+    right, bottom = left + 0.2, top + 0.08
+    return PhotoBox(0, ((left, top), (right, top), (right, bottom), (left, bottom)))
 
 
 def read(
@@ -39,7 +49,8 @@ def read(
 ) -> photo.PhotoRead:
     """`image` as read when OCR finds `rows` on it, and nothing more when it looks again."""
     words = [word for row in boxes(rows) for word in row]
-    monkeypatch.setattr(photo, "upright", lambda _: (words, image))
+    frame = photo.Frame.whole(image, 0, 0)
+    monkeypatch.setattr(photo, "upright", lambda *_: (words, image, frame))
     monkeypatch.setattr(photo, "ocr", lambda _: photo.Read([], 0))
     return photo.photo_read([b""])
 
@@ -74,6 +85,15 @@ def test_only_the_names_of_items_are_respelled(
     assert got == photo.PhotoRead(printed_lines(respelled), boxes(respelled))
     assert reread == ["SALAME HO", "HAHN. BRUST"]
     assert read_receipt(got.text, "photo").store == "nahkauf"
+
+
+@pytest.mark.usefixtures("reread")
+def test_a_respelled_name_is_found_where_it_is_printed(monkeypatch: pytest.MonkeyPatch) -> None:
+    got = read(monkeypatch, CAMERA, RECEIPT)
+
+    items = read_receipt(got.text, "photo").lines
+    assert [item.name for item in items] == ["SÄLÄME MO", "MÄMN. BRUST"]
+    assert [found[0] for found in locate_items(items, got.rows)] == [place(0, 3), place(0, 4)]
 
 
 def test_a_page_that_a_computer_drew_is_not_read_again(

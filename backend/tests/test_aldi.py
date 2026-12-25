@@ -74,7 +74,8 @@ def test_an_aldi_line_whose_name_ocr_lost_is_named_by_its_number() -> None:
         [
             ReceiptLine("ALDI 662480", "662480", 1),
             ReceiptLine("ALDI 598226", "BRIEFFACH UND MÜLL", 1),
-        ]
+        ],
+        total_cents=279,
     )
 
 
@@ -181,7 +182,8 @@ def test_an_aldi_nord_receipt_without_article_numbers_reads_names_counts_and_wei
             ReceiptLine("MANDARINEN", "MANDARINEN", 1),
             ReceiptLine("BANANEN LOSE", "BANANEN LOSE", 1),
             ReceiptLine("WRAPS", "WRAPS", 1),
-        ]
+        ],
+        total_cents=2000,
     )
 
 
@@ -264,6 +266,7 @@ def test_an_aldi_sued_receipt_with_short_article_numbers_keys_them_as_the_long_o
             ReceiptLine("ALDI 5001", "EIER AUS BODENHALTUNG", 1),
         ],
         missing=ItemsMissing(1),
+        total_cents=376,
     )
 
 

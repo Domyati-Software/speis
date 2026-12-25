@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { toReceipt } from "../data/map";
+import { createFoodCommand } from "../data/commands";
+import { toPendingFood, toReceipt } from "../data/map";
 import {
   bagLine,
   context,
@@ -9,10 +10,18 @@ import {
   milk,
   milkLine,
   review,
+  water,
   waterLine,
 } from "../test/receipt";
-import type { FoodChoice } from "../ui/model";
-import { commitReceipt, moveLines, type ReceiptReview, receipt, receiptReview } from "./receipt";
+import type { FoodChoice, Incomplete, Receipt, ReceiptItem } from "../ui/model";
+import {
+  commitReceipt,
+  moveLines,
+  type ReceiptReview,
+  receipt,
+  receiptReview,
+  restoredReview,
+} from "./receipt";
 
 describe("moving an edited review", () => {
   const cabin = {
@@ -28,7 +37,7 @@ describe("moving an edited review", () => {
     const read = toReceipt(
       {
         store: source.store,
-        missing: source.missing ?? null,
+        missing: source.incomplete?.missing ?? null,
         items: lines.map(({ edits, ...line }) => ({
           ...line,
           edits: edits ?? undefined,
@@ -46,7 +55,7 @@ describe("moving an edited review", () => {
       items: [milkLine],
       captureId: null,
       waitingId: "receipt",
-      missing: null,
+      incomplete: null,
       recentAdds: [
         {
           food_id: milk.id,
@@ -170,5 +179,90 @@ describe("moving an edited review", () => {
       checked: false,
       draft: { food: cream, expiresOn: "2027-01-02" },
     });
+  });
+
+  it("takes along what was added by hand, or asks for its food when the household lacks it", () => {
+    const source = review(
+      [milkLine],
+      [
+        { type: "add_manual", food: water },
+        { type: "set_units", index: 1, units: 3 },
+      ],
+    );
+    const moved = reopen(source, [milk, cream, water]);
+    expect(moved.rows[1]).toMatchObject({ manual: true, text: null, units: 3 });
+    expect(commitReceipt(moved, cabin).send).toContainEqual(
+      expect.objectContaining({ type: "add", food_id: water.id, units: 3 }),
+    );
+
+    const lacking = reopen(source, [milk, cream]);
+    expect(lacking.rows[1]).toMatchObject({
+      manual: true,
+      name: water.names.de,
+      units: 3,
+      line: { kind: "needs_food" },
+    });
+  });
+});
+
+describe("undoing a move", () => {
+  const create = createFoodCommand("Bizzl", {
+    category: "drinks",
+    location_kind: "pantry",
+    date_kind: "best_before",
+  });
+  const byHand = (name: string): ReceiptItem => ({
+    text: null,
+    name,
+    units: 1,
+    offered: { kind: "unknown", foodId: null, variant: null, units: 1 },
+    match: { kind: "unknown" },
+    manual: true,
+  });
+  const original = review(
+    [milkLine, waterLine],
+    [
+      { type: "toggle", index: 0 },
+      { type: "pick", index: 1, food: toPendingFood(create), create },
+      { type: "add_manual", food: cream },
+    ],
+  );
+  const saved = (items: ReceiptItem[]): Receipt => ({
+    items,
+    incomplete: null,
+    store: "rewe",
+    captureId: null,
+    waitingId: "waiting-1",
+  });
+
+  it("keeps the choices and the new food, and takes what is known of the receipt by now", () => {
+    const boxes = [{ page: 0, corners: [[0.1, 0.2]] }];
+    const incomplete: Incomplete = {
+      missing: { type: "amount_missing", cents: 40 },
+      totalCents: 389,
+      photos: { kind: "saved", receiptId: "waiting-1", ids: ["page-1"] },
+    };
+    const read = saved([{ ...milkLine, boxes }, waterLine, byHand("cream")]);
+
+    const restored = restoredReview({ ...read, incomplete }, context(), original);
+
+    expect(restored.incomplete).toEqual(incomplete);
+    expect(restored.rows.map((row) => row.boxes)).toEqual([boxes, undefined, undefined]);
+    expect(restored.rows[0]?.line).toMatchObject({ kind: "food", checked: false });
+    expect(commitReceipt(restored, context()).send).toContainEqual(
+      expect.objectContaining({ type: "create_food", id: create.id }),
+    );
+  });
+
+  it.each([
+    ["added", ["cream", "Salz"]],
+    ["swapped", ["Salz"]],
+    ["removed", []],
+  ])("shows the receipt as saved once an item by hand was %s in between", (_, names) => {
+    const read = saved([milkLine, waterLine, ...names.map(byHand)]);
+
+    const restored = restoredReview(read, context(), original);
+
+    expect(restored).toEqual(receiptReview(read, context()));
   });
 });

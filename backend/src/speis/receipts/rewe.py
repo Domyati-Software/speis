@@ -23,7 +23,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 _HEADER = re.compile("EUR")
 _ITEM = re.compile(rf"(?P<text>.*\S)\s+(?P<amount>{AMOUNT})\s+[A-Z](?:\s+\*)?")
@@ -344,4 +344,4 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
         raise NotAReceipt
     if total_match is None:
         return ParsedReceipt(items)
-    return ParsedReceipt(items, amount_missing(cents(total_match[1]["amount"]), observed))
+    return checked(items, cents(total_match[1]["amount"]), observed)

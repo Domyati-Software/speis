@@ -19,6 +19,7 @@ const nonPersistedKeys = new Set([
   "receiptShortcut",
   "mailFailures",
   "waitingReceipts",
+  "receiptPhoto",
 ]);
 const cacheKey = (userId: string) => `speis.cache.${userId}`;
 

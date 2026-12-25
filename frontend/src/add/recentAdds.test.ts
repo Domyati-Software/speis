@@ -60,7 +60,7 @@ it("commits only the remainder and restores the original units when rechecked", 
   const review = receiptReview(
     {
       items: [milk, milk],
-      missing: null,
+      incomplete: null,
       store: "rewe",
       captureId: null,
       waitingId: null,

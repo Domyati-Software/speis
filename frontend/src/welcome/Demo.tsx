@@ -109,7 +109,7 @@ export function Demo({
         rows={phase.review.rows}
         linked={phase.review.linked}
         pendingCreates={phase.review.pendingCreates}
-        missing={null}
+        incomplete={null}
         householdId={householdId}
         locations={locations}
         guide={{

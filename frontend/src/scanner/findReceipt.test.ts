@@ -113,6 +113,16 @@ const TORN: Quad = [
   { x: 70, y: 351 },
 ];
 
+/** A crumpled grey receipt on wood that is dark at the left and glares at the right, at the
+ * 270 x 360 the app looks at. The lines with the time and the transaction are painted over. */
+const SHINY_WOOD_TABLE = "./shiny-wood-table.png";
+const CRUMPLED: Quad = [
+  { x: 49, y: 25 },
+  { x: 191, y: 25 },
+  { x: 207, y: 357 },
+  { x: 44, y: 351 },
+];
+
 function quadOf(found: Found | null): Quad {
   if (!found) throw new Error("no receipt found");
   return found.quad;
@@ -229,6 +239,13 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), TORN, 8);
+  });
+
+  it("finds a crumpled grey receipt on a table with dark, light and glaring wood", () => {
+    const found = findReceipt(png(SHINY_WOOD_TABLE));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), CRUMPLED, 8);
   });
 
   it("finds the corners of a sheet that a thumb lies across", () => {

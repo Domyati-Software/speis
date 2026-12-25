@@ -22,6 +22,7 @@ from speis.receipts.columns import reseated, text
 from speis.receipts.generic import parse_document
 from speis.receipts.letters import printed, settled
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery, named
+from speis.receipts.locate import PhotoBox
 from speis.receipts.stores import read_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
@@ -38,6 +39,8 @@ SMALL_PRINT = 32
 SURE = 0.9
 # A box this close to where one screenshot meets the next was cut by it.
 EDGE = 4
+# JPEG segments that say how to show the picture: JFIF, the colour profile and Adobe's transform.
+_PLAIN_SEGMENTS = {"APP0", "APP2", "APP14"}
 OCR_THREADS = min(4, os.process_cpu_count() or 1)
 # OCR holds hundreds of MB (see below), so one image is read at a time, by a photo upload or by
 # receipt collection, and the others wait their turn.
@@ -84,17 +87,34 @@ def for_models(photo: Photo) -> Photo:
     with opened(photo.content) as image:
         if photo.media_type == "image/jpeg" and max(image.size) <= LONG_EDGE:
             return photo
-        image.draft("RGB", (LONG_EDGE, LONG_EDGE))
-        shrunk = ImageOps.exif_transpose(image).convert("RGB")
+        return Photo(_shrunk_jpeg(image), "image/jpeg", "jpg")
+
+
+def to_keep(photo: Photo) -> bytes:
+    """The photo as a waiting receipt keeps it: a JPEG of at most LONG_EDGE without metadata such
+    as the place it was taken. A phone sends it so already, and then it stays as it is."""
+    with opened(photo.content) as image:
+        segments = {name for name, _ in getattr(image, "applist", [])}
+        if image.format == "JPEG" and max(image.size) <= LONG_EDGE and segments <= _PLAIN_SEGMENTS:
+            return photo.content
+        return _shrunk_jpeg(image)
+
+
+def _shrunk_jpeg(image: Image.Image) -> bytes:
+    image.draft("RGB", (LONG_EDGE, LONG_EDGE))
+    shrunk = ImageOps.exif_transpose(image).convert("RGB")
     shrunk.thumbnail((LONG_EDGE, LONG_EDGE))
+    # Pillow writes a comment it read back into the JPEG.
+    shrunk.info.clear()
     out = BytesIO()
     shrunk.save(out, "JPEG", quality=90)
-    return Photo(out.getvalue(), "image/jpeg", "jpg")
+    return out.getvalue()
 
 
 class Word(Struct, frozen=True):
     """A box of text that OCR found: its middle, size, and how far its top edge falls per
-    pixel to the right, 0 on a level photo."""
+    pixel to the right, 0 on a level photo. Those and its `corners` are pixels of the image OCR
+    read. `boxes` is where the word is on the uploads: twice when two screenshots show its line."""
 
     text: str
     x: float
@@ -103,6 +123,34 @@ class Word(Struct, frozen=True):
     slope: float = 0.0
     width: float = 0.0
     corners: tuple[tuple[float, float], ...] = ()
+    boxes: tuple[PhotoBox, ...] = ()
+
+
+class Frame(Struct, frozen=True):
+    """Where an image that OCR reads lies on its upload. `turn` is how many degrees
+    counter-clockwise the upload was turned to stand upright. On the turned upload, as fractions
+    of its size, the image starts at `left`, `top` and one of its pixels is `dx` by `dy`."""
+
+    page: int
+    turn: int
+    dx: float
+    dy: float
+    left: float = 0.0
+    top: float = 0.0
+
+    @classmethod
+    def whole(cls, image: Image.Image, page: int, turn: int) -> "Frame":
+        return cls(page, turn, 1 / image.width, 1 / image.height)
+
+    def box(self, corners: Any) -> PhotoBox:
+        """`corners` in pixels of the image, clockwise from the top left of the text."""
+        a, b, c, d = (self._on_upload(float(x), float(y)) for x, y in corners)
+        return PhotoBox(self.page, (a, b, c, d))
+
+    def _on_upload(self, x: float, y: float) -> tuple[float, float]:
+        u, v = self.left + x * self.dx, self.top + y * self.dy
+        across, down = {0: (u, v), 90: (1 - v, u), 180: (1 - u, 1 - v), 270: (v, 1 - u)}[self.turn]
+        return round(min(max(across, 0.0), 1.0), 4), round(min(max(down, 0.0), 1.0), 4)
 
 
 class Read(NamedTuple):
@@ -110,6 +158,14 @@ class Read(NamedTuple):
 
     boxes: list[tuple[str, Any]]
     score: float
+
+
+class Upright(NamedTuple):
+    """An upload turned `turn` degrees counter-clockwise, and what OCR finds on it."""
+
+    image: Image.Image
+    read: Read
+    turn: int
 
 
 class PhotoLine(NamedTuple):
@@ -132,7 +188,7 @@ def photo_read(images: list[bytes]) -> PhotoRead:
     last = len(images) - 1
     try:
         for i, content in enumerate(images):
-            words, image = upright(content)
+            words, image, frame = upright(content, i)
             page = page_lines(
                 words,
                 image.height,
@@ -144,7 +200,7 @@ def photo_read(images: list[bytes]) -> PhotoRead:
                 names = item_names(page)
                 if names is None:
                     # Not proofread: the boxes of its second detection lie on another image.
-                    page = retry_photo(image, words, page)
+                    page = retry_photo(image, words, page, frame)
                 else:
                     page = proofread(image, page, names)
             pages.append(page)
@@ -161,7 +217,9 @@ def photo_text(images: list[bytes]) -> str:
     return photo_read(images).text
 
 
-def retry_photo(image: Image.Image, words: list[Word], page: list[PhotoLine]) -> list[PhotoLine]:
+def retry_photo(
+    image: Image.Image, words: list[Word], page: list[PhotoLine], frame: Frame
+) -> list[PhotoLine]:
     """Read a photo again that no receipt parser can read: a small photo enlarged, a larger one
     cut to its text. Detection weighs the whole photo, so the faint print of a receipt that fills
     little of it, beside blank paper or a painted-out footer, can go unseen. dm-blurry loses its
@@ -171,17 +229,16 @@ def retry_photo(image: Image.Image, words: list[Word], page: list[PhotoLine]) ->
     size = (image.width * 3 // 2, image.height * 3 // 2)
     if max(size) <= DETECT_EDGE:
         again = image.resize(size, Image.Resampling.BICUBIC)
+        frame = Frame.whole(again, frame.page, frame.turn)
     else:
         pad = 3 * median(word.height for word in words)
-        again = image.crop(
-            (
-                max(0, floor(min(word.x - word.width / 2 for word in words) - pad)),
-                max(0, floor(min(word.y - word.height / 2 for word in words) - pad)),
-                min(image.width, ceil(max(word.x + word.width / 2 for word in words) + pad)),
-                min(image.height, ceil(max(word.y + word.height / 2 for word in words) + pad)),
-            )
-        )
-    retried_words = [box_word(text, box) for text, box in ocr(again).boxes]
+        left = max(0, floor(min(word.x - word.width / 2 for word in words) - pad))
+        top = max(0, floor(min(word.y - word.height / 2 for word in words) - pad))
+        right = min(image.width, ceil(max(word.x + word.width / 2 for word in words) + pad))
+        bottom = min(image.height, ceil(max(word.y + word.height / 2 for word in words) + pad))
+        again = image.crop((left, top, right, bottom))
+        frame = replace(frame, left=left * frame.dx, top=top * frame.dy)
+    retried_words = [box_word(text, box, frame) for text, box in ocr(again).boxes]
     retried = page_lines(retried_words, again.height, cut_top=False, cut_bottom=False, image=again)
     return page if item_names(retried) is None else retried
 
@@ -198,10 +255,11 @@ def item_names(page: list[PhotoLine]) -> tuple[str, ...] | None:
     return tuple(line.name for line in receipt.lines)
 
 
-def upright(content: bytes) -> tuple[list[Word], Image.Image]:
-    """What OCR finds on the image turned upright, and the image it read."""
-    image, read = upright_image(content)
-    return [box_word(printed(text), box) for text, box in read.boxes], image
+def upright(content: bytes, page: int) -> tuple[list[Word], Image.Image, Frame]:
+    """What OCR finds on upload `page` turned upright, the image it read, and where that lies."""
+    image, read, turn = upright_image(content)
+    frame = Frame.whole(image, page, turn)
+    return [box_word(printed(text), box, frame) for text, box in read.boxes], image, frame
 
 
 def proofread(image: Image.Image, page: list[PhotoLine], names: tuple[str, ...]) -> list[PhotoLine]:
@@ -270,7 +328,7 @@ def opened(content: bytes) -> Image.Image:
     return image
 
 
-def upright_image(content: bytes) -> tuple[Image.Image, Read]:
+def upright_image(content: bytes) -> Upright:
     """The image turned upright, and what OCR finds on it. An upright image is read once, a
     turned one up to three times. OCR's own classifier stays off: it turns a box that it
     doubts upside down, and `0,99€` reads `366'0`."""
@@ -284,16 +342,18 @@ def upright_image(content: bytes) -> tuple[Image.Image, Read]:
         raise NotAnImage from error
     image.thumbnail((LONG_EDGE, LONG_EDGE))
     read = ocr(image)
+    turn = 0
     if sideways(read.boxes):
         # A quarter turn counter-clockwise: a receipt whose top pointed right is upright now,
         # one whose top pointed left is upside down.
         image = image.rotate(90, expand=True)
+        turn = 90
         read = ocr(image)
     if read.score < SURE:
         turned = image.rotate(180)
         if (other := ocr(turned)).score > read.score:
-            image, read = turned, other
-    return image, close_read(image, read)
+            image, read, turn = turned, other, turn + 180
+    return Upright(image, close_read(image, read), turn)
 
 
 def close_read(image: Image.Image, read: Read) -> Read:
@@ -533,9 +593,10 @@ def sideways(boxes: list[tuple[str, Any]]) -> bool:
     return sum(tall) * 2 > len(tall)
 
 
-def box_word(text: str, box: Any) -> Word:
+def box_word(text: str, box: Any, frame: Frame | None = None) -> Word:
     """A word from its box's corners, clockwise from the top left. A tilted box is taller than
-    its text, so the height is that of its left and right edges."""
+    its text, so the height is that of its left and right edges. With the `frame` of the image it
+    also knows its place on the upload."""
     (x0, y0), (x1, y1), (x2, y2), (x3, y3) = box
     return Word(
         text,
@@ -545,6 +606,7 @@ def box_word(text: str, box: Any) -> Word:
         slope=float(y1 - y0) / max(float(x1 - x0), 1),
         width=float(x1 - x0 + x2 - x3) / 2,
         corners=tuple((float(x), float(y)) for x, y in box),
+        boxes=(frame.box(box),) if frame else (),
     )
 
 
@@ -770,7 +832,8 @@ def page_lines(
 def stitch(pages: list[list[PhotoLine]]) -> list[PhotoLine]:
     """The pages as one receipt: each page without the lines that the receipt so far ends with.
     Screenshots overlap by a line or so, and the longest overlap wins, so an item bought twice
-    keeps its second line when only the first is on both screenshots."""
+    keeps its second line when only the first is on both screenshots. A line on both has the boxes
+    of both."""
     receipt: list[PhotoLine] = []
     for page in pages:
         receipt_texts = [line.text for line in receipt]
@@ -780,5 +843,17 @@ def stitch(pages: list[list[PhotoLine]]) -> list[PhotoLine]:
             for n in range(min(len(receipt_texts), len(page_texts)) + 1)
             if receipt_texts[len(receipt_texts) - n :] == page_texts[:n]
         )
+        start = len(receipt) - overlap
+        receipt[start:] = map(_seen_twice, receipt[start:], page)
         receipt += page[overlap:]
     return receipt
+
+
+def _seen_twice(line: PhotoLine, again: PhotoLine) -> PhotoLine:
+    """`line` with the boxes of `again` too. Both read the same, so their words pair up, except
+    when OCR split one of them."""
+    words = [
+        replace(word, boxes=word.boxes + twin.boxes)
+        for word, twin in zip(line.words, again.words, strict=False)
+    ]
+    return PhotoLine(line.text, words + line.words[len(words) :])
