@@ -18,56 +18,60 @@ export function Supplies({ householdId, supplies }: { householdId: string; suppl
   const lotName = useLotName();
   const language = useLanguage();
   const { places, total, later, shopping, shoppers } = supplies;
-  const showShopping = shopping > 0 || shoppers.length > 0;
+  const showShopping = !total || shopping > 0 || shoppers.length > 0;
   const params = { householdId };
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <SectionTitle
-        count={total}
-        aside={
-          <Link
-            to="/h/$householdId/inventory"
-            params={params}
-            className="pressable action-text -my-2 -mr-2"
+      {total > 0 && (
+        <>
+          <SectionTitle
+            count={total}
+            aside={
+              <Link
+                to="/h/$householdId/inventory"
+                params={params}
+                className="pressable action-text -my-2 -mr-2"
+              >
+                {t("home.viewAll")} <Icon name="chevronRight" size={16} />
+              </Link>
+            }
           >
-            {t("home.viewAll")} <Icon name="chevronRight" size={16} />
-          </Link>
-        }
-      >
-        {t("home.stock")}
-      </SectionTitle>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(30%,1fr))] gap-2">
-        {places.map(({ place, count, soon }) => {
-          const badge = soon > 0 ? t("home.soon", { count: soon }) : null;
-          return (
-            <Link
-              key={place.id}
-              to="/h/$householdId/inventory"
-              params={params}
-              search={{ place: place.id }}
-              aria-label={`${place.name} · ${count}${badge ? ` · ${badge}` : ""}`}
-              className={`pressable flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-ink no-underline pointer-hover:ring-1 pointer-hover:ring-green-line ${backgrounds[place.kind]}`}
-            >
-              <span className="flex max-w-full items-center justify-center gap-1">
-                <span className="w-14 min-w-0 shrink max-[360px]:w-11">
-                  <StorageArt kind={place.kind} />
-                </span>
-                <span className="flex shrink-0 flex-col items-center">
-                  <span className="app-display text-title tabular-nums">{count}</span>
-                  {badge && (
-                    <span className="rounded-full bg-card px-1.5 py-0.5 text-micro font-extrabold text-brand-ink tabular-nums">
-                      {badge}
+            {t("home.stock")}
+          </SectionTitle>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(30%,1fr))] gap-2">
+            {places.map(({ place, count, soon }) => {
+              const badge = soon > 0 ? t("home.soon", { count: soon }) : null;
+              return (
+                <Link
+                  key={place.id}
+                  to="/h/$householdId/inventory"
+                  params={params}
+                  search={{ place: place.id }}
+                  aria-label={`${place.name} · ${count}${badge ? ` · ${badge}` : ""}`}
+                  className={`pressable flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-ink no-underline pointer-hover:ring-1 pointer-hover:ring-green-line ${backgrounds[place.kind]}`}
+                >
+                  <span className="flex max-w-full items-center justify-center gap-1">
+                    <span className="w-14 min-w-0 shrink max-[360px]:w-11">
+                      <StorageArt kind={place.kind} />
                     </span>
-                  )}
-                </span>
-              </span>
-              <span className="text-note font-extrabold leading-tight [overflow-wrap:anywhere] max-[360px]:text-xs">
-                {place.name}
-              </span>
-            </Link>
-          );
-        })}
-      </div>
+                    <span className="flex shrink-0 flex-col items-center">
+                      <span className="app-display text-title tabular-nums">{count}</span>
+                      {badge && (
+                        <span className="rounded-full bg-card px-1.5 py-0.5 text-micro font-extrabold text-brand-ink tabular-nums">
+                          {badge}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="text-note font-extrabold leading-tight [overflow-wrap:anywhere] max-[360px]:text-xs">
+                    {place.name}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </>
+      )}
       {(later || showShopping) && (
         <div className="surface-group divide-y divide-divider">
           {later?.expiresOn && (

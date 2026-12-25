@@ -136,10 +136,9 @@
     "more": "+ {{count}} more",
     "basket_one": "{{count}} item is waiting in your basket",
     "basket_other": "{{count}} items are waiting in your basket",
-    "empty": {
-      "title": "Nothing urgent today",
-      "noDates": "Nothing here has a date that presses."
-    },
+    "calm": "Nothing urgent today",
+    "emptyStock": "Your stock is empty",
+    "unpack": "Unpack shopping",
     "reminder": {
       "label": "Reminders",
       "offer": "Remind me when needed at {{time}}",
@@ -2317,7 +2316,7 @@
     "count_one": "1 item is now in your stock.",
     "count_other": "{{count}} items are now in your stock.",
     "first": "First up: {{name}}, {{when}}",
-    "body": "“Eat soon” always lists what to use first.",
+    "body": "Home shows what needs using first.",
     "dismiss": "Close this note"
   }
 }

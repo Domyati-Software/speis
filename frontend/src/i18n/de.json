@@ -136,10 +136,9 @@
     "more": "+ {{count}} mehr",
     "basket_one": "{{count}} Sache wartet im Korb",
     "basket_other": "{{count}} Sachen warten im Korb",
-    "empty": {
-      "title": "Heute eilt nichts",
-      "noDates": "Nichts davon hat ein Datum, das drängt."
-    },
+    "calm": "Heute eilt nichts",
+    "emptyStock": "Dein Vorrat ist leer",
+    "unpack": "Einkauf auspacken",
     "reminder": {
       "label": "Erinnerungen",
       "offer": "Bei Bedarf um {{time}} erinnern",

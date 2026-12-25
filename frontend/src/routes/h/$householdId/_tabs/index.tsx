@@ -8,7 +8,7 @@ import { Offers } from "../../../../home/Offers";
 import { overview, progress, type EatSoon as Schedule } from "../../../../home/overview";
 import { Progress } from "../../../../home/Progress";
 import { Supplies } from "../../../../home/Supplies";
-import { BasketCard } from "../../../../ui/BasketCard";
+import { BasketCard, waitingInBasket } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
@@ -26,6 +26,7 @@ export const Route = createFileRoute("/h/$householdId/_tabs/")({
 function Home() {
   const { householdId } = Route.useParams();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const today = useToday();
   const household = useHousehold(householdId).data;
   const items = useStock(householdId).data;
@@ -40,6 +41,7 @@ function Home() {
 
   const { eatSoon, supplies } = overview(items, household.locations, shopping ?? [], today, trips);
   const summary = progress(household, today);
+  const basket = waitingInBasket(shopping ?? [], trips);
   const firstRun = !items.length && !household.totalAdded && !summary;
   return (
     <TabPage key={householdId} width="wide">
@@ -51,15 +53,30 @@ function Home() {
         }
       >
         <div className="flex min-w-0 flex-col gap-4">
-          <Headline household={household} schedule={eatSoon} firstRun={firstRun} />
+          <Headline
+            household={household}
+            schedule={eatSoon}
+            firstRun={firstRun}
+            empty={!items.length}
+          />
           <FirstReceiptRecap householdId={householdId} />
-          <BasketCard householdId={householdId} />
+          {basket > 0 && <BasketCard householdId={householdId} count={basket} />}
           {firstRun ? (
             <FirstRun householdId={householdId} />
           ) : eatSoon.pressing.length ? (
             <EatSoon householdId={householdId} schedule={eatSoon} />
-          ) : (
+          ) : items.length ? (
             <FridgeCheckLink householdId={householdId} />
+          ) : (
+            !basket && (
+              <Link
+                to="/h/$householdId/add"
+                params={{ householdId }}
+                className="pressable action-primary"
+              >
+                <Icon name="basket" size={20} /> {t("home.unpack")}
+              </Link>
+            )
           )}
           <WaitingReceipts
             householdId={householdId}
@@ -88,10 +105,12 @@ function Headline({
   household,
   schedule,
   firstRun,
+  empty,
 }: {
   household: Household;
   schedule: Schedule;
   firstRun: boolean;
+  empty: boolean;
 }) {
   const { t } = useTranslation();
   const today = useToday();
@@ -112,7 +131,7 @@ function Headline({
           <h1 className="page-title">
             {headlineCount
               ? t(`home.headline.${period}`, { count: headlineCount })
-              : t("home.empty.title")}
+              : t(empty ? "home.emptyStock" : "home.calm")}
           </h1>
           <img
             src="/market-basket.webp"

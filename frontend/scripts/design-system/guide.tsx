@@ -788,8 +788,8 @@ function Motion() {
             ) : (
               <EmptyState
                 icon="fridgeCheck"
-                title={t("home.empty.title")}
-                body={t("home.empty.noDates")}
+                title={t("home.calm")}
+                body={t("check.nothingBody")}
               >
                 <button
                   type="button"
