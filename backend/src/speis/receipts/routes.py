@@ -1,7 +1,7 @@
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from math import ceil
 from typing import Annotated, Any, Literal, NamedTuple
@@ -21,7 +21,7 @@ from litestar.exceptions import (
     ServiceUnavailableException,
 )
 from litestar.params import Body, FromPath, FromQuery, JSONBody, SkipValidation
-from msgspec import Meta, Struct
+from msgspec import Struct
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,9 +36,7 @@ from speis.db.models import (
     ReceiptAlias,
     User,
     WaitingReceipt,
-    WaitingReceiptPhoto,
 )
-from speis.domain import DateKind, LocationKind, LocationName, Variant
 from speis.foods.catalog import built_in_food_id
 from speis.foods.product_names import receipt_match
 from speis.foods.terms import search_foods
@@ -55,7 +53,7 @@ from speis.receipts.lines import (
     ParsedReceipt,
     fits_search_budget,
 )
-from speis.receipts.locate import Corners, PhotoBox, locate_items
+from speis.receipts.locate import PhotoBox
 from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content, pdf_texts
 from speis.receipts.photo import (
     OCR_LIMITER,
@@ -64,7 +62,6 @@ from speis.receipts.photo import (
     TooLarge,
     Word,
     photo_read,
-    to_keep,
 )
 from speis.receipts.relevance import Channel, admit
 from speis.receipts.stores import (
@@ -75,19 +72,27 @@ from speis.receipts.stores import (
 )
 from speis.receipts.waiting import (
     Kept,
-    PhotoPage,
+    ParkReceiptLine,
+    ReceiptChanged,
+    ReviewEdits,
     WaitingReceiptSummary,
     keep_waiting,
     log_step,
+    reviewed_lines,
     summary,
     take_waiting,
     upload_digest,
     waiting_upload,
 )
+from speis.receipts.waiting_photos import (
+    PhotoPage,
+    pages_to_keep,
+    photo_content,
+    saved_photos,
+)
 from speis.receipts.worker import WorkerUnavailable, WorkTime, run_timed
 from speis.receipts.zugferd import parse_zugferd_attachments
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
-from speis.stock.commands import ReceiptText, StoreKey
+from speis.stock.commands import StoreKey
 
 KEEP_WAITING = timedelta(days=14)
 MAX_BYTES = 2 * 1024 * 1024
@@ -118,22 +123,6 @@ class PhotoUpload:
 
 class NotFood(Struct, tag="not_food"):
     """The household marked this line as not food."""
-
-
-class ReviewEdits(Struct, omit_defaults=True):
-    """Only explicit choices travel. The destination still matches the printed line itself."""
-
-    choice: Literal["food", "not_food", "needs_food"] | None = None
-    food_id: UUID | None = None
-    checked: bool | None = None
-    units_changed: bool = False
-    variant: Variant | None = None
-    pack_size: Annotated[int, Meta(ge=1, le=99)] | None = None
-    location_kind: LocationKind | None = None
-    location_name: LocationName | None = None
-    date_kind: DateKind | None = None
-    expires_on: date | None = None
-    barcode: Annotated[str, Meta(max_length=32)] | None = None
 
 
 class ReceiptItem(Struct):
@@ -252,23 +241,11 @@ def _refusal(code: str | None, *, default: str) -> HTTPException:
     return ClientException(detail, status_code=413 if detail == "receipt_too_large" else 422)
 
 
-PrintedName = Annotated[str, Meta(min_length=1, max_length=500)]
-UnitPriceCents = Annotated[int, Meta(ge=1, le=MAX_UNIT_PRICE_CENTS)]
-
-
-class ParkReceiptLine(Struct, frozen=True):
-    text: ReceiptText | None
-    name: PrintedName
-    units: Units
-    unit_price_cents: UnitPriceCents | None = None
-    edits: ReviewEdits | None = None
-    # An item the member added by hand. These follow the lines that were read.
-    manual: bool = False
-
-
 class MoveReceipt(Struct):
     destination_id: UUID
     lines: list[ParkReceiptLine] | None = None
+    # How many lines the receipt had when the review of `lines` was opened.
+    opened_lines: int | None = None
 
 
 class ParkReceipt(Struct):
@@ -390,23 +367,6 @@ def check_photo(images: list[bytes]) -> list[Photo]:
         raise ClientException("receipt_too_large", status_code=413) from error
 
 
-async def _photos_to_keep(
-    receipt: StoreReceipt, rows: Rows, images: list[Photo]
-) -> list[PhotoPage]:
-    """None unless something is missing that a member could find beside the lines marked on it."""
-    if receipt.missing is None:
-        return []
-    boxes = locate_items(receipt.lines, rows)
-    if not any(boxes):
-        return []
-    async with collect.SHRINKING:
-        contents = await anyio.to_thread.run_sync(lambda: [to_keep(image) for image in images])
-    return [
-        PhotoPage(content, [[box for box in line if box.page == page] for line in boxes])
-        for page, content in enumerate(contents)
-    ]
-
-
 async def _read_photo_receipt(
     images: list[bytes],
     household_id: UUID,
@@ -417,7 +377,7 @@ async def _read_photo_receipt(
     checked = check_photo(images)
     if collector is None:
         receipt, rows = await in_worker(partial(_photo_job, images), OCR_SECONDS, OCR_LIMITER)
-        return UploadRead(receipt, None, await _photos_to_keep(receipt, rows, checked))
+        return UploadRead(receipt, None, await pages_to_keep(receipt, rows, checked))
     rows: Rows = []
 
     async def read_ours() -> OcrRead:
@@ -431,52 +391,39 @@ async def _read_photo_receipt(
     result = await collector.collect(household_id, checked, read_ours, deadline=deadline)
     if result.receipt is None:
         raise _refusal(result.error, default="unreadable_photo")
-    photos = await _photos_to_keep(result.receipt, rows, checked)
+    photos = await pages_to_keep(result.receipt, rows, checked)
     return UploadRead(result.receipt, result.capture_id, photos)
 
 
-async def _open(db: AsyncSession, waiting: WaitingReceipt, *, photos: bool = True) -> Receipt:
+async def _open(
+    db: AsyncSession, waiting: WaitingReceipt, *, upload: bytes | None = None
+) -> Receipt:
     """The waiting receipt's items like a fresh read, matched now, so links made since it was
-    saved count. Without `photos` the caller shows another photo than the one saved."""
+    saved count. An answer to an `upload` shows its photo only if that is the one saved."""
     parsed = msgspec.convert(
         {"lines": waiting.lines, "missing": waiting.missing, "total_cents": waiting.total_cents},
         ParsedReceipt,
     )
     receipt = await match_receipt(db, waiting.household_id, parsed, waiting.store)
-    for item, line in zip(receipt.items, waiting.lines, strict=True):
+    photos = await saved_photos(db, waiting.id, len(receipt.items), upload=upload)
+    for item, line, boxes in zip(receipt.items, waiting.lines, photos.boxes, strict=True):
         if line.get("edits") is not None:
             item.edits = msgspec.convert(line["edits"], ReviewEdits)
         if line.get("manual"):
             item.manual = True
-    if photos:
-        await _show_photos(db, waiting.id, receipt)
+        if boxes:
+            item.boxes = boxes
+    if photos.ids:
+        receipt.photos = photos.ids
     receipt.capture_id = waiting.capture_id
     receipt.waiting_id = waiting.id
     return receipt
 
 
-async def _show_photos(db: AsyncSession, receipt_id: UUID, receipt: Receipt) -> None:
-    pages = await db.execute(
-        select(WaitingReceiptPhoto.id, WaitingReceiptPhoto.page, WaitingReceiptPhoto.boxes)
-        .where(WaitingReceiptPhoto.receipt_id == receipt_id)
-        .order_by(WaitingReceiptPhoto.page)
-    )
-    ids: list[UUID] = []
-    for photo_id, page, saved in pages:
-        ids.append(photo_id)
-        # Items added by hand come after the lines read, and have no place on the photo.
-        for item, words in zip(receipt.items, saved, strict=False):
-            if words:
-                boxes = [PhotoBox(page, msgspec.convert(corners, Corners)) for corners in words]
-                item.boxes = [*(item.boxes or []), *boxes]
-    if ids:
-        receipt.photos = ids
-
-
 async def _read_and_keep(
     db: AsyncSession,
     household_id: UUID,
-    parts: list[bytes],
+    upload: bytes,
     read: ReadUpload,
     *,
     via: UploadKind,
@@ -484,7 +431,6 @@ async def _read_and_keep(
     """Reads an upload and keeps the receipt waiting in the same request, so it survives a
     client that is gone before the answer arrives. An upload that still waits is not read
     again. A receipt without lines is not kept and comes back as the empty answer."""
-    upload = upload_digest(parts)
     if (waiting := await waiting_upload(db, household_id, upload)) is not None:
         log_step("repeated", household_id, waiting.id, via=via, lines=len(waiting.lines))
         return Kept(waiting, new=False)
@@ -512,10 +458,11 @@ async def _answer_upload(
     """The upload's items, answered with `save` from the receipt that waits, new or not. A
     receipt that waited already does not count as imported again."""
     if save:
-        kept = await _read_and_keep(db, household_id, parts, read, via=via)
+        upload = upload_digest(parts)
+        kept = await _read_and_keep(db, household_id, upload, read, via=via)
         if isinstance(kept, Receipt):
             return kept
-        answer = await _open(db, kept.receipt, photos=kept.same_photos)
+        answer = await _open(db, kept.receipt, upload=upload)
         new = kept.new
     else:
         receipt, capture_id, _ = await read()
@@ -718,7 +665,9 @@ class ReceiptsController(Controller):
         deadline = anyio.current_time() + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
         read = partial(_read_photo_receipt, images, household_id, collector, deadline=deadline)
-        kept = await _read_and_keep(db_session, household_id, images, read, via="photo")
+        kept = await _read_and_keep(
+            db_session, household_id, upload_digest(images), read, via="photo"
+        )
         if isinstance(kept, Receipt):
             raise ClientException("empty_receipt", status_code=422)
         parked = summary(kept.receipt)
@@ -763,15 +712,7 @@ class ReceiptsController(Controller):
     ) -> Response[bytes]:
         """One page of the photo of an incompletely read receipt. 404 once another photo of the
         receipt replaced it, so boxes are never drawn on a photo they do not belong to."""
-        content = await db_session.scalar(
-            select(WaitingReceiptPhoto.content)
-            .join(WaitingReceipt, WaitingReceipt.id == WaitingReceiptPhoto.receipt_id)
-            .where(
-                WaitingReceiptPhoto.id == photo_id,
-                WaitingReceipt.id == receipt_id,
-                WaitingReceipt.household_id == household_id,
-            )
-        )
+        content = await photo_content(db_session, household_id, receipt_id, photo_id)
         if content is None:
             raise NotFoundException()
         return Response(content, headers={"Cache-Control": "private, no-store"})
@@ -786,7 +727,8 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
     ) -> WaitingReceiptSummary:
         """Transfer the original lines, what the member added by hand and the photo. Opening them
-        uses the destination's current aliases."""
+        uses the destination's current aliases. 409 receipt_changed when the receipt no longer has
+        the lines that the review was opened with."""
         if household_id == data.destination_id:
             raise ClientException("same_household", status_code=422)
         # Both directions acquire locks in the same order, including Undo.
@@ -800,21 +742,12 @@ class ReceiptsController(Controller):
         if row is None:
             raise NotFoundException()
         if data.lines is not None:
-            # Preserve the original order and parser metadata (including fallback search names).
-            read = [line for line in data.lines if not line.manual]
-            manual = [line for line in data.lines if line.manual]
-            saved_lines = [saved for saved in row.lines if not saved.get("manual")]
-            if len(read) != len(saved_lines) or any(
-                (line.text, line.name) != (saved["text"], saved["name"])
-                for line, saved in zip(read, saved_lines, strict=True)
-            ):
-                raise ClientException("receipt_changed", status_code=409)
-            if len(manual) > MAX_SEARCH_KEYS:
+            if sum(line.manual for line in data.lines) > MAX_SEARCH_KEYS:
                 raise ClientException("receipt_too_large", status_code=413)
-            row.lines = [
-                {**saved, **msgspec.to_builtins(line)}
-                for line, saved in zip(read, saved_lines, strict=True)
-            ] + msgspec.to_builtins(manual)
+            try:
+                row.lines = reviewed_lines(row.lines, data.lines, data.opened_lines)
+            except ReceiptChanged as error:
+                raise ClientException("receipt_changed", status_code=409) from error
         row.household_id = data.destination_id
         # A capture belongs to the original household and cannot receive another home's edits.
         row.capture_id = None

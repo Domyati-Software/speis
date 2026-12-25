@@ -9267,6 +9267,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "opened_lines": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object",

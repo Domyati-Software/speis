@@ -529,7 +529,7 @@ async def inbound_shortcut_receipt(
     )
     if (recent or 0) >= MAX_DAILY_SHORTCUT_RECEIPTS:
         return _shortcut_error("daily_limit_reached", german=german)
-    kept, new, _ = await keep_waiting(
+    kept, new = await keep_waiting(
         db_session, household_id, receipt, via="shortcut", upload=upload_digest([raw])
     )
     saved = summary(kept)

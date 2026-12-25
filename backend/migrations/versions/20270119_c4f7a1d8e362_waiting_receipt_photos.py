@@ -1,7 +1,8 @@
-"""The photo of a waiting receipt that was read incompletely, one row per page.
+"""The photo of a waiting receipt that was read incompletely, one row per page, and the total the
+receipt prints, to show beside what is missing.
 
 A page goes with its receipt, however that ends. The previous app version neither reads nor writes
-the table, and its receipts wait without a photo.
+the table and the column. Its receipts, and those already waiting, have no photo and no total.
 
 Revision ID: c4f7a1d8e362
 Revises: d2a6f9c3b471
@@ -21,6 +22,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    op.add_column("waiting_receipts", sa.Column("total_cents", sa.Integer(), nullable=True))
     op.create_table(
         "waiting_receipt_photos",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -41,3 +43,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("waiting_receipt_photos")
+    op.drop_column("waiting_receipts", "total_cents")

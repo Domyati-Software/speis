@@ -33,7 +33,8 @@ from speis.receipts.collect import (
     redact_in_worker,
 )
 from speis.receipts.gemini import API
-from speis.receipts.lines import ReceiptLine
+from speis.receipts.lines import ItemsMissing, ReceiptLine
+from speis.receipts.locate import PhotoBox
 from speis.receipts.model_read import ModelAnswer
 from speis.receipts.photo import Photo
 from speis.receipts.redact import _identifiers, redacted_text
@@ -170,6 +171,40 @@ async def test_a_model_reads_a_photo_no_parser_reads(
     record = await bucket.record()
     assert record["ocr"] == {"text": EDEKA_TEXT, "receipt": None, "error": "unsupported_receipt"}
     assert record["answered_by"] == "model-b"
+
+
+async def test_a_photo_that_a_model_read_incompletely_is_kept_with_the_places_our_ocr_found(
+    settings: Settings, fake_google: FakeGoogle, bucket: FakeBucket, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def reads_too_little(images: list[Photo]) -> ModelAnswer:
+        return ModelAnswer(structs.replace(MODEL_READ, missing=ItemsMissing(1)), {})
+
+    corners = ((0.1, 0.3), (0.5, 0.3), (0.5, 0.32), (0.1, 0.32))
+    row = [photo.Word("H-MILCH", 0, 0, 0, boxes=(PhotoBox(0, corners),))]
+
+    async def in_worker(*_: object) -> tuple[OcrRead, routes.Rows]:
+        return collect.ocr_read(EDEKA_TEXT), [row]
+
+    monkeypatch.setattr(routes, "in_worker", in_worker)
+    image = BytesIO()
+    Image.new("RGB", (60, 80), "white").save(image, "JPEG")
+    async with member(
+        settings, fake_google, Collector(bucket, {"model": reads_too_little}), "finn"
+    ) as home:
+        response = await home.client.post(
+            f"/api/households/{home.id}/receipts/photo",
+            params={"save": "true"},
+            files=[("file", ("bon.jpg", image.getvalue(), "image/jpeg"))],
+        )
+        read = response.json()
+        opened = await home.get_json(f"receipts/waiting/{read['waiting_id']}")
+
+    assert (await bucket.record())["answered_by"] == "model"
+    assert [item["boxes"] for item in read["items"]] == [
+        [{"page": 0, "corners": [list(point) for point in corners]}]
+    ]
+    assert len(read["photos"]) == 1
+    assert opened == read
 
 
 async def test_a_model_that_sees_no_receipt_is_recorded_with_what_it_billed(

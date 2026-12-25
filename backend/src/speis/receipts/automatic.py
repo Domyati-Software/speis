@@ -107,7 +107,7 @@ async def receive_ebon(
         )
     ):
         return None
-    row, new, _ = await keep_waiting(
+    row, new = await keep_waiting(
         db, home.id, receipt, via="mail", capture_id=capture_id, upload=upload
     )
     if not new:

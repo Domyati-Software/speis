@@ -4,19 +4,22 @@ it, and that it never outlives the receipt or shows places measured on another p
 from collections.abc import Awaitable, Callable, Sequence
 from io import BytesIO
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
+from msgspec.structs import replace
 from PIL import Image
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from speis.db.models import WaitingReceipt
 from speis.receipts import routes
 from speis.receipts.inbound import forget_old_receipts
 from speis.receipts.lines import ItemsMissing, ReceiptLine
 from speis.receipts.locate import PhotoBox
-from speis.receipts.photo import Word
+from speis.receipts.photo import Photo, Word
 from speis.receipts.stores import StoreReceipt
+from speis.receipts.waiting_photos import pages_to_keep
 from tests.conftest import MakeUser
 from tests.stock_helpers import Home, command, join, receipt_pdf
 
@@ -261,6 +264,73 @@ async def test_another_photo_without_places_shows_none_and_keeps_the_saved_ones(
     assert await reopened(anna, first["waiting_id"]) == first
 
 
+async def test_a_retry_shows_no_places_of_a_photo_that_replaced_its_own_meanwhile(
+    anna: Home, reads: Reads, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    first = await scan(anna, jpeg(200))
+    find = routes.waiting_upload
+
+    async def replaced_after(
+        db: AsyncSession, household_id: UUID, upload: bytes
+    ) -> WaitingReceipt | None:
+        found = await find(db, household_id, upload)
+        async with async_sessionmaker(db.bind).begin() as other:
+            await routes.keep_waiting(
+                other,
+                household_id,
+                INCOMPLETE,
+                via="photo",
+                upload=b"another photo",
+                photos=await pages_to_keep(
+                    INCOMPLETE, [printed("H-MILCH", 0.9)], [Photo.checked(jpeg(100))]
+                ),
+            )
+        return found
+
+    monkeypatch.setattr(routes, "waiting_upload", replaced_after)
+    retried = await scan(anna, jpeg(200))
+
+    assert retried["waiting_id"] == first["waiting_id"]
+    assert "photos" not in retried
+    assert tops(retried) == [[], []]
+    # Whoever opens the receipt gets the new photo with its own places.
+    opened = await reopened(anna, first["waiting_id"])
+    assert tops(opened) == [[(0, 0.9)], []]
+    assert opened["photos"] != first["photos"]
+
+
+async def test_the_same_lines_with_another_total_are_another_receipt(
+    anna: Home, reads: Reads
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    first = await scan(anna, jpeg(200))
+    reads(replace(INCOMPLETE, total_cents=717), printed("H-MILCH", 0.6))
+
+    second = await scan(anna, jpeg(100))
+
+    assert second["waiting_id"] != first["waiting_id"]
+    assert second["total_cents"] == 717
+    assert await reopened(anna, first["waiting_id"]) == first
+
+
+@pytest.mark.parametrize(
+    ("before", "after"), [(None, 617), (617, None)], ids=["learns the total", "keeps the total"]
+)
+async def test_a_read_without_a_total_is_the_same_receipt(
+    before: int | None, after: int | None, anna: Home, reads: Reads
+) -> None:
+    reads(replace(INCOMPLETE, total_cents=before), printed("H-MILCH", 0.3))
+    first = await scan(anna, jpeg(200))
+    reads(replace(INCOMPLETE, total_cents=after), printed("H-MILCH", 0.6))
+
+    second = await scan(anna, jpeg(100))
+
+    assert second["waiting_id"] == first["waiting_id"]
+    assert second["total_cents"] == 617
+    assert await reopened(anna, first["waiting_id"]) == second
+
+
 async def test_a_pdf_of_the_receipt_shows_no_photo(anna: Home) -> None:
     response = await anna.client.post(
         f"/api/households/{anna.id}/receipts",
@@ -286,7 +356,9 @@ async def test_photo_and_items_added_by_hand_move_with_the_receipt(
     butter = {"text": None, "name": "Butter", "units": 2, "manual": True}
     move = f"{waiting_url(anna.id, receipt_id)}/move"
 
-    moved = await anna.client.post(move, json={"destination_id": cabin, "lines": [*lines, butter]})
+    moved = await anna.client.post(
+        move, json={"destination_id": cabin, "lines": [*lines, butter], "opened_lines": 2}
+    )
 
     assert moved.status_code == 200, moved.text
     assert moved.json()["lines"] == 3
@@ -307,7 +379,7 @@ async def test_photo_and_items_added_by_hand_move_with_the_receipt(
     salt = {"text": None, "name": "Salz", "units": 1, "manual": True}
     back = await anna.client.post(
         f"{waiting_url(cabin, receipt_id)}/move",
-        json={"destination_id": anna.id, "lines": [*lines, salt]},
+        json={"destination_id": anna.id, "lines": [*lines, salt], "opened_lines": 3},
     )
     assert back.status_code == 200, back.text
     returned = await reopened(anna, receipt_id)
@@ -327,8 +399,75 @@ async def test_a_move_refuses_more_items_by_hand_than_a_receipt_has(
 
     refused = await anna.client.post(
         f"{waiting_url(anna.id, receipt_id)}/move",
-        json={"destination_id": cabin, "lines": [*lines, *many]},
+        json={"destination_id": cabin, "lines": [*lines, *many], "opened_lines": 2},
     )
 
     assert refused.status_code == 413
     assert len((await reopened(anna, receipt_id))["items"]) == 2
+
+
+async def with_butter(home: Home, reads: Reads) -> tuple[str, str, list[dict[str, Any]]]:
+    """A waiting receipt that came to the cabin with two printed lines and butter by hand: the
+    cabin, the receipt, and its lines as saved."""
+    cabin = (await home.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    reads(INCOMPLETE)
+    receipt_id = (await scan(home, jpeg()))["waiting_id"]
+    lines = [{"text": name, "name": name, "units": 1} for name in ("H-MILCH", "SCHLAGSAHNE")]
+    lines.append({"text": None, "name": "Butter", "units": 1, "manual": True})
+    moved = await move(home, home.id, cabin, receipt_id, lines=lines, opened_lines=2)
+    assert moved == 200
+    return cabin, receipt_id, lines
+
+
+async def move(home: Home, source: str, to: str, receipt_id: str, **body: object) -> int:
+    answer = await home.client.post(
+        f"{waiting_url(source, receipt_id)}/move", json={"destination_id": to, **body}
+    )
+    if answer.status_code == 409:
+        assert answer.json()["detail"] == "receipt_changed"
+    return answer.status_code
+
+
+async def names(home: Home, household_id: str, receipt_id: str) -> list[tuple[str, bool]]:
+    opened = await reopened(await Home.of(home.client, household_id), receipt_id)
+    return [(item["name"], item.get("manual", False)) for item in opened["items"]]
+
+
+async def test_an_outdated_review_cannot_move_a_receipt_and_drop_what_was_added_by_hand(
+    anna: Home, reads: Reads
+) -> None:
+    cabin, receipt_id, lines = await with_butter(anna, reads)
+
+    refused = await move(anna, cabin, anna.id, receipt_id, lines=lines[:2], opened_lines=2)
+
+    assert refused == 409
+    assert await names(anna, cabin, receipt_id) == [
+        ("H-MILCH", False),
+        ("SCHLAGSAHNE", False),
+        ("Butter", True),
+    ]
+
+
+async def test_an_item_by_hand_that_the_review_removed_stays_behind(
+    anna: Home, reads: Reads
+) -> None:
+    cabin, receipt_id, lines = await with_butter(anna, reads)
+
+    assert await move(anna, cabin, anna.id, receipt_id, lines=lines[:2], opened_lines=3) == 200
+
+    assert await names(anna, anna.id, receipt_id) == [("H-MILCH", False), ("SCHLAGSAHNE", False)]
+
+
+async def test_an_older_app_moves_a_receipt_with_an_item_by_hand(anna: Home, reads: Reads) -> None:
+    cabin, receipt_id, lines = await with_butter(anna, reads)
+    # It knows neither how many lines it opened nor that one was added by hand.
+    lines = [{key: line[key] for key in ("text", "name", "units")} for line in lines]
+
+    assert await move(anna, cabin, anna.id, receipt_id, lines=lines[:2]) == 409
+    assert await move(anna, cabin, anna.id, receipt_id, lines=lines) == 200
+
+    assert await names(anna, anna.id, receipt_id) == [
+        ("H-MILCH", False),
+        ("SCHLAGSAHNE", False),
+        ("Butter", True),
+    ]

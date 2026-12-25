@@ -38,10 +38,12 @@ def amount_missing(
     *,
     has_priced_line: bool = True,
 ) -> AmountMissing | None:
-    """Return the positive gap between a printed total and observed signed cents, if any."""
-    if total_cents is None or not has_priced_line or total_cents <= observed_cents:
+    """Return the positive gap between a printed total and observed signed cents, if any. A total
+    that is not worth showing has none."""
+    total = printed_total(total_cents)
+    if total is None or not has_priced_line or total <= observed_cents:
         return None
-    return AmountMissing(total_cents - observed_cents)
+    return AmountMissing(total - observed_cents)
 
 
 def items_missing(printed_count: int | None, read_count: int) -> ItemsMissing | None:

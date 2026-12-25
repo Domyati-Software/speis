@@ -24,6 +24,9 @@ def test_amount_and_items_missing_helpers() -> None:
     assert amount_missing(400, 457) is None
     assert amount_missing(None, 457) is None
     assert amount_missing(557, 0, has_priced_line=False) is None
+    # A total too large to show, or a refund, is no measure for what is missing either.
+    assert amount_missing(MAX_TOTAL_CENTS + 1, 500) is None
+    assert amount_missing(-100, -500) is None
 
     assert items_missing(3, 1) == ItemsMissing(2)
     assert items_missing(2, 2) is None
