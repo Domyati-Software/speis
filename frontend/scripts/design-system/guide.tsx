@@ -786,11 +786,7 @@ function Motion() {
                 })}
               </ul>
             ) : (
-              <EmptyState
-                icon="fridgeCheck"
-                title={t("home.calm")}
-                body={t("check.nothingBody")}
-              >
+              <EmptyState icon="fridgeCheck" title={t("home.calm")} body={t("check.nothingBody")}>
                 <button
                   type="button"
                   className="pressable action-secondary action-compact"

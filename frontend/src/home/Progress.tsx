@@ -10,7 +10,7 @@ import { type Progress as Summary, savingsTrend } from "./overview";
 const segments = [
   ["eaten", "flows.impact.savedEaten", "bg-chart-eaten"],
   ["frozen", "flows.impact.savedFrozen", "bg-chart-frozen"],
-  ["discarded", "flows.waste.title", "bg-chart-discarded"],
+  ["discarded", "history.discarded", "bg-chart-discarded"],
 ] as const;
 
 export function Progress({ householdId, summary }: { householdId: string; summary: Summary }) {

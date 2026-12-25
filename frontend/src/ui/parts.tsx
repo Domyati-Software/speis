@@ -250,13 +250,13 @@ export function ExpiryStack({
   layout = "detail",
 }: {
   item: DatedItem;
-  layout?: "detail" | "row";
+  layout?: "detail" | "row" | "home";
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
   const badge = expiryBadge(item, today, t, language);
-  const row = layout === "row";
+  const row = layout !== "detail";
   // Keep the German abbreviation next to the duration. Past dates retain their full caption.
   const short =
     row &&
@@ -269,9 +269,12 @@ export function ExpiryStack({
     row && item.dateKind === "use_by" && item.expiresOn && !isExpired(item, today)
       ? t("badge.useBy")
       : badge.caption;
-  const placement = row
-    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]"
-    : "flex-col items-end gap-[3px]";
+  const placement =
+    layout === "home"
+      ? "ml-auto items-center gap-1.5"
+      : row
+        ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]"
+        : "flex-col items-end gap-[3px]";
   return (
     <span
       className={`flex shrink-0 ${placement} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}

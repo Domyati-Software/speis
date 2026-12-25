@@ -143,7 +143,7 @@ export function StockIdentity({ item, home = false }: { item: StockItem; home?: 
           spokenCount={false}
         />
       </span>
-      <span className={home ? "min-w-0 flex-1 basis-24" : "min-w-0 flex-1"}>
+      <span className={home ? "min-w-0 flex-1 basis-22" : "min-w-0 flex-1"}>
         <span className="flex items-baseline gap-1 font-extrabold">
           <span className="min-w-0 break-words hyphens-auto text-base leading-snug">
             {name(item, variety ? null : item.variant)}
@@ -232,12 +232,12 @@ export function StockCard({
         aria-describedby={metaId}
         draggable={false}
         {...hold}
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-17 pr-3 text-ink no-underline outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-17 pr-3 @max-[320px]:pl-16 @max-[320px]:pr-2 text-ink no-underline outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
       >
         <StockIdentity item={item} home />
-        <ExpiryStack item={item} layout="row" />
+        <ExpiryStack item={item} layout="home" />
       </Link>
-      <div className="flex items-center gap-1 pl-17 pr-1">
+      <div className="flex items-center gap-1 pl-17 pr-1 @max-[320px]:pl-16">
         <div id={metaId} className="min-w-0 flex-1 py-1">
           <StockMeta item={item} />
         </div>

@@ -48,7 +48,7 @@ export function Supplies({ householdId, supplies }: { householdId: string; suppl
                   params={params}
                   search={{ place: place.id }}
                   aria-label={`${place.name} · ${count}${badge ? ` · ${badge}` : ""}`}
-                  className={`pressable flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-ink no-underline pointer-hover:ring-1 pointer-hover:ring-green-line ${backgrounds[place.kind]}`}
+                  className={`pressable flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-3 max-[360px]:px-0.5 text-center text-ink no-underline pointer-hover:ring-1 pointer-hover:ring-green-line ${backgrounds[place.kind]}`}
                 >
                   <span className="flex max-w-full items-center justify-center gap-1">
                     <span className="w-14 min-w-0 shrink max-[360px]:w-11">
@@ -57,13 +57,13 @@ export function Supplies({ householdId, supplies }: { householdId: string; suppl
                     <span className="flex shrink-0 flex-col items-center">
                       <span className="app-display text-title tabular-nums">{count}</span>
                       {badge && (
-                        <span className="rounded-full bg-card px-1.5 py-0.5 text-micro font-extrabold text-brand-ink tabular-nums">
+                        <span className="rounded-full bg-card px-1.5 py-0.5 text-micro max-[360px]:px-1 font-extrabold text-brand-ink tabular-nums">
                           {badge}
                         </span>
                       )}
                     </span>
                   </span>
-                  <span className="text-note font-extrabold leading-tight [overflow-wrap:anywhere] max-[360px]:text-xs">
+                  <span className="text-note font-extrabold leading-tight [overflow-wrap:anywhere] max-[360px]:text-micro max-[360px]:tracking-tight">
                     {place.name}
                   </span>
                 </Link>
