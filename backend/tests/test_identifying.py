@@ -538,6 +538,27 @@ async def test_a_line_linked_without_a_variety_stays_without_one(
     assert again["match"] == {"type": "known", "food_id": grapes, "variant": ""}
 
 
+@pytest.mark.parametrize("line", ["EIER FREILANDHALT.", "LAYS RED PAPRIKA", "CAFFE PROT EM."])
+def test_a_line_without_a_claim_supports_none(line: str) -> None:
+    things = ["Ei", "Laktose", "Gluten", "Zucker", "Nuss", "Fett"]
+    claims = [f"{thing}{how}" for thing in things for how in ("frei", "los", "arm", "reduziert")]
+
+    kept = [claim for claim in claims if not variety_faults(line, "rewe", "Food", [], claim)]
+
+    assert kept == []
+
+
+async def test_an_invented_claim_reaches_no_household(db: AsyncSession) -> None:
+    line = "H-MILCH OHNE LAKTOSE MIT MILCHEIWEISS"
+    model = FakeModel({line: "uht_milk|Ohne Laktose & Milcheiweiß"})
+
+    for _ in range(2):
+        [item] = (await match(db, [line], model)).items
+        assert isinstance(item.match, Suggested)
+        assert (item.match.food_ids[0], item.match.variant) == (built_in_food_id("uht_milk"), None)
+    assert len(model.asked) == 1
+
+
 async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
     line = "ZAUBERWURZ ROT"
     model = FakeModel({line: "new|vegetables|Zauberwurz|Rot"})
@@ -611,6 +632,45 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("BIO MILCH", "milk", "Bio-Haselnuss", "does not say"),
         ("BIOL.R-HACKFLEISCH", "minced_meat", "Bioland Rind", None),
         ("BIO JOGHURT", "yogurt", "Biomilch", "does not say"),
+        ("COCA COLA ZUCKERFREI MIT KOFFEIN", "cola", "Ohne Zucker & Koffein", "does not say"),
+        ("COCA COLA ZUCKERFREI MIT KOFFEIN", "cola", "Ohne Zucker Koffein", "does not say"),
+        ("APFELSAFT OHNE ZUCKER-ZUSATZ", "apple_juice", "Zuckerfrei", "does not say"),
+        ("APFELSAFT OHNE ZUCKER ZUSATZ", "apple_juice", "Zuckerfrei", "does not say"),
+        ("JOGHURT OHNE MILCH-ZUCKER", "yogurt", "Milchfrei", "does not say"),
+        ("JOGHURT OHNE MILCH ZUCKER", "yogurt", "Milchfrei", "does not say"),
+        (
+            "H-MILCH OHNE LAKTOSE MIT MILCHEIWEISS",
+            "uht_milk",
+            "Ohne Laktose & Milcheiweiß",
+            "does not say",
+        ),
+        (
+            "H-MILCH OHNE LAKTOSE MIT MILCHEIWEISS",
+            "uht_milk",
+            "Ohne Laktose und Milcheiweiß",
+            "does not say",
+        ),
+        ("JOGHURT LAKTOSEFREI MIT GLUTEN", "yogurt", "Gluten- und laktosefrei", "does not say"),
+        ("SCHOKOLADE MIT NUSS LAKTOSEFREI", "chocolate", "Nuss- und laktosefrei", "does not say"),
+        ("MUESLI OHNE NUESSE MIT GLUTEN", "muesli", "Ohne Nüsse & Gluten", "does not say"),
+        ("H-MILCH LF", "uht_milk", "Lupinenfrei", "does not say"),
+        ("WEIZENMEHL GF", "flour", "Glutamatfrei", "does not say"),
+        ("G&G WEIZENMEHL", "flour", "Gluten-Free", "does not say"),
+        ("O-SAFT MIT ZUCKER", "orange_juice", "Zuckerlos", "does not say"),
+        ("REISWAFFELN MIT GLUTEN", "rice_cakes", "Glutenlos", "does not say"),
+        ("VEGGIE SCHNITZEL NICHT VEGAN", "veggie_schnitzel", "Vegan", "does not say"),
+        ("COLA Z", "cola", "Zero", "does not say"),
+        ("G&G L.F.H-MILCH 1L", "uht_milk", "Laktosefrei", None),
+        ("SKYR-ALTERNATIVE OHNE ZUCKER VEGAN 400G", "skyr", "Ohne Zucker vegan", None),
+        ("COCA COLA OHNE ZUCKER UND KOFFEIN", "cola", "Ohne Zucker und Koffein", None),
+        ("BIO MILCH FREI VON LAKTOSE", "milk", "Bio frei von Laktose", None),
+        ("JOGHURT OHNE ZUCKER ERDBEERE", "yogurt", "Ohne Zucker Erdbeere", None),
+        ("H-MILCH FETTARM 1,5%", "uht_milk", "Fettarm 1,5 %", None),
+        ("BROT GLUTEN- UND LAKTOSEFREI", "bread", "Gluten- und laktosefrei", None),
+        ("COLA ZERO", "cola", "Zero", None),
+        ("COLA ZF 0,33L", "cola", "Zuckerfrei", None),
+        ("WASSER O.KOHLENS.", "water", "Ohne Kohlensäure", None),
+        ("BIER ALK.FREI", "beer", "Alkoholfrei", None),
         ("H-MILCH 2x1L", "uht_milk", "2 %", "not the one"),
         ("H-MILCH 6 X 1L 1.5%", "uht_milk", "1,5 %", None),
     ],

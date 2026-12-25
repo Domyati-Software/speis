@@ -1,0 +1,197 @@
+"""What a text claims about diet and allergies: `Laktosefrei`, `Ohne Zucker`, `Vegan`. The same
+reading goes over a receipt line and over the variety a model wrote for it, so the two compare as
+sets and no word of one is held against half a claim of the other. Pure."""
+
+import re
+from typing import NamedTuple
+
+from speis.foods.product_text import fold
+
+# What tills cut short, by the fewest letters that still say it.
+_CUT_SHORT = {
+    "laktose": 3,
+    "gluten": 3,
+    "zucker": 4,
+    "zuckerzusatz": 7,
+    "koffein": 3,
+    "alkohol": 3,
+    "kohlensaeure": 3,
+    "gentechnik": 3,
+    "fett": 4,
+}
+# Other things a product is without. Next to `ohne X` one of them leaves open whether it is meant.
+_THINGS = frozenset(
+    {"ei", "eier", "eiweiss", "erdnuss", "farbstoff", "farbstoffe", "fisch", "hefe", "milch"}
+    | {"milcheiweiss", "milchzucker", "nuss", "nuesse", "palmoel", "salz", "schwein", "sellerie"}
+    | {"senf", "sesam", "soja", "suessstoff", "suessstoffe", "suessungsmittel", "weizen", "zusatz"}
+    | _CUT_SHORT.keys()
+)
+_FREE_CODES = {"lf": "laktose", "gf": "gluten", "zf": "zucker"}
+_DIETS = ("bio", "halal", "koscher", "vegan", "vegetarisch")
+_ENDING = "(?:e[mnrs]?)?"
+_FREE = re.compile(rf"(?:frei|free){_ENDING}")
+_FREE_OF = re.compile(rf"(?P<of>.{{2,}}?)(?:(?:frei|free|los){_ENDING})")
+_CUT_FREE_OF = re.compile(r"(?P<of>.{3,}?)(?:fre|fr|f)")
+_LESS_OF = re.compile(rf"(?P<of>.{{2,}}?)(?P<how>arm|reduziert|red){_ENDING}")
+_WITHOUT = re.compile(rf"o|ohne|kein{_ENDING}")
+# `Kernlos` is no matter of diet.
+_HARMLESS = re.compile(rf"(?:kern|stein|knochen|graeten|naht)los{_ENDING}")
+_NEGATED = frozenset({"nicht", "nie", "weder", "not", "non", "without", "sans", "un"})
+_AND = frozenset({"und", "u", "oder"})
+_MARKS = frozenset("&+/,;()|")
+_TOKEN = re.compile(r"[^\W\d_]+-?|[&+/,;()|]")
+# A word that is no claim of a known shape but sounds like one.
+_SUSPECT = re.compile(
+    r"frei(?!land|lauf)|free|ohne|vegan|veget|veggie|halal|kosch|kosher|laktos|lactos|gluten"
+    r"|zero|light|keto|paleo|carb|allerg|diabet"
+)
+
+
+class Claims(NamedTuple):
+    """`made` as (what it says, of what). `clear` is false when part of the text may be a claim
+    but cannot be told for sure. `others` are the words that claim nothing."""
+
+    made: frozenset[tuple[str, str]]
+    clear: bool
+    others: list[str]
+
+
+def sounds_like_a_claim(word: str) -> bool:
+    return _SUSPECT.search(word) is not None
+
+
+def _thing(word: str) -> str:
+    """`word` in full where a till cuts it in one way only."""
+    word = word.replace("lactose", "laktose").replace("sugar", "zucker")
+    if word in _THINGS:
+        return word
+    full = [
+        name for name, least in _CUT_SHORT.items() if len(word) >= least and name.startswith(word)
+    ]
+    return full[0] if len(full) == 1 else word
+
+
+def _tokens(text: str) -> list[str]:
+    text = fold(text)
+    # The dots tell `L.F.` from two brand initials.
+    text = re.sub(r"\b([lgz])\.\s?f\b\.?", r" \1f ", text)
+    # A compound is one word: `ZUCKER-ZUSATZ` is not about sugar. `Gluten- und` keeps its hyphen.
+    text = re.sub(r"(?<=[^\W\d_])[-\u2010-\u2013](?=[^\W\d_])", "", text)
+    return _TOKEN.findall(re.sub(r"[\u2010-\u2013]", "-", text))
+
+
+class _Reader:
+    def __init__(self, text: str) -> None:
+        self.tokens = _tokens(text)
+        self.at = 0
+        self.made: set[tuple[str, str]] = set()
+        self.clear = True
+        self.others: list[str] = []
+
+    def peek(self, ahead: int = 0) -> str:
+        at = self.at + ahead
+        return self.tokens[at].rstrip("-") if at < len(self.tokens) else ""
+
+    def _without_list(self) -> None:
+        """What follows `ohne` or `frei von`: `Zucker und Koffein`."""
+        things = [_thing(self.peek())]
+        self.at += 1
+        while self.peek() in _AND and self.peek(1) not in ("mit", ""):
+            things.append(_thing(self.peek(1)))
+            self.at += 2
+        # `ohne Milch Zucker` and `ohne Laktose & Eiweiss` do not say where the list ends.
+        after = self.peek()
+        if after in _MARKS or after in _AND or _thing(after) in _THINGS or len(things[0]) < 2:
+            self.clear = False
+            return
+        self.made |= {("frei", thing) for thing in things}
+
+    def _ending(self, word: str, following: str) -> tuple[str, str, int] | None:
+        """How the word ends in a claim, as (what it says, of what, tokens used)."""
+        if code := _FREE_CODES.get(word):
+            return "frei", code, 1
+        if _FREE.fullmatch(following) and self.peek(2) != "von" and word not in _DIETS:
+            return "frei", _thing(word), 2
+        if _thing(word) in ("laktose", "gluten") and following == "fr":
+            return "frei", _thing(word), 2
+        if _HARMLESS.fullmatch(word):
+            return None
+        if free := _FREE_OF.fullmatch(word):
+            return "frei", _thing(free["of"]), 1
+        if (cut := _CUT_FREE_OF.fullmatch(word)) and _thing(cut["of"]) in _CUT_SHORT:
+            return "frei", _thing(cut["of"]), 1
+        if less := _LESS_OF.fullmatch(word):
+            how = "reduziert" if less["how"].startswith("red") else "arm"
+            if how == "arm" or less["how"] != "red" or _thing(less["of"]) in _CUT_SHORT:
+                return how, _thing(less["of"]), 1
+        return None
+
+    def _suspended(self) -> bool:
+        """`Gluten- und laktosefrei` says both. Whether there was such a list."""
+        shared: list[str] = []
+        at = self.at
+        while self.tokens[at].endswith("-"):
+            shared.append(_thing(self.tokens[at].rstrip("-")))
+            at += 1
+            while at < len(self.tokens) and self.tokens[at] in _AND | _MARKS:
+                at += 1
+            if at == len(self.tokens):
+                return False
+        before, self.at = self.at, at
+        if (claim := self._ending(self.peek(), self.peek(1))) is None:
+            self.at = before
+            return False
+        how, of, used = claim
+        self.made |= {(how, thing) for thing in [*shared, of]}
+        self.at += used
+        return True
+
+    def _diet(self, word: str) -> bool:
+        """`VEG.` can be vegan and vegetarian, so it says neither."""
+        for diet in _DIETS:
+            if word.startswith(diet):
+                self.made.add(("diet", diet))
+                # The growers' association: `BIOL.` on a till.
+                rest = word if word == "bioland" else word.removeprefix(diet)
+                if not re.fullmatch(_ENDING, rest):
+                    self.others.append(rest)
+                return True
+            if word.endswith(diet) and not word.startswith("un"):
+                self.made.add(("diet", diet))
+                self.others.append(word.removesuffix(diet))
+                return True
+        if len(word) > 2 and len(full := [diet for diet in _DIETS if diet.startswith(word)]) == 1:
+            self.made.add(("diet", full[0]))
+            return True
+        return False
+
+    def read(self) -> Claims:
+        while word := self.peek():
+            if word in _MARKS:
+                self.at += 1
+            elif word in _NEGATED:
+                self.clear = False
+                self.at += 1
+            elif self.tokens[self.at].endswith("-") and self._suspended():
+                continue
+            elif _WITHOUT.fullmatch(word):
+                self.at += 1
+                self._without_list()
+            elif _FREE.fullmatch(word) and self.peek(1) in ("von", "from", "of"):
+                self.at += 2
+                self._without_list()
+            elif word.startswith("ohne"):
+                self.made.add(("frei", _thing(word.removeprefix("ohne"))))
+                self.at += 1
+            elif claim := self._ending(word, self.peek(1)):
+                self.made.add(claim[:2])
+                self.at += claim[2]
+            else:
+                if not self._diet(word):
+                    self.others.append(word)
+                self.at += 1
+        return Claims(frozenset(self.made), self.clear, self.others)
+
+
+def read_claims(text: str) -> Claims:
+    return _Reader(text).read()
