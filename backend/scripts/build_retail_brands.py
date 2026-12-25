@@ -371,7 +371,12 @@ def build_brand_table(
     by_id = {food.id: food.key for food in foods}
     kind_by_id = {food.id: food.kind for food in foods}
     # Evidence counts by kind, so that a maker of crisps and sweets stays a maker of several foods.
-    category_of = {food.kind: food.category for food in foods}
+    category_of: dict[str, str] = {}
+    for food in foods:
+        if food.kind in CATEGORY_BRAND_KINDS and (
+            category_of.setdefault(food.kind, food.category) != food.category
+        ):
+            raise ValueError(f"kind {food.kind!r} of a category brand is in several categories")
     tagged = [kind for category in catalog.categories for kind in by_kind(category)]
     off_foods = [OffFood(f.id, f.off_categories, f.off_name_words) for f in foods]
     food_names = {words(n) for f in foods for n in (f.name.de, f.name.en, *f.aliases)}

@@ -4,6 +4,7 @@
 import re
 from collections.abc import Sequence
 from itertools import pairwise
+from typing import NamedTuple
 
 from speis.domain import VARIANT_LENGTH
 from speis.foods.product_text import fold, words
@@ -15,12 +16,21 @@ _LITTLE_WORDS = frozenset(
 )
 _ABBREVIATED = re.compile(r"\b(?!(?:Dr|Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
 _SHOUTED = re.compile(r"\b[A-ZÄÖÜ]{5,}\b")
-_SIZE = re.compile(r"\d+(?:[.,]\d+)?\s*(?:kg|g|gr|mg|ml|cl|l|ltr|stk|stück|er)\b", re.IGNORECASE)
+# With the count of a multipack: the 2 of `2x1L` is no 2 %.
+_SIZE = re.compile(
+    r"(?:\d+\s*[x\u00d7*]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|gr|mg|ml|cl|l|ltr|stk|stück|er)\b",
+    re.IGNORECASE,
+)
 
 
-# A wrong one of these misleads someone with an allergy or a diet, so the line has to say it.
-_FREE_OF = re.compile(r"(?P<of>.*)(?P<how>frei|arm|reduziert)(?:e[mnrs]?)?")
+# A wrong claim misleads someone with an allergy or a diet, so the line has to make the whole one.
+_ENDING = r"(?:e[mnrs]?)?"
+_HOW = re.compile(rf"(?P<how>frei|arm|reduziert){_ENDING}")
+_LESS = re.compile(rf"(?P<of>.+?){_HOW.pattern}")
+_WITHOUT = re.compile(rf"ohne(?P<of>.*)|kein{_ENDING}")
+_DIET = re.compile(r"(?P<diet>bio|halal|koscher|vegan|vegetarisch)(?P<rest>.*)")
 _DIETS = ("bio", "halal", "koscher", "vegan", "vegetarisch")
+_CLAUSE = re.compile(r"[,;/()+&|]")
 
 
 def letters(text: str) -> str:
@@ -41,30 +51,100 @@ def stands_for(printed: str, word: str) -> bool:
     return cut or inside or (len(word) > 2 and word in printed) or ends_in_it
 
 
-def _is_claim(word: str) -> bool:
-    return word.startswith("ohne") or word in _DIETS or _FREE_OF.fullmatch(word) is not None
-
-
-def _claimed(tokens: Sequence[str], word: str) -> bool:
-    """Whether the line itself says the claim, spelled out or cut as tills cut it: `LF`, `LAKT.FR`
-    and `GLUTENFR` but not the `G` or `GUT` of a brand, `O.ZUCKER` but no `BOHNE`."""
-    if word.startswith("ohne"):
-        return any(token == "o" or token.startswith("ohne") for token in tokens)
-    if word in _DIETS:
-        return any(word in token or (len(token) > 2 and word.startswith(token)) for token in tokens)
-    if (claim := _FREE_OF.fullmatch(word)) is None:
-        return False
-
-    of, how = claim["of"], claim["how"]
+def _says_less(tokens: Sequence[str], of: str, how: str) -> bool:
+    """Whether the line says `Laktosefrei` or `Fettarm`, spelled out or cut as tills cut it: `LF`,
+    `LAKT.FR` and `GLUTENFR`, but not the `G` or `GUT` of a brand nor the `FARM` of another."""
 
     def cut(token: str) -> bool:
-        return any(
-            of.startswith(token[:at]) and (how.startswith(token[at:]) or token[at:].startswith(how))
-            for at in range(1, len(token))
-        )
+        for at in range(1, len(token)):
+            start, end = token[:at], token[at:]
+            if not of.startswith(start):
+                return False
+            if at == 1:
+                if how == "frei" and end in ("f", "fr"):
+                    return True
+            elif how.startswith(end) or re.fullmatch(how + _ENDING, end):
+                return True
+        return False
 
-    together = [first + second for first, second in pairwise(tokens)]
-    return any(of + how in token or cut(token) for token in [*tokens, *together])
+    pairs = [first + second for first, second in pairwise(tokens) if len(first) > 1]
+    return any(token.startswith(of + how) or cut(token) for token in tokens) or any(map(cut, pairs))
+
+
+def _says_without(tokens: Sequence[str], of: str) -> bool:
+    """Whether the line says it has none `of` it: `O.ZUCKER`, but not `MIT ZUCKER OHNE KOFFEIN`."""
+
+    def names(token: str) -> bool:
+        return len(token) > 2 and of.startswith(token)
+
+    for index, token in enumerate(tokens):
+        following = [*tokens[index + 1 : index + 3], "", ""]
+        if token == "o" or _WITHOUT.fullmatch(token):
+            if names(token.removeprefix("ohne")) or names(following[0]):
+                return True
+        elif token == "frei" and following[0] == "von" and names(following[1]):
+            return True
+    return _says_less(tokens, of, "frei")
+
+
+def _says_diet(tokens: Sequence[str], diet: str) -> bool:
+    """`VEG.` can be vegan and vegetarian, so it says neither."""
+
+    def short(token: str) -> bool:
+        return len(token) > 2 and [name for name in _DIETS if name.startswith(token)] == [diet]
+
+    return any(token.startswith(diet) or token.endswith(diet) or short(token) for token in tokens)
+
+
+class _Said(NamedTuple):
+    """A variety taken apart: the claims the line does not make, and its other words."""
+
+    unsaid: list[str]
+    others: list[str]
+
+
+def _check_claims(tokens: Sequence[str], variety: str) -> _Said:
+    said = _Said([], [])
+    for clause in _CLAUSE.split(variety):
+        parts: list[str] = []
+        for word in clause.split():
+            pieces = [letters(piece) for piece in words(word)]
+            claims = any(
+                any(claim.fullmatch(piece) for claim in (_HOW, _LESS, _WITHOUT, _DIET))
+                for piece in pieces
+            )
+            parts += pieces if claims else [letters(word)]
+        parts = [part for part in parts if part]
+        while parts:
+            part = parts.pop(0)
+            without = _WITHOUT.fullmatch(part)
+            if without or (part == "frei" and parts[:1] == ["von"]):
+                # All that follows is what it is without. A line that lists several is rare.
+                rest = [(without and without["of"]) or "", *parts]
+                things = [thing for thing in rest if thing and thing not in _LITTLE_WORDS]
+                if not things or not all(_says_without(tokens, thing) for thing in things):
+                    said.unsaid.append(" ".join([part, *parts]))
+                break
+            if parts and _HOW.fullmatch(parts[0]):
+                part += parts.pop(0)
+            if less := _LESS.fullmatch(part):
+                of, how = less["of"], less["how"]
+                if not (
+                    _says_without(tokens, of) if how == "frei" else _says_less(tokens, of, how)
+                ):
+                    said.unsaid.append(part)
+            elif diet := _DIET.fullmatch(part):
+                if not _says_diet(tokens, diet["diet"]):
+                    said.unsaid.append(part)
+                elif not re.fullmatch(_ENDING, diet["rest"]):
+                    # `BIOL.` is `Bioland` whole, but the `BIO` of a yogurt is no `Biomilch`.
+                    whole = any(
+                        diet["diet"] in token[:-1] and part.startswith(token) for token in tokens
+                    )
+                    said.others.append(diet["diet"] if whole else diet["rest"])
+            else:
+                said.others.append(part)
+    return said
 
 
 def _explains(token: str, first: str, second: str) -> bool:
@@ -116,18 +196,14 @@ def variety_faults(
     if any(letters(kind) and _names_another(tokens, usual, kind) for kind in given):
         faults.append("is not the one the line names")
     given_words = {letters(word) for kind in given for word in kind.split()}
-    parts = [letters(part) for part in variety.split()]
-    pairs = list(pairwise(parts))
-    for index, part in enumerate(parts):
-        known = not part or part in _LITTLE_WORDS | given_words | {letters(store)}
-        if _is_claim(part):
-            if not _claimed(tokens, part):
-                faults.append(f"adds {variety.split()[index]!r}, which the line does not say")
-            continue
+    unsaid, others = _check_claims(tokens, variety)
+    known = _LITTLE_WORDS | given_words | {letters(store)}
+    pairs = list(pairwise(others))
+    for index, word in enumerate(others):
         near = pairs[max(index - 1, 0) : index + 1]
-        if not known and not any(
-            stands_for(token, part) or any(_explains(token, *pair) for pair in near)
+        if word not in known and not any(
+            stands_for(token, word) or any(_explains(token, *pair) for pair in near)
             for token in tokens
         ):
-            faults.append(f"adds {variety.split()[index]!r}, which the line does not say")
-    return faults
+            unsaid.append(word)
+    return faults + [f"adds {word!r}, which the line does not say" for word in unsaid]

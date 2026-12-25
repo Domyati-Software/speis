@@ -95,6 +95,8 @@ class Asked(Struct):
     """What the models said about one receipt's lines, by printed name, and what it cost."""
 
     answers: dict[str, tuple[str, Identified]] = field(default_factory=dict)
+    # How many lines were not resting.
+    lines: int = 0
     models: list[str] = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
@@ -107,7 +109,8 @@ class Identifier:
         self._models = models
         self._catalog = load_catalog()
         self._system = system_text(self._catalog)
-        # Until when, by model and by store and line. Kept in memory: a restart may ask again.
+        # Until when, by model and by till and normalized name, as answers are stored. Kept in
+        # memory: a restart may ask again.
         self._resting: dict[str, float] = {}
         self._unplaced: dict[tuple[str, str], float] = {}
 
@@ -118,7 +121,10 @@ class Identifier:
         now = anyio.current_time()
         deadline = min(deadline, now + ASK_SECONDS)
         self._unplaced = {line: until for line, until in self._unplaced.items() if until > now}
-        names = [name for name in names if (store, name) not in self._unplaced]
+        till = till_of(store)
+        lines = {name: (till, normalized_food_name(name)) for name in names}
+        names = [name for name, line in lines.items() if line not in self._unplaced]
+        asked.lines = len(names)
         all_answered = True
         for model, ask in self._models.items():
             left = [name for name in names if name not in asked.answers]
@@ -152,7 +158,7 @@ class Identifier:
                 await keep(answers)
         if all_answered:
             until = now + UNPLACED_SECONDS
-            self._unplaced |= {(store, n): until for n in names if n not in asked.answers}
+            self._unplaced |= {lines[n]: until for n in names if n not in asked.answers}
         return asked
 
 
@@ -267,7 +273,7 @@ async def identify_lines(
             "lines": lines,
             "sure": sure,
             "remembered": len(set(keys.values())) - len(missing),
-            "asked": len(missing) if asked.models else 0,
+            "asked": asked.lines if asked.models else 0,
             "answered": len(asked.answers),
             "model": ",".join(asked.models),
             "input_tokens": asked.input_tokens,

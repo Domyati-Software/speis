@@ -62,7 +62,7 @@ async def test_parking_a_receipt_lists_and_opens_it_with_live_aliases(anna: Home
     assert body["store"] == "rewe"
     assert body["missing"] == {"type": "items_missing", "count": 2}
     assert body["capture_id"] == capture_id
-    assert body["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert body["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": ""}
     assert body["items"][0]["units"] == 2
     assert body["items"][0]["unit_price_cents"] == 189
     assert body["items"][1]["text"] == "SCHLAGSAHNE"

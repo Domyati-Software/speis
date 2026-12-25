@@ -105,7 +105,14 @@ class _Guess(NamedTuple):
         return not self.sure or isinstance(self.match, Suggested)
 
 
-async def _guess_name(db: AsyncSession, household_id: UUID, name: str, store: str) -> _Guess:
+async def _guess_name(
+    db: AsyncSession,
+    household_id: UUID,
+    name: str,
+    store: str,
+    not_these: frozenset[UUID] = frozenset(),
+) -> _Guess:
+    """`not_these` are the foods another name of the line rules out."""
     hints = receipt_match(name, store)
     if hints is None:
         return _Guess(Unknown(product=None), sure=True)
@@ -115,17 +122,24 @@ async def _guess_name(db: AsyncSession, household_id: UUID, name: str, store: st
         suggested_name=hints.suggested_name or name,
         suggested_variant=hints.suggested_variant,
     )
-    if hints.suggested_category is not None and hints.preferred is None and hints.suggested_name:
-        return _Guess(shelf, ruled_out=hints.ruled_out)
+    ruled_out = hints.ruled_out | not_these
+    preferred = None if hints.preferred in not_these else hints.preferred
+    if hints.suggested_category is not None and preferred is None and hints.suggested_name:
+        return _Guess(shelf, ruled_out=ruled_out)
     ids = await search_foods(
-        db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
+        db,
+        household_id,
+        name,
+        SUGGESTIONS,
+        preferred=preferred,
+        excluded=hints.excluded | not_these,
     )
     if ids:
         # A rule named the food, or the household did: the search finds only its own foods besides
         # the catalog's.
-        sure = hints.preferred is not None or ids[0] not in catalog_food_ids()
-        return _Guess(Suggested(food_ids=ids, product=None), sure, hints.ruled_out)
-    return _Guess(shelf if hints.suggested_category else None, ruled_out=hints.ruled_out)
+        sure = preferred is not None or ids[0] not in catalog_food_ids()
+        return _Guess(Suggested(food_ids=ids, product=None), sure, ruled_out)
+    return _Guess(shelf if hints.suggested_category else None, ruled_out=ruled_out)
 
 
 async def _guess_lines(
@@ -133,19 +147,18 @@ async def _guess_lines(
 ) -> dict[str, _Guess]:
     """Our own match of each line, by text. Its translated name counts only when the printed one
     finds nothing."""
-    by_name: dict[str, _Guess] = {}
+    known: dict[tuple[str, frozenset[UUID]], _Guess] = {}
 
-    async def guess(name: str) -> _Guess:
-        if name not in by_name:
-            by_name[name] = await _guess_name(db, household_id, name, store)
-        return by_name[name]
+    async def guess(name: str, not_these: frozenset[UUID] = frozenset()) -> _Guess:
+        if (key := (name, not_these)) not in known:
+            known[key] = await _guess_name(db, household_id, name, store, not_these)
+        return known[key]
 
     guesses: dict[str, _Guess] = {}
     for text, line in lines.items():
         own = await guess(line.name)
         if own.match is None and isinstance(line.search_name, str):
-            translated = await guess(line.search_name)
-            own = translated._replace(ruled_out=own.ruled_out | translated.ruled_out)
+            own = await guess(line.search_name, own.ruled_out)
         guesses[text] = own
     return guesses
 
@@ -175,15 +188,10 @@ def _merged(own: _Guess, answer: Answer | None) -> Suggested | Unknown:
             return ours
 
 
-def _linked(link: tuple[UUID | None, str | None], answer: Answer | None) -> Known | NotFood:
-    """The household's own link. One without a variety says so when a model has named one for the
-    food: the member saw it and left it empty."""
-    food_id, variant = link
-    if food_id is None:
-        return NotFood()
-    if not variant and isinstance(answer, FoodAnswer) and answer.food_id == food_id:
-        variant = ""
-    return Known(food_id, variant)
+def _linked(food_id: UUID | None, variant: str | None) -> Known | NotFood:
+    """The household's own link. The phone fills in a variety before a member links a line, so one
+    linked without was left empty, and an empty text keeps the phone from filling it in again."""
+    return NotFood() if food_id is None else Known(food_id, variant or "")
 
 
 async def recent_adds(db: AsyncSession, household_id: UUID, food_ids: set[UUID]) -> list[RecentAdd]:
@@ -239,7 +247,7 @@ async def match_receipt(
     guesses = await _guess_lines(db, household_id, unlinked, store)
     answers: dict[str, Answer] = {}
     if identifier is not None:
-        answers = await stored_answers(db, store, {line.name for line in by_text.values()})
+        answers = await stored_answers(db, store, {line.name for line in unlinked.values()})
         answers |= await identify_lines(
             db,
             identifier,
@@ -251,7 +259,7 @@ async def match_receipt(
             deadline=deadline,
         )
     matches: dict[str, Resolution | NotFood] = {
-        text: _linked(links[text], answers.get(line.name))
+        text: _linked(*links[text])
         if text in links
         else _merged(guesses[text], answers.get(line.name))
         for text, line in by_text.items()

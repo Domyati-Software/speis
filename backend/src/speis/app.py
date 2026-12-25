@@ -24,6 +24,7 @@ from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.db.session import committing_session
 from speis.foods.routes import FoodsController
+from speis.foods.sync import leave_retired_categories_regularly
 from speis.households.check_reminder import CheckReminderController
 from speis.households.first_check import FirstCheckController
 from speis.households.guards import membership_guard, provide_membership
@@ -213,6 +214,7 @@ def create_app(
         lifespan=[
             forget_old_receipts_hourly(alchemy),
             forget_old_oauth_hourly(alchemy),
+            leave_retired_categories_regularly(alchemy),
             *reminders,
             collecting,
             identifying,

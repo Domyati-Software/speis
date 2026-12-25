@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import Location
+from speis.foods import sync
 from speis.foods.catalog import (
     RETIRED_CATEGORIES,
     built_in_categories,
@@ -356,6 +357,32 @@ async def test_syncing_moves_own_foods_out_of_retired_categories(
     assert {name: foods[name] for name in names} == {
         name: RETIRED_CATEGORIES.get(key, key) for name, key in names.items()
     }
+
+
+async def test_a_food_the_version_before_saves_during_a_deploy_moves_without_a_restart(
+    make_user: MakeUser, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sync, "RETIRED_SECONDS", 0.02)
+    home = await Home.of(await make_user("Anna"))
+    await home.send(
+        command("create_food", name="Zaubersuppe", category="cheese", location_kind="pantry")
+    )
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update foods set category = 'soups' where name_de = 'Zaubersuppe'")
+        )
+    await engine.dispose()
+
+    async def category() -> str:
+        foods = (await home.foods())["foods"]
+        return next(food["category"] for food in foods if food["name"]["de"] == "Zaubersuppe")
+
+    for _ in range(500):
+        if await category() != "soups":
+            break
+        await asyncio.sleep(0.02)
+    assert await category() == "ready_meals"
 
 
 async def test_syncing_the_catalog_again_changes_nothing(settings: Settings) -> None:

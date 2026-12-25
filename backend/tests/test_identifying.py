@@ -162,7 +162,7 @@ async def test_an_answer_counts_for_the_same_name_at_the_same_till(db: AsyncSess
 @pytest.mark.parametrize(
     ("food_id", "expected"),
     [
-        (MILK, {"type": "known", "food_id": MILK, "variant": None}),
+        (MILK, {"type": "known", "food_id": MILK, "variant": ""}),
         (None, {"type": "not_food"}),
     ],
     ids=["a food", "not food"],
@@ -424,6 +424,17 @@ async def test_our_rules_for_the_translated_name_exclude_foods_too(db: AsyncSess
     assert not (isinstance(item.match, Suggested) and chicken in item.match.food_ids)
 
 
+async def test_a_translation_finds_no_food_that_the_printed_name_rules_out(
+    db: AsyncSession,
+) -> None:
+    line = ReceiptLine("X", "VEMONDO HÄHN. BRUST", 1, search_name="Chicken breast")
+
+    [item] = (await match_receipt(db, NOBODY, ParsedReceipt([line]), "lidl")).items
+
+    chicken = built_in_food_id("chicken_breast")
+    assert not (isinstance(item.match, Suggested) and chicken in item.match.food_ids)
+
+
 async def test_an_unused_translation_excludes_nothing(db: AsyncSession) -> None:
     chicken = ReceiptLine("X", "HÄHN.BRUST", 1, search_name="VEMONDO CHICK. BREAST")
     model = FakeModel({chicken.name: "chicken_breast"})
@@ -452,6 +463,26 @@ async def test_a_line_every_model_leaves_out_is_not_asked_about_again_that_day(
     monkeypatch.setattr(identifying.anyio, "current_time", lambda: tomorrow)
     await match_receipt(db, NOBODY, receipt, "rewe", identifier)
     assert [len(model.asked) for model in models] == [2, 2]
+
+
+async def test_a_resting_line_rests_in_every_spelling_that_shares_its_answer(
+    db: AsyncSession, logged: Logged
+) -> None:
+    model = FakeModel({})
+    identifier = Identifier({"model": model})
+    records = logged(identifying.__name__)
+
+    async def read(store: str, *names: str) -> None:
+        lines = [ReceiptLine(name, name, 1) for name in names]
+        await match_receipt(db, NOBODY, ParsedReceipt(lines), store, identifier)
+
+    await read("aldi", NOTHING)
+    await read("aldi", NOTHING.lower())
+    await read("hofer", NOTHING)
+    await read("aldi", NOTHING, "QWV XYJ")
+
+    assert model.asked == [[NOTHING], ["QWV XYJ"]]
+    assert [record.__dict__["asked"] for record in records] == [1, 0, 0, 1]
 
 
 async def test_a_model_that_failed_rests_and_its_lines_are_asked_about_later(
@@ -491,11 +522,11 @@ async def test_an_answer_saved_meanwhile_counts_although_our_model_gave_none(
     assert item.match == Suggested([built_in_food_id("honey")], None)
 
 
-@pytest.mark.parametrize("variety", ["", "Dunkel kernlos"])
+@pytest.mark.parametrize("answers", [{}, {GRAPES: "grapes|Dunkel kernlos"}])
 async def test_a_line_linked_without_a_variety_stays_without_one(
-    make_user: MakeUser, variety: str
+    make_user: MakeUser, answers: dict[str, str]
 ) -> None:
-    identifier = Identifier({"model": FakeModel({GRAPES: f"grapes|{variety}"})})
+    identifier = Identifier({"model": FakeModel(answers)})
     home = await Home.of(await make_user("Anna", identifier=identifier))
     pdf = receipt_pdf(f"{GRAPES}  1,19 B")
     [item] = (await home.read_receipt(pdf)).json()["items"]
@@ -559,7 +590,29 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("KETCHUP ZUCKER", "ketchup", "Zuckerfrei", "does not say"),
         ("H-MILCH 1,5L", "uht_milk", "1,5 %", "not the one"),
         ("H-MILCH 1,5% 1L", "uht_milk", "1,5 %", None),
-        ("VEG. SCHNITZEL", "veggie_schnitzel", "Vegan", None),
+        ("VEG. SCHNITZEL", "veggie_schnitzel", "Vegan", "does not say"),
+        ("VEGAN. SCHNITZEL", "veggie_schnitzel", "Vegane", None),
+        ("COLA MIT ZUCKER OHNE KOFFEIN", "cola", "Ohne Zucker", "does not say"),
+        ("COLA MIT ZUCKER OHNE KOFFEIN", "cola", "Ohne Koffein", None),
+        ("COLA OHNE KOFFEIN", "cola", "Koffeinfrei", None),
+        ("COLA ZUCKERFREI", "cola", "Frei von Zucker", None),
+        ("COLA OHNE ZUCKERZUSATZ", "cola", "Ohne Zucker", "does not say"),
+        ("O-SAFT MIT ZUCKER", "orange_juice", "Ohne Zucker", "does not say"),
+        ("O-SAFT MIT ZUCKER", "orange_juice", "Mit Zucker, ohne", "does not say"),
+        ("H-MILCH LAKTOSEFREI", "uht_milk", "Frei von Milch", "does not say"),
+        ("H-MILCH LAKTOSEFREI", "uht_milk", "Laktose frei", None),
+        ("H-MILCH 1L", "uht_milk", "Laktosefrei/H-Milch", "does not say"),
+        ("WEIZENMEHL", "flour", "Glutenfrei-Weizenmehl", "does not say"),
+        ("G&G WEIZENMEHL 405", "flour", "Glutenfrei/Bio", "does not say"),
+        ("G&F WEIZENMEHL", "flour", "Glutenfrei", "does not say"),
+        ("MILCH", "milk", "Biomilch", "does not say"),
+        ("FARM MILCH", "milk", "Fettarm", "does not say"),
+        ("WASSER KOHLENSAEUREFREI", "water", "Säurefrei", "does not say"),
+        ("BIO MILCH", "milk", "Bio-Haselnuss", "does not say"),
+        ("BIOL.R-HACKFLEISCH", "minced_meat", "Bioland Rind", None),
+        ("BIO JOGHURT", "yogurt", "Biomilch", "does not say"),
+        ("H-MILCH 2x1L", "uht_milk", "2 %", "not the one"),
+        ("H-MILCH 6 X 1L 1.5%", "uht_milk", "1,5 %", None),
     ],
 )
 def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:

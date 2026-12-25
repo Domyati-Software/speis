@@ -344,8 +344,8 @@ async def test_a_linked_line_is_known_and_a_new_link_replaces_it(
     await anna.send(command("link_receipt_text", text="H-MILCH MINUS L", food_id=MILK))
     second = (await anna.read_receipt(pdf)).json()["items"]
 
-    assert first[0]["match"] == {"type": "known", "food_id": CREAM, "variant": None}
-    assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert first[0]["match"] == {"type": "known", "food_id": CREAM, "variant": ""}
+    assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": ""}
     assert (await ben.read_receipt(pdf)).json()["items"][0]["match"]["type"] == "suggested"
 
 
@@ -359,7 +359,7 @@ async def test_a_line_marked_as_not_food_is_not_food_until_linked_to_a_food(anna
 
     assert result["status"] == "applied"
     assert first[0]["match"] == {"type": "not_food"}
-    assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert second[0]["match"] == {"type": "known", "food_id": MILK, "variant": ""}
 
 
 async def test_a_linked_line_remembers_its_variant(anna: Home) -> None:
@@ -445,7 +445,7 @@ async def test_a_long_line_can_be_linked_and_is_known_next_time(anna: Home) -> N
     assert (await anna.read_receipt(pdf)).json()["items"][0]["match"] == {
         "type": "known",
         "food_id": MILK,
-        "variant": None,
+        "variant": "",
     }
 
 

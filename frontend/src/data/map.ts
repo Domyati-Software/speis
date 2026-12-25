@@ -746,8 +746,7 @@ export function toReceipt(
       if (linked) {
         if (linked.food_id === null) return { ...row, match: { kind: "not_food" } };
         const food = foods.get(linked.food_id);
-        if (food)
-          return { ...row, match: { kind: "known", food, variant: linked.variant ?? null } };
+        if (food) return { ...row, match: { kind: "known", food, variant: linked.variant ?? "" } };
       }
       return {
         ...row,

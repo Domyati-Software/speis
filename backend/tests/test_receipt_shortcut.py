@@ -599,7 +599,7 @@ async def test_shortcut_post_saves_waiting_receipt_matches_and_pushes(
     assert matched["store"] == "rewe"
     assert matched["missing"] is None
     assert [item["text"] for item in matched["items"]] == ["H-MILCH 3,5%", "BUTTER"]
-    assert matched["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert matched["items"][0]["match"] == {"type": "known", "food_id": MILK, "variant": ""}
     assert matched["items"][0]["unit_price_cents"] == 109
 
     url, tag = f"/h/{anna.id}/add", f"receipt:{anna.id}"
@@ -828,7 +828,7 @@ async def test_shortcut_alias_and_custom_food_take_precedence_over_english_fallb
     opened = await anna.client.get(f"/api/households/{anna.id}/receipts/waiting/{receipt_id}")
     assert opened.status_code == 200
     items = opened.json()["items"]
-    assert items[0]["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert items[0]["match"] == {"type": "known", "food_id": MILK, "variant": ""}
     assert items[1]["match"]["type"] == "suggested"
     assert custom_food_id in items[1]["match"]["food_ids"]
     assert str(built_in_food_id("oranges")) not in items[1]["match"]["food_ids"]
