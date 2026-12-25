@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { fridge, stockItem } from "../test/fixtures";
+import { addDays, type Location } from "../ui/model";
+import { overview, progress } from "./overview";
+
+const today = "2026-01-03";
+const pantry: Location = { id: "p", name: "Shelf", kind: "pantry" };
+const dated = (days: number) =>
+  stockItem(String(days), "milk", { expiresOn: addDays(today, days) });
+
+describe("Home", () => {
+  it("keeps the oldest first, previews the next three days and picks just one later date", () => {
+    const items = [dated(8), dated(3), dated(0), dated(4), dated(-2), dated(1)];
+    const { eatSoon, supplies } = overview(items, [fridge], [], today);
+    expect(eatSoon).toEqual({
+      first: [dated(-2), dated(0)],
+      next: [dated(1), dated(3)],
+      period: "overdue",
+    });
+    expect(supplies.later).toEqual(dated(4));
+  });
+
+  it("promotes the next three days as soon as today clears", () => {
+    const { eatSoon } = overview([dated(3), dated(1)], [fridge], [], today);
+    expect(eatSoon).toEqual({ first: [dated(1), dated(3)], next: [], period: "next3" });
+  });
+
+  it("counts lots per occupied place in household order and excludes the basket", () => {
+    const eggs = stockItem("eggs", "eggs", { location: pantry, units: 10, counted: true });
+    const spare = { ...pantry, id: "spare" };
+    const { supplies } = overview(
+      [dated(8), eggs, dated(9)],
+      [pantry, spare, fridge],
+      [{ checked: false }, { checked: true }],
+      today,
+    );
+    expect(supplies).toEqual({
+      total: 3,
+      places: [
+        { place: pantry, count: 1 },
+        { place: fridge, count: 2 },
+      ],
+      later: dated(8),
+      shopping: 1,
+    });
+  });
+
+  it("gives no date to undated food or an empty kitchen", () => {
+    for (const items of [[], [stockItem("a", "milk", { expiresOn: null })]]) {
+      const { eatSoon, supplies } = overview(items, [fridge], [], today);
+      expect(eatSoon.first).toEqual([]);
+      expect(supplies.later).toBeUndefined();
+    }
+  });
+});
+
+describe("Home progress", () => {
+  const empty = { thisMonth: { eaten: 0, frozen: 0, discarded: 0 } };
+  const saved = { currency: "EUR", savedCents: 159 };
+  it("skips empty charts even when a duplicate purchase was avoided", () => {
+    expect(progress(empty, today)).toBeNull();
+    expect(progress({ ...empty, impactThisMonth: saved }, today)).toEqual({
+      outcomes: null,
+      saved,
+      recap: null,
+    });
+    const thisMonth = { eaten: 1, frozen: 0, discarded: 0 };
+    expect(progress({ thisMonth }, today)?.outcomes).toEqual(thisMonth);
+  });
+
+  it("includes last month's savings for the first three days, across New Year", () => {
+    const household = { ...empty, impactLastMonth: saved };
+    expect(progress(household, today)?.recap).toEqual({ month: "2025-12-03", impact: saved });
+    expect(progress(household, "2026-01-04")).toBeNull();
+  });
+});
