@@ -18,12 +18,16 @@ import {
 import type { FoodChoice, Location, ReceiptItem } from "../ui/model";
 import {
   commitReceipt,
+  currentStep,
   hintedFood,
   printedHint,
   type ReceiptReview,
   receipt,
   receiptReview,
   reviewedLines,
+  reviewSteps,
+  teaches,
+  unitsToAdd,
 } from "./receipt";
 import { type UnpackState, unpack } from "./unpack";
 
@@ -37,6 +41,58 @@ function added(state: ReceiptReview): string[] {
         : c.type,
   );
 }
+
+describe("reviewSteps", () => {
+  const open = (state: ReceiptReview) =>
+    Object.fromEntries(reviewSteps(state.rows).map((step) => [step.kind, step.open]));
+
+  it("counts lines without a food, ticked guesses and the packs to add, in that order", () => {
+    const state = review([milkLine, creamLine, waterLine, bagLine]);
+
+    expect(reviewSteps(state.rows)).toEqual([
+      { kind: "match", open: 1 },
+      { kind: "check", open: 1 },
+      { kind: "add", open: 3 },
+    ]);
+  });
+
+  it("follows each answer", () => {
+    const lines = [milkLine, creamLine, waterLine];
+    const pickWater = { type: "pick", index: 2, food: water } as const;
+
+    expect(open(review(lines, [pickWater]))).toEqual({ match: 0, check: 1, add: 5 });
+    expect(open(review(lines, [{ type: "not_food", index: 2 }]))).toEqual({
+      match: 0,
+      check: 1,
+      add: 3,
+    });
+    expect(open(review(lines, [{ type: "pick", index: 1, food: milk }]))).toEqual({
+      match: 1,
+      check: 0,
+      add: 3,
+    });
+  });
+
+  it("asks nothing about a guess that is left out", () => {
+    const state = review([creamLine], [{ type: "toggle", index: 0 }]);
+
+    expect(open(state)).toEqual({ match: 0, check: 0, add: 0 });
+    expect(unitsToAdd(state.rows)).toBe(0);
+  });
+});
+
+describe("currentStep", () => {
+  const on = (items: ReceiptItem[]) => currentStep(reviewSteps(review(items).rows));
+
+  it.each([
+    ["a line without a food", [milkLine, creamLine, waterLine], "match"],
+    ["a guess, once every line has a food", [milkLine, creamLine], "check"],
+    ["adding, once nothing is open", [milkLine], "add"],
+    ["adding, even with nothing to add", [bagLine], "add"],
+  ])("is on %s", (_, items, step) => {
+    expect(on(items)).toBe(step);
+  });
+});
 
 describe("receipt review list", () => {
   it("reuses a saved or queued food only for the same name and category", () => {
@@ -121,6 +177,19 @@ describe("receipt review list", () => {
       "add water×2 pantry NATURELLE",
       "link NATURELLE=water NATURELLE",
     ]);
+  });
+
+  it("says a line is taught only where the member chose, and only while it is added", () => {
+    const taught = (state: ReceiptReview) => state.rows.filter(teaches).map((row) => row.name);
+    const lines = [milkLine, creamLine, waterLine, bagLine];
+    // A match, a guess and a line Speis already knows is not food are all Speis's own.
+    expect(taught(review(lines))).toEqual([]);
+    const chosen = review(lines, [
+      { type: "pick", index: 2, food: water },
+      { type: "not_food", index: 1 },
+    ]);
+    expect(taught(chosen)).toEqual(["SAHNE", "NATURELLE"]);
+    expect(taught(receipt(chosen, { type: "toggle", index: 2 }, context()))).toEqual(["SAHNE"]);
   });
 
   it("gives every line with the same text the picked food and links the text once", () => {

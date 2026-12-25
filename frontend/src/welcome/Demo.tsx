@@ -15,6 +15,9 @@ import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
 const SCAN_MS = 1200;
 
+/** Whether someone went through the practice or left it before the end. */
+export type PracticeOutcome = "finished" | "skipped";
+
 /** Where the demo is. Nothing it holds ever leaves this screen. */
 type Phase =
   | { kind: "intro" }
@@ -39,7 +42,7 @@ export function Demo({
   sample: Sample;
   locations: readonly Location[];
   progress: Progress;
-  onDone: () => void;
+  onDone: (outcome: PracticeOutcome) => void;
   onBack?: () => void;
 }) {
   const { t } = useTranslation();
@@ -134,14 +137,14 @@ export function Demo({
   }
 
   if (phase.kind === "learned") {
-    return <Learned taught={phase.taught} progress={progress} onDone={onDone} />;
+    return <Learned taught={phase.taught} progress={progress} onDone={() => onDone("finished")} />;
   }
 
   return (
     <Page
       progress={progress}
       onBack={onBack}
-      headerAction={<Quiet onClick={onDone}>{t("flows.welcome.demo.skip")}</Quiet>}
+      headerAction={<Quiet onClick={() => onDone("skipped")}>{t("flows.welcome.demo.skip")}</Quiet>}
       footer={
         <div className="receipt-demo-action">
           <PrimaryButton
@@ -158,7 +161,7 @@ export function Demo({
       }
     >
       <div className="[@media(max-height:700px)]:[&_h1]:text-xl">
-        <Heading title={t("flows.welcome.demo.title")} body={t("flows.welcome.demo.body")} />
+        <Heading title={t("flows.welcome.demo.title")} />
       </div>
       <div className="relative my-auto overflow-hidden rounded-3xl bg-brand-soft px-4 py-5 [@media(max-height:740px)]:py-3">
         <PaperReceipt sample={sample} />
@@ -188,15 +191,15 @@ export function Learned({
   const lotName = useLotName();
   const steps = [
     {
-      title: t("flows.welcome.demo.matchTitle"),
+      title: t("add.receipt.steps.matchTitle"),
       body: t("flows.welcome.demo.matchBody"),
       fixes: taught.filter(
         (line) => line.original === "unknown" && line.food && line.key !== "grapes",
       ),
     },
     {
-      title: t("flows.welcome.demo.checkTitle"),
-      body: t("flows.welcome.demo.checkBody"),
+      title: t("add.receipt.steps.checkTitle"),
+      body: t("add.receipt.steps.checkBody"),
       fixes: taught.filter((line) => line.food && line.original === "suggested"),
     },
     {
@@ -210,8 +213,8 @@ export function Learned({
       fixes: taught.filter((line) => !line.food),
     },
     {
-      title: t("flows.welcome.demo.addTitle"),
-      body: t("flows.welcome.demo.addBody"),
+      title: t("add.receipt.steps.addTitle"),
+      body: t("add.receipt.steps.addBody"),
       fixes: taught.filter((line) => line.food && line.original === "known"),
     },
   ];

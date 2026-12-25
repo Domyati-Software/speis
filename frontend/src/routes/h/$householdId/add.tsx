@@ -57,6 +57,7 @@ import { useReceiptImport } from "../../../add/useReceiptImport";
 import { type PreviousReview, useReceiptMoves } from "../../../add/useReceiptMoves";
 import { WaitingReceipts } from "../../../add/WaitingReceipts";
 import { creationCommands, newId, nowIso } from "../../../data/commands";
+import { rememberReceiptStepsClosed } from "../../../data/device";
 import { codeTail } from "../../../data/map";
 import {
   useCommands,
@@ -503,6 +504,8 @@ function Unpack({
       : null;
     if (leaving) saveAndLeave(undoRecap !== null);
     if (entries.length === 0) return;
+    // Without the recap nothing else remembers that the first receipt is in.
+    if (!leaving) rememberReceiptStepsClosed(householdId);
     toast({
       message: t("add.receipt.added", { count: addedCount(entries) }),
       undo: () => {

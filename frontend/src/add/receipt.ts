@@ -85,6 +85,42 @@ export function acceptsLine(line: ReceiptRow["line"]): boolean {
   return line.kind === "not_food" || (line.kind === "food" && line.checked);
 }
 
+/** The packs of every checked line, which is what the add button says. */
+export function unitsToAdd(rows: readonly ReceiptRow[]): number {
+  return rows.reduce(
+    (sum, { line, units }) => sum + (line.kind === "food" && line.checked ? units : 0),
+    0,
+  );
+}
+
+/**
+ * One thing to do on a review, and how much of it there is: lines without a food, checked foods
+ * Speis guessed, and packs to add.
+ */
+export type ReviewStep = { kind: "match" | "check" | "add"; open: number };
+
+export function reviewSteps(rows: readonly ReceiptRow[]): ReviewStep[] {
+  const lines = rows.map((row) => row.line);
+  return [
+    { kind: "match", open: lines.filter((line) => line.kind === "needs_food").length },
+    {
+      kind: "check",
+      open: lines.filter((line) => line.kind === "food" && line.checked && line.suggested).length,
+    },
+    { kind: "add", open: unitsToAdd(rows) },
+  ];
+}
+
+/** Adding is never done while the review is open: its button closes the review. */
+export function stepDone({ kind, open }: ReviewStep): boolean {
+  return kind !== "add" && open === 0;
+}
+
+/** The step the person is on: the first one that is not done. */
+export function currentStep(steps: readonly ReviewStep[]): ReviewStep["kind"] | undefined {
+  return steps.find((step) => !stepDone(step))?.kind;
+}
+
 export type ReceiptReview = {
   rows: ReceiptRow[];
   /** What the server already remembers for a text. */
@@ -479,6 +515,16 @@ export function receipt(
       );
     }
   }
+}
+
+/**
+ * Whether the member taught Speis this line: they chose its food or said it is not food, and
+ * adding the receipt links the printed text to that. A match or a guess left as it was, and a
+ * line that is never linked, teach nothing.
+ */
+export function teaches({ text, line, edits }: ReceiptRow): boolean {
+  if (text === null || !acceptsLine(line)) return false;
+  return edits?.choice === (line.kind === "food" ? "food" : "not_food");
 }
 
 /**

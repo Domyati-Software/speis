@@ -1,5 +1,11 @@
-import { useSyncExternalStore } from "react";
-import { firstReceiptSeen, forgetFirstReceipt, rememberFirstReceipt } from "../data/device";
+import { useState, useSyncExternalStore } from "react";
+import {
+  firstReceiptSeen,
+  forgetFirstReceipt,
+  receiptStepsClosed,
+  rememberFirstReceipt,
+  rememberReceiptStepsClosed,
+} from "../data/device";
 import type { IsoDate } from "../ui/model";
 import type { SessionEntry } from "./unpack";
 
@@ -56,6 +62,21 @@ export function recapsFirstReceipt(
     totalAdded !== undefined &&
     totalAdded < NEW_HOUSEHOLD_ITEMS
   );
+}
+
+/** Whether a review explains its steps, by the same rule as the recap, and how to close that. */
+export function useReceiptSteps(
+  householdId: string,
+  totalAdded: number | null | undefined,
+): { onClose: () => void } | undefined {
+  const [closed, setClosed] = useState(() => receiptStepsClosed(householdId));
+  if (closed || !recapsFirstReceipt(householdId, totalAdded)) return undefined;
+  return {
+    onClose: () => {
+      rememberReceiptStepsClosed(householdId);
+      setClosed(true);
+    },
+  };
 }
 
 // The receipt is added on the add screen, and Eat soon shows the recap.

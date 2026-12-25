@@ -51,7 +51,9 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(list.getByRole("button", { name: /^Lebensmittel ändern: / }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
-  await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
+  await expect(
+    list.getByRole("listitem").filter({ hasText: "Lebensmittel zuordnen" }),
+  ).toContainText("1 offen");
 
   // A line still without a food is left out, so adding asks first.
   await list.getByRole("button", { name: "3 hinzufügen" }).click();

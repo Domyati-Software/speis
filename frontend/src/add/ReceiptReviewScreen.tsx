@@ -1,12 +1,13 @@
 import { useBlocker } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useReviewCapture, useThrowAwayReceipt } from "../data/queries";
+import { useHousehold, useReviewCapture, useThrowAwayReceipt } from "../data/queries";
 import type { Command } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import type { Receipt, ScanResult } from "../ui/model";
 import { useToast } from "../ui/toast";
 import { LeaveReceiptSheet } from "./AddPage";
+import { useReceiptSteps } from "./firstReceipt";
 import { ReceiptList } from "./ReceiptList";
 import {
   commitReceipt,
@@ -50,6 +51,7 @@ export function ReceiptReviewScreen({
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
   const change = useServerChange();
+  const steps = useReceiptSteps(householdId, useHousehold(householdId).data?.totalAdded);
   const [review, setReview] = useState(() => {
     const current = receiptReview(read, context);
     return original
@@ -120,6 +122,7 @@ export function ReceiptReviewScreen({
         householdId={householdId}
         locations={context.locations}
         resolveBarcode={resolveBarcode}
+        steps={steps}
         onMove={
           moves.home && waitingId
             ? { name: moves.home.name, open: () => moves.open({ id: waitingId, review }) }

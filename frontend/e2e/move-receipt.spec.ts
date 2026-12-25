@@ -130,7 +130,9 @@ test("a pending custom food needs a destination choice, and undo restores the or
   await product.getByRole("button", { name: "Für Bon verwenden" }).click();
   await list.getByRole("button", { name: /Verschieben/ }).click();
   await choose(page);
-  await expect(list.getByText("1 Artikel muss in diesem Haushalt geprüft werden.")).toBeVisible();
+  await expect(
+    list.getByRole("listitem").filter({ hasText: "Lebensmittel zuordnen" }),
+  ).toContainText("1 offen");
   await page.getByRole("button", { name: "Rückgängig" }).click();
   await expect(list.getByRole("checkbox", { name: /Bio Feldsalat/ })).toBeChecked();
   await list.getByRole("button", { name: "1 hinzufügen" }).click();

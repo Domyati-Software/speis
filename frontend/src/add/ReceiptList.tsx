@@ -32,12 +32,15 @@ import { DraftForm, useExpiryLine, VariantMissing } from "./DraftForm";
 import { openingQuery } from "./lineSearch";
 import { NewProduct, type NewProductAdd } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
+import { ReceiptSteps } from "./ReceiptSteps";
 import {
   canScanPackage,
   hintedFood,
   printedHint,
   type ReceiptEvent,
   type ReceiptRow,
+  teaches,
+  unitsToAdd,
 } from "./receipt";
 import { isFrozenProductName, variantMissing } from "./unpack";
 
@@ -103,6 +106,7 @@ export function ReceiptList({
   onLater,
   onMove,
   guide,
+  steps,
   finish,
 }: {
   rows: readonly ReceiptRow[];
@@ -125,6 +129,8 @@ export function ReceiptList({
     current: GuideStep | undefined;
     skip: string;
   };
+  /** Says what to do on a household's first receipt. The guide does that itself. */
+  steps?: { onClose: () => void };
   finish?: ReceiptFinish;
 }) {
   const { t } = useTranslation();
@@ -165,7 +171,7 @@ export function ReceiptList({
   const step = nonFood ? undefined : target;
   const lookup = step?.kind === "pick" ? step : undefined;
   const targetIsFood = target && rows[target.index]?.line.kind === "food";
-  const count = foods.reduce((sum, { row, line }) => sum + (line.checked ? row.units : 0), 0);
+  const count = unitsToAdd(rows);
   const already = foods.filter(({ line }) => line.recent?.full);
   const remaining = foods.filter(({ line }) => !line.recent?.full);
   const done = already.length > 0 && !remaining.length && !needsFood.length && !count;
@@ -242,6 +248,7 @@ export function ReceiptList({
       key={index}
       name={row.name}
       line={line}
+      remembered={teaches(row)}
       highlight={target?.index === index}
       inactive={!!correction?.locked || !!overview || (!!target && target.index !== index)}
       onToggle={() => onChange({ type: "toggle", index })}
@@ -337,7 +344,10 @@ export function ReceiptList({
             <MissingNotice missing={missing} />
           </p>
         )}
-        {needsFood.length > 0 && !guide && (
+        {steps && !guide && (
+          <ReceiptSteps rows={rows} correcting={!!correction} onClose={steps.onClose} />
+        )}
+        {needsFood.length > 0 && !guide && !steps && (
           <p className="m-0 text-sm font-semibold text-ink-2">
             {t(
               needsFood.some(({ row }) => row.line.kind === "needs_food" && row.line.unavailable)
@@ -450,8 +460,9 @@ export function ReceiptList({
           <Group title={`${t("add.receipt.notFood")} · ${notFood.length}`} collapsible>
             {notFood.map(({ row, index }) => (
               <li key={index} className="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3.5">
-                <span className="min-w-0 flex-1 break-words font-semibold text-ink-2">
-                  {row.name}
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-semibold text-ink-2">{row.name}</span>
+                  {teaches(row) && <Remembered />}
                 </span>
                 <button
                   type="button"
@@ -747,6 +758,17 @@ function Group({
   );
 }
 
+/** Said on a row the member just taught: Speis links this printed line when the receipt is added. */
+function Remembered() {
+  const { t } = useTranslation();
+  return (
+    <span className="flex items-center gap-1 text-xs font-extrabold text-brand-ink">
+      <Icon name="check" size={12} strokeWidth={3} className="pop-in shrink-0" />
+      {t("add.receipt.remembered")}
+    </span>
+  );
+}
+
 /**
  * A line with a food. A food Speis guessed says so, shows the whole printed line, so the line
  * can tell a wrong guess, and offers "Ändern" to pick another food. Tapping the row opens it.
@@ -756,12 +778,15 @@ function FoodRow({
   highlight,
   inactive,
   line,
+  remembered,
   onToggle,
   onOpen,
   onPickOther,
 }: {
   name: string;
   line: FoodLine;
+  /** The member chose this food for the line, and Speis did not know it before. */
+  remembered: boolean;
   highlight: boolean;
   inactive: boolean;
   onToggle: () => void;
@@ -835,6 +860,7 @@ function FoodRow({
             {hint && (
               <span className="block break-words text-xs font-semibold text-ink-2">{hint}</span>
             )}
+            {remembered && <Remembered />}
             <span className="block truncate text-xs font-semibold text-ink-2">
               {suggested && (
                 <span className="mr-1.5 inline-block rounded-full bg-amber-fill px-1.5 text-micro font-extrabold leading-5 text-amber-fill-ink">

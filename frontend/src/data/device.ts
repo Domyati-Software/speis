@@ -87,6 +87,25 @@ export function forgetFirstReceipt(householdId: string) {
   }
 }
 
+const RECEIPT_STEPS_PREFIX = "speis.receiptStepsClosed.";
+
+/** Whether this device closed the "how this works" block on the household's receipt review. */
+export function receiptStepsClosed(householdId: string): boolean {
+  try {
+    return localStorage.getItem(`${RECEIPT_STEPS_PREFIX}${householdId}`) !== null;
+  } catch {
+    return true;
+  }
+}
+
+export function rememberReceiptStepsClosed(householdId: string) {
+  try {
+    localStorage.setItem(`${RECEIPT_STEPS_PREFIX}${householdId}`, new Date().toISOString());
+  } catch {
+    return;
+  }
+}
+
 export const WELCOME_STEPS = ["intro", "demo", "home", "notify", "household"] as const;
 export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 /**
