@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useId, useRef, useState } fr
 import { useTranslation } from "react-i18next";
 import { ApiError } from "../data/api";
 import { keys, useData } from "../data/queries";
+import { receive } from "../data/receive";
 import type { ImportedEbon } from "../data/speis";
 import { Icon } from "../ui/Icon";
 import { useLanguage, useToday } from "../ui/parts";
@@ -226,7 +227,7 @@ function Entry({
     retry: false,
     onSuccess: (_, kind) => {
       if (kind !== "undo") {
-        client.setQueryData<ImportedEbon[]>(keys.imports(householdId), (old) =>
+        receive<ImportedEbon[]>(client, keys.imports(householdId), (old) =>
           old?.map((item) => (item.id === row.id ? { ...item, seen: true } : item)),
         );
       }

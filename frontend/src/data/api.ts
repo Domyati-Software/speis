@@ -18,6 +18,9 @@ function detailOf(error: unknown): string | null {
   return null;
 }
 
+/** The person may not have what they asked for, for example after they left the household. */
+export const isRefusal = (status: number) => [401, 403, 404].includes(status);
+
 async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   const { data, error, response } = await call;
   if (!response.ok) throw new ApiError(response.status, detailOf(error));
@@ -36,6 +39,7 @@ export function createApiData(
   baseUrl = "",
   session?: {
     userId: string;
+    answered: () => void;
     expired: () => void;
     active: () => boolean;
   },
@@ -53,6 +57,7 @@ export function createApiData(
       },
       onResponse({ response }) {
         if (!session.active()) throw new ApiError(401, null);
+        if (response.ok || isRefusal(response.status)) session.answered();
         if (response.status === 401) session.expired();
       },
     });

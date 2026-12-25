@@ -138,7 +138,7 @@ A notice tells the household that something came in: a receipt by mail, an autom
 
 - Put them directly under the page heading, above the lists, tiles and statistics. They may push that content off the first screen. Nothing else may push them down.
 - Keep that place at every width. On a wide screen they lead the first column. The order in the document is the same as on a phone, so the keyboard and a screen reader reach them first too.
-- Order them by what they change. What came in goes first, because it changes the stock: receipts to review, then automatic imports. What went stale follows: a fridge check that is due. A notice of one row, such as the basket, comes after both.
+- Order them by what they change. What came in goes first, because it changes the stock: receipts to review, then the questions after a shop, then automatic imports. What went stale follows: a fridge check that is due. A notice of one row, such as the basket, comes after both.
 - Show one only while it applies. Never show an empty one or one that counts zero. It leaves once it is dealt with or dismissed.
 - Keep each to one row with one way to act. A list, such as several receipts, gets a heading with its count and can be collapsed.
 - Say a thing once. While a to-do stands at the top, the content below does not offer the same action again.
@@ -148,7 +148,7 @@ A notice tells the household that something came in: a receipt by mail, an autom
 
 Home is the household's page. Use the household's name as the `page-title` and put `AvatarStack` beside it as the link to the members. The date and `WeekStreak` sit on the line above the name on a phone and at the far end of its line from 768 px.
 
-Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. Without a notice or a to-do, all three fit. [Notices and to-dos](#notices-and-to-dos) go above the card: receipts to look at and automatic imports first, then a fridge check that is due, then the first receipt recap and the basket. The offer goes last.
+Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. Without a notice or a to-do, all three fit. [Notices and to-dos](#notices-and-to-dos) go above the card: receipts to look at, the questions after a shop and automatic imports first, then a fridge check that is due, then the first receipt recap and the basket. The offer goes last.
 
 **Eat soon** is one `surface-group`. Its head is a `section-label` heading with the count chip, and under it one `text-lead` line that counts what is due. Its rows are compact:
 

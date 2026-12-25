@@ -1,15 +1,20 @@
+import { QueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Command, SpeisData } from "../data/speis";
+import { createSync } from "../data/sync";
 import { foodChoice, stockItem } from "../test/fixtures";
 import type { FoodChoice, StockItem } from "../ui/model";
 import {
   afterShop,
+  answeredLots,
   forgetShop,
   formatBookedAt,
   formatQuickDelay,
   hostedImportIds,
   nextReminderClock,
   parseCustomReminderTime,
+  rememberAnswer,
   rememberImports,
   rememberShop,
   toDatetimeLocal,
@@ -48,6 +53,7 @@ const shop: Bought[] = [{ id: "row", lot: newMilk.key }];
 function view(more: Partial<Parameters<typeof afterShop>[0]> & { stock: StockItem[] }) {
   return afterShop({
     shop,
+    answered: new Set(),
     foods,
     today,
     now,
@@ -62,9 +68,30 @@ describe("afterShop", () => {
   it("asks about the older lot the receipt replaced", () => {
     expect(view({ stock: [oldMilk, newMilk] })).toEqual({
       questions: [oldMilk],
+      total: 1,
       check: 0,
+      coversCheck: true,
       canRemind: false,
       bookedAt: null,
+    });
+  });
+
+  it("asks nothing more once more than three were answered", () => {
+    const answered = new Set(["one", "two", "three", "four"]);
+    const newButter = { ...newMilk, id: "new-butter", foodId: "butter" };
+    const butter = { ...oldMilk, id: "old-butter", foodId: "butter" };
+    const at = (item: StockItem) => ({ ...item, key: { ...item.key, food_id: item.foodId } });
+    const stock = [oldMilk, newMilk, at(butter), at(newButter)];
+    const both = [...shop, { id: "butter-row", lot: at(newButter).key }];
+    expect(view({ stock, shop: both })?.questions).toHaveLength(2);
+    expect(view({ stock, shop: both, answered })?.questions ?? []).toEqual([]);
+  });
+
+  it("covers the fridge check unless that would ask about more", () => {
+    expect(view({ stock: [oldMilk, newMilk, oldButter] })?.coversCheck).toBe(true);
+    expect(view({ stock: [oldMilk, newMilk, cheese] })).toMatchObject({
+      check: 0,
+      coversCheck: false,
     });
   });
 
@@ -101,7 +128,9 @@ describe("afterShop", () => {
 
     expect(view({ shop: null, stock: [oldMilk, newMilk, oldButter], remindAt })).toEqual({
       questions: [],
+      total: 0,
       check: 0,
+      coversCheck: false,
       canRemind: false,
       bookedAt: remindAt,
     });
@@ -117,6 +146,238 @@ describe("afterShop", () => {
 
   it("shows nothing without a receipt", () => {
     expect(view({ shop: null, stock: [oldMilk, newMilk, oldButter] })).toBeNull();
+  });
+});
+
+// Every row of the table on the count in docs/design.md, with the outbox the answers go through.
+describe("the count on the card", () => {
+  const [milk, butter, cream, yogurt] = ["milk", "butter", "cream", "yogurt"].map((food) =>
+    stockItem(`old-${food}`, food, {
+      addedOn: "2026-12-11",
+      confirmedOn: "2026-12-11",
+      openedOn: "2026-12-12",
+      expiresOn: "2026-12-19",
+    }),
+  ) as [StockItem, StockItem, StockItem, StockItem];
+  const opened = [milk, butter, cream];
+  const bought = [milk, butter, cream, yogurt].map((item) =>
+    stockItem(`new-${item.foodId}`, item.foodId, {
+      addedOn: today,
+      confirmedOn: today,
+      expiresOn: "2026-12-25",
+    }),
+  );
+  const kinds = new Map(
+    bought.map(({ foodId }) => [foodId, foodChoice(foodId, { kindDays: { fridge: 7 } })]),
+  );
+
+  /** A phone that just added a receipt with `count` of the foods, and the server it talks to. */
+  function phone(count = 3) {
+    const server = { online: true, refuses: false };
+    const data = {
+      stock: async () => ({ lots: [], shopping: [], trips: [] }),
+      foods: async () => ({ categories: [], foods: [], frequent: [] }),
+      send: async (_: string, commands: Command[]) => {
+        if (!server.online) throw new TypeError("offline");
+        return commands.map(({ id }) =>
+          server.refuses
+            ? { id, status: "rejected", reason: "stock_changed" }
+            : { id, status: "applied", reason: null },
+        );
+      },
+    } as Partial<SpeisData> as SpeisData;
+    const sync = createSync(data, new QueryClient(), null);
+    const receipt = () =>
+      rememberShop(
+        "home",
+        bought.slice(0, count).map((item) => ({ id: item.id, lot: item.key })),
+        today,
+      );
+    receipt();
+    let sent = 0;
+    return {
+      server,
+      sync,
+      receipt,
+      answer(item: StockItem) {
+        const commandId = `answer-${++sent}`;
+        const occurred_at = now.toISOString();
+        sync.enqueue("home", [
+          { command: { type: "confirm", id: commandId, occurred_at, lot: item.key } },
+        ]);
+        rememberAnswer("home", item.id, commandId);
+        return commandId;
+      },
+      /** What the card shows while the stock lists these older lots as not seen since. */
+      count(...open: StockItem[]) {
+        const state = todaysShopState("home", today);
+        const shown = view({
+          shop: state?.bought ?? null,
+          answered: answeredLots(state, sync.stands),
+          stock: [...open, ...bought],
+          foods: kinds,
+        });
+        if (!shown?.questions.length) return "no question";
+        const step = shown.total - shown.questions.length + 1;
+        return `${shown.questions[0]?.foodId} ${step} / ${shown.total}`;
+      },
+    };
+  }
+
+  afterEach(() => {
+    forgetShop("home");
+    vi.restoreAllMocks();
+  });
+  const refusal = () => vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+  it("counts an answer at the tap, also offline", async () => {
+    const { server, sync, answer, count } = phone();
+    expect(count(...opened)).toBe("milk 1 / 3");
+    server.online = false;
+    answer(milk);
+    expect(count(butter, cream)).toBe("butter 2 / 3");
+    await sync.settled();
+    expect(count(butter, cream)).toBe("butter 2 / 3");
+  });
+
+  it("stays when the server takes the answer", async () => {
+    const { sync, answer, count } = phone();
+    answer(milk);
+    await sync.settled();
+    expect(sync.entries()).toEqual([]);
+    expect(count(butter, cream)).toBe("butter 2 / 3");
+  });
+
+  it("drops an answer the server refused, also once its food is settled elsewhere", async () => {
+    refusal();
+    const { server, sync, answer, count } = phone();
+    server.refuses = true;
+    answer(milk);
+    expect(count(butter, cream)).toBe("butter 2 / 3");
+    await sync.settled();
+    expect(count(...opened)).toBe("milk 1 / 3");
+    expect(count(butter, cream)).toBe("butter 1 / 2");
+  });
+
+  it("counts the second answer after the first was refused", async () => {
+    refusal();
+    const { server, sync, answer, count } = phone();
+    server.refuses = true;
+    answer(milk);
+    await sync.settled();
+    server.refuses = false;
+    answer(milk);
+    await sync.settled();
+    expect(count(butter, cream)).toBe("butter 2 / 3");
+  });
+
+  it("drops an answer when its undo is tapped, before and after it was saved", async () => {
+    const { server, sync, answer, count } = phone();
+    server.online = false;
+    const waiting = answer(milk);
+    await sync.settled();
+    await sync.undo("home", waiting);
+    expect(count(...opened)).toBe("milk 1 / 3");
+    expect(count(butter, cream)).toBe("butter 1 / 2");
+
+    server.online = true;
+    const saved = answer(milk);
+    await sync.settled();
+    void sync.undo("home", saved);
+    expect(count(...opened)).toBe("milk 1 / 3");
+    expect(count(butter, cream)).toBe("butter 1 / 2");
+  });
+
+  it("leaves the answer out when the server takes the undo", async () => {
+    const { sync, answer, count } = phone();
+    const id = answer(milk);
+    await sync.settled();
+    void sync.undo("home", id);
+    await sync.settled();
+    expect(count(...opened)).toBe("milk 1 / 3");
+    expect(count(butter, cream)).toBe("butter 1 / 2");
+  });
+
+  it("counts the answer again when the server refuses the undo", async () => {
+    refusal();
+    const { server, sync, answer, count } = phone(4);
+    const id = answer(milk);
+    await sync.settled();
+    server.refuses = true;
+    void sync.undo("home", id);
+    expect(count(...opened, yogurt)).toBe("milk 1 / 3");
+    await sync.settled();
+    expect(count(butter, cream, yogurt)).toBe("butter 2 / 3");
+  });
+
+  it("leaves out a question settled outside the card, and keeps the step", () => {
+    const { count } = phone();
+    expect(count(milk, cream)).toBe("milk 1 / 2");
+    expect(count(butter, cream)).toBe("butter 1 / 2");
+  });
+
+  it("asks again, and counts once, what another phone undid", async () => {
+    const { sync, answer, count } = phone();
+    answer(milk);
+    await sync.settled();
+    expect(count(...opened)).toBe("milk 1 / 3");
+    expect(count(butter, cream)).toBe("butter 2 / 3");
+  });
+
+  it("grows when a second open pack of the same food comes up", () => {
+    const { answer, count } = phone(2);
+    const second = { ...milk, id: "second-milk", key: { ...milk.key, expires_on: "2026-12-20" } };
+    expect(count(milk, second, butter)).toBe("milk 1 / 2");
+    answer(milk);
+    expect(count(second, butter)).toBe("milk 2 / 3");
+  });
+
+  it("asks three at most: an answer makes no room for a fourth, a food settled elsewhere does", () => {
+    const { answer, count } = phone(4);
+    expect(count(...opened, yogurt)).toBe("milk 1 / 3");
+    expect(count(butter, cream, yogurt)).toBe("butter 1 / 3");
+    expect(count(yogurt)).toBe("yogurt 1 / 1");
+    answer(milk);
+    expect(count(butter, cream, yogurt)).toBe("butter 2 / 3");
+    answer(butter);
+    answer(cream);
+    expect(count(yogurt)).toBe("no question");
+  });
+
+  it("starts over with a new receipt, whatever becomes of the earlier answers", async () => {
+    refusal();
+    const { server, sync, receipt, answer, count } = phone();
+    const id = answer(milk);
+    await sync.settled();
+    receipt();
+    expect(count(butter, cream)).toBe("butter 1 / 2");
+    server.refuses = true;
+    void sync.undo("home", id);
+    await sync.settled();
+    expect(count(butter, cream)).toBe("butter 1 / 2");
+  });
+
+  it("is forgotten by a reload, and a mailed receipt comes back with what is still open", async () => {
+    phone().answer(milk);
+    vi.resetModules();
+    const reloaded = await import("./afterShop");
+    expect(reloaded.todaysShopState("home", today)).toBeNull();
+    const items = bought.slice(0, 3).map((item) => ({
+      event_id: item.id,
+      name: item.foodId,
+      units: 1,
+      ...item.key,
+      variant: null,
+    }));
+    reloaded.rememberImports("home", [{ id: "ebon", items }], today);
+    expect(reloaded.todaysShopState("home", today)?.answers).toEqual([]);
+  });
+
+  it("is forgotten when the card is closed", () => {
+    const { answer, count } = phone();
+    answer(milk);
+    forgetShop("home");
+    expect(count(butter, cream)).toBe("no question");
   });
 });
 
@@ -187,6 +448,7 @@ describe("hostedImportIds", () => {
   const shopState = {
     bought: [{ id: "event", lot: newMilk.key }],
     importIds: ["ebon-1", "ebon-2"],
+    answers: [],
     day: today,
   };
   const imports = [
@@ -196,8 +458,22 @@ describe("hostedImportIds", () => {
   ];
 
   it("hosts fresh unseen and un-undone imports when the card has questions or a check", () => {
-    const withQuestion = { questions: [oldMilk], check: 0, canRemind: false, bookedAt: null };
-    const withCheck = { questions: [], check: 2, canRemind: true, bookedAt: null };
+    const withQuestion = {
+      questions: [oldMilk],
+      total: 1,
+      check: 0,
+      coversCheck: true,
+      canRemind: false,
+      bookedAt: null,
+    };
+    const withCheck = {
+      questions: [],
+      total: 0,
+      check: 2,
+      coversCheck: true,
+      canRemind: true,
+      bookedAt: null,
+    };
 
     expect([...hostedImportIds(shopState, withQuestion, imports)]).toEqual(["ebon-1"]);
     expect([...hostedImportIds(shopState, withCheck, imports)]).toEqual(["ebon-1"]);
@@ -206,7 +482,9 @@ describe("hostedImportIds", () => {
   it("hosts nothing when the card is hidden, disabled, or only shows a booked reminder", () => {
     const bookedOnly = {
       questions: [],
+      total: 0,
       check: 0,
+      coversCheck: false,
       canRemind: false,
       bookedAt: "2026-12-18T19:00:00",
     };
@@ -217,7 +495,14 @@ describe("hostedImportIds", () => {
     expect(
       hostedImportIds(
         shopState,
-        { questions: [oldMilk], check: 0, canRemind: false, bookedAt: null },
+        {
+          questions: [oldMilk],
+          total: 1,
+          check: 0,
+          coversCheck: true,
+          canRemind: false,
+          bookedAt: null,
+        },
         [{ id: "ebon-1", seen: false, undone: true }],
       ).size,
     ).toBe(0);
