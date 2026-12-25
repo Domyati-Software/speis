@@ -128,6 +128,8 @@ test("a place that folds has the same heading as any other group, in light and d
       const { color, fontSize, fontWeight } = getComputedStyle(words?.parentElement as Element);
       return { color, fontSize, fontWeight };
     });
+  // Until the food is loaded nothing folds, and every heading is still to be replaced.
+  await expect(fold).toBeVisible();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     await expect(page.locator("html")).toHaveAttribute("data-app-theme", colorScheme);
