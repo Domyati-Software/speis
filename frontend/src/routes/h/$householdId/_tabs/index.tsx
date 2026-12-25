@@ -63,7 +63,7 @@ function Home() {
           })
         }
       />
-      <AfterShopCard householdId={householdId} place="home" />
+      <AfterShopCard householdId={householdId} />
       <EbonImports householdId={householdId} />
       {checkDue > 0 && !asked && <FridgeCheckNotice householdId={householdId} count={checkDue} />}
       <FirstReceiptRecap householdId={householdId} />

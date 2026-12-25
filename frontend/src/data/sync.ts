@@ -188,8 +188,8 @@ export function createSync(
   let entries: readonly OutboxEntry[] = [];
   const inFlight = new Set<OutboxEntry>();
   const snapshots = new Map<string, Snapshot>();
-  /** What the server took since the app opened, and the undos sent for each command. */
-  const taken = new Set<string>();
+  /** The commands the server took since the app opened, and the undos sent for each command. */
+  const accepted = new Set<string>();
   const undos = new Map<string, string[]>();
   const resultsListeners = new Set<(result: CommandResult) => void>();
   const listeners = new Set<() => void>();
@@ -207,7 +207,7 @@ export function createSync(
     notify();
   }
 
-  const holds = (id: string) => taken.has(id) || entries.some((e) => e.command.id === id);
+  const holds = (id: string) => accepted.has(id) || entries.some((e) => e.command.id === id);
 
   function noteUndo(commandId: string, undoId: string) {
     undos.set(commandId, [...(undos.get(commandId) ?? []), undoId]);
@@ -354,9 +354,10 @@ export function createSync(
       if (account !== session) return;
       for (const result of results) {
         for (const listener of resultsListeners) listener(result);
-        if (result.status !== "rejected") taken.add(result.id);
-        else {
+        if (result.status === "rejected") {
           console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
+        } else {
+          accepted.add(result.id);
         }
       }
     } catch (error) {
@@ -380,7 +381,7 @@ export function createSync(
       if (!claim || account !== session || revoked.has(householdId)) return false;
       // Another tab sent the rest or took it back, and only that tab knows which.
       const own = new Set(claim.entries);
-      for (const entry of batch) if (!entry.sent && !own.has(entry)) taken.add(entry.command.id);
+      for (const entry of batch) if (!entry.sent && !own.has(entry)) accepted.add(entry.command.id);
       if (claim.entries.length)
         await submit(
           householdId,
@@ -620,7 +621,7 @@ export function createSync(
       cancelling.clear();
       entries = [];
       snapshots.clear();
-      taken.clear();
+      accepted.clear();
       undos.clear();
       for (const listener of listeners) listener();
       await outbox.close(disposition);

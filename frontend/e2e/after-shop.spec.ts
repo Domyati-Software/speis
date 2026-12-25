@@ -491,8 +491,8 @@ const imported = (page: Page) =>
 
 /**
  * Settles `lots` on another device, mails `items`, and lets Home's next look find the receipt.
- * The page still has the stock from before, read to the end. With `late`, the current one reaches it only once
- * the receipt is on screen.
+ * The page still has the stock from before, read to the end. With `late`, the current one reaches
+ * it only once the receipt is on screen.
  */
 async function settledElsewhereThenMailed(
   page: Page,

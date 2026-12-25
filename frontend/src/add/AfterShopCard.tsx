@@ -4,7 +4,6 @@ import { useTranslation } from "react-i18next";
 import { useChangeCheckReminder } from "../data/checkReminder";
 import { useServerChange } from "../household/parts";
 import { Icon } from "../ui/Icon";
-import type { IsoDate } from "../ui/model";
 import { listMotion } from "../ui/motion";
 import { PrimaryButton, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
@@ -28,39 +27,6 @@ import { useAfterShopView } from "./useAfterShop";
 const MINUTE = 60 * 1000;
 const ACTION = "pressable action-inline";
 const REMINDER = `${ACTION} action-outline min-w-max grow basis-[calc(50%-0.25rem)] px-2.5 @lg:grow-0 @lg:basis-auto`;
-
-/**
- * After a receipt was added: steps through the older lots it probably replaced one at a time, and
- * offers the fridge check now, a configurable quick reminder, or a custom time picker. Every
- * answer is one tap, and none is needed: what stays unanswered is asked by the next fridge check.
- * A reminder that is booked shows on Home until it goes out, with a way to cancel it.
- *
- * Home places it among its notices, under the household's name. Every other tab gets it above
- * the page.
- */
-export function AfterShopCard({
-  householdId,
-  place,
-}: {
-  householdId: string;
-  place: "home" | "tab";
-}) {
-  const today = useToday();
-  const shop = useShopState(householdId, today);
-  const onHome = useMatch({
-    from: "/h/$householdId/_tabs/",
-    shouldThrow: false,
-    select: () => true,
-  });
-  if (place === "tab" && (onHome || !shop)) return null;
-  return (
-    <AfterShopCardBody
-      householdId={householdId}
-      today={today}
-      className={place === "tab" ? "mx-4 mt-4" : ""}
-    />
-  );
-}
 
 function defaultCustomTime(delayMinutes: number): string {
   const base = Date.now() + Math.max(delayMinutes, 120) * MINUTE;
@@ -159,16 +125,21 @@ function PickReminderTimeSheet({
   );
 }
 
-function AfterShopCardBody({
+/**
+ * After a receipt was added: steps through the older lots it probably replaced one at a time, and
+ * offers the fridge check now, a configurable quick reminder, or a custom time picker. Every
+ * answer is one tap, and none is needed: what stays unanswered is asked by the next fridge check.
+ * A reminder that is booked shows on Home until it goes out, with a way to cancel it.
+ */
+export function AfterShopCard({
   householdId,
-  today,
-  className,
+  className = "",
 }: {
   householdId: string;
-  today: IsoDate;
-  className: string;
+  className?: string;
 }) {
   const { t } = useTranslation();
+  const today = useToday();
   const language = useLanguage();
   const { me, household, activeShop, view, now } = useAfterShopView(householdId, today);
   const { data: imports } = useEbonImports(householdId, {
@@ -326,4 +297,16 @@ function AfterShopCardBody({
       )}
     </section>
   );
+}
+
+/** The card above the page on every tab but Home, which places it among its own notices. */
+export function TabAfterShopCard({ householdId }: { householdId: string }) {
+  const shop = useShopState(householdId, useToday());
+  const onHome = useMatch({
+    from: "/h/$householdId/_tabs/",
+    shouldThrow: false,
+    select: () => true,
+  });
+  if (onHome || !shop) return null;
+  return <AfterShopCard householdId={householdId} className="mx-4 mt-4" />;
 }

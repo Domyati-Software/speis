@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { AfterShopCard } from "../../../../add/AfterShopCard";
+import { TabAfterShopCard } from "../../../../add/AfterShopCard";
 import { AppHeader } from "../../../../ui/AppHeader";
 import { UpdateBanner } from "../../../../ui/UpdateBanner";
 
@@ -14,7 +14,7 @@ function TabsLayout() {
       <UpdateBanner />
       <AppHeader householdId={householdId} />
       <main className="frame-wide pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-4 lg:pb-12">
-        <AfterShopCard householdId={householdId} place="tab" />
+        <TabAfterShopCard householdId={householdId} />
         <Outlet />
       </main>
     </>
