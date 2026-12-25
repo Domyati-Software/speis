@@ -18,6 +18,7 @@ from PIL import Image, ImageOps
 
 from speis.receipts.columns import reseated, text
 from speis.receipts.generic import parse_document
+from speis.receipts.letters import printed
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
 from speis.receipts.stores import read_receipt
 
@@ -187,7 +188,7 @@ def _reads(transcript: list[str]) -> bool:
 def upright(content: bytes) -> tuple[list[Word], Image.Image]:
     """What OCR finds on the image turned upright, and the image it read."""
     image, read = upright_image(content)
-    return [box_word(text, box) for text, box in read.boxes], image
+    return [box_word(printed(text), box) for text, box in read.boxes], image
 
 
 def opened(content: bytes) -> Image.Image:
