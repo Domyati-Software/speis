@@ -187,7 +187,10 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
     - text: Dazu 1 Artikel nicht doppelt gekauft
   `);
 
-  await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
+  await page
+    .getByRole("group", { name: "Zeitraum" })
+    .getByRole("button", { name: "3 Monate" })
+    .click();
   await expect(hero.getByRole("heading")).toHaveText(
     "In den letzten 3 Monaten 21 Artikel gerettet",
   );
