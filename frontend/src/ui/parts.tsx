@@ -257,6 +257,7 @@ export function ExpiryStack({
   const today = useToday();
   const badge = expiryBadge(item, today, t, language);
   const row = layout !== "detail";
+  const passed = isExpired(item, today);
   // Keep the German abbreviation next to the duration. Past dates retain their full caption.
   const short =
     row &&
@@ -266,31 +267,36 @@ export function ExpiryStack({
     !item.estimated &&
     !badge.check;
   const caption =
-    row && item.dateKind === "use_by" && item.expiresOn && !isExpired(item, today)
+    row && item.dateKind === "use_by" && item.expiresOn && !passed
       ? t("badge.useBy")
       : badge.caption;
-  const placement =
-    layout === "home"
-      ? "ml-auto items-center gap-1.5"
-      : row
-        ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]"
-        : "flex-col items-end gap-[3px]";
+  const label = short ? (
+    <>
+      <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
+        {t("badge.bestBeforeShort")}
+      </span>
+      <span className="sr-only">{t("badge.bestBeforeLong")}</span>
+    </>
+  ) : (
+    caption
+  );
+  if (layout === "home") {
+    // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
+    const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
+    return (
+      <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
+        {caption && <span className={spelled}>{label}</span>}
+        <Pill badge={badge} />
+      </span>
+    );
+  }
   return (
     <span
-      className={`flex shrink-0 ${placement} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
+      className={`flex shrink-0 ${row ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]" : "flex-col items-end gap-[3px]"} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
     >
       {caption && (
         <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
-          {short ? (
-            <>
-              <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
-                {t("badge.bestBeforeShort")}
-              </span>
-              <span className="sr-only">{t("badge.bestBeforeLong")}</span>
-            </>
-          ) : (
-            caption
-          )}
+          {label}
         </span>
       )}
       <Pill badge={badge} />

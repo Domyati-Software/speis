@@ -10,7 +10,6 @@ import { HOLDABLE, SLOP, useLongPress } from "./longPress";
 import { agoLabel, displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
 import { tracksWholePacks, wholePackLabel } from "./packQuantities";
 import {
-  Avatar,
   ExpiryStack,
   LevelLabel,
   Tile,
@@ -92,34 +91,42 @@ export function useStockAction(householdId: string) {
   };
 }
 
+/** Where a lot is and how much is left, after its date. A full lot says nothing about its amount. */
 function StockMeta({ item }: { item: StockItem }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
   const kind = useLotKind()(item, item.variant);
+  const part = "mr-2 inline-flex items-center gap-[3px] align-middle last:mr-0";
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink-2">
-      {kind && <span className="font-bold">{kind}</span>}
-      <span className="max-w-full break-words font-bold text-ink-2">{item.location.name}</span>
+    <>
+      {kind && <span className={`${part} font-bold`}>{kind}</span>}
+      <span className="mr-2 align-middle font-bold [overflow-wrap:anywhere] last:mr-0">
+        {item.location.name}
+      </span>
       {item.counted ? (
-        <span className="font-extrabold text-ink">{countLabel(t, item)}</span>
+        <span className={`${part} font-extrabold text-ink`}>{countLabel(t, item)}</span>
       ) : (
-        <LevelLabel level={item.level} />
+        item.level !== "full" && (
+          <span className={part}>
+            <LevelLabel level={item.level} />
+          </span>
+        )
       )}
       {item.frozenOn ? (
-        <span className="inline-flex min-w-0 items-center gap-[3px]">
+        <span className={part}>
           <Icon name="snow" size={12} />
           {t("stock.frozenWhen", { when: agoLabel(item.frozenOn, today, t, language) })}
         </span>
-      ) : item.openedOn ? (
-        <span className="inline-flex min-w-0 items-center gap-[3px]">
-          <Icon name="opened" size={12} />
-          {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}
-        </span>
       ) : (
-        item.addedBy && <Avatar member={item.addedBy} />
+        item.openedOn && (
+          <span className={part}>
+            <Icon name="opened" size={12} />
+            {t("stock.openedWhen", { when: relativeDay(item.openedOn, today, t, language) })}
+          </span>
+        )
       )}
-    </span>
+    </>
   );
 }
 
@@ -143,7 +150,7 @@ export function StockIdentity({ item, home = false }: { item: StockItem; home?: 
           spokenCount={false}
         />
       </span>
-      <span className={home ? "min-w-0 flex-1 basis-22" : "min-w-0 flex-1"}>
+      <span className={home ? "block min-w-0" : "min-w-0 flex-1"}>
         <span className="flex items-baseline gap-1 font-extrabold">
           <span className="min-w-0 break-words hyphens-auto text-base leading-snug">
             {name(item, variety ? null : item.variant)}
@@ -203,10 +210,12 @@ function useSwipeLeft(onSwipe: () => void) {
 export function StockCard({
   item,
   householdId,
+  className = "",
   onSelect,
 }: {
   item: StockItem;
   householdId: string;
+  className?: string;
   onSelect: (action: StockView) => void;
 }) {
   const { t } = useTranslation();
@@ -224,46 +233,47 @@ export function StockCard({
     <div
       {...swipe}
       data-motion
-      className={`food-row @container relative flex min-w-0 touch-pan-y flex-col rounded-none border-0 border-divider pb-1.5 pt-2.5 not-first:border-t ${HOLDABLE}`}
+      className={`food-row @container relative flex min-w-0 touch-pan-y items-center gap-1 rounded-none border-0 border-divider border-t py-2 pr-1 pl-17 max-[360px]:pl-16 ${HOLDABLE} ${className}`}
     >
-      <Link
-        to="/h/$householdId/food/$foodId"
-        params={{ householdId, foodId: item.foodId }}
-        aria-describedby={metaId}
-        draggable={false}
-        {...hold}
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-17 pr-3 @max-[320px]:pl-16 @max-[320px]:pr-2 text-ink no-underline outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
-      >
-        <StockIdentity item={item} home />
-        <ExpiryStack item={item} layout="home" />
-      </Link>
-      <div className="flex items-center gap-1 pl-17 pr-1 @max-[320px]:pl-16">
-        <div id={metaId} className="min-w-0 flex-1 py-1">
+      {/* The link is inline, so the place and the amount run on in the line of its date. */}
+      <div className="min-w-0 flex-1 text-xs font-semibold leading-relaxed text-ink-2">
+        <Link
+          to="/h/$householdId/food/$foodId"
+          params={{ householdId, foodId: item.foodId }}
+          aria-describedby={metaId}
+          draggable={false}
+          {...hold}
+          className="text-ink no-underline outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
+        >
+          <StockIdentity item={item} home />
+          <ExpiryStack item={item} layout="home" />
+        </Link>
+        <span id={metaId}>
           <StockMeta item={item} />
-        </div>
-        <button
-          type="button"
-          onClick={() => onSelect(expired ? "check" : "eaten")}
-          aria-haspopup={expired || item.units > 1 ? "dialog" : undefined}
-          aria-label={`${primary} · ${name}`}
-          aria-describedby={metaId}
-          title={primary}
-          className="pressable relative action-secondary action-inline min-w-11 shrink-0 px-2"
-        >
-          {expired ? primary : <Icon name={isDrink(item) ? "drink" : "utensils"} size={22} />}
-        </button>
-        <button
-          type="button"
-          ref={more}
-          aria-haspopup="dialog"
-          aria-label={t("actions.more", { name })}
-          aria-describedby={metaId}
-          onClick={() => onSelect("menu")}
-          className="pressable relative flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip pointer-hover:bg-chip"
-        >
-          <Icon name="more" size={20} strokeWidth={3} />
-        </button>
+        </span>
       </div>
+      <button
+        type="button"
+        onClick={() => onSelect(expired ? "check" : "eaten")}
+        aria-haspopup={expired || item.units > 1 ? "dialog" : undefined}
+        aria-label={`${primary} · ${name}`}
+        aria-describedby={metaId}
+        title={primary}
+        className="pressable relative action-secondary action-inline min-w-11 shrink-0 px-2"
+      >
+        {expired ? primary : <Icon name={isDrink(item) ? "drink" : "utensils"} size={22} />}
+      </button>
+      <button
+        type="button"
+        ref={more}
+        aria-haspopup="dialog"
+        aria-label={t("actions.more", { name })}
+        aria-describedby={metaId}
+        onClick={() => onSelect("menu")}
+        className="pressable relative flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-2 active:bg-chip pointer-hover:bg-chip"
+      >
+        <Icon name="more" size={20} strokeWidth={3} />
+      </button>
     </div>
   );
 }
