@@ -119,7 +119,7 @@ run = "uv run --no-sync ruff check && uv run --no-sync ruff format --check && uv
 [tasks."lint:frontend"]
 dir = "frontend"
 depends = ["install:frontend"]
-run = "pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n"
+run = "pnpm biome check && pnpm tsc --noEmit && pnpm check-i18n && pnpm check-radius"
 
 [tasks.lint]
 depends = ["lint:backend", "lint:frontend"]

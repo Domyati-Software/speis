@@ -198,9 +198,9 @@ function OpenInBrowser({
 function MenuButton({ glyph }: { glyph: "⋮" | "⋯" }) {
   return (
     <span className="flex w-full items-center justify-end gap-2 px-2">
-      <span className="h-2 flex-1 rounded bg-line" />
+      <span className="h-2 flex-1 rounded-sm bg-line" />
       <span
-        className={`flex h-[34px] items-center justify-center rounded-[10px] bg-card text-xl font-extrabold leading-none text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0] ${glyph === "⋮" ? "w-6" : "w-9"}`}
+        className={`flex h-[34px] items-center justify-center rounded-lg bg-card text-xl font-extrabold leading-none text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0] ${glyph === "⋮" ? "w-6" : "w-9"}`}
       >
         {glyph}
       </span>
@@ -211,13 +211,13 @@ function MenuButton({ glyph }: { glyph: "⋮" | "⋯" }) {
 function MenuRow({ icon }: { icon: "plus" | "down" | "globe" }) {
   return (
     <span className="flex w-full flex-col gap-1 px-1.5">
-      <span className="h-2 rounded bg-line" />
-      <span className="flex h-6 items-center gap-1.5 rounded-[7px] bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
+      <span className="h-2 rounded-sm bg-line" />
+      <span className="flex h-6 items-center gap-1.5 rounded-lg bg-card px-1.5 text-ink shadow-[0_0_0_2px_#1b6fe0]">
         {icon !== "plus" && <Icon name={icon} size={14} />}
         <span className={`h-1.5 rounded-sm bg-ink-2 ${icon === "plus" ? "w-11" : "w-10"}`} />
         {icon === "plus" && <Icon name="plus" size={14} className="ml-auto" />}
       </span>
-      <span className="h-2 rounded bg-line" />
+      <span className="h-2 rounded-sm bg-line" />
     </span>
   );
 }
@@ -232,7 +232,7 @@ const IOS_STEPS: readonly { title: HomeStepText; picture: ReactNode }[] = [
     picture: (
       <span className="flex w-full items-center justify-around px-1.5">
         <Icon name="back" size={16} />
-        <span className="flex size-[34px] items-center justify-center rounded-[10px] bg-card text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
+        <span className="flex size-[34px] items-center justify-center rounded-lg bg-card text-[#1b6fe0] shadow-[0_0_0_2px_#1b6fe0]">
           <Icon name="share" size={20} />
         </span>
         <Icon name="copy" size={16} />
@@ -264,7 +264,7 @@ function AppMark() {
   return (
     <span
       aria-hidden="true"
-      className="flex size-[88px] items-center justify-center rounded-[26px] bg-brand text-white shadow-[0_6px_16px_rgba(31,77,54,.3)]"
+      className="flex size-[88px] items-center justify-center rounded-3xl bg-brand text-white shadow-[0_6px_16px_rgba(31,77,54,.3)]"
     >
       <Icon name="leaf" size={46} />
     </span>

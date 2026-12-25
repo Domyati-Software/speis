@@ -44,7 +44,7 @@ export const guides = {
             height="208"
             alt=""
           />
-          <span className="absolute top-[81%] left-[3%] h-[16%] w-[94%] rounded-md ring-2 ring-lime-300" />
+          <span className="absolute top-[81%] left-[3%] h-[16%] w-[94%] rounded-sm ring-2 ring-lime-300" />
         </div>
         <div className="relative w-full max-w-[360px]">
           <img
@@ -56,7 +56,7 @@ export const guides = {
             alt=""
           />
           <span className="absolute top-[8%] left-[73.5%] h-[18%] w-[22%] rounded-full ring-2 ring-lime-300" />
-          <span className="absolute top-[69%] left-[37%] h-[18%] w-[56%] rounded-md ring-2 ring-lime-300" />
+          <span className="absolute top-[69%] left-[37%] h-[18%] w-[56%] rounded-sm ring-2 ring-lime-300" />
         </div>
       </div>
     ),
@@ -70,8 +70,8 @@ export const guides = {
           height="760"
           alt=""
         />
-        <span className="absolute top-[18.4%] left-[3.3%] h-[4.7%] w-[91.7%] rounded-md ring-2 ring-lime-300" />
-        <span className="absolute top-[40.3%] left-[3.3%] h-[4.7%] w-[91.7%] rounded-md ring-2 ring-lime-300" />
+        <span className="absolute top-[18.4%] left-[3.3%] h-[4.7%] w-[91.7%] rounded-sm ring-2 ring-lime-300" />
+        <span className="absolute top-[40.3%] left-[3.3%] h-[4.7%] w-[91.7%] rounded-sm ring-2 ring-lime-300" />
       </div>
     ),
   },
@@ -90,7 +90,7 @@ export const guides = {
             height="255"
             alt=""
           />
-          <span className="absolute top-[86%] left-[3%] h-[12%] w-[94%] rounded-md ring-2 ring-lime-300" />
+          <span className="absolute top-[86%] left-[3%] h-[12%] w-[94%] rounded-sm ring-2 ring-lime-300" />
         </div>
         <div className="relative w-full max-w-[326px]">
           <img
@@ -101,8 +101,8 @@ export const guides = {
             height="128"
             alt=""
           />
-          <span className="absolute top-[18%] left-[78%] h-[22%] w-[19%] rounded-md ring-2 ring-lime-300" />
-          <span className="absolute top-[71%] left-[35%] h-[22%] w-[60%] rounded-md ring-2 ring-lime-300" />
+          <span className="absolute top-[18%] left-[78%] h-[22%] w-[19%] rounded-sm ring-2 ring-lime-300" />
+          <span className="absolute top-[71%] left-[35%] h-[22%] w-[60%] rounded-sm ring-2 ring-lime-300" />
         </div>
       </div>
     ),

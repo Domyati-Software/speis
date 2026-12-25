@@ -229,7 +229,7 @@ function Unsure({
         </div>
         <Link
           {...foodLink(householdId, food.id)}
-          className="flex items-center gap-3 rounded-[14px] border-[1.5px] border-dashed border-amber-line bg-white/55 px-3 py-2 text-ink no-underline dark:bg-black/20"
+          className="flex items-center gap-3 rounded-2xl border-[1.5px] border-dashed border-amber-line bg-white/55 px-3 py-2 text-ink no-underline dark:bg-black/20"
         >
           <span className="opacity-75">
             <Tile
