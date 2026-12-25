@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { mayBeSaved, type State } from "../ui/changes";
+import type { State } from "../ui/changes";
 import { Choice } from "../ui/parts";
 
 /** One topic of a settings page: its switch first and, while that is on, its options below. */
@@ -130,7 +130,7 @@ export function PresetNumber({
   const [editing, setEditing] = useState(false);
   const custom = !presets.includes(value);
   const save = async (next: number) => {
-    if (next === value || mayBeSaved(await onSave(next))) setEditing(false);
+    if (next === value || (await onSave(next)).kind === "saved") setEditing(false);
   };
   return (
     <SettingOption label={label}>

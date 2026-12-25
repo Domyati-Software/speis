@@ -5,7 +5,6 @@ import { useHousehold, useHouseholdAdmin, useMe } from "../../../../data/queries
 import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
 import { type Group, SECTIONS } from "../../../../household/sections";
-import { mayBeSaved } from "../../../../ui/changes";
 import { Icon } from "../../../../ui/Icon";
 import { nameIn } from "../../../../ui/messageName";
 import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
@@ -113,15 +112,11 @@ function Title({ household }: { household: Household }) {
         submitLabel={t("common.save")}
         onCancel={() => setRenaming(false)}
         onSubmit={async (name) => {
-          if (
-            mayBeSaved(
-              await change(
-                (t) => t("ended.change.rename", { name: nameIn(household.name) }),
-                () => admin.rename(name),
-              ),
-            )
-          )
-            setRenaming(false);
+          const { kind } = await change(
+            (t) => t("ended.change.rename", { name: nameIn(household.name) }),
+            () => admin.rename(name),
+          );
+          if (kind === "saved") setRenaming(false);
         }}
       />
     );

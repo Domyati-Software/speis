@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUpdateMembership } from "../data/queries";
-import { mayBeSaved } from "../ui/changes";
 import { HomeIconBadge, HomeIconPicker } from "../ui/HomeIcon";
 import { Icon } from "../ui/Icon";
 import type { HomeIcon } from "../ui/model";
@@ -48,11 +47,11 @@ export function EditableHomeIcon({
           <HomeIconPicker
             value={icon}
             onChange={async (next) => {
-              const state = await change(
+              const { kind } = await change(
                 (t) => t("ended.change.icon"),
                 () => updateMembership({ icon: next }),
               );
-              if (mayBeSaved(state)) setOpen(false);
+              if (kind === "saved") setOpen(false);
             }}
           />
         </Sheet>

@@ -20,9 +20,9 @@ export type State =
 /** One change in a message, which follows it until it has ended. */
 export type Line = { change: Change; state: State };
 
-/** Whether a form is done with its change. It stays open for one that can only be tried again, but
- * not for one that may be saved already: the page shows that soon, and a second try could do it
- * twice. */
+/** For a form whose second try would do something else, such as make a second place. It is done once
+ * its change may be saved. An edit is the same when it is sent again, so its form keeps what was
+ * typed until it is `saved`. */
 export const mayBeSaved = ({ kind }: State) => kind === "saved" || kind === "unknown";
 
 /** Settles once `signal` has given up. */

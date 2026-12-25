@@ -70,8 +70,9 @@ export async function putFoodIn(page: Page, id: string, place: string | undefine
 export async function holdWrites(page: Page, path: string | RegExp = "**/api/households/**") {
   const asked: string[] = [];
   const held: Route[] = [];
+  let holding = true;
   await page.route(path, async (route) => {
-    if (route.request().method() === "GET") return route.fallback();
+    if (!holding || route.request().method() === "GET") return route.fallback();
     asked.push(route.request().method());
     held.push(route);
   });
@@ -84,6 +85,10 @@ export async function holdWrites(page: Page, path: string | RegExp = "**/api/hou
     asked,
     arrived,
     pass: async () => (await next()).continue(),
+    /** Lets everything through from now on. `page.unroute` would lose a read that is under way. */
+    stop: () => {
+      holding = false;
+    },
     lose: async ({ after = false } = {}) => {
       const route = await next();
       if (after) expect((await route.fetch()).ok()).toBe(true);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { mayBeSaved, type State } from "../ui/changes";
+import type { State } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import { Choice } from "../ui/parts";
 import { CustomNumber, SettingOption } from "./SettingCard";
@@ -91,7 +91,8 @@ export function ExpiryWarningDays({
           disabled={disabled}
           problem={(day) => (days.includes(day) ? t("flows.reminder.duplicateWarningDay") : null)}
           onSave={async (day) => {
-            if (mayBeSaved(await onChange(normalizeWarningDays([...days, day])))) setAdding(false);
+            const { kind } = await onChange(normalizeWarningDays([...days, day]));
+            if (kind === "saved") setAdding(false);
           }}
         />
       )}

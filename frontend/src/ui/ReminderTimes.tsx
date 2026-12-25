@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { mayBeSaved, type State } from "./changes";
+import type { State } from "./changes";
 import { Icon } from "./Icon";
 import { Choice, PrimaryButton } from "./parts";
 import { Sheet } from "./Sheet";
@@ -175,7 +175,8 @@ export function ReminderTimes({
               disabled={!editor.value || !!duplicate || editor.value === editor.original}
               onClick={async () => {
                 const next = times.filter((time) => time !== editor.original);
-                if (mayBeSaved(await onChange([...next, editor.value].sort()))) setEditor(null);
+                const { kind } = await onChange([...next, editor.value].sort());
+                if (kind === "saved") setEditor(null);
               }}
             >
               {t("common.save")}

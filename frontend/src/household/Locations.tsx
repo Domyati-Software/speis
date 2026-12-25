@@ -74,7 +74,7 @@ export function Locations({ household }: { household: Household }) {
                     (t) => t("ended.change.rename", { name: nameIn(location.name) }),
                     () => admin.renameLocation(location.id, name),
                   );
-                  if (mayBeSaved(state)) setRenaming(null);
+                  if (state.kind === "saved") setRenaming(null);
                 }}
               />
             </div>

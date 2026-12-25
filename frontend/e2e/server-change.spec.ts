@@ -118,8 +118,7 @@ for (const [how, { end, words, saved }] of Object.entries(ENDS)) {
     await writes.pass();
     await end(writes);
     await expect(alertOf(page)).toHaveText(words);
-    // A form is done once the server may have its change, and stays for another try otherwise.
-    await expect(page.getByRole("textbox")).toBeVisible({ visible: !saved });
+    await expect(page.getByRole("textbox")).toHaveValue("Eisschrank");
     expect(await fridgeName(page, household)).toBe(saved ? "Eisschrank" : "Kühlschrank");
   });
 }
@@ -251,13 +250,16 @@ type Small = {
   /** What it says of a lost answer, if that is not German. */
   words?: (what: string) => string;
   make: (page: Page, id: string, browser: Browser) => Promise<() => Promise<unknown>>;
-  /** What the page shows once the server has it. */
+  /** What the page shows once the server has it. An edit's form is still open and can be sent again,
+   * which changes nothing more. */
   shown: (page: Page) => Promise<unknown>;
 };
 const press = (button: Locator) => () => button.press("Enter");
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 const open = (page: Page, id: string, section: string) => page.goto(`/h/${id}/settings/${section}`);
+
+const lastIcon = (page: Page) => page.getByRole("dialog").locator("[aria-pressed]").last();
 
 async function mountainHut(page: Page) {
   const { id } = await elsewhere(page, "POST", "/api/households", { name: "Berghütte" });
@@ -355,17 +357,24 @@ const SMALL: Record<string, Small> = {
       await page.getByRole("textbox").fill("WG");
       return press(button(page, "Speichern"));
     },
-    shown: (page) => expect(page.getByRole("heading", { name: "WG" })).toBeVisible(),
+    shown: async (page) => {
+      await expect(page.getByRole("textbox")).toHaveValue("WG");
+      await button(page, "Speichern").press("Enter");
+      await expect(page.getByRole("heading", { name: "WG" })).toBeVisible();
+    },
   },
   "another icon": {
     what: "Symbol ändern",
     make: async (page, id) => {
       await page.goto(`/h/${id}/settings`);
       await button(page, "Symbol ändern").press("Enter");
-      const other = page.getByRole("dialog").locator("[aria-pressed=false]").first();
-      return press(other);
+      return press(lastIcon(page));
     },
-    shown: (page) => expect(page.getByRole("dialog")).toBeHidden(),
+    shown: async (page) => {
+      await expect(lastIcon(page)).toHaveAttribute("aria-pressed", "true");
+      await lastIcon(page).press("Enter");
+      await expect(page.getByRole("dialog")).toBeHidden();
+    },
   },
   "another main household": {
     what: "„Berghütte“ als Haupthaushalt",
@@ -430,7 +439,7 @@ const SMALL: Record<string, Small> = {
     },
     shown: async (page) => {
       await expect(button(page, "5 Tage vorher entfernen")).toBeVisible();
-      await expect(button(page, "Speichern")).toBeHidden();
+      await expect(page.getByText("Dieser Tag ist schon ausgewählt.")).toBeVisible();
     },
   },
   "signing this phone up": {
@@ -493,6 +502,8 @@ const SMALL: Record<string, Small> = {
       return press(button(page, "Erinnerung setzen"));
     },
     shown: async (page) => {
+      await expect(booked(page)).toBeVisible();
+      await button(page, "Erinnerung setzen").press("Enter");
       await expect(page.getByRole("dialog")).toBeHidden();
       await expect(booked(page)).toBeVisible();
     },
@@ -536,8 +547,9 @@ const SMALL: Record<string, Small> = {
       return press(button(page, "Speichern"));
     },
     shown: async (page) => {
-      await expect(page.getByRole("dialog")).toBeHidden();
       await expect(page.getByText("Zuhause · Berghütte")).toBeHidden();
+      await button(page, "Speichern").press("Enter");
+      await expect(page.getByRole("dialog")).toBeHidden();
     },
   },
   "a receipt moved": {
@@ -589,9 +601,10 @@ const SMALL: Record<string, Small> = {
 
 /** The server has the next change, and a gateway answers for it. */
 async function garble(page: Page, send: () => Promise<unknown>) {
-  const { garble } = await holdWrites(page, /\/api\/(?!.*\/commands$)/);
+  const { garble, stop } = await holdWrites(page, /\/api\/(?!.*\/commands$)/);
   await send();
   await garble();
+  stop();
 }
 
 for (const [name, { what, make, shown, words = notConfirmed }] of Object.entries(SMALL)) {
@@ -601,7 +614,7 @@ for (const [name, { what, make, shown, words = notConfirmed }] of Object.entries
   }) => {
     const id = await signIn(page);
     await garble(page, await make(page, id, browser));
-    await expect(alertOf(page)).toHaveText(words(what));
+    await expect(alertOf(page).filter({ hasText: what })).toHaveText(words(what));
     await shown(page);
   });
 }
@@ -645,11 +658,11 @@ test("a lost answer to the reminder times of the first visit is not called a fai
   await signUp(page);
   await skipDemo(page);
   await expect(page.getByRole("heading", { name: "Erinnerungen zu deinen Zeiten" })).toBeVisible();
-  const { garble } = await holdWrites(page, "**/api/me");
+  const { garble, stop } = await holdWrites(page, "**/api/me");
   await button(page, "Mitteilungen erlauben").click();
   await garble();
   await expect(alertOf(page)).toHaveText(notConfirmed("Mitteilungen ändern"));
-  await page.unroute("**/api/me");
+  stop();
   await button(page, "Mitteilungen erlauben").click();
   await expect(page.getByRole("heading", { name: "Dein Haushalt" })).toBeVisible();
   await phone.close();

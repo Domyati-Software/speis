@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeCheckReminder } from "../data/checkReminder";
 import { useServerChange } from "../household/parts";
-import { mayBeSaved, type Name, type State } from "../ui/changes";
+import type { Name, State } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import type { IsoDate } from "../ui/model";
 import { listMotion } from "../ui/motion";
@@ -82,7 +82,7 @@ function PickReminderTimeSheet({
       return;
     }
     setError(false);
-    if (mayBeSaved(await onBookAt(chosen))) onClose();
+    if ((await onBookAt(chosen)).kind === "saved") onClose();
   };
 
   return (
@@ -96,7 +96,7 @@ function PickReminderTimeSheet({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void onBookNext().then((state) => mayBeSaved(state) && onClose())}
+          onClick={() => void onBookNext().then(({ kind }) => kind === "saved" && onClose())}
           className="pressable action-secondary action-compact w-full"
         >
           <Icon name="bell" size={18} />

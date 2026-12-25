@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { useRemoveMcpConnection, useSetMcpHouseholds } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpToken } from "../data/speis";
-import { mayBeSaved } from "../ui/changes";
 import { nameIn } from "../ui/messageName";
 import { PrimaryButton, useLanguage } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
@@ -166,12 +165,12 @@ function HouseholdsSheet({
   const submit = async () => {
     const ids = chosen.map((h) => h.id);
     if (save.isPending) return;
-    const state = await change(
+    const { kind } = await change(
       (t) => t("ended.change.access", { name: nameIn(name) }),
       () => save.mutateAsync(ids),
     );
-    if (mayBeSaved(state)) onClose();
-    if (state.kind !== "saved") return;
+    if (kind !== "saved") return;
+    onClose();
     toast({
       message: t("household.mcp.householdsSaved", {
         name: nameIn(name),
