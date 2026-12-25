@@ -88,7 +88,7 @@ Use one page heading. Use `section-label` for short uppercase labels. Keep amoun
 - Start with a 4 px grid. Use 8 px between related rows, 12 px from tile to name, 16 px at phone edges and 24 px between form sections. Wide layouts can use 32 px insets.
 - Use 12 px corners for small controls, 16 px for rows and fields, 18 px for main actions and 24 px for features. Reserve pills for choices and short states. Back and Close use circular targets.
 - On phones, stack sections and leave room for the bottom tabs or fixed action and the device safe area. At 768 px, `food-grid` can show two columns. At 1024 px, move tabs into the header and place ingredients beside recipe details. Keep reading and keyboard order coherent.
-- Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Eat soon, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
+- Give a page one of two widths, `--frame-wide` or `--frame-narrow`. A page of several columns, such as Home, the inventory or the settings hub, is `<TabPage width="wide">`. A page of one column, such as the shopping list or one settings section, is `<TabPage width="narrow">`. The width is a required prop, so every page states it. Pick by the content, so the width stays the same from one tab to the next.
 - A focused task is one centred column of `--frame-task` at every width. That is deliberate: a task that is done step by step reads better as a column than spread across a desktop. Add or scan is the exception, with the receipt beside the food search from 1024 px.
 - A page outside the tabs, such as one food or one recipe, is a `DetailPage`. From 1024 px it keeps the household bar and the tabs. A phone shows only Back. A `wide` detail page lays its two children out as two columns from 1024 px: use the extra width for a second column before you stretch a row. A `narrow` one stays one column, for a page that is read from top to bottom, such as a recipe.
 
@@ -98,7 +98,7 @@ Every screen is one of five kinds. Pick the kind first, because it decides the f
 
 | Kind | Screens | Frame |
 | --- | --- | --- |
-| Tab | Eat soon, Inventory, Recipes, Shopping | `TabPage`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
+| Tab | Home, Inventory, Recipes, Shopping | `TabPage`. The tabs sit at the bottom on a phone and in the header from 1024 px. Add or scan is the filled action in the middle of the bar and a labelled button in the header. |
 | Page behind the header | Settings and its sections, the inventory catalog, Waste, “Speis remembers”, Assistant, Speis Intelligence | `TabPage` too. It keeps the header and starts with `Back` and its heading. |
 | Detail | One food, one recipe | `DetailPage` with `Back`. It renders the page's `main`, so the food or recipe heading inside it is not a second banner. Two columns from 1024 px when `wide`. |
 | Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
@@ -112,7 +112,7 @@ A lot is drawn the same way wherever it is listed:
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
 - The date is `ExpiryStack` with `layout="row"`: the badge, with what kind of date it is beside or under it.
 
-The offer to connect an AI assistant is a whole card on Eat soon only. Recipes and the shopping list say it in one line (`AssistantPromo`), and dismissing either hides both.
+Home, Recipes and the shopping list use the same compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home it only appears when there is no reminder or invite to show.
 
 ### Sheets
 
@@ -147,7 +147,7 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
-| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
+| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. In Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
 | Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
 | Short uppercase label | `section-label`. |
 | Empty list | `EmptyState` with the first useful action inside it. |
