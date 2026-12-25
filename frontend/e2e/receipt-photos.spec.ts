@@ -99,7 +99,7 @@ const PHOTOS: Photo[] = [
     store: "aldi",
     rows: ALDI_ROSSDORF,
     wrong:
-      "GRANA P. GER. keeps only the first OCR box, without its 150G, and the dots of three names blur into the letters: ISLAN. RAUCHERL., STABCHEN and APFEL.",
+      "GRANA P. GER. keeps only the first OCR box, without its 150G, HAHN., ISLAN. RAUCHERL., STABCHEN, KRAUTER-MIX, APFEL and MULLS. lose their dots, and OCR misreads SCHLENNERF.",
   },
   {
     file: "rewe-frankfurt-2022-05-21.jpg",
@@ -174,7 +174,7 @@ const PHOTOS: Photo[] = [
     store: "aldi",
     rows: ALDI_ROSSDORF,
     wrong:
-      "The first Aldi shot at twice the size keeps only the first OCR box of two names, GARNELEN and GRANA P. GER., loses the dots of ISLAN. RAUCHERL., STABCHEN, KRAUTER-MIX and APFEL, and reads SCHLENMERF. and MÜLLLS.",
+      "The first Aldi shot at twice the size reads much the same: GARNELEN and GRANA P. GER. keep only the first OCR box, five names lose their dots, and OCR misreads SCHLENNERF. and MULLLS.",
   },
   {
     file: "rewe-darmstadt-2026-02-06.jpg",
@@ -187,6 +187,8 @@ const PHOTOS: Photo[] = [
     file: "rewe-darmstadt-2026-02-06-2.jpg",
     store: "rewe",
     rows: REWE_DARMSTADT_7828,
+    wrong:
+      "OCR drops the last period of HP PUD. VAN. +TOP. and SCHLEFI BORDEL., and reads 3,8% as 3.8% and MO as HO.",
   },
   {
     file: "rewe-darmstadt-2019-03-27.jpg",

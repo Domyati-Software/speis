@@ -9,7 +9,6 @@ from heapq import nsmallest
 from io import BytesIO
 from itertools import pairwise
 from math import ceil, floor
-from pathlib import Path
 from statistics import median
 from typing import Any, NamedTuple
 
@@ -19,7 +18,7 @@ from PIL import Image, ImageOps
 
 from speis.receipts.columns import reseated, text
 from speis.receipts.generic import parse_document
-from speis.receipts.letters import printed, settled
+from speis.receipts.letters import printed
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
 from speis.receipts.stores import read_receipt
 
@@ -44,13 +43,7 @@ OCR_LIMITER = anyio.CapacityLimiter(1)
 # glibc keeps memory that OCR freed until the worker exits. Other C libraries have no call for it.
 _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 
-# PP-OCRv5's recognition model for Latin letters, from RapidOCR's model list, Apache 2.0. It
-# knows German letters better than the engine's own model, and others worse.
-LATIN_MODEL = Path(__file__).with_name("models") / "latin_PP-OCRv5_rec_mobile.onnx"
-# How far past the end of a box that model sees, in heights of the box.
-PAST_END = 0.15
 _engine: Any = None
-_latin: Any = None
 _tuned_session_options: Any = None
 
 
@@ -195,8 +188,7 @@ def _reads(transcript: list[str]) -> bool:
 def upright(content: bytes) -> tuple[list[Word], Image.Image]:
     """What OCR finds on the image turned upright, and the image it read."""
     image, read = upright_image(content)
-    read = proofread(image, read)
-    return [box_word(text, box) for text, box in read.boxes], image
+    return [box_word(printed(text), box) for text, box in read.boxes], image
 
 
 def opened(content: bytes) -> Image.Image:
@@ -237,38 +229,6 @@ def upright_image(content: bytes) -> tuple[Image.Image, Read]:
         if (other := ocr(turned)).score > read.score:
             image, read = turned, other
     return image, close_read(image, read)
-
-
-def proofread(image: Image.Image, read: Read) -> Read:
-    """`read` after a second look at its letters: each box with a word in it is read once more, by
-    a model that knows German letters, see `settled`."""
-    worded = [i for i, (text, _) in enumerate(read.boxes) if sum(map(str.isalpha, text)) >= 2]
-    if not worded:
-        return read
-    boxes = list(read.boxes)
-    seconds = second_read(image, [boxes[i][1] for i in worded])
-    for i, second in zip(worded, seconds, strict=True):
-        first, box = boxes[i]
-        boxes[i] = (printed(settled(first, second)), box)
-    return read._replace(boxes=boxes)
-
-
-def second_read(image: Image.Image, boxes: list[Any]) -> tuple[str, ...]:
-    """What the model for Latin letters reads in each box. It sees some paper past the right end,
-    where the detector can cut off a last period."""
-    import numpy
-    from rapidocr.utils.process_img import get_rotate_crop_image
-
-    pixels = numpy.asarray(image)[:, :, ::-1]
-    crops = []
-    for box in boxes:
-        corners = numpy.array(box, numpy.float32)
-        top_left, top_right, _, bottom_left = corners
-        height = numpy.linalg.norm(bottom_left - top_left)
-        along = (top_right - top_left) / max(numpy.linalg.norm(top_right - top_left), 1)
-        corners[1:3] += along * height * PAST_END
-        crops.append(get_rotate_crop_image(pixels, corners))
-    return get_latin().recognize_txt(crops).txts
 
 
 def close_read(image: Image.Image, read: Read) -> Read:
@@ -431,22 +391,6 @@ def get_engine() -> Any:
     if _engine is None:
         _engine = load_engine()
     return _engine
-
-
-def get_latin() -> Any:
-    global _latin
-    if _latin is None:
-        # The engine tunes ONNX for both, see `load_engine`.
-        get_engine()
-        from rapidocr import RapidOCR
-
-        _latin = RapidOCR(
-            params={
-                "EngineConfig.onnxruntime.intra_op_num_threads": OCR_THREADS,
-                "Rec.model_path": str(LATIN_MODEL),
-            }
-        )
-    return _latin
 
 
 def ocr(image: Image.Image) -> Read:
