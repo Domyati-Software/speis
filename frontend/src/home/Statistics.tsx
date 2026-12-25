@@ -65,7 +65,7 @@ export function Statistics({ householdId, view }: { householdId: string; view: O
       ) : (
         waiting &&
         (impact.isLoading ? (
-          <div aria-busy="true" className="h-44 animate-skeleton rounded-2xl bg-card" />
+          <Placeholder />
         ) : (
           <p className="m-0 flex flex-wrap items-center gap-x-2 rounded-2xl bg-chip px-3.5 py-1 text-sm font-semibold text-ink-2">
             <span className="min-w-0 flex-1 basis-40 py-2">{t("home.stats.failed")}</span>
@@ -80,6 +80,31 @@ export function Statistics({ householdId, view }: { householdId: string; view: O
         ))
       )}
     </section>
+  );
+}
+
+/** Bar heights of the chart that is waited for. */
+const OUTLINE = ["h-4", "h-7", "h-9", "h-6", "h-12"] as const;
+
+/** The trend's outline, so the place reads as waiting even where nothing pulses. */
+function Placeholder() {
+  return (
+    <div
+      aria-busy="true"
+      className="flex h-44 animate-skeleton flex-col gap-2 rounded-2xl bg-card px-3.5 py-3"
+    >
+      <span className="h-3 w-20 rounded bg-chip" />
+      <span className="h-3 w-28 rounded bg-chip" />
+      <span className="mt-1.5 h-4 w-3/5 rounded bg-chip" />
+      <span className="mt-auto flex items-end gap-1 border-divider border-b">
+        {OUTLINE.map((height) => (
+          <span key={height} className="flex flex-1 items-end justify-center gap-1">
+            <span className={`w-3.5 rounded-t-sm bg-chip ${height}`} />
+            <span className="h-2 w-3.5 rounded-t-sm bg-chip" />
+          </span>
+        ))}
+      </span>
+    </div>
   );
 }
 

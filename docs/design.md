@@ -171,7 +171,7 @@ Home opens at `/h/$householdId`. It is the household's page. Its name is the hea
 
 Amounts carry the tilde wherever the report marks them as estimated. A value nobody recorded is left out.
 
-The statistics load after the page, so the food, the stock and the month never wait for them. While they load, a placeholder holds their place. If they fail, one line says so and offers to try again, and the link to the report stays.
+The statistics load after the page, so the food, the stock and the month never wait for them. While they load, the outline of the trend holds their place. If they fail, one line says so and offers to try again, and the link to the report stays.
 
 **Quiet days.** If nothing presses, the card says so, names the first food dated beyond the next three days and offers a fridge check. A tilde marks an estimated date. After the last lot leaves an established kitchen, the card asks for the next shop with **Unpack shopping**, the stock tile goes away and the month takes its width. The shopping list stays in reach, including any automatic restock. A new household keeps its [first steps](#the-first-minutes) and sees no tile and no statistics.
 
