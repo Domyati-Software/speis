@@ -4,6 +4,7 @@ import { persistQueryClient } from "@tanstack/react-query-persist-client";
 import { del, get, set } from "idb-keyval";
 import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
+import { endOutbox } from "./outbox";
 import type { Speis } from "./queries";
 import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
@@ -66,7 +67,10 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   }
   const userId = me === undefined ? previous : (me?.id ?? null);
   if (me !== undefined) {
-    if (previous && previous !== userId) void del(cacheKey(previous)).catch(() => undefined);
+    if (previous && previous !== userId) {
+      void del(cacheKey(previous)).catch(() => undefined);
+      void endOutbox(previous).catch(() => undefined);
+    }
     rememberAccount(userId);
     void releasePreviousDevice(userId).catch(() => undefined);
     // The old shared cache can contain forwarding codes. Unattributed legacy edits are never sent.

@@ -660,7 +660,7 @@ it("replays an unsuccessful append before the next edit, once, in order", async 
   await reload.load();
   expect(reload.entries().map((e) => e.command)).toEqual([add, second]);
   await reload.flush();
-  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add, second]);
+  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add, second], expect.anything());
   expect(saved).toEqual([]);
 });
 
@@ -720,9 +720,11 @@ it("queues a server undo if another tab already claimed delivery", async () => {
   finish.resolve();
   await a.settled();
   await b.flush();
-  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [
-    expect.objectContaining({ type: "undo", event_id: add.id }),
-  ]);
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    HOUSEHOLD,
+    [expect.objectContaining({ type: "undo", event_id: add.id })],
+    expect.anything(),
+  );
   expect(saved).toEqual([]);
 });
 
@@ -750,7 +752,7 @@ it("reclaims a delivery abandoned by a closed tab", async () => {
     expect(send).not.toHaveBeenCalled();
     time.mockReturnValue(now + 60000);
     await second.flush();
-    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add], expect.anything());
     pending.resolve();
   } finally {
     time.mockRestore();
@@ -794,7 +796,7 @@ it("recovers immediately after a reload when the previous page released its Web 
     await current.load();
     await current.flush();
     expect(request).toHaveBeenCalledWith("speis.outbox.anna.h", expect.any(Function));
-    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add], expect.anything());
     expect(saved).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
@@ -846,7 +848,7 @@ it("continues sending the rest of a batch cancelled while waiting for a Web Lock
     sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "cancelled" } }]);
     await sync.undo(HOUSEHOLD, "cancelled");
     await sync.settled();
-    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add], expect.anything());
     expect(saved).toEqual([]);
   } finally {
     vi.unstubAllGlobals();

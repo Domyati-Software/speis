@@ -3,7 +3,12 @@ import type { Command } from "./speis";
 
 /** Sent entries keep their optimistic projection until stock shows the result. */
 export type OutboxEntry = { householdId: string; command: Command; sent?: boolean };
-type Stored = OutboxEntry & { claimedUntil?: number };
+type Stored = OutboxEntry & {
+  claimedUntil?: number;
+  /** Someone agreed to sign out without it, which has not ended yet. No tab sends anything until
+   * then. The time lets another tab go on if this one was closed. */
+  heldUntil?: number;
+};
 type Rows = Map<string, Stored>;
 const id = (entry: OutboxEntry) => `${entry.householdId}:${entry.command.id}`;
 const rowsOf = (entries: Stored[] = []) => new Map(entries.map((e) => [id(e), e]));
@@ -15,10 +20,20 @@ type Edit = {
   added?: readonly OutboxEntry[];
 };
 
+const keyOf = (userId: string) => `speis.outbox.${userId}`;
+
+/** What waits for this person's next session: neither what the server has nor what they agreed to
+ * lose. */
+const keep = (row: Stored) => !row.sent && !row.heldUntil;
+
+/** For a session that ended while no page of it was open. */
+export const endOutbox = (userId: string) =>
+  update<Stored[]>(keyOf(userId), (saved = []) => saved.filter(keep));
+
 /** Each transaction replays outstanding edits against the latest account record.
  * Only the committed prefix leaves the journal, including when the UI is empty. */
 export function createOutbox(userId: string | null, notify: () => void) {
-  const key = userId && `speis.outbox.${userId}`;
+  const key = userId && keyOf(userId);
   const pending: Edit[] = [];
   const locks = globalThis.window?.navigator?.locks;
   let writing: Promise<void> | undefined;
@@ -70,15 +85,18 @@ export function createOutbox(userId: string | null, notify: () => void) {
     while (writing) await writing;
   }
 
-  async function read(): Promise<OutboxEntry[]> {
-    if (!key) return [];
+  async function read(): Promise<{ entries: OutboxEntry[]; held: boolean }> {
+    if (!key) return { entries: [], held: false };
     await settled();
     try {
-      const saved = await get<Stored[]>(key);
-      return (saved ?? []).map(({ claimedUntil: _, ...entry }) => entry);
+      const saved = (await get<Stored[]>(key)) ?? [];
+      return {
+        entries: saved.map(({ claimedUntil: _, heldUntil: __, ...entry }) => entry),
+        held: saved.some((row) => row.heldUntil),
+      };
     } catch {
       report(true);
-      return [];
+      return { entries: [], held: false };
     }
   }
 
@@ -112,6 +130,23 @@ export function createOutbox(userId: string | null, notify: () => void) {
             else if (result === "sent") rows.set(id(entry), { ...entry, sent: true });
             else if (saved.claimedUntil === claim) delete saved.claimedUntil;
           }
+        },
+      });
+    },
+
+    /** Marks every command that is unsent right now, also those of other tabs. */
+    hold() {
+      const heldUntil = Date.now() + CLAIM_MS;
+      record({
+        apply(rows) {
+          for (const [key, row] of rows) if (!row.sent) rows.set(key, { ...row, heldUntil });
+        },
+      });
+    },
+    release() {
+      record({
+        apply(rows) {
+          for (const row of rows.values()) delete row.heldUntil;
         },
       });
     },
@@ -161,6 +196,7 @@ export function createOutbox(userId: string | null, notify: () => void) {
       let entries: OutboxEntry[] | undefined;
       try {
         await update<Stored[]>(key, (saved = []) => {
+          if (saved.some((row) => (row.heldUntil ?? 0) > Date.now())) return saved;
           const rows = rowsOf(saved);
           const queued = unsent.filter((e) => {
             const row = rows.get(id(e));
@@ -181,7 +217,11 @@ export function createOutbox(userId: string | null, notify: () => void) {
     },
 
     async close(disposition: "retain" | "discard") {
-      retry();
+      record({
+        apply(rows) {
+          for (const [key, row] of rows) if (!keep(row)) rows.delete(key);
+        },
+      });
       await settled();
       pending.length = 0;
       failed = false;
