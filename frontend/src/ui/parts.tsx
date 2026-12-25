@@ -57,14 +57,16 @@ export function useVariantLabel(): (
 }
 
 const TILE_SIZE = {
-  sm: { className: "size-[34px] rounded-[10px] text-note", showLabel: false },
-  md: { className: "size-[38px] rounded-[11px] text-sm", showLabel: false },
+  sm: { className: "size-[34px] rounded-lg text-note", showLabel: false },
+  md: { className: "size-[38px] rounded-xl text-sm", showLabel: false },
   lg: { className: "size-11 rounded-xl text-control", showLabel: false },
-  xl: { className: "size-14 rounded-[14px] text-lg", showLabel: true },
-  category: { className: "size-12 rounded-[14px] text-lead", showLabel: false },
-  hero: { className: "size-[68px] rounded-[18px] text-title", showLabel: true },
+  xl: { className: "size-14 rounded-2xl text-lg", showLabel: true },
+  category: { className: "size-12 rounded-xl text-lead", showLabel: false },
+  /** The food a sheet is about, in its header. */
+  sheet: { className: "size-12 rounded-2xl text-lead", showLabel: false },
+  hero: { className: "size-[68px] rounded-2xl text-title", showLabel: true },
   card: {
-    className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
+    className: "size-[clamp(76px,14dvh,120px)] rounded-3xl text-[clamp(26px,5dvh,40px)]",
     showLabel: true,
   },
   /** As large as the place it is put in, such as a tile of the mosaic. */
@@ -358,7 +360,7 @@ export function EmptyState({
         >
           <FoodIcon name={icon === "book" ? "carrot" : "bread-loaf"} />
         </span>
-        <span className="z-10 -mx-1 -mt-2 flex size-[72px] items-center justify-center rounded-[20px] bg-brand-soft text-brand-ink ring-4 ring-card">
+        <span className="z-10 -mx-1 -mt-2 flex size-[72px] items-center justify-center rounded-2xl bg-brand-soft text-brand-ink ring-4 ring-card">
           <Icon name={icon} size={38} strokeWidth={1.7} />
         </span>
         <span
@@ -519,8 +521,8 @@ export function SkeletonCard() {
     <div className="flex min-h-[64px] animate-skeleton items-center gap-3 rounded-2xl bg-card px-3 py-2.5">
       <span className="size-11 rounded-xl bg-chip" />
       <span className="flex flex-1 flex-col gap-2">
-        <span className="h-3.5 w-2/5 rounded bg-chip" />
-        <span className="h-3 w-3/5 rounded bg-chip" />
+        <span className="h-3.5 w-2/5 rounded-sm bg-chip" />
+        <span className="h-3 w-3/5 rounded-sm bg-chip" />
       </span>
       <span className="h-5 w-14 rounded-full bg-chip" />
     </div>
@@ -568,7 +570,8 @@ export function Choice({
   label?: string;
   children: ReactNode;
 }) {
-  // The corner covers half the height of one line, so that is a pill. Words that wrap stay clear.
+  // At the ordinary text size the corner covers half the height of one line, so that is a pill.
+  // Words that wrap stay clear of it.
   return (
     <button
       type="button"
@@ -641,7 +644,7 @@ export function Checkbox({
       <span className="relative flex shrink-0">
         <span
           aria-hidden="true"
-          className={`flex items-center justify-center border-2 transition-colors duration-150 ${size === "lg" ? "size-8 rounded-[10px]" : "size-6 rounded-lg"} ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
+          className={`flex items-center justify-center rounded-lg border-2 transition-colors duration-150 ${size === "lg" ? "size-8" : "size-6"} ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
         >
           {checked && (
             <Icon name="check" size={size === "lg" ? 21 : 16} strokeWidth={3} className="pop-in" />

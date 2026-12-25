@@ -61,7 +61,7 @@ export function StoreLogo({ store, className }: { store: Store; className?: stri
       src={`/stores/${store.key}.svg`}
       alt={store.name}
       title={store.name}
-      className={`block h-5 w-auto shrink-0 rounded-[4px] ${className ?? ""}`}
+      className={`block h-5 w-auto shrink-0 rounded-sm ${className ?? ""}`}
     />
   );
 }

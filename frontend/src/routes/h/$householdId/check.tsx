@@ -185,7 +185,7 @@ function FridgeCheck() {
   if (!stock.data || !foods || !household) {
     return (
       <CheckShell title={mode.title} progressLabel="" done={0} total={0} onClose={navigateBack}>
-        <div className="h-[440px] animate-skeleton rounded-[28px] bg-card" />
+        <div className="h-[440px] animate-skeleton rounded-3xl bg-card" />
       </CheckShell>
     );
   }
@@ -479,13 +479,13 @@ function CheckRunner({
             {total - done > 2 && (
               <div
                 aria-hidden="true"
-                className="absolute inset-x-7 top-6 -bottom-3.5 rounded-[26px] border border-line bg-brand-soft"
+                className="absolute inset-x-7 top-6 -bottom-3.5 rounded-3xl border border-line bg-brand-soft"
               />
             )}
             {total - done > 1 && (
               <div
                 aria-hidden="true"
-                className="absolute inset-x-3.5 top-3 -bottom-2 rounded-[26px] border border-line bg-card shadow-sm"
+                className="absolute inset-x-3.5 top-3 -bottom-2 rounded-3xl border border-line bg-card shadow-sm"
               />
             )}
             <CheckCard

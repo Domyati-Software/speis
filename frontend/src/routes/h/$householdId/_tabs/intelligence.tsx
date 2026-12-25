@@ -51,7 +51,7 @@ function IntelligencePage() {
         {t("intelligence.remembersCta")}
         <Icon name="chevronRight" size={17} />
       </Link>
-      <div className="overflow-hidden rounded-[28px] border border-line bg-card">
+      <div className="overflow-hidden rounded-3xl border border-line bg-card">
         <section
           className="grid grid-cols-1 items-center gap-5 bg-panel p-5 sm:grid-cols-[1.1fr_1fr] sm:gap-9 sm:p-9"
           aria-labelledby="connect-title"
@@ -141,13 +141,13 @@ function IntelligencePage() {
               <Link
                 to="/h/$householdId/settings/$section"
                 params={{ householdId, section: "receipt-shortcut" }}
-                className="pressable mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-3 rounded-[13px] bg-brand-soft px-3 text-center [overflow-wrap:anywhere] pointer-hover:bg-panel sm:px-4.5 py-3 text-sm font-extrabold text-brand-ink no-underline sm:w-auto"
+                className="pressable mt-5 inline-flex min-h-[46px] w-full items-center justify-center gap-3 rounded-xl bg-brand-soft px-3 text-center [overflow-wrap:anywhere] pointer-hover:bg-panel sm:px-4.5 py-3 text-sm font-extrabold text-brand-ink no-underline sm:w-auto"
               >
                 {t("intelligence.appleShortcut.cta")}
                 <Icon name="chevronRight" size={18} className="shrink-0" />
               </Link>
             </div>
-            <div className="rounded-[20px] bg-canvas p-[12px] sm:p-5">
+            <div className="rounded-2xl bg-canvas p-[12px] sm:p-5">
               <ShortcutPreview />
             </div>
           </section>

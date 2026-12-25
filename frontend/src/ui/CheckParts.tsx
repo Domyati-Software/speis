@@ -390,7 +390,7 @@ export function CheckCard({
       : badge.label;
   const why = whyLine(reason, name, today, t, language);
   return (
-    <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-[28px] [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-panel px-4 py-4 text-center">
+    <article className="relative flex grow flex-col items-center justify-evenly gap-3 rounded-3xl [@media(max-height:47rem)]:gap-1.5 [@media(max-height:47rem)]:py-2 border border-line bg-panel px-4 py-4 text-center">
       <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-note font-extrabold text-brand-ink tabular-nums [overflow-wrap:anywhere]">
         <Icon name="fridgeCheck" size={16} />
         {item.location.name} · {locationRemaining}
@@ -553,7 +553,7 @@ function AnswerButton({
     <button
       type="button"
       onClick={onClick}
-      className={`check-answer pressable flex min-h-[clamp(64px,9dvh,76px)] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-2 text-center font-extrabold leading-tight shadow-xs text-balance [overflow-wrap:anywhere] pointer-hover:border-green-line ${className}`}
+      className={`check-answer pressable flex min-h-[clamp(64px,9dvh,76px)] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-center font-extrabold leading-tight shadow-xs text-balance [overflow-wrap:anywhere] pointer-hover:border-green-line ${className}`}
     >
       <Icon name={icon} size={22} strokeWidth={2.5} />
       {children}

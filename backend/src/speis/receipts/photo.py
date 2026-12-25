@@ -9,16 +9,19 @@ from heapq import nsmallest
 from io import BytesIO
 from itertools import pairwise
 from math import ceil, floor
+from pathlib import Path
 from statistics import median
 from typing import Any, NamedTuple
 
 import anyio
 from msgspec import Struct
+from msgspec.structs import replace
 from PIL import Image, ImageOps
 
 from speis.receipts.columns import reseated, text
 from speis.receipts.generic import parse_document
-from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
+from speis.receipts.letters import printed, settled
+from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery, named
 from speis.receipts.stores import read_receipt
 
 # A 48 MP phone photo is 8000 x 6000. More than that is no photo of a receipt.
@@ -42,7 +45,11 @@ OCR_LIMITER = anyio.CapacityLimiter(1)
 # glibc keeps memory that OCR freed until the worker exits. Other C libraries have no call for it.
 _malloc_trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
 
+# PP-OCRv5's recognition model for Latin letters, from RapidOCR's model list, Apache 2.0. It
+# knows German letters better than the engine's own model, and others worse.
+LATIN_MODEL = Path(__file__).with_name("models") / "latin_PP-OCRv5_rec_mobile.onnx"
 _engine: Any = None
+_latin: Any = None
 _tuned_session_options: Any = None
 
 
@@ -95,6 +102,7 @@ class Word(Struct, frozen=True):
     height: float
     slope: float = 0.0
     width: float = 0.0
+    corners: tuple[tuple[float, float], ...] = ()
 
 
 class Read(NamedTuple):
@@ -133,7 +141,12 @@ def photo_read(images: list[bytes]) -> PhotoRead:
                 image=image if last == 0 else None,
             )
             if last == 0:
-                page = retry_photo(image, words, page)
+                names = item_names(page)
+                if names is None:
+                    # Not proofread: the boxes of its second detection lie on another image.
+                    page = retry_photo(image, words, page)
+                else:
+                    page = proofread(image, page, names)
             pages.append(page)
     finally:
         if _malloc_trim:
@@ -149,11 +162,11 @@ def photo_text(images: list[bytes]) -> str:
 
 
 def retry_photo(image: Image.Image, words: list[Word], page: list[PhotoLine]) -> list[PhotoLine]:
-    """Read a photo once more if none of the receipt parsers can read it: a small photo
-    enlarged, a larger one cut to its text. Detection weighs the whole photo, so the faint
-    print of a receipt that fills little of it, beside blank paper or a painted-out footer, can
-    go unseen. dm-blurry loses its whole price column so."""
-    if not page or _reads([line.text for line in page]):
+    """Read a photo again that no receipt parser can read: a small photo enlarged, a larger one
+    cut to its text. Detection weighs the whole photo, so the faint print of a receipt that fills
+    little of it, beside blank paper or a painted-out footer, can go unseen. dm-blurry loses its
+    whole price column so."""
+    if not page:
         return page
     size = (image.width * 3 // 2, image.height * 3 // 2)
     if max(size) <= DETECT_EDGE:
@@ -170,24 +183,77 @@ def retry_photo(image: Image.Image, words: list[Word], page: list[PhotoLine]) ->
         )
     retried_words = [box_word(text, box) for text, box in ocr(again).boxes]
     retried = page_lines(retried_words, again.height, cut_top=False, cut_bottom=False, image=again)
-    return retried if _reads([line.text for line in retried]) else page
+    return page if item_names(retried) is None else retried
 
 
-def _reads(transcript: list[str]) -> bool:
-    """True when OCR text parses as a receipt (including valid non-grocery receipts)."""
+def item_names(page: list[PhotoLine]) -> tuple[str, ...] | None:
+    """The names of the items a parser finds on the page. A receipt without groceries has none,
+    and `None` says that the page reads as no receipt."""
     try:
-        read_receipt("\n".join(transcript), "photo", proven_only=True)
+        receipt = read_receipt("\n".join(line.text for line in page), "photo", proven_only=True)
     except NotGrocery:
-        return True
+        return ()
     except NotAReceipt:
-        return False
-    return True
+        return None
+    return tuple(line.name for line in receipt.lines)
 
 
 def upright(content: bytes) -> tuple[list[Word], Image.Image]:
     """What OCR finds on the image turned upright, and the image it read."""
     image, read = upright_image(content)
-    return [box_word(text, box) for text, box in read.boxes], image
+    return [box_word(printed(text), box) for text, box in read.boxes], image
+
+
+def proofread(image: Image.Image, page: list[PhotoLine], names: tuple[str, ...]) -> list[PhotoLine]:
+    """`page` after a second look at the `names` of its items, by a model that knows German
+    letters, see `settled`. Only a line with a column that ends with one of them is read again,
+    such as `PIZZA SALAME HO` with its price to the right, so the line of the store and the total
+    stay as they were read, unless a name ends a column of theirs too."""
+    if drawn(image):
+        return page
+    names = tuple(name.upper() for name in names)
+    words = [
+        word
+        for line in page
+        if any(column.upper().endswith(names) for column in line.text.split("  "))
+        for word in line.words
+        if named(word.text)
+    ]
+    if not words:
+        return page
+    spelled = {
+        word: replace(word, text=settled(word.text, second))
+        for word, second in zip(words, second_read(image, words), strict=True)
+    }
+    rows = [[spelled.get(word, word) for word in line.words] for line in page]
+    # A total that `recover_total` repaired has another text than its words.
+    return [
+        line if row == line.words else PhotoLine(text(row), row)
+        for line, row in zip(page, rows, strict=True)
+    ]
+
+
+def drawn(image: Image.Image) -> bool:
+    """Whether a computer drew the image, as a screenshot or a page of a PDF: more than half of it
+    is exactly one grey. A camera's noise spreads even blank paper over many. Its letters are
+    sharp, so a second look at them changes nothing."""
+    return max(image.convert("L").histogram()) * 2 > image.width * image.height
+
+
+def second_read(image: Image.Image, words: list[Word]) -> tuple[str, ...]:
+    """What the model for Latin letters reads in the box of each word, nothing where it is unsure:
+    the letters of the row below can reach into a box, and their tops look like periods."""
+    import numpy
+    from rapidocr.utils.process_img import get_rotate_crop_image
+
+    pixels = numpy.asarray(image)[:, :, ::-1]
+    crops = [
+        get_rotate_crop_image(pixels, numpy.array(word.corners, numpy.float32)) for word in words
+    ]
+    read = get_latin().recognize_txt(crops)
+    return tuple(
+        text if score >= SURE else "" for text, score in zip(read.txts, read.scores, strict=True)
+    )
 
 
 def opened(content: bytes) -> Image.Image:
@@ -392,6 +458,22 @@ def get_engine() -> Any:
     return _engine
 
 
+def get_latin() -> Any:
+    global _latin
+    if _latin is None:
+        # The engine tunes ONNX for both, see `load_engine`.
+        get_engine()
+        from rapidocr import RapidOCR
+
+        _latin = RapidOCR(
+            params={
+                "EngineConfig.onnxruntime.intra_op_num_threads": OCR_THREADS,
+                "Rec.model_path": str(LATIN_MODEL),
+            }
+        )
+    return _latin
+
+
 def ocr(image: Image.Image) -> Read:
     # RapidOCR keeps the previous call's flags on the worker's cached engine.
     result = get_engine()(image, use_det=True, use_cls=False)
@@ -462,6 +544,7 @@ def box_word(text: str, box: Any) -> Word:
         height=float(y3 - y0 + y2 - y1) / 2,
         slope=float(y1 - y0) / max(float(x1 - x0), 1),
         width=float(x1 - x0 + x2 - x3) / 2,
+        corners=tuple((float(x), float(y)) for x, y in box),
     )
 
 

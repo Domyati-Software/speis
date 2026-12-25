@@ -281,7 +281,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-[13px] border-[1.5px] border-transparent bg-track px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight text-ink-2 enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60"
+      className="pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-2xl border-[1.5px] border-transparent bg-track px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight text-ink-2 enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60"
     >
       <Icon name={icon} size={20} />
       {label}

@@ -146,7 +146,7 @@ export function Intro({
     >
       <div className="flex flex-col gap-3 [@media(max-height:700px)]:gap-1">
         <div className="flex items-center gap-1.5 text-brand-ink">
-          <span className="hidden size-9 shrink-0 items-center justify-center rounded-[14px] bg-brand text-white min-[360px]:flex">
+          <span className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white min-[360px]:flex">
             <Icon name="leaf" size={21} />
           </span>
           <span className="app-display mr-auto shrink-0 whitespace-nowrap text-2xl">Speis</span>

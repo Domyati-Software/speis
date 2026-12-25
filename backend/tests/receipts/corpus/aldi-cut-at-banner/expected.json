@@ -5,7 +5,7 @@
     {"text": "ALDI 521282", "name": "BIO PNL SALAMI 80G", "units": 1},
     {"text": "ALDI 329387", "name": "LAKFR H-MILCH 1.5%", "units": 1},
     {"text": "ALDI 570202", "name": "WC FRISCH KA 4X50G", "units": 1},
-    {"text": "ALDI 276558", "name": "BRUZZ1KRACHER", "units": 1},
+    {"text": "ALDI 276558", "name": "BRUZZLKRACHER", "units": 1},
     {"text": "ALDI 358072", "name": "MEGGLE VEG KRÄUTUB", "units": 1},
     {"text": "ALDI 276008", "name": "FRISCHKÄSERING", "units": 1},
     {"text": "ALDI 719002", "name": "NUSS-FRUCHT-MIX", "units": 1},
@@ -20,7 +20,7 @@
     {"text": "ALDI 665954", "name": "SCHLAGSAH. LF 32%", "units": 2},
     {"text": "ALDI 665120", "name": "SPEISEQU. LF 250G", "units": 1},
     {"text": "ALDI 651431", "name": "VEGGIE/VEGAN WURST", "units": 1},
-    {"text": "ALDI 731608", "name": "APFEL PINK LADY", "units": 1}
+    {"text": "ALDI 731608", "name": "ÄPFEL PINK LADY", "units": 1}
   ],
   "missing": null
 }

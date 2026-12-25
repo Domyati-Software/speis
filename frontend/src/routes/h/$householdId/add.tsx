@@ -692,7 +692,7 @@ function Unpack({
 
       <section
         aria-label={draft ? t("add.sheetLabel") : t("flows.add.scanned")}
-        className={`relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-[28px] bg-canvas text-ink ${
+        className={`relative -mt-2 flex min-h-0 flex-1 flex-col rounded-t-3xl bg-canvas text-ink ${
           scanning ? "" : "lg:mt-0 lg:rounded-none"
         }`}
       >
@@ -739,7 +739,7 @@ function Unpack({
                       type="button"
                       aria-label={editing ? t("common.cancel") : t("add.discard")}
                       onClick={() => step({ type: "discard" })}
-                      className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-ink-3"
+                      className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-line bg-card text-ink-3"
                     >
                       <Icon name="close" size={22} />
                     </button>
@@ -751,7 +751,7 @@ function Unpack({
                           undoEntry(editing);
                           step({ type: "discard" });
                         }}
-                        className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card text-danger"
+                        className="pressable flex size-[58px] shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-line bg-card text-danger"
                       >
                         <Icon name="bin" size={22} />
                       </button>
@@ -962,10 +962,10 @@ function Resolving() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true">
       <div className="flex animate-skeleton items-center gap-3.5">
-        <span className="size-14 rounded-[14px] bg-chip" />
+        <span className="size-14 rounded-2xl bg-chip" />
         <span className="flex flex-1 flex-col gap-2">
-          <span className="h-5 w-1/2 rounded bg-chip" />
-          <span className="h-3.5 w-2/3 rounded bg-chip" />
+          <span className="h-5 w-1/2 rounded-sm bg-chip" />
+          <span className="h-3.5 w-2/3 rounded-sm bg-chip" />
         </span>
       </div>
       <p className="m-0 text-sm font-semibold text-ink-2">{t("add.resolving")}</p>
