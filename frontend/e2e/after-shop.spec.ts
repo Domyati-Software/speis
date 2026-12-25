@@ -1,5 +1,13 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { daysAgo, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
+import {
+  chooseLanguage,
+  daysAgo,
+  foodId,
+  fridge,
+  receiptPdf,
+  sendCommands,
+  signIn,
+} from "./support";
 
 const CREAM = receiptPdf("SCHLAGSAHNE         0,99 B");
 const CREAM_AND_BUTTER = receiptPdf("SCHLAGSAHNE         0,99 B\nBUTTER              1,99 B");
@@ -56,9 +64,20 @@ async function addReceipt(page: Page, pdf = CREAM, count = 1) {
 
 /** Where a control stands, in whole pixels. */
 async function boxOf(control: Locator) {
+  await expect(control).toBeVisible();
   const box = await control.boundingBox();
   if (!box) throw new Error("The control is not on screen");
   return { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width) };
+}
+
+/** Both reminders take a whole row each, as wide as the check above them. */
+async function expectWholeRows(check: Locator, quick: Locator, pick: Locator) {
+  const whole = await boxOf(check);
+  const first = await boxOf(quick);
+  const second = await boxOf(pick);
+  expect(first).toEqual({ ...whole, y: first.y });
+  expect(second).toEqual({ ...whole, y: second.y });
+  expect(second.y).toBeGreaterThan(first.y);
 }
 
 const card = (page: Page) => page.getByRole("region", { name: "Nach dem Einkauf" });
@@ -173,14 +192,21 @@ test("the check and the reminders stand in even rows on a phone", async ({ page 
   await page.reload();
   await addReceipt(page, receiptPdf("BUTTER              1,99 B"));
 
-  const longest = await boxOf(
+  await expectWholeRows(
+    check,
     card(page).getByRole("button", { name: "In 23 Std. 59 Min. erinnern" }),
+    pick,
   );
-  const whole = await boxOf(check);
-  const below = await boxOf(pick);
-  expect(longest).toEqual({ ...whole, y: longest.y });
-  expect(below).toEqual({ ...whole, y: below.y });
-  expect(below.y).toBeGreaterThan(longest.y);
+
+  // The English label is shorter, yet still wider than half the card.
+  await page.getByRole("link", { name: "Einstellungen" }).click();
+  await chooseLanguage(page, "English");
+  const english = page.getByRole("region", { name: "After your shop" });
+  await expectWholeRows(
+    english.getByRole("link", { name: "Check now" }),
+    english.getByRole("button", { name: "Remind in 23 hr 59 min" }),
+    english.getByRole("button", { name: "Pick time" }),
+  );
 });
 
 test("without a phone signed up, the card offers the check but no reminder", async ({ page }) => {

@@ -27,7 +27,7 @@ import { useAfterShopView } from "./useAfterShop";
 
 const MINUTE = 60 * 1000;
 const ACTION = "pressable action-inline";
-const REMINDER = `${ACTION} action-outline min-w-max grow basis-2/5 @lg:grow-0 @lg:basis-auto`;
+const REMINDER = `${ACTION} action-outline min-w-max grow basis-[calc(50%-0.25rem)] px-2.5 @lg:grow-0 @lg:basis-auto`;
 
 /**
  * After a receipt was added: steps through the older lots it probably replaced one at a time, and
@@ -243,12 +243,12 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
             <span className="w-14 shrink-0">
               <StorageArt kind="fridge" />
             </span>
-            <p className="m-0 min-w-0 text-base font-extrabold leading-snug text-ink">
+            <p className="m-0 min-w-0 text-base font-extrabold leading-snug text-amber-ink">
               {t("afterShop.check", { count: view.check })}
             </p>
           </div>
-          {/* The check takes a row and the reminders share the next. One too long for its half
-              takes a whole row, so no row is left ragged. */}
+          {/* The check takes a row and the reminders share the next in equal halves. When a label
+              does not fit its half, each reminder takes a whole row. */}
           <div className="flex flex-wrap gap-2">
             <Link
               to="/h/$householdId/check"
