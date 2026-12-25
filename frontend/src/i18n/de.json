@@ -1110,6 +1110,27 @@
       "body": "Küchen-Legende. Tausend Dinge im Griff — dein Biomüll kennt dich kaum noch."
     }
   },
+  "shareCard": {
+    "share": "Teilen",
+    "save": "Bild speichern",
+    "copy": "Bild kopieren",
+    "imageCopied": "Bild kopiert",
+    "textCopied": "Als Text kopiert",
+    "shareFailed": "Teilen ging nicht. Speichere das Bild und verschick es dann.",
+    "failed": "Das Bild ließ sich nicht erstellen.",
+    "milestone": {
+      "title": "Meilenstein teilen",
+      "line": "Unser Vorrat hat keine blinden Flecken mehr."
+    },
+    "invite": {
+      "open": "QR-Code zeigen",
+      "title": "Einladung als Karte",
+      "subtitle": "Zum Scannen hinhalten oder verschicken.",
+      "heading": "Komm in unseren Haushalt",
+      "hint": "Scanne den Code mit deiner Handykamera",
+      "validUntil": "Gültig bis {{day}}, 24 Uhr"
+    }
+  },
   "flows": {
     "update": {
       "ready": "Neue Version verfügbar.",

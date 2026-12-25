@@ -1110,6 +1110,27 @@
       "body": "Kitchen legend. A thousand items in sight — your trash can barely knows you."
     }
   },
+  "shareCard": {
+    "share": "Share",
+    "save": "Save picture",
+    "copy": "Copy picture",
+    "imageCopied": "Picture copied",
+    "textCopied": "Copied as text",
+    "shareFailed": "Sharing didn't work. Save the picture and send it from there.",
+    "failed": "Couldn't create the picture.",
+    "milestone": {
+      "title": "Share milestone",
+      "line": "Our kitchen has no more blind spots."
+    },
+    "invite": {
+      "open": "Show QR code",
+      "title": "Invite card",
+      "subtitle": "Hold it up to be scanned, or send it.",
+      "heading": "Join our household",
+      "hint": "Scan the code with your phone camera",
+      "validUntil": "Valid until the end of {{day}}"
+    }
+  },
   "flows": {
     "update": {
       "ready": "A new version is ready.",
