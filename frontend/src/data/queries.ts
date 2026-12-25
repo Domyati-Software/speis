@@ -34,6 +34,7 @@ import { ApiError } from "./api";
 import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
+  keepStatistics,
   toCategories,
   toFoods,
   toHistory,
@@ -94,12 +95,14 @@ export const householdQuery = (speis: Speis, queryClient: QueryClient, household
   queryOptions({
     queryKey: keys.household(householdId),
     queryFn: async () => {
-      const [detail, stats, me] = await Promise.all([
-        speis.data.household(householdId),
+      const [stats, me] = await Promise.all([
         speis.data.stats(householdId).catch(() => undefined),
         queryClient.ensureQueryData(meQuery(speis.data)),
       ]);
-      return toHousehold(detail, stats, me?.id ?? "");
+      // Read last. Read beside slow statistics, it could undo what another tab saved meanwhile.
+      const next = toHousehold(await speis.data.household(householdId), stats, me?.id ?? "");
+      if (stats) return next;
+      return keepStatistics(next, queryClient.getQueryData(keys.household(householdId)));
     },
     refetchOnMount: "always",
   });
@@ -667,7 +670,7 @@ export function useReadReceipt(householdId: string) {
 export function useReceiptPhoto(householdId: string, receiptId: string, photoId: string) {
   const data = useData();
   return useQuery({
-    queryKey: ["receiptPhoto", householdId, receiptId, photoId],
+    queryKey: keys.receiptPhoto(householdId, receiptId, photoId),
     queryFn: () => data.receiptPhoto(householdId, receiptId, photoId),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 5 * 60 * 1000,
@@ -679,7 +682,7 @@ export function useReceiptPhoto(householdId: string, receiptId: string, photoId:
 export function useMailFailures(householdId: string) {
   const data = useData();
   const client = useQueryClient();
-  const queryKey = ["mailFailures", householdId] as const;
+  const queryKey = keys.mailFailures(householdId);
   const { data: failures = [] } = useQuery({
     queryKey,
     queryFn: () => data.mailFailures(householdId),
@@ -863,22 +866,9 @@ export function useHouseholdAdmin(householdId: string) {
       // A refresh that began before this change still holds the household as it was. Stop it, or
       // it ends later and puts the old copy back.
       await queryClient.cancelQueries({ queryKey: keys.household(householdId) });
-      receive<Household>(queryClient, keys.household(householdId), (old) => {
-        const next = toHousehold(detail, undefined, meId);
-        return old
-          ? {
-              ...next,
-              thisMonth: old.thisMonth,
-              lastMonth: old.lastMonth,
-              rescuedThisWeek: old.rescuedThisWeek,
-              weekStreak: old.weekStreak,
-              weekKept: old.weekKept,
-              totalAdded: old.totalAdded,
-              impactThisMonth: old.impactThisMonth,
-              impactLastMonth: old.impactLastMonth,
-            }
-          : next;
-      });
+      receive<Household>(queryClient, keys.household(householdId), (old) =>
+        keepStatistics(toHousehold(detail, undefined, meId), old),
+      );
       void queryClient.invalidateQueries({ queryKey: keys.me });
       void queryClient.invalidateQueries({ queryKey: keys.foods(householdId) });
     },

@@ -154,14 +154,15 @@ test("a household the server has not confirmed for a week is gone, whatever was 
   await expect(food(page, "Milch")).toBeHidden();
 });
 
-const ask = (from: Page, method: string, path: string) =>
+const ask = (from: Page, method: string, path: string, body?: object) =>
   from.evaluate(
-    async ([method, path]) => {
-      const response = await fetch(path as string, { method });
+    async ([method, path, body]) => {
+      const headers = { "content-type": "application/json" };
+      const response = await fetch(path as string, { method, ...(body && { headers, body }) });
       if (!response.ok) throw new Error(`${path} answered ${response.status}`);
       return response.status === 204 ? null : response.json();
     },
-    [method, path],
+    [method, path, body && JSON.stringify(body)],
   );
 
 /** Leaves someone on the saved shopping list of a household they joined. `remove` takes them out. */
@@ -188,6 +189,91 @@ async function savedMembership(page: Page, browser: Browser) {
     },
   };
 }
+
+test("a place added in another tab stays when the statistics of this one come late", async ({
+  page,
+  context,
+}) => {
+  const home = await savedHome(page);
+  let arrive = () => {};
+  const late = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route("**/stats", async (route) => {
+    await late;
+    await route.continue();
+  });
+  await Promise.all([page.waitForRequest("**/stats"), page.reload()]);
+  const other = await context.newPage();
+  await other.goto(`/h/${home}/settings/locations`);
+  await ask(other, "POST", `/api/households/${home}/locations`, { name: "Keller", kind: "other" });
+  await other.reload();
+  await expect(other.getByText("Keller")).toBeVisible();
+  await other.waitForLoadState("networkidle");
+  await other.close();
+
+  const arrived = page.waitForResponse("**/stats");
+  arrive();
+  await arrived;
+  await page.waitForLoadState("networkidle");
+  await cutOff(context);
+  const fresh = await context.newPage();
+  await fresh.goto(`/h/${home}/settings/locations`);
+  await expect(fresh.getByText("Kühlschrank")).toBeVisible();
+  await expect(fresh.getByText("Keller")).toBeVisible();
+});
+
+test("the weekly streak stays when the statistics cannot be read", async ({ page, context }) => {
+  await savedHome(page);
+  const streak = (on: Page) => on.getByText("Serie: 1 Woche");
+  await expect(streak(page)).toBeVisible();
+  await page.route("**/stats", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.reload({ waitUntil: "networkidle" });
+  await expect(food(page, "Milch")).toBeVisible();
+  await expect(streak(page)).toBeVisible();
+  await cutOff(context);
+  const fresh = await context.newPage();
+  await fresh.goto("/open/home");
+  await expect(streak(fresh)).toBeVisible();
+});
+
+test("a household joined in another tab stays when the device is slow to open this one", async ({
+  page,
+  context,
+  browser,
+}) => {
+  await savedHome(page);
+  const owner = await browser.newPage();
+  const shared = await signIn(owner);
+  await sendCommands(owner, shared, [{ type: "shopping_add", text: "Kerzen", quantity: 1 }]);
+  const { code } = await ask(owner, "POST", `/api/households/${shared}/invites`);
+  await owner.close();
+
+  const slow = await context.newPage();
+  await slow.addInitScript(() => {
+    const ready = new Promise<void>((openDevice) => Object.assign(window, { openDevice }));
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...name) {
+      const request = open.apply(this, name);
+      Object.defineProperty(request, "onsuccess", {
+        set: (act: () => void) => request.addEventListener("success", () => void ready.then(act)),
+      });
+      return request;
+    };
+  });
+  await Promise.all([slow.waitForResponse("**/api/me"), slow.goto("/open/home")]);
+  await ask(page, "POST", `/api/invites/${code}/accept`);
+  await page.goto(`/h/${shared}/shopping`);
+  await expect(food(page, "Kerzen")).toBeVisible();
+  await expect.poll(async () => (await savedAnswers(page)).households).toContain(shared);
+
+  await cutOff(context);
+  await slow.evaluate(() => (window as unknown as { openDevice(): void }).openDevice());
+  await expect(slow.getByRole("link", { name: "Vorrat", exact: true })).toBeVisible();
+  const fresh = await context.newPage();
+  await fresh.goto(`/h/${shared}/shopping`);
+  await expect(food(fresh, "Kerzen")).toBeVisible();
+});
 
 /** Opens the list of a household the device knows is gone, without a connection. */
 async function expectGone(context: BrowserContext, { own, list }: { own: string; list: string }) {
