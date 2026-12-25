@@ -242,7 +242,10 @@ function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCoo
   const unlisted = match.missing.filter((m) => !isListed(m.ingredient.foodId));
 
   return (
-    <div className="detail-bar flex flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 lg:px-8 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+    <div
+      data-toasts-above=""
+      className="detail-bar flex flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 lg:px-8 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]"
+    >
       <button type="button" onClick={onCook} className="pressable action-primary">
         <Icon name="pot" size={22} />
         {t("recipes.detail.cook")}

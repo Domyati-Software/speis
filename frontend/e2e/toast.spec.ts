@@ -84,15 +84,30 @@ async function sameButton(button: Locator) {
   return async () => expect(await before?.evaluate((element) => element.isConnected)).toBe(true);
 }
 
-for (const [place, start] of Object.entries({
-  "on a page": eatLastYoghurt,
-  "when a saving is named": skipPurchase,
-  "between two cards of a check": eatInCheck,
-  "at the end of a check": (page: Page) => finishCheck(page),
-  "above the next expired food": answerExpired,
-})) {
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Hauptmenü" });
+const wayHome = (page: Page) => page.getByRole("link", { name: "Zurück zur Startseite" });
+
+/** Each place, and what the toast there stands above. */
+const PLACES: Record<
+  string,
+  { start: (page: Page) => Promise<Held>; free: (page: Page) => Locator }
+> = {
+  "on a page": { start: eatLastYoghurt, free: tabs },
+  "when a saving is named": { start: skipPurchase, free: tabs },
+  "between two cards of a check": {
+    start: eatInCheck,
+    free: (page) => page.getByRole("button", { name: "Noch da" }),
+  },
+  "at the end of a check": { start: (page) => finishCheck(page), free: wayHome },
+  "above the next expired food": {
+    start: answerExpired,
+    free: (page) => page.getByRole("dialog", { name: "Datum vorbei" }),
+  },
+};
+
+for (const [place, { start, free }] of Object.entries(PLACES)) {
   for (const size of [PHONE, SMALL_PHONE]) {
-    test(`the answer moves neither undo, its arrow nor close ${place}, ${size.width} px`, async ({
+    test(`the toast leaves free what is below, and the answer moves none of its buttons ${place}, ${size.width} px`, async ({
       page,
     }) => {
       await page.setViewportSize(size);
@@ -105,6 +120,9 @@ for (const [place, start] of Object.entries({
       const before = [await boxOf(undo), await boxOf(arrow), close];
       await answer();
       await expect(arrow).toBeVisible();
+      const card = await boxOf(cardOf(page));
+      expect(card.y).toBeGreaterThanOrEqual(0);
+      expect(card.y + card.height).toBeLessThanOrEqual((await boxOf(free(page))).y);
       expect([await boxOf(undo), await boxOf(arrow), await boxOf(closeOf(page))]).toEqual(before);
     });
   }
@@ -174,8 +192,8 @@ const LOST: Record<string, (page: Page, at: { x: number; y: number }) => Promise
   "slides off": async (page, at) => {
     const touch = await finger(page);
     await touch.down(at);
-    await touch.move({ x: at.x, y: at.y + 60 });
-    await touch.move({ x: at.x, y: at.y + 260 });
+    await touch.move({ x: at.x, y: at.y - 60 });
+    await touch.move({ x: at.x, y: at.y - 260 });
     await touch.up();
   },
   "puts a second finger down during": async (page, at) => {
@@ -398,7 +416,7 @@ test("the end of a check stays put beside a long toast, 320 px", async ({ page }
   const before = [await boxOf(totals), await boxOf(gone)];
   const clear = async () => {
     const card = await boxOf(cardOf(page));
-    expect(card.y + card.height).toBeLessThanOrEqual(before[0]?.y ?? 0);
+    expect(card.y + card.height).toBeLessThanOrEqual((await boxOf(wayHome(page))).y);
     expect([await boxOf(totals), await boxOf(gone)]).toEqual(before);
   };
   await answer();
@@ -472,6 +490,8 @@ test("a recipe's buttons that change during a touch on undo do not move it", asy
   // Someone else puts parmesan away. The answer brings it: nothing is missing, so a button goes.
   await sendCommands(page, id, [await addOf(page, id, "Parmesan", { expires_on: day(20) })]);
   const before = await boxOf(undoOf(page));
+  const cook = await boxOf(page.getByRole("button", { name: "Das koche ich" }));
+  expect(before.y + before.height).toBeLessThanOrEqual(cook.y);
   const touch = await finger(page);
   await touch.down(middleOf(before));
   answer();
@@ -480,4 +500,43 @@ test("a recipe's buttons that change during a touch on undo do not move it", asy
   await touch.up();
   await expect(cardOf(page)).toBeHidden();
   await expect.poll(() => sent).toEqual(["shopping_add", "add", "undo"]);
+});
+
+test("a sheet that opens or closes leaves the toast where it is", async ({ page }) => {
+  await page.clock.install();
+  await listParmesan(page);
+  const onPage = await boxOf(cardOf(page));
+  await page.getByRole("button", { name: "Das koche ich" }).click();
+  const sheet = page.getByRole("dialog", { name: "Was hast du verbraucht?" });
+  await expect(sheet).toBeVisible();
+  expect(await boxOf(cardOf(page))).toEqual(onPage);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  expect(await boxOf(cardOf(page))).toEqual(onPage);
+});
+
+test("a toast that comes along to the next page takes its place there", async ({ page }) => {
+  await page.clock.install();
+  await listParmesan(page);
+  await page.getByRole("button", { name: "Das koche ich" }).click();
+  const sheet = page.getByRole("dialog", { name: "Was hast du verbraucht?" });
+  await sheet.getByRole("button", { name: "Fertig gekocht" }).click();
+  await expect(tabs(page)).toBeVisible();
+  await expect(cardOf(page)).toContainText("gekocht");
+  const gap = async () => {
+    const card = await boxOf(cardOf(page));
+    return (await boxOf(tabs(page))).y - card.y - card.height;
+  };
+  await expect.poll(gap).toBeLessThan(60);
+  expect(await gap()).toBeGreaterThanOrEqual(0);
+});
+
+test("a toast stands above the keyboard", async ({ page }) => {
+  await page.addInitScript(() => {
+    // The keyboard of a phone covers the page and only makes the part that can be seen smaller.
+    Object.defineProperty(VisualViewport.prototype, "height", { get: () => 480 });
+  });
+  await eatLastYoghurt(page);
+  const card = await boxOf(cardOf(page));
+  expect(card.y + card.height).toBeLessThanOrEqual(480);
 });

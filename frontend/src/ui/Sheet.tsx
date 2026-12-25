@@ -100,7 +100,7 @@ export function Sheet({
   children: ReactNode;
   tall?: boolean;
   surface?: "canvas" | "card";
-  /** Toasts appear while this sheet is open, so it stays below their place. */
+  /** Toasts appear while this sheet is open, so it leaves room for one above it. */
   toasts?: boolean;
 }) {
   const { t } = useTranslation();
@@ -166,7 +166,7 @@ export function Sheet({
   return createPortal(
     <div
       ref={wrapper}
-      className={`fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center ${toasts ? "pt-(--toast-place)" : ""}`}
+      className={`fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center ${toasts ? "pt-(--toast-room)" : ""}`}
     >
       <button
         type="button"
@@ -178,6 +178,7 @@ export function Sheet({
       />
       <section
         ref={panel}
+        data-toasts-above=""
         role="dialog"
         aria-modal="true"
         aria-label={label}

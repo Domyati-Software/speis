@@ -43,10 +43,10 @@ function follow(press: Press, e: PointerEvent): Press {
   return { ...press, way, tap: press.tap && all.every(({ x, y }) => Math.hypot(x, y) <= TAP_PX) };
 }
 
-/** Where a finger has pulled the card: up and to the sides with it, and not down. */
+/** Where a finger has pulled the card: down and to the sides with it, and not up. */
 function pullOf({ way }: Press) {
-  const x = Math.sign(way.x) * Math.max(0, Math.abs(way.x) - Math.max(0, way.y));
-  const y = Math.min(0, way.y);
+  const x = Math.sign(way.x) * Math.max(0, Math.abs(way.x) - Math.max(0, -way.y));
+  const y = Math.max(0, way.y);
   const far = Math.hypot(x, y);
   const share = far > TAP_PX ? 1 - TAP_PX / far : 0;
   return { x: x * share, y: y * share, away: far >= AWAY_PX };

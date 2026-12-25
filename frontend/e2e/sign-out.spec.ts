@@ -418,7 +418,7 @@ test("a change that was sent and one that was not each say how they ended", asyn
   await leave();
   await lose();
   await expect(alertOf(page)).toHaveText(`${OFFLINE} ${notConfirmed(PANTRY)} ${notSaved(FRIDGE)}`);
-  // The message is far longer than the one before. It grew down, and close is where it was.
+  // The message is far longer than the one before. It grew upwards, and close is where it was.
   await expect.poll(() => close.boundingBox()).toEqual(spot);
   expect((await alertOf(page).boundingBox())?.y).toBeGreaterThanOrEqual(notch);
   await expectWhole(page);

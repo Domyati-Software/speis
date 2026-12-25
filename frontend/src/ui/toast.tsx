@@ -95,9 +95,9 @@ function useLeaving(toasts: Toasts) {
 const ToastContext = createContext<Toasts | null>(null);
 
 /**
- * Shows one toast at a time, in one place for every page and sheet: at the top of the screen, above
- * everything. The place never changes, and the toast stands on its lower edge and grows upwards. So
- * its undo button stays where it is, whatever the server answers and whatever opens underneath.
+ * Shows one toast at a time, near the bottom of the screen and above everything else. It stands on
+ * its lower edge and grows upwards, and `useToastPlace` keeps that edge where it is. So its undo
+ * button stays put, whatever the server answers and whatever opens underneath.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { sync } = useSpeis();
@@ -112,7 +112,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         data-toasts=""
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex min-h-(--toast-place) max-w-md items-end px-4 pt-[calc(6px+env(safe-area-inset-top))]"
+        className="pointer-events-none fixed inset-0 z-[70] mx-auto flex max-w-md flex-col px-4 pt-[calc(6px+env(safe-area-inset-top))]"
       >
         {toast && (
           <ToastCard

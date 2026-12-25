@@ -298,7 +298,7 @@ export function CheckDone({
           )}
         </section>
       )}
-      <div className="mt-auto flex flex-col gap-1.5">
+      <div data-toasts-above="" className="mt-auto flex flex-col gap-1.5">
         <Link
           to="/h/$householdId"
           params={{ householdId }}
@@ -578,7 +578,7 @@ export function CheckActions({
   const drink = isDrink(item);
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div data-toasts-above="" className="flex flex-col gap-1.5">
       <div className="flex gap-2 text-[clamp(13px,3.6vw,15px)]">
         <AnswerButton
           icon={drink ? "drink" : "utensils"}

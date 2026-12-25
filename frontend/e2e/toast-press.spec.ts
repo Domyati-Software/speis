@@ -79,7 +79,7 @@ test("a mouse press that leaves undo does not stop the toast's time", async ({ p
   const { x, y } = middleOf(await boxOf(undoOf(page)));
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x, y + 200, { steps: 4 });
+  await page.mouse.move(x, y - 200, { steps: 4 });
   await page.mouse.up();
   await expect(undoOf(page)).toBeVisible();
   await page.clock.fastForward(5000);
@@ -90,7 +90,7 @@ test("a mouse press that leaves undo does not stop the toast's time", async ({ p
 const LONG_BEFORE_ITS_TIME = { timeout: 3000 };
 
 const WAYS = {
-  up: { x: 0, y: -60 },
+  down: { x: 0, y: 60 },
   left: { x: -60, y: 0 },
   right: { x: 60, y: 0 },
 };
@@ -107,7 +107,7 @@ async function drag(touch: Awaited<ReturnType<typeof finger>>, from: Point, by: 
 
 for (const size of [PHONE, SMALL_PHONE]) {
   for (const [way, by] of Object.entries(WAYS)) {
-    test(`a swipe ${way} on undo clears the way to Back and keeps the change, ${size.width} px`, async ({
+    test(`a swipe ${way} on undo sends the toast away and keeps the change, ${size.width} px`, async ({
       page,
     }) => {
       await page.setViewportSize(size);
@@ -135,14 +135,14 @@ for (const size of [PHONE, SMALL_PHONE]) {
     });
   }
 
-  test(`a swipe from an action clears the way out of a check and runs nothing, ${size.width} px`, async ({
+  test(`a swipe from an action sends the toast away and runs nothing, ${size.width} px`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
     const { sent, answer } = await eatInCheck(page);
     await answer();
     const touch = await finger(page);
-    await drag(touch, middleOf(await boxOf(stopOf(page))), WAYS.up);
+    await drag(touch, middleOf(await boxOf(stopOf(page))), WAYS.down);
     await touch.up();
     await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
     await page.touchscreen.tap(38, 38);
@@ -152,9 +152,9 @@ for (const size of [PHONE, SMALL_PHONE]) {
 }
 
 for (const [how, by, end] of [
-  ["stops short", { x: 0, y: -30 }, { x: 0, y: -30 }],
-  ["goes down", { x: 20, y: 120 }, { x: 20, y: 120 }],
-  ["goes back", WAYS.up, { x: 0, y: -4 }],
+  ["stops short", { x: 0, y: 30 }, { x: 0, y: 30 }],
+  ["goes up", { x: 20, y: -120 }, { x: 20, y: -120 }],
+  ["goes back", WAYS.down, { x: 0, y: 4 }],
 ] as const) {
   test(`a swipe that ${how} runs nothing, and the toast is back in its place`, async ({ page }) => {
     await page.clock.install();
@@ -176,7 +176,7 @@ for (const [how, by, end] of [
 
 /** Each pull begins on undo and goes further than a tap. The points are from where it began. */
 const PULLS: Record<string, { from: "middle" | "left edge"; way: Point[] }> = {
-  "30 px up in one move": { from: "middle", way: [{ x: 0, y: -30 }] },
+  "30 px down in one move": { from: "middle", way: [{ x: 0, y: 30 }] },
   "32 px to the left in one move": { from: "left edge", way: [{ x: -32, y: 0 }] },
   "100 px away and back": {
     from: "middle",
@@ -208,7 +208,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
           await pause();
           await page.mouse.up();
           // The mouse holds the toast's time while it is over it.
-          await page.mouse.move(at.x, at.y + 300);
+          await page.mouse.move(at.x, at.y - 300);
         } else {
           const touch = await finger(page);
           await touch.down(at);
@@ -237,7 +237,7 @@ test("a mouse that goes away and back while the page is busy does not undo", asy
     const until = performance.now() + 400;
     while (performance.now() < until);
   });
-  await Promise.all([busy, page.mouse.move(x, y + 100), page.mouse.move(x, y)]);
+  await Promise.all([busy, page.mouse.move(x, y - 100), page.mouse.move(x, y)]);
   await page.mouse.up();
   await expect(undoOf(page)).toBeVisible();
   await eat(page, "Butter");
@@ -298,7 +298,7 @@ const PRESSES: Record<string, (button: Locator) => Promise<void>> = {
 
 for (const size of [PHONE, SMALL_PHONE]) {
   for (const [how, press] of Object.entries(PRESSES)) {
-    test(`${how} on close clears the way to Back at once and keeps the change, ${size.width} px`, async ({
+    test(`${how} on close sends the toast away at once and keeps the change, ${size.width} px`, async ({
       page,
     }) => {
       await page.setViewportSize(size);
@@ -317,7 +317,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
     });
   }
 
-  test(`a tap on close clears the way out of a check and runs no action, ${size.width} px`, async ({
+  test(`a tap on close in a check sends the toast away and runs no action, ${size.width} px`, async ({
     page,
   }) => {
     await page.setViewportSize(size);

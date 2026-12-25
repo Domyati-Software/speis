@@ -275,6 +275,7 @@ function ShoppingPlan({
       {basket.length > 0 && (
         <div
           data-motion="still"
+          data-toasts-above=""
           className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-auto bg-canvas py-2 max-[320px]:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-0"
         >
           <Link

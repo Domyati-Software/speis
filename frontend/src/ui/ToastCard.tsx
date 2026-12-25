@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { Message } from "./messageName";
 import { type Place, pictureOf, stillMotion } from "./motion";
 import { useLanguage } from "./parts";
+import { useToastPlace } from "./toastPlace";
 import type { Toast } from "./toasts";
 import { buttonOf, usePresses } from "./usePresses";
 
@@ -42,7 +43,8 @@ function flyOff(card: HTMLElement, { x, y }: Place) {
     transition: "none",
     pointerEvents: "none",
     position: "absolute",
-    bottom: "0",
+    margin: "0",
+    top: `${card.offsetTop}px`,
     left: `${card.offsetLeft}px`,
     width: `${card.offsetWidth}px`,
   });
@@ -50,7 +52,7 @@ function flyOff(card: HTMLElement, { x, y }: Place) {
   const sideways = Math.abs(x) > Math.abs(y);
   const gone = sideways
     ? `${Math.sign(x) * window.innerWidth}px, ${y}px`
-    : `${x}px, ${-layer.offsetHeight}px`;
+    : `${x}px, ${layer.offsetHeight - card.offsetTop}px`;
   const flight = picture.animate(
     [{ transform: `translate(${x}px, ${y}px)` }, { transform: `translate(${gone})` }],
     { duration: 180, easing: "ease-out", fill: "forwards" },
@@ -85,6 +87,7 @@ export function ToastCard({
   const [hover, setHover] = useState<number>();
   const [focus, setFocus] = useState<number>();
   const cameFrom = useRef<HTMLElement>(null);
+  const marginBottom = useToastPlace(card, toast.id, held);
   const paused = keep || held || (hover === toast.id && !!toast.stop) || focus === toast.id;
   const run = paused ? null : `${toast.id}.${toast.round}`;
 
@@ -127,8 +130,8 @@ export function ToastCard({
       }}
       onBlur={() => setFocus(undefined)}
       role={toast.tone === "error" ? "alert" : "status"}
-      style={{ minHeight, transform: pull && `translate(${pull.x}px, ${pull.y}px)` }}
-      className={`pointer-events-auto touch-none ${pull ? "" : "transition-transform duration-150"} relative flex w-full flex-col justify-end overflow-hidden rounded-2xl pt-1 pr-1.5 pb-1.5 pl-4 text-control font-bold leading-snug shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] ${tone.card}`}
+      style={{ minHeight, marginBottom, transform: pull && `translate(${pull.x}px, ${pull.y}px)` }}
+      className={`pointer-events-auto touch-none ${pull ? "" : "transition-transform duration-150"} relative mt-auto flex w-full shrink-0 flex-col justify-end overflow-hidden rounded-2xl pt-1 pr-1.5 pb-1.5 pl-4 text-control font-bold leading-snug shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] ${tone.card}`}
     >
       <div
         className={`flex items-center gap-2.5 pr-11 ${toast.undo ? "min-h-11 py-1" : "min-h-22 pt-2 pb-0.5"}`}
@@ -168,13 +171,12 @@ export function ToastCard({
           </button>
         </div>
       )}
-      {/* The lower edge never moves beside undo, so what is placed from it stays too. A message
-      without undo that needs more room grows down, and the button keeps the same spot. */}
+      {/* The lower edge never moves, so what is placed from it stays too. */}
       <button
         type="button"
         aria-label={t("common.closeToast")}
         onClick={act(onEnd)}
-        className="pressable absolute top-[min(100%-94px,30px)] right-1.5 flex size-11 items-center justify-center rounded-full"
+        className="pressable absolute right-1.5 bottom-12.5 flex size-11 items-center justify-center rounded-full"
       >
         <Icon name="close" size={20} />
       </button>
