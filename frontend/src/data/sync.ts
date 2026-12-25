@@ -21,6 +21,8 @@ const RETRY_MS = 30_000;
 /** Everything a query keeps of one household. All of it goes when the person is out of it. */
 const householdKeys = {
   household: (h: string) => ["household", h] as const,
+  // Under the household, so that whatever reads that one again or drops it does the same here.
+  figures: (h: string) => ["household", h, "figures"] as const,
   stock: (h: string) => ["stock", h] as const,
   foods: (h: string) => ["foods", h] as const,
   barcodes: (h: string) => ["barcodes", h] as const,

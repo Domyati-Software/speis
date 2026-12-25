@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { type FoodChoice, householdShelfLives, type Location, predictionAt } from "../ui/model";
 import type { Lot } from "./apply";
 import {
+  earlierFigures,
   piecesIn,
   shoppingId,
   toCategories,
+  toFigures,
   toFood,
   toFoods,
   toHistory,
@@ -123,27 +125,13 @@ const detail: ApiHousehold = {
   ],
 };
 
-const household = toHousehold(
-  detail,
-  {
-    rescued_this_week: 2,
-    total_added: 14,
-    this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
-    last_month: { eaten: 2, frozen: 0, thrown_away: 3 },
-    last_month_start: "2026-11-01",
-    week_streak: 5,
-    week_kept: true,
-  },
-  BEN,
-);
+const household = toHousehold(detail, BEN);
 const foods = new Map(toFoods(catalog).map((f) => [f.id, f]));
 
 describe("toHousehold", () => {
   it("uses the confirmed household auto-add preference", () => {
     expect(household.autoAddEbons).toBe(false);
-    expect(toHousehold({ ...detail, auto_add_ebons: true }, undefined, BEN).autoAddEbons).toBe(
-      true,
-    );
+    expect(toHousehold({ ...detail, auto_add_ebons: true }, BEN).autoAddEbons).toBe(true);
   });
   it("orders members by joining and locations by sort order, and marks you", () => {
     expect(household.members.map((m) => [m.name, m.initial, m.hue, m.isYou])).toEqual([
@@ -151,9 +139,39 @@ describe("toHousehold", () => {
       ["ben", "B", "peach", true],
     ]);
     expect(household.locations.map((l) => l.kind)).toEqual(["fridge", "freezer"]);
-    expect(household.thisMonth).toEqual({ eaten: 4, frozen: 1, discarded: 1 });
-    expect(household.lastMonth).toEqual({ eaten: 2, frozen: 0, discarded: 3 });
-    expect([household.weekStreak, household.weekKept]).toEqual([5, true]);
+  });
+});
+
+describe("the household's figures", () => {
+  const stats = {
+    rescued_this_week: 2,
+    total_added: 14,
+    this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
+    last_month: { eaten: 2, frozen: 0, thrown_away: 3 },
+    last_month_start: "2026-11-01",
+    week_streak: 5,
+    week_kept: true,
+  };
+  it("belong to the month after the server's last one", () => {
+    expect(toFigures(stats)).toMatchObject({
+      month: "2026-12-01",
+      thisMonth: { eaten: 4, frozen: 1, discarded: 1 },
+      lastMonth: { eaten: 2, frozen: 0, discarded: 3 },
+      weekStreak: 5,
+      weekKept: true,
+    });
+  });
+
+  it("still count when an earlier version saved them with the household", () => {
+    const { countedOn, month, ...saved } = toFigures(stats);
+    expect(earlierFigures({ ...household, ...saved })).toMatchObject({ month, weekStreak: 5 });
+    expect(earlierFigures(household)).toBeUndefined();
+    expect(earlierFigures(undefined)).toBeUndefined();
+  });
+
+  it("leave a household that the version before this one can still show after a rollback", () => {
+    const none = { eaten: 0, frozen: 0, discarded: 0 };
+    expect(household).toMatchObject({ thisMonth: none, lastMonth: none, weekStreak: 0 });
   });
 });
 
@@ -384,7 +402,6 @@ describe("toStockItems", () => {
   it("does not say who added a lot where one person lives alone", () => {
     const alone = toHousehold(
       { ...detail, members: detail.members.filter((member) => member.user_id === ANNA) },
-      undefined,
       ANNA,
     );
     expect(toStockItems([lot], foods, alone)[0]?.addedBy).toBeNull();

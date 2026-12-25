@@ -60,6 +60,7 @@ import { creationCommands, newId, nowIso } from "../../../data/commands";
 import { codeTail } from "../../../data/map";
 import {
   useCommands,
+  useFigures,
   useFoodMap,
   useFoods,
   useHousehold,
@@ -184,6 +185,7 @@ function Unpack({
   const lotName = useLotName();
   const today = useToday();
   const household = useHousehold(householdId).data;
+  const totalAdded = useFigures(householdId).figures?.totalAdded;
   const foods = useFoods(householdId).data;
   const foodMap = useFoodMap(householdId);
   const stock = useStock(householdId).data;
@@ -498,7 +500,7 @@ function Unpack({
     // A household's first receipt gets a recap of what it did, on Eat soon. Every later one
     // stays as it was.
     const leaving = !hasStaged();
-    const undoFirst = recordFirstReceipt(householdId, entries, household?.totalAdded, leaving);
+    const undoFirst = recordFirstReceipt(householdId, entries, totalAdded, leaving);
     if (leaving) saveAndLeave(undoFirst !== null);
     if (entries.length === 0) return;
     toast({
@@ -611,7 +613,7 @@ function Unpack({
           read={overlay.read}
           context={context}
           householdId={householdId}
-          totalAdded={household?.totalAdded}
+          totalAdded={totalAdded}
           resolveBarcode={(code) => {
             // Don't scan the same package again when the receipt closes.
             setScanning(false);

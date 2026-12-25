@@ -46,13 +46,9 @@ export function receiptRecap(entries: readonly SessionEntry[]): ReceiptRecap {
  * Whether the household's next receipt is its first on this device: none was added here before,
  * and the household is new. A kitchen with `totalAdded` items behind it knows what a receipt does.
  */
-export function awaitsFirstReceipt(
-  householdId: string,
-  totalAdded: number | null | undefined,
-): boolean {
+export function awaitsFirstReceipt(householdId: string, totalAdded: number | undefined): boolean {
   return (
     !firstReceiptMark(householdId).isSet() &&
-    totalAdded !== null &&
     totalAdded !== undefined &&
     totalAdded < NEW_HOUSEHOLD_ITEMS
   );
@@ -61,7 +57,7 @@ export function awaitsFirstReceipt(
 /** Whether the review of a first receipt explains its steps, and how to close that for good. */
 export function useReceiptSteps(
   householdId: string,
-  totalAdded: number | null | undefined,
+  totalAdded: number | undefined,
 ): { onClose: () => void } | undefined {
   // The marks are read on every render: taking a first receipt back clears them while the next
   // review is open. The state only makes closing show at once.
@@ -99,7 +95,7 @@ function subscribe(listener: () => void): () => void {
 export function recordFirstReceipt(
   householdId: string,
   entries: readonly SessionEntry[],
-  totalAdded: number | null | undefined,
+  totalAdded: number | undefined,
   leaving: boolean,
 ): (() => void) | null {
   if (!awaitsFirstReceipt(householdId, totalAdded)) return null;

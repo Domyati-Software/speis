@@ -43,7 +43,7 @@ export function ReceiptReviewScreen({
   context: UnpackContext;
   householdId: string;
   /** What the household has tracked so far, which says whether this can be its first receipt. */
-  totalAdded: number | null | undefined;
+  totalAdded: number | undefined;
   resolveBarcode: (code: string) => Promise<ScanResult>;
   /** Leaving the page would lose a staged basket. */
   hasStaged: () => boolean;

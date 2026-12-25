@@ -34,8 +34,9 @@ import { ApiError } from "./api";
 import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
-  keepStatistics,
+  earlierFigures,
   toCategories,
+  toFigures,
   toFoods,
   toHistory,
   toHousehold,
@@ -95,15 +96,21 @@ export const householdQuery = (speis: Speis, queryClient: QueryClient, household
   queryOptions({
     queryKey: keys.household(householdId),
     queryFn: async () => {
-      const [stats, me] = await Promise.all([
-        speis.data.stats(householdId).catch(() => undefined),
+      const [detail, me] = await Promise.all([
+        speis.data.household(householdId),
         queryClient.ensureQueryData(meQuery(speis.data)),
       ]);
-      // Read last. Read beside slow statistics, it could undo what another tab saved meanwhile.
-      const next = toHousehold(await speis.data.household(householdId), stats, me?.id ?? "");
-      if (stats) return next;
-      return keepStatistics(next, queryClient.getQueryData(keys.household(householdId)));
+      return toHousehold(detail, me?.id ?? "");
     },
+    refetchOnMount: "always",
+  });
+
+/** The household's statistics. They are an answer of their own, so neither they nor the household
+ * wait for the other or save the other's old copy. */
+export const figuresQuery = ({ data }: Speis, householdId: string) =>
+  queryOptions({
+    queryKey: keys.figures(householdId),
+    queryFn: async () => toFigures(await data.stats(householdId)),
     refetchOnMount: "always",
   });
 
@@ -139,6 +146,14 @@ export function useHousehold(householdId: string) {
       [language],
     ),
   });
+}
+
+/** The last known figures. `waiting` while there are none and the first request is still out. */
+export function useFigures(householdId: string) {
+  const { data, isLoading, failureCount } = useQuery(figuresQuery(useSpeis(), householdId));
+  const household = useHousehold(householdId).data;
+  const figures = useMemo(() => data ?? earlierFigures(household), [data, household]);
+  return { figures, waiting: !figures && isLoading && failureCount === 0 };
 }
 
 /** The commands for this household the server does not have yet. */
@@ -865,10 +880,8 @@ export function useHouseholdAdmin(householdId: string) {
     async (detail: ApiHousehold) => {
       // A refresh that began before this change still holds the household as it was. Stop it, or
       // it ends later and puts the old copy back.
-      await queryClient.cancelQueries({ queryKey: keys.household(householdId) });
-      receive<Household>(queryClient, keys.household(householdId), (old) =>
-        keepStatistics(toHousehold(detail, undefined, meId), old),
-      );
+      await queryClient.cancelQueries({ queryKey: keys.household(householdId), exact: true });
+      receive(queryClient, keys.household(householdId), toHousehold(detail, meId));
       void queryClient.invalidateQueries({ queryKey: keys.me });
       void queryClient.invalidateQueries({ queryKey: keys.foods(householdId) });
     },
@@ -895,7 +908,10 @@ export function useHouseholdAdmin(householdId: string) {
           (old) => old && { ...old, members: old.members.filter((m) => m.id !== userId) },
         );
         await queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
-        await queryClient.invalidateQueries({ queryKey: keys.household(householdId) });
+        await queryClient.invalidateQueries({
+          queryKey: keys.household(householdId),
+          exact: true,
+        });
       },
       addLocation: (name: string, kind: LocationKind) =>
         data.addLocation(householdId, name, kind).then(store),
@@ -971,7 +987,10 @@ export function useUpdateMe() {
         };
       });
       if (changes.starter_household_name) {
-        await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
+        await queryClient.invalidateQueries({
+          queryKey: keys.household(me.mainHouseholdId),
+          exact: true,
+        });
       }
       // Reminder times, a pause, a closed offer or another main household change what the
       // check offers.

@@ -55,7 +55,6 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   if (import.meta.env.SSR) return guest;
 
   const previous = lastAccount();
-  const askedAt = Date.now();
   let me: ApiMe | null | undefined;
   try {
     me = await anonymous.me();
@@ -84,12 +83,9 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
     expired: () => void expire(),
   });
   const sync = createSync(data, queryClient, userId, !!me);
-  const [answeredAt] = await Promise.all([answers.load(), sync.load()]);
-  // While this tab waited for the device, another one heard from the server. What it saved may be
-  // newer than `me`.
-  const mayBeOld = answeredAt > askedAt && !!queryClient.getQueryData(keys.me);
+  await Promise.all([answers.load(), sync.load()]);
   restoreCachedMe(queryClient);
-  if (me && !mayBeOld) sync.applyAccount(me);
+  if (me) sync.applyAccount(me);
   const stop = sync.start();
 
   // Without a connection at launch, TanStack Query never notices that one returns.
@@ -127,7 +123,6 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
       if (event.data === userId) void expire();
     };
   window.addEventListener("storage", changed);
-  if (me && mayBeOld) await sync.me().catch(() => undefined);
   return {
     data: { ...data, me: sync.me },
     sync,

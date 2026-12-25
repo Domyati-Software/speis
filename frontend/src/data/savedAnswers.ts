@@ -192,26 +192,19 @@ export function createSavedAnswers(
     else saved.delete(answersOf(userId));
   }
 
-  async function read(): Promise<[answers: SavedAnswer[], answeredAt?: number]> {
+  async function read(): Promise<SavedAnswer[]> {
     await commit(settle);
-    return store("readonly", (saved) =>
-      Promise.all([
-        promisifyRequest(saved.getAll(answersOf(userId))),
-        promisifyRequest(saved.get(answeredKey(userId))),
-      ]),
-    );
+    return store("readonly", (saved) => promisifyRequest(saved.getAll(answersOf(userId))));
   }
 
   return {
-    /** Shows what the device holds, and saves from here on. Returns when any tab last heard an answer. */
-    async load(): Promise<number> {
-      const [saved, answeredAt = 0] = await read().catch((): [SavedAnswer[]] => [[]]);
-      for (const answer of saved) {
+    /** Shows what the device holds, and saves from here on. */
+    async load() {
+      for (const answer of await read().catch(() => [])) {
         // It may be old, so each screen asks for it again.
         if (isReadable(answer)) client.setQueryData(answer.queryKey, answer.data, { updatedAt: 0 });
       }
       active = true;
-      return answeredAt;
     },
     async close() {
       active = false;

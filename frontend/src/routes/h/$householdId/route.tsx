@@ -2,6 +2,7 @@ import { createFileRoute, Navigate, Outlet, redirect, useMatch } from "@tanstack
 import { useEffect } from "react";
 import { rememberHousehold, welcomeStep } from "../../../data/device";
 import {
+  figuresQuery,
   householdQuery,
   meQuery,
   useData,
@@ -36,10 +37,11 @@ export const Route = createFileRoute("/h/$householdId")({
       throw redirect({ to: "/h/$householdId", params: { householdId: me.mainHouseholdId } });
     }
   },
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(
-      householdQuery(context.speis, context.queryClient, params.householdId),
-    ),
+  loader: ({ context: { queryClient, speis }, params }) => {
+    // Asked for at the same time, but no screen waits for it.
+    void queryClient.prefetchQuery(figuresQuery(speis, params.householdId));
+    return queryClient.ensureQueryData(householdQuery(speis, queryClient, params.householdId));
+  },
   component: HouseholdLayout,
 });
 

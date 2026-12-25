@@ -2,7 +2,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { celebratedMilestone, rememberCelebratedMilestone } from "../data/device";
-import { useHousehold } from "../data/queries";
+import { useFigures } from "../data/queries";
 import type { ShareCard } from "../share/cards";
 import { ShareCardSheet } from "../share/ShareCardSheet";
 import { Icon } from "./Icon";
@@ -41,7 +41,7 @@ const CONFETTI: readonly {
 
 /** Pops a one-time celebration when a household crosses 50, 100, 500, or 1,000 tracked items. */
 export function MilestoneCelebration({ householdId }: { householdId: string }) {
-  const totalAdded = useHousehold(householdId).data?.totalAdded;
+  const totalAdded = useFigures(householdId).figures?.totalAdded;
   const onAddScreen = useRouterState({
     select: (state) => state.location.pathname.endsWith("/add"),
   });
@@ -54,7 +54,7 @@ export function MilestoneCelebration({ householdId }: { householdId: string }) {
   }, [active, householdId]);
 
   useEffect(() => {
-    if (totalAdded === undefined || totalAdded === null || onAddScreen) return;
+    if (totalAdded === undefined || onAddScreen) return;
     const reached = highestMilestone(totalAdded);
     const seen = celebratedMilestone(householdId);
     if (seen === null) {

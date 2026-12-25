@@ -85,7 +85,6 @@ describe("awaitsFirstReceipt", () => {
     [0, true],
     [49, true],
     [50, false],
-    [null, false],
     [undefined, false],
   ])("a household with %s items behind it: %s", (totalAdded, recaps) => {
     expect(awaitsFirstReceipt("home", totalAdded)).toBe(recaps);
