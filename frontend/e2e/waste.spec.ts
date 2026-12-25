@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, monthName, sendCommands, signIn } from "./support";
 
 test("household impact shows savings, waste trends, month selection, and calculation details", async ({
   page,
@@ -46,7 +46,7 @@ test("household impact shows savings, waste trends, month selection, and calcula
   const environment = page.getByText(/Fußabdruck|CO₂|Wasserverbrauch|Emissionen|Autofahrt/);
   // Home shows the dark-green impact summary card and links to Eure Bilanz & Weggeworfen
   await page.goto(`/h/${householdId}`);
-  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
+  const thisMonth = page.getByRole("link", { name: new RegExp(`^${monthName()} `) });
   await expect(thisMonth).toContainText(/1,89.*gespart/);
   await expect(environment).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();

@@ -8,7 +8,7 @@ test("what was ticked off at the store is offered on Home and unpacked from ther
   const card = page.getByRole("link", { name: /im Korb.*Jetzt auspacken/ });
   await expect(card).toBeHidden();
 
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   const field = page.getByRole("combobox", { name: "Etwas hinzufügen" });
   await field.fill("zwieb");
   await page

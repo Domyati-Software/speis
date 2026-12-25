@@ -100,7 +100,7 @@ test("do I have: yes, no, probably, and a kind of food", async ({ page }) => {
   await sendCommands(page, householdId, [{ type: "use_up", lot: lot(cream, day(5)) }]);
   await sendCommands(page, householdId, [{ type: "shopping_remove", food_id: cream }]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Hab ich noch …?" }).click();
   const search = page.getByRole("searchbox");
   await expect(search).toBeFocused();

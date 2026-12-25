@@ -146,7 +146,7 @@ test("a first receipt added next to a full basket is the last one with the steps
   await sendCommands(page, householdId, [
     { type: "shopping_add", food_id: await foodId(page, householdId, "Zwiebeln") },
   ]);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   await page.getByRole("checkbox", { name: "Zwiebeln", exact: true }).check();
   await page.getByRole("link", { name: "Zuhause", exact: true }).click();
   await page.getByRole("link", { name: /im Korb.*Jetzt auspacken/ }).click();

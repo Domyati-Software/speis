@@ -203,7 +203,11 @@ test("the first real item replaces the one-item start on Home and in the invento
   await expect(
     page.getByRole("link", { name: "Milch mindestens haltbar bis Morgen", exact: true }),
   ).toBeVisible();
-  await expect(laterMilk).toBeVisible();
+  // A pressing lot takes the card, so the later milk is counted with the stock.
+  await expect(laterMilk).toBeHidden();
+  await expect(
+    page.getByRole("link", { name: "Vorrat 2 Sachen zu Hause Kühlschrank 2", exact: true }),
+  ).toBeVisible();
   await expect(start).toBeHidden();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);

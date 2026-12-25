@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, monthName, receiptPdf, sendCommands, signIn } from "./support";
 
 function quantity(page: Page, name: string) {
   return page.getByRole("group", { name: `Wie viele ${name}`, exact: true }).locator("[aria-live]");
@@ -7,7 +7,7 @@ function quantity(page: Page, name: string) {
 
 async function openShopping(page: Page) {
   const id = await signIn(page);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   return {
     id,
     field: page.getByRole("combobox", { name: "Etwas hinzufügen" }),
@@ -134,7 +134,7 @@ test("editing a variety offline keeps the item in place through sync", async ({
     },
     { type: "shopping_add", text: "Brot" },
   ]);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   const first = page.getByRole("checkbox").first();
   await expect(first).toHaveAccessibleName("Joghurt");
   await page.getByText("Joghurt", { exact: true }).click();
@@ -438,7 +438,7 @@ test("skipping a second carton shows savings on Home even before using any food"
   await dialog.getByRole("button", { name: "1 reicht" }).click();
   await saved;
   await page.goto(`/h/${id}`);
-  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
+  const thisMonth = page.getByRole("link", { name: new RegExp(`^${monthName()} `) });
   await expect(thisMonth).toContainText(/1,59.*gespart/);
   await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
   await thisMonth.click();

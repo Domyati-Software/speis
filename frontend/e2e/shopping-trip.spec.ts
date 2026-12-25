@@ -47,7 +47,7 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
     { type: "shopping_add", text: "Kaffee" },
   ]);
   // The Shopping tab learns that Ben joined, so Anna does not shop alone.
-  await anna.getByRole("link", { name: "Einkaufen" }).click();
+  await anna.getByRole("link", { name: "Einkaufen", exact: true }).click();
   await expect(anna.getByRole("button", { name: "Ich bin einkaufen" })).toBeVisible();
 
   // Putting something in the basket asks once whether Anna is at the store.
@@ -58,7 +58,7 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await expect(question).toBeHidden();
   await expect(anna.getByText(/^Du bist einkaufen, seit \d\d:\d\d/)).toBeVisible();
 
-  await ben.getByRole("link", { name: "Einkaufen" }).click();
+  await ben.getByRole("link", { name: "Einkaufen", exact: true }).click();
   await expect(
     ben.getByText(new RegExp(`^Anna ${suffix} ist einkaufen, seit \\d\\d:\\d\\d`)),
   ).toBeVisible();
@@ -111,7 +111,7 @@ test("visible aisles move in one tap and keep their order after reload", async (
     { type: "shopping_add", food_id: await foodId(page, id, "Brot") },
     { type: "shopping_add", text: "Kerzen" },
   ]);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   const headings = page.getByRole("heading", { name: / · 1$/ });
   const milk = "Milchprodukte & Eier · 1";
   const bread = "Brot & Brötchen · 1";
