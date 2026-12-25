@@ -560,6 +560,8 @@ def test_no_real_product_title_supports_the_opposite_of_what_it_says() -> None:
     titles = [title for title in titles if "Akku" not in title]
     seasoned = re.compile(r"\b(un)?(gesalzen|gesüßt|gezuckert|geschwefelt)", re.IGNORECASE)
     without = re.compile(r"\bohne (\w{3,25})", re.IGNORECASE)
+    free_of = re.compile(r"\b(\w{2,25}?)[ -]?frei(?:e[mnrs]?)?\b(?! von)", re.IGNORECASE)
+    low_fat = re.compile(r"\b(?:fettarm|entrahmt|mager)\w*\b.*milch\b", re.IGNORECASE)
     opposites: list[tuple[str, str]] = []
     for title in titles:
         # A title with both, such as a set, supports both.
@@ -568,6 +570,10 @@ def test_no_real_product_title_supports_the_opposite_of_what_it_says() -> None:
             opposites.append((title, (word if un else f"un{word}").capitalize()))
         if (thing := without.search(title)) and title.lower().count(thing[1].lower()) == 1:
             opposites.append((title, f"Mit {thing[1].capitalize()}"))
+        if (thing := free_of.search(title)) and title.lower().count(thing[1].lower()) == 1:
+            opposites += [(title, thing[1].capitalize()), (title, f"Mit {thing[1].capitalize()}")]
+        if low_fat.search(title) and "vollmilch" not in title.lower():
+            opposites += [(title, "Vollmilch"), (title, "H-Vollmilch")]
 
     kept = [
         (title, claim)
@@ -761,6 +767,31 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("LAKTOSEFREI MIT PROTEIN", "milk", "Laktosefrei mit Protein", "does not say"),
         ("H-MILCH 2x1L", "uht_milk", "2 %", "not the one"),
         ("H-MILCH 6 X 1L 1.5%", "uht_milk", "1,5 %", None),
+        ("LAKFR H-MILCH 1.5%", "uht_milk", "Laktosefreie Vollmilch", "does not say"),
+        ("H-MILCH 1,5%", "uht_milk", "H-Vollmilch", "does not say"),
+        ("MINUSL H-MILCH 1,5", "uht_milk", "MinusL Vollmilch", "does not say"),
+        ("WEIH.H-MILCH 1,5", "uht_milk", "Weihenstephan Vollmilch", "does not say"),
+        ("FETTARME H-MILCH LAKTOSEFREI", "uht_milk", "Laktosefreie Vollmilch", "does not say"),
+        ("BIO FRISCHE FETTARME MILCH", "milk", "Bio frische Vollmilch", "does not say"),
+        ("ENTRAHMTE H-MILCH", "uht_milk", "H-Vollmilch", "does not say"),
+        ("H-MILCH 1,5%", "uht_milk", "Magermilch", "does not say"),
+        ("HMILCH 1,5", "uht_milk", "H-Vollmilch", "does not say"),
+        ("EIFREI SALAT SANDWICH", "sandwich", "Eiersalat", "does not say"),
+        ("EIFREI SALAT SANDWICH", "sandwich", "Mit Eiersalat", "does not say"),
+        ("VEGANER EIFREI SALAT", "sandwich", "Eiersalat", "does not say"),
+        ("GEMUESEBRUEHE HEFEFREI", "broth", "Mit Hefe", "does not say"),
+        ("LINSENEINTOPF HEFEFREI", "soup", "Mit Hefe", "does not say"),
+        ("FLEISCHFREISALAT", "soup", "Mit Fleisch", "does not say"),
+        ("GEMUESEBRUEHE GLUTAMATFREI", "broth", "Glutenfrei", "does not say"),
+        ("GEMUESEBRUEHE GLUTAMATFR.", "broth", "Glutenfrei", "does not say"),
+        ("PENNE GLUTEN FREE", "pasta", "Gluten", "does not say"),
+        ("PENNE GLUTEN-FREI", "pasta", "Mit Gluten", "does not say"),
+        ("SUPPE MIT KOKOSMILCH", "soup", "Mit Milch", "does not say"),
+        ("WEIZENMEHL PFB", "flour", "Pflanzenbasiert", "does not say"),
+        ("O-SAFT VITR", "orange_juice", "Vitaminreich", "does not say"),
+        ("VOLLMILCH LAKTOSEFREI", "milk", "Laktosefreie Vollmilch", None),
+        ("MILKA VOLLM.", "chocolate", "Vollmilch", None),
+        ("SCHAFSJOGURT", "yogurt", "Schaf", None),
     ],
 )
 def test_variety_faults(printed: str, food: str, variety: str, fault: str | None) -> None:

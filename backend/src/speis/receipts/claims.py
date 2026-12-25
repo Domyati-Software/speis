@@ -13,26 +13,30 @@ _NUTRIENT = (
 )
 _SENSITIVE = re.compile(
     rf"{_NUTRIENT}|frei(?!land|lauf)|free|reduz|wenig|zero|light|keto|paleo|carb|allerg|diabet"
-    r"|haltig|pflanzlich|vega|vege|veggi|halal|kosch|kosher|^bio|bio$|^gezuck|^ohne|^kein|^nicht"
+    r"|haltig|(?<!oester)(?<!frank)reich(?:e[mnrs]?)?$|pflanz|vitamin|^milch$|mager|vega|vege|veggi"
+    r"|halal|kosch|kosher|^bio|bio$|^gezuck|^ohne|^kein|^nicht"
     r"|^un(?!d|gar|ser|ter)|^ent(?!en)|^sans$|^(?!(?:w|f|d|al|ch|schw)arm)\w+arm(?:e[mnrs]?)?$"
     r"|(?<!kern)(?<!stein)(?<!knochen)(?<!graeten)los(?:e[mnrs]?)?$"
 )
+# Says how fat a milk is, but is a kind of chocolate, where the catalog lists it.
+_FULL_FAT = "vollmilch"
 # Says all of its claim in one word, wherever it stands on the line.
 _WHOLE_CLAIM = re.compile(
     r"\w{2,}(?:frei|arm|reduziert)(?:e[mnrs]?)?|(?:bio|halal|koscher|vegan|vegetarisch)(?:e[mnrs]?)?"
 )
 _ENDING = re.compile(r"(?<=frei|.arm|iert|egan|isch)e[mnrs]?$")
 _CODES = {
-    "laktosefrei": r"\b(?:lfr?|l\.\s?f|lakt?\w*[.\s-]*fr(?:ei\w*)?)\b",
-    "glutenfrei": r"\b(?:gfr?|g\.\s?f|glut\w*[.\s-]*fr(?:ei\w*)?)\b",
-    "alkoholfrei": r"\balk\w*[.\s-]*fr(?:ei\w*)?\b",
+    "laktosefrei": r"\b(?:lfr?|l\.\s?f|lak(?:t(?:ose?)?)?[.\s-]*fr(?:ei\w*)?)\b",
+    "glutenfrei": r"\b(?:gfr?|g\.\s?f|glut(?:en)?[.\s-]*fr(?:ei\w*)?)\b",
+    "alkoholfrei": r"\balk(?:ohol)?[.\s-]*fr(?:ei\w*)?\b",
     "zuckerfrei": r"\bzf\b",
     "fettreduziert": r"\bfett?[.\s-]*red\b",
     "entkoffeiniert": r"\bentkoff\b",
 }
 # From here on a line may say what the food is without, or has less of.
 _LIMITS = re.compile(
-    r"\b(?:o\b|ohne|kein|nicht|non\b|no\b|sans|senza|without|zero|free|frei\b|weniger|unter|max|bis"
+    r"\b\w+[\s.-]+(?:frei(?:e[mnrs]?)?\b(?!\s+von)|free\b(?!\s+from)|reduz)"
+    r"|\b(?:o\b|ohne|kein|nicht|non\b|no\b|sans|senza|without|zero|free|frei\b|weniger|unter|max|bis"
     r"|mind|reduz)|%|(?<!\w)[-\u2212]\s?\d"
 )
 _NEGATED = re.compile(r"\b(?:nicht|non|not|un)\b")
@@ -54,7 +58,9 @@ def unsupported_claims(printed: str, usual: Sequence[str], variety: str) -> list
     """What the variety says about diet, allergies or nutrients that the line does not say in the
     same word. A percentage has to be one of the food's `usual` varieties."""
     line, text = fold(printed), fold(variety)
-    said = [word for word in words(variety) if _SENSITIVE.search(word)]
+    said = [word for word in words(variety) if is_sensitive(word)]
+    if _FULL_FAT in words(variety) and _FULL_FAT not in map(fold, usual):
+        said.append(_FULL_FAT)
     percentages = {figure.replace(",", ".") for figure in _PERCENT.findall(text)}
     listed = {figure.replace(",", ".") for kind in usual for figure in _PERCENT.findall(fold(kind))}
     faults = [f"{figure} %" for figure in sorted(percentages - listed)]

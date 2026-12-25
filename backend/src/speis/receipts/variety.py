@@ -36,9 +36,9 @@ def stands_for(printed: str, word: str) -> bool:
     cut = printed[0] == word[0] and all(letter in rest for letter in printed)
     # `SCHAFKAESEWUERFE` ends in a cut `Wuerfel`.
     ends_in_it = any(printed.endswith(word[:length]) for length in range(4, len(word)))
-    # One letter only stands for the word it begins: the `H` of `H-MILCH` is not in `Ohne`.
-    inside = len(printed) > 1 and printed in word
-    return cut or inside or (len(word) > 2 and word in printed) or ends_in_it
+    # The last part of a longer word says too little: `MILCH` is no `Magermilch`.
+    only_its_end = word != printed and len(printed) > 2 and word.endswith(printed)
+    return not only_its_end and (cut or (len(word) > 2 and word in printed) or ends_in_it)
 
 
 def _explains(token: str, first: str, second: str) -> bool:
@@ -91,8 +91,8 @@ def variety_faults(
         faults.append("is not the one the line names")
     given_words = {letters(word) for kind in given for word in kind.split()}
     unsaid = unsupported_claims(unsized, usual, variety)
-    # `OHNE GRAETEN` is no sign of `Mit Gräten`.
-    tokens = [letters(token) for token in words(evidence(unsized))]
+    # `OHNE GRAETEN` is no sign of `Mit Gräten`, and `HEFEFREI` none of `Mit Hefe`.
+    tokens = [letters(token) for token in words(evidence(unsized)) if not is_sensitive(token)]
     known = _LITTLE_WORDS | given_words | {letters(store)}
     # Without the claims, which are checked above: `Bio-Haselnuss` still has to name the nut.
     others = [
