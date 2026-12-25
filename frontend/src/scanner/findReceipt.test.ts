@@ -66,6 +66,7 @@ const ECO: Rgb = [150, 156, 168];
 const DARK_TABLE: Rgb = [45, 50, 60];
 const WOOD: Rgb = [205, 180, 140];
 const STONE: Rgb = [196, 178, 150];
+const TERRAZZO: Rgb = [215, 155, 90];
 
 /** A receipt turned a little and seen at an angle: narrower at its far end. */
 const ANGLED: Quad = [
@@ -239,6 +240,39 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), ANGLED, 12);
+  });
+
+  it("finds a receipt on a speckled counter with a speckled floor in view", () => {
+    const sheet: Quad = [
+      { x: 100, y: 20 },
+      { x: 160, y: 24 },
+      { x: 156, y: 345 },
+      { x: 86, y: 340 },
+    ];
+    const image = photo({ sheet, paper: WHITE, table: DARK_TABLE });
+    const toSheet = homography(sheet, frame(1, 1));
+    let seed = 11;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    // The floor lies left of the dark counter. The sun lights a patch of the counter right of the
+    // sheet, so its specks show there. A speck is darker than what it is on.
+    for (let y = 0; y < image.height; y++) {
+      for (let x = 0; x < image.width; x++) {
+        const right = project(toSheet, { x: x + 0.5, y: y + 0.5 }).x > 1;
+        const ground = x < 65 ? TERRAZZO : right && y >= 90 && y < 190 ? STONE : null;
+        if (!ground) continue;
+        const speck = random() < 0.3 ? 75 : 0;
+        const i = (y * image.width + x) * 4;
+        for (let c = 0; c < 3; c++) image.data[i + c] = (ground[c] as number) - speck;
+      }
+    }
+
+    const found = findReceipt(image);
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), sheet, 12);
   });
 
   it("finds a crumpled, torn receipt on a pale stone table", () => {
