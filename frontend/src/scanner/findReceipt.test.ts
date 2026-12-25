@@ -76,6 +76,44 @@ const ANGLED: Quad = [
   { x: 35, y: 310 },
 ];
 
+/** A receipt held close, about twice as wide as `ANGLED`. */
+const WIDE: Quad = [
+  { x: 40, y: 30 },
+  { x: 210, y: 40 },
+  { x: 220, y: 330 },
+  { x: 25, y: 320 },
+];
+
+/** Paints a hand and its shadow over the photo of a `sheet`, where `over` says so for a place in
+ * shares of the sheet's width and height. The hand reaches a little past the sheet's sides, and
+ * its shadow falls on the sheet. Returns the middles of the printed pixels left in view. */
+function hold(
+  image: Pixels,
+  sheet: Quad,
+  over: (u: number, v: number) => "hand" | "shadow" | null,
+): Point[] {
+  const toSheet = homography(sheet, frame(1, 1));
+  const print: Point[] = [];
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      const middle = { x: x + 0.5, y: y + 0.5 };
+      const { x: u, y: v } = project(toSheet, middle);
+      if (u <= -0.3 || u >= 1.3) continue;
+      const i = (y * image.width + x) * 4;
+      const cover = over(u, v);
+      if (cover === "hand") {
+        image.data.set([196, 140, 120], i);
+        continue;
+      }
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+      if (image.data[i] === 40) print.push(middle);
+      if (cover !== "shadow") continue;
+      for (let c = 0; c < 3; c++) image.data[i + c] = (image.data[i + c] as number) * 0.5;
+    }
+  }
+  return print;
+}
+
 /** A PNG of 8 bit RGB rows that are stored as they are (filter 0), as RGBA pixels. */
 function png(name: string): Pixels {
   const file = readFileSync(new URL(name, import.meta.url));
@@ -315,32 +353,41 @@ describe("findReceipt", () => {
     expectCornersNear(quadOf(found), ANGLED, 12);
   });
 
-  it("keeps every row in view when a hand holds the lower half of the sheet", () => {
-    const image = photo({ sheet: ANGLED, paper: WHITE, table: DARK_TABLE });
-    const toSheet = homography(ANGLED, frame(1, 1));
-    const onSheet = (x: number, y: number) => project(toSheet, { x: x + 0.5, y: y + 0.5 });
+  it.each<[string, Quad, (u: number, v: number) => "hand" | "shadow" | null]>([
     // The hand covers the sheet below its middle, and a fingertip reaches up into the rows. The
     // paper's outline runs along the hand, past the rows beside the fingertip.
-    for (let y = 0; y < image.height; y++) {
-      for (let x = 0; x < image.width; x++) {
-        const { x: u, y: v } = onSheet(x, y);
-        const held = v > 0.45 && u > -0.3 && u < 1.3;
-        if (held || Math.hypot((u - 0.4) / 2, v - 0.45) < 0.2) {
-          image.data.set([196, 140, 120], (y * image.width + x) * 4);
-        }
-      }
-    }
+    [
+      "the outline runs along the hand",
+      ANGLED,
+      (u, v) => (v > 0.45 || Math.hypot((u - 0.4) / 2, v - 0.45) < 0.2 ? "hand" : null),
+    ],
+    // The outline runs between two rows, on blank paper to both sides of the fingertip. The colour
+    // changes where the rows past the outline meet the hand, and not at the outline.
+    [
+      "the outline runs between two rows",
+      WIDE,
+      (u, v) =>
+        v > 0.65 + 0.15 * (u - 0.5) || Math.hypot((u - 0.6) / 2, v - 0.65) < 0.2 ? "hand" : null,
+    ],
+    // The hand's shadow lies on the right end of the rows above it. The outline cuts across the
+    // rows from there down to the hand on the left, so the colour changes at the outline before
+    // some of the marks past it, and not before others.
+    [
+      "the outline runs from the hand to the edge of its shadow",
+      WIDE,
+      (u, v) => {
+        if (v > 0.55 || Math.hypot((u - 0.6) / 2, v - 0.55) < 0.12) return "hand";
+        return u >= 0.4 && v >= 0.43 ? "shadow" : null;
+      },
+    ],
+  ])("keeps every row in view on a sheet held in a hand: %s", (_, sheet, over) => {
+    const image = photo({ sheet, paper: WHITE, table: DARK_TABLE });
+    const print = hold(image, sheet, over);
 
     const found = quadOf(findReceipt(image));
 
-    for (let y = 0; y < image.height; y++) {
-      for (let x = 0; x < image.width; x++) {
-        const { x: u, y: v } = onSheet(x, y);
-        const i = (y * image.width + x) * 4;
-        if (u < 0 || u > 1 || v < 0 || v > 1 || image.data[i] !== 40) continue;
-        expect(inQuad(found, { x: x + 0.5, y: y + 0.5 }), `print at ${x}, ${y}`).toBe(true);
-      }
-    }
+    expect(print.length).toBeGreaterThan(500);
+    expect(print.filter((p) => !inQuad(found, p))).toEqual([]);
   });
 
   it("keeps the corners of a sheet seen steeply from its near end", () => {
