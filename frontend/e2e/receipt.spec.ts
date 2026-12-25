@@ -571,7 +571,7 @@ test("a collected photo says how many items it missed, and adding it sends how e
 
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(
-    list.getByRole("status").getByText("2 Artikel auf dem Bon wurden nicht gelesen. Bitte prüfen."),
+    list.getByRole("status").getByText("2 Artikel auf dem Bon wurden nicht gelesen."),
   ).toBeVisible();
 
   await list.getByRole("checkbox", { name: "Garnelen · ASC NATUR · GARNELEN ASC NATUR" }).uncheck();
@@ -609,11 +609,7 @@ test("the screenshots of an EDEKA receipt go up together and open as one list th
 
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByText("2 Zeilen", { exact: true })).toBeVisible();
-  await expect(
-    list
-      .getByRole("status")
-      .getByText("Artikel für 1,29 € fehlen in den Screenshots. Bitte prüfen."),
-  ).toBeVisible();
+  await expect(list.getByRole("status").getByText("Artikel für 1,29 € fehlen.")).toBeVisible();
   const [together, ...more] = uploads;
   expect(more).toEqual([]);
   if (!together) throw new Error("no upload");

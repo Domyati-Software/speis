@@ -12,30 +12,40 @@ import {
   type Location,
   type Missing,
   predictionAt,
+  type ReceiptPhotos,
   type ScanResult,
   UNEXPLAINED,
 } from "../ui/model";
 import { type CloseOverlay, useOverlay } from "../ui/overlay";
-import { PrimaryButton, useLanguage, useLotName } from "../ui/parts";
+import { PrimaryButton, Segmented, useLanguage, useLotName } from "../ui/parts";
 import { SetDateSheet } from "../ui/SetDateSheet";
 import { Sheet } from "../ui/Sheet";
 import { DraftForm } from "./DraftForm";
 import { openingQuery } from "./lineSearch";
-import { NewProduct, type NewProductAdd } from "./NewProduct";
+import { NewProduct } from "./NewProduct";
 import { ReceiptBarcode } from "./ReceiptBarcode";
-import { MissingNotice, SkipSheet } from "./ReceiptIncomplete";
+import {
+  AddAnywaySheet,
+  AddMissingButton,
+  AddMissingPanel,
+  MissingNotice,
+} from "./ReceiptIncomplete";
+import { ReceiptPhotoView } from "./ReceiptPhotoView";
 import { type FoodLine, FoodRow, Group, NeedsFoodRow, NotFoodRow } from "./ReceiptRows";
 import { ReceiptSteps } from "./ReceiptSteps";
 import {
   canScanPackage,
+  type FoodPick,
   linksToSave,
   type ReceiptEvent,
   type ReceiptReview,
   type ReceiptRow,
+  stillMissing,
   teaches,
   unitsToAdd,
 } from "./receipt";
 import { isFrozenProductName } from "./unpack";
+import { useSwipe } from "./useSwipe";
 
 type Placed = { index: number; row: ReceiptRow };
 type FoodPlaced = Placed & { line: FoodLine };
@@ -52,7 +62,7 @@ export type ReceiptFinish = {
 };
 
 export type GuidePickerProps = {
-  onPick: (choice: Omit<Extract<ReceiptEvent, { type: "pick" }>, "type" | "index">) => void;
+  onPick: (choice: FoodPick) => void;
   onClose: () => void;
 };
 export type GuideStep = { index: number; title: string; action: string } & (
@@ -87,6 +97,7 @@ export function ReceiptList({
   pendingCreates = [],
   resolveBarcode,
   missing,
+  photos,
   householdId,
   locations,
   onChange,
@@ -104,6 +115,8 @@ export function ReceiptList({
   pendingCreates?: readonly FoodCreation[];
   resolveBarcode?: (code: string) => Promise<ScanResult>;
   missing: Missing | null;
+  /** Shown beside the list when something is missing and the lines read have a place on it. */
+  photos?: ReceiptPhotos;
   householdId: string;
   locations: readonly Location[];
   onChange: (event: ReceiptEvent) => void;
@@ -151,11 +164,23 @@ export function ReceiptList({
   const [picker, setPicker] = useState<{ index: number; kind: "search" | "scan" } | null>(null);
   const openPicker = (index: number) => setPicker({ index, kind: "search" });
   const [creating, setCreating] = useState<{
-    index: number;
+    /** Null for an item added by hand, which is no line yet. */
+    index: number | null;
     name: string;
     category?: Category | null;
     variant?: string | null;
   } | null>(null);
+
+  const [view, setView] = useState<"list" | "photo">("list");
+  const [marked, setMarked] = useState<number | null>(null);
+  const [addingMissing, setAddingMissing] = useState(false);
+  const incomplete = missing !== null && !guide;
+  const unread = stillMissing({ rows, missing });
+  const pages = incomplete && rows.some((row) => row.boxes?.length) ? photos : undefined;
+  const photo = view === "photo" ? pages : undefined;
+  const swipe = useSwipe((direction) => {
+    if (pages) setView(direction === "left" ? "photo" : "list");
+  });
 
   const { needsFood, foods, notFood } = sections(rows);
   if (guide) foods.sort((a, b) => Number(b.line.suggested) - Number(a.line.suggested));
@@ -203,8 +228,10 @@ export function ReceiptList({
   };
 
   /** A food named on New product is queued on the receipt and picked for all matching lines. */
-  const create = (index: number, product: NewProductAdd) => {
-    onChange({ type: "pick", index, ...product });
+  const create = (index: number | null, product: FoodPick) => {
+    onChange(
+      index === null ? { type: "add_manual", ...product } : { type: "pick", index, ...product },
+    );
     setCreating(null);
   };
 
@@ -249,6 +276,7 @@ export function ReceiptList({
     <FoodRow
       key={index}
       name={row.name}
+      manual={row.manual}
       line={line}
       remembered={teaches(row, links)}
       highlight={target?.index === index}
@@ -281,7 +309,7 @@ export function ReceiptList({
         <div className="min-w-0">
           <h1 className="form-title">{t("add.receipt.title")}</h1>
           <p className="m-0 text-note font-semibold text-ink-2">
-            {t("add.receipt.lines", { count: rows.length })}
+            {t("add.receipt.lines", { count: rows.filter((row) => !row.manual).length })}
           </p>
         </div>
         {target && guide && (
@@ -318,8 +346,62 @@ export function ReceiptList({
         </button>
       )}
 
+      {pages && !(photo && addingMissing) && (
+        <div inert={covered} className="shrink-0 px-4 pb-3">
+          <Segmented
+            label={t("add.receipt.viewMode")}
+            value={view}
+            onChange={setView}
+            options={[
+              {
+                value: "list",
+                label: (
+                  <>
+                    <Icon name="receipt" size={16} />
+                    {t("add.receipt.viewList")}
+                  </>
+                ),
+              },
+              {
+                value: "photo",
+                label: (
+                  <>
+                    <Icon name="image" size={16} />
+                    {t("add.receipt.viewPhoto")}
+                  </>
+                ),
+              },
+            ]}
+          />
+        </div>
+      )}
+      {photo && (
+        <div
+          inert={covered}
+          {...swipe}
+          className="flex min-h-0 flex-1 scroll-pt-14 scroll-pb-56 flex-col gap-3 overflow-y-auto px-4 pb-4"
+        >
+          {unread && <MissingNotice missing={unread} hint={t("add.receipt.photoHint")} />}
+          <ReceiptPhotoView
+            householdId={householdId}
+            photos={photo}
+            rows={rows}
+            selected={addingMissing ? null : marked}
+            onSelect={setMarked}
+            onToggle={(index) => onChange({ type: "toggle", index })}
+            onEdit={setEditing}
+            onPickFood={openPicker}
+            onNotFood={(index) => onChange({ type: "not_food", index })}
+            onIsFood={(index) => onChange({ type: "is_food", index })}
+          />
+        </div>
+      )}
+
+      {/* Hidden and not gone behind the photo, so it stays scrolled where it was. */}
       <div
         inert={covered}
+        hidden={photo !== undefined}
+        {...swipe}
         key={overview ? "overview" : "review"}
         className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4"
       >
@@ -333,13 +415,12 @@ export function ReceiptList({
           </p>
         )}
         {overview?.intro}
-        {missing && (
-          <p
-            role="status"
-            className="m-0 rounded-2xl bg-amber-fill px-3.5 py-3 text-sm font-bold text-amber-fill-ink"
-          >
-            <MissingNotice missing={missing} />
-          </p>
+        {unread && (
+          <MissingNotice
+            missing={unread}
+            hint={pages && t("add.receipt.photoHint")}
+            onInspect={pages && (() => setView("photo"))}
+          />
         )}
         {explains && <ReceiptSteps rows={rows} onClose={explains.onClose} />}
         {/* The steps say how to give a line its food, but not that a moved receipt's food is
@@ -403,6 +484,8 @@ export function ReceiptList({
       {!target && (
         <div
           inert={covered}
+          // Hidden and not gone behind the search, which gives focus back to its button here.
+          hidden={addingMissing}
           className="shrink-0 px-4 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]"
         >
           {correction && (
@@ -415,23 +498,28 @@ export function ReceiptList({
               {overview.start}
             </PrimaryButton>
           ) : (
-            <PrimaryButton
-              size="lg"
-              icon={ending.icon}
-              onClick={() => (needsFood.length > 0 ? setConfirming(true) : onAdd())}
-              disabled={correction?.disabled || empty}
-            >
-              <span className="tabular-nums">
+            <div className="flex gap-2">
+              {incomplete && (
+                <AddMissingButton main={unread !== null} onClick={() => setAddingMissing(true)} />
+              )}
+              <button
+                type="button"
+                onClick={() => (needsFood.length > 0 || unread ? setConfirming(true) : onAdd())}
+                disabled={correction?.disabled || empty}
+                className={`pressable min-w-0 flex-1 tabular-nums ${incomplete && unread ? "action-outline" : "action-primary shadow-md"}`}
+              >
+                <Icon name={ending.icon} size={22} />
                 {done ? t("common.done") : empty ? t("add.receipt.nothingChecked") : ending.label}
-              </span>
-            </PrimaryButton>
+              </button>
+            </div>
           )}
         </div>
       )}
 
       {confirming && (
-        <SkipSheet
+        <AddAnywaySheet
           needsFood={needsFood}
+          missing={unread}
           anyway={ending.anyway}
           onAdd={() => {
             setConfirming(false);
@@ -441,13 +529,16 @@ export function ReceiptList({
         />
       )}
       {edited && picker === null && creating === null && (
-        <Sheet title={edited.row.name} onClose={() => setEditing(null)}>
+        <Sheet
+          title={edited.row.manual ? lotName(edited.line.draft.food, null) : edited.row.name}
+          onClose={() => setEditing(null)}
+        >
           <div className="-mx-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4">
             <DraftForm
               householdId={householdId}
               draft={edited.line.draft}
               locations={locations}
-              hint={edited.row.name}
+              hint={edited.row.manual ? t("add.receipt.manual") : edited.row.name}
               onEdit={(edit) => onChange({ ...edit, index: edited.index })}
               onNotThis={() => openPicker(edited.index)}
               onSetDate={() => setDating(true)}
@@ -461,7 +552,7 @@ export function ReceiptList({
                     }}
                     className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-[18px] border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
                   >
-                    {t("add.receipt.notFood")}
+                    {t(edited.row.manual ? "add.receipt.remove" : "add.receipt.notFood")}
                   </button>
                   <PrimaryButton size="lg" icon="check" onClick={() => setEditing(null)}>
                     {t("common.done")}
@@ -519,9 +610,11 @@ export function ReceiptList({
             title={t(
               picked.line.kind === "food" ? "add.searchTitle.notThis" : "add.searchTitle.unknown",
             )}
-            hint={t("add.printedLine", { line: picked.name })}
+            hint={
+              picked.manual ? t("add.receipt.manual") : t("add.printedLine", { line: picked.name })
+            }
             initialQuery={
-              lookup?.prompt
+              lookup?.prompt || picked.manual
                 ? ""
                 : openingQuery(
                     choices,
@@ -565,7 +658,7 @@ export function ReceiptList({
                 {t("add.receipt.scanPackage")}
               </button>
             )}
-            {!step && picked.line.kind === "food" && (
+            {!step && picked.line.kind === "food" && !picked.manual && (
               <NotFoodButton
                 onClick={() => {
                   onChange({ type: "not_food", index: picker.index });
@@ -576,6 +669,20 @@ export function ReceiptList({
             )}
           </FixSearchSheet>
         ))}
+      {addingMissing && (
+        <AddMissingPanel
+          householdId={householdId}
+          onPick={(food) => {
+            onChange({ type: "add_manual", food });
+            setAddingMissing(false);
+          }}
+          onCreate={(name) => {
+            setCreating({ index: null, name });
+            setAddingMissing(false);
+          }}
+          onClose={() => setAddingMissing(false)}
+        />
+      )}
       {creating && (
         <NewProduct
           householdId={householdId}
@@ -588,15 +695,7 @@ export function ReceiptList({
           backLabel={t("add.receipt.back")}
           submitLabel={t("add.receipt.useFood")}
           onBack={() => setCreating(null)}
-          onPickExisting={(food, variant) => {
-            onChange({
-              type: "pick",
-              index: creating.index,
-              food,
-              variant,
-            });
-            setCreating(null);
-          }}
+          onPickExisting={(food, variant) => create(creating.index, { food, variant })}
           onAdd={(add) => create(creating.index, add)}
         />
       )}

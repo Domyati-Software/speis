@@ -76,6 +76,51 @@ test("move a waiting receipt and undo, then continue review in another household
   expect(await (await page.request.get(path(source))).json()).toEqual([summary]);
 });
 
+test("an item added by hand moves with its receipt, which waits there with it", async ({
+  page,
+}) => {
+  const { source, destination } = await homes(page);
+  const parked = await page.request.post(`/api/households/${source}/receipts/waiting`, {
+    headers: { Origin: new URL(page.url()).origin },
+    data: {
+      store: "aldi",
+      lines: [{ name: "MILCH", text: "MILCH", units: 1 }],
+      missing: { type: "items_missing", count: 2 },
+    },
+  });
+  expect(parked.ok()).toBeTruthy();
+  await page.goto(`/h/${source}/add`);
+  const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
+  await expect(list.getByText("2 Artikel auf dem Bon wurden nicht gelesen.")).toBeVisible();
+  // It waits without a photo, so there is none to look at.
+  await expect(list.getByRole("button", { name: "Foto", exact: true })).toHaveCount(0);
+  await list.getByRole("button", { name: "Fehlenden Artikel hinzufügen" }).click();
+  const search = page.getByRole("dialog", { name: "Fehlenden Artikel hinzufügen" });
+  await search
+    .getByRole("button", { name: /^Butter/ })
+    .first()
+    .click();
+  const butter = list.getByRole("checkbox", { name: "Butter · Von Hand hinzugefügt" });
+  await expect(butter).toBeChecked();
+
+  await list.getByRole("button", { name: /Verschieben/ }).click();
+  await choose(page);
+  await expect(page).toHaveURL(new RegExp(`/h/${destination}/add$`));
+  await expect(butter).toBeChecked();
+  await page.reload();
+  await waiting.getByRole("button", { name: "Ansehen" }).click();
+  await expect(butter).toBeChecked();
+  await expect(list.getByText("1 Artikel auf dem Bon wurde nicht gelesen.")).toBeVisible();
+  await expect(list.getByText("1 Zeile", { exact: true })).toBeVisible();
+  await list.getByRole("button", { name: "2 hinzufügen" }).click();
+  const incomplete = page.getByRole("dialog", { name: "Kassenbon unvollständig" });
+  await incomplete.getByRole("button", { name: "Trotzdem 2 hinzufügen" }).click();
+  await expect(list).toBeHidden();
+  await expect(page.getByText("2 Teile dazu")).toBeVisible();
+});
+
 test("a fresh PDF can go straight to another household during review", async ({ page }) => {
   const { source, destination } = await homes(page);
   await page.goto(`/h/${source}/add`);

@@ -185,7 +185,7 @@ export function NeedsFoodRow({
           className={`${answer} flex-1 px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
         >
           <Icon name="ban" size={14} className="shrink-0" />
-          {t("add.receipt.notFood")}
+          {t(row.manual ? "add.receipt.remove" : "add.receipt.notFood")}
         </button>
       </div>
     </li>
@@ -222,6 +222,7 @@ export function NotFoodRow({
  */
 export function FoodRow({
   name: printed,
+  manual = false,
   highlight,
   inactive,
   line,
@@ -231,6 +232,8 @@ export function FoodRow({
   onPickOther,
 }: {
   name: string;
+  /** Added by hand, so there is no printed line to show. */
+  manual?: boolean;
   line: FoodLine;
   /** The member chose this food or its variety for the line, and adding the receipt saves that. */
   remembered: boolean;
@@ -247,7 +250,7 @@ export function FoodRow({
   const { draft, checked, suggested } = line;
   const variant = normalizeVariant(draft.variant);
   const label = lotName(draft.food, variant);
-  const hint = printedHint(variant, printed);
+  const hint = manual ? t("add.receipt.manual") : printedHint(variant, printed);
   const full = hint ? `${label} · ${hint}` : label;
   const text = suggested ? "break-words" : "truncate";
   const description = useId();
