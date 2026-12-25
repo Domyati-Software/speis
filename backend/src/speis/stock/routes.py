@@ -136,6 +136,16 @@ class ImpactSave(Struct):
     occurred_at: datetime
 
 
+class ImpactRescuedFood(Struct):
+    """The units of one food and variety that the household ate or froze close to their date.
+    `food_id` is None for food that was deleted since."""
+
+    food_id: UUID | None
+    variant: str | None
+    eaten: int = 0
+    frozen: int = 0
+
+
 class ImpactWastedFood(Struct):
     food_id: UUID
     times: int
@@ -177,7 +187,8 @@ class SpendingMonth(Struct):
 
 class ImpactReport(Struct):
     """Household food value analytics for a timeframe (`month`, `3m`, `year`). `spending` covers
-    the months of `months`, whatever the timeframe."""
+    the months of `months`, whatever the timeframe. `rescued_items` is the units of
+    `rescued_foods`, most first, plus the `avoided_items` nobody bought twice."""
 
     range: ImpactRange
     month: date
@@ -185,6 +196,8 @@ class ImpactReport(Struct):
     rescued_cents: int
     wasted_cents: int
     rescued_items: int
+    avoided_items: int
+    rescued_foods: list[ImpactRescuedFood]
     exact_count: int
     estimated_count: int
     tally: Tally
@@ -449,7 +462,8 @@ async def load_impact(
 
     rescued_cents = 0
     wasted_cents = 0
-    rescued_items = 0
+    avoided_items = 0
+    rescued_by_food: dict[tuple[UUID | None, str | None], ImpactRescuedFood] = {}
     exact_count = 0
     estimated_count = 0
     saves: list[ImpactSave] = []
@@ -487,16 +501,23 @@ async def load_impact(
             )
         elif is_rescued and row.kind in SAVE_KINDS:
             rescued_cents += val_cents
-            rescued_items += row.units
             if is_exact:
                 exact_count += row.units
             else:
                 estimated_count += row.units
             if row.kind == "avoid_duplicate":
                 variant = msgspec.convert(row.payload["command"], AvoidDuplicate).variant
+                avoided_items += row.units
             else:
                 cmd_type = UseUp if row.kind == "use_up" else Freeze
                 variant = msgspec.convert(row.payload["command"], cmd_type).lot.variant
+                rescued = rescued_by_food.setdefault(
+                    (row.food_id, variant), ImpactRescuedFood(row.food_id, variant)
+                )
+                if row.kind == "use_up":
+                    rescued.eaten += row.units
+                else:
+                    rescued.frozen += row.units
             saves.append(
                 ImpactSave(
                     id=row.id,
@@ -538,7 +559,10 @@ async def load_impact(
         currency=currency,
         rescued_cents=rescued_cents,
         wasted_cents=wasted_cents,
-        rescued_items=rescued_items,
+        rescued_items=exact_count + estimated_count,
+        avoided_items=avoided_items,
+        # The events came newest first, and foods rescued equally often keep that order.
+        rescued_foods=sorted(rescued_by_food.values(), key=lambda f: -(f.eaten + f.frozen)),
         exact_count=exact_count,
         estimated_count=estimated_count,
         tally=range_tally,

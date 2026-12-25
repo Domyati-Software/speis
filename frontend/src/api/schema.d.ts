@@ -1448,6 +1448,8 @@ export interface components {
             rescued_cents: number;
             wasted_cents: number;
             rescued_items: number;
+            avoided_items: number;
+            rescued_foods: components["schemas"]["ImpactRescuedFood"][];
             exact_count: number;
             estimated_count: number;
             tally: components["schemas"]["Tally"];
@@ -1456,6 +1458,15 @@ export interface components {
             top_wasted: components["schemas"]["ImpactWastedFood"][];
             entries: components["schemas"]["ImpactWasteEntry"][];
             spending: components["schemas"]["SpendingMonth"][];
+        };
+        /** ImpactRescuedFood */
+        ImpactRescuedFood: {
+            food_id: string | null;
+            variant: string | null;
+            /** @default 0 */
+            eaten?: number;
+            /** @default 0 */
+            frozen?: number;
         };
         /** ImpactSave */
         ImpactSave: {
