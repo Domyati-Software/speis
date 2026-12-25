@@ -667,7 +667,7 @@ export function useReadReceipt(householdId: string) {
 export function useReceiptPhoto(householdId: string, receiptId: string, photoId: string) {
   const data = useData();
   return useQuery({
-    queryKey: ["receiptPhoto", householdId, receiptId, photoId],
+    queryKey: keys.receiptPhoto(householdId, receiptId, photoId),
     queryFn: () => data.receiptPhoto(householdId, receiptId, photoId),
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 5 * 60 * 1000,
@@ -679,7 +679,7 @@ export function useReceiptPhoto(householdId: string, receiptId: string, photoId:
 export function useMailFailures(householdId: string) {
   const data = useData();
   const client = useQueryClient();
-  const queryKey = ["mailFailures", householdId] as const;
+  const queryKey = keys.mailFailures(householdId);
   const { data: failures = [] } = useQuery({
     queryKey,
     queryFn: () => data.mailFailures(householdId),

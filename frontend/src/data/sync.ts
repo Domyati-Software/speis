@@ -18,6 +18,7 @@ export type SyncData = Pick<
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
 
+/** Everything a query keeps of one household. All of it goes when the person is out of it. */
 const householdKeys = {
   household: (h: string) => ["household", h] as const,
   stock: (h: string) => ["stock", h] as const,
@@ -34,6 +35,9 @@ const householdKeys = {
   imports: (h: string) => ["imports", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
   waitingReceipts: (h: string) => ["waitingReceipts", h] as const,
+  receiptPhoto: (h: string, receiptId: string, photoId: string) =>
+    ["receiptPhoto", h, receiptId, photoId] as const,
+  mailFailures: (h: string) => ["mailFailures", h] as const,
   forwardingRequests: (h: string) => ["forwardingRequests", h] as const,
   receiptMailboxes: (h: string) => ["receiptMailboxes", h] as const,
   mcpConnections: (h: string) => ["mcpConnections", h] as const,

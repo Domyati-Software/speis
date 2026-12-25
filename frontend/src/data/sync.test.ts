@@ -783,6 +783,16 @@ it("only evicts household queries when membership changes", () => {
   expect(queryClient.getQueryData(keys.stock("former"))).toBeUndefined();
 });
 
+it.each([
+  ["a page of a receipt's photo", ["receiptPhoto", "former", "receipt", "page"]],
+  ["the receipt mails that failed", ["mailFailures", "former"]],
+])("forgets %s once the person is out of the household", (_, queryKey) => {
+  const { sync, queryClient } = setUp();
+  queryClient.setQueryData(queryKey, "loaded");
+  sync.applyAccount(user());
+  expect(queryClient.getQueryData(queryKey)).toBeUndefined();
+});
+
 it("recovers immediately after a reload when the previous page released its Web Lock", async () => {
   const request = vi.fn(async (_key: string, work: () => Promise<boolean>) => work());
   vi.stubGlobal("window", { navigator: { locks: { request } } });
