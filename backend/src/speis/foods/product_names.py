@@ -16,7 +16,7 @@ from speis.barcodes.rules import OffFood, specific_by_name_word
 from speis.domain import Category, normalize_variant
 from speis.foods.catalog import built_in_food_id, load_catalog
 from speis.foods.product_text import clean_name, clean_words, fold, raw_tokens, words
-from speis.foods.substitutes import names_substitute
+from speis.foods.substitutes import names_substitute, without_plant_fat
 from speis.foods.till import expand_till_name, till_of, without_till_prefix
 
 BrandKind = Literal[
@@ -3405,7 +3405,10 @@ def receipt_match(name: str, store: str = "other") -> ProductMatch | None:
     plant_based = _is_plant_based_brand(name)
     if plant_based and match.preferred is not None and match.preferred in _animal_foods():
         match = msgspec.structs.replace(match, preferred=_PLANT_VERSIONS.get(match.preferred))
-    if names_substitute(name) or _plant_words(clean_words(name)) - _VEGETARIAN_WORDS:
+    if (
+        names_substitute(name)
+        or _plant_words(clean_words(without_plant_fat(name))) - _VEGETARIAN_WORDS
+    ):
         match = _substitute(match)
     if match.preferred is None:
         excluded = match.excluded | _UNSEARCHED

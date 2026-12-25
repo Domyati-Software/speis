@@ -605,6 +605,12 @@ def test_the_initial_of_a_store_names_no_ingredient() -> None:
         ("GOUDA TASTE", "plant_cheese"),
         ("TRUTHAHN-SALAMI MIT PFLANZLICHEM FETT", "salami"),
         ("WEIZENMEHL TYPE 550", "flour"),
+        ("GESCHNETZELTES TYP HUEHNCHEN", "veggie_pieces"),
+        ("KEINE MILCH VOLL", None),
+        ("TRUTHAHN-SALAMI MIT REIN PFLANZLICHEM FETT", "salami"),
+        ("SALAMI MIT 100% PFLANZLICHEM FETT", "salami"),
+        ("LACHSFILET MIT REIN PFLANZLICHER SAUCE", "salmon"),
+        ("FRISCHKAESE MIT REIN PFLANZLICHEM FETT", "cream_cheese"),
         ("LACHS MIT SOJA SAUCE", "salmon"),
     ],
 )

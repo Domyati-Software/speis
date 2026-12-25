@@ -6,18 +6,26 @@ import re
 from speis.foods.product_text import fold
 
 _MEAT = (
-    r"(?:fleisch|haehnchen|huhn|chicken|pute|rind|beef|schwein|speck|bacon|schinken|salami|lyoner"
+    r"(?:fleisch|haehnchen|huehnchen|huhn|chicken|pute|rind|beef|schwein|speck|bacon|schinken|salami|lyoner"
     r"|wurst|mortadella|hack|mett|lachs|thunfisch|tuna|fisch|fish)"
 )
 _SUBSTITUTE = re.compile(
     # "Type 550" is a flour's grade, and "Typ grob" a texture.
     rf"\btype? (?:\w+[ -])?\w*{_MEAT}|\w{_MEAT}art\b|\b{_MEAT}art\b|\bwie{_MEAT}"
-    rf"|\b(?:no|not) (?:milk|cheese|meat|egg|{_MEAT})|\bohne (?:muh|fleisch)\b"
+    rf"|\b(?:no|not|keine?) (?:milch|milk|cheese|meat|egg|{_MEAT})|\bohne (?:muh|fleisch)\b"
     rf"|{_MEAT}\w*[ -]?(?:ersatz|alternative)|(?:milch|kaese)[ -]?(?:ersatz|alternative)"
     r"|\baus (?:seitan|soja|tofu|linsen|erbsen)\b|\b(?:erbsen|soja|linsen)[ -]?hack"
-    r"|\bvegi\b|(?<!mit )\bpf?l?an[tz]z?lich|\b(?:gouda|cheese|chicken) taste\b"
+    r"|\bvegi\b|\bpf?l?an[tz]z?lich|\b(?:gouda|cheese|chicken) taste\b"
 )
 
 
+# Comes with real meat, fish or cheese: "Salami mit rein pflanzlichem Fett".
+_PLANT_FAT = re.compile(r"\bmit (?:[\w%]+ )?pflanzlich\w* \w*(?:fett|oel|sauce|sosse)\w*")
+
+
+def without_plant_fat(name: str) -> str:
+    return _PLANT_FAT.sub(" ", fold(name))
+
+
 def names_substitute(name: str) -> bool:
-    return _SUBSTITUTE.search(fold(name)) is not None
+    return _SUBSTITUTE.search(without_plant_fat(name)) is not None
