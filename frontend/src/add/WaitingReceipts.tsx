@@ -77,6 +77,7 @@ export function WaitingReceipts({
               return next;
             });
           }
+          return ok;
         }),
     });
   };

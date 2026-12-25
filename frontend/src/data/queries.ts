@@ -10,7 +10,7 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import { useTranslation } from "react-i18next";
 import { shutdownAnalytics } from "../analytics/posthog";
 import { applyAppBadge } from "../pwa/badge";
-import { releasePreviousDevice, signOff } from "../pwa/push";
+import { releasePreviousDevice } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import {
   type Category,
@@ -794,6 +794,7 @@ export function useReceiptAddress(householdId: string) {
     queryFn: () => data.receiptAddress(householdId),
   });
   const replace = useMutation({
+    networkMode: "always",
     mutationFn: () => data.newReceiptAddress(householdId),
     onSuccess: (next) => {
       queryClient.setQueryData(keys.receiptAddress(householdId), next);
@@ -860,6 +861,7 @@ export function useReceiptMailboxes(householdId: string) {
     onSuccess: update,
   });
   const remove = useMutation({
+    networkMode: "always",
     mutationFn: (address: string) => data.removeReceiptMailbox(householdId, address),
     onSuccess: (next) => {
       update(next);
@@ -1022,22 +1024,6 @@ export function useSetLanguage() {
     mutationFn: (language: Language) => data.setLanguage(language),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.me }),
   });
-}
-
-/** `endToast` saves what a toast still offers to undo, which needs the session. */
-export function useSignOut(endToast: () => Promise<unknown>) {
-  const { data, sync, close } = useSpeis();
-  const { t } = useTranslation();
-  return async () => {
-    if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) return false;
-    await endToast();
-    await signOff(data).catch(() => undefined);
-    await applyAppBadge(navigator, 0);
-    await data.signOut();
-    shutdownAnalytics();
-    await close();
-    return true;
-  };
 }
 
 /**

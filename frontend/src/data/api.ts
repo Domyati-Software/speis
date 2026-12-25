@@ -400,8 +400,8 @@ export function createApiData(
     signOffPush: async (endpoint) => {
       await ok(api.DELETE("/api/me/push-subscriptions", { body: { endpoint } }));
     },
-    signOut: async () => {
-      await ok(api.POST("/api/auth/logout"));
+    signOut: async (gaveUp) => {
+      await ok(api.POST("/api/auth/logout", { signal: gaveUp }));
     },
     deleteAccount: async () => {
       await ok(api.DELETE("/api/me"));

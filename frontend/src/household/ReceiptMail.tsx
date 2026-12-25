@@ -131,6 +131,7 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
       commit: () =>
         change(() => remove.mutateAsync(mailbox)).then((ok) => {
           if (!ok) restore();
+          return ok;
         }),
     });
   };

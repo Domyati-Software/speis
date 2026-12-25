@@ -32,9 +32,10 @@ type Toast = {
   undo?: () => void;
   restock?: { commandId: string; name: string; stop: () => void }[];
   stop?: () => void;
-  /** Sends a change that waits until nobody can undo it any more. Only the toast calls it, and
-   * goes in the same step, so there is never an undo for a change that is on its way. */
-  commit?: () => Promise<unknown>;
+  /** Sends a change that waits until nobody can undo it any more, and answers whether it was saved.
+   * Only the toast calls it, and goes in the same step, so there is never an undo for a change that
+   * is on its way. */
+  commit?: () => Promise<boolean>;
 };
 
 type NewToast = Omit<Toast, "id" | "round">;
@@ -71,7 +72,7 @@ const ToastContext = createContext<(toast: NewToast) => void>(() => undefined);
 
 const ToastDismissContext = createContext<(commandId: string) => void>(() => undefined);
 
-const ToastEndContext = createContext<() => Promise<unknown>>(() => Promise.resolve());
+const ToastEndContext = createContext<() => Promise<boolean>>(() => Promise.resolve(true));
 
 /** A finger, pen or mouse button that is down on a toast, and how far it went since. */
 type Press = { pointer: number; toast: number; swipes: boolean; from: Place; way: Place };
@@ -312,12 +313,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [toast, setToast] = useState<Toast | null>(null);
   const waiting = useRef<Toast | null>(null);
-  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const saving = useRef(new Set<Promise<boolean>>());
   const nextId = useRef(0);
   const settle = useCallback(() => {
     const commit = waiting.current?.commit;
     waiting.current = null;
-    if (commit) saving.current = Promise.allSettled([saving.current, commit()]);
+    if (!commit) return;
+    const saved = commit();
+    saving.current.add(saved);
+    const done = () => saving.current.delete(saved);
+    saved.then(done, done);
   }, []);
   const show = useCallback(
     (next: NewToast) => {
@@ -333,9 +338,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     settle();
     setToast(null);
   }, [settle]);
-  const end = useCallback(() => {
+  const end = useCallback(async () => {
     dismiss();
-    return saving.current;
+    return (await Promise.all(saving.current)).every(Boolean);
   }, [dismiss]);
   const dismissCommand = useCallback((commandId: string) => {
     if (waiting.current?.commandId === commandId) {
@@ -446,7 +451,8 @@ export function useDismissToast() {
   return useContext(ToastDismissContext);
 }
 
-/** Ends the toast now, as its time would. The promise waits for the changes that are on their way. */
+/** Ends the toast now, as its time would. Waits for the changes that are on their way, and answers
+ * whether all of them were saved. */
 export function useEndToast() {
   return useContext(ToastEndContext);
 }

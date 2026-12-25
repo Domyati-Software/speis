@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, join, sendCommands, signIn } from "./support";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { chooseLanguage, day, foodId, join, sendCommands, signIn } from "./support";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -351,3 +351,270 @@ for (const [then, gone] of [
     await expect.poll(households).toBe(gone ? 1 : 2);
   });
 }
+
+const get = async (page: Page, path: string) => (await page.request.get(path)).json();
+const openRow = (page: Page, name: RegExp) => page.getByRole("link", { name }).press("Enter");
+const receiptMail = (page: Page) => openRow(page, /^Kassenbons per E-Mail/);
+const receiptShortcut = (page: Page) => openRow(page, /^iPhone-Kurzbefehl/);
+
+/** A change that waits behind a toast, begun on the settings page of `id`. */
+type Change = {
+  /** Makes it. May end on another page. */
+  make: (page: Page, id: string, browser: Browser) => Promise<void>;
+  /** Sees from the settings page that it was taken back. */
+  isBack: (page: Page) => Promise<void>;
+  /** What the server has of it. */
+  onServer: (page: Page, id: string) => Promise<unknown>;
+};
+
+const CHANGES: Record<string, Change> = {
+  "a deleted place": {
+    make: async (page) => {
+      await openPlaces(page);
+      await removePlace(page, "Vorratskammer");
+    },
+    isBack: (page) =>
+      expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Vorratskammer"),
+    onServer: async (page, id) => (await get(page, `/api/households/${id}`)).locations.length,
+  },
+  "a person taken out": {
+    make: async (page, id, browser) => {
+      await join(page, browser, id, "Ben");
+      await page.reload();
+      await openRow(page, /^Mitglieder/);
+      await page.getByRole("button", { name: "Mehr zu Ben" }).press("Enter");
+      await page.getByRole("button", { name: "Aus dem Haushalt nehmen" }).press("Enter");
+    },
+    isBack: async (page) => {
+      await openRow(page, /^Mitglieder/);
+      await expect(page.getByRole("button", { name: "Mehr zu Ben" })).toBeVisible();
+    },
+    onServer: async (page, id) => (await get(page, `/api/households/${id}`)).members.length,
+  },
+  "a household someone left": {
+    make: async (page) => {
+      const { id } = await elsewhere(page, "POST", "/api/households", { name: "Berghütte" });
+      await page.goto(`/h/${id}/settings`);
+      await openRow(page, /^Deine Haushalte/);
+      await page.getByRole("button", { name: "„Berghütte“ verlassen" }).press("Enter");
+    },
+    isBack: async (page) => {
+      await page.getByTestId("home-bubble").press("Enter");
+      const sheet = page.getByRole("dialog", { name: "Haushalt wechseln" });
+      await expect(sheet.getByText("Berghütte").first()).toBeVisible();
+    },
+    onServer: async (page) => (await get(page, "/api/me")).households.length,
+  },
+  "a new receipt address": {
+    make: async (page) => {
+      await receiptMail(page);
+      await page.getByRole("button", { name: "Neue Adresse" }).press("Enter");
+    },
+    isBack: async (page) => {
+      await receiptMail(page);
+      await expect(page.getByRole("button", { name: "Neue Adresse" })).toBeEnabled();
+    },
+    onServer: async (page, id) =>
+      (await get(page, `/api/households/${id}/receipt-address`)).address,
+  },
+  "a removed mailbox": {
+    make: async (page) => {
+      await receiptMail(page);
+      const mailbox = `e2e-${crypto.randomUUID().slice(0, 8)}@web.de`;
+      await page.getByLabel("Ein anderes Postfach von dir").fill(mailbox);
+      await page.keyboard.press("Enter");
+      await page.getByRole("button", { name: `${mailbox} entfernen` }).press("Enter");
+    },
+    isBack: async (page) => {
+      await receiptMail(page);
+      await expect(page.getByRole("button", { name: /@web\.de entfernen$/ })).toBeVisible();
+    },
+    onServer: (page, id) => get(page, `/api/households/${id}/receipt-mailboxes`),
+  },
+  "a new receipt link": {
+    make: async (page) => {
+      await receiptShortcut(page);
+      await page.getByRole("button", { name: "Neuer Link" }).press("Enter");
+    },
+    isBack: async (page) => {
+      await receiptShortcut(page);
+      await expect(page.getByRole("button", { name: "Neuer Link" })).toBeEnabled();
+    },
+    onServer: async (page, id) => (await get(page, `/api/households/${id}/receipt-shortcut`)).url,
+  },
+  "a receipt thrown away": {
+    make: async (page, id) => {
+      const { url } = await get(page, `/api/households/${id}/receipt-shortcut`);
+      const lines = [{ text: "H-MILCH MINUS L", units: 1, amount: 1.89 }];
+      const receipt = { is_receipt: true, store: "REWE", lines };
+      expect((await page.request.post(new URL(url).pathname, { data: receipt })).ok()).toBe(true);
+      await page.goto(`/h/${id}`);
+      const card = page.getByRole("article", { name: "REWE-Kassenbon" });
+      await card.getByRole("button", { name: "Wegwerfen" }).press("Enter");
+      await expect(card).toBeHidden();
+    },
+    isBack: async (page) => {
+      await page.goto(page.url().replace(/\/settings.*/, ""));
+      await expect(page.getByRole("article", { name: "REWE-Kassenbon" })).toBeVisible();
+    },
+    onServer: async (page, id) =>
+      (await get(page, `/api/households/${id}/receipts/waiting`)).length,
+  },
+};
+
+/** Goes to the settings with the keyboard, and rests on undo again. */
+async function toSettings(page: Page) {
+  await rest(page);
+  const back = page.getByRole("button", { name: "Zurück zum Haushalt" });
+  const settingsLink = page.getByRole("link", { name: "Haushalt und Einstellungen" });
+  await back.or(settingsLink).first().press("Enter");
+  await expect(page.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  await rest(page);
+}
+
+const OFFLINE = "Abmelden geht nur mit Internet.";
+const NOT_SAVED = "Deine letzte Änderung wurde nicht gespeichert.";
+const signOutButton = (page: Page) => page.getByRole("button", { name: "Abmelden" });
+
+/** Every request from now on that would change something. */
+function writesFrom(page: Page) {
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`);
+  });
+  return writes;
+}
+
+for (const [name, { make, isBack, onServer }] of Object.entries(CHANGES)) {
+  test(`signing out offline takes back ${name}, says so at once and does not sign out later`, async ({
+    page,
+    browser,
+  }) => {
+    const { id } = await settings(page);
+    await make(page, id, browser);
+    await toSettings(page);
+    const before = await onServer(page, id);
+    await page.context().setOffline(true);
+    await signOutButton(page).press("Enter");
+    const alert = page.getByRole("alert");
+    await expect(alert).toHaveText(`${OFFLINE} ${NOT_SAVED}`, { timeout: 2000 });
+    await expect(undoOf(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/settings$/);
+
+    const writes = writesFrom(page);
+    await page.context().setOffline(false);
+    await isBack(page);
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Haushalt und Einstellungen" })).toBeVisible();
+    expect(writes.filter((write) => write.includes("/api/"))).toEqual([]);
+    expect(await onServer(page, id)).toEqual(before);
+  });
+}
+
+test("signing out offline without a change says why and stays signed in", async ({ page }) => {
+  await settings(page);
+  await page.context().setOffline(true);
+  await signOutButton(page).press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(OFFLINE, { timeout: 2000 });
+  const writes = writesFrom(page);
+  await page.context().setOffline(false);
+  await page.reload();
+  await expect(signOutButton(page)).toBeVisible();
+  expect(writes.filter((write) => write.includes("/api/auth"))).toEqual([]);
+});
+
+test("signing out offline speaks English to an English account", async ({ page }) => {
+  await settings(page);
+  await chooseLanguage(page, "English");
+  await page.getByRole("link", { name: /^Places/ }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Delete Pantry" }).press("Enter");
+  const undo = page.getByRole("button", { name: "Undo" });
+  await undo.focus();
+  await page.goBack();
+  await undo.focus();
+  await page.context().setOffline(true);
+  await page.getByRole("button", { name: "Sign out" }).press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Signing out needs an internet connection. Your last change was not saved.",
+    { timeout: 2000 },
+  );
+});
+
+test("signing out says when the server refused the change that waited", async ({ page }) => {
+  const { id, idOf } = await settings(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await toSettings(page);
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id: await foodId(page, id, "Joghurt"),
+      location_id: idOf("pantry"),
+      expires_on: day(5),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+  await signOutButton(page).press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(`Abmelden ging nicht. ${NOT_SAVED}`);
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("link", { name: /^Orte/ })).toContainText("Vorratskammer");
+});
+
+/** Keeps requests to `path` from the server until `release`. */
+async function silence(page: Page, path: string) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const asked: string[] = [];
+  await page.route(path, async (route) => {
+    asked.push(route.request().method());
+    await held;
+    await route.continue().catch(() => undefined);
+  });
+  return { asked, release };
+}
+
+test("a server that never answers a sign-out does not keep the person waiting", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await settings(page);
+  const { asked, release } = await silence(page, "**/api/auth/logout");
+  await signOutButton(page).press("Enter");
+  await expect.poll(() => asked).toEqual(["POST"]);
+  await expect(signOutButton(page)).toHaveAttribute("aria-busy", "true");
+  await signOutButton(page).press("Enter");
+  await page.clock.fastForward(10_000);
+  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
+  await expect(signOutButton(page)).toHaveAttribute("aria-busy", "false");
+  expect(asked).toEqual(["POST"]);
+  // The connection comes back. The old attempt must not go through.
+  release();
+  await page.reload();
+  await expect(signOutButton(page)).toBeVisible();
+});
+
+test("a change the server answers late is saved, and the person stays signed in", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { household } = await settings(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await toSettings(page);
+  const { asked, release } = await silence(page, "**/locations/*");
+  const writes = writesFrom(page);
+  await signOutButton(page).press("Enter");
+  await expect.poll(() => asked).toEqual(["DELETE"]);
+  await page.clock.fastForward(10_000);
+  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
+  release();
+  await expect.poll(async () => (await placesOf(page, household)).length).toBe(2);
+  await page.reload();
+  await expect(signOutButton(page)).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Orte/ })).not.toContainText("Vorratskammer");
+  expect(writes.filter((write) => write.includes("/api/auth"))).toEqual([]);
+});
