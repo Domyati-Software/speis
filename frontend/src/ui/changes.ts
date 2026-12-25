@@ -18,7 +18,7 @@ export type State =
   | { kind: "too_late" };
 
 /** One change in a message, which follows it until it has ended. */
-export type Line = { change: Change; state: State };
+export type Line = { change: Pick<Change, "what">; state: State };
 
 /** For a form whose second try would do something else, such as make a second place. It is done once
  * its change may be saved. An edit is the same when it is sent again, so its form keeps what was

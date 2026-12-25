@@ -3,7 +3,14 @@ import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
 import type { ApiMe, ApiRecipe, ApiStock, Command, ReceiptLink } from "./speis";
-import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
+import {
+  type CommandEnd,
+  createSync,
+  keys,
+  type OutboxEntry,
+  restoreCachedMe,
+  type SyncData,
+} from "./sync";
 
 let saved: OutboxEntry[];
 vi.mock("idb-keyval", () => ({
@@ -660,7 +667,7 @@ it("replays an unsuccessful append before the next edit, once, in order", async 
   await reload.load();
   expect(reload.entries().map((e) => e.command)).toEqual([add, second]);
   await reload.flush();
-  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add, second], expect.anything());
+  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add, second]);
   expect(saved).toEqual([]);
 });
 
@@ -720,11 +727,9 @@ it("queues a server undo if another tab already claimed delivery", async () => {
   finish.resolve();
   await a.settled();
   await b.flush();
-  expect(send).toHaveBeenCalledExactlyOnceWith(
-    HOUSEHOLD,
-    [expect.objectContaining({ type: "undo", event_id: add.id })],
-    expect.anything(),
-  );
+  expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [
+    expect.objectContaining({ type: "undo", event_id: add.id }),
+  ]);
   expect(saved).toEqual([]);
 });
 
@@ -752,7 +757,7 @@ it("reclaims a delivery abandoned by a closed tab", async () => {
     expect(send).not.toHaveBeenCalled();
     time.mockReturnValue(now + 60000);
     await second.flush();
-    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add], expect.anything());
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
     pending.resolve();
   } finally {
     time.mockRestore();
@@ -796,7 +801,7 @@ it("recovers immediately after a reload when the previous page released its Web 
     await current.load();
     await current.flush();
     expect(request).toHaveBeenCalledWith("speis.outbox.anna.h", expect.any(Function));
-    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add], expect.anything());
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
     expect(saved).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
@@ -848,7 +853,7 @@ it("continues sending the rest of a batch cancelled while waiting for a Web Lock
     sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "cancelled" } }]);
     await sync.undo(HOUSEHOLD, "cancelled");
     await sync.settled();
-    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add], expect.anything());
+    expect(send).toHaveBeenCalledExactlyOnceWith(HOUSEHOLD, [add]);
     expect(saved).toEqual([]);
   } finally {
     vi.unstubAllGlobals();
@@ -893,4 +898,93 @@ it("resolves sync.undo only after local offline cancellation updates entries and
   expect(notifiedEmpty).toBe(true);
   expect(sync.entries()).toEqual([]);
   expect(saved).toEqual([]);
+});
+
+/** What `sync` told of its commands. */
+function endsOf(sync: ReturnType<typeof createSync>) {
+  const ends: CommandEnd[] = [];
+  sync.onResult((end) => ends.push(end));
+  return ends;
+}
+
+describe("a refused command", () => {
+  it.each([400, 413, 422])("is told when the server answers it alone with %i", async (status) => {
+    const send = vi.fn(async (_: string, commands: Command[]) => {
+      if (commands.some(({ id }) => id === "bad")) throw new ApiError(status, null);
+      return commands.map(({ id }) => ({ id, status: "applied" as const, reason: null }));
+    });
+    const sync = tab({ ...api, send });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "bad" } }]);
+    await sync.settled();
+    expect(ends).toEqual([
+      { id: add.id, status: "applied", reason: null },
+      { id: "bad", status: "rejected", reason: null },
+    ]);
+    expect(await sync.hasUnsent()).toBe(false);
+  });
+
+  it("is told for each command of a request that the server refuses for good", async () => {
+    const sync = tab({
+      ...api,
+      send: async () => {
+        throw new ApiError(410, null);
+      },
+    });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "second" } }]);
+    await sync.settled();
+    expect(ends).toEqual([
+      { id: add.id, status: "rejected", reason: null },
+      { id: "second", status: "rejected", reason: null },
+    ]);
+    expect(sync.entries()).toEqual([]);
+  });
+
+  it("is not told when it only could not be sent", async () => {
+    const sync = tab({
+      ...api,
+      send: async () => {
+        throw new ApiError(503, null);
+      },
+    });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await sync.settled();
+    expect(ends).toEqual([]);
+    expect(await sync.hasUnsent()).toBe(true);
+  });
+});
+
+describe("while the server ends the session", () => {
+  it("sends what waits, and takes neither a new command nor an undo", async () => {
+    let offline = true;
+    const send = vi.fn(async () => {
+      if (offline) throw new TypeError("offline");
+      return [];
+    });
+    const sync = tab({ ...api, send });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await sync.settled();
+    sync.setLeaving(true);
+    sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "a" } }, { command: { ...add, id: "b" } }]);
+    // Whoever sent them says first that it is done.
+    expect(ends).toEqual([]);
+    await sync.undo(HOUSEHOLD, add.id);
+    expect(ends).toEqual([
+      { status: "too_late", ids: ["a", "b"] },
+      { status: "too_late", ids: [add.id] },
+    ]);
+    expect(sync.entries().map(({ command }) => command.id)).toEqual([add.id]);
+    offline = false;
+    await sync.flush();
+    expect(send).toHaveBeenLastCalledWith(HOUSEHOLD, [add]);
+    expect(saved).toEqual([]);
+
+    sync.setLeaving(false);
+    sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "c" } }]);
+    await sync.settled();
+    expect(send).toHaveBeenLastCalledWith(HOUSEHOLD, [{ ...add, id: "c" }]);
+  });
 });

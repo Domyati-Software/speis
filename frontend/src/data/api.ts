@@ -304,14 +304,8 @@ export function createApiData(
         }),
       );
     },
-    send: (id, commands: Command[], signal) =>
-      ok(
-        api.POST("/api/households/{household_id}/commands", {
-          ...household(id),
-          body: commands,
-          signal,
-        }),
-      ),
+    send: (id, commands: Command[]) =>
+      ok(api.POST("/api/households/{household_id}/commands", { ...household(id), body: commands })),
     startTrip: async (id) => {
       await ok(api.PUT("/api/households/{household_id}/shopping/trip", household(id)));
     },

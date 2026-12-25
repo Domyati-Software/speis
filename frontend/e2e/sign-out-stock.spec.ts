@@ -1,8 +1,10 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
   alertOf,
-  errorsFrom,
+  elsewhere,
+  expectWhole,
   get,
+  holdAnswer,
   holdWrites,
   OPEN,
   openPlaces,
@@ -10,21 +12,26 @@ import {
   settings,
   signInAgain,
   signOutButton,
+  tooLate,
   toSettings,
   undoOf,
 } from "./settingsSupport";
-import { day, foodId, sendCommands, signIn } from "./support";
+import { day, foodId, sendCommands } from "./support";
 
 /** Signing out and the stock commands of this phone, in each of its phases. The changes behind a
  * toast are in `sign-out.spec.ts`, and the settings in `server-change.spec.ts`. */
 test.describe.configure({ mode: "parallel" });
 
 const REFUSED = "Noch angemeldet: Abmelden ging nicht.";
+const UNKNOWN = "Abmelden nicht bestätigt. Versuch es noch einmal.";
+const NOT_SAVED = "Die Änderung konnte nicht gespeichert werden.";
 const LOGOUT = "**/api/auth/logout";
+const COMMANDS = "**/commands";
 const QUESTION =
-  "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?";
+  "Einige Änderungen am Vorrat oder an der Liste sind noch nicht bestätigt. Wenn du dich abmeldest, verwirft dieses Gerät, was der Server bis dahin nicht bekommen hat. Was schon angekommen ist, bleibt gespeichert. Trotzdem abmelden?";
 
-/** Butter and yoghurt on Eat soon, and a server that hears of no change to them until `open`. */
+/** Butter and yoghurt on Eat soon, and a server that hears of no change to them, from any tab,
+ * until `open`. */
 async function twoFoods(page: Page) {
   const place = await settings(page);
   const names = new Map<string, string>();
@@ -42,14 +49,14 @@ async function twoFoods(page: Page) {
   );
   const sent: (string | undefined)[][] = [];
   let blocked = true;
-  await page.route("**/commands", async (route) => {
+  await page.context().route(COMMANDS, async (route) => {
     if (blocked) return route.abort();
     const commands: { lot: { food_id: string } }[] = route.request().postDataJSON();
     sent.push(commands.map((command) => names.get(command.lot.food_id)));
     await route.continue();
   });
   await page.goto(`/h/${place.id}`);
-  await expect(page.getByRole("button", { name: "Aufessen · Butter" })).toBeVisible();
+  await expect(eatButton(page, "Butter")).toBeVisible();
   return {
     ...place,
     /** What the server heard was eaten, a list for each request. */
@@ -64,14 +71,18 @@ async function twoFoods(page: Page) {
   };
 }
 
+const eatButton = (page: Page, name: string) =>
+  page.getByRole("button", { name: `Aufessen · ${name}` });
 async function eat(page: Page, name: string) {
-  await page.getByRole("button", { name: `Aufessen · ${name}` }).press("Enter");
+  await eatButton(page, name).press("Enter");
   await expect(page.getByRole("status").getByText(`${name} gegessen`)).toBeVisible();
 }
 const toEatSoon = (page: Page) =>
   page.getByRole("link", { name: "Zuhause", exact: true }).press("Enter");
 const openSettings = (page: Page) =>
   page.getByRole("link", { name: "Haushalt und Einstellungen" }).press("Enter");
+/** The phone tries again to send what waits, as it does every 30 seconds. */
+const tryAgain = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
 
 /** Answers the question about unsent changes, and counts how often it was asked. */
 function answer(page: Page, yes: boolean) {
@@ -83,182 +94,47 @@ function answer(page: Page, yes: boolean) {
   return asked;
 }
 
-/** Someone eats butter, which the server does not hear of, and signs out without it. The server has
- * not ended the session yet. */
-async function leaveWithoutButter(page: Page) {
+/** Someone eats `foods`, which the server does not hear of, and signs out all the same. The server
+ * has not ended the session yet. */
+async function leaveWithout(page: Page, ...foods: string[]) {
   const food = await twoFoods(page);
-  await eat(page, "Butter");
+  for (const name of foods) await eat(page, name);
   await openSettings(page);
   const asked = answer(page, true);
   const logout = await holdWrites(page, LOGOUT);
   await signOutButton(page).press("Enter");
   await logout.arrived(1);
   expect(asked).toEqual([QUESTION]);
-  return { ...food, ...logout, questions: asked };
+  return { ...food, ...logout };
 }
 
-for (const stock of ["still blocked", "back"] as const) {
-  test(`the yes covers butter, and not the yoghurt eaten after it with the stock ${stock}`, async ({
-    page,
-  }) => {
-    const { name, sent, open, atHome, pass } = await leaveWithoutButter(page);
-    const errors = await errorsFrom(page);
-    if (stock === "back") open();
-    await toEatSoon(page);
-    await eat(page, "Joghurt");
-    await pass();
-    await expect(page).toHaveURL(/\/login/);
-    await expect(undoOf(page)).toBeHidden();
-    expect(sent).toEqual([]);
-    expect(await errors()).toEqual([]);
-
-    open();
-    await signInAgain(page, name);
-    await expect.poll(atHome).toEqual(["Butter"]);
-    expect(sent).toEqual([["Joghurt"]]);
-  });
-}
-
-/** What this phone keeps for an account: its saved answers, and its commands that wait. */
-const keptFor = (page: Page, userId: string) =>
-  page.evaluate(
-    (userId) =>
-      new Promise<{ answers: number; waiting: number }>((resolve, reject) => {
-        const open = indexedDB.open("keyval-store");
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const store = open.result.transaction("keyval").objectStore("keyval");
-          const names = store.getAllKeys();
-          const outbox = store.get(`speis.outbox.${userId}`);
-          outbox.onsuccess = () => {
-            open.result.close();
-            const answers = names.result.filter((name) =>
-              String(name).startsWith(`speis.answer.${userId}.`),
-            );
-            resolve({ answers: answers.length, waiting: outbox.result?.length ?? 0 });
-          };
-        };
-      }),
-    userId,
-  );
-
-test("food kept at a sign-out waits while another account uses the phone, and goes to its own once", async ({
-  page,
-}) => {
-  const { name, sent, open, atHome, pass, stop, questions } = await leaveWithoutButter(page);
-  const { id: userId } = await get(page, "/api/me");
-  await toEatSoon(page);
-  await eat(page, "Joghurt");
-  await pass();
-  await expect(page).toHaveURL(/\/login/);
-  stop();
-  open();
-
-  const other = await signIn(page, "Ben");
-  await page.reload();
-  await expect(page.getByRole("link", { name: "Eine Sache eintragen" })).toBeVisible();
-  // A launch with a connection takes the saved answers of everyone else, but not what waits.
-  await expect.poll(() => keptFor(page, userId)).toEqual({ answers: 0, waiting: 1 });
-  expect((await get(page, "/api/me")).id).not.toBe(userId);
-  expect(await get(page, `/api/households/${other}/stock`)).toMatchObject({ lots: [] });
-  expect(sent).toEqual([]);
-
-  await openSettings(page);
-  await signOutButton(page).press("Enter");
+/** What the phone finds and sends when `name` signs in again, also after another start. */
+async function comeBack(page: Page, name: string) {
   await signInAgain(page, name);
-  // Only the first sign-out asked: what waits for someone else is no reason to ask.
-  expect(questions).toEqual([QUESTION]);
-  await expect.poll(atHome).toEqual(["Butter"]);
-  await expect.poll(async () => (await keptFor(page, userId)).waiting).toBe(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Aufessen · Butter" })).toBeVisible();
-  expect(sent).toEqual([["Joghurt"]]);
-});
-
-test("both are sent in their order once signing out has stopped", async ({ page }) => {
-  const { sent, open, atHome, refuse } = await leaveWithoutButter(page);
-  await toEatSoon(page);
-  await eat(page, "Joghurt");
-  open();
-  await refuse();
-  await expect(alertOf(page)).toHaveText(REFUSED);
-  await expect.poll(atHome).toEqual([]);
-  expect(sent).toEqual([["Butter", "Joghurt"]]);
-});
-
-for (const [how, after] of [
-  ["is over", true],
-  ["is not over", false],
-] as const) {
-  test(`with a lost answer to the sign-out the server decides: the session ${how}`, async ({
-    page,
-  }) => {
-    const { name, sent, open, atHome, lose } = await leaveWithoutButter(page);
-    await toEatSoon(page);
-    await eat(page, "Joghurt");
-    open();
-    await lose({ after });
-    if (after) {
-      await signInAgain(page, name);
-      await expect.poll(atHome).toEqual(["Butter"]);
-      expect(sent).toEqual([["Joghurt"]]);
-    } else {
-      await expect(alertOf(page)).toHaveText("Abmelden nicht bestätigt. Versuch es noch einmal.");
-      await expect.poll(atHome).toEqual([]);
-      expect(sent).toEqual([["Butter", "Joghurt"]]);
-    }
-  });
+  await expect(page.getByRole("link", { name: "Haushalt und Einstellungen" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
 }
 
-test("a page that is loaded again while it signs out sends butter if the session is not over", async ({
-  page,
-}) => {
-  const { sent, open, atHome } = await leaveWithoutButter(page);
-  open();
-  await page.reload();
-  await expect(signOutButton(page)).toBeVisible();
-  await expect.poll(atHome).toEqual(["Joghurt"]);
-  expect(sent).toEqual([["Butter"]]);
-});
+// On its way, or made, before the question.
 
-test("someone who says no to the question stays signed in, and butter is sent", async ({
-  page,
-}) => {
-  const { sent, open, atHome } = await twoFoods(page);
-  await eat(page, "Butter");
-  await openSettings(page);
-  const asked = answer(page, false);
-  const { asked: logouts } = await holdWrites(page, LOGOUT);
-  await signOutButton(page).press("Enter");
-  await expect.poll(() => asked).toEqual([QUESTION]);
-  await expect(signOutButton(page)).toHaveAttribute("aria-busy", "false");
-  await expect(alertOf(page)).toBeHidden();
+test("food on its way is saved before signing out ends, and nobody is asked", async ({ page }) => {
+  const { name, open, sent, atHome } = await twoFoods(page);
   open();
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect.poll(atHome).toEqual(["Joghurt"]);
-  expect(sent).toEqual([["Butter"]]);
-  expect(logouts).toEqual([]);
-});
-
-test("the yes calls off a request that the server has not answered", async ({ page }) => {
-  await page.clock.install();
-  const { name, atHome } = await twoFoods(page);
-  const stock = await holdWrites(page, "**/commands");
+  const stock = await holdWrites(page, COMMANDS);
   await eat(page, "Butter");
   await stock.arrived(1);
   await openSettings(page);
   const asked = answer(page, true);
-  const logout = await holdWrites(page, LOGOUT);
-  const calledOff = page.waitForEvent("requestfailed", (request) =>
-    request.url().endsWith("/commands"),
-  );
   await signOutButton(page).press("Enter");
-  await page.clock.fastForward(10_000);
-  await calledOff;
-  expect(asked).toEqual([QUESTION]);
-  await logout.pass();
-  await signInAgain(page, name);
-  expect(await atHome()).toEqual(["Butter", "Joghurt"]);
+  await expect(signOutButton(page)).toHaveAttribute("aria-busy", "true");
+  // The page's own route lets it on to the one that counts.
+  stock.stop();
+  await stock.fallBack();
+  await comeBack(page, name);
+  expect(await atHome()).toEqual(["Joghurt"]);
+  expect(sent).toEqual([["Butter"]]);
+  expect(asked).toEqual([]);
 });
 
 test("food eaten while signing out waits is sent before it ends, and nobody is asked", async ({
@@ -283,36 +159,295 @@ test("food eaten while signing out waits is sent before it ends, and nobody is a
   expect(asked).toEqual([]);
 });
 
-test("food the server turns down while signing out waits stops it, and says why", async ({
+const NOES = {
+  "with a result": {
+    say: (stock: Awaited<ReturnType<typeof holdWrites>>) => stock.reject("stock_changed"),
+    why: "Der Vorrat oder die Liste hat sich geändert. Bitte prüfe den aktuellen Stand.",
+  },
+  "with a 422 for the one command": {
+    say: (stock: Awaited<ReturnType<typeof holdWrites>>) => stock.refuse(422),
+    why: NOT_SAVED,
+  },
+  "with a 410 for the whole request": {
+    say: (stock: Awaited<ReturnType<typeof holdWrites>>) => stock.refuse(410),
+    why: NOT_SAVED,
+  },
+};
+for (const [how, { say, why }] of Object.entries(NOES)) {
+  test(`food the server turns down ${how} says so, and stops signing out`, async ({ page }) => {
+    const { atHome } = await twoFoods(page);
+    const stock = await holdWrites(page, COMMANDS);
+    // In ordinary use.
+    await eat(page, "Joghurt");
+    await say(stock);
+    await expect(alertOf(page)).toHaveText(why);
+    await expect(eatButton(page, "Joghurt")).toBeVisible();
+
+    await eat(page, "Butter");
+    await openSettings(page);
+    const asked = answer(page, true);
+    await signOutButton(page).press("Enter");
+    await stock.arrived(2);
+    await expect(signOutButton(page)).toHaveAttribute("aria-busy", "true");
+    await say(stock);
+    await expect(alertOf(page)).toHaveText(`${OPEN} ${why}`);
+    await expect(signOutButton(page)).toHaveAttribute("aria-busy", "false");
+    await expect(page).toHaveURL(/\/settings$/);
+    await toEatSoon(page);
+    await expect(eatButton(page, "Butter")).toBeVisible();
+    expect(await atHome()).toEqual(["Butter", "Joghurt"]);
+    expect(asked).toEqual([]);
+  });
+}
+
+// Still unconfirmed when the wait is over.
+
+test("someone who says no to the question stays signed in, and butter is sent", async ({
+  page,
+}) => {
+  const { sent, open, atHome } = await twoFoods(page);
+  await eat(page, "Butter");
+  await openSettings(page);
+  const asked = answer(page, false);
+  const { asked: logouts } = await holdWrites(page, LOGOUT);
+  await signOutButton(page).press("Enter");
+  await expect.poll(() => asked).toEqual([QUESTION]);
+  await expect(signOutButton(page)).toHaveAttribute("aria-busy", "false");
+  await expect(alertOf(page)).toBeHidden();
+  open();
+  await tryAgain(page);
+  await expect.poll(atHome).toEqual(["Joghurt"]);
+  expect(sent).toEqual([["Butter"]]);
+  expect(logouts).toEqual([]);
+});
+
+test("the question is true of food that has arrived without an answer: it stays saved", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { name, atHome } = await twoFoods(page);
+  const stock = await holdAnswer(page, COMMANDS);
+  await eat(page, "Butter");
+  await stock.done();
+  expect(await atHome()).toEqual(["Joghurt"]);
+  await openSettings(page);
+  const asked = answer(page, true);
+  await signOutButton(page).press("Enter");
+  await page.clock.fastForward(10_000);
+  await expect.poll(() => asked).toEqual([QUESTION]);
+  await comeBack(page, name);
+  expect(await atHome()).toEqual(["Joghurt"]);
+});
+
+// From the yes until signing out has ended.
+
+test("what waits is still sent after the yes, and stays saved", async ({ page }) => {
+  const { name, sent, open, atHome, pass } = await leaveWithout(page, "Butter", "Joghurt");
+  open();
+  await tryAgain(page);
+  await expect.poll(atHome).toEqual([]);
+  await pass();
+  await comeBack(page, name);
+  expect(await atHome()).toEqual([]);
+  expect(sent).toEqual([["Butter", "Joghurt"]]);
+});
+
+for (const [then, refused] of [
+  ["signs out", false],
+  ["stays signed in", true],
+] as const) {
+  test(`food eaten after the yes is not taken and says so, and the person ${then}`, async ({
+    page,
+  }) => {
+    const { name, sent, open, atHome, pass, refuse } = await leaveWithout(page, "Butter");
+    await toEatSoon(page);
+    await eatButton(page, "Joghurt").press("Enter");
+    await expect(alertOf(page)).toHaveText(tooLate("Joghurt gegessen"));
+    await expectWhole(page);
+    await expect(undoOf(page)).toBeHidden();
+    await expect(eatButton(page, "Joghurt")).toBeVisible();
+    await expect(eatButton(page, "Butter")).toBeHidden();
+
+    if (refused) {
+      await refuse();
+      await expect(alertOf(page)).toHaveText(`${REFUSED} ${tooLate("Joghurt gegessen")}`);
+      open();
+      await tryAgain(page);
+      await expect.poll(atHome).toEqual(["Joghurt"]);
+      expect(sent).toEqual([["Butter"]]);
+      await eat(page, "Joghurt");
+      await expect.poll(atHome).toEqual([]);
+    } else {
+      await pass();
+      await expect(page).toHaveURL(/\/login/);
+      await expect(alertOf(page)).toHaveText(tooLate("Joghurt gegessen"));
+      open();
+      await comeBack(page, name);
+      expect(await atHome()).toEqual(["Butter", "Joghurt"]);
+      expect(sent).toEqual([]);
+    }
+  });
+}
+
+test("without a question the same holds: a change to the list is not taken while the session ends", async ({
   page,
 }) => {
   await twoFoods(page);
-  const stock = await holdWrites(page, "**/commands");
-  await eat(page, "Joghurt");
   await openSettings(page);
-  await signOutButton(page).press("Enter");
-  await stock.arrived(1);
-  await stock.reject("stock_changed");
-  await expect(alertOf(page)).toHaveText(
-    `${OPEN} Der Vorrat oder die Liste hat sich geändert. Bitte prüfe den aktuellen Stand.`,
-  );
-  await expect(signOutButton(page)).toHaveAttribute("aria-busy", "false");
-  await expect(page).toHaveURL(/\/settings$/);
-});
-
-test("food eaten while the server ends the session is sent when it still gets through", async ({
-  page,
-}) => {
-  const { name, open, sent, atHome } = await twoFoods(page);
-  open();
-  await openSettings(page);
+  const asked = answer(page, true);
   const logout = await holdWrites(page, LOGOUT);
   await signOutButton(page).press("Enter");
   await logout.arrived(1);
-  await toEatSoon(page);
-  await eat(page, "Joghurt");
-  await expect.poll(atHome).toEqual(["Butter"]);
-  await logout.pass();
-  await signInAgain(page, name);
-  expect(sent).toEqual([["Joghurt"]]);
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).press("Enter");
+  await page.getByRole("combobox", { name: "Etwas hinzufügen" }).fill("Kerzen");
+  await page.keyboard.press("Enter");
+  await expect(alertOf(page)).toHaveText(tooLate("Änderung an Vorrat oder Liste"));
+  await expect(page.getByRole("checkbox", { name: /^Kerzen/ })).toBeHidden();
+  expect(asked).toEqual([]);
 });
+
+// Signing out completes.
+
+for (const [how, retries] of [
+  ["", false],
+  [", also when a retry learns first that the session is over", true],
+] as const) {
+  test(`what has not arrived is discarded once signing out completes${how}`, async ({ page }) => {
+    const food = await twoFoods(page);
+    await eat(page, "Butter");
+    await openSettings(page);
+    const asked = answer(page, true);
+    const logout = await holdAnswer(page, LOGOUT);
+    await signOutButton(page).press("Enter");
+    await logout.done();
+    food.open();
+    if (retries) {
+      const late = page.waitForResponse((response) => response.url().endsWith("/commands"));
+      await tryAgain(page);
+      expect((await late).status()).toBe(401);
+    }
+    logout.answer();
+    await comeBack(page, food.name);
+    expect(await food.atHome()).toEqual(["Butter", "Joghurt"]);
+    expect(food.sent).toEqual(retries ? [["Butter"]] : []);
+    expect(asked).toEqual([QUESTION]);
+  });
+}
+
+// Signing out is stopped, or its answer is lost.
+
+test("nothing is discarded once signing out has stopped, and all is sent in order", async ({
+  page,
+}) => {
+  const { sent, open, atHome, refuse } = await leaveWithout(page, "Joghurt", "Butter");
+  await refuse();
+  await expect(alertOf(page)).toHaveText(REFUSED);
+  expect(await atHome()).toEqual(["Butter", "Joghurt"]);
+  open();
+  await tryAgain(page);
+  await expect.poll(atHome).toEqual([]);
+  expect(sent).toEqual([["Joghurt", "Butter"]]);
+});
+
+test("with a lost answer to the sign-out and a session that goes on, nothing is discarded", async ({
+  page,
+}) => {
+  const { sent, open, atHome, lose } = await leaveWithout(page, "Joghurt", "Butter");
+  await lose();
+  await expect(alertOf(page)).toHaveText(UNKNOWN);
+  open();
+  await tryAgain(page);
+  await expect.poll(atHome).toEqual([]);
+  expect(sent).toEqual([["Joghurt", "Butter"]]);
+});
+
+test("with a lost answer and a session that is over it is an expiry: this phone keeps them", async ({
+  page,
+}) => {
+  const { name, sent, open, atHome, lose } = await leaveWithout(page, "Joghurt", "Butter");
+  await lose({ after: true });
+  await expect(page).toHaveURL(/\/login/);
+  open();
+  await comeBack(page, name);
+  await expect.poll(atHome).toEqual([]);
+  expect(sent).toEqual([["Joghurt", "Butter"]]);
+});
+
+test("a page that is loaded again while it signs out sends butter if the session is not over", async ({
+  page,
+}) => {
+  const { sent, open, atHome } = await leaveWithout(page, "Butter");
+  open();
+  await page.reload();
+  await expect(signOutButton(page)).toBeVisible();
+  await expect.poll(atHome).toEqual(["Joghurt"]);
+  expect(sent).toEqual([["Butter"]]);
+});
+
+// Another tab does not know that this one is signing out until it has.
+
+const anotherTab = async (context: BrowserContext, id: string) => {
+  const tab = await context.newPage();
+  await tab.goto(`/h/${id}`);
+  return tab;
+};
+
+test("a tab opened after the yes sends what waits, then its own, and signing out loses neither", async ({
+  page,
+  context,
+}) => {
+  const { id, name, sent, open, atHome, pass } = await leaveWithout(page, "Butter");
+  open();
+  const tab = await anotherTab(context, id);
+  await expect.poll(atHome).toEqual(["Joghurt"]);
+  await eat(tab, "Joghurt");
+  await expect.poll(atHome).toEqual([]);
+  await pass();
+  await expect(tab).toHaveURL(/\/login/);
+  await comeBack(page, name);
+  expect(await atHome()).toEqual([]);
+  expect(sent).toEqual([["Butter"], ["Joghurt"]]);
+});
+
+for (const [how, over] of [
+  ["goes on", false],
+  ["is over", true],
+] as const) {
+  test(`with an older tab left behind and a session that ${how}, butter is not lost`, async ({
+    page,
+    context,
+  }) => {
+    const food = await twoFoods(page);
+    const tab = await anotherTab(context, food.id);
+    await expect(eatButton(tab, "Joghurt")).toBeVisible();
+    await eat(page, "Butter");
+    await openSettings(page);
+    answer(page, true);
+    const logout = await holdWrites(page, LOGOUT);
+    await signOutButton(page).press("Enter");
+    await logout.arrived(1);
+    await eat(tab, "Joghurt");
+    // Closed before its request to sign out has reached the server. Only leaving the page cancels
+    // a request that a route holds.
+    await page.goto("about:blank");
+    await page.close();
+    const atHome = async () => {
+      const { lots } = await get(tab, `/api/households/${food.id}/stock`);
+      return lots.length;
+    };
+    food.open();
+    await tryAgain(tab);
+    await expect.poll(atHome).toBe(1);
+    // It sends only what it knows of. Butter waits for the next page.
+    expect(food.sent).toEqual([["Joghurt"]]);
+    if (over) {
+      await elsewhere(tab, "POST", "/api/auth/logout");
+      await tab.reload();
+      await signInAgain(tab, food.name);
+    } else {
+      await tab.reload();
+    }
+    await expect.poll(atHome).toBe(0);
+    expect(food.sent).toEqual([["Joghurt"], ["Butter"]]);
+  });
+}

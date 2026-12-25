@@ -85,6 +85,8 @@ export async function holdWrites(page: Page, path: string | RegExp = "**/api/hou
     asked,
     arrived,
     pass: async () => (await next()).continue(),
+    /** As `pass`, through the routes that were there before. */
+    fallBack: async () => (await next()).fallback(),
     /** Lets everything through from now on. `page.unroute` would lose a read that is under way. */
     stop: () => {
       holding = false;
@@ -110,20 +112,20 @@ export async function holdWrites(page: Page, path: string | RegExp = "**/api/hou
   };
 }
 
-/** Lets the server delete a place, and keeps its answer until `answer`. */
-export async function holdDeletion(page: Page) {
+/** Lets the server have what this page sends to `path`, and keeps its answer until `answer`. */
+export async function holdAnswer(page: Page, path: string) {
   let answer = () => {};
   const held = new Promise<void>((resolve) => {
     answer = resolve;
   });
   let done = false;
-  await page.route("**/locations/*", async (route) => {
+  await page.route(path, async (route) => {
     const response = await route.fetch();
     done = true;
     await held;
     await route.fulfill({ response });
   });
-  return { deleted: () => expect.poll(() => done).toBe(true), answer };
+  return { done: () => expect.poll(() => done).toBe(true), answer };
 }
 
 /** Signs in and opens the settings. `renameFreezer` tells an old answer from a newer one. */

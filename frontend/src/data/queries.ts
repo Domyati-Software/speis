@@ -70,9 +70,7 @@ export { keys };
 export type Speis = {
   data: SpeisData;
   sync: Sync;
-  /** Ends the session on this phone. Commands that were not sent are discarded, or kept for the next
-   * time this person signs in here. */
-  close: (unsent?: "discard" | "retain") => Promise<void>;
+  close: () => Promise<void>;
 };
 
 export const SpeisContext = createContext<Speis | null>(null);

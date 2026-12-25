@@ -6,7 +6,7 @@ import {
   expectWhole,
   FRIDGE,
   get,
-  holdDeletion,
+  holdAnswer,
   holdWrites,
   notConfirmed,
   notSaved,
@@ -127,13 +127,13 @@ test("undo does nothing once the deletion is on its way", async ({ page }) => {
   await settings(page);
   await openPlaces(page);
   await removePlace(page, "Vorratskammer");
-  const { deleted, answer } = await holdDeletion(page);
+  const { done, answer } = await holdAnswer(page, "**/locations/*");
   // The page has had no time yet to take the button away.
   await undoOf(page).evaluate((button: HTMLElement) => {
     window.dispatchEvent(new Event("pagehide"));
     button.click();
   });
-  await deleted();
+  await done();
   await expect(undoOf(page)).toBeHidden();
   await expect(removeButton(page, "Kühlschrank")).toBeVisible();
   await expect(removeButton(page, "Vorratskammer")).toBeHidden({ timeout: 1000 });

@@ -15,6 +15,10 @@ export type SyncData = Pick<
   "stock" | "foods" | "recipes" | "barcodes" | "receiptLinks" | "send" | "me"
 >;
 
+/** What became of commands: the server's result for one, or that this phone did not take them, as
+ * the server was already ending the session. */
+export type CommandEnd = CommandResult | { status: "too_late"; ids: readonly string[] };
+
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
 
@@ -188,17 +192,12 @@ export function createSync(
   let entries: readonly OutboxEntry[] = [];
   const inFlight = new Set<OutboxEntry>();
   const snapshots = new Map<string, Snapshot>();
-  const resultsListeners = new Set<(result: CommandResult) => void>();
+  const resultsListeners = new Set<(end: CommandEnd) => void>();
   const listeners = new Set<() => void>();
   const flushing = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
   let session = 0;
-  /**
-   * Someone agreed to sign out without the commands that were unsent then, so nothing is sent until
-   * signing out has ended. "unconfirmed": only the server knows whether it has.
-   */
-  let held: false | "leaving" | "unconfirmed" = false;
-  let delivery = new AbortController();
+  let leaving = false;
   const cancelling = new Map<OutboxEntry, { promise: Promise<void>; settle: () => void }>();
   const notify = () => {
     for (const listener of listeners) listener();
@@ -208,6 +207,20 @@ export function createSync(
   function change(next: readonly OutboxEntry[]) {
     entries = next;
     notify();
+  }
+
+  function tell(end: CommandEnd) {
+    for (const listener of resultsListeners) listener(end);
+  }
+
+  /** Whoever sent them may only now say that it is done, and this has to follow that. */
+  function turnDown(...ids: string[]) {
+    queueMicrotask(() => tell({ status: "too_late", ids }));
+  }
+
+  /** The server refused the request, so there is no result that says why. */
+  function refused(commands: readonly Command[]) {
+    for (const { id } of commands) tell({ id, status: "rejected", reason: null });
   }
 
   function forget(householdId: string) {
@@ -233,32 +246,21 @@ export function createSync(
     receive(queryClient, keys.me, toMe(me));
   }
 
-  function release() {
-    if (!held) return;
-    held = false;
-    outbox.release();
-    void flush();
-  }
-
   // Session queries, offline startup and recovery after a 404 share one request.
   let checking: Promise<ApiMe | null> | undefined;
   function me() {
-    if (checking) return checking;
     const account = session;
-    const confirms = held === "unconfirmed";
-    const request = data
+    checking ??= data
       .me()
       .then((current) => {
         if (account !== session || !current || current.id !== userId) return null;
         applyAccount(current);
-        if (confirms) release();
         return current;
       })
       .finally(() => {
-        if (checking === request) checking = undefined;
+        if (account === session) checking = undefined;
       });
-    checking = request;
-    return request;
+    return checking;
   }
 
   /**
@@ -355,18 +357,13 @@ export function createSync(
 
   // A malformed command from an older client can invalidate the whole request.
   // Retry smaller batches in order so categories still precede their foods.
-  async function submit(
-    householdId: string,
-    commands: Command[],
-    account: number,
-    signal: AbortSignal,
-  ): Promise<void> {
+  async function submit(householdId: string, commands: Command[], account: number): Promise<void> {
     if (account !== session) return;
     try {
-      const results = await data.send(householdId, commands, signal);
+      const results = await data.send(householdId, commands);
       if (account !== session) return;
       for (const result of results) {
-        for (const listener of resultsListeners) listener(result);
+        tell(result);
         if (result.status === "rejected") {
           console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
         }
@@ -375,17 +372,17 @@ export function createSync(
       if (!(error instanceof ApiError && [400, 413, 422].includes(error.status))) throw error;
       if (commands.length === 1) {
         console.error("Speis: invalid command", commands[0]?.id, error);
+        if (account === session) refused(commands);
         return;
       }
       const middle = Math.floor(commands.length / 2);
-      await submit(householdId, commands.slice(0, middle), account, signal);
-      await submit(householdId, commands.slice(middle), account, signal);
+      await submit(householdId, commands.slice(0, middle), account);
+      await submit(householdId, commands.slice(middle), account);
     }
   }
 
   async function send(householdId: string, batch: readonly OutboxEntry[]): Promise<boolean> {
     const account = session;
-    const { signal } = delivery;
     revisions.set(householdId, (revisions.get(householdId) ?? 0) + 1);
     for (const entry of batch) inFlight.add(entry);
     const claim = await outbox.claim(batch);
@@ -396,7 +393,6 @@ export function createSync(
           householdId,
           claim.entries.map((e) => e.command),
           account,
-          signal,
         );
       if (account !== session || revoked.has(householdId)) return false;
       try {
@@ -427,6 +423,7 @@ export function createSync(
       const dropped = new Set(claim.entries);
       outbox.finish(claim.entries, "remove");
       change(entries.filter((entry) => !dropped.has(entry)));
+      refused(claim.entries.map((entry) => entry.command));
       void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;
     } finally {
@@ -437,13 +434,12 @@ export function createSync(
   // One ordered queue per household. A failed refresh in one must not block another.
   async function drain(householdId: string) {
     const account = session;
-    const asks = !confirmed || held === "unconfirmed";
-    if (asks && !(await me().catch(() => null))) return;
+    if (!confirmed && !(await me().catch(() => null))) return;
     while (account === session && !revoked.has(householdId)) {
       const delivered = await outbox.deliver(householdId, async () => {
         // A cancellation can finish while this tab waits for the household lock.
         if (cancelling.size) await outbox.settled();
-        if (held || account !== session || revoked.has(householdId)) return false;
+        if (account !== session || revoked.has(householdId)) return false;
         const batch = entries.filter((e) => e.householdId === householdId).slice(0, MAX_BATCH);
         if (!batch.length || batch.some((e) => cancelling.has(e))) return false;
         return send(householdId, batch);
@@ -481,36 +477,12 @@ export function createSync(
     async hasUnsent() {
       if (entries.some((e) => !e.sent)) return true;
       const saved = await outbox.read();
-      return outbox.failed() || saved.entries.some((e) => !e.sent);
-    },
-
-    /**
-     * Someone agreed to sign out without the commands that are unsent right now. They stay on the
-     * screen, and the request that carries them is called off. They are gone once the session is
-     * over. A command that follows is not part of it: it waits behind them, and is kept.
-     */
-    hold() {
-      held = "leaving";
-      outbox.hold();
-      delivery.abort();
-      delivery = new AbortController();
-    },
-    /** Signing out has stopped, so all of them are sent after all, in their order. */
-    release,
-    /** Nobody knows whether signing out worked. They wait until the server says it did not. */
-    releaseOnceConfirmed() {
-      if (!held) return;
-      held = "unconfirmed";
-      // An answer to an earlier question can be from before the session ended.
-      checking = undefined;
+      return outbox.failed() || saved.some((e) => !e.sent);
     },
     async load() {
       const account = session;
       const saved = await outbox.read();
-      if (account !== session) return;
-      // The page was closed while it signed out.
-      if (saved.held) held = "unconfirmed";
-      if (saved.entries.length) change([...saved.entries, ...entries]);
+      if (account === session && saved.length) change([...saved, ...entries]);
     },
 
     /** Starts flushing on reconnect, when the app comes back to the front, and every 30 s. */
@@ -530,11 +502,18 @@ export function createSync(
       };
     },
 
-    onResult(listener: (result: CommandResult) => void) {
+    /** Hears of every command that the server answered, and of every one that was refused. */
+    onResult(listener: (end: CommandEnd) => void) {
       resultsListeners.add(listener);
       return () => {
         resultsListeners.delete(listener);
       };
+    },
+
+    leaving: () => leaving,
+    /** While the server ends the session, those that wait are still sent, but no new one is taken. */
+    setLeaving(next: boolean) {
+      leaving = next;
     },
 
     subscribe(listener: () => void): () => void {
@@ -547,6 +526,7 @@ export function createSync(
 
     enqueue(householdId: string, items: readonly { command: Command; before?: Snapshot }[]) {
       if (revoked.has(householdId)) return;
+      if (leaving) return turnDown(...items.map(({ command }) => command.id));
       for (const { command, before } of items) if (before) snapshots.set(command.id, before);
       const added = items.map(({ command }) => ({ householdId, command }));
       outbox.append(added);
@@ -557,6 +537,10 @@ export function createSync(
     /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it.
      * Resolves once the local cancellation or compensation is reflected in `entries()`. */
     undo(householdId: string, commandId: string): Promise<void> {
+      if (leaving) {
+        turnDown(commandId);
+        return Promise.resolve();
+      }
       const entry = entries.find(
         (e) => e.householdId === householdId && e.command.id === commandId,
       );
@@ -639,7 +623,6 @@ export function createSync(
       checking = undefined;
       for (const pending of cancelling.values()) pending.settle();
       cancelling.clear();
-      held = false;
       entries = [];
       snapshots.clear();
       for (const listener of listeners) listener();

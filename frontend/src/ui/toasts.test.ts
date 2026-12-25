@@ -31,7 +31,7 @@ const noRest = async () => {};
 const never = new AbortController().signal;
 
 const { t } = createI18n("de");
-const nameOf = (change: Change) => change.what(t);
+const nameOf = (change: Pick<Change, "what">) => change.what(t);
 
 /** What the toast says of each change. */
 const linesOf = (toasts: ReturnType<typeof createToasts>) =>

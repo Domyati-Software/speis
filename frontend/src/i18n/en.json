@@ -578,7 +578,7 @@
       "on": "Browser analytics on",
       "off": "Browser analytics off"
     },
-    "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
+    "discardPending": "Some changes to the stock or the list are not confirmed yet. If you sign out, this device discards what the server has not received by then. What has already arrived stays saved. Sign out anyway?",
     "signOut": "Sign out",
     "stillSignedIn": {
       "offline": "Still signed in: signing out needs an internet connection.",
@@ -862,7 +862,8 @@
       "receiptMove": "moving the receipt to “{{name}}”",
       "receiptBack": "moving the receipt back",
       "tripStart": "starting your shopping",
-      "tripEnd": "finishing your shopping"
+      "tripEnd": "finishing your shopping",
+      "stock": "a change to the stock or the list"
     }
   },
   "add": {

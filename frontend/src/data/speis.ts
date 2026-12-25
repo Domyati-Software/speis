@@ -118,7 +118,7 @@ export interface SpeisData {
   throwAwayReceipt(householdId: string, receiptId: string): Promise<void>;
   /** How the member left each line of a collected receipt photo, kept with it for training. */
   reviewCapture(householdId: string, captureId: string, lines: ApiReviewedLine[]): Promise<void>;
-  send(householdId: string, commands: Command[], signal?: AbortSignal): Promise<CommandResult[]>;
+  send(householdId: string, commands: Command[]): Promise<CommandResult[]>;
   /** Starts the caller's shopping trip, or extends it. Needs the network. */
   startTrip(householdId: string): Promise<void>;
   endTrip(householdId: string): Promise<void>;

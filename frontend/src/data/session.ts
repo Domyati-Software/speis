@@ -1,7 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
-import { endOutbox } from "./outbox";
 import type { Speis } from "./queries";
 import { createSavedAnswers, forgetOthers, outdated } from "./savedAnswers";
 import type { ApiMe } from "./speis";
@@ -64,7 +63,6 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   }
   const userId = me === undefined ? previous : (me?.id ?? null);
   if (me !== undefined) {
-    if (previous && previous !== userId) void endOutbox(previous).catch(() => undefined);
     rememberAccount(userId);
     void releasePreviousDevice(userId).catch(() => undefined);
     // Also what an account left that signed out in an earlier version, and the old shared cache,
@@ -82,7 +80,8 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
     userId,
     active: () => active,
     answered: refresh,
-    expired: () => void expire(),
+    // While someone signs out, the answer to that decides what this phone keeps.
+    expired: () => void (sync.leaving() || expire()),
   });
   const sync = createSync(data, queryClient, userId, !!me);
   await Promise.all([answers.load(), sync.load()]);
@@ -128,9 +127,9 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
   return {
     data: { ...data, me: sync.me },
     sync,
-    close: async (unsent = "discard") => {
+    close: async () => {
       channel?.postMessage(userId);
-      await close(unsent);
+      await close("discard");
     },
   };
 }

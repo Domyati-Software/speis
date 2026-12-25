@@ -1,5 +1,5 @@
 import type { CommandResult } from "../data/speis";
-import { type Change, createChanges, givenUp, type Line } from "./changes";
+import { type Change, createChanges, givenUp, type Line, type Name } from "./changes";
 
 export type Toast = {
   id: number;
@@ -10,7 +10,7 @@ export type Toast = {
   lines?: readonly Line[];
   /** An error is red with a warning sign, so a failure never looks like a success. */
   tone?: "success" | "error";
-  /** Why the server rejected the command this toast is about. */
+  /** Why the server rejected the command this toast is about, null when it gave no reason. */
   rejected?: CommandResult["reason"];
   commandId?: string;
   onSaving?: (saving: NonNullable<CommandResult["saving"]>) => string;
@@ -85,7 +85,7 @@ export function createToasts() {
     },
     current: () => current,
     show(next: NewToast) {
-      if (next.rejected && signingOut === "saving") rejected = true;
+      if (next.rejected !== undefined && signingOut === "saving") rejected = true;
       // Turned down, it is taken back at once and never offers an undo.
       if (next.change && tooLate()) void changes.send(next.change);
       else put(next);
@@ -108,6 +108,10 @@ export function createToasts() {
     },
     /** Sends a change that nobody can undo, and says how it ended unless it was saved. */
     send: changes.send,
+    /** A stock command that started too late. It was never shown, so nothing is taken back. */
+    turnDown(what: Name) {
+      tell({ change: { what }, state: { kind: "too_late" } });
+    },
 
     signingOut: () => signingOut,
     setSigningOut(next: SigningOut) {

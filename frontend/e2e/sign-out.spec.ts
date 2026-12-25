@@ -2,11 +2,12 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 import {
   alertOf,
   elsewhere,
+  endToast,
   errorsFrom,
   expectWhole,
   FRIDGE,
   get,
-  holdDeletion,
+  holdAnswer,
   holdWrites,
   notConfirmed,
   notSaved,
@@ -60,10 +61,10 @@ test("undo goes as soon as signing out sends the deletion", async ({ page }) => 
   await openPlaces(page);
   await removePlace(page, "Vorratskammer");
   await page.getByRole("button", { name: "Zurück zum Haushalt" }).press("Enter");
-  const { deleted, answer } = await holdDeletion(page);
+  const { done, answer } = await holdAnswer(page, "**/locations/*");
   await rest(page);
   await page.getByRole("button", { name: "Abmelden" }).press("Enter");
-  await deleted();
+  await done();
   expect(await placesOf(page, `/api/households/${id}`)).toHaveLength(2);
   await expect(undoOf(page)).toBeHidden({ timeout: 2000 });
   await expect(page).toHaveURL(/\/settings$/);
@@ -584,28 +585,22 @@ for (const [then, status] of [
   });
 }
 
-test("food eaten while the server ends the session is booked after the next sign-in", async ({
+test("a place deleted after signing out has stopped can be undone, and is deleted after that", async ({
   page,
 }) => {
-  const { id, name, idOf } = await settings(page);
-  await putFoodIn(page, id, idOf("fridge"), 1);
-  await page.goto(`/h/${id}`);
-  const eat = page.getByRole("button", { name: "Aufessen · Joghurt" });
-  await expect(eat).toBeVisible();
-  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).press("Enter");
-  const { arrived, pass } = await holdWrites(page, "**/api/auth/logout");
-  await page.route("**/commands", (route) => route.abort());
+  await page.clock.install();
+  const { household } = await settings(page);
+  const { refuse } = await holdWrites(page, "**/api/auth/logout");
   await signOutButton(page).press("Enter");
-  await arrived(1);
-  await page.getByRole("link", { name: "Zuhause", exact: true }).press("Enter");
-  await eat.press("Enter");
-  await expect(undoOf(page)).toBeVisible();
-  await pass();
-  await expect(page).toHaveURL(/\/login/);
-  await page.unroute("**/commands");
-  await signInAgain(page, name);
-  const lots = async () => (await get(page, `/api/households/${id}/stock`)).lots.length;
-  await expect.poll(lots).toBe(0);
+  await refuse();
+  await expect(alertOf(page)).toHaveText("Noch angemeldet: Abmelden ging nicht.");
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await expect(alertOf(page)).toBeHidden();
+  expect(await placesOnServer(page, household)).toHaveLength(3);
+  await endToast(page);
+  await expect.poll(() => placesOnServer(page, household)).toEqual(["freezer", "fridge"]);
+  await expect(removeButton(page, "Vorratskammer")).toBeHidden();
 });
 
 test("a change the server refuses late says so, and is back on the screen", async ({ page }) => {

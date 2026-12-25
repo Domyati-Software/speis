@@ -27,6 +27,12 @@ function useServerAnswers(toasts: Toasts) {
     () =>
       sync.onResult((result) => {
         const current = toasts.current();
+        if (result.status === "too_late") {
+          // The toast that says what was done tells best what was not.
+          const done = result.ids.some((id) => id === current?.commandId) && current?.message;
+          toasts.turnDown((t) => done || t("ended.change.stock"));
+          return;
+        }
         if (result.status === "rejected") {
           const { reason } = result;
           // Every line of a receipt someone else took is rejected at once: say it once.
@@ -190,7 +196,8 @@ export function useUndoable(householdId: string) {
       if (list.length === 0) return;
       send(...before, ...list);
       toast({
-        ...(typeof message === "string" ? { message } : { ...message, commandId: list[0]?.id }),
+        ...(typeof message === "string" ? { message } : message),
+        commandId: list[0]?.id,
         restock: restock(list),
         undo: () => {
           for (const cmd of [...list].reverse()) undo(cmd.id);

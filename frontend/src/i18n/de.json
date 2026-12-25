@@ -578,7 +578,7 @@
       "on": "Browser-Analyse an",
       "off": "Browser-Analyse aus"
     },
-    "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
+    "discardPending": "Einige Änderungen am Vorrat oder an der Liste sind noch nicht bestätigt. Wenn du dich abmeldest, verwirft dieses Gerät, was der Server bis dahin nicht bekommen hat. Was schon angekommen ist, bleibt gespeichert. Trotzdem abmelden?",
     "signOut": "Abmelden",
     "stillSignedIn": {
       "offline": "Noch angemeldet: Abmelden geht nur mit Internet.",
@@ -862,7 +862,8 @@
       "receiptMove": "Bon nach „{{name}}“ verschieben",
       "receiptBack": "Bon zurückverschieben",
       "tripStart": "Einkauf starten",
-      "tripEnd": "Einkauf beenden"
+      "tripEnd": "Einkauf beenden",
+      "stock": "Änderung an Vorrat oder Liste"
     }
   },
   "add": {
