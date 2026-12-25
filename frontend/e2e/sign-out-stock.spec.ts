@@ -108,7 +108,26 @@ async function leaveWithout(page: Page, ...foods: string[]) {
   return { ...food, ...logout };
 }
 
-/** What the phone finds and sends when `name` signs in again, also after another start. */
+/** How many changes to food this phone still keeps, whether or not the server has them. */
+const waiting = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const key = `speis.outbox.${localStorage.getItem("speis.account")}`;
+          const saved = open.result.transaction("keyval").objectStore("keyval").get(key);
+          saved.onsuccess = () => {
+            open.result.close();
+            resolve(saved.result?.length ?? 0);
+          };
+        };
+      }),
+  );
+
+/** What the phone finds when `name` signs in again, also after another start. Nothing may be left to
+ * send: a page that is loaded again calls its request off, and the next one sends it once more. */
 async function comeBack(page: Page, name: string) {
   await signInAgain(page, name);
   await page.reload();
@@ -368,7 +387,7 @@ test("with a lost answer and a session that is over it is an expiry: this phone 
   await lose({ after: true });
   await expect(page).toHaveURL(/\/login/);
   open();
-  await comeBack(page, name);
+  await signInAgain(page, name);
   await expect.poll(atHome).toEqual([]);
   expect(sent).toEqual([["Joghurt", "Butter"]]);
 });
@@ -377,9 +396,10 @@ test("a page that is loaded again while it signs out sends butter if the session
   page,
 }) => {
   const { sent, open, atHome } = await leaveWithout(page, "Butter");
-  open();
   await page.reload();
   await expect(signOutButton(page)).toBeVisible();
+  open();
+  await tryAgain(page);
   await expect.poll(atHome).toEqual(["Joghurt"]);
   expect(sent).toEqual([["Butter"]]);
 });
@@ -402,6 +422,7 @@ test("a tab opened after the yes sends what waits, then its own, and signing out
   await expect.poll(atHome).toEqual(["Joghurt"]);
   await eat(tab, "Joghurt");
   await expect.poll(atHome).toEqual([]);
+  await expect.poll(() => waiting(tab)).toBe(0);
   await pass();
   await expect(tab).toHaveURL(/\/login/);
   await comeBack(page, name);
@@ -440,6 +461,7 @@ for (const [how, over] of [
     await expect.poll(atHome).toBe(1);
     // It sends only what it knows of. Butter waits for the next page.
     expect(food.sent).toEqual([["Joghurt"]]);
+    await expect.poll(() => waiting(tab)).toBe(1);
     if (over) {
       await elsewhere(tab, "POST", "/api/auth/logout");
       await tab.reload();
