@@ -200,13 +200,18 @@ describe("the radius guard", () => {
 
   const WRONG = ["rounded!", "rounded", "rounded-[17px]"];
 
-  it.each(WRONG)("fails %s in place of any class the app has today", (wrong) => {
-    const results = sources()
-      .filter((file) => !file.endsWith(".css"))
-      .map((file) => substitute(file, read(file), wrong));
-    expect(results.flatMap(({ missed }) => missed)).toEqual([]);
-    expect(results.reduce((sum, { places }) => sum + places, 0)).toBeGreaterThan(500);
-  });
+  // Parses every source file of the app twice, which takes longer than the usual 5 s on a busy machine.
+  it.each(WRONG)(
+    "fails %s in place of any class the app has today",
+    { timeout: 60_000 },
+    (wrong) => {
+      const results = sources()
+        .filter((file) => !file.endsWith(".css"))
+        .map((file) => substitute(file, read(file), wrong));
+      expect(results.flatMap(({ missed }) => missed)).toEqual([]);
+      expect(results.reduce((sum, { places }) => sum + places, 0)).toBeGreaterThan(500);
+    },
+  );
 
   it.each(WRONG)("puts %s in place of classes only, not of text or a comment", (wrong) => {
     const code = `// was rounded-md\n<img alt="rounded-off" className="p-2 rounded-xl border" />`;
