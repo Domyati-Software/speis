@@ -34,7 +34,7 @@ export function FirstCheck({
 }) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const check = useFirstCheck(householdId).data;
+  const { data: check, isFetching, isFetchedAfterMount } = useFirstCheck(householdId);
   const change = useChangeFirstCheck(householdId);
   const server = useServerChange();
   const updateMe = useUpdateMe();
@@ -73,7 +73,10 @@ export function FirstCheck({
     setWaiting(null);
     void act(true, () => change.book(waiting));
   });
-  if (view.kind === "hidden") return otherwise;
+  if (view.kind === "hidden") {
+    // The check is requested on every visit, even if a previous answer was cached.
+    return closed || !check || (isFetching && !isFetchedAfterMount) ? null : otherwise;
+  }
 
   const cancel = () => void act(false, change.cancel);
   // Unticked, the choice stays on screen as it was, to tick again.

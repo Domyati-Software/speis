@@ -150,6 +150,7 @@
       "done": "Reminders at {{time}} are on",
       "close": "Close reminder offer"
     },
+    "dismissInvite": "Dismiss invitation suggestion",
     "eatSoon": "Eat soon",
     "headline": {
       "today_one": "{{count}} thing to use up today",

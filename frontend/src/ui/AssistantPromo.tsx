@@ -1,44 +1,25 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMcpConnections } from "../data/mcpConnections";
 import { Icon } from "./Icon";
+import { useDismissed } from "./useDismissed";
 
 export type AssistantPlacement = "home" | "recipes" | "shopping";
-
-function readDismissed(key: string): boolean {
-  try {
-    return localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
 
 /** Dismissing the offer hides it on all tabs of this household. */
 export function AssistantPromo({
   householdId,
   placement,
+  onClose,
 }: {
   householdId: string;
   placement: AssistantPlacement;
+  onClose?: () => void;
 }) {
   const { t } = useTranslation();
-  const storageKey = `speis:mcpPromoDismissed:${householdId}`;
-  const [dismissedForKey, setDismissedForKey] = useState<string | null>(() =>
-    readDismissed(storageKey) ? storageKey : null,
-  );
-  const dismissed = dismissedForKey === storageKey || readDismissed(storageKey);
+  const [dismissed, dismiss] = useDismissed(`speis:mcpPromoDismissed:${householdId}`);
   const { connections, isLoading } = useMcpConnections(householdId, !dismissed);
   if (dismissed || isLoading || connections.length > 0) return null;
-
-  const dismiss = () => {
-    setDismissedForKey(storageKey);
-    try {
-      localStorage.setItem(storageKey, "1");
-    } catch {
-      // Ignore storage errors.
-    }
-  };
 
   return (
     <section className="flex items-center gap-1 rounded-2xl border border-line bg-panel pr-1 text-brand-ink dark:bg-card">
@@ -61,7 +42,10 @@ export function AssistantPromo({
       <button
         type="button"
         aria-label={t("assistantPromo.dismiss")}
-        onClick={dismiss}
+        onClick={() => {
+          dismiss();
+          onClose?.();
+        }}
         className="pressable icon-button"
       >
         <Icon name="close" size={18} />

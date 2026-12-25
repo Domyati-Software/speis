@@ -150,6 +150,7 @@
       "done": "Erinnerungen um {{time}} sind an",
       "close": "Erinnerungsangebot schließen"
     },
+    "dismissInvite": "Einladungsvorschlag ausblenden",
     "eatSoon": "Bald essen",
     "headline": {
       "today_one": "{{count}} Sache heute aufbrauchen",

@@ -4,22 +4,19 @@ import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useShopping, useStock, useTrips } from "../../../../data/queries";
 import { EatSoon } from "../../../../home/EatSoon";
+import { Offers } from "../../../../home/Offers";
 import { overview, progress, type EatSoon as Schedule } from "../../../../home/overview";
 import { Progress } from "../../../../home/Progress";
 import { Supplies } from "../../../../home/Supplies";
-import { AssistantPromo } from "../../../../ui/AssistantPromo";
 import { BasketCard } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
-import { FirstCheck } from "../../../../ui/FirstCheck";
 import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import { formatDate, type Household, type StockItem } from "../../../../ui/model";
+import { formatDate, type Household } from "../../../../ui/model";
 import { TabPage } from "../../../../ui/Page";
 import { SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
-import { ReminderCard } from "../../../../ui/ReminderCard";
-import { offersCheck } from "../../../../ui/reminderCardState";
 import { WeekStreak } from "../../../../ui/WeekStreak";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
@@ -79,7 +76,7 @@ function Home() {
         <div className="flex min-w-0 flex-col gap-5">
           {!firstRun && <Supplies householdId={householdId} supplies={supplies} />}
           {summary && <Progress householdId={householdId} summary={summary} />}
-          <Offer household={household} stock={items} />
+          <Offers household={household} stock={items} />
         </div>
       </div>
       <ExpiredPrompt householdId={householdId} items={items} />
@@ -127,35 +124,5 @@ function Headline({
         </div>
       )}
     </header>
-  );
-}
-
-function Offer({ household, stock }: { household: Household; stock: readonly StockItem[] }) {
-  const { t } = useTranslation();
-  const householdId = household.id;
-  const fallback = household.needsInvite ? (
-    <Link
-      to="/h/$householdId/guide"
-      params={{ householdId }}
-      search={{ topic: "invite" }}
-      className="pressable action-secondary action-compact"
-    >
-      <Icon name="people" size={20} />
-      {t("household.invite")}
-    </Link>
-  ) : (
-    <AssistantPromo householdId={householdId} placement="home" />
-  );
-  return (
-    <ReminderCard
-      householdId={householdId}
-      stock={stock}
-      extra={(card) =>
-        offersCheck(card) && <FirstCheck householdId={householdId} stock={stock} place="card" />
-      }
-      otherwise={
-        <FirstCheck householdId={householdId} stock={stock} place="home" otherwise={fallback} />
-      }
-    />
   );
 }
