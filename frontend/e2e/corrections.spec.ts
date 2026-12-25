@@ -101,6 +101,64 @@ test("a receipt line's variant can be set in Speis Intelligence and is remembere
   ).toBeChecked();
 });
 
+test("a line that was just linked stays in the list, and its sheet open, while it reaches the server", async ({
+  page,
+}) => {
+  const householdId = await signIn(page, `Lena ${crypto.randomUUID().slice(0, 6)}`);
+  const isCommands = (url: URL) => url.pathname.endsWith(`/households/${householdId}/commands`);
+  const isLinks = (url: URL) => url.pathname.endsWith(`/households/${householdId}/receipts/links`);
+  const gate = () => {
+    let open = () => {};
+    const closed = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { open, closed };
+  };
+
+  // The receipt's commands wait on a slow connection, so the link exists only on this phone.
+  const sending = gate();
+  await page.route(isCommands, async (route) => {
+    await sending.closed;
+    await route.continue();
+  });
+  const list = await readReceipt(page, householdId, MILK_PDF);
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(page.getByText("1 Teil dazu")).toBeVisible();
+
+  const firstList = page.waitForResponse((response) => isLinks(new URL(response.url())));
+  await page.goto(`/h/${householdId}/remembers`);
+  await firstList;
+  await page.getByRole("button", { name: /^BIO LEICHTMILCH/ }).click();
+  const sheet = page.getByRole("dialog", { name: "BIO LEICHTMILCH" });
+  await sheet.getByRole("button", { name: /^Sorte ändern/ }).click();
+  const variety = page.getByRole("dialog", { name: "Welche Sorte ist Milch?" });
+  await expect(variety).toBeVisible();
+
+  // The server takes the commands, and the list of lines that has the link is slow to arrive.
+  const listing = gate();
+  await page.route(isLinks, async (route) => {
+    await listing.closed;
+    await route.continue();
+  });
+  const taken = page.waitForResponse((response) => isCommands(new URL(response.url())));
+  const stock = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith(`/households/${householdId}/stock`),
+  );
+  sending.open();
+  await taken;
+  await (await stock).finished();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  // The sheet is only there while its line is in the list.
+  await expect(variety).toBeVisible();
+
+  listing.open();
+  await variety.getByLabel("Sorte", { exact: true }).fill("Bio");
+  await variety.getByRole("button", { name: "Sorte speichern" }).click();
+  await expect(page.getByText("BIO LEICHTMILCH ist jetzt Milch · Bio")).toBeVisible();
+});
+
 test("long receipt-line variants stay legible in LinkSheet and undo toast stays clear of sheet actions", async ({
   page,
 }) => {

@@ -840,7 +840,10 @@ export function useHouseholdAdmin(householdId: string) {
   const queryClient = useQueryClient();
   const meId = useMe().data?.id ?? "";
   const store = useCallback(
-    (detail: ApiHousehold) => {
+    async (detail: ApiHousehold) => {
+      // A refresh that began before this change still holds the household as it was. Stop it, or
+      // it ends later and puts the old copy back.
+      await queryClient.cancelQueries({ queryKey: keys.household(householdId) });
       queryClient.setQueryData<Household>(keys.household(householdId), (old) => {
         const next = toHousehold(detail, undefined, meId);
         return old

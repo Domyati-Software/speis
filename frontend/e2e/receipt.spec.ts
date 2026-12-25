@@ -51,7 +51,9 @@ test("a REWE receipt opens as a list and adds its checked lines", async ({ page 
   await expect(list.getByRole("button", { name: /^Lebensmittel ändern: / }).first()).toBeVisible();
   await expect(list.getByText("XQZJ VWKY")).toBeVisible();
   await expect(page.getByRole("region", { name: SCANNED })).toBeHidden();
-  await expect(list.getByText("1 Zeile kennt Speis noch nicht.", { exact: false })).toBeVisible();
+  await expect(
+    list.getByRole("listitem").filter({ hasText: "Lebensmittel zuordnen" }),
+  ).toContainText("1 offen");
 
   // A line still without a food is left out, so adding asks first.
   await list.getByRole("button", { name: "3 hinzufügen" }).click();
@@ -280,6 +282,16 @@ test("a guessed line that is not food is marked from its search, and taken back"
   await expect(list.getByRole("checkbox", { name: "Sahne · SCHLAGSAHNE" })).toHaveCount(0);
   await list.getByRole("button", { name: "Kein Lebensmittel · 1" }).click();
   await expect(list.getByText("SCHLAGSAHNE", { exact: true })).toBeVisible();
+  // Adding the receipt saves that answer. With nothing to add there is no way to save it, so the
+  // line makes no promise.
+  const note = list.getByText("Gemerkt für den nächsten Bon");
+  await expect(note).toBeVisible();
+  const milk = list.getByRole("checkbox", { name: /^H-Milch/ });
+  await milk.uncheck();
+  await expect(list.getByRole("button", { name: "Nichts ausgewählt" })).toBeDisabled();
+  await expect(note).toHaveCount(0);
+  await milk.check();
+  await expect(note).toBeVisible();
   // Taken back, the line needs a food again, as from the form.
   await list.getByRole("button", { name: "Ist ein Lebensmittel" }).click();
   await expect(list.getByRole("button", { name: /^Kein Lebensmittel · / })).toHaveCount(0);
