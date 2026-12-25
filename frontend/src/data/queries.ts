@@ -191,6 +191,9 @@ export function useImpact(householdId: string, range: "month" | "3m" | "year", m
   return useQuery({
     queryKey: keys.impact(householdId, range, month),
     queryFn: () => data.impact(householdId, range, month),
+    // Home shows the report beside the household's own figures, which are read on every visit.
+    // A copy restored from the cache a moment ago would contradict them.
+    refetchOnMount: "always",
   });
 }
 
@@ -851,7 +854,7 @@ export function useHouseholdAdmin(householdId: string) {
           ? {
               ...next,
               thisMonth: old.thisMonth,
-              lastMonthDiscarded: old.lastMonthDiscarded,
+              lastMonth: old.lastMonth,
               rescuedThisWeek: old.rescuedThisWeek,
               weekStreak: old.weekStreak,
               weekKept: old.weekKept,

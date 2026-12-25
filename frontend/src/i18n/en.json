@@ -36,10 +36,10 @@
   "tabs": {
     "unpack": "Add or scan",
     "label": "Main",
-    "eatSoon": "Eat soon",
     "inventory": "Inventory",
     "shopping": "Shopping",
-    "add": "Add or scan"
+    "add": "Add or scan",
+    "home": "Home"
   },
   "level": {
     "full": "Full",
@@ -126,36 +126,22 @@
     "ask": "Which one? e.g. cinnamon"
   },
   "home": {
+    "checkDue_one": "{{count}} item to check",
+    "checkDue_other": "{{count}} items to check",
     "replayReceipt": "Replay receipt demo",
-    "headline_one": "{{count}} thing to use up today",
-    "headline_other": "{{count}} things to use up today",
-    "headlineSoon_one": "Nothing today. {{count}} thing in the next 3 days",
-    "headlineSoon_other": "Nothing today. {{count}} things in the next 3 days",
-    "restCanWait": "The rest can wait.",
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",
     "streak_one": "Streak: {{count}} week",
     "streak_other": "Streak: {{count}} weeks",
     "streakKept": "This week already counts.",
     "streakOpen": "This week counts as soon as something is unpacked, used up or checked.",
-    "more": "+ {{count}} more",
+    "showAll": "Show all {{count}}",
     "basket_one": "{{count}} item is waiting in your basket",
     "basket_other": "{{count}} items are waiting in your basket",
-    "groups": {
-      "today": "Today & overdue",
-      "next3": "Next 3 days",
-      "week": "This week",
-      "later": "Later"
-    },
-    "empty": {
-      "title": "Nothing urgent, nice.",
-      "goodFor_one": "Everything you have is good for at least {{count}} more day.",
-      "goodFor_other": "Everything you have is good for at least {{count}} more days.",
-      "comingUp": "Coming up later",
-      "fridgeCheck": "Quick fridge check",
-      "fridgeCheckHint": "Takes about a minute",
-      "noDates": "Nothing here has a date that presses."
-    },
+    "calm": "Nothing urgent today",
+    "emptyStock": "Your stock is empty",
+    "emptyBody": "After your next shop, this shows what wants eating first.",
+    "unpack": "Unpack shopping",
     "reminder": {
       "label": "Reminders",
       "offer": "Remind me when needed at {{time}}",
@@ -165,6 +151,55 @@
       "homeScreen": "On iPhone, reminders only come from the Home Screen app",
       "done": "Reminders at {{time}} are on",
       "close": "Close reminder offer"
+    },
+    "dismissInvite": "Dismiss invitation suggestion",
+    "eatSoon": "Eat soon",
+    "headline": {
+      "today_one": "{{count}} thing to use up today",
+      "today_other": "{{count}} things to use up today",
+      "overdue_one": "1 item to check today",
+      "overdue_other": "{{count}} items to check today",
+      "next3_one": "1 item in the next 3 days",
+      "next3_other": "{{count}} items in the next 3 days"
+    },
+    "less": "Show less",
+    "nextDate": "Next expiry",
+    "shoppers": "At the store · {{names}}",
+    "shopping": "Shopping list",
+    "shoppingEmpty": "Nothing to buy",
+    "open_one": "to buy",
+    "open_other": "to buy",
+    "members": "Members: {{names}}",
+    "atHome_one": "item at home",
+    "atHome_other": "items at home",
+    "otherPlaces": "Other places",
+    "month": {
+      "saved": "saved",
+      "used": "{{used}} of {{total}}",
+      "usedLabel": "eaten or frozen",
+      "noneThrown": "nothing thrown away",
+      "pending": "{{month}}: nothing recorded yet",
+      "none": "Nothing recorded yet. What you eat, freeze or throw away counts here."
+    },
+    "fewer": "{{count}} fewer thrown away so far than in all of {{month}}.",
+    "moreThrown": "{{count}} more thrown away so far than in all of {{month}}.",
+    "report": "View report",
+    "trend": {
+      "title": "Trend",
+      "total_other": "{{parts}} in {{count}} months",
+      "saved": "{{money}} saved",
+      "wasted": "{{money}} wasted",
+      "month": "{{month}}: {{parts}}",
+      "noValue": "no value"
+    },
+    "saves": "Biggest saves",
+    "wasted": "Thrown away most",
+    "last3": "last 3 months",
+    "receipts": "Receipts in {{month}}",
+    "receiptsNote": "Only what came home with a receipt.",
+    "stats": {
+      "failed": "The trend and lists could not be loaded.",
+      "retry": "Try again"
     }
   },
   "assistantPromo": {
@@ -184,8 +219,7 @@
       "stock": "Your stock",
       "expiring": "Eat soon",
       "shopping": "Shopping list"
-    },
-    "otherApps": "And other AI apps"
+    }
   },
   "inventory": {
     "title": "Inventory",
@@ -499,11 +533,6 @@
   },
   "household": {
     "title": "Household",
-    "thisMonth": "This month",
-    "stats": "{{eaten}} eaten, {{frozen}} frozen, {{discarded}} thrown away",
-    "fewerThrown_one": "{{count}} fewer thrown away than last month.",
-    "fewerThrown_other": "{{count}} fewer thrown away than last month.",
-    "streakNote": "One quiet week does not break it.",
     "members": "Members",
     "you": "you",
     "role": {
@@ -682,7 +711,7 @@
     },
     "receiptMail": {
       "title": "Receipts by email",
-      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. By default, the receipt waits on Eat soon until someone reviews it. Mail from other addresses is dropped.",
+      "hint": "Forward an eBon mail to this address from {{email}}, the address you sign in with, or from a mailbox you add below. Gmail, Outlook, and Yahoo can also forward it automatically. By default, the receipt waits on Home until someone reviews it. Mail from other addresses is dropped.",
       "forwarding": {
         "asks": "{{service}} asks before {{email}} forwards mail here.",
         "confirm": "Confirm in {{service}}",
@@ -691,7 +720,7 @@
       },
       "gmail": {
         "title": "Set up Gmail",
-        "intro": "Let Gmail forward your eBons from {{email}} here automatically. By default, they wait on Eat soon until someone reviews them. Mail from other addresses is dropped unless you add them below.",
+        "intro": "Let Gmail forward your eBons from {{email}} here automatically. By default, they wait on Home until someone reviews them. Mail from other addresses is dropped unless you add them below.",
         "add": "Add Speis as a forwarding address",
         "addHow": "Only on a computer, not in the Gmail app on a phone. Open “Forwarding and POP/IMAP”, click “Add a forwarding address”, paste the address above, then “Next” and “Proceed”.",
         "openSettings": "Open Gmail settings",
@@ -753,7 +782,7 @@
       },
       "copyUrl": "Copy URL",
       "prompt": "Prompt",
-      "intro": "You’ll need an iPhone with Apple Intelligence. Speis receives only the extracted data. Review the items in Eat soon.",
+      "intro": "You’ll need an iPhone with Apple Intelligence. Speis receives only the extracted data. Review the items on Home.",
       "actions": {
         "photo": "Take Photo",
         "model": "Use Model",
@@ -1336,11 +1365,10 @@
       "goneTitle_other": "The {{count}} that were gone",
       "whatHappened": "What happened to {{name}}",
       "optional": "Optional. Skip it and they are logged as unknown, not as waste.",
-      "back": "Back to Eat soon"
+      "back": "Back to Home"
     },
     "waste": {
       "title": "Waste log",
-      "back": "Back to Household",
       "month": "Month",
       "soFar": "This month so far",
       "headline": "{{eaten}} eaten, {{thrown}} thrown away",
@@ -1361,7 +1389,7 @@
       "same": "As many as in {{month}}.",
       "more_one": "{{count}} more than {{month}}. The list below shows what went.",
       "more_other": "{{count}} more than {{month}}. The list below shows what went.",
-      "top": "Thrown away most · last 3 months",
+      "top": "Thrown away most",
       "tipOpened": "Opened, then forgotten",
       "tipDays_one": "Usually {{count}} day after buying",
       "tipDays_other": "Usually {{count}} days after buying",
@@ -1423,7 +1451,6 @@
       "recapKicker": "{{month}} wrap-up",
       "recapTitle": "You saved {{money}} by using food in time or skipping double-buys",
       "recapDismiss": "Dismiss recap",
-      "settingsSummary": "Food value {{money}}",
       "settingsLink": "Food value and waste log",
       "sheetTitle": "How food value is calculated",
       "sheetIntro": "A ~ marks an estimate.",
@@ -1705,7 +1732,7 @@
       "view": "View recipe"
     },
     "settings": "Household and settings",
-    "backHome": "Back to Eat soon",
+    "backHome": "Back to Home",
     "detail": {
       "edit": "Edit recipe",
       "soon_one": "uses {{count}} thing that expires soon",
@@ -2385,7 +2412,7 @@
     "count_one": "1 item is now in your stock.",
     "count_other": "{{count}} items are now in your stock.",
     "first": "First up: {{name}}, {{when}}",
-    "body": "“Eat soon” always lists what to use first.",
+    "body": "Home shows what needs using first.",
     "dismiss": "Close this note"
   }
 }

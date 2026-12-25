@@ -63,14 +63,6 @@
     @apply flex flex-col gap-2;
   }
 
-  .stock-section > .food-grid > :only-child {
-    @apply md:col-span-full;
-  }
-
-  .stock-section:has(> .food-grid > :only-child) > :first-child {
-    @apply md:self-start;
-  }
-
   .storage-filters {
     @apply -mx-2 flex min-w-0 snap-x gap-1 overflow-x-auto border-line border-b sm:mx-0 sm:gap-3;
     @apply lg:grid lg:grid-cols-[repeat(auto-fit,minmax(225px,1fr))] lg:border-none;

@@ -5,6 +5,7 @@ import {
   fridge,
   keepMonth,
   keepStats,
+  monthName,
   receiptPdf,
   sendCommands,
   signIn,
@@ -17,7 +18,7 @@ function quantity(page: Page, name: string) {
 
 async function openShopping(page: Page) {
   const id = await signIn(page);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   return {
     id,
     field: page.getByRole("combobox", { name: "Etwas hinzufügen" }),
@@ -144,7 +145,7 @@ test("editing a variety offline keeps the item in place through sync", async ({
     },
     { type: "shopping_add", text: "Brot" },
   ]);
-  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
   const first = page.getByRole("checkbox").first();
   await expect(first).toHaveAccessibleName("Joghurt");
   await page.getByText("Joghurt", { exact: true }).click();
@@ -441,7 +442,7 @@ test("checking dated lots and skipping a purchase updates stock and shows the sa
   ).toBeVisible();
 });
 
-test("skipping a second carton shows savings in Settings even before using any food", async ({
+test("skipping a second carton shows savings on Home even before using any food", async ({
   page,
 }) => {
   const { id, now, suggestion, dialog } = await withCream(page, [1]);
@@ -451,9 +452,9 @@ test("skipping a second carton shows savings in Settings even before using any f
   await dialog.getByRole("button", { name: "1 reicht" }).click();
   await saved;
   await keepStats(page, id, now);
-  await page.goto(`/h/${id}/settings`);
-  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
-  await expect(thisMonth).toContainText(/Warenwert .*1,59/);
+  await page.goto(`/h/${id}`);
+  const thisMonth = page.getByRole("link", { name: new RegExp(`^${monthName(0, "long", now)} `) });
+  await expect(thisMonth).toContainText(/1,59.*gespart/);
   await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
   await thisMonth.click();
   await expect(

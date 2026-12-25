@@ -7,6 +7,7 @@ import {
   fridge,
   keepMonth,
   keepStats,
+  monthName,
   sendCommands,
   signIn,
   stopClock,
@@ -63,11 +64,11 @@ test("household impact shows savings, waste trends, month selection, and calcula
   ]);
 
   const environment = page.getByText(/Fußabdruck|CO₂|Wasserverbrauch|Emissionen|Autofahrt/);
-  // Settings shows the dark-green impact summary card and links to Eure Bilanz & Weggeworfen
+  // Home shows the dark-green month tile and links to Eure Bilanz & Weggeworfen
   await keepStats(page, householdId, now);
-  await page.goto(`/h/${householdId}/settings`);
-  const thisMonth = page.getByRole("link", { name: /^Diesen Monat/ });
-  await expect(thisMonth).toContainText(/Warenwert .*1,89/);
+  await page.goto(`/h/${householdId}`);
+  const thisMonth = page.getByRole("link", { name: new RegExp(`^${monthName(0, "long", now)} `) });
+  await expect(thisMonth).toContainText(/1,89.*gespart/);
   await expect(environment).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Eure Bilanz & Weggeworfen" })).toBeHidden();
   await thisMonth.click();

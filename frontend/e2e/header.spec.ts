@@ -49,7 +49,7 @@ test.describe("scrolling header", () => {
       householdId,
       Array.from({ length: 24 }, (_, i) => ({ type: "shopping_add", text: `Artikel ${i}` })),
     );
-    await page.getByRole("link", { name: "Einkaufen" }).click();
+    await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
     await expect(page.getByRole("checkbox")).toHaveCount(24);
   });
 
