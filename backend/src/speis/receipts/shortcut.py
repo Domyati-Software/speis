@@ -26,12 +26,10 @@ from speis.receipts.model_read import (
     parse_compact,
 )
 from speis.receipts.stores import OTHER, STORE_NAMES, ReceiptTooLarge, StoreReceipt
-from speis.receipts.verify import amount_missing
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS
+from speis.receipts.verify import MAX_TOTAL_CENTS, amount_missing, printed_total
 
 MAX_SHORTCUT_BYTES = 64 * 1024
 MAX_RAW_LINES = 4_000
-MAX_TOTAL_CENTS = MAX_UNIT_PRICE_CENTS * MAX_UNITS
 SHORTCUT_TOKEN_PREFIX = "sh-"
 SHORTCUT_TOKEN_LENGTH = 26
 SECRET_PATTERN = re.compile(
@@ -316,4 +314,5 @@ def parse_shortcut_receipt(raw: bytes) -> StoreReceipt:
         raise NotAReceipt
     if not fits_search_budget(parsed):
         raise ReceiptTooLarge
-    return StoreReceipt(parsed.lines, missing, store=parsed.store)
+    total = printed_total(answer.total_cents)
+    return StoreReceipt(parsed.lines, missing, total, store=parsed.store)

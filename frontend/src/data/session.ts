@@ -17,6 +17,7 @@ const nonPersistedKeys = new Set([
   "receiptShortcut",
   "mailFailures",
   "waitingReceipts",
+  "receiptPhoto",
 ]);
 
 function lastAccount() {

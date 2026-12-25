@@ -632,7 +632,7 @@ test("fixing every line directly ends the review without the guide", async ({ pa
   ).toBeVisible();
   await expect(list.getByText(/^Tipp auf eine Zeile/)).toHaveCount(0);
   // A line Speis recognized can be changed too, and the last screen says how Speis had read it.
-  await list.getByRole("button", { name: /^Milch · BIO VOLLMILCH 1L/ }).click();
+  await list.getByRole("button", { name: /^Milch BIO VOLLMILCH 1L/ }).click();
   await page
     .getByRole("dialog", { name: "BIO VOLLMILCH 1L" })
     .getByRole("button", { name: "Kein Lebensmittel" })

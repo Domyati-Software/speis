@@ -16,7 +16,7 @@ from speis.receipts.lines import (
     stripped,
     unit_cents,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 # The logo, which OCR reads as `LiDL` or `Lidl`, or as `LDL` in the app, where a diamond stands
 # for the dot of the `i`.
@@ -85,9 +85,10 @@ def parse_lidl(text: str) -> ParsedReceipt:
         header is None and (len(items) < 2 or total_cents != paid or not _lidl_layout(rows))
     ):
         raise NotAReceipt
-    return ParsedReceipt(
+    return checked(
         [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
-        amount_missing(total_cents, paid),
+        total_cents,
+        paid,
     )
 
 

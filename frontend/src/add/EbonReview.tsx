@@ -113,7 +113,14 @@ function initialReview(
       },
     });
   }
-  return { rows, linked, store: batch.store_key, missing: null, captureId: null, waitingId: null };
+  return {
+    rows,
+    linked,
+    store: batch.store_key,
+    incomplete: null,
+    captureId: null,
+    waitingId: null,
+  };
 }
 
 function Editor({
@@ -173,7 +180,7 @@ function Editor({
         pendingCreates={review.pendingCreates}
         householdId={householdId}
         locations={context.locations}
-        missing={null}
+        incomplete={null}
         resolveBarcode={resolve}
         onChange={(event) => setReview(receipt(review, event, context))}
         finish={{

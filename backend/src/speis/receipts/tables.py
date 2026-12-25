@@ -7,6 +7,7 @@ from typing import Literal, NamedTuple
 
 from speis.receipts.amounts import AMOUNT_ANY, CURR_SYM, HEADER_META, amount_cents
 from speis.receipts.lines import ParsedReceipt, ReceiptLine, bought, named, receipt_text, units
+from speis.receipts.verify import printed_total
 
 type CellKind = Literal["money", "pct", "int", "tax"]
 
@@ -408,7 +409,7 @@ def _reconcile_blocks(blocks: list[_Block]) -> ParsedReceipt | None:
                 elif abs(listed - net_summary) > 1:
                     continue
             if items := _table_items(used, gross=gross):
-                return ParsedReceipt(items)
+                return ParsedReceipt(items, total_cents=printed_total(total.cents))
     return None
 
 

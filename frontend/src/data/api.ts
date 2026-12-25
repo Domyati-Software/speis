@@ -251,17 +251,24 @@ export function createApiData(
     },
     waitingReceipts: (id) =>
       ok(api.GET("/api/households/{household_id}/receipts/waiting", household(id))),
-    moveWaitingReceipt: (id, receiptId, destinationId, lines) =>
+    moveWaitingReceipt: (id, receiptId, destinationId, review) =>
       ok(
         api.POST("/api/households/{household_id}/receipts/waiting/{receipt_id}/move", {
           params: { path: { household_id: id, receipt_id: receiptId } },
-          body: { destination_id: destinationId, lines },
+          body: { destination_id: destinationId, ...review },
         }),
       ),
     openWaitingReceipt: (id, receiptId) =>
       ok(
         api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
           params: { path: { household_id: id, receipt_id: receiptId } },
+        }),
+      ),
+    receiptPhoto: (id, receiptId, photoId) =>
+      ok(
+        api.GET("/api/households/{household_id}/receipts/waiting/{receipt_id}/photos/{photo_id}", {
+          params: { path: { household_id: id, receipt_id: receiptId, photo_id: photoId } },
+          parseAs: "blob",
         }),
       ),
     throwAwayReceipt: async (id, receiptId) => {

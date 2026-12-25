@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { fakeReceiptCamera } from "./camera";
-import { openGallery, signIn } from "./support";
+import { openGallery, readWithCorners, signIn } from "./support";
 
 const ALDI_PHOTO = readFileSync(
   new URL("../../backend/tests/receipts/corpus/aldi-sued/1.jpg", import.meta.url),
@@ -38,7 +38,7 @@ test("the receipt scanner outlines the receipt, and its corners can be moved bef
   if (process.env.RECEIPT_SCANNER_SCREENSHOT) {
     await page.screenshot({ path: process.env.RECEIPT_SCANNER_SCREENSHOT });
   }
-  await scanner.getByRole("button", { name: "Bon lesen" }).click();
+  await readWithCorners(page, scanner);
 
   // The drawn receipt is no store's, so the server reads it and says whose it reads.
   // A failure is an alert, red with a warning sign, never the green check of a success.
@@ -48,7 +48,7 @@ test("the receipt scanner outlines the receipt, and its corners can be moved bef
       .getByText(
         "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR und HOFER, von anderen Läden, wenn jeder Preis scharf ist.",
       ),
-  ).toBeVisible({ timeout: 30_000 });
+  ).toBeVisible();
   expect(uploaded).toBe(1);
   await expect(scanner).toBeHidden();
 });
