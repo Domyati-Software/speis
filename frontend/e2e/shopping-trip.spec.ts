@@ -157,6 +157,27 @@ test("someone who lives alone ticks the list off in the shopping mode", async ({
   await expect(page).toHaveURL(/\/add\?basket=true/);
 });
 
+test("opening the app during a trip does not call a loading list empty", async ({ page }) => {
+  const id = await signIn(page);
+  await sendCommands(page, id, [{ type: "shopping_add", text: "Kerzen" }]);
+  await page.evaluate((id) => fetch(`/api/households/${id}/shopping/trip`, { method: "PUT" }), id);
+  // The trip is known before the foods are, as on a slow connection.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/households\/[^/]+\/foods$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Fertig" })).toBeVisible();
+  await expect(page.getByText("Deine Liste ist leer")).toBeHidden();
+  release();
+  await expect(page.getByRole("heading", { name: "Noch 1" })).toBeVisible();
+});
+
 test("visible aisles move in one tap and keep their order after reload", async ({ page }) => {
   const id = await signIn(page);
   await sendCommands(page, id, [

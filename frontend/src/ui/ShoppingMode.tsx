@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { shoppingCheckCommand, shoppingClaimCommand } from "../data/commands";
-import { useCommands, useFoodMap } from "../data/queries";
-import { haptic } from "./haptics";
 import { Icon } from "./Icon";
-import type { Member, ShoppingItem } from "./model";
-import { Avatar, Checkbox, EmptyState, PageTitle, Tile } from "./parts";
+import type { ShoppingItem, ShoppingTrip } from "./model";
+import { Checkbox, EmptyState, PageTitle, SkeletonList, Tile } from "./parts";
 import { ShoppingAdd } from "./ShoppingAdd";
+import { ClaimButton, ClaimedBy, useShoppingEntry } from "./ShoppingEntry";
+import { useTripLine } from "./ShoppingTrip";
+import type { Aisle } from "./useAisles";
 
 const LINGER_MS = 600;
 
@@ -28,27 +28,30 @@ function useLinger() {
 export function ShoppingMode({
   householdId,
   items,
-  sections,
-  company,
-  notice,
+  loading,
+  split,
+  trips,
+  live,
   busy,
   onDone,
   onUnpack,
 }: {
   householdId: string;
   items: ShoppingItem[];
-  /** The open entries by aisle, or in one section without a title. */
-  sections: (open: ShoppingItem[]) => { key: string; title: string | null; rows: ShoppingItem[] }[];
-  /** Who else is at the store, in words. */
-  company: string | null;
+  loading: boolean;
+  split: (open: ShoppingItem[]) => Aisle[];
+  /** Everyone at the store, you included. */
+  trips: ShoppingTrip[];
   /** What the others just changed. */
-  notice: ReactNode;
+  live: ReactNode;
   busy: boolean;
   onDone: () => void;
   onUnpack: () => void;
 }) {
   const { t } = useTranslation();
   const { ids, linger } = useLinger();
+  const company = trips.length > 1;
+  const line = useTripLine(trips);
   const [adding, setAdding] = useState(false);
   const [showBasket, setShowBasket] = useState(false);
   useLayoutEffect(() => window.scrollTo({ top: 0, behavior: "instant" }), []);
@@ -59,13 +62,7 @@ export function ShoppingMode({
   const basket = items.filter((item) => item.checked && !ids.has(item.id));
   const allDone = items.length > 0 && open.length === 0;
   const row = (item: ShoppingItem) => (
-    <ModeRow
-      key={item.id}
-      item={item}
-      householdId={householdId}
-      claims={company !== null}
-      onTick={linger}
-    />
+    <ModeRow key={item.id} item={item} householdId={householdId} claims={company} onTick={linger} />
   );
 
   return (
@@ -104,13 +101,14 @@ export function ShoppingMode({
             />
           </div>
         )}
-        {company && <p className="m-0 text-note font-bold text-brand-ink">{company}</p>}
-        {notice}
+        {company && <p className="m-0 text-note font-bold text-brand-ink">{line}</p>}
+        {live}
       </header>
 
-      {adding && <ShoppingAdd householdId={householdId} items={items} autoFocus />}
+      {adding && <ShoppingAdd householdId={householdId} autoFocus />}
 
-      {items.length === 0 && (
+      {loading && <SkeletonList count={5} />}
+      {!loading && items.length === 0 && (
         <EmptyState icon="basket" title={t("shopping.emptyTitle")} body={t("shopping.empty")} />
       )}
       {allDone && (
@@ -132,7 +130,7 @@ export function ShoppingMode({
       )}
       {open.length > 0 && (
         <div className="overflow-hidden surface-group">
-          {sections(open).map(({ key, title, rows }) => (
+          {split(open).map(({ key, title, rows }) => (
             <section key={key} data-motion className="border-line border-t first:border-t-0">
               {title && (
                 <h2 className="m-0 px-3.5 pt-3 text-control font-extrabold text-brand-ink">
@@ -189,16 +187,7 @@ function ModeRow({
   claims: boolean;
   onTick: (id: string) => void;
 }) {
-  const { t } = useTranslation();
-  const { send } = useCommands(householdId);
-  const food = useFoodMap(householdId)?.get(item.foodId ?? "");
-  const label = item.units > 1 ? `${item.name}×${item.units}` : item.name;
-  const toggle = () => {
-    send(shoppingCheckCommand(item, !item.checked));
-    if (item.checked) return;
-    haptic();
-    onTick(item.id);
-  };
+  const { food, label, toggle } = useShoppingEntry(householdId, item, onTick);
   return (
     <div
       data-shopping={item.id}
@@ -209,7 +198,7 @@ function ModeRow({
         size="lg"
         checked={item.checked}
         onChange={toggle}
-        label={item.source === "auto" ? t("shopping.autoEntry", { name: label }) : label}
+        label={label}
         className="flex min-h-17 cursor-pointer items-center gap-3.5 px-3.5 py-2 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus has-[:focus-visible]:-outline-offset-2"
       >
         {food && (
@@ -246,57 +235,5 @@ function ModeRow({
         </div>
       )}
     </div>
-  );
-}
-
-export function ClaimedBy({ member }: { member: Member }) {
-  const { t } = useTranslation();
-  return (
-    <span
-      data-hue={member.hue}
-      className="mt-0.5 flex items-center gap-1.5 text-note font-extrabold text-[var(--af)]"
-    >
-      <Avatar member={member} size={16} />
-      {member.isYou ? t("shopping.claim.you") : t("shopping.claim.other", { name: member.name })}
-    </span>
-  );
-}
-
-/** "Ich hole das", and the way back for whoever said it. */
-export function ClaimButton({
-  item,
-  householdId,
-  className,
-}: {
-  item: ShoppingItem;
-  householdId: string;
-  className: string;
-}) {
-  const { t } = useTranslation();
-  const { send } = useCommands(householdId);
-  if (item.checked) return null;
-  if (!item.claimedBy) {
-    return (
-      <button
-        type="button"
-        aria-label={t("shopping.claim.takeLabel", { name: item.name })}
-        onClick={() => send(shoppingClaimCommand(item, true))}
-        className={`pressable action-outline action-inline whitespace-nowrap ${className}`}
-      >
-        {t("shopping.claim.take")}
-      </button>
-    );
-  }
-  if (!item.claimedBy.isYou) return null;
-  return (
-    <button
-      type="button"
-      aria-label={t("shopping.claim.releaseLabel", { name: item.name })}
-      onClick={() => send(shoppingClaimCommand(item, false))}
-      data-tone="quiet"
-      className={`pressable action-text whitespace-nowrap text-note ${className}`}
-    >
-      {t("shopping.claim.release")}
-    </button>
   );
 }
