@@ -145,15 +145,18 @@ test("someone whose session ended reaches the login page once, and the homepage 
 }) => {
   await signedIn(page);
   expect(await account(page)).not.toBeNull();
+  // The app is closed when its session ends. Left open, it would go to the login page by itself.
+  await page.close();
   await context.clearCookies();
-  await page.goto("/");
-  await expect(page).toHaveURL("/login?redirect=%2Fopen%2Fhome");
-  await expect(page.getByRole("link", { name: "Mit Google anmelden" })).toBeVisible();
-  expect(await account(page)).toBeNull();
-  await page.goto("/");
-  await expect(homepage(page)).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  await expect(page).toHaveURL("/");
+  const launch = await context.newPage();
+  await launch.goto("/");
+  await expect(launch).toHaveURL("/login?redirect=%2Fopen%2Fhome");
+  await expect(launch.getByRole("link", { name: "Mit Google anmelden" })).toBeVisible();
+  expect(await account(launch)).toBeNull();
+  await launch.goto("/");
+  await expect(homepage(launch)).toBeVisible();
+  await launch.waitForLoadState("networkidle");
+  await expect(launch).toHaveURL("/");
 });
 
 test("after signing out in one tab, the other tab opens the homepage", async ({
