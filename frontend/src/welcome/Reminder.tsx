@@ -52,7 +52,7 @@ export function Reminder({
       footer={
         <>
           {failed ? (
-            <NotConnected busy={busy} onRetry={() => void allow()} />
+            <NotConnected className="rounded-2xl" busy={busy} onRetry={() => void allow()} />
           ) : (
             <button
               type="button"

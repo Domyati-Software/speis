@@ -122,9 +122,7 @@ export function ReminderCard({
       )}
       {children}
       {card.kind === "failed" && (
-        <div className="[&>div]:rounded-xl">
-          <NotConnected onRetry={() => void turnOn()} />
-        </div>
+        <NotConnected className="rounded-xl" onRetry={() => void turnOn()} />
       )}
       {(card.kind === "offer" || card.kind === "registering") && (
         <button
@@ -143,10 +141,19 @@ export function ReminderCard({
 }
 
 /** Signing up failed: say so, and let the person try again. */
-export function NotConnected({ onRetry, busy }: { onRetry: () => void; busy?: boolean }) {
+/** `className` sets the corner: a smaller one inside a card. */
+export function NotConnected({
+  onRetry,
+  busy,
+  className,
+}: {
+  onRetry: () => void;
+  busy?: boolean;
+  className: string;
+}) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-2 rounded-2xl bg-danger/10 px-3.5 py-1.5">
+    <div className={`flex items-center gap-2 bg-danger/10 px-3.5 py-1.5 ${className}`}>
       <p role="alert" className="m-0 flex-1 text-sm font-extrabold text-danger-ink">
         {t("flows.reminder.notConnected")}
       </p>

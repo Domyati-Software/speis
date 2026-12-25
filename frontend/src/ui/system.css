@@ -249,6 +249,11 @@
     @apply transition-colors pointer-hover:border-green-line;
   }
 
+  /* A box inside a card. The buttons in it take the next smaller corner. */
+  .surface-inset {
+    border-radius: var(--radius-xl);
+  }
+
   .surface-feature {
     @apply bg-brand-soft text-brand-ink;
     border-radius: var(--radius-3xl);
@@ -320,6 +325,10 @@
     @apply gap-1.5 px-3.5 text-sm;
     min-height: var(--target-size);
     border-radius: var(--radius-xl);
+  }
+
+  .surface-inset .action-inline {
+    border-radius: var(--radius-lg);
   }
 
   .nav-button {

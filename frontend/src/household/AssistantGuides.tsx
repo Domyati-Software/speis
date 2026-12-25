@@ -106,14 +106,14 @@ function CopyLink({ n, endpointUrl }: { n: number; endpointUrl: string }) {
   const copy = useCopy();
   return (
     <Step n={n} title={t("household.mcp.step1Title")}>
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2">
+      <div className="surface-inset flex flex-wrap items-center gap-2 border border-line bg-canvas px-3 py-2">
         <span className="min-w-0 grow basis-52 break-all font-mono text-xs font-bold text-ink">
           {endpointUrl}
         </span>
         <button
           type="button"
           onClick={() => void copy(endpointUrl, t("household.mcp.urlCopied"))}
-          className="pressable action-primary action-inline rounded-lg"
+          className="pressable action-primary action-inline"
         >
           <Icon name="copy" size={14} />
           {t("household.mcp.copyUrl")}

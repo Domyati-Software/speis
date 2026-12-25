@@ -123,8 +123,8 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
           </Step>
           <Step n={3} title={t("household.receiptShortcut.steps.model")}>
             <p className={HINT_TEXT}>{t("household.receiptShortcut.steps.modelHow")}</p>
-            <div className="-ml-9 rounded-xl border border-line bg-canvas sm:ml-0">
-              <div className="flex items-center justify-between border-b border-line p-1.5 sm:pl-3 [&>button]:rounded-lg max-sm:[&>button]:w-full">
+            <div className="surface-inset -ml-9 border border-line bg-canvas sm:ml-0">
+              <div className="flex items-center justify-between border-b border-line p-1.5 sm:pl-3 max-sm:[&>button]:w-full">
                 <span id="prompt-title" className="sr-only text-sm font-extrabold sm:not-sr-only">
                   {t("household.receiptShortcut.prompt")}
                 </span>
@@ -172,7 +172,7 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
 }
 
 const ACTION =
-  "pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-sm font-extrabold disabled:opacity-50 sm:px-3.5";
+  "pressable action-inline inline-flex items-center justify-center py-2 text-center font-extrabold disabled:opacity-50 max-sm:px-2";
 
 function CopyButton({
   text,
