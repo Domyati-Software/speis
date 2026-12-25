@@ -1,6 +1,6 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the probes are source code
 import { describe, expect, it } from "vitest";
-import { radii } from "./radii";
+import { radii, read, sources } from "./radii";
 
 const failing = (file: string, code: string) =>
   radii(file, code)
@@ -23,8 +23,6 @@ describe("the radius guard", () => {
     `<b style={{ borderRadius: "0px" }} />`,
     `<b style={{ borderRadius: "inherit" }} />`,
     `const drawing = { radius: 13, rx: 4 };`,
-    `const hint = "A rounded rectangle";`,
-    `const hint = "the rounded corner of a card";`,
     `<img alt="A rounded, dark-green tile" />`,
   ])("lets %s pass", (code) => {
     expect(tsx(code)).toEqual([]);
@@ -68,7 +66,21 @@ describe("the radius guard", () => {
     "const BOX = 'Card rounded'; const WIDE = `${BOX} w-full`; <b className={open ? WIDE : ''} />",
     `const box = (open: boolean) => (open ? "Card rounded" : ""); <b className={box(true)} />`,
     `function box() { return "Card rounded"; } <b className={box()} />`,
-  ])("fails the bare class in %s, whatever stands beside it", (code) => {
+    `const { box } = { sm: { box: "Card rounded!" } }[size]; <b className={box} />`,
+    `const button = (className: string) => <b className={className} />; button("Card rounded!");`,
+    "const button = (look: string) => <b className={look} />; button(`${QUIET} rounded!`);",
+    `function box() { return BOX; } const BOX = "Card rounded"; <b className={box()} />`,
+    `export const BOX = "Card rounded";`,
+    `<b {...{ "className": "Card rounded" }} />`,
+    `cva("Card", { variants: { size: { sm: "Card rounded" } } });`,
+    `tv({ slots: { base: "Card rounded" } });`,
+    `clsx({ "Card rounded": open });`,
+    `<b data-look="Card rounded" />`,
+    `<Tile box="Card rounded" />`,
+    `["Card", "rounded"].join(" ");`,
+    `<Step title={open ? "Card rounded" : ""} />`,
+    `const hint = "A rounded rectangle";`,
+  ])("fails the bare class in %s, wherever it stands", (code) => {
     expect(tsx(code)).toEqual(["rounded"]);
   });
 
@@ -76,17 +88,13 @@ describe("the radius guard", () => {
     `<img alt="slightly rounded corners" />`,
     `<img alt="rounded" />`,
     `<img alt="a rounded-off corner" />`,
-    `<b placeholder="rounded-corner-box" />`,
     `<b title="slightly rounded corners" />`,
+    `<b placeholder="rounded-corner-box" />`,
     `<b aria-label="border with rounded corners" />`,
-    "<b aria-label={`${n} rounded corners`} />",
-    `<b aria-label={open ? "rounded" : "square"} />`,
     `<b className="rounded-xl" title="slightly rounded corners" />`,
     `<b>slightly rounded corners</b>`,
-    `const en = { corner: "slightly rounded corners" };`,
-    `const hint = "slightly rounded corners"; <b className="border" title={hint} />`,
-    `const card = { title: "slightly rounded corners" }; <b className={card.title ? "p-2" : ""} />`,
-    `const roundedTotal = "roundedTotal";`,
+    `const rounded = Math.ceil(2.5); round(rounded);`,
+    `const roundedTotal = "roundedTotal well-rounded";`,
     `// a rounded card\nconst card = "border";`,
   ])("reads the word in %s as text", (code) => {
     expect(tsx(code)).toEqual([]);
@@ -129,6 +137,9 @@ describe("the radius guard", () => {
     [".a { @apply rounded-md border; }", "rounded-md"],
     [".a { @apply rounded px-2!; }", "rounded"],
     [".a { @apply Card rounded!; }", "rounded"],
+    [`@source inline("Card rounded!");`, "rounded"],
+    [`@source inline("{hover:,}rounded");`, "rounded"],
+    [`@source inline('rounded-[17px]');`, "rounded-[17px]"],
   ])("fails %s in a stylesheet", (code, text) => {
     expect(css(code)).toEqual([text]);
   });
@@ -158,4 +169,29 @@ describe("the radius guard", () => {
     expect(tsx(`<b style={{ "--radius-xl": "17px" }} />`)).toEqual([`--radius-xl: "17px"`]);
     expect(tsx(`<b style={{ ["--radius-xl"]: size }} />`)).toEqual(["--radius-xl: size"]);
   });
+
+  // Found without the guard, so a class that the guard does not see counts as missed.
+  it.each(["rounded!", "rounded", "rounded-[17px]"])(
+    "fails %s in place of any class the app has today",
+    (wrong) => {
+      const missed: string[] = [];
+      let places = 0;
+      for (const file of sources().filter((path) => !path.endsWith(".css"))) {
+        const starts: number[] = [];
+        let length = 0;
+        const code = read(file).replace(/(?<![\w-])rounded-[^\s"'`$]+/g, (found, at: number) => {
+          starts.push(at + length);
+          length += wrong.length - found.length;
+          return wrong;
+        });
+        const caught = new Set(
+          radii(file, code).flatMap(({ at, onScale }) => (onScale ? [] : [at])),
+        );
+        places += starts.length;
+        missed.push(...starts.filter((at) => !caught.has(at)).map((at) => `${file}:${at}`));
+      }
+      expect(missed).toEqual([]);
+      expect(places).toBeGreaterThan(500);
+    },
+  );
 });

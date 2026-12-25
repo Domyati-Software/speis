@@ -18,6 +18,7 @@ if (failed) {
 These corners are not on the scale. Write rounded-{${STEPS.join(",")}} as a whole class, or
 var(--radius-…) in CSS. A radius put together while the app runs cannot be checked. Only the first
 \`@theme static\` block of src/index.css sets a step, once.
+Every string counts as classes: a text with the word "rounded" belongs in src/i18n/{de,en}.json.
 docs/design-system.md says what each step is for.`);
   process.exit(1);
 }

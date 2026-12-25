@@ -25,13 +25,8 @@ const CLASS = new RegExp(
 const STEP_CLASS = new RegExp(
   `^rounded(?:-(?:tl|tr|bl|br|ss|se|es|ee|[trblse]))?-(?:none|${STEP})!?$`,
 );
-const CLASS_NAME = /class(?:Name)?$/i;
-/** Attributes that a person reads or hears. */
+/** Attributes that a person reads or hears, the one place for the word "rounded" in code. */
 const TEXT_NAME = /^(?:alt|title|placeholder|aria-[\w-]+)$/;
-const CLASS_HELPER = /^(?:clsx|cn|cx|classNames|twMerge|twJoin)$/;
-/** Classes of one plain word that stand beside `rounded`. */
-const PLAIN_CLASS =
-  /^(?:rounded|border|shadow|flex|grid|block|inline|hidden|relative|absolute|fixed|sticky|truncate|underline|uppercase|italic|transition)$/;
 
 /** `--radius-*` and `--*` clear the steps of the scale. */
 const DECLARATION = new RegExp(
@@ -86,93 +81,30 @@ function inCss(file: string, source: string): Radius[] {
       return { at, text, onScale };
     },
   );
-  const applied = [...code.matchAll(/@apply\s([^;}]+)/g)].flatMap(({ index, 1: list = "" }) =>
-    inClasses(list, index + "@apply ".length),
+  const lists = [
+    ...code.matchAll(/@apply\s([^;}]+)/g),
+    ...code.matchAll(/@source\s+inline\(\s*("[^"]*|'[^']*)/g),
+  ].flatMap(({ index, 0: rule, 1: list = "" }) =>
+    inClasses(list, index + rule.length - list.length),
   );
-  return [...declared, ...applied];
+  return [...declared, ...lists];
 }
 
-/** The constants and functions of a file that a `className` takes its classes from, also through
- * another constant. What only a condition reads, as in `open ? BOX : ""`, gives no class. */
-function classSources(tree: ts.SourceFile): Set<string> {
-  const values = new Map<string, ts.Node | undefined>();
-  const lists: ts.JsxAttribute[] = [];
-  const collect = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node)) values.set(node.name.getText(tree), node.initializer);
-    if (ts.isJsxAttribute(node) && CLASS_NAME.test(node.name.getText(tree))) lists.push(node);
-    ts.forEachChild(node, collect);
-  };
-  collect(tree);
-
-  const names = new Set<string>();
-  const follow = (node: ts.Node): void => {
-    if (ts.isIdentifier(node)) {
-      if (names.has(node.text)) return;
-      names.add(node.text);
-      const value = values.get(node.text);
-      if (value && !ts.isFunctionLike(value)) follow(value);
-    } else if (ts.isConditionalExpression(node)) {
-      follow(node.whenTrue);
-      follow(node.whenFalse);
-    } else if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
-    ) {
-      follow(node.right);
-    } else if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
-      follow(node.expression);
-    } else if (ts.isCallExpression(node) && !CLASS_HELPER.test(node.expression.getText(tree))) {
-      follow(node.expression);
-    } else {
-      ts.forEachChild(node, follow);
-    }
-  };
-  for (const { initializer } of lists) if (initializer) follow(initializer);
-  return names;
-}
-
-/** The attribute a string belongs to. For the class in `title={<b className="…" />}` it is the inner. */
-function attributeOf(node: ts.Node): string | undefined {
-  for (let at = node.parent; at; at = at.parent) {
-    if (ts.isJsxAttribute(at)) return at.name.getText();
-  }
-}
-
-/** Whether a string is a list of classes or text, in which `rounded` is a word. Its place decides:
- * an attribute, a class helper, a constant that a `className` uses. A string whose place says
- * neither, such as an exported constant, is a list when its words look like classes. */
-function isClassList(node: ts.Node, text: string, names: Set<string>): boolean {
-  for (let at = node.parent; at; at = at.parent) {
-    if (ts.isJsxAttribute(at)) return CLASS_NAME.test(at.name.getText());
-    if (ts.isCallExpression(at) && CLASS_HELPER.test(at.expression.getText())) return true;
-    if (ts.isPropertyAssignment(at) && CLASS_NAME.test(at.name.getText())) return true;
-    if (ts.isVariableDeclaration(at) || ts.isFunctionDeclaration(at)) {
-      if (at.name && names.has(at.name.getText())) return true;
-    }
-  }
-  const words = text.trim().split(/\s+/);
-  if (words.some((word) => /^[A-Z]|[.,!?]$/.test(word))) return false;
-  return words.every((word) => PLAIN_CLASS.test(word)) || words.some((word) => /[-:[]/.test(word));
-}
-
+/** Every string is read as classes, wherever it goes: text belongs in the i18n files. Only the literal
+ * value of `alt`, `title`, `placeholder` or `aria-*` is text. */
 function inScript(file: string, code: string): Radius[] {
   const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const names = classSources(tree);
   const found: Radius[] = [];
   const visit = (node: ts.Node) => {
     if (
       (ts.isStringLiteralLike(node) ||
         ts.isTemplateHead(node) ||
         ts.isTemplateMiddleOrTemplateTail(node)) &&
-      !TEXT_NAME.test(attributeOf(node) ?? "")
+      !(ts.isJsxAttribute(node.parent) && TEXT_NAME.test(node.parent.name.getText(tree)))
     ) {
       const start = node.getStart(tree) + 1;
       const list = code.slice(start, node.getEnd()).replace(/(?:\$\{|["'`])$/, "");
-      found.push(
-        ...inClasses(list, start).filter(
-          ({ text }) => text !== "rounded" || isClassList(node, list, names),
-        ),
-      );
+      found.push(...inClasses(list, start));
     }
     if (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) {
       const name = node.name.getText(tree).replace(/[["'`\]]/g, "");
