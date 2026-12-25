@@ -227,34 +227,67 @@ test("a wide screen puts the food beside the statistics and shows every pressing
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1280);
 });
 
-test("a receipt that waits follows the three answers on a phone and stands under the food on a wide screen", async ({
+test("a receipt that waits leads Home, above a due fridge check and the food, on a phone and on a wide screen", async ({
   page,
 }) => {
   const id = await signIn(page);
   await seedLivedInHousehold(page, id);
+  const location_id = await fridge(page, id);
+  // Nobody has confirmed these for weeks, so a check is due.
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      occurred_at: daysAgo(25),
+      food_id: await foodId(page, id, "Frischkäse"),
+      location_id,
+      expires_on: day(20),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
   await readReceipt(page, "H-MILCH MINUS L     3,78 B", "     2 Stk x    1,89");
   await page.goto(`/h/${id}`);
   const waiting = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
   await expect(waiting.getByText("REWE-Kassenbon")).toBeVisible();
+  const check = page.getByRole("link", { name: "Kühlschrank-Check · 1", exact: true });
+  await expect(check).toHaveText(/1 Sache kurz prüfen/);
+  const name = page.getByRole("heading", { level: 1 });
+  const food = page.getByRole("heading", { name: "Bald essen · 5" });
 
-  // The third lot, the stock and the month still end above the tabs.
-  const tabs = await box(page.getByRole("navigation", { name: "Hauptmenü" }));
-  for (const answer of [eat(page, "Trinken · Milch"), stock(page), month(page)]) {
-    const part = await box(answer);
-    expect(part.y + part.height).toBeLessThanOrEqual(tabs.y);
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(async () => (await box(waiting)).y).toBeGreaterThan((await box(name)).y);
+    expect((await box(check)).y).toBeGreaterThan((await box(waiting)).y);
+    expect((await box(food)).y).toBeGreaterThan((await box(check)).y);
   }
-  const shopping = page.getByRole("link", { name: /^Einkaufsliste 7 offen/ });
-  const statistics = page.getByRole("heading", { name: "Eure Bilanz", exact: true });
-  expect((await box(waiting)).y).toBeGreaterThan((await box(shopping)).y);
-  expect((await box(waiting)).y).toBeLessThan((await box(statistics)).y);
-
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await expect
-    .poll(async () => (await box(waiting)).x)
-    .toBeLessThan((await box(stock(page))).x - 300);
-  const food = await box(page.getByRole("heading", { name: "Bald essen · 5" }));
-  expect((await box(waiting)).y).toBeGreaterThan(food.y);
+  // Beside the tiles on a wide screen, not above them.
+  expect((await box(waiting)).x).toBeLessThan((await box(stock(page))).x - 300);
   await expect(waiting).toHaveCount(1);
+
+  await check.click();
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+});
+
+test("a calm Home with a check due offers it once, above the card", async ({ page }) => {
+  const id = await signIn(page);
+  await seedLivedInHousehold(page, id, { urgent: false });
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      occurred_at: daysAgo(25),
+      food_id: await foodId(page, id, "Frischkäse"),
+      location_id: await fridge(page, id),
+      expires_on: day(20),
+      date_kind: "best_before",
+      units: 1,
+    },
+  ]);
+  await page.goto(`/h/${id}`);
+  await expect(page.getByText("Heute eilt nichts", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Kühlschrank-Check/ })).toHaveCount(1);
+  await expect(
+    page.getByRole("link", { name: "Kühlschrank-Check · 1", exact: true }),
+  ).toBeVisible();
 });
 
 test("a calm Home says so, names the next date and keeps the overview", async ({ page }) => {

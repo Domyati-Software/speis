@@ -12,24 +12,21 @@ import { BasketCard, waitingInBasket } from "../../../../ui/BasketCard";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
 import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
+import { FridgeCheckNotice, useCheckCount } from "../../../../ui/FridgeCheckLink";
 import { TabPage } from "../../../../ui/Page";
 import { SkeletonList, useToday } from "../../../../ui/parts";
-import { useMedia } from "../../../../ui/useMedia";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/")({
   component: Home,
 });
-
-/** From Tailwind's `md` up Home has two columns. */
-const TWO_COLUMNS = "(min-width: 48rem)";
 
 /**
  * The household's page. Under its name come three answers: what wants eating, what is at home
  * and how the month is going. The statistics follow, and from a tablet up they stand beside the
  * food as a dashboard.
  *
- * Receipts that wait are a list, so on a phone they come after the three answers and leave the
- * first screen to them. With two columns they stay under the food, where there is room.
+ * What came in or went stale leads the page, above the food: receipts first, then a fridge check
+ * that is due. Both change what the answers under them say.
  */
 function Home() {
   const { householdId } = Route.useParams();
@@ -39,7 +36,7 @@ function Home() {
   const items = useStock(householdId).data;
   const { trips } = useTrips(householdId);
   const shopping = useShopping(householdId).data;
-  const columns = useMedia(TWO_COLUMNS);
+  const checkDue = useCheckCount(householdId);
   if (!items || !household)
     return (
       <TabPage key={householdId} width="wide">
@@ -50,13 +47,7 @@ function Home() {
   const view = overview(items, household, shopping ?? [], trips, today);
   const basket = waitingInBasket(shopping ?? [], trips);
   const firstRun = !items.length && !household.totalAdded && !view.month;
-  const arrivals = (
-    <>
-      <FirstReceiptRecap householdId={householdId} />
-      {basket > 0 && <BasketCard householdId={householdId} count={basket} />}
-    </>
-  );
-  const receipts = (
+  const notices = (
     <>
       <WaitingReceipts
         householdId={householdId}
@@ -69,6 +60,9 @@ function Home() {
         }
       />
       <EbonImports householdId={householdId} />
+      {checkDue > 0 && <FridgeCheckNotice householdId={householdId} count={checkDue} />}
+      <FirstReceiptRecap householdId={householdId} />
+      {basket > 0 && <BasketCard householdId={householdId} count={basket} />}
     </>
   );
   const offers = <Offers household={household} stock={items} />;
@@ -77,22 +71,21 @@ function Home() {
       <Masthead household={household} named={!firstRun} />
       {firstRun ? (
         <div className="flex min-w-0 flex-col gap-4">
-          {arrivals}
+          {notices}
           <FirstRun householdId={householdId} />
-          {receipts}
           {offers}
         </div>
       ) : (
         <div className="grid items-start gap-x-6 gap-y-4 md:grid-cols-2 md:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-x-8">
           <div className="flex min-w-0 flex-col gap-4">
-            {arrivals}
+            {notices}
             <EatSoon
               householdId={householdId}
               schedule={view.eatSoon}
               stocked={items.length > 0}
               basket={basket > 0}
+              checkDue={checkDue}
             />
-            {columns && receipts}
           </div>
           <div className="@container flex min-w-0 flex-col gap-5 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="grid grid-cols-2 gap-3 @min-[30rem]:grid-cols-3">
@@ -100,7 +93,6 @@ function Home() {
               <MonthTile householdId={householdId} month={view.month} wide={!view.stock} />
               <ShoppingTile householdId={householdId} shopping={view.shopping} />
             </div>
-            {!columns && receipts}
             <Statistics householdId={householdId} view={view} />
           </div>
           <div className="min-w-0 empty:hidden md:col-start-1">{offers}</div>

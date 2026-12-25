@@ -19,10 +19,13 @@ export function EatSoon({
   schedule,
   stocked,
   basket,
+  checkDue,
 }: {
   householdId: string;
   schedule: Schedule;
   stocked: boolean;
+  /** Lots a check would ask about. Above zero, Home's notice already offers the check. */
+  checkDue: number;
   /** Ticked entries wait in the basket, so the basket card already asks to unpack. */
   basket: boolean;
 }) {
@@ -49,9 +52,11 @@ export function EatSoon({
     return (
       <Card title={t("home.eatSoon")} verdict={t("home.calm")}>
         {next && <Next householdId={householdId} lot={next} />}
-        <div className="border-divider border-t px-3.5 py-2.5">
-          <FridgeCheckLink householdId={householdId} />
-        </div>
+        {checkDue === 0 && (
+          <div className="border-divider border-t px-3.5 py-2.5">
+            <FridgeCheckLink householdId={householdId} count={0} />
+          </div>
+        )}
       </Card>
     );
   return (

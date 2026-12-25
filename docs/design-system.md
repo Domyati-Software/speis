@@ -116,7 +116,7 @@ A lot is drawn the same way wherever it is listed:
 
 Home is the household's page. Use the household's name as the `page-title` and put `AvatarStack` beside it as the link to the members. The date and `WeekStreak` sit on the line above the name on a phone and at the far end of its line from 768 px.
 
-Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. A notice of one row, such as the basket, goes above the card. A list that waits, such as receipts to look at, goes after the three answers. The offer goes last.
+Keep three answers on the first screen of a 390 x 844 phone: the **Eat soon** card, two `stat-tile` links for the stock and the month, and the shopping list as a tile across both columns. Without anything that came in, all three fit. What came in or went stale goes above the card and may push the answers down: receipts to look at and automatic imports first, then a fridge check that is due, then a notice of one row such as the basket. The offer goes last.
 
 **Eat soon** is one `surface-group`. Its head is a `section-label` heading with the count chip, and under it one `text-lead` line that counts what is due. Its rows are compact:
 
@@ -130,7 +130,7 @@ A `stat-tile` holds one figure about the household. It has a `section-label` hea
 
 Below the tiles, preview the report under a `section-title` with a text link to it. Each preview is a `surface-group` whose `section-label` heading is the link and stretches over the card. The period goes under the heading, inside the same link. The rows of a preview are text, so use `FoodRow` with `linked={false}`. Draw the trend as pairs of bars on one baseline, `bar-on` for saved and `chart-discarded` for wasted. Write the sums in one sentence above it and one line for each month for screen readers. Mark an estimate with the tilde as the report does. While the report loads, hold its place with one skeleton card that outlines the trend, so the place reads as waiting where nothing pulses. If it fails, say so in one quiet line with **Try again**.
 
-From 768 px use two columns: the card, its notices, the lists that wait and the offer on the left, the tiles and the previews on the right. A part that changes its place in the document between the two layouts asks `useMedia`, because a class cannot move it. The tiles become three in a row, and the two lists sit side by side, once their column is wide enough. Both use a container query, so they follow the column and not the window.
+From 768 px use two columns: the receipts and notices, the card and the offer on the left, the tiles and the previews on the right. The order in the document is the same in both layouts. The tiles become three in a row, and the two lists sit side by side, once their column is wide enough. Both use a container query, so they follow the column and not the window.
 
 Home, Recipes and the shopping list share the compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home the reminder and first check take priority, then the invitation, then the assistant. Keep the slot empty after dismissal until the next visit.
 

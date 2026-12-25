@@ -126,6 +126,8 @@
     "ask": "Which one? e.g. cinnamon"
   },
   "home": {
+    "checkDue_one": "{{count}} item to check",
+    "checkDue_other": "{{count}} items to check",
     "replayReceipt": "Replay receipt demo",
     "rescued_one": "{{count}} item rescued this week.",
     "rescued_other": "{{count}} items rescued this week.",

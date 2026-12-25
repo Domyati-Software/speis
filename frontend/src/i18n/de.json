@@ -126,6 +126,8 @@
     "ask": "Welche Sorte? z. B. Zimt"
   },
   "home": {
+    "checkDue_one": "{{count}} Sache kurz prüfen",
+    "checkDue_other": "{{count}} Sachen kurz prüfen",
     "replayReceipt": "Bon-Scan üben",
     "rescued_one": "Diese Woche {{count}} Sache gerettet.",
     "rescued_other": "Diese Woche {{count}} Sachen gerettet.",
