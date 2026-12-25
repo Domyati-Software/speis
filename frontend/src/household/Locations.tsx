@@ -57,7 +57,7 @@ export function Locations({ household }: { household: Household }) {
     toast({
       message: t("household.locations.deleted", { name: location.name }),
       undo,
-      commit: () => void change(save),
+      commit: () => change(save),
     });
   };
 

@@ -31,8 +31,9 @@ type Toast = {
   undo?: () => void;
   restock?: { commandId: string; name: string; stop: () => void }[];
   stop?: () => void;
-  /** Runs when the toast goes away without an undo: the deferred half of a destructive action. */
-  commit?: () => void;
+  /** Sends a change that waits until nobody can undo it any more. Only the toast calls it, and
+   * goes in the same step, so there is never an undo for a change that is on its way. */
+  commit?: () => Promise<unknown>;
 };
 
 type NewToast = Omit<Toast, "id" | "round">;
@@ -64,6 +65,8 @@ const TOAST_TONE = {
 const ToastContext = createContext<(toast: NewToast) => void>(() => undefined);
 
 const ToastDismissContext = createContext<(commandId: string) => void>(() => undefined);
+
+const ToastEndContext = createContext<() => Promise<unknown>>(() => Promise.resolve());
 
 /**
  * A button of the toast. The server can change the toast while a finger is down, and the click then
@@ -213,11 +216,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [toast, setToast] = useState<Toast | null>(null);
   const waiting = useRef<Toast | null>(null);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const nextId = useRef(0);
   const settle = useCallback(() => {
-    const pending = waiting.current;
+    const commit = waiting.current?.commit;
     waiting.current = null;
-    pending?.commit?.();
+    if (commit) saving.current = Promise.allSettled([saving.current, commit()]);
   }, []);
   const show = useCallback(
     (next: NewToast) => {
@@ -233,6 +237,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     settle();
     setToast(null);
   }, [settle]);
+  const end = useCallback(() => {
+    dismiss();
+    return saving.current;
+  }, [dismiss]);
   const dismissCommand = useCallback((commandId: string) => {
     if (waiting.current?.commandId === commandId) {
       waiting.current = null;
@@ -255,7 +263,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [dismiss]);
 
   const { data, sync } = useSpeis();
-  // Signing out has saved what was waiting, so there is nothing left to undo.
+  // A session can also end by itself. Nobody can undo anything in it then.
   const { data: signedOut } = useQuery({
     ...meQuery(data),
     enabled: false,
@@ -307,23 +315,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       <ToastDismissContext.Provider value={dismissCommand}>
-        {children}
-        <div
-          aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex h-(--toast-place) max-w-md items-end px-4"
-        >
-          {toast && (
-            <ToastCard
-              toast={toast}
-              onTimeUp={dismiss}
-              onUndo={() => {
-                waiting.current = null;
-                toast.undo?.();
-                setToast(null);
-              }}
-            />
-          )}
-        </div>
+        <ToastEndContext.Provider value={end}>
+          {children}
+          <div
+            aria-live="polite"
+            className="pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex h-(--toast-place) max-w-md items-end px-4"
+          >
+            {toast && (
+              <ToastCard
+                toast={toast}
+                onTimeUp={dismiss}
+                onUndo={() => {
+                  // The time can run out just before the page shows it. The change is sent then.
+                  if (waiting.current?.id !== toast.id) return;
+                  waiting.current = null;
+                  toast.undo?.();
+                  setToast(null);
+                }}
+              />
+            )}
+          </div>
+        </ToastEndContext.Provider>
       </ToastDismissContext.Provider>
     </ToastContext.Provider>
   );
@@ -335,6 +347,11 @@ export function useToast() {
 
 export function useDismissToast() {
   return useContext(ToastDismissContext);
+}
+
+/** Ends the toast now, as its time would. The promise waits for the changes that are on their way. */
+export function useEndToast() {
+  return useContext(ToastEndContext);
 }
 
 function useStopRestock(householdId: string) {

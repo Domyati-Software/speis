@@ -80,7 +80,7 @@ function MemberActions({
     toast({
       message: t("household.removed", { name: member.name }),
       undo,
-      commit: () => void change(save),
+      commit: () => change(save),
     });
   };
 

@@ -77,17 +77,15 @@ export function useData(): SpeisData {
   return useSpeis().data;
 }
 
-type Unsaved<T> = { change: (shown: T) => T; save: () => Promise<void> };
-
 /**
  * Changes a page shows while their toast still offers to undo them. They stay out of the cache,
  * which holds only what the server said, and each reader makes them to that. So an answer that
  * arrives in the meantime cannot bring back what someone just removed.
  */
 function unsavedChanges<T>() {
-  let list: readonly Unsaved<T>[] = [];
+  let list: readonly ((shown: T) => T)[] = [];
   const readers = new Set<() => void>();
-  const update = (next: readonly Unsaved<T>[]) => {
+  const update = (next: typeof list) => {
     list = next;
     for (const read of readers) read();
   };
@@ -97,23 +95,15 @@ function unsavedChanges<T>() {
       readers.add(read);
       return () => void readers.delete(read);
     },
-    /** `save` sends the change, once however often it is called. Saved, refused or undone, it ends
-     * here, and `refresh` asks the server what holds now. */
-    add(change: Unsaved<T>["change"], request: () => Promise<unknown>, refresh: () => unknown) {
-      let saving: Promise<void> | undefined;
+    /** `save` sends the change. Saved, refused or undone, it ends here, and `refresh` asks the
+     * server what holds now. */
+    add(change: (shown: T) => T, request: () => Promise<unknown>, refresh: () => unknown) {
       const undo = () => {
-        update(list.filter((other) => other !== unsaved));
+        update(list.filter((other) => other !== change));
         void refresh();
       };
-      const save = () => {
-        saving ??= request()
-          .then(() => undefined)
-          .finally(undo);
-        return saving;
-      };
-      const unsaved = { change, save };
-      update([...list, unsaved]);
-      return { save, undo };
+      update([...list, change]);
+      return { save: () => request().finally(undo), undo };
     },
   };
 }
@@ -125,7 +115,7 @@ const unsavedMe = unsavedChanges<Me>();
 function useWithUnsaved<T>({ subscribe, list }: ReturnType<typeof unsavedChanges<T>>) {
   const unsaved = useSyncExternalStore(subscribe, list, list);
   return useCallback(
-    (saved: T) => unsaved.reduce((shown, { change }) => change(shown), saved),
+    (saved: T) => unsaved.reduce((shown, change) => change(shown), saved),
     [unsaved],
   );
 }
@@ -1031,14 +1021,13 @@ export function useSetLanguage() {
   });
 }
 
-export function useSignOut() {
+/** `endToast` saves what a toast still offers to undo, which needs the session. */
+export function useSignOut(endToast: () => Promise<unknown>) {
   const { data, sync, close } = useSpeis();
   const { t } = useTranslation();
   return async () => {
     if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) return false;
-    // The toast that offers to undo a change goes with the session, so the change is saved now.
-    const unsaved = [...unsavedHouseholds.list(), ...unsavedMe.list()];
-    await Promise.allSettled(unsaved.map(({ save }) => save()));
+    await endToast();
     await signOff(data).catch(() => undefined);
     await applyAppBadge(navigator, 0);
     await data.signOut();

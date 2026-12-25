@@ -183,6 +183,59 @@ test("signing out right after deleting a place still deletes it", async ({ page 
   expect(await placesOf(page, `/api/households/${id}`)).toHaveLength(2);
 });
 
+test("undo goes as soon as signing out sends the deletion", async ({ page }) => {
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/settings`);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await page.getByRole("button", { name: "Zurück zum Haushalt" }).press("Enter");
+  const { deleted, answer } = await holdDeletion(page);
+  await rest(page);
+  await page.getByRole("button", { name: "Abmelden" }).press("Enter");
+  await deleted();
+  expect(await placesOf(page, `/api/households/${id}`)).toHaveLength(2);
+  await expect(undoOf(page)).toBeHidden({ timeout: 2000 });
+  await expect(page).toHaveURL(/\/settings$/);
+  answer();
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("undo does nothing once the deletion is on its way", async ({ page }) => {
+  await settings(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  const { deleted, answer } = await holdDeletion(page);
+  // The page has had no time yet to take the button away.
+  await undoOf(page).evaluate((button: HTMLElement) => {
+    window.dispatchEvent(new Event("pagehide"));
+    button.click();
+  });
+  await deleted();
+  await expect(undoOf(page)).toBeHidden();
+  await expect(removeButton(page, "Kühlschrank")).toBeVisible();
+  await expect(removeButton(page, "Vorratskammer")).toBeHidden({ timeout: 1000 });
+  answer();
+});
+
+test("signing out right after replacing the receipt link still replaces it", async ({ page }) => {
+  const id = await signIn(page);
+  const link = `/api/households/${id}/receipt-shortcut`;
+  const url = () => page.evaluate(async (path) => (await (await fetch(path)).json()).url, link);
+  const before = await url();
+  await page.goto(`/h/${id}/settings/receipt-shortcut`);
+  await page.getByRole("button", { name: "Neuer Link" }).press("Enter");
+  await rest(page);
+  const replaced = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.url().endsWith(link),
+  );
+  await page.getByRole("button", { name: "Zurück zum Haushalt" }).press("Enter");
+  await page.getByRole("button", { name: "Abmelden" }).press("Enter");
+  expect((await replaced).ok()).toBe(true);
+  expect((await (await replaced).json()).url).not.toBe(before);
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
 /** Someone with two households, on the settings page of the one just made. */
 async function twoHouseholds(page: Page) {
   const { id: first, household } = await settings(page);

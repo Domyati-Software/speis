@@ -128,11 +128,10 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
     toast({
       message: t("household.receiptMail.mailboxes.removed", { email: mailbox }),
       undo: restore,
-      commit: () => {
-        void change(() => remove.mutateAsync(mailbox)).then((ok) => {
+      commit: () =>
+        change(() => remove.mutateAsync(mailbox)).then((ok) => {
           if (!ok) restore();
-        });
-      },
+        }),
     });
   };
   return (
@@ -249,9 +248,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
     toast({
       message: t("household.receiptMail.replaced"),
       undo: () => setReplacing(false),
-      commit: () => {
-        void change(() => replace.mutateAsync()).finally(() => setReplacing(false));
-      },
+      commit: () => change(() => replace.mutateAsync()).finally(() => setReplacing(false)),
     });
   };
 

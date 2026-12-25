@@ -33,10 +33,13 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
       toast({
         message: t("household.receiptShortcut.replaced"),
         undo: () => resolve(false),
-        commit: () => resolve(true),
+        commit: () => {
+          resolve(true);
+          return replaced;
+        },
       });
     });
-    void change(() => replace.mutateAsync(confirmed));
+    const replaced = change(() => replace.mutateAsync(confirmed));
   };
 
   return (

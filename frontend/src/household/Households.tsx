@@ -133,7 +133,7 @@ export function Leave({ household }: { household: Household }) {
           params: { householdId: household.id },
         });
       },
-      commit: () => void change(save),
+      commit: () => change(save),
     });
   };
 

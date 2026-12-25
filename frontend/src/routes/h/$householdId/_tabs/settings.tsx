@@ -11,6 +11,7 @@ import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { Back, TabPage } from "../../../../ui/Page";
 import { PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
+import { useEndToast } from "../../../../ui/toast";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/settings")({
   component: HouseholdSettings,
@@ -21,7 +22,7 @@ function HouseholdSettings() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const household = useHousehold(householdId).data;
-  const signOutAndForget = useSignOut();
+  const signOutAndForget = useSignOut(useEndToast());
   const navigate = useNavigate();
 
   const signOut = async () => {

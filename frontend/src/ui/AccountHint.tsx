@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useMe, useSignOut } from "../data/queries";
 import { maskEmail } from "./account";
+import { useEndToast } from "./toast";
 
 /**
  * "Signed in as b•••@gmail.com · Stock missing? Switch account": someone who signed in with
@@ -11,7 +12,7 @@ import { maskEmail } from "./account";
 export function AccountHint({ redirect }: { redirect?: string }) {
   const { t } = useTranslation();
   const me = useMe().data;
-  const signOut = useSignOut();
+  const signOut = useSignOut(useEndToast());
   const navigate = useNavigate();
   if (!me) return null;
   const switchAccount = async () => {

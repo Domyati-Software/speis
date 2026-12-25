@@ -68,8 +68,8 @@ export function WaitingReceipts({
           next.delete(id);
           return next;
         }),
-      commit: () => {
-        void change(() => throwAway(id)).then((ok) => {
+      commit: () =>
+        change(() => throwAway(id)).then((ok) => {
           if (!ok) {
             setHidden((current) => {
               const next = new Set(current);
@@ -77,8 +77,7 @@ export function WaitingReceipts({
               return next;
             });
           }
-        });
-      },
+        }),
     });
   };
   return (
