@@ -147,26 +147,48 @@ export function createSavedAnswers(
     }
   });
 
-  /**
-   * Removes what may no longer be shown. A copy of an earlier version is taken over once. When one
-   * appears later, that version ran again, after a rollback or in a tab still open. It may have heard
-   * that a household is gone and then saved what an older tab held, so no copy can be trusted until
-   * the server answers.
-   */
+  /** Takes over the copy of an earlier version, and removes what may no longer be shown. */
   function settle(saved: IDBObjectStore) {
     const answered = saved.get(answeredKey(userId));
     const earlier = saved.get(earlierKey(userId));
-    earlier.onsuccess = () => {
-      if (isFresh(answered.result) && earlier.result === undefined) return;
+    const profile = saved.get(nameOf(keys.me));
+    profile.onsuccess = () => {
       saved.delete(earlierKey(userId));
+      if (isFresh(answered.result)) {
+        if (earlier.result !== undefined) {
+          keepShared(saved, dataOf(profile.result) as Me | undefined, parseEarlier(earlier.result));
+        }
+        return;
+      }
       saved.delete(answersOf(userId));
-      // The time stays and tells that this version ran.
+      // The time stays, so that a later copy of an earlier version is not taken for the first one.
       if (answered.result !== undefined) return;
       const copy = parseEarlier(earlier.result);
       if (!copy || !isFresh(copy.answeredAt)) return;
       for (const answer of copy.answers) saved.put(answer, nameOf(answer.queryKey));
       saved.put(copy.answeredAt, answeredKey(userId));
     };
+  }
+
+  /**
+   * An earlier version saved a copy after this one ran: in a tab still open after the update, or
+   * after a rollback. Nothing tells the two apart, and an update must not cost the household. So a
+   * household goes only when the copy has a profile that does not list it. A copy has no profile once
+   * the request for it failed. Known limit: after a rollback a removed household can show until the
+   * next connection, if that version lost what it had heard. `docs/technical-design.md` says how.
+   */
+  function keepShared(
+    saved: IDBObjectStore,
+    me: Me | undefined,
+    copy: ReturnType<typeof parseEarlier>,
+  ) {
+    const profile = copy?.answers.find(({ queryKey }) => queryKey[0] === keys.me[0]);
+    if (copy && !profile) return;
+    const listed = new Set((profile?.data as Me | undefined)?.households.map((h) => h.id));
+    const households = me?.households.filter((h) => listed.has(h.id)) ?? [];
+    const main = households.find((h) => h.id === me?.mainHouseholdId) ?? households[0];
+    if (main) put(saved, keys.me, { ...me, households, mainHouseholdId: main.id });
+    else saved.delete(answersOf(userId));
   }
 
   async function read(): Promise<SavedAnswer[]> {
