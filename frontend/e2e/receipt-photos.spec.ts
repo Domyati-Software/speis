@@ -212,7 +212,7 @@ const PHOTOS: Photo[] = [
       ["NUTELLA"],
     ],
     wrong:
-      "The corner check puts the bottom right corner mid-receipt, so its right edge cuts the price column with its `EUR` header and the photo is called no receipt.",
+      "The shot is shaken: OCR reads SUMME as SUNNE (`SUNNE  EUR  18.49`) and most names as scraps, so the REWE photo rules find no total and call it no receipt.",
   },
   {
     file: "rewe-pfungstadt-2026-12-05.jpg",
