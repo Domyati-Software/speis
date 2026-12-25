@@ -238,6 +238,10 @@
     "noMatches": "No matching items",
     "searchAll": "Search all foods",
     "emptyLocation": "Nothing here.",
+    "showAs": {
+      "list": "Show as a list",
+      "pictures": "Show as pictures"
+    },
     "allCategories": "All categories",
     "clearFilters": "Clear filters"
   },

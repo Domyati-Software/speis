@@ -314,10 +314,10 @@ export function ExpiryStack({
   }
   if (layout === "row") {
     return (
-      <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
         {short && label}
         <DueText badge={badge} />
-        {!short && label}
+        {!short && <span className="min-w-0">{label}</span>}
       </span>
     );
   }

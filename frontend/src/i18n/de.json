@@ -238,6 +238,10 @@
     "noMatches": "Keine passenden Lebensmittel",
     "searchAll": "Alle Lebensmittel durchsuchen",
     "emptyLocation": "Hier ist nichts.",
+    "showAs": {
+      "list": "Als Liste zeigen",
+      "pictures": "Als Bilder zeigen"
+    },
     "allCategories": "Alle Kategorien",
     "clearFilters": "Filter zurücksetzen"
   },

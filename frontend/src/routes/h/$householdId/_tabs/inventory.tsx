@@ -10,6 +10,7 @@ import {
 } from "../../../../data/queries";
 import { useFoldedPlaces } from "../../../../have/foldedPlaces";
 import { browseInventory, NO_FILTERS } from "../../../../have/inventory";
+import { useInventoryView } from "../../../../have/inventoryView";
 import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
@@ -80,6 +81,7 @@ function Inventory() {
   const [choosing, setChoosing] = useState(false);
   const ids = useId();
   const { folded, toggle: toggleFold } = useFoldedPlaces(householdId);
+  const [view, setView] = useInventoryView();
   // The field answers each key at once. The list follows when there is time, and a row that the
   // filter left alone is not drawn again, so a long inventory stays quick to type in.
   const shown = useDeferredValue(selection);
@@ -140,6 +142,8 @@ function Inventory() {
     label: name(names),
   }));
   const activeCategory = categories.find((entry) => entry.key === category);
+  const other = view === "list" ? "pictures" : "list";
+  const Food = view === "list" ? FoodRow : FoodPicture;
   // A search or a filter looks into every place, so what it finds is never folded away.
   const foldable =
     activeLocation.kind === "all" && !shown.query.trim() && !shown.category && sections.length > 1;
@@ -236,25 +240,39 @@ function Inventory() {
               />
             )}
           </fieldset>
+          {/* A long category or large text takes the next line instead of narrow columns. */}
           {stock.data && (
-            <div className="-my-2 flex min-w-0 items-center justify-between gap-3 text-sm font-bold">
+            <div className="-my-2 flex min-w-0 flex-wrap items-center text-sm font-bold">
               <span role="status" className="px-0.5 text-ink-2">
                 {t("inventory.items", { count: resultCount })}
               </span>
-              {(categories.length > 1 || category) && (
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  onClick={() => setChoosing(true)}
-                  className="pressable action-text -mr-2 min-w-0 text-left"
-                >
-                  <span className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="sr-only">{t("inventory.categoryLabel")}: </span>
-                    {activeCategory?.label ?? t("inventory.allCategories")}
-                  </span>
-                  <Icon name="chevronDown" size={16} className="shrink-0" />
-                </button>
-              )}
+              <div className="ml-auto flex min-w-0 items-center">
+                {(categories.length > 1 || category) && (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => setChoosing(true)}
+                    className="pressable action-text min-w-0 gap-1 px-1.5 text-left"
+                  >
+                    <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">
+                      <span className="sr-only">{t("inventory.categoryLabel")}: </span>
+                      {activeCategory?.label ?? t("inventory.allCategories")}
+                    </span>
+                    <Icon name="chevronDown" size={16} className="shrink-0" />
+                  </button>
+                )}
+                {activeLocation.kind !== "outOfStock" && (
+                  <button
+                    type="button"
+                    aria-label={t(`inventory.showAs.${other}`)}
+                    title={t(`inventory.showAs.${other}`)}
+                    onClick={() => setView(other)}
+                    className="pressable icon-button -mr-2.5"
+                  >
+                    <Icon name={other === "list" ? "list" : "grid"} size={20} />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -317,12 +335,19 @@ function Inventory() {
                       {section.title}
                     </SectionTitle>
                     {open && (
-                      <div id={rows} className="inventory-list overflow-clip surface-group">
+                      <div
+                        id={rows}
+                        className={
+                          view === "list"
+                            ? "inventory-list overflow-clip surface-group"
+                            : "inventory-pictures"
+                        }
+                      >
                         {shelfOrder(
                           groups.map((group) => ({ group, label: groupName(group) })),
                           language,
                         ).map(({ group }) => (
-                          <FoodCard
+                          <Food
                             key={group.key}
                             group={group}
                             householdId={householdId}
@@ -355,7 +380,7 @@ function Inventory() {
                         setSelection({ ...selection, category: key });
                         setChoosing(false);
                       }}
-                      className={`pressable flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left text-base font-bold pointer-hover:bg-chip ${on ? "text-brand-ink" : "text-ink"}`}
+                      className={`pressable flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left text-base font-bold focus-visible:outline-offset-[-3px] pointer-hover:bg-chip ${on ? "text-brand-ink" : "text-ink"}`}
                     >
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
                       {on && <Icon name="check" size={18} strokeWidth={3} className="shrink-0" />}
@@ -530,87 +555,117 @@ function FrozenSince({ day }: { day: string }) {
   );
 }
 
-const FoodCard = memo(function FoodCard({
-  group,
-  householdId,
-  unsureIds,
-  onAct,
-}: {
+type FoodProps = {
   group: FoodGroup;
   householdId: string;
   unsureIds: ReadonlySet<string>;
   onAct: OnAct;
+};
+
+/** Under the name: how long the food keeps, or that nobody is sure it is still there. */
+function FoodCaption({
+  group,
+  unsure,
+  dated = true,
+}: {
+  group: FoodGroup;
+  unsure: boolean;
+  /** False while the batches are listed under the row, each with its own date. */
+  dated?: boolean;
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const lotName = useLotName();
   const lotKind = useLotKind();
   const today = useToday();
+  const first = group.lots[0];
+  if (!first) return null;
+  if (unsure)
+    return (
+      <>
+        <span className="inline-flex items-center gap-1 text-sm font-extrabold text-amber-ink">
+          <Icon name="question" size={14} />
+          {t("inventory.unsure")}
+        </span>
+        {t("flows.unsure.lastConfirmed", {
+          when: agoLabel(first.confirmedOn, today, t, language),
+        })}
+      </>
+    );
+  const frozen = frozenSince(group.lots);
+  const batches = group.lots.length;
+  return (
+    <>
+      {dated && <ExpiryStack item={first} layout="row" />}
+      {frozen && <FrozenSince day={frozen} />}
+      {[lotKind(first, first.variant), batches > 1 && t("inventory.batches", { count: batches })]
+        .filter(Boolean)
+        .join(" · ")}
+    </>
+  );
+}
+
+/** How much of the food there is. Batches that are not counted each have their own level. */
+function FoodAmount({ group: { lots } }: { group: FoodGroup }) {
+  const { t } = useTranslation();
+  const first = lots[0];
+  if (!first) return null;
+  const units = lots.reduce((sum, lot) => sum + lot.units, 0);
+  if (first.counted) return countLabel(t, { ...first, units });
+  return lots.length === 1 ? <LevelBars level={first.level} /> : null;
+}
+
+/** The food's tile, with how many there are where the amount does not say it. */
+function FoodTile({ group: { lots }, size }: { group: FoodGroup; size: "category" | "fill" }) {
+  const first = lots[0];
+  if (!first) return null;
+  const units = lots.reduce((sum, lot) => sum + lot.units, 0);
+  return (
+    <Tile
+      short={first.short}
+      icon={first.icon}
+      variant={first.variant}
+      tile={first.tile}
+      size={size}
+      homemade={first.homemade}
+      count={(lots.length === 1 ? showsTimes(first) : !first.counted) ? units : undefined}
+    />
+  );
+}
+
+const FoodRow = memo(function FoodRow({ group, householdId, unsureIds, onAct }: FoodProps) {
+  const { t } = useTranslation();
+  const lotName = useLotName();
   const [expanded, setExpanded] = useState(false);
   const first = group.lots[0];
   const single = group.lots.length === 1;
 
   if (!first) return null;
-  const showActions = rightClick(() => onAct(first, "move"));
-  const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
-  const unsure = single && unsureIds.has(first.id);
   const label = lotName(first, first.variant);
-  const kind = lotKind(first, first.variant);
-  const frozen = frozenSince(group.lots);
-  const link = {
-    to: "/h/$householdId/food/$foodId",
-    params: { householdId, foodId: group.foodId },
-  } as const;
 
   return (
     <div data-motion className="@container">
       <div className={`flex items-center ${single ? HOLDABLE : ""}`}>
         <Link
-          {...link}
-          onContextMenu={single ? showActions : undefined}
+          to="/h/$householdId/food/$foodId"
+          params={{ householdId, foodId: group.foodId }}
+          onContextMenu={single ? rightClick(() => onAct(first, "move")) : undefined}
           className="inventory-link pressable"
         >
-          <Tile
-            short={first.short}
-            icon={first.icon}
-            variant={first.variant}
-            tile={first.tile}
-            size="category"
-            homemade={first.homemade}
-            count={(single ? showsTimes(first) : !first.counted) ? units : undefined}
-          />
+          <FoodTile group={group} size="category" />
           <span className="min-w-0 flex-1">
             <span className="block text-base font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere] sm:text-lead">
               {label}
             </span>
             <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-note font-semibold leading-tight text-ink-2">
-              {unsure ? (
-                <>
-                  <span className="inline-flex items-center gap-1 text-sm font-extrabold text-amber-ink">
-                    <Icon name="question" size={14} />
-                    {t("inventory.unsure")}
-                  </span>
-                  {t("flows.unsure.lastConfirmed", {
-                    when: agoLabel(first.confirmedOn, today, t, language),
-                  })}
-                </>
-              ) : (
-                <>
-                  {(single || !expanded) && <ExpiryStack item={first} layout="row" />}
-                  {frozen && <FrozenSince day={frozen} />}
-                  {[kind, single ? null : t("inventory.batches", { count: group.lots.length })]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </>
-              )}
+              <FoodCaption
+                group={group}
+                unsure={single && unsureIds.has(first.id)}
+                dated={!expanded}
+              />
             </span>
           </span>
           <span className="flex shrink-0 items-center text-note font-bold text-ink-2 tabular-nums">
-            {first.counted ? (
-              countLabel(t, single ? first : { ...first, units })
-            ) : single ? (
-              <LevelBars level={first.level} />
-            ) : null}
+            <FoodAmount group={group} />
           </span>
         </Link>
         {single ? (
@@ -633,6 +688,46 @@ const FoodCard = memo(function FoodCard({
             <BatchRow key={lot.id} lot={lot} householdId={householdId} onAct={onAct} />
           ))}
         </div>
+      )}
+    </div>
+  );
+});
+
+/** The same food as a picture. Several batches have no menu here: the food's page lists them. */
+const FoodPicture = memo(function FoodPicture({ group, householdId, unsureIds, onAct }: FoodProps) {
+  const lotName = useLotName();
+  const first = group.lots[0];
+  const single = group.lots.length === 1;
+  if (!first) return null;
+  return (
+    <div data-motion className={single ? HOLDABLE : ""}>
+      <Link
+        to="/h/$householdId/food/$foodId"
+        params={{ householdId, foodId: group.foodId }}
+        onContextMenu={single ? rightClick(() => onAct(first, "move")) : undefined}
+        className="pressable flex h-full flex-col gap-2 rounded-2xl text-ink no-underline"
+      >
+        <span className="relative block aspect-square w-full [&>span]:rounded-2xl">
+          <FoodTile group={group} size="fill" />
+        </span>
+        <span className="flex flex-1 flex-col gap-0.5">
+          <span className="text-control font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere]">
+            {lotName(first, first.variant)}
+          </span>
+          <span className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold leading-tight text-ink-2 hyphens-auto [overflow-wrap:anywhere]">
+            <FoodCaption group={group} unsure={single && unsureIds.has(first.id)} />
+          </span>
+          <span
+            className={`mt-auto flex items-center text-note font-bold text-ink-2 tabular-nums ${single ? "min-h-11 pr-9" : "pt-1"}`}
+          >
+            <FoodAmount group={group} />
+          </span>
+        </span>
+      </Link>
+      {single && (
+        <span className="absolute right-0 bottom-1.5">
+          <LotActions lot={first} onAct={onAct} />
+        </span>
       )}
     </div>
   );
@@ -665,11 +760,11 @@ function BatchRow({
         onContextMenu={rightClick(() => onAct(lot, "move"))}
         to="/h/$householdId/food/$foodId"
         params={{ householdId, foodId: lot.foodId }}
-        className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-2 text-ink-3"
+        className="pressable flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-ink-3"
       >
         <span className="sr-only">{lotName(lot, lot.variant)}</span>
         {!lot.counted && <LevelBars level={lot.level} />}
-        <span className="min-w-0 flex-1 py-1 leading-snug tabular-nums [overflow-wrap:anywhere]">
+        <span className="min-w-0 flex-1 basis-28 py-1 leading-snug tabular-nums [overflow-wrap:anywhere]">
           {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
           {" · "}
           {lot.location.name}

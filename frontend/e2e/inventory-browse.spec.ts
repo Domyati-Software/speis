@@ -226,21 +226,116 @@ test("every row says in words whether its date is a use-by or a best-before date
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(`/h/${id}/inventory`);
-    await expect(row(page, "Hackfleisch")).toContainText("Verbrauchen bis");
+    await expect(row(page, "Hackfleisch")).toContainText("Verbrauchsdatum");
     await expect(row(page, "Milch")).toContainText("mindestens haltbar bis");
     for (const [name, kind] of [
-      ["Hackfleisch", "Verbrauchen bis"],
+      ["Hackfleisch", "Verbrauchsdatum"],
       ["Milch", "mindestens haltbar bis"],
     ] as const) {
       await page.getByRole("button", { name: `Alle ${name} zeigen` }).click();
       // The food itself and its two batches.
       await expect(row(page, name)).toHaveCount(3);
-      await expect(row(page, name).filter({ hasText: kind })).toHaveCount(2);
+      const batches = row(page, name).filter({ hasText: kind });
+      await expect(batches).toHaveCount(2);
+      // Two or three lines, not a column of letters beside the date.
+      for (const batch of await batches.all())
+        expect((await batch.boundingBox())?.height).toBeLessThan(80);
     }
     await shot(page, `inventory-batches-${width}`);
     expect(await outside(page, "")).toEqual([]);
   }
 });
+
+test("Inventory can show pictures instead of rows, and this device remembers it", async ({
+  page,
+}) => {
+  await stockedPlaces(page);
+  await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
+  await page.reload();
+  const back = page.getByRole("button", { name: "Als Liste zeigen" });
+  await expect(back).toBeVisible();
+  const [milk, yogurt] = [row(page, "Milch"), row(page, "Joghurt")];
+  await expect(milk).toContainText("6 Tage");
+  await shot(page, "inventory-pictures");
+  // Pictures stand beside each other, rows one under the other.
+  const top = async (part: Locator) => (await part.boundingBox())?.y;
+  expect(await top(row(page, "Butter"))).toBe(await top(row(page, "Gurke")));
+
+  // Places fold and categories filter as they do in the list.
+  const shelf = page.getByRole("heading", { name: "Kühlschrank" }).getByRole("button");
+  await shelf.click();
+  await expect(milk).toBeHidden();
+  await picker(page).click();
+  await categorySheet(page)
+    .getByRole("button", { name: /^Milchprodukte/ })
+    .click();
+  await expect(milk).toBeVisible();
+  await expect(row(page, "Reis")).toBeHidden();
+  await shot(page, "inventory-pictures-category");
+
+  // A picture opens the food, and its "…" the same menu as a row's.
+  await page.getByRole("button", { name: "Aktionen für Joghurt" }).click();
+  await expect(page.getByRole("dialog", { name: "Joghurt" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await yogurt.click();
+  await expect(page.getByRole("heading", { name: "Joghurt" })).toBeVisible();
+  await page.goBack();
+  await back.click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Als Bilder zeigen" })).toBeVisible();
+});
+
+for (const text of ["ordinary", "doubled"] as const)
+  test(`every kind of food fits as a picture with ${text} text`, async ({ page }) => {
+    const id = await signIn(page);
+    const places = await placeIds(page, id);
+    const lot = async (name: string, kind: string, days: number, more: object = {}) => ({
+      type: "add",
+      food_id: await foodId(page, id, name),
+      location_id: places[kind],
+      expires_on: day(days),
+      date_kind: "best_before",
+      ...more,
+    });
+    await sendCommands(page, id, [
+      await lot("Frischkäse", "fridge", -1),
+      await lot("Paprika", "fridge", 3, { occurred_at: daysAgo(25) }),
+      await lot("Joghurt", "fridge", 5, { variant: "Erdbeere mit Schokoladensplittern", units: 3 }),
+      await lot("Milch", "fridge", 2),
+      await lot("Milch", "fridge", 9),
+      await lot("Hackfleisch", "fridge", 1, { date_kind: "use_by" }),
+      await lot("Brot", "fridge", 4),
+      await lot("Reis", "pantry", 300),
+      {
+        type: "freeze",
+        lot: {
+          food_id: await foodId(page, id, "Brot"),
+          location_id: places.fridge,
+          expires_on: day(4),
+        },
+        to_location_id: places.freezer,
+        expires_on: day(90),
+      },
+    ]);
+    if (text === "doubled") await doubleText(page);
+    await page.goto(`/h/${id}/inventory`);
+    await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(row(page, "Milch")).toContainText("in 2 Teilen");
+      await expect(row(page, "Hackfleisch")).toContainText("Verbrauchsdatum");
+      await expect(row(page, "Paprika")).toContainText("Unsicher");
+      await expect(row(page, "Brot")).toContainText("Eingefroren heute");
+      // The button that opens the categories keeps its words whole, whatever stands beside it.
+      expect((await picker(page).boundingBox())?.height).toBeLessThan(
+        text === "doubled" ? 130 : 50,
+      );
+      await shot(page, `inventory-pictures-${text}-${width}`);
+      expect(await outside(page, text === "doubled" ? "header" : "")).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  });
 
 test("the food nobody is sure about stays on top while places fold", async ({ page }) => {
   const id = await signIn(page);
@@ -280,7 +375,8 @@ test("the food nobody is sure about stays on top while places fold", async ({ pa
 
 /** What reaches past the left or right edge of the phone, and the words that reach out of the shape
  * drawn behind them, as in the round corner of a pill. The row of places is left out, as it scrolls
- * sideways on purpose, and so are text that ends in an ellipsis and whatever `beyond` matches. */
+ * sideways on purpose, and so are text that ends in an ellipsis, the number in the small circle on the
+ * corner of a tile, and whatever `beyond` matches. */
 const outside = (page: Page, beyond: string) =>
   page.evaluate((beyond) => {
     const found: string[] = [];
@@ -288,7 +384,7 @@ const outside = (page: Page, beyond: string) =>
     // A sheet covers the page, so while one is open it is what has to fit.
     const main = (document.querySelector('[role="dialog"]') ??
       document.querySelector("main")) as HTMLElement;
-    const skipped = `.storage-filters, .sr-only, .truncate${beyond && `, ${beyond}`}`;
+    const skipped = `.storage-filters, .sr-only, .truncate, .bg-brand.absolute${beyond && `, ${beyond}`}`;
     const wide = document.documentElement.scrollWidth;
     if (wide > innerWidth && !beyond) found.push(`the page is ${wide} px wide`);
 
