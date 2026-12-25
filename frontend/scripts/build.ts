@@ -32,7 +32,14 @@ for (const page of ["dist/client/index.html", "dist/client/en.html"]) {
   const [start, head, body] = html.replace(leave?.[0] ?? "", "").split(/(?<=<head>)|(?=<\/head>)/);
   if (!leave || !head?.includes(CHARSET)) throw new Error(`${page} has no script or no charset`);
   const describes = head.match(DESCRIBES)?.join("") ?? "";
-  const preloads = head.match(PRELOADS)?.join("") ?? "";
+  // The stylesheets stay in the page. Named here too, they keep their place between the pictures and
+  // the code in the browser's queue.
+  const styles = [...head.matchAll(/<link rel="stylesheet" (href="[^"]+")/g)].map(
+    ([, href]) => `<link rel="preload" as="style" ${href}/>`,
+  );
+  const [pictures = [], code = []] = [/ as="image"/, /"modulepreload"/].map((kind) =>
+    head.match(PRELOADS)?.filter((link) => kind.test(link)),
+  );
   const rest = head.replace(CHARSET, "").replace(DESCRIBES, "").replace(PRELOADS, "");
   const openHousehold = [
     "while(head.firstChild!==own)head.firstChild.remove()",
@@ -42,7 +49,7 @@ for (const page of ["dist/client/index.html", "dist/client/en.html"]) {
     'addEventListener("DOMContentLoaded",()=>document.querySelector("plaintext").remove())',
   ];
   const showHomepage = [
-    write(preloads),
+    write([...pictures, ...styles, ...code].join("")),
     'const early=[...head.querySelectorAll("[rel=preload]")].map((link)=>link.getAttribute("href"))',
     'const watch=new MutationObserver(()=>{for(const image of document.querySelectorAll("img[loading=lazy]"))if(early.includes(image.getAttribute("src")))image.loading="eager"})',
     "watch.observe(document,{childList:true,subtree:true})",
