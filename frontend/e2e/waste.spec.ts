@@ -150,13 +150,17 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
   await expect(hero.getByRole("heading")).toHaveText("Diesen Monat 3 Artikel gerettet");
   await expect(tiles).toHaveCount(2);
   await expect(tiles.first()).toHaveText("×2");
-  // A screen reader hears the summary and nothing of the tiles.
+  // A screen reader hears the summary and each food once, and nothing of the tiles.
   await expect(hero).toMatchAriaSnapshot(`
     - text: Eure Ersparnis
     - button "~ So wird gerechnet"
     - text: /€ Warenwert/
     - heading "Diesen Monat 3 Artikel gerettet" [level=2]
-    - text: 2 gegessen · 1 eingefroren Milch und Brot Dazu 1 Artikel nicht doppelt gekauft
+    - text: 2 gegessen · 1 eingefroren
+    - list:
+      - listitem: Milch ×2
+      - listitem: Brot ×1
+    - text: Dazu 1 Artikel nicht doppelt gekauft
   `);
 
   await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
@@ -165,4 +169,5 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
   );
   await expect(tiles).toHaveCount(17);
   await expect(hero.getByText("+3", { exact: true })).toBeVisible();
+  await expect(hero.getByRole("listitem").last()).toHaveText("3 weitere Lebensmittel");
 });

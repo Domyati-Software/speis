@@ -19,7 +19,7 @@ import {
   useName,
 } from "../../../../ui/parts";
 import { EmptyMosaic, RescuedMosaic } from "../../../../ui/RescuedMosaic";
-import { rescuedPeriod, rescuedSummary } from "../../../../ui/rescued";
+import { endsThisMonth, rescuedPeriod, rescuedSummary } from "../../../../ui/rescued";
 import { Sheet } from "../../../../ui/Sheet";
 import { Spending } from "../../../../ui/Spending";
 import { useUndoable } from "../../../../ui/toast";
@@ -139,7 +139,7 @@ function ImpactPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] sm:grid-rows-[auto_1fr] sm:gap-x-6">
-              <div className="flex flex-col gap-3">
+              <div className="flex min-w-0 flex-col gap-3">
                 {impact.rescued_items > 0 && (
                   <div>
                     <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
@@ -155,16 +155,17 @@ function ImpactPage() {
                   {summary.detail && <span>{summary.detail}</span>}
                 </div>
               </div>
-              <div className="empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1">
+              <div className="relative empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1">
                 {impact.rescued_items > 0 ? (
                   <RescuedMosaic foods={rescued.foods} />
                 ) : (
                   <EmptyMosaic />
                 )}
               </div>
-              <div className="flex flex-col gap-0.5 text-sm font-semibold text-on-forest empty:hidden">
+              <div className="flex min-w-0 flex-col gap-0.5 text-sm font-semibold text-on-forest [overflow-wrap:anywhere] empty:hidden">
                 {impact.rescued_items === 0 && <span>{t("flows.impact.emptyHero")}</span>}
-                {summary.names && <span>{summary.names}</span>}
+                {/* The mosaic lists the foods for a screen reader, with how many of each. */}
+                {summary.names && <span aria-hidden="true">{summary.names}</span>}
                 {summary.avoided && <span>{summary.avoided}</span>}
               </div>
             </div>
@@ -301,7 +302,12 @@ function ImpactPage() {
             </section>
           )}
 
-          <Spending householdId={householdId} months={impact.spending} currency={impact.currency} />
+          {/* A report cached before the spending section existed has none. */}
+          <Spending
+            householdId={householdId}
+            months={impact.spending ?? []}
+            currency={impact.currency}
+          />
 
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">
@@ -377,7 +383,11 @@ function ImpactPage() {
 
           <section className="flex flex-col gap-1.5">
             <SectionTitle count={impact.entries.length}>
-              {range === "month" ? t("flows.waste.thisMonth") : t("flows.waste.title")}
+              {range !== "month"
+                ? t("flows.waste.title")
+                : endsThisMonth(impact)
+                  ? t("flows.waste.thisMonth")
+                  : monthName(impact.month as IsoDate, "long")}
             </SectionTitle>
             {impact.entries.length === 0 ? (
               <p className="mx-1 my-0 text-sm font-semibold text-ink-2">

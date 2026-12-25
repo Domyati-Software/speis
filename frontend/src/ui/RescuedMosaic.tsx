@@ -1,26 +1,39 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { FoodIconName } from "./foodIcons.gen";
-import { FoodIcon, Tile } from "./parts";
+import { FoodIcon, Tile, useName } from "./parts";
 import { type MosaicLayout, type MosaicSlot, mosaicLayout, type RescuedFood } from "./rescued";
 
-/** The rescued foods as a picture. It is decoration: `rescuedSummary` says the same in words. */
+/** The rescued foods as a picture, and as a list for a screen reader. */
 export function RescuedMosaic({ foods }: { foods: readonly RescuedFood[] }) {
+  const { t } = useTranslation();
+  const name = useName();
+  const layout = mosaicLayout(foods);
+  if (layout.tiles.length === 0) return null;
   return (
-    <Mosaic
-      layout={mosaicLayout(foods)}
-      itemKey={({ food }) => food.id}
-      draw={({ food, variant, units }) => (
-        <Tile
-          short={food.short}
-          icon={food.icon}
-          variant={variant}
-          tile={food.tile}
-          homemade={food.homemade}
-          size="fill"
-          count={units}
-        />
-      )}
-    />
+    <>
+      <Mosaic
+        layout={layout}
+        itemKey={({ food }) => food.id}
+        draw={({ food, variant, units }) => (
+          <Tile
+            short={food.short}
+            icon={food.icon}
+            variant={variant}
+            tile={food.tile}
+            homemade={food.homemade}
+            size="fill"
+            count={units}
+          />
+        )}
+      />
+      <ul className="sr-only">
+        {layout.tiles.map(({ item: { food, units } }) => (
+          <li key={food.id}>{`${name(food.names)} ×${units}`}</li>
+        ))}
+        {layout.more && <li>{t("flows.impact.rescued.more", { count: layout.more.count })}</li>}
+      </ul>
+    </>
   );
 }
 
@@ -57,7 +70,6 @@ function Mosaic<Item>({
   itemKey: (item: Item) => string;
   draw: (item: Item) => ReactNode;
 }) {
-  if (tiles.length === 0) return null;
   return (
     <div
       aria-hidden="true"

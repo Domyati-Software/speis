@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { components } from "../api/schema";
-import type { FoodChoice, Language } from "./model";
+import { formatMonthName } from "./impactFormat";
+import { type FoodChoice, type Language, todayIso } from "./model";
 
 type ImpactReport = components["schemas"]["ImpactReport"];
 
@@ -15,6 +16,12 @@ export type RescuedFood = {
 /** What a household rescued in a period. Every number comes from the impact report. */
 export type RescuedPeriod = {
   range: ImpactReport["range"];
+  /** The first day of the month the period ends in. */
+  month: string;
+} & (RescuedBreakdown | RescuedTotal);
+
+type RescuedBreakdown = {
+  kind: "breakdown";
   eaten: number;
   frozen: number;
   /** Units nobody bought twice. They are money saved, but no food that was rescued. */
@@ -23,15 +30,27 @@ export type RescuedPeriod = {
   foods: readonly RescuedFood[];
 };
 
+/** A report without the breakdown only knows one count for rescued food and skipped purchases. */
+type RescuedTotal = { kind: "total"; items: number; foods: readonly [] };
+
+/** The breakdown is missing in a report the phone cached before an update, and in one the old
+ * server answers while a deploy rolls. */
+type RescueReport = Pick<ImpactReport, "range" | "month" | "rescued_items"> &
+  Partial<Pick<ImpactReport, "rescued_foods" | "avoided_items">>;
+
 export function rescuedPeriod(
-  report: Pick<ImpactReport, "range" | "rescued_foods" | "avoided_items">,
+  report: RescueReport,
   foods: ReadonlyMap<string, RescuedFood["food"]>,
 ): RescuedPeriod {
+  const { range, month, rescued_foods, avoided_items } = report;
+  if (!rescued_foods || avoided_items === undefined) {
+    return { kind: "total", range, month, items: report.rescued_items, foods: [] };
+  }
   const byFood = new Map<string, RescuedFood>();
   let eaten = 0;
   let frozen = 0;
   // The report lists the variety rescued most often first, so the first one names the drawing.
-  for (const row of report.rescued_foods) {
+  for (const row of rescued_foods) {
     eaten += row.eaten;
     frozen += row.frozen;
     const food = row.food_id === null ? undefined : foods.get(row.food_id);
@@ -44,10 +63,12 @@ export function rescuedPeriod(
     });
   }
   return {
-    range: report.range,
+    kind: "breakdown",
+    range,
+    month,
     eaten,
     frozen,
-    avoided: report.avoided_items,
+    avoided: avoided_items,
     foods: [...byFood.values()].sort((a, b) => b.units - a.units),
   };
 }
@@ -125,7 +146,7 @@ export function mosaicLayout<Item>(items: readonly Item[]): MosaicLayout<Item> {
 /** Foods the summary names. */
 const NAMED = 3;
 
-/** The words beside the mosaic, which are also all a screen reader hears of it. */
+/** The words beside the mosaic. */
 export type RescuedSummary = {
   headline: string;
   /** What became of the food. */
@@ -136,29 +157,49 @@ export type RescuedSummary = {
   avoided: string | null;
 };
 
+/** Whether a report ends in the running month. A cached one can be from the month before. */
+export function endsThisMonth({ month }: { month: string }, today: string = todayIso()): boolean {
+  return month.slice(0, 7) === today.slice(0, 7);
+}
+
 export function rescuedSummary(
-  { range, eaten, frozen, avoided, foods }: RescuedPeriod,
+  rescued: RescuedPeriod,
   t: TFunction,
   language: Language,
+  today: string = todayIso(),
 ): RescuedSummary {
-  const period = t(`flows.impact.rescued.period.${range}`);
-  const rescued = eaten + frozen;
-  if (rescued === 0) {
-    return {
-      headline:
-        avoided > 0
-          ? t("flows.impact.rescued.onlyAvoided", { count: avoided, period })
-          : t("flows.impact.rescued.none", { period }),
-      detail: null,
-      names: null,
-      avoided: null,
-    };
+  const current = endsThisMonth(rescued, today);
+  const period = current
+    ? t(`flows.impact.rescued.period.${rescued.range}`)
+    : t(`flows.impact.rescued.pastPeriod.${rescued.range}`, {
+        month: formatMonthName(rescued.month, language, "long"),
+      });
+  const only = (headline: string) => ({ headline, detail: null, names: null, avoided: null });
+  const nothing = () =>
+    only(t(current ? "flows.impact.rescued.none" : "flows.impact.rescued.nonePast", { period }));
+
+  if (rescued.kind === "total") {
+    const { items } = rescued;
+    return items > 0
+      ? only(t("flows.impact.rescued.combined", { count: items, period }))
+      : nothing();
   }
-  const list = new Intl.ListFormat(language, { type: "conjunction" }).format(
-    foods.slice(0, NAMED).map(({ food }) => food.names[language] || food.names.de),
+
+  const { eaten, frozen, avoided, foods } = rescued;
+  const count = eaten + frozen;
+  if (count === 0) {
+    return avoided > 0
+      ? only(t("flows.impact.rescued.onlyAvoided", { count: avoided, period }))
+      : nothing();
+  }
+  const named = foods.slice(0, NAMED);
+  const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
+    named.map(({ food }) => food.names[language] || food.names.de),
   );
+  // Food deleted since has no name, so even a short list can leave some of the units out.
+  const complete = named.reduce((sum, { units }) => sum + units, 0) === count;
   return {
-    headline: t("flows.impact.rescued.headline", { count: rescued, period }),
+    headline: t("flows.impact.rescued.headline", { count, period }),
     detail: [
       eaten > 0 && t("flows.waste.legend.eaten", { count: eaten }),
       frozen > 0 && t("flows.waste.legend.frozen", { count: frozen }),
@@ -166,7 +207,9 @@ export function rescuedSummary(
       .filter(Boolean)
       .join(" · "),
     names:
-      foods.length > NAMED ? t("flows.impact.rescued.including", { names: list }) : list || null,
+      complete || named.length === 0
+        ? names || null
+        : t("flows.impact.rescued.including", { names }),
     avoided: avoided > 0 ? t("flows.impact.rescued.avoided", { count: avoided }) : null,
   };
 }
