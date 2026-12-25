@@ -34,6 +34,8 @@ for (const [then, gone] of [
   }) => {
     await page.clock.install();
     const { household, renameFreezer } = await settings(page);
+    // A read that is still under way would serve the list too, and there would be none to hold.
+    await page.waitForLoadState("networkidle");
     let load = () => {};
     const held = new Promise<void>((resolve) => {
       load = resolve;
