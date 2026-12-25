@@ -7455,6 +7455,15 @@
                     "rescued_items": {
                         "type": "integer"
                     },
+                    "avoided_items": {
+                        "type": "integer"
+                    },
+                    "rescued_foods": {
+                        "items": {
+                            "$ref": "#/components/schemas/ImpactRescuedFood"
+                        },
+                        "type": "array"
+                    },
                     "exact_count": {
                         "type": "integer"
                     },
@@ -7497,6 +7506,7 @@
                 },
                 "type": "object",
                 "required": [
+                    "avoided_items",
                     "biggest_saves",
                     "currency",
                     "entries",
@@ -7506,6 +7516,7 @@
                     "months",
                     "range",
                     "rescued_cents",
+                    "rescued_foods",
                     "rescued_items",
                     "spending",
                     "tally",
@@ -7513,6 +7524,45 @@
                     "wasted_cents"
                 ],
                 "title": "ImpactReport"
+            },
+            "ImpactRescuedFood": {
+                "properties": {
+                    "food_id": {
+                        "oneOf": [
+                            {
+                                "type": "string",
+                                "format": "uuid"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "variant": {
+                        "oneOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "eaten": {
+                        "type": "integer"
+                    },
+                    "frozen": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object",
+                "required": [
+                    "eaten",
+                    "food_id",
+                    "frozen",
+                    "variant"
+                ],
+                "title": "ImpactRescuedFood"
             },
             "ImpactSave": {
                 "properties": {
@@ -11263,6 +11313,10 @@
                     "last_month": {
                         "$ref": "#/components/schemas/Tally"
                     },
+                    "last_month_start": {
+                        "type": "string",
+                        "format": "date"
+                    },
                     "currency": {
                         "type": "string",
                         "default": "EUR"
@@ -11287,6 +11341,7 @@
                 "type": "object",
                 "required": [
                     "last_month",
+                    "last_month_start",
                     "rescued_this_week",
                     "this_month",
                     "total_added"

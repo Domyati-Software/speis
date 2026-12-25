@@ -53,14 +53,33 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   const receipt = await parkReceipt(page, id);
   // The check has a deadline and does not wait for the slot. The next test covers it.
   await updateMe(page, { close_prompt: "first_check" });
-  // The first days of a month, after one in which the household saved something.
+  // Bread eaten today is what the household saved this month, for the recap and its card.
+  const bread = {
+    food_id: await foodId(page, id, "Brot"),
+    location_id: await fridge(page, id),
+    expires_on: day(1),
+  };
+  await sendCommands(page, id, [
+    { type: "add", ...bread, date_kind: "best_before", unit_price_cents: 235 },
+    { type: "use_up", lot: bread, units: 1 },
+  ]);
+  // The phone is in the first days of next month. At first the household is not, so what the
+  // server calls last month is still the one before.
   const [year = 0, month = 0] = day(0).split("-").map(Number);
   await page.clock.setFixedTime(new Date(year, month, 2, 12));
+  let monthTurned = false;
   await page.route(`**/api/households/${id}/stats*`, async (route) => {
     const response = await route.fetch();
+    const stats = await response.json();
+    const turned = { last_month_start: `${day(0).slice(0, 7)}-01` };
     await route.fulfill({
       response,
-      json: { ...(await response.json()), rescued_cents_last_month: 2350 },
+      json: {
+        ...stats,
+        week_streak: 7,
+        rescued_cents_last_month: 235,
+        ...(monthTurned && turned),
+      },
     });
   });
   await page.reload();
@@ -74,6 +93,8 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   };
   const expectOnly = async (shown: keyof typeof banners | null) => {
     await expect(page.getByRole("link", { name: /Milch/ })).toBeVisible();
+    // The streak comes with the same answer as last month's total.
+    await expect(page.getByText("Serie: 7 Wochen")).toBeVisible();
     if (shown) await expect(banners[shown]).toBeVisible();
     for (const [name, banner] of Object.entries(banners)) {
       if (name !== shown) await expect(banner).toBeHidden();
@@ -94,7 +115,14 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   });
   expect(gone.ok()).toBe(true);
   await page.reload();
+  await expectOnly("reminders");
+  await shot(page, "eat-soon-recap-waits");
+
+  monthTurned = true;
+  await page.reload();
   await expectOnly("recap");
+  const share = page.getByRole("button", { name: "Teilen", exact: true });
+  await expect(share).toBeEnabled();
   await shot(page, "eat-soon-next-banner");
 
   // The next banner follows at once, also in a browser that does not let the page store that.
@@ -105,6 +133,7 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   });
   await banners.recap.click();
   await expectOnly("reminders");
+  await expect(share).toBeHidden();
   await page.reload();
   await expectOnly("recap");
   await banners.recap.click();

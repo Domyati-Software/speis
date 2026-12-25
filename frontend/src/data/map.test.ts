@@ -130,6 +130,7 @@ const household = toHousehold(
     total_added: 14,
     this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
     last_month: { eaten: 0, frozen: 0, thrown_away: 3 },
+    last_month_start: "2026-11-01",
     week_streak: 5,
     week_kept: true,
   },

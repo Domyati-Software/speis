@@ -126,7 +126,7 @@ Use a sheet for a short decision that needs the page behind it for context. Use 
 - Offer a few destinations or follow-up steps as `option-row` buttons: an icon, what it does and a chevron where it leads on.
 - Offer three to five actions in one bordered list: `menu-list` with `pressable menu-row` buttons. Order them by how often they are used and put the destructive one last, with `data-tone="danger"`. An action that asks a follow-up question shows a chevron.
 - A sheet closes on Escape, on browser Back, on the backdrop and with the round Close button at the top right. Focus returns to the control that opened it.
-- Focus starts on the first control of a sheet. Pass `focus="title"` where that control is a search field on a phone, so the keyboard does not cover the list before anyone has read it.
+- Focus starts on the first control of a sheet. Pass `focus="title"` where that control is a search field on a phone, so the keyboard does not cover the list before anyone has read it. Pass `focus="close"` where every other control is disabled until something has loaded.
 - A question asked while the router holds a navigation, such as the one before leaving the Add screen or an unsaved recipe, passes `history={false}`: Back has just been pressed and belongs to the router, so the sheet must not take it for itself. Escape still closes it.
 - A sheet in which someone has chosen something passes `guarded`, so a stray tap beside it does not throw the choice away. Its Close button, Escape and Back still close it.
 - A sheet rises from the bottom edge on a phone and sits in the middle from 640 px. Open a second sheet in place of the first; never stack two. Focus moves into the second sheet, and closing it returns focus to the control that opened the first.

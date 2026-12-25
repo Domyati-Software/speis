@@ -22,6 +22,7 @@ import {
   lotName,
   monthGrid,
   parseInviteCode,
+  recapMonth,
   relativeDay,
   resolve,
   type ShoppingItem,
@@ -455,6 +456,28 @@ describe("shelfOrder", () => {
     const rows = [row("Milch"), row("Butter"), row("Erbsen", { location: freezer })];
     expect(labels(shelfOrder(rows, "de"))).toEqual(["Butter", "Erbsen", "Milch"]);
     expect(labels(shelfOrder([row("Milch"), row("Äpfel")], "de"))).toEqual(["Äpfel", "Milch"]);
+  });
+});
+
+describe("recapMonth", () => {
+  const november = { savedCents: 1000, currency: "EUR", month: "2026-11-01" };
+  const december = { ...november, month: "2026-12-01" };
+
+  it("names the month before in the first three days of a new one", () => {
+    expect(recapMonth(december, "2027-01-01")).toBe("2026-12-01");
+    expect(recapMonth(december, "2027-01-03")).toBe("2026-12-01");
+    expect(recapMonth(december, "2027-01-04")).toBeNull();
+    expect(recapMonth({ ...december, savedCents: 0 }, "2027-01-01")).toBeNull();
+    expect(recapMonth(undefined, "2027-01-01")).toBeNull();
+  });
+
+  it("waits while the household's month has not turned yet", () => {
+    // 1 January in Tokyo is still 31 December in Berlin, where last month is November.
+    expect(recapMonth(november, "2027-01-01")).toBeNull();
+  });
+
+  it("keeps the recap of a household cached before the server named the month", () => {
+    expect(recapMonth({ savedCents: 1000, currency: "EUR" }, "2027-01-01")).toBe("2026-12-01");
   });
 });
 

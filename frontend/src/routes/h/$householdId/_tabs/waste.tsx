@@ -4,8 +4,14 @@ import { useTranslation } from "react-i18next";
 import { setShelfLifeCommand } from "../../../../data/commands";
 import { localDate } from "../../../../data/map";
 import { useFoodMap, useHousehold, useImpact } from "../../../../data/queries";
+import { ShareSavings } from "../../../../share/ShareSavings";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney, formatMonthName, formatWastedMoney } from "../../../../ui/impactFormat";
+import {
+  formatMoney,
+  formatMonthName,
+  formatWastedMoney,
+  usagePercent,
+} from "../../../../ui/impactFormat";
 import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
 import { Back, TabPage } from "../../../../ui/Page";
 import {
@@ -18,6 +24,8 @@ import {
   useLotName,
   useName,
 } from "../../../../ui/parts";
+import { EmptyMosaic, RescuedMosaic } from "../../../../ui/RescuedMosaic";
+import { endsThisMonth, rescuedPeriod, rescuedSummary } from "../../../../ui/rescued";
 import { Sheet } from "../../../../ui/Sheet";
 import { Spending } from "../../../../ui/Spending";
 import { useUndoable } from "../../../../ui/toast";
@@ -71,10 +79,7 @@ function ImpactPage() {
 
   const tally = impact?.tally;
   const totalOutcomes = tally ? tally.eaten + tally.frozen + tally.thrown_away : 0;
-  const usagePct =
-    tally && totalOutcomes > 0
-      ? Math.round(((tally.eaten + tally.frozen) / totalOutcomes) * 100)
-      : 0;
+  const usagePct = tally ? usagePercent(tally) : null;
   const currentMonthTally = impact?.months.at(-1)?.tally;
   const before = impact?.months.at(-2);
   const thrown = impact?.months.map((m) => m.tally.thrown_away) ?? [];
@@ -90,6 +95,8 @@ function ImpactPage() {
   const maxTrendCents = impact
     ? Math.max(100, ...impact.months.map((m) => Math.max(m.saved_cents, m.wasted_cents)))
     : 100;
+  const rescued = impact && rescuedPeriod(impact, foods ?? new Map());
+  const summary = rescued && rescuedSummary(rescued, t, language);
   const activeMonth = impact?.months[selectedMonthIdx] ?? impact?.months.at(-1);
   return (
     <TabPage width="narrow">
@@ -116,7 +123,7 @@ function ImpactPage() {
         </div>
       </div>
 
-      {!impact || !tally ? (
+      {!impact || !tally || !rescued || !summary ? (
         <SkeletonList count={4} />
       ) : (
         <>
@@ -134,25 +141,38 @@ function ImpactPage() {
               </button>
             </div>
 
-            {impact.rescued_items > 0 ? (
-              <>
-                <div>
-                  <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
-                    {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
+            <div className="flex flex-col gap-3 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] sm:grid-rows-[auto_1fr] sm:gap-x-6">
+              <div className="flex min-w-0 flex-col gap-3">
+                {impact.rescued_items > 0 && (
+                  <div>
+                    <div className="app-display text-display-lg tabular-nums sm:text-display-xl">
+                      {formatMoney(impact.rescued_cents, impact.currency, language, hasEstimates)}
+                    </div>
+                    <div className="mt-1 text-xs font-bold text-on-forest">
+                      {t("flows.impact.saved")}
+                    </div>
                   </div>
-                  <div className="mt-1 text-xs font-bold text-on-forest">
-                    {t("flows.impact.saved")}
-                  </div>
+                )}
+                <div className="flex flex-col gap-0.5 text-sm font-semibold text-on-forest">
+                  <h2 className="m-0 text-base font-extrabold text-white">{summary.headline}</h2>
+                  {summary.detail && <span>{summary.detail}</span>}
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-on-forest">
-                  <span>{t("flows.impact.rescuedItems", { count: impact.rescued_items })}</span>
-                </div>
-              </>
-            ) : (
-              <p className="m-0 text-sm font-semibold text-on-forest">
-                {t("flows.impact.emptyHero")}
-              </p>
-            )}
+              </div>
+              <div className="relative empty:hidden sm:col-start-2 sm:row-span-2 sm:row-start-1">
+                {impact.rescued_items > 0 ? (
+                  <RescuedMosaic foods={rescued.foods} />
+                ) : (
+                  <EmptyMosaic />
+                )}
+              </div>
+              <div className="flex min-w-0 flex-col gap-0.5 text-sm font-semibold text-on-forest [overflow-wrap:anywhere] empty:hidden">
+                {impact.rescued_items === 0 && <span>{t("flows.impact.emptyHero")}</span>}
+                {/* The mosaic lists the foods for a screen reader, with how many of each. */}
+                {summary.names && <span aria-hidden="true">{summary.names}</span>}
+                {summary.avoided && <span>{summary.avoided}</span>}
+              </div>
+            </div>
+            {impact.rescued_items > 0 && <ShareSavings report={impact} foods={foods} />}
           </section>
           {before &&
             currentMonthTally &&
@@ -168,7 +188,7 @@ function ImpactPage() {
           <section className="flex flex-col gap-2.5 rounded-3xl border border-line bg-card p-4">
             <SectionTitle>{t("flows.impact.usageTitle")}</SectionTitle>
             <span className="text-xl font-extrabold leading-tight">
-              {totalOutcomes > 0
+              {usagePct !== null
                 ? t("flows.impact.usageHeadline", { pct: usagePct })
                 : t("flows.waste.headline", {
                     eaten: tally.eaten,
@@ -286,7 +306,12 @@ function ImpactPage() {
             </section>
           )}
 
-          <Spending householdId={householdId} months={impact.spending} currency={impact.currency} />
+          {/* A report cached before the spending section existed has none. */}
+          <Spending
+            householdId={householdId}
+            months={impact.spending ?? []}
+            currency={impact.currency}
+          />
 
           {impact.biggest_saves.length > 0 && (
             <section className="flex flex-col gap-1.5">
@@ -362,7 +387,11 @@ function ImpactPage() {
 
           <section className="flex flex-col gap-1.5">
             <SectionTitle count={impact.entries.length}>
-              {range === "month" ? t("flows.waste.thisMonth") : t("flows.waste.title")}
+              {range !== "month"
+                ? t("flows.waste.title")
+                : endsThisMonth(impact)
+                  ? t("flows.waste.thisMonth")
+                  : monthName(impact.month as IsoDate, "long")}
             </SectionTitle>
             {impact.entries.length === 0 ? (
               <p className="mx-1 my-0 text-sm font-semibold text-ink-2">

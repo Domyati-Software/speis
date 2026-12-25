@@ -18,6 +18,7 @@ import {
   type HomeIcon,
   type Household,
   householdShelfLives,
+  type IsoDate,
   type Language,
   type LocationKind,
   type Me,
@@ -185,11 +186,11 @@ export function useWaste(householdId: string, month: string) {
   });
 }
 
-export function useImpact(householdId: string, range: "month" | "3m" | "year") {
+export function useImpact(householdId: string, range: "month" | "3m" | "year", month?: IsoDate) {
   const { data } = useSpeis();
   return useQuery({
-    queryKey: keys.impact(householdId, range),
-    queryFn: () => data.impact(householdId, range),
+    queryKey: keys.impact(householdId, range, month),
+    queryFn: () => data.impact(householdId, range, month),
   });
 }
 

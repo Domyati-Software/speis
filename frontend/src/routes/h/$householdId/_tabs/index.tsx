@@ -5,6 +5,7 @@ import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
 import { useHousehold, useStock, useWaitingReceipts } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
+import { ShareLastMonth } from "../../../../share/ShareSavings";
 import { AssistantCard, useAssistantOffer } from "../../../../ui/AssistantPromo";
 import { BasketCard } from "../../../../ui/BasketCard";
 import { useDismissed } from "../../../../ui/dismissed";
@@ -15,7 +16,7 @@ import { FirstRun } from "../../../../ui/FirstRun";
 import { checkIsDue } from "../../../../ui/firstCheckState";
 import { type HomeBanner, homeBanners } from "../../../../ui/homeBanner";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney } from "../../../../ui/impactFormat";
+import { formatMoney, formatMonthName } from "../../../../ui/impactFormat";
 import {
   daysBetween,
   formatDate,
@@ -23,6 +24,7 @@ import {
   type Household,
   type IsoDate,
   type Language,
+  recapMonth,
   type StockItem,
   type UrgencyGroup,
 } from "../../../../ui/model";
@@ -53,20 +55,15 @@ function MonthlyRecap({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
-  const [year = 2026, month = 1] = today.split("-").map(Number);
   const impact = household?.impactLastMonth;
-  if (!impact) return null;
-
-  const prevMonthName = new Intl.DateTimeFormat(language, {
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 2, 1)));
+  const lastMonth = recapMonth(impact, today);
+  if (!impact || !lastMonth) return null;
 
   return (
     <div className="relative flex flex-col gap-1.5 surface-report p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-chart-eaten">
-          {t("flows.impact.recapKicker", { month: prevMonthName })}
+          {t("flows.impact.recapKicker", { month: formatMonthName(lastMonth, language, "long") })}
         </span>
         <button
           type="button"
@@ -88,6 +85,7 @@ function MonthlyRecap({
           })}
         </span>
       </Link>
+      {impact.month && <ShareLastMonth householdId={householdId} month={impact.month} />}
     </div>
   );
 }
@@ -111,7 +109,7 @@ function SecondaryBanners({
   const receipts = useWaitingReceipts(householdId);
   const { card, loading: cardLoading, ...reminder } = useReminderOffer(householdId, stock);
   const check = useCheckOffer(householdId, offersCheck(card) ? "card" : "home");
-  const [year, month, day = 1] = today.split("-").map(Number);
+  const [year, month] = today.split("-").map(Number);
   const [recapDismissed, dismissRecap] = useDismissed(
     `speis:recapDismissed:${householdId}:${year}-${month}`,
   );
@@ -124,10 +122,7 @@ function SecondaryBanners({
       // A receipt thrown away keeps the slot until its undo has passed.
       waitingReceipts: receipts.isLoading ? undefined : (receipts.data?.length ?? 0) > 0,
       monthlyRecap:
-        household &&
-        day <= 3 &&
-        (household.impactLastMonth?.savedCents ?? 0) > 0 &&
-        !recapDismissed,
+        household && recapMonth(household.impactLastMonth, today) !== null && !recapDismissed,
       reminders: reminders || (cardLoading || check.loading ? undefined : false),
       invite: household?.needsInvite && !inviteDismissed,
       assistant: assistant.offered,

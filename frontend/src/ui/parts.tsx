@@ -67,6 +67,8 @@ const TILE_SIZE = {
     className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
     showLabel: true,
   },
+  /** As large as the place it is put in, such as a tile of the mosaic. */
+  fill: { className: "size-full rounded-xl text-lead", showLabel: false },
 };
 
 export function FoodIcon({
