@@ -44,6 +44,18 @@ test("the deployed files contain six localized public documents and a private SP
   assert.ok(worker.includes("app.html"));
 });
 
+test("the homepage opens with the app's own page for someone signed in", () => {
+  const app = read("app.html");
+  const styles = app.match(/\/assets\/index-[\w-]+\.css/g);
+  assert.ok(styles?.length);
+  for (const file of ["index.html", "en.html"]) {
+    const first = read(file).match(/^<!DOCTYPE html><html[^>]*><head><script>(.*?)<\/script>/)?.[1];
+    assert.match(first ?? "", /localStorage\.getItem\("speis\.account"\)/, file);
+    for (const style of styles) assert.ok(first?.includes(style), `${file} lacks ${style}`);
+    assert.ok(first?.includes("plaintext hidden"), file);
+  }
+});
+
 test("the client and version endpoint agree on the build ID", () => {
   const { id } = JSON.parse(read("version.json"));
   assert.ok(id && id !== "dev");

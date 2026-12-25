@@ -3,6 +3,10 @@ import { createContext, useLayoutEffect, useState } from "react";
 const key = "speis.theme";
 const legacyKey = "speis.publicTheme";
 
+/** A script that puts the theme on a prerendered page before its first paint. Without it, the
+ * blank page of a launch is light until the app runs, also for someone who uses the dark theme. */
+export const PAINT_THEME = `(()=>{let dark=matchMedia("(prefers-color-scheme: dark)").matches;try{const saved=localStorage.getItem("${key}")??localStorage.getItem("${legacyKey}");if(saved==="dark"||saved==="light")dark=saved==="dark"}catch{}document.documentElement.dataset.appTheme=dark?"dark":"light"})()`;
+
 export const ThemeContext = createContext<{ dark: boolean; toggle: () => void } | null>(null);
 
 export function useAppTheme() {

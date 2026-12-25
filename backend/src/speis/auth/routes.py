@@ -29,6 +29,8 @@ from speis.config import Settings
 from speis.domain import Locale
 
 SIGN_IN_FAILED = "/login?error=sign_in_failed"
+# Opens the household or the welcome steps.
+SIGNED_IN = "/open/home"
 
 
 def redirect_uri(settings: Settings) -> str:
@@ -93,7 +95,9 @@ class AuthController(Controller):
         capture_sign_in(
             analytics, user_id, provider="google", email=identity.email, created=created
         )
-        return Redirect(flow.next, cookies=[session_cookie(token), cleared_flow])
+        # On a first sign-in the device keeps no account yet, so "/" would show the public homepage.
+        target = SIGNED_IN if flow.next == "/" else flow.next
+        return Redirect(target, cookies=[session_cookie(token), cleared_flow])
 
     @post("/logout", status_code=204)
     async def logout(

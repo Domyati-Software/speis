@@ -3,6 +3,7 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Outlet,
+  ScriptOnce,
   Scripts,
   useHydrated,
   useRouterState,
@@ -20,7 +21,7 @@ import {
 } from "../i18n";
 import styles from "../index.css?url";
 import { manifest } from "../pwa/manifest";
-import { ThemeContext, useAppTheme } from "../ui/theme";
+import { PAINT_THEME, ThemeContext, useAppTheme } from "../ui/theme";
 import { ToastProvider } from "../ui/toast";
 import { publicLanguage } from "../welcome/publicPaths";
 
@@ -94,6 +95,7 @@ function Document({ isPublic }: { isPublic: boolean }) {
     <html
       data-app-theme={isPublic ? undefined : theme.dark ? "dark" : "light"}
       lang={isPublic || hydrated ? i18n.language : "de"}
+      suppressHydrationWarning
     >
       <head>
         <HeadContent />
@@ -105,6 +107,7 @@ function Document({ isPublic }: { isPublic: boolean }) {
         )}
       </head>
       <body>
+        {!isPublic && <ScriptOnce>{PAINT_THEME}</ScriptOnce>}
         <ThemeContext value={theme}>
           <ToastProvider>
             <Outlet />

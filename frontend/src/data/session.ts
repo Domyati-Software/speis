@@ -9,7 +9,9 @@ import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
 
 export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const ACCOUNT = "speis.account";
+/** Holds the id of the account signed in on this device, from its first load until it signs out,
+ * its session ends or another tab signs it out. */
+export const ACCOUNT = "speis.account";
 const nonPersistedKeys = new Set([
   "analyticsConfig",
   "invite",
@@ -22,7 +24,7 @@ const nonPersistedKeys = new Set([
 ]);
 const cacheKey = (userId: string) => `speis.cache.${userId}`;
 
-function lastAccount() {
+export function lastAccount() {
   try {
     return localStorage.getItem(ACCOUNT);
   } catch {

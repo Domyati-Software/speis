@@ -1,23 +1,20 @@
-import { useNavigate } from "@tanstack/react-router";
+import { ScriptOnce, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { lastHousehold, welcomeStep } from "../data/device";
 import { useMe } from "../data/queries";
-import { activeHouseholdId } from "../pwa/shortcuts";
 import { Landing } from "./Landing";
+import { LEAVE_SIGNED_IN, OPEN_HOME } from "./leaveHomepage";
 
-/** Only the browser has a session. The prerendered homepage is always public. */
 export function Home() {
+  // A session whose account this device does not keep, such as after Safari cleared its storage.
   const { data: me } = useMe();
   const navigate = useNavigate();
   useEffect(() => {
-    if (!me) return;
-    const step = welcomeStep(me);
-    if (step) {
-      void navigate({ to: "/welcome", search: { step }, replace: true });
-      return;
-    }
-    const householdId = activeHouseholdId(me, lastHousehold());
-    void navigate({ to: "/h/$householdId", params: { householdId }, replace: true });
+    if (me) void navigate(OPEN_HOME);
   }, [me, navigate]);
-  return <Landing />;
+  return (
+    <>
+      <ScriptOnce>{LEAVE_SIGNED_IN}</ScriptOnce>
+      <Landing />
+    </>
+  );
 }
