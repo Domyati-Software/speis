@@ -7,7 +7,7 @@ from itertools import pairwise
 
 from speis.domain import VARIANT_LENGTH
 from speis.foods.product_text import fold, words
-from speis.receipts.claims import evidence, is_sensitive, unsupported_claims
+from speis.receipts.claims import evidence, is_sensitive, leaves_out_a_qualifier, unsupported_claims
 
 # Words that claim nothing about the product, also in a brand's name: "Dr. Oetker", "Ritter Sport".
 _LITTLE_WORDS = frozenset(
@@ -16,6 +16,8 @@ _LITTLE_WORDS = frozenset(
 )
 # On a line, short for no word of a variety either: "Rispentomaten ca. 500g".
 _FILLERS = frozenset({"al", "ca", "din", "go", "la", "to"})
+# Short for the store: `K.SALAMI` names no `Käse`.
+_STORE_LETTERS = frozenset({("kaufland", "k")})
 _ABBREVIATED = re.compile(r"\b(?!(?:Dr|Nr|No)\.)[^\W\d_]+\.(?!\w*\d)")
 _SHOUTED = re.compile(r"\b[A-ZÄÖÜ]{5,}\b")
 # With the count of a multipack: the 2 of `2x1L` is no 2 %.
@@ -62,6 +64,12 @@ def _explains(token: str, first: str, second: str) -> bool:
     )
 
 
+def _parts(word: str) -> list[str]:
+    """Both nuts of `Haselnuss-Mandel`, but `K-Gold` in one."""
+    parts = [part for part in words(word) if not is_sensitive(part)]
+    return ["".join(parts)] if parts and len(parts[0]) == 1 else parts
+
+
 def _figures(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ".")))
 
@@ -88,20 +96,21 @@ def variety_faults(
     unsized = _SIZE.sub(" ", printed)
     if not _figures(variety) <= _figures(unsized):
         faults.append("has a figure that is not the one the line names")
+    if variety and leaves_out_a_qualifier(printed, variety):
+        faults.append("leaves out what makes it another food")
     unsaid = unsupported_claims(unsized, usual, variety)
     # `OHNE GRAETEN` is no sign of `Mit Gräten`, and `HEFEFREI` none of `Mit Hefe`.
     tokens = [
         letters(token)
         for token in words(_NO_WORD.sub(" ", evidence(unsized)))
-        if not is_sensitive(token) and token not in _LITTLE_WORDS | _FILLERS
+        if not is_sensitive(token)
+        and token not in _LITTLE_WORDS | _FILLERS
+        and (store, token) not in _STORE_LETTERS
     ]
     tokens += [other for token in tokens for name, other in _SYNONYMS if token.startswith(name)]
     known = _LITTLE_WORDS | {letters(store)}
     # Without the claims, which are checked above: `Bio-Haselnuss` still has to name the nut.
-    others = [
-        letters("".join(piece for piece in words(word) if not is_sensitive(piece)))
-        for word in variety.split()
-    ]
+    others = [letters(part) for word in variety.split() for part in _parts(word)]
     pairs = list(pairwise(others))
     for index, word in enumerate(others):
         near = pairs[max(index - 1, 0) : index + 1]

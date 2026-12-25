@@ -585,6 +585,11 @@ def test_no_real_product_title_supports_the_opposite_of_what_it_says() -> None:
     assert kept == []
 
 
+def test_the_initial_of_a_store_names_no_ingredient() -> None:
+    assert variety_faults("K.SALAMI", "kaufland", "Salami", [], "Käse")
+    assert not variety_faults("R.-HACKFLEISCH", "kaufland", "Hackfleisch", [], "Rind")
+
+
 async def test_an_invented_claim_reaches_no_household(db: AsyncSession) -> None:
     line = "H-MILCH OHNE LAKTOSE MIT MILCHEIWEISS"
     model = FakeModel({line: "uht_milk|Ohne Laktose & Milcheiweiß"})
@@ -707,7 +712,7 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("COLA ZERO", "cola", "Zero", None),
         ("0% SUGAR ADDED DARK CHOCOLATE", "chocolate", "Zuckerfrei", "does not say"),
         ("FLEISCHSALAT, UNTER 15% FETT", "milk", "15 % Fett", "does not say"),
-        ("LAKTOSEFREI VEGAN", "milk", "Laktosefrei", None),
+        ("LAKTOSEFREI VEGAN", "milk", "Laktosefrei", "leaves out"),
         ("H-MILCH 1,5% FETTARM", "uht_milk", "Fettarm 1,5 %", None),
         ("VOLLMILCH 3,5% LAKTOSEFREI", "milk", "Laktosefrei 3,5 %", None),
         ("COLA ZERO KOFFEINFREI", "cola", "Koffeinfrei", None),
@@ -767,7 +772,30 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("LAKTOSEFREI MIT PROTEIN", "milk", "Laktosefrei mit Protein", "does not say"),
         ("H-MILCH 2x1L", "uht_milk", "2 %", "not the one"),
         ("H-MILCH 6 X 1L 1.5%", "uht_milk", "1,5 %", None),
+        ("VEGANE TORTELLONI FLEISCHALTERNATIVE", "tortellini", "Mit Fleisch", "leaves out"),
+        ("VEGANE TORTELLONI FLEISCHALTERNATIVE", "tortellini", "Vegan mit Fleisch", "leaves out"),
+        (
+            "VEGANES FILET SPINAT & KAESE-ALTERNATIVE",
+            "veggie_pieces",
+            "Filet mit Spinat und Käse",
+            "leaves out",
+        ),
+        ("TORTELLONI KAESE ERSATZ", "tortellini", "Käse", "leaves out"),
+        ("PIZZA VEGANE SALAMI", "frozen_pizza", "Salami", "leaves out"),
+        ("VEG. SALAMI PIZZA", "frozen_pizza", "Salami", "leaves out"),
+        ("RAPSOEL MIT BUTTERGESCHMACK", "rapeseed_oil", "Mit Butter", "leaves out"),
+        ("PUDDING HASELNUSS GESCHMACK", "pudding", "Mit Haselnuss", "leaves out"),
+        ("OETK.V.KNUS.SCHOKO", "muesli", "Dr. Oetker Vitalis Knusper Schoko-Nuss", "does not say"),
+        ("VEGANE TORTELLONI FLEISCHALTERNATIVE", "tortellini", "Vegane Fleischalternative", None),
+        (
+            "VEGANES FILET SPINAT & KAESE-ALTERNATIVE",
+            "veggie_pieces",
+            "Vegane Spinat Käse-Alternative",
+            None,
+        ),
+        ("PUDDING HASELNUSS GESCHMACK", "pudding", "Haselnuss-Geschmack", None),
         ("H-MILCH 1L", "uht_milk", "Hafer", "does not say"),
+        ("SCHNITZEL WIENER ART", "ham", "Wiener", "leaves out"),
         ("R.-HACKFLEISCH", "minced_meat", "Rind", None),
         ("ERDMANDELMEHL", "flour", "Mandelmehl", "does not say"),
         ("BUCHWEIZENMEHL VOLLKORN", "flour", "Weizen Vollkorn", "does not say"),

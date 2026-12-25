@@ -38,6 +38,18 @@ _LIMITS = re.compile(
     r"|\b(?:o\b|ohne|kein|nicht|non\b|no\b|sans|senza|without|zero|free|frei\b|weniger|unter|max|bis"
     r"|mind|reduz)|%|(?<!\w)[-\u2212]\s?\d"
 )
+# Words that turn a food into something else. A variety that leaves one out says the opposite:
+# "Mit Fleisch" for `FLEISCHALTERNATIVE`, "Salami" for `VEGANE SALAMI PIZZA`.
+_QUALIFIERS = tuple(
+    re.compile(stems)
+    for stems in (
+        r"\bveg(?:an|et|gi|\b)|pflanz|plant\W?based",
+        r"alternativ|altern\b|ersatz|imitat",
+        r"geschm|aroma\b|flavou?r",
+        # `SCHNITZEL WIENER ART` is not from veal.
+        r"\bart\b|\bstyle\b|\bwie\b",
+    )
+)
 _NEGATED = re.compile(r"\b(?:nicht|non|not|un)\b")
 _PERCENT = re.compile(r"(\d+(?:[.,]\d+)?)\s*%")
 _JOINED = re.compile(r"\b(?:und|oder|mit)\b|[&+,;/]|-(?!\w)")
@@ -77,6 +89,12 @@ def unsupported_claims(printed: str, usual: Sequence[str], variety: str) -> list
         and not (word in _CODES and word in claims)
         and not (word == "zero" and "zero" in words(line))
     ]
+
+
+def leaves_out_a_qualifier(printed: str, variety: str) -> bool:
+    return any(
+        stems.search(fold(printed)) and not stems.search(fold(variety)) for stems in _QUALIFIERS
+    )
 
 
 def is_sensitive(word: str) -> bool:
