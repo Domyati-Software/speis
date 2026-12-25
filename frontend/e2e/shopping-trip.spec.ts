@@ -56,7 +56,7 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await expect(question).toContainText("Wir sagen den anderen Bescheid.");
   await question.getByRole("button", { name: "Ja" }).click();
   await expect(question).toBeHidden();
-  await expect(anna.getByText(/^Du bist einkaufen, seit \d\d:\d\d/)).toBeVisible();
+  await expect(anna.getByRole("heading", { name: "Noch 1" })).toBeVisible();
 
   await ben.getByRole("link", { name: "Einkaufen", exact: true }).click();
   await expect(
@@ -101,6 +101,88 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await question.getByRole("button", { name: "Nein" }).click();
   await anna.getByRole("checkbox", { name: /^Kaffee/ }).check();
   await expect(question).toBeHidden();
+  await phone.close();
+});
+
+test("someone who lives alone ticks the list off in the shopping mode", async ({
+  page,
+  context,
+}) => {
+  const id = await signIn(page);
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  const start = page.getByRole("button", { name: "Ich bin einkaufen" });
+  await expect(page.getByRole("combobox", { name: "Etwas hinzufügen" })).toBeVisible();
+  await expect(start).toBeHidden();
+  await sendCommands(page, id, [
+    { type: "shopping_add", food_id: await foodId(page, id, "Milch"), quantity: 2 },
+    { type: "shopping_add", food_id: await foodId(page, id, "Brot") },
+    { type: "shopping_add", text: "Kerzen" },
+  ]);
+  await page.reload();
+  await start.click();
+  await expect(page.getByRole("heading", { name: "Noch 3" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mehr" })).toBeHidden();
+
+  // The whole row ticks, and the emptied aisle leaves the list.
+  await page.getByText("Milch", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Noch 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Milchprodukte & Eier" })).toBeHidden();
+  const basket = page.getByRole("button", { name: "Im Korb · 1" });
+  await basket.click();
+  await page.getByRole("checkbox", { name: "Milch×2" }).uncheck();
+  await expect(page.getByRole("heading", { name: "Milchprodukte & Eier" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Noch was vergessen?" }).click();
+  const field = page.getByRole("combobox", { name: "Etwas hinzufügen" });
+  await expect(field).toBeFocused();
+  await field.fill("Servietten");
+  await field.press("Enter");
+  await expect(page.getByRole("heading", { name: "Noch 4" })).toBeVisible();
+
+  // Without a connection the trip cannot end, but the normal list still comes back.
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await expect(page.getByRole("heading", { name: "Einkaufen" })).toBeVisible();
+  await expect(page.getByText(/^Du bist einkaufen, seit \d\d:\d\d/)).toBeVisible();
+  await context.setOffline(false);
+  await page.reload();
+
+  for (const name of ["Milch×2", "Brot", "Kerzen", "Servietten"]) {
+    await page.getByRole("checkbox", { name }).check();
+  }
+  await expect(page.getByRole("heading", { name: "Alles im Korb" })).toBeVisible();
+  const ended = saved(page, "DELETE", "/shopping/trip");
+  await page.getByRole("link", { name: "Jetzt auspacken" }).click();
+  await ended;
+  await expect(page).toHaveURL(/\/add\?basket=true/);
+});
+
+test("a phone that opens the app during a trip does not call a loading list empty", async ({
+  page: first,
+  browser,
+}) => {
+  const id = await signIn(first);
+  await sendCommands(first, id, [{ type: "shopping_add", text: "Kerzen" }]);
+  await first.evaluate((id) => fetch(`/api/households/${id}/shopping/trip`, { method: "PUT" }), id);
+  // Signed in, but without the foods a phone keeps from its last visit. They arrive last.
+  const phone = await browser.newContext({
+    locale: "de-DE",
+    storageState: await first.context().storageState(),
+  });
+  const page = await phone.newPage();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/api\/households\/[^/]+\/foods$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/h/${id}/shopping`);
+  await expect(page.getByRole("button", { name: "Fertig" })).toBeVisible();
+  await expect(page.getByText("Deine Liste ist leer")).toBeHidden();
+  release();
+  await expect(page.getByRole("heading", { name: "Noch 1" })).toBeVisible();
   await phone.close();
 });
 

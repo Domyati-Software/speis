@@ -9,6 +9,16 @@
     @apply max-lg:-translate-y-full;
   }
 
+  /* At the store the household row makes room for the list. The tabs stay. */
+  :root:has([data-shopping-mode]) .household-bar {
+    @apply max-lg:hidden;
+  }
+
+  .shopping-mode-head {
+    @apply sticky top-0 z-20 -mx-4 -mt-5 flex flex-col gap-2.5 bg-canvas px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-2 sm:-mt-8;
+    @apply lg:top-[calc(5rem+env(safe-area-inset-top))] lg:pt-5;
+  }
+
   .frame-wide {
     @apply mx-auto w-full max-w-(--frame-wide);
   }

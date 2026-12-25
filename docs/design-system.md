@@ -105,11 +105,11 @@ Every screen is one of five kinds. Pick the kind first, because it decides the f
 | Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
 | Sheet | The row menu, moving, quantities, pickers, confirmations | Over the page it belongs to. See below. |
 
-A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. The shopping list is the exception. It is read in the shop, where seeing more of it at once matters most, so its aisles share one surface and each starts with a small heading inside it. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
+A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. The shopping list is the exception. It is read in the shop, where seeing more of it at once matters most, so its aisles share one surface and each starts with a small heading inside it. While your own shopping trip runs, `ShoppingMode` takes the list's place: the whole row ticks, the amount is only shown, and what is in the basket folds away. The household row at the top makes room on a phone, and the tabs stay. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
 
 A lot is drawn the same way wherever it is listed:
 
-- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name. In the head of its sheet the amount is in the `subtitle`. On the shopping list the stepper says it, and an entry in the basket, which has no stepper, says “×4” after the name.
+- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name. In the head of its sheet the amount is in the `subtitle`. On the shopping list the stepper says it, and an entry in the basket, which has no stepper, says “×4” after the name. The shopping mode shows it as a chip at the end of the row.
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
 - Use `ExpiryStack` for the date badge and its caption. Inventory uses `layout="row"` and the compact Home row uses `layout="home"`.
 

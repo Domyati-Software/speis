@@ -22,20 +22,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("groups open rows in aisle order, keeping entry order and unmatched items last", () => {
+it("groups rows in aisle order, keeping entry order and unmatched items last", () => {
   const foods = new Map([
     ["milk", { category: "dairy" }],
     ["pear", { category: "fruit" }],
     ["apple", { category: "fruit" }],
   ]);
-  const items = [
-    row("milk"),
-    row("pear"),
-    row("tape", null),
-    row("apple"),
-    row("unknown"),
-    { ...row("bread"), checked: true },
-  ];
+  const items = [row("milk"), row("pear"), row("tape", null), row("apple"), row("unknown")];
   expect(
     aisles(items, foods, ["fruit", "bakery", "dairy"]).map(([key, rows]) => [
       key,
