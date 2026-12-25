@@ -127,13 +127,14 @@ test("guessed best-before can be corrected to use-by for the household", async (
 
 test("a mistyped use-by date can be corrected from the pack", async ({ page }) => {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   const location = await fridge(page, householdId);
   await sendCommands(page, householdId, [
     {
       type: "add",
       food_id: await foodId(page, householdId, "Hackfleisch"),
       location_id: location,
-      expires_on: day(-1),
+      expires_on: day(-1, now),
       date_kind: "use_by",
       units: 1,
     },
@@ -145,11 +146,11 @@ test("a mistyped use-by date can be corrected from the pack", async ({ page }) =
   const save = picker.getByRole("button", { name: /^Speichern/ });
   await expect(save).toBeDisabled();
   await expect(picker.getByRole("button", { name: "+2 Tage" })).toBeHidden();
-  if (day(-1).slice(0, 7) !== day(0).slice(0, 7)) {
+  if (day(-1, now).slice(0, 7) !== day(0, now).slice(0, 7)) {
     await picker.getByRole("button", { name: /Nächster Monat/ }).click();
   }
   await picker
-    .getByText(String(Number(day(0).slice(-2))), { exact: true })
+    .getByText(String(Number(day(0, now).slice(-2))), { exact: true })
     .filter({ visible: true })
     .click();
   await save.click();
