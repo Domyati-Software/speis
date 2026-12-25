@@ -1328,13 +1328,14 @@
       "nothing": "Nichts weggeworfen.",
       "thrownAway": "weggeworfen",
       "shorten_one": "Künftig mit {{count}} Tag rechnen",
-      "shorten_other": "Künftig mit {{count}} Tagen rechnen"
+      "shorten_other": "Künftig mit {{count}} Tagen rechnen",
+      "tipDays_zero": "Meist am Tag des Einkaufs"
     },
     "impact": {
       "title": "Eure Bilanz",
       "rangeLabel": "Zeitraum",
       "rangeMonth": "Monat",
-      "range3m": "3M",
+      "range3m": "3 Monate",
       "rangeYear": "Jahr",
       "rescuedKicker": "Eure Ersparnis",
       "howCalculated": "So wird gerechnet",
@@ -1749,7 +1750,9 @@
       "addText": "„{{query}}“ auf die Liste",
       "categorySub": "{{items}}, alle Orte · was zuerst abläuft, oben",
       "backToHave": "Zurück zu Hab ich",
-      "nothing": "Davon ist nichts zu Hause."
+      "nothing": "Davon ist nichts zu Hause.",
+      "emptyTitle": "Noch nichts im Vorrat",
+      "emptyBody": "Was du einräumst, steht hier nach Art sortiert. Suchen kannst du auch jetzt schon."
     }
   },
   "takeOut": {

@@ -67,8 +67,11 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await expect(top.getByText("Joghurt")).toBeVisible();
   await expect(top.getByText("−1,89 €")).toBeVisible();
 
-  // Switching timeframe to 3M includes last month's 3 discarded milks (4 total)
-  await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3M" }).click();
+  // Switching timeframe to 3 months includes last month's 3 discarded milks (4 total)
+  await page
+    .getByRole("group", { name: "Zeitraum" })
+    .getByRole("button", { name: "3 Monate" })
+    .click();
   await expect(top.getByText("4-mal")).toBeVisible();
 
   // Tapping an earlier month bar in the 6-month trend updates the summary pill

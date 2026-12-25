@@ -1328,13 +1328,14 @@
       "nothing": "Nothing thrown away.",
       "thrownAway": "thrown away",
       "shorten_one": "Expect {{count}} day from now on",
-      "shorten_other": "Expect {{count}} days from now on"
+      "shorten_other": "Expect {{count}} days from now on",
+      "tipDays_zero": "Usually on the day you bought it"
     },
     "impact": {
       "title": "Food value and waste",
       "rangeLabel": "Timeframe",
       "rangeMonth": "Month",
-      "range3m": "3M",
+      "range3m": "3 months",
       "rangeYear": "Year",
       "rescuedKicker": "Your savings",
       "howCalculated": "How it's calculated",
@@ -1457,7 +1458,7 @@
       },
       "invite": {
         "title": "Who else lives with you?",
-        "body": "Share a shopping list and see what’s in the fridge. When one person corrects a receipt, Speis remembers it for everyone.\nYou can also invite people later under Household.",
+        "body": "Share a shopping list and see what’s in the fridge. When one person corrects a receipt, Speis remembers it for everyone.\nYou can also invite people later under Settings › Members.",
         "skip": "Skip",
         "later": "Invite later",
         "next": "Next"
@@ -1749,7 +1750,9 @@
       "addText": "Put “{{query}}” on the list",
       "categorySub": "{{items}}, all places · soonest first",
       "backToHave": "Back to Do I have",
-      "nothing": "None of this at home."
+      "nothing": "None of this at home.",
+      "emptyTitle": "Nothing at home yet",
+      "emptyBody": "What you unpack is listed here by kind. You can already search."
     }
   },
   "takeOut": {
