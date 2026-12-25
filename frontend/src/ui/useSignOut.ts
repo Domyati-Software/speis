@@ -24,11 +24,10 @@ export function useSignOut() {
 
   const endSession = async (gaveUp: AbortSignal) => {
     if (!(await endToast())) return "unsaved";
-    // Without this, signing off would turn off this phone's reminders and then fail to sign out.
+    // Signing off ends this phone's reminders. Nobody who stays may lose them.
     if (!navigator.onLine) return "offline";
     gaveUp.throwIfAborted();
     await signOff(data).catch(() => undefined);
-    gaveUp.throwIfAborted();
     await data.signOut(gaveUp);
     return "out";
   };

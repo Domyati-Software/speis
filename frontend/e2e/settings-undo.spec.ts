@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { chooseLanguage, day, foodId, join, sendCommands, signIn } from "./support";
+import { chooseLanguage, day, fakePush, foodId, join, sendCommands, signIn } from "./support";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -620,4 +620,49 @@ test("a change the server answers late is saved, and the person stays signed in"
   await expect(signOutButton(page)).toBeVisible();
   await expect(page.getByRole("link", { name: /^Orte/ })).not.toContainText("Vorratskammer");
   expect(writes.filter((write) => write.includes("/api/auth"))).toEqual([]);
+});
+
+/** Signs this phone up for reminders, as the browser sees it. */
+async function takeReminders(page: Page) {
+  await page.evaluate(async () => {
+    await (await navigator.serviceWorker.ready).pushManager.subscribe();
+  });
+}
+
+const getsReminders = (page: Page) =>
+  page.evaluate(
+    async () =>
+      (await (await navigator.serviceWorker.ready).pushManager.getSubscription()) !== null,
+  );
+
+test("a person who cannot sign out offline keeps this phone's reminders", async ({ page }) => {
+  await fakePush(page, "granted");
+  await settings(page);
+  await takeReminders(page);
+  await page.context().setOffline(true);
+  await signOutButton(page).press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
+  expect(await getsReminders(page)).toBe(true);
+});
+
+test("a person whose change the server answers late keeps this phone's reminders", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await fakePush(page, "granted");
+  const { household } = await settings(page);
+  await takeReminders(page);
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await toSettings(page);
+  const { asked, release } = await silence(page, "**/locations/*");
+  await signOutButton(page).press("Enter");
+  await expect.poll(() => asked).toEqual(["DELETE"]);
+  await page.clock.fastForward(10_000);
+  await expect(page.getByRole("alert")).toHaveText(OFFLINE);
+  const answered = page.waitForResponse((response) => response.request().method() === "DELETE");
+  release();
+  await (await answered).finished();
+  await expect.poll(async () => (await placesOf(page, household)).length).toBe(2);
+  expect(await getsReminders(page)).toBe(true);
 });

@@ -1075,6 +1075,25 @@ test("the tallest toast stays below an iPhone's notch", async ({ page }) => {
   expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(notch);
 });
 
+test("close stands in the same place in a short toast without undo, and works", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/settings/receipt-shortcut`);
+  await page.getByRole("button", { name: "Neuer Link" }).click();
+  await expect(undoOf(page)).toBeVisible();
+  const place = await boxOf(closeOf(page));
+  await undoOf(page).click();
+  await page.getByRole("button", { name: "Link kopieren" }).click();
+  const copied = page.getByRole("status").filter({ hasText: "Link kopiert" });
+  await expect(copied).toBeVisible();
+  await expect(undoOf(page)).toBeHidden();
+  expect(await boxOf(closeOf(page))).toEqual(place);
+  await closeOf(page).tap(LONG_BEFORE_ITS_TIME);
+  await expect(copied).toBeHidden(LONG_BEFORE_ITS_TIME);
+});
+
 test("close works beside two actions and three lines under a notch, 320 px", async ({ page }) => {
   await page.setViewportSize(SMALL_PHONE);
   const cdp = await page.context().newCDPSession(page);
