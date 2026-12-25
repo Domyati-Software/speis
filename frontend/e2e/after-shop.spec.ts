@@ -226,6 +226,31 @@ test("without a phone signed up, the card offers the check but no reminder", asy
   await expect(notice).toBeVisible();
 });
 
+test("the card stands under the household's name on Home, in the first column on a desk", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId);
+  await addReceipt(page);
+  const name = page.getByRole("heading", { level: 1 });
+  const food = page.getByRole("heading", { name: "Bald essen" });
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(card(page)).toHaveCount(1);
+    await expect
+      .poll(async () => (await boxOf(card(page))).y)
+      .toBeGreaterThan((await boxOf(name)).y);
+    expect((await boxOf(food)).y).toBeGreaterThan((await boxOf(card(page))).y);
+  }
+  expect((await boxOf(card(page))).width).toBeLessThan(640);
+
+  // Another tab still shows it once, so an open question is not lost on the way.
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+  await expect(page).toHaveURL(/\/inventory/);
+  await expect(card(page)).toHaveCount(1);
+});
+
 test("a receipt with nothing to ask about shows no card", async ({ page }) => {
   await signIn(page);
   await addReceipt(page);

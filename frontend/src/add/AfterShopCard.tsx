@@ -33,18 +33,33 @@ const REMINDER = `${ACTION} action-outline min-w-max grow basis-[calc(50%-0.25re
  * After a receipt was added: steps through the older lots it probably replaced one at a time, and
  * offers the fridge check now, a configurable quick reminder, or a custom time picker. Every
  * answer is one tap, and none is needed: what stays unanswered is asked by the next fridge check.
- * A reminder that is booked shows on Eat soon until it goes out, with a way to cancel it.
+ * A reminder that is booked shows on Home until it goes out, with a way to cancel it.
+ *
+ * Home places it among its notices, under the household's name. Every other tab gets it above
+ * the page.
  */
-export function AfterShopCard({ householdId }: { householdId: string }) {
+export function AfterShopCard({
+  householdId,
+  place,
+}: {
+  householdId: string;
+  place: "home" | "tab";
+}) {
   const today = useToday();
   const shop = useShopState(householdId, today);
-  const onEatSoon = useMatch({
+  const onHome = useMatch({
     from: "/h/$householdId/_tabs/",
     shouldThrow: false,
     select: () => true,
   });
-  if (!shop && !onEatSoon) return null;
-  return <AfterShopCardBody householdId={householdId} today={today} />;
+  if (place === "tab" && (onHome || !shop)) return null;
+  return (
+    <AfterShopCardBody
+      householdId={householdId}
+      today={today}
+      className={place === "tab" ? "mx-4 mt-4" : ""}
+    />
+  );
 }
 
 function defaultCustomTime(delayMinutes: number): string {
@@ -144,7 +159,15 @@ function PickReminderTimeSheet({
   );
 }
 
-function AfterShopCardBody({ householdId, today }: { householdId: string; today: IsoDate }) {
+function AfterShopCardBody({
+  householdId,
+  today,
+  className,
+}: {
+  householdId: string;
+  today: IsoDate;
+  className: string;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const { me, household, activeShop, view, now } = useAfterShopView(householdId, today);
@@ -195,7 +218,7 @@ function AfterShopCardBody({ householdId, today }: { householdId: string; today:
     <section
       ref={listMotion}
       aria-label={t("afterShop.label")}
-      className="card-reveal surface-group mx-4 mt-4 flex flex-col overflow-hidden"
+      className={`card-reveal surface-group flex flex-col overflow-hidden ${className}`}
     >
       {activeShop && (
         <div className="flex items-center gap-2 px-3.5 pt-1.5">

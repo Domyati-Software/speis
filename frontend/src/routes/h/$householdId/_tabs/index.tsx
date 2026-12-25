@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { AfterShopCard } from "../../../../add/AfterShopCard";
 import { EbonImports } from "../../../../add/EbonImports";
 import { useAfterShopView } from "../../../../add/useAfterShop";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
@@ -26,8 +27,8 @@ export const Route = createFileRoute("/h/$householdId/_tabs/")({
  * and how the month is going. The statistics follow, and from a tablet up they stand beside the
  * food as a dashboard.
  *
- * What came in or went stale leads the page, above the food: receipts first, then a fridge check
- * that is due. Both change what the answers under them say.
+ * What came in or went stale leads the page, above the food: receipts and the questions after a
+ * shop first, then a fridge check that is due. They change what the answers under them say.
  */
 function Home() {
   const { householdId } = Route.useParams();
@@ -38,7 +39,7 @@ function Home() {
   const { trips } = useTrips(householdId);
   const shopping = useShopping(householdId).data;
   const checkDue = useCheckCount(householdId);
-  // The card after a shop stands above Home and may ask about the same food already.
+  // The card after a shop may ask about the same food already.
   const asked = useAfterShopView(householdId, today).view?.coversCheck ?? false;
   if (!items || !household)
     return (
@@ -62,6 +63,7 @@ function Home() {
           })
         }
       />
+      <AfterShopCard householdId={householdId} place="home" />
       <EbonImports householdId={householdId} />
       {checkDue > 0 && !asked && <FridgeCheckNotice householdId={householdId} count={checkDue} />}
       <FirstReceiptRecap householdId={householdId} />

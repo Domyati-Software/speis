@@ -14,7 +14,7 @@ function TabsLayout() {
       <UpdateBanner />
       <AppHeader householdId={householdId} />
       <main className="frame-wide pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-4 lg:pb-12">
-        <AfterShopCard householdId={householdId} />
+        <AfterShopCard householdId={householdId} place="tab" />
         <Outlet />
       </main>
     </>
