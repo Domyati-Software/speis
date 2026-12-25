@@ -1,3 +1,4 @@
+/// <reference lib="esnext.temporal" />
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   addMember,
@@ -98,6 +99,37 @@ test.describe("screenshots of home", () => {
     await seedLivedInHousehold(page, householdId, { thisMonth: false });
     await page.goto(`/h/${householdId}`);
     await capture(page, "month-open-phone-full", trend(page));
+  });
+
+  test("the first day of a month, with last month's recap to share", async ({ page }) => {
+    const householdId = await signIn(page, person());
+    // Noon on the first, or this moment while that is still to come: the server counts the months
+    // by its own clock, and nothing may happen after its now.
+    const real = Temporal.Now.zonedDateTimeISO();
+    const noon = real.with({ day: 1, hour: 12, minute: 0, second: 0 });
+    const now = Temporal.ZonedDateTime.compare(noon, real) > 0 ? real : noon;
+    await page.clock.setFixedTime(now.epochMilliseconds);
+    await seedLivedInHousehold(page, householdId, { thisMonth: false, now });
+    await page.goto(`/h/${householdId}`);
+    const recap = page.getByRole("region", { name: /-Rückblick$/ });
+    const share = recap.getByRole("button", { name: "Teilen", exact: true });
+    await expect(share).toBeEnabled();
+    await capture(page, "recap-phone-full", trend(page));
+    await page.setViewportSize({ width: 320, height: 680 });
+    await capture(page, "recap-phone-320-full", trend(page));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "recap-desktop-full", trend(page));
+
+    await page.setViewportSize(PHONE);
+    await share.click();
+    const sheet = page.getByRole("dialog", { name: "Ersparnis teilen", exact: true });
+    await capture(page, "recap-share-phone-fold", sheet.getByRole("img"));
+    await sheet.getByRole("button", { name: "Schließen", exact: true }).click();
+
+    await page.goto(`/h/${householdId}/settings`);
+    await chooseLanguage(page, "English");
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    await capture(page, "recap-phone-en-full", trend(page));
   });
 
   test("an established household whose stock is empty", async ({ page }) => {
