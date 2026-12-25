@@ -1156,8 +1156,15 @@ test("close works beside two actions and three lines under a notch, 320 px", asy
     await addOf(page, id, "Joghurt", { food_id }),
   ]);
   await page.reload();
+  await expect(page.getByRole("button", { name: `Aufessen · ${LONG_NAME}` })).toBeVisible();
+  const held = await holdAnswer(page);
   await eat(page, LONG_NAME);
+  await held.arrived();
+  const places = async () => [await boxOf(undoOf(page)), await boxOf(closeOf(page))];
+  const before = await places();
+  held.answer();
   await expect(stopOf(page)).toBeVisible();
+  expect(await places()).toEqual(before);
   expect(await expectReadable(page, "zur Einkaufsliste hinzugefügt")).toEqual({ cut: false });
   expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(notch);
   await closeOf(page).tap();

@@ -755,6 +755,10 @@ test("two changes with a lost answer are both named in one message", async ({ pa
 });
 
 test("a change that was sent and one that was not each say how they ended", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const cdp = await page.context().newCDPSession(page);
+  const notch = 47;
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: notch } });
   const { leave, asked, lose, kinds } = await signOutAfterTwo(page);
   const close = page.getByRole("button", { name: "Meldung schließen" });
   const spot = await close.boundingBox();
@@ -762,8 +766,9 @@ test("a change that was sent and one that was not each say how they ended", asyn
   await leave();
   await lose();
   await expect(alertOf(page)).toHaveText(`${OFFLINE} ${notConfirmed(PANTRY)} ${notSaved(FRIDGE)}`);
-  // The message is far longer than the one before, and close is still where it was.
+  // The message is far longer than the one before. It grew down, and close is where it was.
   await expect.poll(() => close.boundingBox()).toEqual(spot);
+  expect((await alertOf(page).boundingBox())?.y).toBeGreaterThanOrEqual(notch);
   await expectWhole(page);
   expect(asked).toEqual(["DELETE"]);
   await page.context().setOffline(false);
