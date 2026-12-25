@@ -7,13 +7,7 @@ from itertools import pairwise
 
 from speis.domain import VARIANT_LENGTH
 from speis.foods.product_text import fold, words
-from speis.receipts.claims import (
-    amounts,
-    excludes,
-    read_claims,
-    sounds_like_a_claim,
-    unsupported_nutrients,
-)
+from speis.receipts.claims import evidence, is_sensitive, unsupported_claims
 
 # Words that claim nothing about the product, also in a brand's name: "Dr. Oetker", "Ritter Sport".
 _LITTLE_WORDS = frozenset(
@@ -47,38 +41,6 @@ def stands_for(printed: str, word: str) -> bool:
     return cut or inside or (len(word) > 2 and word in printed) or ends_in_it
 
 
-# Told apart by few letters: `GES.` can be gesalzen and gesüßt.
-_SEASONED = ("gesalzen", "gesuesst", "gezuckert", "geschwefelt")
-_OPPOSITE = re.compile(r"un|ent(?!en)")
-
-
-def _supports(token: str, word: str) -> bool:
-    """`stands_for`, but `GESALZEN` is no `Ungesalzen` and `ENTKOFFEINIERT` no `Koffein`."""
-    if not stands_for(token, word):
-        return False
-    printed, meant = _OPPOSITE.match(token), _OPPOSITE.match(word)
-    if (printed and printed[0]) != (meant and meant[0]):
-        return False
-    core = _OPPOSITE.sub("", word, count=1) if meant else word
-    if not any(core.startswith(seasoned) for seasoned in _SEASONED):
-        return True
-    cut = _OPPOSITE.sub("", token, count=1) if printed else token
-    return [other for other in _SEASONED if other.startswith(cut) or cut.startswith(other)] == [
-        other for other in _SEASONED if core.startswith(other)
-    ]
-
-
-def _unsaid_claims(printed: str, variety: str) -> list[str]:
-    """The claims about diet or allergies in the variety that the line does not make. A wrong one
-    misleads someone who must avoid the food, so what cannot be read for sure counts as unsaid."""
-    line, said = read_claims(printed), read_claims(variety)
-    whole = {letters(word) for word in printed.split()} | set(line.others)
-    unsaid = [word for word in said.others if sounds_like_a_claim(word) and word not in whole]
-    if not said.clear or (said.made and not line.clear):
-        unsaid.append(variety)
-    return unsaid + [f"{of} {how}" for how, of in sorted(said.made - line.made)]
-
-
 def _explains(token: str, first: str, second: str) -> bool:
     """Whether a token is short for two words at once, as `GAT` is for `Guten Appetit`. One that
     already stands for either word says nothing about the other."""
@@ -89,18 +51,6 @@ def _explains(token: str, first: str, second: str) -> bool:
 
 def _figures(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:\.\d+)?", text.replace(",", ".")))
-
-
-def _same_amounts(printed: str, variety: str) -> bool:
-    """A percentage has to measure what the line's does. One the line prints bare stays bare, and a
-    till may leave out the sign: `H-MILCH 1,5` is `1,5 %`."""
-    line = amounts(printed)
-    signed = {figure for figure, _ in line}
-
-    def bare(figure: str) -> bool:
-        return figure not in signed or (figure, "fett") in line or figure == "100"
-
-    return all((figure, of) in line or (not of and bare(figure)) for figure, of in amounts(variety))
 
 
 def _names_another(tokens: Sequence[str], usual: Sequence[str], variety: str) -> bool:
@@ -140,22 +90,23 @@ def variety_faults(
     if any(letters(kind) and _names_another(tokens, usual, kind) for kind in given):
         faults.append("is not the one the line names")
     given_words = {letters(word) for kind in given for word in kind.split()}
-    if not _same_amounts(unsized, variety):
-        faults.append("measures something the line does not")
-    unsaid = _unsaid_claims(unsized, variety)
-    others = read_claims(variety).others
-    # What the line says it is without is no sign of it: `OHNE KOFFEIN` is not `Mit Koffein`.
-    line = read_claims(unsized)
-    tokens = [token for token in tokens if any(token in word for word in line.left)]
-    unsaid += unsupported_nutrients(unsized, variety, others)
+    unsaid = unsupported_claims(unsized, usual, variety)
+    # `OHNE GRAETEN` is no sign of `Mit Gräten`.
+    tokens = [letters(token) for token in words(evidence(unsized))]
     known = _LITTLE_WORDS | given_words | {letters(store)}
+    # Without the claims, which are checked above: `Bio-Haselnuss` still has to name the nut.
+    others = [
+        letters("".join(piece for piece in words(word) if not is_sensitive(piece)))
+        for word in variety.split()
+    ]
     pairs = list(pairwise(others))
     for index, word in enumerate(others):
         near = pairs[max(index - 1, 0) : index + 1]
-        if excludes(line, word) or (
-            word not in known
+        if (
+            word
+            and word not in known
             and not any(
-                _supports(token, word) or any(_explains(token, *pair) for pair in near)
+                stands_for(token, word) or any(_explains(token, *pair) for pair in near)
                 for token in tokens
             )
         ):

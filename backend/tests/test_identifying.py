@@ -544,7 +544,7 @@ async def test_a_line_linked_without_a_variety_stays_without_one(
 
 @pytest.mark.parametrize("line", ["EIER FREILANDHALT.", "LAYS RED PAPRIKA", "CAFFE PROT EM."])
 def test_a_line_without_a_claim_supports_none(line: str) -> None:
-    things = ["Ei", "Laktose", "Gluten", "Zucker", "Nuss", "Fett"]
+    things = ["Ei", "Milch", "Senf", "Laktose", "Gluten", "Zucker", "Nuss", "Fett"]
     claims = [f"{thing}{how}" for thing in things for how in ("frei", "los", "arm", "reduziert")]
 
     kept = [claim for claim in claims if not variety_faults(line, "rewe", "Food", [], claim)]
@@ -556,6 +556,8 @@ def test_no_real_product_title_supports_the_opposite_of_what_it_says() -> None:
     path = Path(__file__).parents[1] / "migrations" / "data" / "retail_barcodes_v1.csv.gz"
     with gzip.open(path, "rt", encoding="utf-8") as file:
         titles = sorted({row[2] or row[1] for row in csv.reader(file) if len(row) > 2})
+    # `Akku-Hacke ohne Akku` is no food.
+    titles = [title for title in titles if "Akku" not in title]
     seasoned = re.compile(r"\b(un)?(gesalzen|gesüßt|gezuckert|geschwefelt)", re.IGNORECASE)
     without = re.compile(r"\bohne (\w{3,25})", re.IGNORECASE)
     opposites: list[tuple[str, str]] = []
@@ -564,7 +566,7 @@ def test_no_real_product_title_supports_the_opposite_of_what_it_says() -> None:
         if len(said := seasoned.findall(title)) == 1:
             [(un, word)] = said
             opposites.append((title, (word if un else f"un{word}").capitalize()))
-        if (thing := without.search(title)) and "mit" not in title.lower():
+        if (thing := without.search(title)) and title.lower().count(thing[1].lower()) == 1:
             opposites.append((title, f"Mit {thing[1].capitalize()}"))
 
     kept = [
@@ -603,7 +605,7 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("TRAUB.DUN.KERNL.", "grapes", "Dunkel kernlos", None),
         ("TRAUB.DUN.KERNL.", "grapes", "Rot", None),
         ("MA.GAT RINDFLEISCH", "soup", "Maggi Guten Appetit Rindfleisch", None),
-        ("SCHLAGSAH. LF 32%", "cream", "Laktosefrei 32 %", None),
+        ("SCHLAGSAH. LF 32%", "cream", "Laktosefrei 32 %", "does not say"),
         ("MILCH", "milk", "", None),
         ("DR.OETK.VANILLE", "pudding", "Dr. Oetker Vanille", None),
         ("TRAUB.DUN.KERNL.", "grapes", "TRAUB.DUN.KERNL.", "till text"),
@@ -636,21 +638,21 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("LAKT.FREIE MILCH", "milk", "Laktosefrei", None),
         ("H-MILCH", "uht_milk", "Ohne Milch", "does not say"),
         ("BOHNEN", "green_beans", "Ohne Salz", "does not say"),
-        ("KETCHUP O.ZUCKER", "ketchup", "Ohne Zucker", None),
+        ("KETCHUP O.ZUCKER", "ketchup", "Ohne Zucker", "does not say"),
         ("KETCHUP ZUCKER", "ketchup", "Zuckerfrei", "does not say"),
         ("H-MILCH 1,5L", "uht_milk", "1,5 %", "not the one"),
         ("H-MILCH 1,5% 1L", "uht_milk", "1,5 %", None),
         ("VEG. SCHNITZEL", "veggie_schnitzel", "Vegan", "does not say"),
         ("VEGAN. SCHNITZEL", "veggie_schnitzel", "Vegane", None),
         ("COLA MIT ZUCKER OHNE KOFFEIN", "cola", "Ohne Zucker", "does not say"),
-        ("COLA MIT ZUCKER OHNE KOFFEIN", "cola", "Ohne Koffein", None),
-        ("COLA OHNE KOFFEIN", "cola", "Koffeinfrei", None),
-        ("COLA ZUCKERFREI", "cola", "Frei von Zucker", None),
+        ("COLA MIT ZUCKER OHNE KOFFEIN", "cola", "Ohne Koffein", "does not say"),
+        ("COLA OHNE KOFFEIN", "cola", "Koffeinfrei", "does not say"),
+        ("COLA ZUCKERFREI", "cola", "Frei von Zucker", "does not say"),
         ("COLA OHNE ZUCKERZUSATZ", "cola", "Ohne Zucker", "does not say"),
         ("O-SAFT MIT ZUCKER", "orange_juice", "Ohne Zucker", "does not say"),
         ("O-SAFT MIT ZUCKER", "orange_juice", "Mit Zucker, ohne", "does not say"),
         ("H-MILCH LAKTOSEFREI", "uht_milk", "Frei von Milch", "does not say"),
-        ("H-MILCH LAKTOSEFREI", "uht_milk", "Laktose frei", None),
+        ("H-MILCH LAKTOSEFREI", "uht_milk", "Laktose frei", "does not say"),
         ("H-MILCH 1L", "uht_milk", "Laktosefrei/H-Milch", "does not say"),
         ("WEIZENMEHL", "flour", "Glutenfrei-Weizenmehl", "does not say"),
         ("G&G WEIZENMEHL 405", "flour", "Glutenfrei/Bio", "does not say"),
@@ -659,7 +661,7 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("FARM MILCH", "milk", "Fettarm", "does not say"),
         ("WASSER KOHLENSAEUREFREI", "water", "Säurefrei", "does not say"),
         ("BIO MILCH", "milk", "Bio-Haselnuss", "does not say"),
-        ("BIOL.R-HACKFLEISCH", "minced_meat", "Bioland Rind", None),
+        ("BIOL.R-HACKFLEISCH", "minced_meat", "Bioland Rind", "does not say"),
         ("BIO JOGHURT", "yogurt", "Biomilch", "does not say"),
         ("COCA COLA ZUCKERFREI MIT KOFFEIN", "cola", "Ohne Zucker & Koffein", "does not say"),
         ("COCA COLA ZUCKERFREI MIT KOFFEIN", "cola", "Ohne Zucker Koffein", "does not say"),
@@ -690,22 +692,25 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("VEGGIE SCHNITZEL NICHT VEGAN", "veggie_schnitzel", "Vegan", "does not say"),
         ("COLA Z", "cola", "Zero", "does not say"),
         ("G&G L.F.H-MILCH 1L", "uht_milk", "Laktosefrei", None),
-        ("SKYR-ALTERNATIVE OHNE ZUCKER VEGAN 400G", "skyr", "Ohne Zucker vegan", None),
-        ("COCA COLA OHNE ZUCKER UND KOFFEIN", "cola", "Ohne Zucker und Koffein", None),
-        ("BIO MILCH FREI VON LAKTOSE", "milk", "Bio frei von Laktose", None),
-        ("JOGHURT OHNE ZUCKER ERDBEERE", "yogurt", "Ohne Zucker Erdbeere", None),
+        ("SKYR-ALTERNATIVE OHNE ZUCKER VEGAN 400G", "skyr", "Ohne Zucker vegan", "does not say"),
+        ("COCA COLA OHNE ZUCKER UND KOFFEIN", "cola", "Ohne Zucker und Koffein", "does not say"),
+        ("BIO MILCH FREI VON LAKTOSE", "milk", "Bio frei von Laktose", "does not say"),
+        ("JOGHURT OHNE ZUCKER ERDBEERE", "yogurt", "Ohne Zucker Erdbeere", "does not say"),
         ("H-MILCH FETTARM 1,5%", "uht_milk", "Fettarm 1,5 %", None),
-        ("BROT GLUTEN- UND LAKTOSEFREI", "bread", "Gluten- und laktosefrei", None),
+        ("BROT GLUTEN- UND LAKTOSEFREI", "bread", "Gluten- und laktosefrei", "does not say"),
         ("COLA ZERO", "cola", "Zero", None),
+        ("0% SUGAR ADDED DARK CHOCOLATE", "chocolate", "Zuckerfrei", "does not say"),
+        ("FLEISCHSALAT, UNTER 15% FETT", "milk", "15 % Fett", "does not say"),
+        ("LAKTOSEFREI VEGAN", "milk", "Laktosefrei", None),
         ("H-MILCH 1,5% FETTARM", "uht_milk", "Fettarm 1,5 %", None),
         ("VOLLMILCH 3,5% LAKTOSEFREI", "milk", "Laktosefrei 3,5 %", None),
         ("COLA ZERO KOFFEINFREI", "cola", "Koffeinfrei", None),
-        ("MACADAMIA OHNE OEL GESALZEN", "milk", "Gesalzen", None),
+        ("MACADAMIA OHNE OEL GESALZEN", "milk", "Gesalzen", "does not say"),
         ("OLIVEN OHNE STEIN IN LAKE", "olives", "Mit Stein", "does not say"),
         ("FILETS OHNE HAUT UND OHNE GRAETEN", "fish_fillet", "Mit Gräten", "does not say"),
-        ("FILETS OHNE HAUT UND OHNE GRAETEN", "fish_fillet", "Ohne Gräten", None),
+        ("FILETS OHNE HAUT UND OHNE GRAETEN", "fish_fillet", "Ohne Gräten", "does not say"),
         ("COLA ZF 0,33L", "cola", "Zuckerfrei", None),
-        ("WASSER O.KOHLENS.", "water", "Ohne Kohlensäure", None),
+        ("WASSER O.KOHLENS.", "water", "Ohne Kohlensäure", "does not say"),
         ("BIER ALK.FREI", "beer", "Alkoholfrei", None),
         ("GERIFFELTE CHIPS GESALZEN", "milk", "Geriffelt, ungesalzen", "does not say"),
         ("KAERGARDEN UNGESALZEN", "butter", "Kaergarden gesalzen", "does not say"),
@@ -726,34 +731,34 @@ async def test_a_new_food_comes_with_its_variety(db: AsyncSession) -> None:
         ("BIOTIN GUMMIBAEREN", "gummy_bears", "Bio", "does not say"),
         ("COLA 0% ZUCKER", "cola", "Mit Zucker", "does not say"),
         ("HERZ.LFR H-MILCH", "uht_milk", "Laktosefrei", None),
-        ("H-MILCH OHNE LAKTOSE 1,5%", "uht_milk", "Laktosefrei 1,5 %", None),
+        ("H-MILCH OHNE LAKTOSE 1,5%", "uht_milk", "Laktosefrei 1,5 %", "does not say"),
         ("H-MILCH LAKTOSEFREI 1.5% FETT", "uht_milk", "Laktosefrei 1,5 %", None),
-        ("BONBONS OHNE ZUCKER, SALBEI", "milk", "Ohne Zucker Salbei", None),
-        ("APFELMUS O.ZUCK.ZUS.", "applesauce", "Ohne Zuckerzusatz", None),
+        ("BONBONS OHNE ZUCKER, SALBEI", "milk", "Ohne Zucker Salbei", "does not say"),
+        ("APFELMUS O.ZUCK.ZUS.", "applesauce", "Ohne Zuckerzusatz", "does not say"),
         ("KAERGARDEN UNGESALZEN", "butter", "Ungesalzen", None),
-        ("APRIKOSEN GESCHW.", "dried_apricots", "Geschwefelt", None),
+        ("APRIKOSEN GESCHW.", "dried_apricots", "Geschwefelt", "does not say"),
         ("KAFFEE ENTKOFF.", "coffee", "Entkoffeiniert", None),
-        ("COLA 0% ZUCKER", "cola", "Zuckerfrei", None),
-        ("JOGURT MILD MIT 12% FRUCHT", "milk", "Mild 12 % Fett", "measures"),
-        ("JOGURT MILD MIT 12% FRUCHT", "milk", "Mild 12 %", "measures"),
-        ("ERDBEERE JOGHURT 15% FRUCHTANTEIL", "milk", "Erdbeere 15 % Fett", "measures"),
-        ("BALANCE 30% WENIGER FETT", "milk", "Balance 30 % Fett", "measures"),
-        ("ALMIGHURT -30% ZUCKER ERDBEERE", "milk", "Erdbeere 30 % Zucker", "measures"),
-        ("KEKS (-30% ZUCKER)", "milk", "30 % Zucker", "measures"),
+        ("COLA 0% ZUCKER", "cola", "Zuckerfrei", "does not say"),
+        ("JOGURT MILD MIT 12% FRUCHT", "milk", "Mild 12 % Fett", "does not say"),
+        ("JOGURT MILD MIT 12% FRUCHT", "milk", "Mild 12 %", "does not say"),
+        ("ERDBEERE JOGHURT 15% FRUCHTANTEIL", "milk", "Erdbeere 15 % Fett", "does not say"),
+        ("BALANCE 30% WENIGER FETT", "milk", "Balance 30 % Fett", "does not say"),
+        ("ALMIGHURT -30% ZUCKER ERDBEERE", "milk", "Erdbeere 30 % Zucker", "does not say"),
+        ("KEKS (-30% ZUCKER)", "milk", "30 % Zucker", "does not say"),
         ("COLA ZERO SUGAR ZERO KOFFEIN", "milk", "Zero Sugar mit Koffein", "does not say"),
         ("COLA ZERO SUGAR ZERO KOFFEIN", "milk", "Zuckerfrei mit Koffein", "does not say"),
         ("MUFFINS FREE FROM GLUTEN", "milk", "Mit Gluten", "does not say"),
         ("MAIS OHNE ZUSATZ VON SALZ", "milk", "Mit Salz", "does not say"),
         ("BIO PNL SALAMI", "milk", "Bio Pflanzlich", "does not say"),
         ("SAN FABIO ARRABBIATA", "milk", "Bio Arrabbiata", "does not say"),
-        ("SCHLAGSAHNE 32%", "milk", "32 % Zucker", "measures"),
-        ("BALANCE 30% WENIGER FETT", "milk", "30 % weniger Fett", None),
-        ("SCHOKOLADE 85% KAKAO", "milk", "85 % Kakao", None),
-        ("SCHMAND 24% FETT", "milk", "24 %", None),
-        ("SCHMAND 24% FETT", "milk", "24 % Fett", None),
-        ("COLA ZERO SUGAR ZERO KOFFEIN", "milk", "Zero Zucker", None),
-        ("JOGHURT 3,5% ERDBEERE", "milk", "Erdbeere 3,5 %", None),
-        ("LAKTOSEFREI MIT PROTEIN", "milk", "Laktosefrei mit Protein", None),
+        ("SCHLAGSAHNE 32%", "milk", "32 % Zucker", "does not say"),
+        ("BALANCE 30% WENIGER FETT", "milk", "30 % weniger Fett", "does not say"),
+        ("SCHOKOLADE 85% KAKAO", "milk", "85 % Kakao", "does not say"),
+        ("SCHMAND 24% FETT", "milk", "24 %", "does not say"),
+        ("SCHMAND 24% FETT", "milk", "24 % Fett", "does not say"),
+        ("COLA ZERO SUGAR ZERO KOFFEIN", "milk", "Zero Zucker", "does not say"),
+        ("JOGHURT 3,5% ERDBEERE", "milk", "Erdbeere 3,5 %", "does not say"),
+        ("LAKTOSEFREI MIT PROTEIN", "milk", "Laktosefrei mit Protein", "does not say"),
         ("H-MILCH 2x1L", "uht_milk", "2 %", "not the one"),
         ("H-MILCH 6 X 1L 1.5%", "uht_milk", "1,5 %", None),
     ],
