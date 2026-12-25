@@ -612,8 +612,9 @@ test("leaving the app deletes a storage place for good, so its undo goes too", a
   const id = await signIn(page);
   await page.goto(`/h/${id}/settings/locations`);
   await page.getByRole("button", { name: "Ändern", exact: true }).click();
-  await page.getByRole("button", { name: "Vorratskammer löschen" }).click();
-  await expect(undoOf(page)).toBeVisible();
+  await page.getByRole("button", { name: "Vorratskammer löschen" }).press("Enter");
+  // Focus stops the toast's time, so only leaving can end it.
+  await undoOf(page).focus();
   const deleted = page.waitForRequest((request) => request.method() === "DELETE");
   await leaveAndComeBack(page);
   await deleted;

@@ -303,11 +303,7 @@ function Unpack({
   useEffect(() => {
     primeAudio();
     window.addEventListener("pointerdown", primeAudio, { once: true });
-    document.documentElement.style.setProperty("--sync-offset", "92px");
-    return () => {
-      window.removeEventListener("pointerdown", primeAudio);
-      document.documentElement.style.removeProperty("--sync-offset");
-    };
+    return () => window.removeEventListener("pointerdown", primeAudio);
   }, []);
 
   const undoCommands = (entry: SessionEntry) => {
@@ -368,7 +364,6 @@ function Unpack({
 
   /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. */
   const saveAndLeave = (toEatSoon = false) => {
-    document.documentElement.style.removeProperty("--sync-offset");
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
       const committed = commitDraft();
