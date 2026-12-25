@@ -8,9 +8,15 @@ type Saved = PersistedClient["clientState"]["queries"][number];
 
 const refusedBy = (error: unknown) => error instanceof ApiError && isRefusal(error.status);
 
-/** A request for this answer failed for good, and the server did not refuse it. */
-export const gaveUp = ({ state }: Query) =>
-  state.status === "error" && state.fetchStatus === "idle" && !refusedBy(state.error);
+/**
+ * This answer is shown, but the last request for it failed for good without a refusal. One that never
+ * arrived does not count: its screen offers a retry, which asking again would take away.
+ */
+export const outdated = ({ state }: Query) =>
+  state.data !== undefined &&
+  state.status === "error" &&
+  state.fetchStatus === "idle" &&
+  !refusedBy(state.error);
 
 /**
  * Decides which answers the device keeps. An answer stays until a newer one replaces it or the

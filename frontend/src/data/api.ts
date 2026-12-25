@@ -13,13 +13,13 @@ export class ApiError extends Error {
   }
 }
 
-/** The person may not have what they asked for, for example after they left the household. */
-export const isRefusal = (status: number) => [401, 403, 404].includes(status);
-
 function detailOf(error: unknown): string | null {
   if (error && typeof error === "object" && "detail" in error) return String(error.detail);
   return null;
 }
+
+/** The person may not have what they asked for, for example after they left the household. */
+export const isRefusal = (status: number) => [401, 403, 404].includes(status);
 
 async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   const { data, error, response } = await call;

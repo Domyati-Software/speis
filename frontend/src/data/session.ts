@@ -5,7 +5,7 @@ import { del, get, update } from "idb-keyval";
 import { releasePreviousDevice } from "../pwa/push";
 import { createApiData } from "./api";
 import type { Speis } from "./queries";
-import { createSavedAnswers, gaveUp } from "./savedAnswers";
+import { createSavedAnswers, outdated } from "./savedAnswers";
 import type { ApiMe } from "./speis";
 import { createSync, keys, restoreCachedMe } from "./sync";
 
@@ -128,7 +128,7 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
 
   // Without a connection at launch, TanStack Query never notices that one returns.
   function refresh() {
-    void queryClient.refetchQueries({ type: "active", predicate: gaveUp });
+    void queryClient.refetchQueries({ type: "active", predicate: outdated });
   }
   window.addEventListener("online", refresh);
 

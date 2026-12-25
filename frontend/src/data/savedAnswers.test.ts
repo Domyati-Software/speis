@@ -2,7 +2,7 @@ import { dehydrate, hydrate, QueryClient, type QueryKey } from "@tanstack/react-
 import type { PersistedClient } from "@tanstack/react-query-persist-client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { ApiError } from "./api";
-import { createSavedAnswers } from "./savedAnswers";
+import { createSavedAnswers, outdated } from "./savedAnswers";
 
 const START = Date.parse("2026-12-25T12:00:00Z");
 const noConnection = new TypeError("Failed to fetch");
@@ -191,4 +191,19 @@ test("fresh answers replace saved ones after the device's clock was corrected ba
   await tab.ask(me, meIn("home"));
   await tab.ask(stock, "bread");
   expect(saved(stock)).toBe("bread");
+});
+
+test.each([
+  ["an answer whose request failed", "milk", noConnection, true],
+  ["an answer whose request the server failed", "milk", new ApiError(503, null), true],
+  ["an answer that just arrived", "milk", "oats", false],
+  ["an answer the server refuses", "milk", new ApiError(404, null), false],
+  ["an answer that never arrived, whose screen offers a retry", noConnection, noConnection, false],
+])("asks again by itself: %s", async (_, first, second, asksAgain) => {
+  const tab = openTab();
+  await tab.ask(stock, first);
+  at(1);
+  await tab.ask(stock, second);
+  const query = tab.client.getQueryCache().find({ queryKey: stock });
+  expect(query && outdated(query)).toBe(asksAgain);
 });

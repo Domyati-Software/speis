@@ -67,7 +67,6 @@ async function savedHome(page: Page): Promise<string> {
  * answer once more and saved that. The page's clock runs ahead through the seconds between tries.
  * The pages still load, as the service worker serves them in production. */
 async function openWithoutConnection(page: Page, path: string) {
-  await page.goto("/impressum");
   const before = (await savedAnswers(page)).failures;
   await page.goto(path);
   await expect(food(page, "Milch")).toBeVisible();
