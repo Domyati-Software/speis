@@ -152,22 +152,6 @@ export function toHousehold(
   };
 }
 
-/** For an answer without statistics: the last known ones stay. */
-export function keepStatistics(next: Household, known: Household | undefined): Household {
-  if (!known) return next;
-  return {
-    ...next,
-    thisMonth: known.thisMonth,
-    lastMonth: known.lastMonth,
-    rescuedThisWeek: known.rescuedThisWeek,
-    weekStreak: known.weekStreak,
-    weekKept: known.weekKept,
-    totalAdded: known.totalAdded,
-    impactThisMonth: known.impactThisMonth,
-    impactLastMonth: known.impactLastMonth,
-  };
-}
-
 function memberOf(household: Household, userId: string | null | undefined): Member | null {
   return household.members.find((m) => m.id === userId) ?? null;
 }

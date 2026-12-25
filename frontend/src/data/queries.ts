@@ -34,7 +34,6 @@ import { ApiError } from "./api";
 import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
-  keepStatistics,
   toCategories,
   toFoods,
   toHistory,
@@ -100,9 +99,7 @@ export const householdQuery = (speis: Speis, queryClient: QueryClient, household
         speis.data.stats(householdId).catch(() => undefined),
         queryClient.ensureQueryData(meQuery(speis.data)),
       ]);
-      const next = toHousehold(detail, stats, me?.id ?? "");
-      if (stats) return next;
-      return keepStatistics(next, queryClient.getQueryData(keys.household(householdId)));
+      return toHousehold(detail, stats, me?.id ?? "");
     },
     refetchOnMount: "always",
   });
@@ -866,9 +863,22 @@ export function useHouseholdAdmin(householdId: string) {
       // A refresh that began before this change still holds the household as it was. Stop it, or
       // it ends later and puts the old copy back.
       await queryClient.cancelQueries({ queryKey: keys.household(householdId) });
-      receive<Household>(queryClient, keys.household(householdId), (old) =>
-        keepStatistics(toHousehold(detail, undefined, meId), old),
-      );
+      receive<Household>(queryClient, keys.household(householdId), (old) => {
+        const next = toHousehold(detail, undefined, meId);
+        return old
+          ? {
+              ...next,
+              thisMonth: old.thisMonth,
+              lastMonth: old.lastMonth,
+              rescuedThisWeek: old.rescuedThisWeek,
+              weekStreak: old.weekStreak,
+              weekKept: old.weekKept,
+              totalAdded: old.totalAdded,
+              impactThisMonth: old.impactThisMonth,
+              impactLastMonth: old.impactLastMonth,
+            }
+          : next;
+      });
       void queryClient.invalidateQueries({ queryKey: keys.me });
       void queryClient.invalidateQueries({ queryKey: keys.foods(householdId) });
     },

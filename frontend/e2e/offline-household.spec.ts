@@ -189,20 +189,6 @@ async function savedMembership(page: Page, browser: Browser) {
   };
 }
 
-test("the weekly streak stays when the statistics cannot be read", async ({ page, context }) => {
-  await savedHome(page);
-  const streak = (on: Page) => on.getByText("Serie: 1 Woche");
-  await expect(streak(page)).toBeVisible();
-  await page.route("**/stats", (route) => route.fulfill({ status: 500, json: {} }));
-  await page.reload({ waitUntil: "networkidle" });
-  await expect(food(page, "Milch")).toBeVisible();
-  await expect(streak(page)).toBeVisible();
-  await cutOff(context);
-  const fresh = await context.newPage();
-  await fresh.goto("/open/home");
-  await expect(streak(fresh)).toBeVisible();
-});
-
 /** Opens the list of a household the device knows is gone, without a connection. */
 async function expectGone(context: BrowserContext, { own, list }: { own: string; list: string }) {
   await cutOff(context);
