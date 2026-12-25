@@ -1,5 +1,18 @@
 import type { Language } from "./model";
 
+export type ImpactRange = "month" | "3m" | "year";
+
+export function isImpactRange(value: unknown): value is ImpactRange {
+  return value === "month" || value === "3m" || value === "year";
+}
+
+/** How a food was saved, as the report names it. */
+export const SAVE_LABELS = {
+  use_up: "flows.impact.savedEaten",
+  freeze: "flows.impact.savedFrozen",
+  avoid_duplicate: "flows.impact.savedAvoided",
+} as const;
+
 export function formatMoney(
   cents: number,
   currency: string,

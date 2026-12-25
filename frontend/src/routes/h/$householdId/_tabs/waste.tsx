@@ -1,21 +1,27 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { setShelfLifeCommand } from "../../../../data/commands";
 import { localDate } from "../../../../data/map";
 import { useFoodMap, useHousehold, useImpact } from "../../../../data/queries";
+import { FoodRow } from "../../../../ui/FoodRow";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney, formatMonthName, formatWastedMoney } from "../../../../ui/impactFormat";
-import { type FoodChoice, formatDate, type IsoDate, shortNames } from "../../../../ui/model";
+import {
+  formatMoney,
+  formatMonthName,
+  formatWastedMoney,
+  type ImpactRange,
+  isImpactRange,
+  SAVE_LABELS,
+} from "../../../../ui/impactFormat";
+import { formatDate, type IsoDate } from "../../../../ui/model";
 import { Back, TabPage } from "../../../../ui/Page";
 import {
   Avatar,
   SectionTitle,
   Segmented,
   SkeletonList,
-  Tile,
   useLanguage,
-  useLotName,
   useName,
 } from "../../../../ui/parts";
 import { Sheet } from "../../../../ui/Sheet";
@@ -24,16 +30,11 @@ import { useUndoable } from "../../../../ui/toast";
 import { type ShelfLifeFix, shorterShelfLife } from "../../../../ui/wasteFix";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/waste")({
+  // `range` opens the report on the period a preview on Home was about.
+  validateSearch: (search: Record<string, unknown>): { range?: ImpactRange } =>
+    isImpactRange(search.range) ? { range: search.range } : {},
   component: ImpactPage,
 });
-
-type ImpactRange = "month" | "3m" | "year";
-
-const SAVE_LABELS = {
-  use_up: "flows.impact.savedEaten",
-  freeze: "flows.impact.savedFrozen",
-  avoid_duplicate: "flows.impact.savedAvoided",
-} as const;
 
 const COLORS = {
   eaten: "var(--brand-ink)",
@@ -56,7 +57,7 @@ function ImpactPage() {
   const { householdId } = Route.useParams();
   const language = useLanguage();
 
-  const [range, setRange] = useState<ImpactRange>("month");
+  const [range, setRange] = useState<ImpactRange>(Route.useSearch().range ?? "month");
   const [selectedMonthIdx, setSelectedMonthIdx] = useState<number>(5);
   const [showMethod, setShowMethod] = useState(false);
   const impact = useImpact(householdId, range).data;
@@ -435,63 +436,6 @@ function ImpactPage() {
         </Sheet>
       )}
     </TabPage>
-  );
-}
-
-function FoodRow({
-  householdId,
-  food,
-  variant = null,
-  units = 1,
-  detail,
-  aside,
-  below,
-}: {
-  householdId: string;
-  food: FoodChoice | undefined;
-  variant?: string | null;
-  units?: number;
-  detail: string;
-  aside: ReactNode;
-  /** An action for this food, under the row and outside its link. */
-  below?: ReactNode;
-}) {
-  const lotName = useLotName();
-  const label = food ? lotName(food, variant) : "?";
-  const content = (
-    <>
-      <Tile
-        short={food?.short ?? shortNames("?")}
-        icon={food?.icon ?? null}
-        variant={variant}
-        tile={food?.tile ?? "grey"}
-        size="md"
-        homemade={food?.homemade}
-        count={units}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold">{label}</span>
-        <span className="block truncate text-xs font-semibold text-ink-2">{detail}</span>
-      </span>
-      {aside}
-    </>
-  );
-  const rowClass = "flex min-h-14 items-center gap-3 px-3.5 py-2";
-  return (
-    <div data-motion className="border-divider border-t first:border-t-0">
-      {food ? (
-        <Link
-          to="/h/$householdId/food/$foodId"
-          params={{ householdId, foodId: food.id }}
-          className={`pressable ${rowClass} text-ink no-underline`}
-        >
-          {content}
-        </Link>
-      ) : (
-        <div className={rowClass}>{content}</div>
-      )}
-      {below}
-    </div>
   );
 }
 
