@@ -127,7 +127,7 @@ export function InviteStep({
       {invite && (
         <div className="invite-reveal">
           <div className="overflow-hidden rounded-2xl bg-card">
-            <InviteCode invite={invite} />
+            <InviteCode householdId={householdId} invite={invite} />
           </div>
         </div>
       )}

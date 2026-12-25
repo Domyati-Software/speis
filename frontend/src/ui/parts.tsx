@@ -67,6 +67,8 @@ const TILE_SIZE = {
     className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
     showLabel: true,
   },
+  /** As large as the place it is put in, such as a tile of the mosaic. */
+  fill: { className: "size-full rounded-xl text-lead", showLabel: false },
 };
 
 export function FoodIcon({
@@ -366,6 +368,7 @@ export function SectionTitle({
   children,
   count,
   filter,
+  fold,
   aside,
 }: {
   children: ReactNode;
@@ -373,20 +376,52 @@ export function SectionTitle({
   /** What the rows were filtered by, where they can be. A count that differs because the filter
    * does is not a row coming or going, and stays still. */
   filter?: unknown;
+  /** Makes the heading a button that folds the rows with the id `rows` away. Once they are, it
+   * shows `due`, so food that turned urgent is not out of sight. */
+  fold?: { open: boolean; rows: string; onToggle: () => void; due: ExpiryBadge | null };
   aside?: ReactNode;
 }) {
+  const title = (
+    <>
+      {children}
+      {count !== undefined && (
+        <>
+          {/* Read as "Fridge · 7", the chip being a number without words. */}
+          <span className="sr-only"> · </span>
+          <CountChip count={count} filter={filter} />
+        </>
+      )}
+    </>
+  );
+  if (fold) {
+    return (
+      <h2 className="section-title -my-2 text-ink-3">
+        <button
+          type="button"
+          aria-expanded={fold.open}
+          aria-controls={fold.open ? fold.rows : undefined}
+          onClick={fold.onToggle}
+          className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 text-left"
+        >
+          {title}
+          {!fold.open && fold.due && (
+            <>
+              <span className="sr-only"> · </span>
+              <Pill badge={fold.due} />
+            </>
+          )}
+          <Icon
+            name="chevronDown"
+            size={18}
+            className={`disclosure-chevron mr-3 ml-auto shrink-0 text-ink-2 ${fold.open ? "is-open" : ""}`}
+          />
+        </button>
+      </h2>
+    );
+  }
   return (
     <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
-      <h2 className="section-title flex items-center gap-2">
-        {children}
-        {count !== undefined && (
-          <>
-            {/* Read as "Fridge · 7", the chip being a number without words. */}
-            <span className="sr-only"> · </span>
-            <CountChip count={count} filter={filter} />
-          </>
-        )}
-      </h2>
+      <h2 className="section-title flex items-center gap-2">{title}</h2>
       {aside}
     </div>
   );

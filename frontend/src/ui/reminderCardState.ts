@@ -55,6 +55,11 @@ export function offersCheck(card: ReminderCard): boolean {
   return card.kind !== "hidden" && card.kind !== "ios-home-screen";
 }
 
+/** Whether the card answers a tap from this visit. It then stays until the person closes it. */
+export function answersTap(card: ReminderCard): boolean {
+  return card.kind === "registering" || card.kind === "failed" || card.kind === "done";
+}
+
 export function reminderCard(inputs: ReminderCardInputs): ReminderCard {
   const { attempt } = inputs;
   if (attempt === "closed") return HIDDEN;

@@ -25,7 +25,10 @@ test("with a place selected, the check on Inventory is a check of that place", a
   // The usual check never asks about the freezer.
   await expect(page.getByRole("link", { name: "Kühlschrank-Check", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: /^Gefrierfach · 2/ }).click();
+  await page
+    .getByRole("group", { name: "Ort", exact: true })
+    .getByRole("button", { name: /^Gefrierfach · 2/ })
+    .click();
   await page.getByRole("link", { name: "Gefrierfach prüfen · 2" }).click();
 
   await expect(page).toHaveURL(`/h/${householdId}/check?location=${freezer}`);
@@ -41,7 +44,10 @@ test("with a place selected, the check on Inventory is a check of that place", a
 
   // Everything there was seen today, so the usual check is back.
   await page.goto(`/h/${householdId}/inventory`);
-  await page.getByRole("button", { name: /^Gefrierfach · 2/ }).click();
+  await page
+    .getByRole("group", { name: "Ort", exact: true })
+    .getByRole("button", { name: /^Gefrierfach · 2/ })
+    .click();
   await expect(page.getByRole("link", { name: "Kühlschrank-Check", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /Gefrierfach prüfen/ })).toHaveCount(0);
 });

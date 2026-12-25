@@ -1,18 +1,22 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
-import { useHousehold, useStock } from "../../../../data/queries";
+import { useHousehold, useStock, useWaitingReceipts } from "../../../../data/queries";
 import { CookTonight } from "../../../../recipes/CookTonight";
-import { AssistantPromo } from "../../../../ui/AssistantPromo";
+import { ShareLastMonth } from "../../../../share/ShareSavings";
+import { AssistantCard, useAssistantOffer } from "../../../../ui/AssistantPromo";
 import { BasketCard } from "../../../../ui/BasketCard";
+import { useDismissed } from "../../../../ui/dismissed";
 import { ExpiredPrompt } from "../../../../ui/ExpiredPrompt";
-import { FirstCheck } from "../../../../ui/FirstCheck";
+import { CheckBody, CheckCard, useCheckOffer } from "../../../../ui/FirstCheck";
 import { FirstReceiptRecap } from "../../../../ui/FirstReceiptRecap";
 import { FirstRun } from "../../../../ui/FirstRun";
+import { checkIsDue } from "../../../../ui/firstCheckState";
+import { type HomeBanner, homeBanners } from "../../../../ui/homeBanner";
 import { Icon } from "../../../../ui/Icon";
-import { formatMoney } from "../../../../ui/impactFormat";
+import { formatMoney, formatMonthName } from "../../../../ui/impactFormat";
 import {
   daysBetween,
   formatDate,
@@ -20,13 +24,14 @@ import {
   type Household,
   type IsoDate,
   type Language,
+  recapMonth,
   type StockItem,
   type UrgencyGroup,
 } from "../../../../ui/model";
 import { TabPage } from "../../../../ui/Page";
 import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
-import { ReminderCard } from "../../../../ui/ReminderCard";
-import { offersCheck } from "../../../../ui/reminderCardState";
+import { ReminderCard, useReminderOffer } from "../../../../ui/ReminderCard";
+import { answersTap, offersCheck } from "../../../../ui/reminderCardState";
 import { useStockList } from "../../../../ui/StockList";
 import { WeekStreak } from "../../../../ui/WeekStreak";
 
@@ -41,49 +46,29 @@ function MonthlyRecap({
   household,
   today,
   language,
+  onDismiss,
 }: {
   householdId: string;
   household: Household | undefined;
   today: IsoDate;
   language: Language;
+  onDismiss: () => void;
 }) {
   const { t } = useTranslation();
-  const [year = 2026, month = 1, day = 1] = today.split("-").map(Number);
-  const key = `speis:recapDismissed:${householdId}:${year}-${month}`;
-  const [dismissed, setDismissed] = useState(() => {
-    try {
-      return localStorage.getItem(key) === "1";
-    } catch {
-      return false;
-    }
-  });
   const impact = household?.impactLastMonth;
-  if (dismissed || day > 3 || !impact || impact.savedCents <= 0) return null;
-
-  const prevMonthName = new Intl.DateTimeFormat(language, {
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 2, 1)));
-
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      localStorage.setItem(key, "1");
-    } catch {
-      // Ignore storage errors.
-    }
-  };
+  const lastMonth = recapMonth(impact, today);
+  if (!impact || !lastMonth) return null;
 
   return (
     <div className="relative flex flex-col gap-1.5 surface-report p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-extrabold uppercase tracking-[0.04em] text-chart-eaten">
-          {t("flows.impact.recapKicker", { month: prevMonthName })}
+          {t("flows.impact.recapKicker", { month: formatMonthName(lastMonth, language, "long") })}
         </span>
         <button
           type="button"
           aria-label={t("flows.impact.recapDismiss")}
-          onClick={dismiss}
+          onClick={onDismiss}
           className="pressable -m-2 flex size-11 items-center justify-center rounded-full text-on-forest"
         >
           <Icon name="close" size={16} />
@@ -100,21 +85,116 @@ function MonthlyRecap({
           })}
         </span>
       </Link>
+      {impact.month && <ShareLastMonth householdId={householdId} month={impact.month} />}
     </div>
   );
 }
 
-/** The reminder offer, with the check before the next shop inside it or in its place. */
-function Reminders({ householdId, stock }: { householdId: string; stock: readonly StockItem[] }) {
+/**
+ * What `homeBanners` picks to show under the food. The offers and what was closed live here, not
+ * in the cards, so the next banner follows as soon as one is done.
+ */
+function SecondaryBanners({
+  householdId,
+  household,
+  stock,
+}: {
+  householdId: string;
+  household: Household | undefined;
+  stock: readonly StockItem[] | undefined;
+}) {
+  const navigate = useNavigate();
+  const language = useLanguage();
+  const today = useToday();
+  const receipts = useWaitingReceipts(householdId);
+  const { card, loading: cardLoading, ...reminder } = useReminderOffer(householdId, stock);
+  const check = useCheckOffer(householdId, offersCheck(card) ? "card" : "home");
+  const [year, month] = today.split("-").map(Number);
+  const [recapDismissed, dismissRecap] = useDismissed(
+    `speis:recapDismissed:${householdId}:${year}-${month}`,
+  );
+  const reminders = card.kind !== "hidden" || check.view.kind !== "hidden";
+  const [inviteDismissed, dismissInvite] = useDismissed(`speis:inviteDismissed:${householdId}`);
+  const assistant = useAssistantOffer(householdId);
+
+  const banners = homeBanners(
+    {
+      // A receipt thrown away keeps the slot until its undo has passed.
+      waitingReceipts: receipts.isLoading ? undefined : (receipts.data?.length ?? 0) > 0,
+      monthlyRecap:
+        household && recapMonth(household.impactLastMonth, today) !== null && !recapDismissed,
+      reminders: reminders || (cardLoading || check.loading ? undefined : false),
+      invite: household?.needsInvite && !inviteDismissed,
+      assistant: assistant.offered,
+    },
+    checkIsDue(check.view) || answersTap(card),
+  );
+  const show = (banner: HomeBanner) => {
+    switch (banner) {
+      case "waitingReceipts":
+        return (
+          <WaitingReceipts
+            householdId={householdId}
+            onReview={(receipt) =>
+              void navigate({
+                to: "/h/$householdId/add",
+                params: { householdId },
+                search: { receipt: receipt.id },
+              })
+            }
+          />
+        );
+      case "monthlyRecap":
+        return (
+          <MonthlyRecap
+            householdId={householdId}
+            household={household}
+            today={today}
+            language={language}
+            onDismiss={dismissRecap}
+          />
+        );
+      case "reminders":
+        if (!stock) return null;
+        return card.kind === "hidden" ? (
+          <CheckCard householdId={householdId} stock={stock} offer={check} />
+        ) : (
+          <ReminderCard card={card} {...reminder}>
+            <CheckBody householdId={householdId} stock={stock} offer={check} />
+          </ReminderCard>
+        );
+      case "invite":
+        return <InviteBanner householdId={householdId} onDismiss={dismissInvite} />;
+      case "assistant":
+        return <AssistantCard householdId={householdId} onDismiss={assistant.dismiss} />;
+    }
+  };
+  return banners.map((banner) => <Fragment key={banner}>{show(banner)}</Fragment>);
+}
+
+function InviteBanner({ householdId, onDismiss }: { householdId: string; onDismiss: () => void }) {
+  const { t } = useTranslation();
   return (
-    <ReminderCard
-      householdId={householdId}
-      stock={stock}
-      extra={(card) =>
-        offersCheck(card) && <FirstCheck householdId={householdId} stock={stock} place="card" />
-      }
-      otherwise={<FirstCheck householdId={householdId} stock={stock} place="home" />}
-    />
+    <section className="flex items-center gap-1 rounded-2xl border border-line bg-panel pr-1 text-brand-ink dark:bg-card">
+      <Link
+        to="/h/$householdId/guide"
+        params={{ householdId }}
+        search={{ topic: "invite" }}
+        className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-2xl py-2 pl-3.5 text-control font-extrabold text-brand-ink no-underline"
+      >
+        <Icon name="people" size={20} className="shrink-0" />
+        <span className="min-w-0 flex-1">{t("household.invite")}</span>
+        <Icon name="chevronRight" size={18} className="shrink-0 text-ink-2" />
+      </Link>
+      <button
+        type="button"
+        aria-label={t("household.inviteDismiss")}
+        onClick={onDismiss}
+        className="pressable icon-button"
+      >
+        <Icon name="close" size={18} />
+      </button>
+    </section>
   );
 }
 
@@ -128,7 +208,6 @@ function EatSoon() {
   const empty = (stock.data?.length ?? 0) === 0;
   const groups = groupByUrgency(stock.data ?? [], today);
   const urgent = groups.today.length + groups.next3.length > 0;
-  const navigate = useNavigate();
   return (
     <TabPage width="wide">
       <header className="flex items-center justify-between gap-3">
@@ -183,39 +262,13 @@ function EatSoon() {
       ) : (
         <NothingUrgent householdId={householdId} later={[...groups.week, ...groups.later]} />
       )}
-      <WaitingReceipts
-        householdId={householdId}
-        onReview={(receipt) =>
-          void navigate({
-            to: "/h/$householdId/add",
-            params: { householdId },
-            search: { receipt: receipt.id },
-          })
-        }
-      />
-
-      <EbonImports key={householdId} householdId={householdId} />
-      {stock.data && <Reminders householdId={householdId} stock={stock.data} />}
-
-      <MonthlyRecap
+      <SecondaryBanners
+        key={householdId}
         householdId={householdId}
         household={household}
-        today={today}
-        language={language}
+        stock={stock.data}
       />
-
-      {!stock.isPending && <AssistantPromo householdId={householdId} placement="home" />}
-      {household?.needsInvite && (
-        <Link
-          to="/h/$householdId/guide"
-          params={{ householdId }}
-          search={{ topic: "invite" }}
-          className="pressable action-secondary action-compact"
-        >
-          <Icon name="people" size={20} />
-          {t("household.invite")}
-        </Link>
-      )}
+      <EbonImports key={`ebons-${householdId}`} householdId={householdId} />
       {stock.data && <ExpiredPrompt householdId={householdId} items={stock.data} />}
     </TabPage>
   );

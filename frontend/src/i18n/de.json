@@ -205,6 +205,8 @@
     "noMatches": "Keine passenden Lebensmittel",
     "searchAll": "Alle Lebensmittel durchsuchen",
     "emptyLocation": "Hier ist nichts.",
+    "filterByCategory": "Nach Kategorie filtern",
+    "removeFilter": "Filter „{{name}}“ entfernen",
     "clearFilters": "Filter zurücksetzen"
   },
   "check": {
@@ -540,7 +542,10 @@
     "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
+    "inviteDismiss": "Einladungshinweis ausblenden",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
+    "inviteExpired": "Diese Einladung ist abgelaufen.",
+    "inviteAgain": "Neue Einladung erstellen",
     "inviteValid": "Alle mit dem Link können bis {{day}}, 24 Uhr beitreten.",
     "yours": "Deine Haushalte",
     "hub": {
@@ -1066,6 +1071,10 @@
     "noDate": "Ohne Datum",
     "check": "Prüfen",
     "overdue": "Abgelaufen",
+    "due_one": "{{count}} fällig",
+    "due_other": "{{count}} fällig",
+    "toCheck_one": "{{count}} prüfen",
+    "toCheck_other": "{{count}} prüfen",
     "today": "Heute",
     "tomorrow": "Morgen"
   },
@@ -1127,6 +1136,38 @@
     "m1000": {
       "title": "1.000 Dinge im Blick!",
       "body": "Küchen-Legende. Tausend Dinge im Griff — dein Biomüll kennt dich kaum noch."
+    }
+  },
+  "shareCard": {
+    "share": "Teilen",
+    "save": "Bild speichern",
+    "copy": "Bild kopieren",
+    "imageCopied": "Bild kopiert",
+    "textCopied": "Als Text kopiert",
+    "shareFailed": "Teilen ging nicht. Speichere das Bild und verschick es dann.",
+    "failed": "Das Bild ließ sich nicht erstellen.",
+    "monthly": {
+      "title": "Ersparnis teilen",
+      "saved": "gespart",
+      "rescued_one": "Artikel gerettet",
+      "rescued_other": "Artikel gerettet",
+      "avoided_one": "nicht doppelt gekauft",
+      "avoided_other": "nicht doppelt gekauft",
+      "combined_one": "gerettet oder nicht doppelt gekauft",
+      "combined_other": "gerettet oder nicht doppelt gekauft",
+      "used": "gegessen oder eingefroren"
+    },
+    "milestone": {
+      "title": "Meilenstein teilen",
+      "line": "Unser Vorrat hat keine blinden Flecken mehr."
+    },
+    "invite": {
+      "open": "QR-Code zeigen",
+      "title": "Einladung als Karte",
+      "subtitle": "Zum Scannen hinhalten oder verschicken.",
+      "heading": "Komm in unseren Haushalt",
+      "hint": "Scanne den Code mit deiner Handykamera",
+      "validUntil": "Gültig bis {{day}}, 24 Uhr"
     }
   },
   "flows": {
@@ -1340,8 +1381,31 @@
       "rescuedKicker": "Eure Ersparnis",
       "howCalculated": "So wird gerechnet",
       "saved": "Warenwert",
-      "rescuedItems_one": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
-      "rescuedItems_other": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
+      "rescued": {
+        "period": {
+          "month": "Diesen Monat",
+          "3m": "In den letzten 3 Monaten",
+          "year": "In den letzten 12 Monaten"
+        },
+        "pastPeriod": {
+          "month": "Im {{month}}",
+          "3m": "In den 3 Monaten bis {{month}}",
+          "year": "In den 12 Monaten bis {{month}}"
+        },
+        "headline_one": "{{period}} {{count}} Artikel gerettet",
+        "headline_other": "{{period}} {{count}} Artikel gerettet",
+        "combined_one": "{{period}} {{count}} Artikel gerettet oder nicht doppelt gekauft",
+        "combined_other": "{{period}} {{count}} Artikel gerettet oder nicht doppelt gekauft",
+        "onlyAvoided_one": "{{period}} {{count}} Artikel nicht doppelt gekauft",
+        "onlyAvoided_other": "{{period}} {{count}} Artikel nicht doppelt gekauft",
+        "none": "{{period}} noch nichts gerettet",
+        "nonePast": "{{period}} nichts gerettet",
+        "avoided_one": "Dazu {{count}} Artikel nicht doppelt gekauft",
+        "avoided_other": "Dazu {{count}} Artikel nicht doppelt gekauft",
+        "including": "Darunter {{names}}",
+        "more_one": "{{count}} weiteres Lebensmittel",
+        "more_other": "{{count}} weitere Lebensmittel"
+      },
       "emptyHero": "Hier seht ihr, was ihr spart, wenn ihr Lebensmittel rechtzeitig esst, einfriert oder nicht doppelt kauft.",
       "usageTitle": "Was aus eurem Essen wurde",
       "usageHeadline": "{{pct}} % gegessen oder eingefroren",
@@ -2297,7 +2361,14 @@
   },
   "firstCheck": {
     "stale": "Um {{time}} gibt es keine Erinnerung mehr. Wähle eine neue Uhrzeit:",
-    "staleBooked": "Um {{time}} gibt es keine Erinnerung mehr, so entfällt der Check.",
+    "dropped": {
+      "time": "Um {{time}} gibt es keine Erinnerung mehr, so entfällt der Check.",
+      "paused": "Bis dahin pausieren deine Erinnerungen, so entfällt der Check.",
+      "expiry": "Für diesen Haushalt sind die Ablauferinnerungen aus, so entfällt der Check.",
+      "fridgeCheck": "Für diesen Haushalt ist die Erinnerung an den Kühlschrank-Check aus, so entfällt der Check vor dem Einkauf.",
+      "device": "Gerade bekommt keins deiner Geräte Erinnerungen, so entfällt der Check."
+    },
+    "settings": "Erinnerungen ändern",
     "waiting": "Gebucht, sobald Erinnerungen an sind.",
     "label": "Check vor dem Einkauf",
     "offer": "Vor dem Einkauf einmal nach {{name}} fragen? {{when}}",

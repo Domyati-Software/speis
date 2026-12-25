@@ -7,11 +7,19 @@ import type { IsoDate, Language, StockItem } from "./model";
 export type Place = "card" | "home" | "settings";
 
 /**
+ * Why the server would drop a booking when its time comes, as far as the app can tell ahead: its
+ * time is no longer one of the person's reminder times, reminders are paused past its day, the
+ * household has expiry reminders or fridge checks off, which the check needs both, or no device
+ * receives them. The server decides in `due_checks.py`.
+ */
+export type DropReason = "time" | "paused" | "expiry" | "fridgeCheck" | "device";
+
+/**
  * What to show of the household's check. "offer" is the opt-in, from the lots, days and times of
  * `options`, with its pickers once `checked`; `waiting` while it is ticked and waits for
  * reminders to come on before it is booked. "booked" is the person's own booking, which they can
- * only cancel; "taken" another member's booking. `stale` marks a booking at a time that is no
- * longer one of the person's reminder times: it goes out only once they book another time.
+ * only cancel; "taken" another member's booking. `dropped` says why a
+ * booking would not go out as things are, null when it would.
  */
 export type CheckView =
   | { kind: "hidden" }
@@ -21,9 +29,9 @@ export type CheckView =
       choice: ApiBooking;
       checked: boolean;
       waiting: boolean;
-      stale: boolean;
+      dropped: DropReason | null;
     }
-  | { kind: "booked"; booking: ApiBooking; stale: boolean }
+  | { kind: "booked"; booking: ApiBooking; dropped: DropReason | null }
   | { kind: "taken"; booking: ApiBooking; by: string };
 
 export type CheckViewInputs = {
@@ -38,6 +46,12 @@ export type CheckViewInputs = {
   place: Place;
   /** A browser receives this account's pushes. */
   pushOn: boolean;
+  /** The last day the person's reminders are paused on. */
+  pausedUntil: IsoDate | null;
+  /** This household sends the person expiry reminders. */
+  expiry: boolean;
+  /** This household sends the person fridge checks. */
+  fridgeCheck: boolean;
   /** The person closed the offer on this visit. */
   closed: boolean;
 };
@@ -51,25 +65,49 @@ function suggestion(options: ApiCheckOptions): ApiBooking | null {
   return lot && day && time ? { lot, day, time } : null;
 }
 
+/** The time comes first: whatever else is wrong, the booking needs a new one. */
+function dropReason(
+  { day }: ApiBooking,
+  stale: boolean,
+  inputs: CheckViewInputs,
+): DropReason | null {
+  if (stale) return "time";
+  if (inputs.pausedUntil !== null && day <= inputs.pausedUntil) return "paused";
+  if (!inputs.expiry) return "expiry";
+  if (!inputs.fridgeCheck) return "fridgeCheck";
+  return inputs.pushOn ? null : "device";
+}
+
 export function checkView(inputs: CheckViewInputs): CheckView {
   const { check, place, closed } = inputs;
   if (!check || closed) return HIDDEN;
-  const { booking, stale } = check;
+  const { booking } = check;
+  const booked =
+    check.status === "booked" && booking
+      ? { booking, dropped: dropReason(booking, check.stale, inputs) }
+      : null;
   // The server lists the choices while the offer is open, also for a booking that can change.
   const options = check.options ?? inputs.unticked;
   // On Home, an offer without reminders on would only ever be dropped.
   const offers = place === "card" || (place === "home" && inputs.pushOn);
   if (options && offers && check.status !== "taken") {
-    const offer = { kind: "offer", options, checked: true, waiting: false, stale: false } as const;
-    if (check.status === "booked" && booking) return { ...offer, choice: booking, stale };
+    const offer = { kind: "offer", options, checked: true, waiting: false, dropped: null } as const;
+    // Before the booking: without reminders on, a change to it waits for them too.
     if (inputs.waiting) return { ...offer, choice: inputs.waiting, waiting: true };
+    if (booked) return { ...offer, choice: booked.booking, dropped: booked.dropped };
     const choice = inputs.picked ?? suggestion(options);
     return choice ? { ...offer, choice, checked: false } : HIDDEN;
   }
-  if (check.status === "booked" && booking) return { kind: "booked", booking, stale };
+  if (booked) return { kind: "booked", ...booked };
   if (check.status === "taken" && booking && place !== "home")
     return { kind: "taken", booking, by: check.booked_by ?? "" };
   return HIDDEN;
+}
+
+/** Whether waiting would cost the member the check: it can only be booked or changed for a few
+ * days, and a booking that would be dropped needs them to act. */
+export function checkIsDue(view: CheckView): boolean {
+  return view.kind === "offer" || (view.kind === "booked" && view.dropped !== null);
 }
 
 // Spelled out, as ICU versions disagree on "Mo" and "Mo.".
