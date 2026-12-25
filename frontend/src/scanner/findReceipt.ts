@@ -133,7 +133,9 @@ export function findReceipt(image: Pixels): Found | null {
 }
 
 type Print = { cells: number[]; near: number[]; quad: Quad; spread: number };
-type Sheet = { quad: Quad; edge: number; solid: number };
+/** An outline of a flood, how much the colour changes across it overall (`edge`) and across its
+ * faintest side (`weak`), and the share of it that the flood fills (`solid`). */
+type Sheet = { quad: Quad; edge: number; weak: number; solid: number };
 
 /** The sheet of paper that the print lies on, whether no hand hides part of it, "fills" when the
  * paper fills the frame, or null when no patch around the print is a sheet. */
@@ -162,7 +164,11 @@ function sheetAround(
   if (!sheets.length && fills && print.spread >= SPREAD) return "fills";
   // A hand can hide part of a sheet. A fuller patch carries more evidence of its outline.
   const whole = sheets.filter((sheet) => sheet.solid >= SOLID);
-  const candidates = whole.length ? whole : sheets;
+  const full = whole.length ? whole : sheets;
+  // A sheet ends at an edge on every side. A flood that stops where the paper bends into shade has
+  // a side with none, and `edge` hides it behind the other three.
+  const ended = full.filter((sheet) => sheet.weak >= CLEAR);
+  const candidates = ended.length ? ended : full;
   const clearest = Math.max(...candidates.map((sheet) => sheet.edge));
   const clear = candidates.filter((sheet) => sheet.edge >= clearest * 0.85);
   const smallest = Math.min(...clear.map((sheet) => area(sheet.quad)));
@@ -180,9 +186,9 @@ function sheetAround(
   const sheet = area(quad) < WEDGE * area(rect) ? rect : quad;
   const outline = aroundPrint(grid, sheet, seed);
   if (holds(grid, outline, print.cells) < HOLDS) return null;
-  // Measure the weakest side on the flood quad before `toFrame` can extend a weak side to the
-  // frame border and hide that the flood stopped mid-floor.
-  return { quad: outline, whole: whole.length > 0, weak: weakestSide(grid, best.quad) };
+  // The weakest side is the flood's own: `toFrame` can extend a weak side to the frame border and
+  // hide that the flood stopped mid-floor.
+  return { quad: outline, whole: whole.length > 0, weak: best.weak };
 }
 
 /** The quad with each side that runs through print moved out past it. A row of print runs on
@@ -661,7 +667,7 @@ function paperQuad(
   const chosen = fits ? sides : quad;
   const edge = contrast(grid, chosen);
   if (edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
-  return { quad: chosen, edge, solid };
+  return { quad: chosen, edge, weak: weakestSide(grid, chosen), solid };
 }
 
 /** The share of the `cells` whose middle lies in the quad. */
