@@ -228,7 +228,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
 
   await expect(page.getByRole("img", { name: "Schritt 2 von 3" })).toBeVisible();
   await settledShot(page, "practice-intro");
-  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toHaveText("Zurück");
+  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toBeVisible();
   const sample = page.getByRole("img", { name: "Beispiel-Kassenbon" });
   await expect(sample).toContainText("KÄSEKUCHEN");
   await expect(sample).toContainText("KORNMARKT");

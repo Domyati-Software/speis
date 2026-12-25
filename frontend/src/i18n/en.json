@@ -1094,8 +1094,7 @@
     "offline": "The invite can't be loaded right now. Are you online?",
     "home": "Go to the app",
     "enterCode": "Join with an invite code",
-    "codePlaceholder": "e.g. 4KQ7-M2XD-9HBF-T3WC",
-    "go": "Continue"
+    "codeHint": "The others find the code under Settings › Members."
   },
   "firstRun": {
     "title": "What might you buy twice?",
@@ -1399,9 +1398,6 @@
       "defaultName": "Home",
       "create": "Create household",
       "or": "or",
-      "joinLabel": "Join with an invite code",
-      "join": "Join",
-      "joinHint": "Your partner finds the code under Household.",
       "failed": "That did not work. Try again.",
       "demo": {
         "loading": "Loading the sample receipt…",

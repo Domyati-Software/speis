@@ -1094,8 +1094,7 @@
     "offline": "Die Einladung lässt sich gerade nicht laden. Bist du online?",
     "home": "Zur App",
     "enterCode": "Mit Einladungscode beitreten",
-    "codePlaceholder": "z. B. 4KQ7-M2XD-9HBF-T3WC",
-    "go": "Weiter"
+    "codeHint": "Den Code finden die anderen unter Einstellungen › Mitglieder."
   },
   "firstRun": {
     "title": "Was willst du nicht doppelt kaufen?",
@@ -1399,9 +1398,6 @@
       "defaultName": "Zuhause",
       "create": "Haushalt erstellen",
       "or": "oder",
-      "joinLabel": "Mit Einladungscode beitreten",
-      "join": "Beitreten",
-      "joinHint": "Den Code finden die anderen unter Haushalt.",
       "failed": "Das hat nicht geklappt. Versuch es nochmal.",
       "demo": {
         "loading": "Der Beispielbon wird geladen …",
@@ -1461,7 +1457,7 @@
       },
       "invite": {
         "title": "Wer wohnt noch bei dir?",
-        "body": "Ihr seht denselben Vorrat und dieselbe Einkaufsliste. Wenn jemand einen Bon korrigiert, merkt sich Speis das für alle.\nDu kannst auch später unter „Haushalt“ einladen.",
+        "body": "Ihr seht denselben Vorrat und dieselbe Einkaufsliste. Wenn jemand einen Bon korrigiert, merkt sich Speis das für alle.\nDu kannst auch später unter Einstellungen › Mitglieder einladen.",
         "skip": "Überspringen",
         "later": "Später einladen",
         "next": "Weiter"
