@@ -12,7 +12,8 @@ import { SMALL_BUTTON, useCopy } from "./parts";
 
 type Invite = components["schemas"]["InviteOut"];
 
-/** A created invite. Once it has expired, nothing sends it any more and a new one takes its place. */
+/** A created invite: its code, until when anyone can join with it, and the ways to send it. Once it
+ * has expired, nothing sends it any more and a new one takes its place. */
 export function InviteCode({
   householdId,
   invite: created,
@@ -20,26 +21,105 @@ export function InviteCode({
   householdId: string;
   invite: Invite;
 }) {
-  // Stays when the invite expires or is replaced while its card is open.
+  const { t } = useTranslation();
   const [showCard, setShowCard] = useState(false);
+  const closeCard = () => setShowCard(false);
   const renewal = useCreateInvite(householdId);
   const invite = renewal.data ?? created;
-  return useExpired(invite.expires_at) ? (
-    <ExpiredInvite renewal={renewal} showCard={showCard} setShowCard={setShowCard} />
-  ) : (
-    <OpenInvite invite={invite} showCard={showCard} setShowCard={setShowCard} />
+  const expired = useExpired(invite.expires_at);
+  const renew = {
+    icon: "plus",
+    disabled: renewal.isPending,
+    onClick: () => renewal.mutate(),
+    children: t("household.inviteAgain"),
+  } as const;
+  const failed = expired && renewal.isError && (
+    <p role="alert" className="m-0 basis-full text-note font-semibold text-danger-ink">
+      {t("household.inviteFailed")}
+    </p>
+  );
+
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-3">
+      {expired ? (
+        <p className="m-0 basis-full text-control font-semibold text-ink-2">
+          {t("household.inviteExpired")}
+        </p>
+      ) : (
+        <InviteDetails invite={invite} />
+      )}
+      {/* One button for both states. The invite can expire or be renewed while its card is open, and
+       * a sheet gives focus back only to a button that is still on the page. */}
+      <button
+        type="button"
+        disabled={expired && renew.disabled}
+        onClick={expired ? renew.onClick : () => setShowCard(true)}
+        className={`${SMALL_BUTTON} basis-full`}
+      >
+        <Icon name={expired ? renew.icon : "qr"} size={16} />
+        {expired ? renew.children : t("shareCard.invite.open")}
+      </button>
+      {expired ? !showCard && failed : <SendLink url={invite.url} />}
+      {showCard && !expired && <InviteCard invite={invite} onClose={closeCard} />}
+      {showCard && expired && (
+        <Sheet
+          title={t("shareCard.invite.title")}
+          subtitle={t("household.inviteExpired")}
+          surface="card"
+          onClose={closeCard}
+        >
+          <PrimaryButton {...renew} />
+          {failed}
+        </Sheet>
+      )}
+    </div>
   );
 }
 
-type CardToggle = { showCard: boolean; setShowCard: (show: boolean) => void };
-
-/** Its code, until when anyone can join with it, its link to copy or share, and a card with its QR
- * code for someone in the same room. */
-function OpenInvite({ invite, showCard, setShowCard }: { invite: Invite } & CardToggle) {
+function InviteDetails({ invite }: { invite: Invite }) {
   const { t } = useTranslation();
-  const language = useLanguage();
+  const day = relativeDay(invite.last_day, todayIso(), t, useLanguage());
+  return (
+    <span className="basis-full">
+      <span className="block text-note font-bold text-ink-2">{t("household.inviteCode")}</span>
+      <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
+      <span className="block text-xs font-semibold text-ink-2">
+        {t("household.inviteValid", { day })}
+      </span>
+    </span>
+  );
+}
+
+/** Copies or shares the plain link. */
+function SendLink({ url }: { url: string }) {
+  const { t } = useTranslation();
   const copyText = useCopy();
-  const copy = (text: string) => copyText(text, t("household.copied"));
+  const copy = () => copyText(url, t("household.copied"));
+  const share = async () => {
+    const payload = { title: "Speis", text: t("household.shareText"), url };
+    if (navigator.share && navigator.canShare?.(payload) !== false) {
+      await navigator.share(payload).catch(() => undefined);
+    } else {
+      await copy();
+    }
+  };
+  return (
+    <>
+      <button type="button" onClick={() => void copy()} className={`${SMALL_BUTTON} grow`}>
+        <Icon name="copy" size={16} />
+        {t("household.copyLink")}
+      </button>
+      <button type="button" onClick={() => void share()} className={`${SMALL_BUTTON} grow`}>
+        <Icon name="share" size={16} />
+        {t("household.share")}
+      </button>
+    </>
+  );
+}
+
+/** The card with the QR code, for someone in the same room. */
+function InviteCard({ invite, onClose }: { invite: Invite; onClose: () => void }) {
+  const { t } = useTranslation();
   const card = useMemo<ShareCard>(
     () => ({
       kind: "invite",
@@ -49,96 +129,13 @@ function OpenInvite({ invite, showCard, setShowCard }: { invite: Invite } & Card
     }),
     [invite],
   );
-  const day = relativeDay(invite.last_day, todayIso(), t, language);
-  const share = async () => {
-    const payload = { title: "Speis", text: t("household.shareText"), url: invite.url };
-    if (navigator.share && navigator.canShare?.(payload) !== false) {
-      await navigator.share(payload).catch(() => undefined);
-    } else {
-      await copy(invite.url);
-    }
-  };
-
   return (
-    <div className="flex flex-wrap items-center gap-2.5 px-3.5 py-3">
-      <span className="basis-full">
-        <span className="block text-note font-bold text-ink-2">{t("household.inviteCode")}</span>
-        <span className="block text-xl font-extrabold tracking-[0.08em]">{invite.code}</span>
-        <span className="block text-xs font-semibold text-ink-2">
-          {t("household.inviteValid", { day })}
-        </span>
-      </span>
-      <button
-        type="button"
-        onClick={() => setShowCard(true)}
-        className={`${SMALL_BUTTON} basis-full`}
-      >
-        <Icon name="qr" size={16} />
-        {t("shareCard.invite.open")}
-      </button>
-      <button
-        type="button"
-        onClick={() => void copy(invite.url)}
-        className={`${SMALL_BUTTON} grow`}
-      >
-        <Icon name="copy" size={16} />
-        {t("household.copyLink")}
-      </button>
-      <button type="button" onClick={() => void share()} className={`${SMALL_BUTTON} grow`}>
-        <Icon name="share" size={16} />
-        {t("household.share")}
-      </button>
-      {showCard && (
-        <ShareCardSheet
-          card={card}
-          title={t("shareCard.invite.title")}
-          subtitle={t("shareCard.invite.subtitle")}
-          onClose={() => setShowCard(false)}
-        />
-      )}
-    </div>
-  );
-}
-
-function ExpiredInvite({
-  renewal,
-  showCard,
-  setShowCard,
-}: { renewal: ReturnType<typeof useCreateInvite> } & CardToggle) {
-  const { t } = useTranslation();
-  const failed = renewal.isError && (
-    <p role="alert" className="m-0 text-note font-semibold text-danger-ink">
-      {t("household.inviteFailed")}
-    </p>
-  );
-
-  return (
-    <div className="flex flex-col gap-2.5 px-3.5 py-3">
-      <p className="m-0 text-control font-semibold text-ink-2">{t("household.inviteExpired")}</p>
-      <button
-        type="button"
-        disabled={renewal.isPending}
-        onClick={() => renewal.mutate()}
-        className={SMALL_BUTTON}
-      >
-        <Icon name="plus" size={16} />
-        {t("household.inviteAgain")}
-      </button>
-      {!showCard && failed}
-      {showCard && (
-        <Sheet
-          title={t("shareCard.invite.title")}
-          subtitle={t("household.inviteExpired")}
-          surface="card"
-          onClose={() => setShowCard(false)}
-        >
-          <PrimaryButton icon="plus" disabled={renewal.isPending} onClick={() => renewal.mutate()}>
-            {t("household.inviteAgain")}
-          </PrimaryButton>
-          {failed}
-        </Sheet>
-      )}
-    </div>
+    <ShareCardSheet
+      card={card}
+      title={t("shareCard.invite.title")}
+      subtitle={t("shareCard.invite.subtitle")}
+      onClose={onClose}
+    />
   );
 }
 

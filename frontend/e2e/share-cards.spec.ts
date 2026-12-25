@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import type { ShareCard } from "../src/share/cards";
-import { foodId, fridge, keepMonth, sendCommands, signIn } from "./support";
+import { foodId, fridge, keepMonth, sendCommands, signIn, signUp, toHousehold } from "./support";
 
 const wasm = readFileSync(
   createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm"),
@@ -174,6 +174,10 @@ test("the keyboard stays in the sheet while the card is drawn", async ({ page })
   await expect(opener).toBeFocused();
 });
 
+/** Moves the phone's installed clock on to `time`. */
+const phoneAt = async (page: Page, time: number) =>
+  page.clock.fastForward(time - (await page.evaluate(() => Date.now())));
+
 test("an invite that expires while its card is open is replaced, not sent", async ({ page }) => {
   await phoneShareSheet(page, "sends");
   const householdId = await signIn(page);
@@ -183,12 +187,10 @@ test("an invite that expires while its card is open is replaced, not sent", asyn
   const sheet = page.getByRole("dialog", { name: "Einladung als Karte" });
   await expect(sheet.getByRole("img")).toBeVisible();
 
-  const phoneAt = async (time: number) =>
-    page.clock.fastForward(time - (await page.evaluate(() => Date.now())));
   const end = Date.parse(first.expires_at);
-  await phoneAt(end - 60_000);
+  await phoneAt(page, end - 60_000);
   await expect(sheet.getByRole("button", { name: "Teilen", exact: true })).toBeEnabled();
-  await phoneAt(end + 1000);
+  await phoneAt(page, end + 1000);
   await expect(sheet.getByText("Diese Einladung ist abgelaufen.")).toBeVisible();
   await expect(sheet.getByRole("img")).toBeHidden();
   await expect(page.getByRole("button", { name: /Teilen|teilen|kopieren|speichern/ })).toHaveCount(
@@ -207,7 +209,59 @@ test("an invite that expires while its card is open is replaced, not sent", asyn
   const [sent] = await qrText(Buffer.from(file?.bytes ?? []));
   expect(sent).toContain("/invite/");
   expect(sent).not.toBe(first.url);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("button", { name: "QR-Code zeigen" })).toBeFocused();
 });
+
+for (const [place, makeInvite] of [
+  ["settings", async (page: Page) => void (await invite(page, await signIn(page)))],
+  [
+    "the welcome",
+    async (page: Page) => {
+      await signUp(page);
+      await toHousehold(page);
+      await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+      await page.getByRole("button", { name: "Jemanden einladen" }).click();
+    },
+  ],
+] as const) {
+  test(`in ${place}, closing the card of an expired or renewed invite puts focus on its button`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    let end = Date.now();
+    await page.route("**/invites", async (route) => {
+      const response = await route.fetch();
+      end += 86_400_000;
+      const expires_at = new Date(end).toISOString();
+      await route.fulfill({ response, json: { ...(await response.json()), expires_at } });
+    });
+    await makeInvite(page);
+    const show = page.getByRole("button", { name: "QR-Code zeigen" });
+    const renew = page.getByRole("button", { name: "Neue Einladung erstellen" });
+    const sheet = page.getByRole("dialog", { name: "Einladung als Karte" });
+    const expireWithCardOpen = async () => {
+      await show.click();
+      await expect(sheet.getByRole("img")).toBeVisible();
+      await phoneAt(page, end + 1000);
+      await expect(sheet.getByText("Diese Einladung ist abgelaufen.")).toBeVisible();
+    };
+
+    await expireWithCardOpen();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(renew).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expireWithCardOpen();
+    await sheet.getByRole("button", { name: "Neue Einladung erstellen" }).click();
+    await expect(sheet.getByRole("img")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await expect(show).toBeFocused();
+  });
+}
 
 test("closing the share sheet without sending is not an error", async ({ page }) => {
   await phoneShareSheet(page, "closes");
