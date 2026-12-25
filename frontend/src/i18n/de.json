@@ -570,6 +570,8 @@
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
+    "inviteExpired": "Diese Einladung ist abgelaufen.",
+    "inviteAgain": "Neue Einladung erstellen",
     "inviteValid": "Alle mit dem Link können bis {{day}}, 24 Uhr beitreten.",
     "yours": "Deine Haushalte",
     "hub": {
@@ -1123,8 +1125,7 @@
     "offline": "Die Einladung lässt sich gerade nicht laden. Bist du online?",
     "home": "Zur App",
     "enterCode": "Mit Einladungscode beitreten",
-    "codePlaceholder": "z. B. 4KQ7-M2XD-9HBF-T3WC",
-    "go": "Weiter"
+    "codeHint": "Den Code finden die anderen unter Einstellungen › Mitglieder."
   },
   "firstRun": {
     "title": "Was willst du nicht doppelt kaufen?",
@@ -1156,6 +1157,38 @@
     "m1000": {
       "title": "1.000 Dinge im Blick!",
       "body": "Küchen-Legende. Tausend Dinge im Griff — dein Biomüll kennt dich kaum noch."
+    }
+  },
+  "shareCard": {
+    "share": "Teilen",
+    "save": "Bild speichern",
+    "copy": "Bild kopieren",
+    "imageCopied": "Bild kopiert",
+    "textCopied": "Als Text kopiert",
+    "shareFailed": "Teilen ging nicht. Speichere das Bild und verschick es dann.",
+    "failed": "Das Bild ließ sich nicht erstellen.",
+    "monthly": {
+      "title": "Ersparnis teilen",
+      "saved": "gespart",
+      "rescued_one": "Artikel gerettet",
+      "rescued_other": "Artikel gerettet",
+      "avoided_one": "nicht doppelt gekauft",
+      "avoided_other": "nicht doppelt gekauft",
+      "combined_one": "gerettet oder nicht doppelt gekauft",
+      "combined_other": "gerettet oder nicht doppelt gekauft",
+      "used": "gegessen oder eingefroren"
+    },
+    "milestone": {
+      "title": "Meilenstein teilen",
+      "line": "Unser Vorrat hat keine blinden Flecken mehr."
+    },
+    "invite": {
+      "open": "QR-Code zeigen",
+      "title": "Einladung als Karte",
+      "subtitle": "Zum Scannen hinhalten oder verschicken.",
+      "heading": "Komm in unseren Haushalt",
+      "hint": "Scanne den Code mit deiner Handykamera",
+      "validUntil": "Gültig bis {{day}}, 24 Uhr"
     }
   },
   "flows": {
@@ -1357,19 +1390,43 @@
       "nothing": "Nichts weggeworfen.",
       "thrownAway": "weggeworfen",
       "shorten_one": "Künftig mit {{count}} Tag rechnen",
-      "shorten_other": "Künftig mit {{count}} Tagen rechnen"
+      "shorten_other": "Künftig mit {{count}} Tagen rechnen",
+      "tipDays_zero": "Meist am Tag des Einkaufs"
     },
     "impact": {
       "title": "Eure Bilanz",
       "rangeLabel": "Zeitraum",
       "rangeMonth": "Monat",
-      "range3m": "3M",
+      "range3m": "3 Monate",
       "rangeYear": "Jahr",
       "rescuedKicker": "Eure Ersparnis",
       "howCalculated": "So wird gerechnet",
       "saved": "Warenwert",
-      "rescuedItems_one": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
-      "rescuedItems_other": "{{count}} Artikel gerettet oder nicht doppelt gekauft",
+      "rescued": {
+        "period": {
+          "month": "Diesen Monat",
+          "3m": "In den letzten 3 Monaten",
+          "year": "In den letzten 12 Monaten"
+        },
+        "pastPeriod": {
+          "month": "Im {{month}}",
+          "3m": "In den 3 Monaten bis {{month}}",
+          "year": "In den 12 Monaten bis {{month}}"
+        },
+        "headline_one": "{{period}} {{count}} Artikel gerettet",
+        "headline_other": "{{period}} {{count}} Artikel gerettet",
+        "combined_one": "{{period}} {{count}} Artikel gerettet oder nicht doppelt gekauft",
+        "combined_other": "{{period}} {{count}} Artikel gerettet oder nicht doppelt gekauft",
+        "onlyAvoided_one": "{{period}} {{count}} Artikel nicht doppelt gekauft",
+        "onlyAvoided_other": "{{period}} {{count}} Artikel nicht doppelt gekauft",
+        "none": "{{period}} noch nichts gerettet",
+        "nonePast": "{{period}} nichts gerettet",
+        "avoided_one": "Dazu {{count}} Artikel nicht doppelt gekauft",
+        "avoided_other": "Dazu {{count}} Artikel nicht doppelt gekauft",
+        "including": "Darunter {{names}}",
+        "more_one": "{{count}} weiteres Lebensmittel",
+        "more_other": "{{count}} weitere Lebensmittel"
+      },
       "emptyHero": "Hier seht ihr, was ihr spart, wenn ihr Lebensmittel rechtzeitig esst, einfriert oder nicht doppelt kauft.",
       "usageTitle": "Was aus eurem Essen wurde",
       "usageHeadline": "{{pct}} % gegessen oder eingefroren",
@@ -1423,9 +1480,6 @@
       "defaultName": "Zuhause",
       "create": "Haushalt erstellen",
       "or": "oder",
-      "joinLabel": "Mit Einladungscode beitreten",
-      "join": "Beitreten",
-      "joinHint": "Den Code finden die anderen unter Haushalt.",
       "failed": "Das hat nicht geklappt. Versuch es nochmal.",
       "demo": {
         "loading": "Der Beispielbon wird geladen …",
@@ -1485,7 +1539,7 @@
       },
       "invite": {
         "title": "Wer wohnt noch bei dir?",
-        "body": "Ihr seht denselben Vorrat und dieselbe Einkaufsliste. Wenn jemand einen Bon korrigiert, merkt sich Speis das für alle.\nDu kannst auch später unter „Haushalt“ einladen.",
+        "body": "Ihr seht denselben Vorrat und dieselbe Einkaufsliste. Wenn jemand einen Bon korrigiert, merkt sich Speis das für alle.\nDu kannst auch später unter Einstellungen › Mitglieder einladen.",
         "skip": "Überspringen",
         "later": "Später einladen",
         "next": "Weiter"
@@ -1550,7 +1604,7 @@
         "customLabel": "Uhrzeit wählen",
         "allow": "Mitteilungen erlauben",
         "notNow": "Nicht jetzt",
-        "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit unter Haushalt."
+        "confirm": "Dein Handy fragt gleich noch einmal nach. Ändern kannst du das jederzeit in den Einstellungen."
       }
     },
     "reminder": {
@@ -1569,9 +1623,7 @@
       "warningDaysBefore_other": "{{count}} Tage vorher",
       "warningDayOnDate": "Am Ablauftag",
       "warningDayAfter": "Tag danach",
-      "addCustomWarningDay": "Eigene Tage",
       "customWarningDayLabel": "Tage vorher (1–30)",
-      "customWarningDayHint": "Zwischen 1 und 30 Tagen vor dem Ablaufdatum.",
       "duplicateWarningDay": "Dieser Tag ist schon ausgewählt.",
       "removeWarningDay": "{{label}} entfernen",
       "at": "Uhrzeiten",
@@ -1591,13 +1643,7 @@
       "check": "Kühlschrank-Check",
       "checkHint": "Erinnert dich bei {{household}} daran, ältere Vorräte kurz zu prüfen.",
       "checkFrequency": "Häufigkeit",
-      "checkDays_one": "{{count}} Tag",
-      "checkDays_other": "{{count}} Tage",
-      "checkCustom": "Eigene",
       "checkCustomLabel": "Alle wie viele Tage prüfen",
-      "checkCustomUnit": "Tage",
-      "checkCustomSave": "Speichern",
-      "checkCustomRange": "1 bis 60 Tage",
       "checkOnExpiryDays": "An Ablauftagen",
       "checkCombined": "Zusammen",
       "checkSeparate": "Getrennt",
@@ -1631,15 +1677,14 @@
       "afterShopPresetHours_one": "{{count}} Std.",
       "afterShopPresetHours_other": "{{count}} Std.",
       "afterShopCustomLabel": "Eigene Minuten (15–1440)",
-      "afterShopCustomUnit": "Min.",
-      "afterShopCustomSave": "Speichern",
-      "afterShopCustomRange": "Bitte zwischen 15 und 1440 Minuten wählen.",
       "receipts": "Kassenbon-Mitteilungen",
       "receiptsHint": "Bei wartenden Kassenbons und automatisch übernommenen eBons benachrichtigen.",
       "receiptAutoLabel": "Automatische eBons",
       "receiptAutoSilent": "Stumm",
       "receiptAutoSound": "Mit Ton",
-      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen."
+      "receiptAutoHint": "Legt fest, ob automatisch übernommene eBons still oder mit Ton ankommen.",
+      "customRange": "Bitte eine Zahl von {{min}} bis {{max}}.",
+      "minutesUnit": "Min."
     },
     "install": {
       "title": "Speis installieren",
@@ -1786,7 +1831,9 @@
       "addText": "„{{query}}“ auf die Liste",
       "categorySub": "{{items}}, alle Orte · was zuerst abläuft, oben",
       "backToHave": "Zurück zu Hab ich",
-      "nothing": "Davon ist nichts zu Hause."
+      "nothing": "Davon ist nichts zu Hause.",
+      "emptyTitle": "Noch nichts im Vorrat",
+      "emptyBody": "Was du einräumst, steht hier nach Art sortiert. Suchen kannst du auch jetzt schon."
     }
   },
   "takeOut": {
@@ -1794,7 +1841,6 @@
       "eaten": "Wie viele Packungen?",
       "discarded": "Wie viele Packungen wegwerfen?"
     },
-    "menu": "Weitere Aktionen",
     "eaten": "Wie viele davon?",
     "discarded": "Wie viele wegwerfen?",
     "remaining_zero": "Keine übrig",
@@ -1893,7 +1939,7 @@
       "dates": "Kein Datum-Raten",
       "twice": "Kein Doppelkauf",
       "photo": "Ein Foto",
-      "pdf": "Ein PDF",
+      "pdf": "Eine PDF",
       "mail": "Eine Mail",
       "done": "Fertig"
     },
@@ -1911,8 +1957,6 @@
       "fastMore": "Oder gar keins: eBons kommen per Mail"
     },
     "swap": {
-      "title": "Was ihr euch",
-      "accent": "sparen könnt.",
       "elsewhere": "Anderswo",
       "learnOld": "Dasselbe Bonkürzel nächste Woche wieder korrigieren",
       "learnNew": "Einmal korrigieren, für alle",
@@ -1929,10 +1973,12 @@
       "restockOld": "Merken, was leer ist, und aufschreiben",
       "restockNew": "Das Letzte schreibt sich selbst auf",
       "restockBody": "Ist die letzte Packung leer, steht sie auf der gemeinsamen Einkaufsliste. Liegt noch eine zu Hause, kommt sie nicht auf die Liste.",
+      "cookNew": "Kochen bringt den Vorrat auf Stand",
+      "cookBody": "Nach dem Kochen sagt ihr, was leer ist und was übrig blieb. Speis passt den Vorrat an und legt Reste auf Wunsch in den Kühlschrank.",
       "botsNew": "Fragt die KI, die ihr schon nutzt",
       "botsBody": "Gemini, ChatGPT und Claude sehen in euren Vorrat, gleichen eure Rezepte ab und ergänzen die Liste.",
-      "botsMore": "Beispielchat ansehen",
-      "note": "Verglichen mit den öffentlichen Produktseiten von 16 Vorrats- und Einkaufs-Apps am 24. Dezember 2026. Nicht jeder Punkt trifft auf jede App zu.",
+      "syncNew": "Speis fragt, bevor es falsch liegt",
+      "syncBody": "Eine Küche ändert sich, ohne dass es jemand einträgt. Speis fragt nach dem, was länger niemand bestätigt hat. Ein Tipp genügt: noch da, weniger oder weg.",
       "notTitle": "Wann Speis nicht passt",
       "notNutrition": "Ihr wollt Kalorien, Makros oder einen Wochenplan. Speis kennt, was zu Hause liegt.",
       "notStores": "Ihr kauft außerhalb von Deutschland und Österreich ein. Andere Bons klappen nur, wenn Speis jeden Preis lesen kann.",
@@ -1954,9 +2000,9 @@
       "defaultEstimate": "Ca. {{days}} Tage",
       "dateQuestion": "Was steht auf der Packung?",
       "inDays": "Noch {{days}} Tage",
-      "nextReceipt": "Mayas nächster Bon",
+      "nextReceipt": "Euer nächster Bon",
       "matched": "Für euren Kühlschrank gelernt",
-      "continue": "Zu Mayas Bon",
+      "continue": "Zum nächsten Bon",
       "estimate": "~{{days}} Tage"
     },
     "journey": {
@@ -1965,31 +2011,22 @@
     },
     "ocr": {
       "when": "Samstag · 11:20 Uhr",
-      "title": "Maya packt aus. Du scannst den Bon.",
-      "body": "Auf Mayas nächstem Bon erkennt Speis deine Auswahl wieder.",
+      "title": "Ihr packt aus. Speis liest den Bon.",
+      "body": "Speis erkennt eure Auswahl vom letzten Mal auf diesem Bon wieder.",
       "mockHeader": "Bon erkannt · {{count}} Artikel",
-      "label": "Mayas Kassenbon",
+      "label": "Bon vom Samstag",
       "viewStock": "Drei Tage später nachschauen",
       "fridgeEstimate": "Kühlschrank · ~{{days}} Tage",
       "fromDates": "Aus euren Angaben"
     },
-    "ereceipts": {
-      "ocrTitle": "Kassenbon fotografieren",
-      "ocrBody": "Fotografiere deinen Kassenbon von {{stores}}. Auch ein Screenshot aus der EDEKA-App oder ein Bon aus der Lidl-Plus-App funktioniert.",
-      "pdfTitle": "eBon als PDF hochladen",
-      "pdfBody": "Speichere den digitalen Bon aus der Supermarkt-App und öffne die PDF in Speis. Das geht bei {{stores}}.",
-      "mailTitle": "Per E-Mail weiterleiten",
-      "mailBody": "Leite digitale Bons von {{stores}} an die Speis-Adresse deines Haushalts weiter. Das geht auch automatisch mit einer Weiterleitungsregel.",
-      "storesLabel": "Unterstützte Geschäfte"
-    },
     "shopping": {
       "when": "Dienstag · 17:42 Uhr",
-      "title": "Maya ist im Supermarkt.",
-      "body": "Ihre Liste weiß, was ihr noch da habt.",
+      "title": "Ihr seid im Supermarkt.",
+      "body": "Eure Liste weiß, was noch da ist.",
       "packed": "Von dir eingepackt",
-      "mockStatus": "Maya kauft gerade ein",
+      "mockStatus": "Gemeinsame Liste · live",
       "apples": "Äpfel",
-      "maya": "Von Maya eingepackt",
+      "inCart": "Schon im Wagen",
       "bread": "Sauerteigbrot",
       "needed": "Noch offen",
       "basil": "Frisches Basilikum",
@@ -1998,24 +2035,24 @@
       "mockSaved": "~1,79 € gespart",
       "progress": "{{have}} von {{count}} eingepackt",
       "recipeItem": "Aus deinem Rezept",
-      "restocked": "Deine Milch steht schon auf ihrer Liste.",
+      "restocked": "Die Milch von heute Morgen steht schon auf eurer Liste.",
       "ask": "Abendessen planen",
       "minimum": "Automatisch ergänzt · 0 von 1",
       "skip": "Weglassen"
     },
     "assistant": {
       "when": "Dienstag · 17:45 Uhr",
-      "title": "Was kochen wir",
+      "title": "Was kocht ihr",
       "accent": "heute?",
-      "body": "Frag deine KI, bevor Maya zur Kasse geht.",
+      "body": "Fragt eure KI, bevor es zur Kasse geht.",
       "examples": "Beispielfragen",
       "mockConnected": "Beispielchat mit Speis",
       "dinnerQuestion": "Was kochen wir mit den Tomaten?",
       "stockQuestion": "Haben wir noch Milch?",
       "stockAnswer": "Ja, im Kühlschrank steht Vollmilch. Noch etwa {{time}}.",
       "listQuestion": "Setzt du Parmesan auf die Liste?",
-      "listAnswer": "Parmesan steht auf Mayas Liste.",
-      "outOfMilk": "Die letzte Packung ist leer. Milch steht auf Mayas Liste.",
+      "listAnswer": "Parmesan steht auf eurer Liste.",
+      "outOfMilk": "Die letzte Packung ist leer. Milch steht auf eurer Liste.",
       "packed": "Du hast den Parmesan schon eingepackt.",
       "saved": "Eure Rezepte",
       "missing": "Fehlt",
@@ -2041,7 +2078,7 @@
     },
     "kitchen": {
       "when": "Dienstag · 08:10 Uhr",
-      "title": "Was haben wir",
+      "title": "Was habt ihr",
       "accent": "noch da?",
       "body": "Die letzte Milch landet in deinem Kaffee.",
       "name": "Unsere Küche",
@@ -2055,7 +2092,7 @@
       "pasta": "Penne",
       "garlic": "Knoblauch",
       "oatMilk": "Hafermilch",
-      "empty": "Die Milch steht schon auf Mayas Liste.",
+      "empty": "Die Milch steht schon auf eurer Einkaufsliste.",
       "stillMilk": "Noch Milch da?",
       "usually": "Ihr kauft alle 3 Tage Milch",
       "sat": "Sa",
@@ -2071,7 +2108,7 @@
       "cheese": "Parmesan",
       "view": "Zur Einkaufsliste",
       "readyTitle": "Heute gibt’s Pasta.",
-      "readyBody": "Maya holt den Parmesan. Du hebst eine Portion für morgen auf.",
+      "readyBody": "Der Parmesan steht auf der Liste. Ihr hebt eine Portion für morgen auf.",
       "lunch": "Morgen gibt’s auch Pasta.",
       "saved": "Eine Portion kommt zurück in den Kühlschrank.",
       "save": "Eine Portion für morgen aufheben",
@@ -2079,6 +2116,22 @@
       "portion": "1 Portion · Morgen",
       "used": "Verbraucht",
       "back": "Zurück zum Rezept"
+    },
+    "check": {
+      "when": "Sonntag · 10:15 Uhr",
+      "title": "Stimmt das",
+      "accent": "noch?",
+      "body": "Jemand hat den Joghurt gegessen und nichts gesagt. Speis fragt, ihr tippt.",
+      "yogurt": "Joghurt",
+      "gone": "Weg",
+      "again": "Nochmal prüfen",
+      "also": "Speis fragt auch",
+      "shopWhen": "Nach dem Einkauf",
+      "shopAsk": "Noch Milch vom Samstag da? War schon offen.",
+      "pushWhen": "In eurer Erinnerung",
+      "pushAsk": "Joghurt läuft heute ab. Und: Ist Milch noch da?",
+      "freezerWhen": "Aus dem Gefrierfach",
+      "freezerAsk": "Eis ist seit 4 Monaten eingefroren. Diese Woche essen?"
     },
     "faq": {
       "title": "Häufige Fragen",

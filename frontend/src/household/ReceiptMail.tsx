@@ -278,7 +278,8 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
               type="button"
               disabled={replace.isPending || replacing}
               onClick={renew}
-              className={SMALL_BUTTON}
+              data-tone="quiet"
+              className="pressable action-text"
             >
               <Icon name="undo" size={16} />
               {t("household.receiptMail.newAddress")}

@@ -148,7 +148,8 @@
   }
 
   .inventory-link {
-    @apply flex min-h-[76px] min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
+    --badge-indent: 60px;
+    @apply flex min-h-[76px] min-w-0 flex-1 items-center gap-3 @max-[320px]:flex-wrap @max-[320px]:gap-y-1 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
   }
 
   .intelligence-notebook {

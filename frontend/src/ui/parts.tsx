@@ -67,6 +67,8 @@ const TILE_SIZE = {
     className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
     showLabel: true,
   },
+  /** As large as the place it is put in, such as a tile of the mosaic. */
+  fill: { className: "size-full rounded-xl text-lead", showLabel: false },
 };
 
 export function FoodIcon({
@@ -290,9 +292,12 @@ export function ExpiryStack({
       </span>
     );
   }
+  const placement = row
+    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-(--badge-indent,54px)"
+    : "flex-col items-end gap-[3px]";
   return (
     <span
-      className={`flex shrink-0 ${row ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]" : "flex-col items-end gap-[3px]"} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
+      className={`flex shrink-0 ${placement} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
     >
       {caption && (
         <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
@@ -512,19 +517,26 @@ export function Choice({
   on,
   onClick,
   large = false,
+  disabled = false,
+  label,
   children,
 }: {
   on: boolean;
   onClick: () => void;
   large?: boolean;
+  disabled?: boolean;
+  /** What a tap does, where the visible text only names the value. */
+  label?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      aria-label={label}
+      disabled={disabled}
       onClick={onClick}
-      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold tabular-nums disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
     >
       {children}
     </button>
@@ -648,14 +660,24 @@ export function SwitchRow({
         onChange={(event) => !locked && onChange(event.target.checked)}
         className="sr-only"
       />
-      <span
-        aria-hidden="true"
-        className={`relative ${busy || locked ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 motion-reduce:duration-0 ${checked ? "bg-brand" : "bg-bar-off"}`}
-      >
-        <span
-          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm left-[3px] transition-transform duration-150 motion-reduce:duration-0 ${checked ? "translate-x-5" : ""}`}
-        />
+      <span className={busy || locked ? "opacity-50" : undefined}>
+        <SwitchMark on={checked} />
       </span>
     </label>
+  );
+}
+
+/** The drawn switch, for the element with `role="switch"` around it. `sm` sits in a toolbar. */
+export function SwitchMark({ on, size = "md" }: { on: boolean; size?: "sm" | "md" }) {
+  const small = size === "sm";
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative block shrink-0 rounded-full transition-colors duration-150 motion-reduce:duration-0 ${small ? "h-6 w-10" : "h-8 w-[52px]"} ${on ? "bg-brand" : "bg-bar-off"}`}
+    >
+      <span
+        className={`absolute top-[3px] left-[3px] rounded-full bg-white shadow-sm transition-transform duration-150 motion-reduce:duration-0 ${small ? "size-[18px]" : "size-[26px]"} ${on ? (small ? "translate-x-4" : "translate-x-5") : ""}`}
+      />
+    </span>
   );
 }

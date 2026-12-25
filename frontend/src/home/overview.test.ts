@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { components } from "../api/schema";
+import type { ApiImpact } from "../data/speis";
 import { fridge, stockItem } from "../test/fixtures";
 import { addDays, type Location, type MonthStats } from "../ui/model";
 import { comparison, month, overview, previewCount, ROWS, statistics } from "./overview";
-
-type ImpactReport = components["schemas"]["ImpactReport"];
 
 const today = "2026-01-03";
 const pantry: Location = { id: "p", name: "Shelf", kind: "pantry" };
@@ -170,7 +168,7 @@ describe("statistics from the impact report", () => {
       saved_cents,
       wasted_cents,
     }));
-  const report = (more: Partial<ImpactReport> = {}): ImpactReport => ({
+  const report = (more: Partial<ApiImpact> = {}): ApiImpact => ({
     range: "3m",
     month: "2025-12-01",
     currency: "EUR",
@@ -212,9 +210,8 @@ describe("statistics from the impact report", () => {
   });
 
   it("previews three saves and three wasted foods", () => {
-    const save = (id: string) =>
-      ({ id, value_cents: 100 }) as ImpactReport["biggest_saves"][number];
-    const food = (food_id: string) => ({ food_id, times: 2 }) as ImpactReport["top_wasted"][number];
+    const save = (id: string) => ({ id, value_cents: 100 }) as ApiImpact["biggest_saves"][number];
+    const food = (food_id: string) => ({ food_id, times: 2 }) as ApiImpact["top_wasted"][number];
     const all = statistics(
       report({
         biggest_saves: ["a", "b", "c", "d"].map(save),

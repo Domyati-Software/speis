@@ -5,15 +5,14 @@ import { Icon } from "./Icon";
 import { MoveSheet } from "./MoveSheet";
 import { isExpired, type StockItem } from "./model";
 import { consumeIcon, packRemovalOptions, tracksWholePacks } from "./packQuantities";
-import { useToday } from "./parts";
+import { Tile, useLotName, useToday } from "./parts";
 import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import {
   canOpen,
   consumeLabel,
-  countLabel,
+  lotAmount,
   type StockAction,
-  StockIdentity,
   type StockView,
   type TakeOut,
   useStockAction,
@@ -121,15 +120,32 @@ export function StockActionSheet({
   commit: (action: StockAction, units?: number) => void;
 }) {
   const { t } = useTranslation();
-  const title =
-    view !== "menu" && tracksWholePacks(item) ? t(`takeOut.packs.${view}`) : t(`takeOut.${view}`);
+  const name = useLotName()(item, item.variant);
+  const lot = [lotAmount(t, item), item.location.name].filter(Boolean).join(" · ");
+  const wholePacks = tracksWholePacks(item);
+  const head =
+    view === "menu"
+      ? { title: name, label: t("actions.more", { name }), subtitle: lot }
+      : {
+          title: t(wholePacks ? `takeOut.packs.${view}` : `takeOut.${view}`),
+          subtitle: `${name} · ${lot}`,
+        };
   return (
-    <Sheet title={title} tone={view === "discarded" ? "danger" : undefined} onClose={onClose}>
+    <Sheet
+      {...head}
+      lead={
+        <Tile
+          short={item.short}
+          icon={item.icon}
+          variant={item.variant}
+          tile={item.tile}
+          homemade={item.homemade}
+        />
+      }
+      tone={view === "discarded" ? "danger" : undefined}
+      onClose={onClose}
+    >
       <div className="flex flex-col gap-3 overflow-y-auto [&_button:focus-visible]:-outline-offset-4">
-        <div className="flex items-center gap-2.5">
-          <StockIdentity item={item} />
-          {item.counted && <span className="text-sm font-bold">{countLabel(t, item)}</span>}
-        </div>
         {view === "menu" ? (
           <MoreActions item={item} onOpen={() => commit("open")} onSelect={onSelect} />
         ) : (

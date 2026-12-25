@@ -1,4 +1,4 @@
-import type { components } from "../api/schema";
+import type { ApiImpact } from "../data/speis";
 import {
   addMonths,
   groupByUrgency,
@@ -12,8 +12,6 @@ import {
   type StockItem,
 } from "../ui/model";
 import { latestSpendingMonth } from "../ui/spending";
-
-type ImpactReport = components["schemas"]["ImpactReport"];
 
 /** Entries a preview of the report shows. */
 const PREVIEW = 3;
@@ -85,8 +83,8 @@ export type Statistics = {
   currency: string;
   /** Null when no month has a value, and in the household's first month. */
   trend: Trend | null;
-  saves: ImpactReport["biggest_saves"];
-  wasted: ImpactReport["top_wasted"];
+  saves: ApiImpact["biggest_saves"];
+  wasted: ApiImpact["top_wasted"];
   /** The newest month with a receipt. Null when no receipt has a price. */
   spending: { month: IsoDate; cents: number } | null;
 };
@@ -184,7 +182,7 @@ export function overview(
   };
 }
 
-export function statistics(report: ImpactReport): Statistics {
+export function statistics(report: ApiImpact): Statistics {
   const first = report.months.findIndex(
     ({ tally, saved_cents, wasted_cents }) =>
       tally.eaten + tally.frozen + tally.thrown_away + saved_cents + wasted_cents > 0,
@@ -195,7 +193,9 @@ export function statistics(report: ImpactReport): Statistics {
     wasted: entry.wasted_cents,
   }));
   const peak = Math.max(0, ...months.flatMap(({ saved, wasted }) => [saved, wasted]));
-  const receipts = report.spending[latestSpendingMonth(report.spending)];
+  // A report the phone cached before an update has no spending.
+  const spending = report.spending ?? [];
+  const receipts = spending[latestSpendingMonth(spending)];
   return {
     currency: report.currency,
     trend:

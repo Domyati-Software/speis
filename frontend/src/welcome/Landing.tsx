@@ -3,21 +3,27 @@ import { useTranslation } from "react-i18next";
 import { ReceiptStores, STORES } from "../add/ReceiptStores";
 import { Icon } from "../ui/Icon";
 import { FoodIcon } from "../ui/parts";
+import { CheckDemo } from "./CheckDemo";
 import { Assistant, RecipeDemo } from "./DinnerDemo";
 import { type Scan, useDemoFoods } from "./demoFoods";
 import { Effort } from "./Effort";
 import { IntelligenceDemo, ReceiptGuide } from "./IntelligenceDemo";
 import { KitchenDemo, ShoppingDemo } from "./KitchenDemo";
 import { PublicLayout } from "./PublicLayout";
+import { Story } from "./Story";
+import { MoreSwaps } from "./Swap";
 import { useDemoList } from "./useDemoList";
 import { lively, useAway, useSeen } from "./useSeen";
 
 import "./illustrations.css";
 import "./Landing.css";
+import "./Story.css";
+import "./Swap.css";
 import "./Hero.css";
 import "./IntelligenceDemo.css";
 import "./KitchenDemo.css";
 import "./DinnerDemo.css";
+import "./CheckDemo.css";
 import "./Motion.css";
 
 function StartLink({ bottom = false }: { bottom?: boolean }) {
@@ -149,9 +155,9 @@ export function Landing() {
   const lean = useLean();
   useSeen(
     main,
-    ".store-line, .effort h2, .effort-card, .swap-title, .swap, .kitchen-story h2, .story-step, .site-faq, .site-cta",
+    ".store-line, .effort h2, .effort-card, .kitchen-story h2, .story-list, .swap, .site-faq, .site-cta",
   );
-  useAway(main, ".pantry-hero, .tapes, .effort-card, .swaps, .site-cta");
+  useAway(main, ".pantry-hero, .tapes, .effort-card, .kitchen-story, .site-cta");
   return (
     <PublicLayout path="/">
       <main id="main" ref={main}>
@@ -187,7 +193,7 @@ export function Landing() {
           <h2 id="why">
             {t("landing.journey.title")} <em>{t("landing.journey.accent")}</em>
           </h2>
-          <ol>
+          <Story>
             <ReceiptGuide receipt={receipt} />
             <KitchenDemo receipt={receipt} milk={list.milk} toggleMilk={toggleMilk} />
             <ShoppingDemo items={list} pack={pack} />
@@ -204,7 +210,9 @@ export function Landing() {
               listed={!!list.parmesan}
               toggleParmesan={toggleParmesan}
             />
-          </ol>
+            <CheckDemo />
+          </Story>
+          <MoreSwaps />
         </section>
         <Questions />
         <section className="site-cta">

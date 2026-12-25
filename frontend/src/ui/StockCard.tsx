@@ -59,6 +59,12 @@ export function countLabel(
     : t("stock.pieceCount", { count: item.units });
 }
 
+/** How much a lot holds in words: "6 pieces", "2 × 6" for whole packs or "×3", and null for a single one. */
+export function lotAmount(t: TFunction, item: StockItem): string | null {
+  if (tracksWholePacks(item)) return wholePackLabel(item);
+  return countLabel(t, item) ?? (showsTimes(item) ? `×${item.units}` : null);
+}
+
 /** The " ×3" after a name: a counted lot says its count elsewhere. */
 export function showsTimes(item: StockItem): boolean {
   return item.units > 1 && !item.counted;
@@ -131,7 +137,7 @@ function StockMeta({ item }: { item: StockItem }) {
 }
 
 /** Use the same food, variety and count in the list and the action sheet. */
-export function StockIdentity({ item, home = false }: { item: StockItem; home?: boolean }) {
+function StockIdentity({ item, home = false }: { item: StockItem; home?: boolean }) {
   const language = useLanguage();
   const name = useLotName();
   const wholePacks = tracksWholePacks(item);

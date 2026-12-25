@@ -8,8 +8,8 @@ export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice
   const login = page.waitForResponse("/api/auth/dev-login");
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
   expect((await login).status()).toBeLessThan(300);
-  // Dev login first loads the public site, which routes to the intro after reading the account.
-  await page.waitForURL(/\/welcome\?step=intro/);
+  // Signing in loads the whole app again, which takes a busy machine more than 10 seconds.
+  await expect(page).toHaveURL(/\/welcome\?step=intro/, { timeout: 30_000 });
 }
 
 export async function skipDemo(page: Page) {
@@ -42,9 +42,42 @@ export async function asGmail(page: Page) {
   });
 }
 
-/** Sends commands as the signed-in person, the way the app's outbox does. */
+/** Stops the phone's clock for the rest of the test and returns the moment it shows. Dates worked
+ * out from that moment stay the ones the app shows, also when midnight falls inside the test. */
+export async function stopClock(page: Page): Promise<Temporal.ZonedDateTime> {
+  const now = Temporal.Now.zonedDateTimeISO();
+  await page.clock.setFixedTime(now.epochMilliseconds);
+  return now;
+}
+
+const monthOf = (now: Temporal.ZonedDateTime) => now.toPlainDate().with({ day: 1 }).toString();
+
+/** Keeps the Impact page on the month of `now`. The page asks for the running month, and the
+ * server's own clock can reach the next one during a test. */
+export async function keepMonth(page: Page, now: Temporal.ZonedDateTime) {
+  await page.route("**/impact?*", (route) => {
+    const url = new URL(route.request().url());
+    if (!url.searchParams.has("month")) url.searchParams.set("month", monthOf(now));
+    return route.continue({ url: url.href });
+  });
+}
+
+/** The same for the household's totals, as they are now. `/stats` takes no month, but once the
+ * server is in the next one it has the same totals under last month. */
+export async function keepStats(page: Page, householdId: string, now: Temporal.ZonedDateTime) {
+  const stats = await (await page.request.get(`/api/households/${householdId}/stats`)).json();
+  const { last_month_start, last_month, rescued_cents_last_month } = stats;
+  const json =
+    last_month_start === monthOf(now)
+      ? { ...stats, this_month: last_month, rescued_cents_this_month: rescued_cents_last_month }
+      : stats;
+  await page.route("**/stats", (route) => route.fulfill({ json }));
+}
+
+/** Sends commands as the signed-in person, the way the app's outbox does: at the phone's time. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
-  const occurred_at = daysAgo(0);
+  const phone = Temporal.Instant.fromEpochMilliseconds(await page.evaluate(() => Date.now()));
+  const occurred_at = daysAgo(0, phone.toZonedDateTimeISO(Temporal.Now.timeZoneId()));
   const results = await page.evaluate(
     async ({ householdId, commands }) => {
       const response = await fetch(`/api/households/${householdId}/commands`, {
@@ -74,20 +107,26 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 
 /** This time of day `days` ago, with the local offset as the app sends it: the server reads the
  * day from it. */
-export function daysAgo(days: number): string {
-  return Temporal.Now.zonedDateTimeISO()
-    .subtract({ days })
-    .toString({ timeZoneName: "never", smallestUnit: "millisecond" });
+export function daysAgo(days: number, now = Temporal.Now.zonedDateTimeISO()): string {
+  return now.subtract({ days }).toString({ timeZoneName: "never", smallestUnit: "millisecond" });
 }
 
-/** The date `offset` days from today in the given zone (local by default), as YYYY-MM-DD. */
-export function day(offset: number, timeZone?: string): string {
-  return Temporal.Now.plainDateISO(timeZone).add({ days: offset }).toString();
+/** The date `offset` days from today, as YYYY-MM-DD. Today is the date in the given zone (local by
+ * default), or of the given moment. */
+export function day(offset: number, from?: string | Temporal.ZonedDateTime): string {
+  const today = typeof from === "object" ? from.toPlainDate() : Temporal.Now.plainDateISO(from);
+  return today.add({ days: offset }).toString();
 }
 
-/** The German name of the month `months` before this one, as Home and the report write it. */
-export function monthName(months = 0, style: "long" | "short" = "long"): string {
-  return Temporal.Now.plainDateISO()
+/** The German name of the month `months` before this one, as Home and the report write it. This
+ * month is the one of `now`: pass the stopped clock where a test has one. */
+export function monthName(
+  months = 0,
+  style: "long" | "short" = "long",
+  now = Temporal.Now.zonedDateTimeISO(),
+): string {
+  return now
+    .toPlainDate()
     .with({ day: 1 })
     .subtract({ months })
     .toLocaleString("de", { month: style })
@@ -428,7 +467,8 @@ export async function addMember(browser: Browser, owner: Page, householdId: stri
  * `thisMonth: false` leaves this month without anything eaten, frozen or thrown away.
  *
  * The earlier months hang on the tenth of each month and this month on today, so every figure is
- * the same on any day of a month. Each week of the last six has something unpacked, for the streak.
+ * the same on any day of a month. Today is the day of `now`: pass the phone's clock where a test
+ * has set it. Each week of the last six has something unpacked, for the streak.
  *
  * | Month | Saved   | Wasted  | Eaten | Frozen | Thrown away |
  * | ----- | ------- | ------- | ----- | ------ | ----------- |
@@ -441,7 +481,11 @@ export async function addMember(browser: Browser, owner: Page, householdId: stri
 export async function seedLivedInHousehold(
   page: Page,
   householdId: string,
-  { urgent = true, thisMonth = true }: { urgent?: boolean; thisMonth?: boolean } = {},
+  {
+    urgent = true,
+    thisMonth = true,
+    now = Temporal.Now.zonedDateTimeISO(),
+  }: { urgent?: boolean; thisMonth?: boolean; now?: Temporal.ZonedDateTime } = {},
 ) {
   /** Days until a date that presses, or the same food a week later for a calm household. */
   const soon = (days: number) => (urgent ? days : days + 7);
@@ -470,8 +514,8 @@ export async function seedLivedInHousehold(
     { ago = 0, units = 1, cents }: { ago?: number; units?: number; cents?: number } = {},
   ) => ({
     type: "add",
-    occurred_at: daysAgo(ago),
-    ...lot(name, place, day(expires)),
+    occurred_at: daysAgo(ago, now),
+    ...lot(name, place, day(expires, now)),
     date_kind: "best_before",
     units,
     ...(cents ? { unit_price_cents: cents } : {}),
@@ -485,7 +529,7 @@ export async function seedLivedInHousehold(
     outcome: "use_up" | "discard",
     units = 1,
   ) => {
-    const tenth = Temporal.Now.zonedDateTimeISO().with({ day: 10, hour: 12 }).subtract({ months });
+    const tenth = now.with({ day: 10, hour: 12 }).subtract({ months });
     const at = (when: Temporal.ZonedDateTime) =>
       when.toString({ timeZoneName: "never", smallestUnit: "millisecond" });
     const bought = lot(
@@ -556,17 +600,17 @@ export async function seedLivedInHousehold(
     add("Brot", "pantry", 1, { cents: 329 }),
   ]);
   await sendCommands(page, householdId, [
-    { type: "use_up", lot: lot("Bananen", "pantry", day(0)), units: 1 },
-    { type: "use_up", lot: lot("Äpfel", "pantry", day(1)), units: 1 },
-    { type: "use_up", lot: lot("Schinken", "fridge", day(1)), units: 2 },
-    { type: "use_up", lot: lot("Spinat", "fridge", day(0)), units: 1 },
-    { type: "open", lot: lot("Gurke", "fridge", day(-1)), opened_expires_on: null },
-    { type: "discard", lot: lot("Gurke", "fridge", day(-1)), units: 1 },
+    { type: "use_up", lot: lot("Bananen", "pantry", day(0, now)), units: 1 },
+    { type: "use_up", lot: lot("Äpfel", "pantry", day(1, now)), units: 1 },
+    { type: "use_up", lot: lot("Schinken", "fridge", day(1, now)), units: 2 },
+    { type: "use_up", lot: lot("Spinat", "fridge", day(0, now)), units: 1 },
+    { type: "open", lot: lot("Gurke", "fridge", day(-1, now)), opened_expires_on: null },
+    { type: "discard", lot: lot("Gurke", "fridge", day(-1, now)), units: 1 },
     {
       type: "freeze",
-      lot: lot("Brot", "pantry", day(1)),
+      lot: lot("Brot", "pantry", day(1, now)),
       to_location_id: places.freezer,
-      expires_on: day(60),
+      expires_on: day(60, now),
     },
   ]);
 }

@@ -544,6 +544,16 @@ describe("sync across requests", () => {
   });
 });
 
+it("finds the reports of the running month that phones saved before a month could be asked for", () => {
+  expect(keys.impact(HOUSEHOLD, "3m")).toEqual(["impact", HOUSEHOLD, "3m"]);
+  expect(keys.impact(HOUSEHOLD, "month", "2026-11-01")).toEqual([
+    "impact",
+    HOUSEHOLD,
+    "month",
+    "2026-11-01",
+  ]);
+});
+
 it("continues syncing other households when a former household disappears after accepting a batch", async () => {
   const send = vi.fn(api.send);
   const data: SyncData = {

@@ -74,7 +74,7 @@ test("the first screen names the household and answers what to eat, what is at h
   // Throwing the chicken away stays on Home too.
   await page.getByRole("button", { name: "Aktionen für Hähnchenbrust", exact: true }).click();
   await page
-    .getByRole("dialog", { name: "Weitere Aktionen" })
+    .getByRole("dialog", { name: "Aktionen für Hähnchenbrust" })
     .getByRole("button", { name: "Wegwerfen", exact: true })
     .click();
   await expect(page.getByText("Hähnchenbrust weggeworfen", { exact: true })).toBeVisible();
@@ -152,12 +152,12 @@ test("the statistics name their period and each preview opens the report", async
   await saves
     .getByRole("link", { name: "Größte Rettungen · letzte 3 Monate", exact: true })
     .click();
-  await expect(range(page, "3M")).toHaveAttribute("aria-pressed", "true");
+  await expect(range(page, "3 Monate")).toHaveAttribute("aria-pressed", "true");
   await home.click();
   await wasted
     .getByRole("link", { name: "Am häufigsten weggeworfen · letzte 3 Monate", exact: true })
     .click();
-  await expect(range(page, "3M")).toHaveAttribute("aria-pressed", "true");
+  await expect(range(page, "3 Monate")).toHaveAttribute("aria-pressed", "true");
   await home.click();
   // Receipts are what was scanned, so the row says so and never calls it the household's spending.
   await page
@@ -326,7 +326,7 @@ test("last month stands in under its own name until this month has a result", as
   // Nothing has happened this month, so it has not beaten the last one.
   await expect(page.getByText(/(weniger|mehr) weggeworfen als/)).toHaveCount(0);
   await month(page, 1).click();
-  await expect(range(page, "3M")).toHaveAttribute("aria-pressed", "true");
+  await expect(range(page, "3 Monate")).toHaveAttribute("aria-pressed", "true");
   // The report agrees once it has loaded: no praise for a month without an outcome.
   await expect(page.getByText("Gerettet vs. weggeworfen")).toBeVisible();
   await expect(page.getByText(/(weniger|mehr) als im|Genauso viel wie im/)).toHaveCount(0);

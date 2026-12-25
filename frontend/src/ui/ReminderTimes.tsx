@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
-import { PrimaryButton } from "./parts";
+import { Choice, PrimaryButton } from "./parts";
 import { Sheet } from "./Sheet";
 
 const REMINDER_PRESETS = [
@@ -102,33 +102,16 @@ export function ReminderTimes({
   const [editor, setEditor] = useState<{ original?: string; value: string } | null>(null);
   const duplicate = editor && editor.value !== editor.original && times.includes(editor.value);
   const remove = (time: string) => onChange(times.filter((value) => value !== time));
+  const presetName = (time: string) => {
+    const preset = REMINDER_PRESETS.find((each) => each.time === time);
+    return preset && t(`flows.welcome.notify.${preset.key}`);
+  };
   return (
     <fieldset
       disabled={disabled}
       aria-label={t("flows.welcome.notify.time")}
       className="m-0 flex min-w-0 flex-col gap-2 rounded-2xl border-0 bg-card p-3 disabled:opacity-50"
     >
-      <div className="grid grid-cols-3 gap-1.5">
-        {REMINDER_PRESETS.map(({ key, time }) => {
-          const active = times.includes(time);
-          return (
-            <button
-              type="button"
-              key={time}
-              aria-pressed={active}
-              disabled={active && times.length === 1}
-              onClick={() => (active ? remove(time) : onChange([...times, time].sort()))}
-              className={`pressable flex flex-col items-center rounded-xl border-[1.5px] py-2 text-sm font-bold ${active ? "border-brand bg-brand-soft text-brand-ink" : "border-line text-ink-2"}`}
-            >
-              {t(`flows.welcome.notify.${key}` as const)}
-              <span className="flex items-center gap-1 tabular-nums">
-                {active && <Icon name="check" size={14} />}
-                {time}
-              </span>
-            </button>
-          );
-        })}
-      </div>
       {times.map((time) => (
         <div key={time} className="flex items-center gap-2 rounded-xl bg-track">
           <button
@@ -137,7 +120,10 @@ export function ReminderTimes({
             aria-label={t("flows.reminder.edit", { time })}
             onClick={() => setEditor({ original: time, value: time })}
           >
-            {time}
+            <span className="flex items-baseline gap-2">
+              {time}
+              <span className="text-note font-semibold text-ink-2">{presetName(time)}</span>
+            </span>
             <Icon name="pencil" size={18} />
           </button>
           {times.length > 1 && (
@@ -152,18 +138,18 @@ export function ReminderTimes({
           )}
         </div>
       ))}
-      <button
-        type="button"
-        className="pressable action-text gap-2 -mx-2"
-        onClick={() =>
-          setEditor({
-            value: REMINDER_PRESETS.find((p) => !times.includes(p.time))?.time ?? "",
-          })
-        }
-      >
-        <Icon name="plus" size={18} />
-        {t("flows.reminder.add")}
-      </button>
+      <div className="flex flex-wrap gap-1.5">
+        {REMINDER_PRESETS.filter(({ time }) => !times.includes(time)).map(({ key, time }) => (
+          <Choice key={key} on={false} onClick={() => void onChange([...times, time].sort())}>
+            <Icon name="plus" size={14} />
+            {t(`flows.welcome.notify.${key}`)} {time}
+          </Choice>
+        ))}
+        <Choice on={false} onClick={() => setEditor({ value: "" })}>
+          <Icon name="plus" size={14} />
+          {t("flows.reminder.add")}
+        </Choice>
+      </div>
       {editor && (
         <Sheet title={t("flows.welcome.notify.time")} onClose={() => setEditor(null)}>
           <div className="flex flex-col gap-4 p-4">

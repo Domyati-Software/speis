@@ -130,6 +130,7 @@ const household = toHousehold(
     total_added: 14,
     this_month: { eaten: 4, frozen: 1, thrown_away: 1 },
     last_month: { eaten: 2, frozen: 0, thrown_away: 3 },
+    last_month_start: "2026-11-01",
     week_streak: 5,
     week_kept: true,
   },
@@ -359,8 +360,9 @@ describe("toStockItems", () => {
     needs_review: false,
     estimated: false,
     added_by: ANNA,
-    added_at: "2026-12-01T10:00:00+01:00",
-    last_confirmed_at: "2026-12-03T10:00:00+01:00",
+    // Noon on the phone's own clock: the app shows the day it was there, in any time zone.
+    added_at: new Date(2026, 11, 1, 12).toISOString(),
+    last_confirmed_at: new Date(2026, 11, 3, 12).toISOString(),
     last_confirmed_by: BEN,
   };
 

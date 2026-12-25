@@ -105,11 +105,11 @@ Every screen is one of five kinds. Pick the kind first, because it decides the f
 | Focused task | Add or scan, the fridge check, the guide, a new or edited recipe | No tabs. One centred column, Close or Back at the top and one main action fixed at the bottom. |
 | Sheet | The row menu, moving, quantities, pickers, confirmations | Over the page it belongs to. See below. |
 
-A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
+A group of rows reads the same on every screen: `SectionTitle` with its count, then one surface that holds the rows. The shopping list is the exception. It is read in the shop, where seeing more of it at once matters most, so its aisles share one surface and each starts with a small heading inside it. A food row holds the tile, the name with a caption under it, the expiry badge and the “…” button. Tapping the row opens the food. The “…” opens the menu.
 
 A lot is drawn the same way wherever it is listed:
 
-- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name.
+- More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name. In the head of its sheet the amount is in the `subtitle`. On the shopping list the stepper says it, and an entry in the basket, which has no stepper, says “×4” after the name.
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
 - Use `ExpiryStack` for the date badge and its caption. Inventory uses `layout="row"` and the compact Home row uses `layout="home"`.
 
@@ -157,7 +157,7 @@ Use a sheet for a short decision that needs the page behind it for context. Use 
 - Offer a few destinations or follow-up steps as `option-row` buttons: an icon, what it does and a chevron where it leads on.
 - Offer three to five actions in one bordered list: `menu-list` with `pressable menu-row` buttons. Order them by how often they are used and put the destructive one last, with `data-tone="danger"`. An action that asks a follow-up question shows a chevron.
 - A sheet closes on Escape, on browser Back, on the backdrop and with the round Close button at the top right. Focus returns to the control that opened it.
-- Focus starts on the first control of a sheet. Pass `focus="title"` where that control is a search field on a phone, so the keyboard does not cover the list before anyone has read it.
+- Focus starts on the first control of a sheet. Pass `focus="title"` where that control is a search field on a phone, so the keyboard does not cover the list before anyone has read it. Pass `focus="close"` where every other control is disabled until something has loaded.
 - A question asked while the router holds a navigation, such as the one before leaving the Add screen or an unsaved recipe, passes `history={false}`: Back has just been pressed and belongs to the router, so the sheet must not take it for itself. Escape still closes it.
 - A sheet in which someone has chosen something passes `guarded`, so a stray tap beside it does not throw the choice away. Its Close button, Escape and Back still close it.
 - A sheet rises from the bottom edge on a phone and sits in the middle from 640 px. Open a second sheet in place of the first; never stack two. Focus moves into the second sheet, and closing it returns focus to the control that opened the first.
@@ -177,11 +177,12 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | One of several steps in a sheet | `option-row`. |
 | Navigation | `Back` for the way back: it returns where the person came from and falls back to the page you name. `nav-button` for another round navigation button, `icon-button` for a round 44 px target around one icon. Use links for destinations and buttons for actions. |
 | Text entry | `field` around an input and icon. Use `field-frame` and `field-input` for expanding suggestions. A standard single-line field is 50 px high. |
-| Selection | `Choice` for a filter, `Segmented` for one value, `SwitchRow` for an independent setting and `Stepper` for a count. |
+| Selection | `Choice` for a filter or a preset, `Segmented` for one of two or three values, `SwitchRow` for an independent setting and `Stepper` for a count. A `role="switch"` in a toolbar draws `SwitchMark` with `size="sm"`. |
+| A topic of settings | `SettingCard`: the `SwitchRow` first and, while it is on, its options below as `SettingOption`. `PresetNumber` offers a few numbers and any other. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. |
 | Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. In Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
-| Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
+| Sheet | `Sheet` with a `title` that names the food or asks the question, and the food's `Tile` as `lead`. Keep the display typeface for pages. |
 | Short uppercase label | `section-label`. |
 | Empty list | `EmptyState` with the first useful action inside it. |
 | Tick | `Checkbox`. Give it visible text, or a `label` when the row already names the food. |
@@ -190,7 +191,7 @@ Give each field a label independent of its placeholder. Aim for 44 px touch targ
 
 The [recipe editor](../frontend/src/recipes/RecipeForm.tsx) shows how the pieces fit together. A name enables Save, Enter moves from the name to ingredient search, and quantities stay beside each ingredient. The [ingredient picker](../frontend/src/recipes/IngredientEditor.tsx) supports keyboard selection and adding an unfamiliar food.
 
-The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row.
+The [inventory](../frontend/src/routes/h/$householdId/_tabs/inventory.tsx) pairs each [storage illustration](../frontend/src/ui/StorageArt.tsx) with a name, count and pressed state. Underline the active place on phones and tablets. At 1024 px, use wider buttons with a filled selection. Keep the four default choices visible on a 320 px phone. Let additional places scroll horizontally. Group food rows within one surface per section, with the expiry badge and a separate action button at the end of each row. In a row narrower than 320 px the badge moves under the name.
 
 ## Motion
 
