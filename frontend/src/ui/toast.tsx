@@ -318,6 +318,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <ToastEndContext.Provider value={end}>
           {children}
           <div
+            data-toasts=""
             aria-live="polite"
             className="pointer-events-none fixed inset-x-0 top-0 z-[70] mx-auto flex h-(--toast-place) max-w-md items-end px-4"
           >

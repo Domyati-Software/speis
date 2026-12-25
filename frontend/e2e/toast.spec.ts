@@ -551,6 +551,42 @@ test("a finger on the toast keeps it past its five seconds, until it lifts", asy
   await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
 });
 
+test("Tab reaches the actions of a toast while a sheet is open, and Escape closes the sheet", async ({
+  page,
+}) => {
+  const { sent, answer } = await answerExpired(page);
+  await answer();
+  const sheet = page.getByRole("dialog", { name: "Datum vorbei" });
+  const buttons = sheet.getByRole("button");
+  await buttons.last().focus();
+  for (const next of [stopOf(page), undoOf(page), buttons.first()]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
+  for (const previous of [undoOf(page), stopOf(page), buttons.last()]) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(previous).toBeFocused();
+  }
+  await undoOf(page).focus();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(undoOf(page)).toBeVisible();
+  expect(sent).toEqual(["use_up"]);
+});
+
+test("Tab stays with the sheet once an action of the toast has run", async ({ page }) => {
+  const { sent, answer } = await answerExpired(page);
+  await answer();
+  await undoOf(page).press("Enter");
+  await expect(cardOf(page)).toBeHidden();
+  await expect.poll(() => sent).toEqual(["use_up", "undo"]);
+  const buttons = page.getByRole("dialog", { name: "Datum vorbei" }).getByRole("button");
+  await page.keyboard.press("Shift+Tab");
+  await expect(buttons.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(buttons.first()).toBeFocused();
+});
+
 test("a toast a screen reader rests on stays past its five seconds", async ({ page }) => {
   await page.clock.install();
   const { answer } = await eatLastYoghurt(page);
