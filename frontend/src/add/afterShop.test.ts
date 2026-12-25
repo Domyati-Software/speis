@@ -10,6 +10,7 @@ import {
   hostedImportIds,
   nextReminderClock,
   parseCustomReminderTime,
+  rememberAsked,
   rememberImports,
   rememberShop,
   toDatetimeLocal,
@@ -48,6 +49,7 @@ const shop: Bought[] = [{ id: "row", lot: newMilk.key }];
 function view(more: Partial<Parameters<typeof afterShop>[0]> & { stock: StockItem[] }) {
   return afterShop({
     shop,
+    asked: new Set(),
     foods,
     today,
     now,
@@ -62,11 +64,42 @@ describe("afterShop", () => {
   it("asks about the older lot the receipt replaced", () => {
     expect(view({ stock: [oldMilk, newMilk] })).toEqual({
       questions: [oldMilk],
+      asked: 1,
       check: 0,
       coversCheck: true,
       canRemind: false,
       bookedAt: null,
     });
+  });
+
+  it("counts the answered questions, and an answer makes no room for a fourth", () => {
+    const old = ["milk", "butter", "cheese", "cream"].map((food) =>
+      stockItem(`old-${food}`, food, {
+        addedOn: "2026-12-11",
+        confirmedOn: "2026-12-11",
+        openedOn: "2026-12-12",
+        expiresOn: "2026-12-19",
+      }),
+    );
+    const bought = old.map((item) =>
+      stockItem(`new-${item.foodId}`, item.foodId, {
+        addedOn: today,
+        confirmedOn: today,
+        expiresOn: "2026-12-25",
+      }),
+    );
+    const fourFoods = new Map([
+      ...foods,
+      ["cream", foodChoice("cream", { kindDays: { fridge: 7 } })],
+    ]);
+    const receipt = bought.map((item) => ({ id: item.id, lot: item.key }));
+    const first = view({ stock: [...old, ...bought], shop: receipt, foods: fourFoods });
+    expect(first).toMatchObject({ questions: old.slice(0, 3), asked: 3 });
+
+    const asked = new Set(old.slice(0, 3).map((item) => item.id));
+    const rest = [...old.slice(1), ...bought];
+    const second = view({ stock: rest, shop: receipt, foods: fourFoods, asked });
+    expect(second).toMatchObject({ questions: old.slice(1, 3), asked: 3 });
   });
 
   it("covers the fridge check unless that would ask about more", () => {
@@ -110,6 +143,7 @@ describe("afterShop", () => {
 
     expect(view({ shop: null, stock: [oldMilk, newMilk, oldButter], remindAt })).toEqual({
       questions: [],
+      asked: 0,
       check: 0,
       coversCheck: false,
       canRemind: false,
@@ -163,6 +197,16 @@ describe("what a receipt added", () => {
     expect(todaysShop("other", today)).toBeNull();
   });
 
+  it("keeps what was asked with the shop, until a new receipt starts over", () => {
+    rememberShop("home", [milkRow], today);
+    rememberAsked("home", [oldMilk, oldButter]);
+    rememberAsked("home", [oldButter]);
+    expect([...(todaysShopState("home", today)?.asked ?? [])]).toEqual([oldMilk.id, oldButter.id]);
+
+    rememberShop("home", [butterRow], today);
+    expect(todaysShopState("home", today)?.asked.size).toBe(0);
+  });
+
   it("starts over on a new day", () => {
     rememberShop("home", [milkRow], today);
     rememberShop("home", [butterRow], "2026-12-19");
@@ -197,6 +241,7 @@ describe("hostedImportIds", () => {
   const shopState = {
     bought: [{ id: "event", lot: newMilk.key }],
     importIds: ["ebon-1", "ebon-2"],
+    asked: new Set<string>(),
     day: today,
   };
   const imports = [
@@ -208,6 +253,7 @@ describe("hostedImportIds", () => {
   it("hosts fresh unseen and un-undone imports when the card has questions or a check", () => {
     const withQuestion = {
       questions: [oldMilk],
+      asked: 1,
       check: 0,
       coversCheck: true,
       canRemind: false,
@@ -215,6 +261,7 @@ describe("hostedImportIds", () => {
     };
     const withCheck = {
       questions: [],
+      asked: 0,
       check: 2,
       coversCheck: true,
       canRemind: true,
@@ -228,6 +275,7 @@ describe("hostedImportIds", () => {
   it("hosts nothing when the card is hidden, disabled, or only shows a booked reminder", () => {
     const bookedOnly = {
       questions: [],
+      asked: 0,
       check: 0,
       coversCheck: false,
       canRemind: false,
@@ -240,7 +288,14 @@ describe("hostedImportIds", () => {
     expect(
       hostedImportIds(
         shopState,
-        { questions: [oldMilk], check: 0, coversCheck: true, canRemind: false, bookedAt: null },
+        {
+          questions: [oldMilk],
+          asked: 1,
+          check: 0,
+          coversCheck: true,
+          canRemind: false,
+          bookedAt: null,
+        },
         [{ id: "ebon-1", seen: false, undone: true }],
       ).size,
     ).toBe(0);

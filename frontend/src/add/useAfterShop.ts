@@ -27,6 +27,7 @@ export function useAfterShopView(
     me && household && stock && foods
       ? afterShop({
           shop: activeShop?.bought ?? null,
+          asked: activeShop?.asked ?? new Set(),
           stock,
           foods,
           today,

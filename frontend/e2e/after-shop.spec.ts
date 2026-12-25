@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   chooseLanguage,
+  day,
   daysAgo,
   foodId,
   fridge,
@@ -241,14 +242,71 @@ test("the card stands under the household's name on Home, in the first column on
     await expect
       .poll(async () => (await boxOf(card(page))).y)
       .toBeGreaterThan((await boxOf(name)).y);
-    expect((await boxOf(food)).y).toBeGreaterThan((await boxOf(card(page))).y);
+    const own = await boxOf(card(page));
+    const below = await boxOf(food);
+    expect(below.y).toBeGreaterThan(own.y);
+    // One column: Eat soon starts inside the card's left edge, not beside the card.
+    expect(below.x - own.x).toBeGreaterThanOrEqual(0);
+    expect(below.x - own.x).toBeLessThan(32);
   }
-  expect((await boxOf(card(page))).width).toBeLessThan(640);
 
   // Another tab still shows it once, so an open question is not lost on the way.
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(/\/inventory/);
   await expect(card(page)).toHaveCount(1);
+});
+
+test("the count of questions is the same on every tab, and a new receipt starts a new one", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId, true);
+  const milk = {
+    food_id: await foodId(page, householdId, "Milch"),
+    location_id: await fridge(page, householdId),
+    expires_on: day(1),
+  };
+  await sendCommands(page, householdId, [
+    { type: "link_receipt_text", text: "MILCH", food_id: milk.food_id },
+    { type: "link_receipt_text", text: "BROT", food_id: await foodId(page, householdId, "Brot") },
+    { type: "add", occurred_at: daysAgo(6), ...milk, date_kind: "best_before", units: 1 },
+    { type: "open", occurred_at: daysAgo(5), lot: milk },
+  ]);
+  await page.reload();
+  await addReceipt(
+    page,
+    receiptPdf(
+      "MILCH               1,89 B\nBUTTER              1,99 B\nSCHLAGSAHNE         0,99 B",
+    ),
+    3,
+  );
+  await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
+  await card(page).getByRole("button", { name: "Noch da" }).click();
+  await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+  const question = await card(page).locator("legend").textContent();
+
+  const home = await page.getByRole("heading", { level: 1 }).textContent();
+  for (const [tab, title] of [
+    ["Vorrat", "Vorrat"],
+    ["Rezepte", "Rezepte"],
+    ["Einkaufen", "Einkaufen"],
+    ["Zuhause", home],
+  ] as const) {
+    await page.getByRole("link", { name: tab, exact: true }).click();
+    // The page before this one, and its card, are gone once the new title is there.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title ?? "");
+    await expect(card(page).locator("legend")).toHaveText(question ?? "");
+    await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+  }
+
+  // Undo brings the question back, and the count with it.
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(card(page).getByText("1 / 3", { exact: true })).toBeVisible();
+  await card(page).getByRole("button", { name: "Noch da" }).click();
+  await expect(card(page).getByText("2 / 3", { exact: true })).toBeVisible();
+
+  await addReceipt(page, receiptPdf("BROT                2,09 B"));
+  await expect(card(page).getByText("1 / 2", { exact: true })).toBeVisible();
 });
 
 test("a receipt with nothing to ask about shows no card", async ({ page }) => {

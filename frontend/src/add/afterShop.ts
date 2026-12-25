@@ -15,7 +15,13 @@ import { type Bought, MAX_QUESTIONS, replacedLots } from "./overlap";
 export const MIN_CUSTOM_AHEAD_MS = 5 * 60 * 1000;
 export const MAX_CUSTOM_AHEAD_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type Shop = { bought: Bought[]; importIds: readonly string[]; day: IsoDate };
+export type Shop = {
+  bought: Bought[];
+  importIds: readonly string[];
+  day: IsoDate;
+  /** The older lots its card has asked about, the answered ones too. */
+  asked: ReadonlySet<string>;
+};
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
 
@@ -49,7 +55,12 @@ export function rememberShop(
     importIds.length === 0
       ? keptImports
       : [...importIds, ...keptImports.filter((id) => !importIds.includes(id))];
-  shops.set(householdId, { bought: [...bought, ...kept], importIds: mergedImports, day });
+  shops.set(householdId, {
+    bought: [...bought, ...kept],
+    importIds: mergedImports,
+    day,
+    asked: EMPTY_IDS,
+  });
   changed();
 }
 
@@ -80,6 +91,20 @@ export function rememberImports(
     day,
     fresh.map(({ id }) => id),
   );
+}
+
+/**
+ * Remembers which lots the card asks about. An answered lot leaves the stock's questions, whether
+ * it was answered here, eaten from its row or by someone else, so the shop has to know it.
+ */
+export function rememberAsked(householdId: string, questions: readonly StockItem[]) {
+  const shop = shops.get(householdId);
+  if (!shop || questions.every(({ id }) => shop.asked.has(id))) return;
+  shops.set(householdId, {
+    ...shop,
+    asked: new Set([...shop.asked, ...questions.map(({ id }) => id)]),
+  });
+  changed();
 }
 
 export function forgetShop(householdId: string) {
@@ -128,6 +153,8 @@ export function hostedImportIds(
 export type AfterShop = {
   /** The older lots the receipt's purchases probably replaced, at most three. */
   questions: StockItem[];
+  /** How many questions the shop came with, the answered ones too. */
+  asked: number;
   /** How many more lots the fridge check would ask about, 0 unless one is in real doubt. */
   check: number;
   /** Whether a fridge check has nothing to ask beyond what is asked or offered here. */
@@ -144,6 +171,7 @@ export type AfterShop = {
  */
 export function afterShop({
   shop,
+  asked,
   stock,
   foods,
   today,
@@ -153,6 +181,8 @@ export function afterShop({
   reachable,
 }: {
   shop: readonly Bought[] | null;
+  /** The lots the shop's card has asked about so far. */
+  asked: ReadonlySet<string>;
   stock: readonly StockItem[];
   foods: ReadonlyMap<string, FoodChoice>;
   today: IsoDate;
@@ -166,22 +196,27 @@ export function afterShop({
 }): AfterShop | null {
   const bookedAt = remindAt !== null && new Date(remindAt) > now ? remindAt : null;
   const bookedOnly = bookedAt
-    ? { questions: [], check: 0, coversCheck: false, canRemind: false, bookedAt }
+    ? { questions: [], asked: 0, check: 0, coversCheck: false, canRemind: false, bookedAt }
     : null;
   if (!shop?.length) return bookedOnly;
   // A receipt that was undone has nothing left to ask about.
   const inStock = new Set(stock.map((item) => lotId(item.key)));
   const bought = shop.filter(({ lot }) => inStock.has(lotId(lot)));
   if (bought.length === 0) return bookedOnly;
-  const questions = [...replacedLots(stock, bought, foods, today, MAX_QUESTIONS).values()];
-  const asked = new Set(questions.map((item) => item.id));
+  // An answer makes no room for one more question: three is the limit for the whole shop.
+  let room = MAX_QUESTIONS - asked.size;
+  const questions = [...replacedLots(stock, bought, foods, today, bought.length).values()].filter(
+    (item) => asked.has(item.id) || room-- > 0,
+  );
+  const open = new Set(questions.map((item) => item.id));
   const rest = smartQueue(stock, foods, [], today, "smart", skipped).filter(
-    ({ item }) => !asked.has(item.id),
+    ({ item }) => !open.has(item.id),
   );
   const check = rest.some(({ assessment }) => assessment.drift >= 1) ? rest.length : 0;
   if (questions.length === 0 && check === 0 && !bookedAt) return null;
   return {
     questions,
+    asked: new Set([...asked, ...open]).size,
     check,
     coversCheck: check > 0 || (questions.length > 0 && rest.length === 0),
     canRemind: reachable && check > 0 && !bookedAt,
