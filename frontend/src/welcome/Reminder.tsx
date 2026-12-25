@@ -77,7 +77,7 @@ export function Reminder({
         icon={
           <span
             aria-hidden="true"
-            className="flex size-14 shrink-0 items-center justify-center rounded-[18px] bg-brand-soft text-brand-ink"
+            className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand-ink"
           >
             <Icon name="bell" size={28} />
           </span>
@@ -86,9 +86,9 @@ export function Reminder({
       <div
         role="img"
         aria-label={t("flows.welcome.notify.example")}
-        className="flex items-start gap-3 rounded-[18px] bg-card px-3.5 py-3 shadow-[0_4px_14px_rgba(30,38,33,.08)]"
+        className="flex items-start gap-3 rounded-2xl bg-card px-3.5 py-3 shadow-[0_4px_14px_rgba(30,38,33,.08)]"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-brand text-white">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white">
           <Icon name="leaf" size={20} />
         </span>
         <span className="min-w-0 flex-1">

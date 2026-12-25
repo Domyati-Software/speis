@@ -177,7 +177,7 @@ export function Sheet({
         aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
         onKeyDown={trapTab}
-        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"

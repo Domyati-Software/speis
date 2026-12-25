@@ -26,7 +26,7 @@ export function ReceiptImportOverlay({
       aria-busy="true"
       className="receipt-import-backdrop absolute inset-0 z-40 flex items-center justify-center bg-cam/55 px-6 backdrop-blur-[2px]"
     >
-      <div className="receipt-import-card flex w-full max-w-[300px] flex-col items-center gap-4 rounded-[28px] border border-line bg-card px-6 py-7 text-center text-ink shadow-2xl">
+      <div className="receipt-import-card flex w-full max-w-[300px] flex-col items-center gap-4 rounded-3xl border border-line bg-card px-6 py-7 text-center text-ink shadow-2xl">
         <div
           aria-hidden="true"
           className="relative flex w-full items-center justify-center overflow-hidden rounded-2xl bg-brand-soft px-6 py-5"

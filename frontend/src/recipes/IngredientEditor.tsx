@@ -335,7 +335,7 @@ function Staple({
       className="pressable relative flex min-h-7 items-center gap-1 min-[375px]:gap-1.5 text-left text-xs min-[375px]:text-note leading-tight font-bold text-ink-2 before:absolute before:inset-x-0 before:-inset-y-1.5 aria-checked:text-brand-ink"
     >
       <span
-        className={`grid size-4 shrink-0 place-items-center rounded-[5px] border ${checked ? "border-brand bg-brand text-white" : "border-ink-2/50"}`}
+        className={`grid size-4 shrink-0 place-items-center rounded-sm border ${checked ? "border-brand bg-brand text-white" : "border-ink-2/50"}`}
       >
         {checked && <Icon name="check" size={13} strokeWidth={3} />}
       </span>

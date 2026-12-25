@@ -48,7 +48,7 @@ export function ShoppingChoices({
                     homemade={food.homemade}
                   />
                 ) : (
-                  <span className="grid size-[34px] place-items-center rounded-[10px] bg-chip text-ink-3">
+                  <span className="grid size-[34px] place-items-center rounded-lg bg-chip text-ink-3">
                     <Icon name="basket" size={18} />
                   </span>
                 )}
@@ -109,7 +109,7 @@ export function UnpackList({
             <li
               key={entry.id}
               data-motion
-              className={`rounded-[14px] border-[1.5px] bg-card ${isLatest ? "border-brand" : "border-transparent"}`}
+              className={`rounded-2xl border-[1.5px] bg-card ${isLatest ? "border-brand" : "border-transparent"}`}
             >
               <div className="flex min-h-14 items-center gap-1 pr-1.5">
                 <button

@@ -64,9 +64,9 @@ export function ThisMonth({ household }: { household: Household }) {
             })}
           </span>
           <div aria-hidden="true" className="mt-1 flex h-2.5 gap-[3px]">
-            <span className="rounded-[5px] bg-chart-eaten" style={{ flex: stats.eaten }} />
-            <span className="rounded-[5px] bg-chart-frozen" style={{ flex: stats.frozen }} />
-            <span className="rounded-[5px] bg-chart-discarded" style={{ flex: stats.discarded }} />
+            <span className="rounded-sm bg-chart-eaten" style={{ flex: stats.eaten }} />
+            <span className="rounded-sm bg-chart-frozen" style={{ flex: stats.frozen }} />
+            <span className="rounded-sm bg-chart-discarded" style={{ flex: stats.discarded }} />
           </div>
         </>
       )}

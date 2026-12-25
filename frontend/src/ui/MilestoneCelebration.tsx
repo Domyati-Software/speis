@@ -136,7 +136,7 @@ function MilestoneDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 flex w-full max-w-[340px] flex-col items-center gap-4 overflow-hidden rounded-[28px] border border-brand/25 bg-card px-6 pt-8 pb-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.35)] animate-[toast-in_220ms_ease-out]"
+        className="relative z-10 flex w-full max-w-[340px] flex-col items-center gap-4 overflow-hidden rounded-3xl border border-brand/25 bg-card px-6 pt-8 pb-6 text-center shadow-[0_24px_60px_rgba(0,0,0,0.35)] animate-[toast-in_220ms_ease-out]"
       >
         <div className="relative flex items-center justify-center">
           {CONFETTI.map((piece, index) => (

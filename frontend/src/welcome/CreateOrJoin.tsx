@@ -38,7 +38,7 @@ function HouseholdScene({ name, icon }: { name: string; icon: HomeIcon }) {
 }
 
 const fieldClass =
-  "h-[52px] w-full min-w-0 rounded-[14px] border-[1.5px] border-line bg-card px-3.5 text-lead font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-focus";
+  "h-[52px] w-full min-w-0 rounded-2xl border-[1.5px] border-line bg-card px-3.5 text-lead font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-2 focus:border-focus";
 
 /** Use the household that came with the account, or join someone else's with a code. */
 export function CreateOrJoin({

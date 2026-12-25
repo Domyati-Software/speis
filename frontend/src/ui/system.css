@@ -246,7 +246,7 @@
   .surface-group,
   .food-row {
     @apply border border-line bg-card;
-    border-radius: var(--radius-row);
+    border-radius: var(--radius-2xl);
   }
 
   .food-row {
@@ -255,12 +255,12 @@
 
   .surface-feature {
     @apply bg-brand-soft text-brand-ink;
-    border-radius: var(--radius-feature);
+    border-radius: var(--radius-3xl);
   }
 
   .surface-report {
     @apply bg-forest-card text-white;
-    border-radius: var(--radius-feature);
+    border-radius: var(--radius-3xl);
     --focus: #fff;
   }
 
@@ -272,7 +272,7 @@
   .action-camera {
     @apply inline-flex items-center justify-center gap-2 px-4 py-1.5 text-center text-lead font-extrabold leading-snug no-underline;
     min-height: var(--action-size);
-    border-radius: var(--radius-action);
+    border-radius: var(--radius-2xl);
     overflow-wrap: anywhere;
   }
 
@@ -298,7 +298,7 @@
 
   .action-compact {
     @apply min-h-12 text-control;
-    border-radius: var(--radius-row);
+    border-radius: var(--radius-2xl);
   }
 
   /* One of several things a sheet offers: an icon, what it does, and a chevron where it leads on. */
@@ -323,7 +323,7 @@
   .action-inline {
     @apply gap-1.5 px-3.5 text-sm;
     min-height: var(--target-size);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-xl);
   }
 
   .nav-button {
@@ -343,7 +343,7 @@
   .field,
   .field-frame {
     @apply min-w-0 border border-line bg-card text-ink-2;
-    border-radius: var(--radius-row);
+    border-radius: var(--radius-2xl);
   }
 
   .field {
@@ -363,7 +363,7 @@
 
   .field-compact {
     min-height: var(--target-size);
-    border-radius: var(--radius-control);
+    border-radius: var(--radius-xl);
   }
 }
 

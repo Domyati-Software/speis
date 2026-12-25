@@ -49,7 +49,7 @@ function Login() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-linear-to-b from-brand-soft via-canvas to-canvas px-4 py-4 text-center">
       <div className="w-full max-w-[418px] lg:max-w-4xl">
-        <div className="grid items-center overflow-hidden rounded-[32px] border border-line bg-card shadow-[0_12px_42px_rgba(30,65,41,.08)] lg:grid-cols-2">
+        <div className="grid items-center overflow-hidden rounded-3xl border border-line bg-card shadow-[0_12px_42px_rgba(30,65,41,.08)] lg:grid-cols-2">
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-brand-soft px-4 pt-4 pb-5 lg:gap-6 lg:p-10">
             <div
               className="relative mx-auto w-[clamp(80px,calc(35dvh_-_151px),155px)] max-w-[70%] lg:w-full"
@@ -177,7 +177,7 @@ function IntelligencePreview() {
                 className={
                   !corrected
                     ? "text-xs font-bold text-ink-2"
-                    : "rounded-md bg-amber-fill/50 px-1 text-xs font-extrabold text-ink"
+                    : "rounded-sm bg-amber-fill/50 px-1 text-xs font-extrabold text-ink"
                 }
               >
                 {!corrected ? t("login.typical") : t("login.nextScan")}
