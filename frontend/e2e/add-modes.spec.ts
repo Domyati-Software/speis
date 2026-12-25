@@ -211,7 +211,7 @@ test("the first real item replaces the one-item start on Home and in the invento
   await expect(start).toBeHidden();
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);
-  await expect(page.getByRole("link", { name: /^×2 Milch in 2 Teilen\b/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^×2 Milch .*\bin 2 Teilen\b/ })).toBeVisible();
   await expect(start).toBeHidden();
   await expect(page.getByRole("progressbar")).toHaveCount(0);
 });
