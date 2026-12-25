@@ -1,11 +1,11 @@
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: the probes are source code
 import { describe, expect, it } from "vitest";
-import { problem, radii } from "./radii";
+import { radii } from "./radii";
 
 const failing = (file: string, code: string) =>
   radii(file, code)
-    .filter((radius) => problem(radius))
-    .map(({ target, text }) => (text.includes(target) ? text : `${target}: ${text}`));
+    .filter(({ onScale }) => !onScale)
+    .map(({ text }) => text);
 
 const tsx = (code: string) => failing("src/ui/Probe.tsx", code);
 const css = (code: string) => failing("src/ui/probe.css", code);
