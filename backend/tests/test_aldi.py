@@ -49,6 +49,87 @@ def test_rows_follow_the_slant_of_a_tilted_photo() -> None:
     ]
 
 
+# Boxes OCR read off two photos of one curled receipt, whose slant bends within each line.
+NAMES_SPLIT_ACROSS_ROWS = [
+    Word("1,19 A", x=535, y=312.5, height=35, slope=0.0, width=90),
+    Word("Iglo Schlennerf.", x=297, y=336.25, height=37.5, slope=-0.049, width=224),
+    Word("5.79 A", x=535.5, y=336.5, height=31, slope=0.0, width=89),
+    Word("414874", x=152.75, y=344.25, height=33.5, slope=-0.067, width=104.5),
+    Word("ASC Natur", x=374, y=358.5, height=35, slope=0.0, width=130),
+    Word("2,99 A", x=536.5, y=362.5, height=35, slope=0.0, width=93),
+    Word("Garnelen", x=253.5, y=364.25, height=32.5, slope=-0.065, width=123),
+    Word("191940", x=148.25, y=370, height=35, slope=-0.073, width=95.5),
+    Word("ger.", x=350, y=386, height=30, slope=0.0, width=78),
+    Word("150g", x=406, y=386.5, height=37, slope=0.0, width=68),
+    Word("3,39 A", x=537, y=386.5, height=31, slope=0.0, width=88),
+    Word("Grana P.", x=255, y=389.25, height=31.5, slope=-0.067, width=134),
+    Word("695361", x=149.5, y=396, height=35, slope=-0.051, width=98),
+    Word("Fol Epi XXL", x=267.75, y=413, height=34, slope=-0.075, width=159.5),
+    Word("654182", x=148.25, y=421.5, height=35, slope=-0.062, width=95.5),
+]
+WEIGHT_ON_A_ROW_OF_ITS_OWN = [
+    Word("1,19 A", x=535, y=312.5, height=35, slope=0.0, width=90),
+    Word("Iglo Schlennerf.", x=298, y=336, height=34, slope=-0.055, width=220),
+    Word("5.79 A", x=535, y=336.5, height=31, slope=0.0, width=88),
+    Word("414874", x=148.75, y=344.5, height=35, slope=-0.062, width=96.5),
+    Word("ASC Natur", x=375, y=358.5, height=35, slope=0.0, width=128),
+    Word("2,99 A", x=535.75, y=361.75, height=31.5, slope=-0.044, width=90.5),
+    Word("Garnelen", x=253, y=364.25, height=32.5, slope=-0.067, width=120),
+    Word("191940", x=147.5, y=370.5, height=34, slope=-0.074, width=94),
+    Word("ger.", x=345.5, y=386, height=28, slope=0.0, width=67),
+    Word("150g", x=406.5, y=386, height=38, slope=0.0, width=67),
+    Word("Grana P.", x=255, y=390, height=31, slope=-0.056, width=124),
+    Word("695361", x=148.25, y=396, height=33, slope=-0.053, width=95.5),
+]
+
+
+@pytest.mark.parametrize(
+    "words",
+    [NAMES_SPLIT_ACROSS_ROWS, WEIGHT_ON_A_ROW_OF_ITS_OWN],
+    ids=["names-split-across-rows", "weight-on-a-row-of-its-own"],
+)
+def test_a_name_ocr_split_into_boxes_reads_whole(words: list[Word]) -> None:
+    transcript = "\n".join(["ALDI SÜD", *map(text, lines(words))])
+
+    names = {line.text: line.name for line in parse_aldi(transcript).lines}
+
+    assert names["ALDI 191940"] == "GARNELEN ASC NATUR"
+    assert names["ALDI 695361"] == "GRANA P. GER. 150G"
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("695361  Grana P. ger.  150g  2,99 A", "GRANA P. GER. 150G"),
+        ("695361 Grana P.  ger.  150g  2.99  A", "GRANA P. GER. 150G"),
+        ("123456 Cola  0,33L  0,59 A", "COLA 0,33L"),
+        ("597349 Bio Hähn.  Brustfil", "BIO HÄHN. BRUSTFIL"),
+        ("597349 Bio Hähn.  Brustfil  0A", "BIO HÄHN. BRUSTFIL"),
+        ("597349 Bio Hähn.  Brustfil  279 A", "BIO HÄHN. BRUSTFIL"),
+        ("695361  Grana P. ger.  150g", "GRANA P. GER. 150G"),
+        ("695361  Grana P. ger.  150g  339 A", "GRANA P. GER. 150G"),
+        ("317329 Meersalzschinken  EUR", "MEERSALZSCHINKEN"),
+        ("616398 Bio Kompostbeutel  BB", "BIO KOMPOSTBEUTEL"),
+        ("191940  2,99 A", "191940"),
+    ],
+    ids=[
+        "weight-apart",
+        "every-word-apart",
+        "volume-is-no-price",
+        "price-lost",
+        "price-garbled",
+        "price-without-comma",
+        "size-apart-and-price-lost",
+        "size-apart-and-price-garbled",
+        "header-of-the-column",
+        "tax-letters-of-two-rows",
+        "name-lost",
+    ],
+)
+def test_an_aldi_name_runs_up_to_the_price_column(line: str, name: str) -> None:
+    assert [item.name for item in parse_aldi(f"ALDI SÜD\n{line}").lines] == [name]
+
+
 @pytest.mark.parametrize(
     "end",
     ["S u m m e  4,97", "Summe  4,97", "K-U-N-D-E-N-B-E-L-E-G", "K--N-D-E-N", "Bezahlung VISA", ""],
@@ -160,7 +241,7 @@ def test_an_aldi_nord_receipt_without_article_numbers_reads_names_counts_and_wei
     kg  EURO/kg  EURO
     1,422  0,99  1,41
     0,20  C
-    SCHLAUFEN TRAGETASCHE  0,20 D
+    SCHLAUFEN  TRAGETASCHE  0,20 D
     DESIGN-DRAHTKÖRBE  39,99 D
     DESIGN-DRAHTKÖRBE  MINUS  39,99- D
     MANDARINEN  1.45 C

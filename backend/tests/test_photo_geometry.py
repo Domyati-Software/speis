@@ -83,6 +83,26 @@ def test_stacked_boxes_that_overlap_horizontally_stay_on_separate_lines() -> Non
     ]
 
 
+def test_a_tax_letter_that_touches_its_price_does_not_move_to_its_level() -> None:
+    """Print goes on from box to box only within a name. Were `B` put on the level of `4,79`,
+    the `EUR` above both would take the name's row."""
+    words = [
+        Word("64293 Darmstadt", x=660.5, y=490.5, height=43, width=250, slope=-0.016),
+        Word("Telefon 06151 -8002146", x=670.5, y=519.5, height=55, width=403, slope=-0.01),
+        Word("UID Nr.: DE314000829", x=667.25, y=550, height=46, width=337.5, slope=-0.012),
+        Word("EUR", x=934.5, y=583.5, height=45, width=64, slope=0.062),
+        Word("PASTA CHICK SAL", x=481.25, y=608.25, height=47.5, width=256.5, slope=0.058),
+        Word("4,79", x=930, y=618.5, height=45, width=86),
+        Word("B", x=977, y=620.5, height=39, width=42),
+        Word("CAESARSALAT", x=449, y=637.5, height=42, width=190, slope=0.047),
+    ]
+    assert [text(row) for row in lines(words)][3:] == [
+        "EUR",
+        "PASTA CHICK SAL  4,79  B",
+        "CAESARSALAT",
+    ]
+
+
 def test_perpendicular_stacked_column_box_is_dropped_from_tilted_lines() -> None:
     """On a tilted photo, OCR can read a vertical column of tax letters (`B B B B B`) as a
     single sideways box (`ggggg`) nearly perpendicular to the receipt's lines."""
