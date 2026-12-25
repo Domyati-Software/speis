@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "./Icon";
 import { PrimaryButton } from "./parts";
 import { Sheet } from "./Sheet";
 
@@ -32,7 +33,7 @@ export function AisleOrder({
                     <button
                       type="button"
                       key={delta}
-                      className="pressable size-11 rounded-xl bg-chip text-xl disabled:opacity-40"
+                      className="pressable icon-button disabled:opacity-30"
                       aria-label={
                         delta < 0 ? t("shopping.up", { name }) : t("shopping.down", { name })
                       }
@@ -44,7 +45,7 @@ export function AisleOrder({
                         setDraft(next);
                       }}
                     >
-                      {delta < 0 ? "↑" : "↓"}
+                      <Icon name={delta < 0 ? "chevronUp" : "chevronDown"} size={20} />
                     </button>
                   );
                 })}

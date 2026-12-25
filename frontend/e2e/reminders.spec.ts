@@ -174,11 +174,21 @@ test("configuring expiry warning days persists across reload", async ({ page }) 
   await expect(dayAfter).toHaveAttribute("aria-pressed", "false");
 
   // Add a custom warning day (5 days before).
-  await page.getByRole("button", { name: "Eigene Tage" }).click();
-  const sheet = page.getByRole("dialog", { name: "Eigene Tage" });
-  await sheet.getByLabel("Tage vorher (1–30)").fill("5");
-  await sheet.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(sheet).toBeHidden();
+  await page
+    .getByRole("group", { name: "Wann erinnern" })
+    .getByRole("button", { name: "Andere", exact: true })
+    .click();
+  const custom = page.getByLabel("Tage vorher (1–30)");
+  const save = page.getByRole("button", { name: "Speichern", exact: true });
+  await custom.fill("31");
+  await expect(page.getByRole("alert")).toHaveText("Bitte eine Zahl von 1 bis 30.");
+  await expect(save).toBeDisabled();
+  await custom.fill("7");
+  await expect(page.getByRole("alert")).toHaveText("Dieser Tag ist schon ausgewählt.");
+  await expect(save).toBeDisabled();
+  await custom.fill("5");
+  await save.click();
+  await expect(custom).toBeHidden();
 
   const customFive = page.getByRole("button", { name: "5 Tage vorher entfernen" });
   await expect(customFive).toHaveAttribute("aria-pressed", "true");
@@ -197,7 +207,9 @@ test("fridge-check cadence and expiry-day bundling persist across reload", async
 
   const threeDays = page.getByRole("button", { name: "3 Tage", exact: true });
   const sevenDays = page.getByRole("button", { name: "7 Tage", exact: true });
-  const custom = page.getByRole("button", { name: "Eigene", exact: true });
+  const custom = page
+    .getByRole("group", { name: "Häufigkeit" })
+    .getByRole("button", { name: "Andere", exact: true });
   const combined = page.getByRole("button", { name: "Zusammen", exact: true });
   const separate = page.getByRole("button", { name: "Getrennt", exact: true });
 
