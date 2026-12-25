@@ -90,16 +90,15 @@ def negate_inline_discounts(lines: list[LineNode]) -> list[LineNode] | None:
 
 
 def take_back(items: list[ReceiptLine], name: str, voided: int | None = None) -> None:
-    """Remove the most recent item called `name`. Under a void header, OCR may read the two names
-    apart: then the item of the `voided` amount named most like it goes."""
-    named_so = {i: item.name for i, item in enumerate(items) if item.name == name}
-    if not named_so and voided is not None:
-        named_so = {
-            i: item.name
-            for i, item in enumerate(items)
-            if item.unit_price_cents is not None and item.unit_price_cents * item.units == voided
-        }
-    if (taken := most_alike(name, named_so)) is not None:
+    """Remove the item named most like `name`, the last of equals, among those of that very name
+    and those of the `voided` amount: under a void header, OCR may read the two names apart."""
+    candidates = {
+        i: item.name
+        for i, item in enumerate(items)
+        if item.name == name
+        or (item.unit_price_cents is not None and item.unit_price_cents * item.units == voided)
+    }
+    if (taken := most_alike(name, candidates)) is not None:
         del items[taken]
 
 

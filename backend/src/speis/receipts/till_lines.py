@@ -363,17 +363,21 @@ def _lex_control_line(index: int, raw: str, pat: GrammarPatterns) -> LineNode | 
     return None
 
 
+def _mended(raw: str) -> str | None:
+    """The priced row without the stray digits after its price or the crease over it."""
+    if match := _TRAILING_NOISE_DIGITS.fullmatch(raw):
+        return match["base"].rstrip()
+    if TAX_WORD.search(raw) or _TAX_LINE.match(raw):
+        return None
+    if match := _CREASED_PRICE.match(raw):
+        cents = amount_cents(match["amount"])
+        return f"{match['name']}  {cents // 100},{cents % 100:02d} €"
+    return None
+
+
 def _lex_fallback(index: int, raw: str, pat: GrammarPatterns, *, allow_ocr3: bool) -> LineNode:
     """Recognize OCR-damaged priced lines, metadata, tax lines, and bare product names."""
-    mended = None
-    if match := _TRAILING_NOISE_DIGITS.fullmatch(raw):
-        mended = match["base"].rstrip()
-    elif (match := _CREASED_PRICE.match(raw)) and not (
-        TAX_WORD.search(raw) or _TAX_LINE.match(raw)
-    ):
-        cents = amount_cents(match["amount"])
-        mended = f"{match['name']}  {cents // 100},{cents % 100:02d} €"
-    if mended is not None:
+    if (mended := _mended(raw)) is not None:
         inner = lex_line(index, mended, pat, allow_ocr3=allow_ocr3)
         if inner.role == "count":
             return inner._replace(raw=raw)

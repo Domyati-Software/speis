@@ -109,38 +109,37 @@ export function findReceipt(image: Pixels): Found | null {
       x: clamp(p.x * grid.size, 0, image.width),
       y: clamp(p.y * grid.size, 0, image.height),
     })) as Quad;
-  let fallback: Quad | null = null;
-  let best: Outline | null = null;
-  let fills = false;
   const printed = marked(grid);
-  // The colours that most print lies on are tried only when no sheet lies on one of two grounds,
-  // and give a sheet only when it is clear. The print's own outline beats a sheet cut by a hand.
-  for (const sorted of [byGround, byCluster]) {
-    if (best || fills) break;
-    for (const marks of sorted(grid, printed)) {
-      const print = printRegion(grid, marks);
-      if (!print) continue;
-      const sheet = sheetAround(grid, print);
-      if (sheet === "fills") {
-        fills = true;
-      } else if (
-        sheet &&
-        (sorted === byGround || clear(sheet)) &&
-        (!best || clearer(sheet, best))
-      ) {
-        best = sheet;
-      }
-      fallback ??= print.quad;
-    }
+  let { sheets, fills, print } = sheetsOn(grid, byGround(grid, printed));
+  if (sheets.length === 0 && !fills) {
+    // The colours that most print lies on give a sheet only when it is clear: the print's own
+    // outline beats a sheet cut by a hand.
+    const clusters = sheetsOn(grid, byCluster(grid, printed));
+    sheets = clusters.sheets.filter(clear);
+    fills = clusters.fills;
+    print ??= clusters.print;
   }
+  const best = sheets.reduce<Outline | null>((a, b) => (a && !clearer(b, a) ? a : b), null);
   if (best && (best.whole || !fills)) return { quad: toImage(best.quad), by: "paper" };
   if (fills) return { quad: toImage(frame(grid.columns, grid.rows)), by: "paper" };
-  return fallback && { quad: toImage(fallback), by: "print" };
+  return print && { quad: toImage(print), by: "print" };
 }
 
 type Print = { cells: number[]; near: number[]; quad: Quad; spread: number };
 type Sheet = { quad: Quad; edge: number; solid: number };
 type Outline = { quad: Quad; whole: boolean; weak: number };
+
+/** The sheets that the groups of print cells lie on, whether the paper of one fills the frame, and
+ * the outline of the first print. */
+function sheetsOn(grid: Grid, groups: Uint8Array[]) {
+  const prints = groups.map((marks) => printRegion(grid, marks)).filter((print) => print !== null);
+  const found = prints.map((print) => sheetAround(grid, print));
+  return {
+    sheets: found.filter((sheet) => sheet !== "fills" && sheet !== null),
+    fills: found.includes("fills"),
+    print: prints[0]?.quad ?? null,
+  };
+}
 
 /** Whether the sheet is whole with an edge on every side. */
 const clear = ({ whole, weak }: Outline): boolean => whole && weak >= CLEAR;
