@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from speis.receipts import photo
-from speis.receipts.photo import PhotoLine, Word
+from speis.receipts.photo import Word
 from speis.receipts.stores import read_receipt
 
 RECEIPT = [
@@ -20,12 +20,19 @@ RECEIPT = [
 ]
 
 
-def page(rows: list[list[str]]) -> list[PhotoLine]:
+CAMERA = Image.effect_noise((400, 300), 40).convert("RGB")
+
+
+def read(monkeypatch: pytest.MonkeyPatch, image: Image.Image, rows: list[list[str]]) -> list[str]:
+    """The lines of `image` when OCR finds `rows` on it, and nothing more when it looks again."""
     words = [
-        [Word(text, x=100 + 200 * x, y=40 * y, height=30) for x, text in enumerate(row)]
+        Word(text, x=100 + 200 * x, y=40 * y, height=30)
         for y, row in enumerate(rows)
+        for x, text in enumerate(row)
     ]
-    return [PhotoLine(photo.text(row), row) for row in words]
+    monkeypatch.setattr(photo, "upright", lambda _: (words, image))
+    monkeypatch.setattr(photo, "ocr", lambda _: photo.Read([], 0))
+    return photo.photo_text([b""]).split("\n")
 
 
 @pytest.fixture
@@ -41,10 +48,10 @@ def reread(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     return seen
 
 
-def test_only_the_names_of_items_are_respelled(reread: list[str]) -> None:
-    camera = Image.effect_noise((400, 300), 40).convert("RGB")
-
-    lines = [line.text for line in photo.proofread(camera, page(RECEIPT))]
+def test_only_the_names_of_items_are_respelled(
+    monkeypatch: pytest.MonkeyPatch, reread: list[str]
+) -> None:
+    lines = read(monkeypatch, CAMERA, RECEIPT)
 
     assert lines == [
         "NAHKAUF",
@@ -58,18 +65,21 @@ def test_only_the_names_of_items_are_respelled(reread: list[str]) -> None:
     assert read_receipt("\n".join(lines), "photo").store == "nahkauf"
 
 
-def test_a_page_that_a_computer_drew_is_not_read_again(reread: list[str]) -> None:
+def test_a_page_that_a_computer_drew_is_not_read_again(
+    monkeypatch: pytest.MonkeyPatch, reread: list[str]
+) -> None:
     screenshot = Image.new("RGB", (400, 300), "white")
 
-    assert photo.proofread(screenshot, page(RECEIPT)) == page(RECEIPT)
+    assert read(monkeypatch, screenshot, RECEIPT) == ["  ".join(row) for row in RECEIPT]
     assert reread == []
 
 
-def test_a_photo_that_is_no_receipt_is_not_read_again(reread: list[str]) -> None:
-    camera = Image.effect_noise((400, 300), 40).convert("RGB")
-    menu = page([["SALAME HO", "8,99"], ["HAHN. BRUST", "4,00"]])
+def test_a_photo_that_is_no_receipt_is_not_read_again(
+    monkeypatch: pytest.MonkeyPatch, reread: list[str]
+) -> None:
+    menu = [["SALAME HO", "8,99"], ["HAHN. BRUST", "4,00"]]
 
-    assert photo.proofread(camera, menu) == menu
+    assert read(monkeypatch, CAMERA, menu) == ["  ".join(row) for row in menu]
     assert reread == []
 
 
@@ -77,10 +87,9 @@ def test_a_name_that_the_second_model_is_unsure_of_stays(monkeypatch: pytest.Mon
     read = SimpleNamespace(txts=("HÄHN. BRUST", "PASTA CHICK SAL."), scores=(0.95, 0.79))
     latin = SimpleNamespace(recognize_txt=lambda _: read)
     monkeypatch.setattr(photo, "get_latin", lambda: latin)
-    camera = Image.effect_noise((400, 300), 40).convert("RGB")
     words = [
         Word(text, x=100, y=y, height=30, corners=((10, y), (200, y), (200, y + 30), (10, y + 30)))
         for text, y in (("HAHN. BRUST", 10), ("PASTA CHICK SAL", 60))
     ]
 
-    assert photo.second_read(camera, words) == ("HÄHN. BRUST", "")
+    assert photo.second_read(CAMERA, words) == ("HÄHN. BRUST", "")
