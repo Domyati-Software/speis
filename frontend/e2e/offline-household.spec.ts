@@ -1,7 +1,8 @@
 import { type BrowserContext, expect, type Page, type Request, test } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 /** What Home asks for, and where. The device saves each of these answers. */
 const REQUESTS = {
   firstCheck: /\/first-check$/,
@@ -136,7 +137,7 @@ test("a household the server has not confirmed for a week is gone, whatever was 
 });
 
 for (const [clock, offset] of [
-  ["runs on", undefined],
+  ["runs on", 2 * MINUTE_MS],
   ["is set back", 0],
   ["is set forward", DAY_MS],
 ] as const) {
@@ -167,11 +168,13 @@ for (const [clock, offset] of [
     await expect.poll(async () => (await savedAnswers(page)).households).toContain(shared);
     await cutOff(page);
     await page.clock.install();
-    await page.reload();
+    await asksInVain(page, ["household", "stock"], 4, () => page.reload());
     await expect(food(page, "Kerzen")).toBeVisible();
 
-    const beforeRemoval = Date.now();
     await ask(owner, "DELETE", `/api/households/${shared}/members/${id}`);
+    // The device learns of it a minute later. Its tabs share one clock.
+    const before = await page.evaluate(() => Date.now());
+    await page.clock.setSystemTime(before + MINUTE_MS);
     const connected = await context.newPage();
     await connected.goto("/open/home");
     await expect(connected).toHaveURL(`/h/${own}`);
@@ -179,7 +182,7 @@ for (const [clock, offset] of [
     await expect.poll(async () => (await savedAnswers(connected)).households).toEqual([own]);
     await connected.close();
 
-    if (offset !== undefined) await page.clock.setSystemTime(beforeRemoval + offset);
+    await page.clock.setSystemTime(before + offset);
     await useOlderTab(page);
     await cutOff(context);
     const fresh = await context.newPage();
