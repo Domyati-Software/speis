@@ -1,5 +1,5 @@
 /// <reference lib="esnext.temporal" />
-import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Route } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
@@ -83,6 +83,15 @@ export function daysAgo(days: number): string {
 /** The date `offset` days from today in the given zone (local by default), as YYYY-MM-DD. */
 export function day(offset: number, timeZone?: string): string {
   return Temporal.Now.plainDateISO(timeZone).add({ days: offset }).toString();
+}
+
+/** The German name of the month `months` before this one, as Home and the report write it. */
+export function monthName(months = 0, style: "long" | "short" = "long"): string {
+  return Temporal.Now.plainDateISO()
+    .with({ day: 1 })
+    .subtract({ months })
+    .toLocaleString("de", { month: style })
+    .replace(".", "");
 }
 
 export async function fridge(page: Page, householdId: string): Promise<string> {
@@ -316,11 +325,47 @@ export async function chooseLanguage(page: Page, language: "Deutsch" | "English"
 
 type Place = "fridge" | "freezer" | "pantry";
 
-/** A household a few weeks in: stock in three places, a month of outcomes and a shopping list. */
+/** Another person joins the household through an invite code, on a phone of their own. */
+export async function addMember(browser: Browser, owner: Page, householdId: string, name: string) {
+  const code = await owner.evaluate(async (id) => {
+    const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
+    return (await response.json()).code as string;
+  }, householdId);
+  const phone = await browser.newContext({
+    locale: "de-DE",
+    viewport: { width: 390, height: 844 },
+  });
+  const member = await phone.newPage();
+  await signUp(member, name);
+  await toHousehold(member);
+  await member.getByLabel("Mit Einladungscode beitreten").fill(code);
+  await member.getByRole("button", { name: "Beitreten" }).click();
+  await expect(member).toHaveURL(`/invite/${code}`);
+  await member.getByRole("button", { name: "Beitreten" }).click();
+  await expect(member).toHaveURL(`/h/${householdId}`);
+  await phone.close();
+}
+
+/**
+ * A household five months in: stock in three places, a shopping list, and a result for each of
+ * the four months before this one. `urgent: false` moves the pressing food a week out, and
+ * `thisMonth: false` leaves this month without anything eaten, frozen or thrown away.
+ *
+ * The earlier months hang on the tenth of each month and this month on today, so every figure is
+ * the same on any day of a month. Each week of the last six has something unpacked, for the streak.
+ *
+ * | Month | Saved   | Wasted  | Eaten | Frozen | Thrown away |
+ * | ----- | ------- | ------- | ----- | ------ | ----------- |
+ * | -4    | 2,87 €  | 0,89 €  | 3     | 0      | 1           |
+ * | -3    | 5,49 €  | 1,79 €  | 1     | 0      | 1           |
+ * | -2    | 5,98 €  | 6,97 €  | 2     | 0      | 3           |
+ * | -1    | 3,88 €  | 7,47 €  | 2     | 0      | 3           |
+ * | this  | 14,44 € | 0,89 €  | 5     | 1      | 1           |
+ */
 export async function seedLivedInHousehold(
   page: Page,
   householdId: string,
-  { urgent = true }: { urgent?: boolean } = {},
+  { urgent = true, thisMonth = true }: { urgent?: boolean; thisMonth?: boolean } = {},
 ) {
   /** Days until a date that presses, or the same food a week later for a calm household. */
   const soon = (days: number) => (urgent ? days : days + 7);
@@ -336,38 +381,83 @@ export async function seedLivedInHousehold(
       ) as Record<string, string>,
     };
   }, householdId);
-  const lot = (name: string, place: Place, expires: number) => {
+  const lot = (name: string, place: Place, expires_on: string) => {
     const food_id = foods[name];
     const location_id = places[place];
     if (!food_id || !location_id) throw new Error(`no ${name} or no ${place}`);
-    return { food_id, location_id, expires_on: day(expires) };
+    return { food_id, location_id, expires_on };
   };
   const add = (
     name: string,
     place: Place,
     expires: number,
-    { ago = 2, units = 1, cents }: { ago?: number; units?: number; cents?: number } = {},
+    { ago = 0, units = 1, cents }: { ago?: number; units?: number; cents?: number } = {},
   ) => ({
     type: "add",
     occurred_at: daysAgo(ago),
-    ...lot(name, place, expires),
+    ...lot(name, place, day(expires)),
     date_kind: "best_before",
     units,
     ...(cents ? { unit_price_cents: cents } : {}),
   });
+  /** A lot bought on the eighth of an earlier month and gone on the tenth: eaten a day before its
+   * date, or thrown away a day after it. */
+  const gone = (
+    months: number,
+    name: string,
+    cents: number,
+    outcome: "use_up" | "discard",
+    units = 1,
+  ) => {
+    const tenth = Temporal.Now.zonedDateTimeISO().with({ day: 10, hour: 12 }).subtract({ months });
+    const at = (when: Temporal.ZonedDateTime) =>
+      when.toString({ timeZoneName: "never", smallestUnit: "millisecond" });
+    const bought = lot(
+      name,
+      "fridge",
+      tenth
+        .toPlainDate()
+        .add({ days: outcome === "use_up" ? 1 : -1 })
+        .toString(),
+    );
+    return [
+      {
+        type: "add",
+        occurred_at: at(tenth.subtract({ days: 2 })),
+        ...bought,
+        date_kind: "best_before",
+        units,
+        unit_price_cents: cents,
+      },
+      { type: outcome, occurred_at: at(tenth), lot: bought, units },
+    ];
+  };
 
   await sendCommands(page, householdId, [
-    // Last month: bought, and three thrown away.
-    add("Tomaten", "fridge", -30, { ago: 40, units: 3, cents: 249 }),
-    add("Toastbrot", "pantry", -28, { ago: 34, cents: 139 }),
-    // Earlier this month: what was eaten, frozen and thrown away since.
-    add("Bananen", "pantry", -8, { ago: 20, cents: 179 }),
-    add("Äpfel", "pantry", -4, { ago: 14, cents: 299 }),
-    add("Gurke", "fridge", -6, { ago: 12, cents: 89 }),
-    add("Brot", "pantry", -5, { ago: 12, cents: 329 }),
-    add("Schinken", "fridge", 1, { ago: 6, units: 2, cents: 219 }),
-    add("Spinat", "fridge", 0, { ago: 5, cents: 199 }),
-    // What is at home now.
+    ...gone(4, "Joghurt", 79, "use_up", 2),
+    ...gone(4, "Milch", 129, "use_up"),
+    ...gone(4, "Gurke", 89, "discard"),
+    ...gone(3, "Hähnchenbrust", 549, "use_up"),
+    ...gone(3, "Bananen", 179, "discard"),
+    ...gone(2, "Lachs", 499, "use_up"),
+    ...gone(2, "Paprika", 99, "use_up"),
+    ...gone(2, "Tomaten", 249, "discard", 2),
+    ...gone(2, "Spinat", 199, "discard"),
+    ...gone(1, "Toastbrot", 139, "use_up"),
+    ...gone(1, "Gouda", 249, "use_up"),
+    ...gone(1, "Tomaten", 249, "discard", 3),
+    // What is at home now. The pantry and the freezer filled up week by week.
+    add("Nudeln", "pantry", 300, { ago: 42, units: 3 }),
+    add("Reis", "pantry", 400, { ago: 35 }),
+    add("Linsen", "pantry", 350, { ago: 35 }),
+    add("Mehl", "pantry", 200, { ago: 28 }),
+    add("Haferflocken", "pantry", 150, { ago: 28 }),
+    add("Lachs", "freezer", 80, { ago: 21, units: 2 }),
+    add("Hackfleisch", "freezer", 45, { ago: 21 }),
+    add("Kichererbsen", "pantry", 500, { ago: 14, units: 2 }),
+    add("Brötchen", "freezer", 60, { ago: 7 }),
+    add("Zwiebeln", "pantry", 14, { cents: 149 }),
+    add("Kartoffeln", "pantry", 10, { cents: 249 }),
     add("Joghurt", "fridge", soon(0), { units: 2, cents: 79 }),
     add("Hähnchenbrust", "fridge", soon(0), { cents: 549 }),
     add("Milch", "fridge", soon(1), { cents: 129 }),
@@ -376,36 +466,31 @@ export async function seedLivedInHousehold(
     add("Gouda", "fridge", 6, { cents: 249 }),
     add("Eier", "fridge", 12, { cents: 299 }),
     add("Butter", "fridge", 18, { cents: 229 }),
-    add("Lachs", "freezer", 80, { ago: 9, units: 2, cents: 499 }),
-    add("Hackfleisch", "freezer", 45, { ago: 9, cents: 399 }),
-    add("Brötchen", "freezer", 60, { ago: 9 }),
-    add("Nudeln", "pantry", 300, { ago: 27, units: 3, cents: 99 }),
-    add("Reis", "pantry", 400, { ago: 27, cents: 249 }),
-    add("Linsen", "pantry", 350, { ago: 27, cents: 189 }),
-    add("Mehl", "pantry", 200, { ago: 27, cents: 79 }),
-    add("Haferflocken", "pantry", 150, { ago: 27, cents: 119 }),
-    add("Kichererbsen", "pantry", 500, { ago: 27, units: 2, cents: 99 }),
-    add("Zwiebeln", "pantry", 14, { ago: 6, cents: 149 }),
-    add("Kartoffeln", "pantry", 10, { ago: 6, cents: 249 }),
+    { type: "shopping_add", food_id: foods.Tomaten },
+    { type: "shopping_add", food_id: foods.Bananen },
+    { type: "shopping_add", text: "Spülmittel" },
+  ]);
+  if (!thisMonth) return;
+  await sendCommands(page, householdId, [
+    add("Bananen", "pantry", 0, { cents: 179 }),
+    add("Äpfel", "pantry", 1, { cents: 299 }),
+    add("Schinken", "fridge", 1, { units: 2, cents: 219 }),
+    add("Spinat", "fridge", 0, { cents: 199 }),
+    add("Gurke", "fridge", -1, { cents: 89 }),
+    add("Brot", "pantry", 1, { cents: 329 }),
   ]);
   await sendCommands(page, householdId, [
-    { type: "discard", occurred_at: daysAgo(32), lot: lot("Tomaten", "fridge", -30), units: 3 },
-    { type: "use_up", occurred_at: daysAgo(31), lot: lot("Toastbrot", "pantry", -28), units: 1 },
-    { type: "use_up", occurred_at: daysAgo(15), lot: lot("Bananen", "pantry", -8), units: 1 },
-    { type: "use_up", occurred_at: daysAgo(10), lot: lot("Äpfel", "pantry", -4), units: 1 },
-    { type: "discard", occurred_at: daysAgo(5), lot: lot("Gurke", "fridge", -6), units: 1 },
+    { type: "use_up", lot: lot("Bananen", "pantry", day(0)), units: 1 },
+    { type: "use_up", lot: lot("Äpfel", "pantry", day(1)), units: 1 },
+    { type: "use_up", lot: lot("Schinken", "fridge", day(1)), units: 2 },
+    { type: "use_up", lot: lot("Spinat", "fridge", day(0)), units: 1 },
+    { type: "open", lot: lot("Gurke", "fridge", day(-1)), opened_expires_on: null },
+    { type: "discard", lot: lot("Gurke", "fridge", day(-1)), units: 1 },
     {
       type: "freeze",
-      occurred_at: daysAgo(6),
-      lot: lot("Brot", "pantry", -5),
+      lot: lot("Brot", "pantry", day(1)),
       to_location_id: places.freezer,
       expires_on: day(60),
     },
-    { type: "use_up", occurred_at: daysAgo(1), lot: lot("Schinken", "fridge", 1), units: 2 },
-    { type: "use_up", occurred_at: daysAgo(0), lot: lot("Spinat", "fridge", 0), units: 1 },
-    { type: "shopping_add", food_id: foods.Tomaten },
-    { type: "shopping_add", food_id: foods.Bananen },
-    { type: "shopping_add", food_id: foods.Brot },
-    { type: "shopping_add", text: "Spülmittel" },
   ]);
 }

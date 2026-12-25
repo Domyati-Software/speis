@@ -1,70 +1,153 @@
-import { expect, type Page, test } from "@playwright/test";
-import { chooseLanguage, seedLivedInHousehold, signIn } from "./support";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  addMember,
+  chooseLanguage,
+  day,
+  foodId,
+  fridge,
+  seedLivedInHousehold,
+  sendCommands,
+  signIn,
+} from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
+const PHONE = { width: 390, height: 844 };
 
-async function capture(page: Page, name: string) {
-  await expect(
-    page.getByRole("link", { name: /^(Jemanden einladen|Invite someone)$/ }),
-  ).toBeVisible();
-  await page.waitForLoadState("networkidle");
+/**
+ * Takes `name` in light and dark once `ready` shows. A name ending in `-full` is the whole page.
+ * `settled: false` is for a page that is held in the middle of a request.
+ */
+async function capture(page: Page, name: string, ready: Locator, { settled = true } = {}) {
+  await expect(ready).toBeVisible();
+  if (settled) await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
+  const full = name.endsWith("-full");
+  const viewport = page.viewportSize();
   // Otherwise the fixed tabs sit across the middle of a full-page phone capture.
-  if (name.endsWith("-full") && name !== "desktop-full") {
-    const size = await page.evaluate(() => ({
-      width: window.innerWidth,
-      height: document.documentElement.scrollHeight,
-    }));
-    await page.setViewportSize(size);
+  if (full && viewport && viewport.width < 1024) {
+    const height = await page.evaluate(() => document.documentElement.scrollHeight);
+    await page.setViewportSize({ width: viewport.width, height });
   }
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    const file = colorScheme === "dark" ? name.replace(/-(fold|full)$/, "-dark-$1") : name;
-    await page.screenshot({
-      path: `${SHOTS}/${file}.png`,
-      fullPage: name.endsWith("-full"),
-      animations: "disabled",
+    // Tabs and cards fade to the other theme. A capture in the middle of that shows both.
+    await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      await frame();
+      await frame();
+      const fades = document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+      await Promise.allSettled(fades.map((animation) => animation.finished));
     });
+    const file = colorScheme === "dark" ? name.replace(/-(fold|full)$/, "-dark-$1") : name;
+    await page.screenshot({ path: `${SHOTS}/${file}.png`, fullPage: full, animations: "disabled" });
   }
   await page.emulateMedia({ colorScheme: "light" });
+  if (viewport) await page.setViewportSize(viewport);
 }
+
+const person = () => `Alex ${crypto.randomUUID().slice(0, 8)}`;
+const invite = (page: Page) => page.getByRole("link", { name: "Jemanden einladen", exact: true });
+const trend = (page: Page) => page.getByRole("link", { name: /^(Verlauf|Trend) · / });
 
 test.describe("screenshots of home", () => {
   test.skip(!SHOTS, "set E2E_SHOTS to a folder to take the screenshots");
 
-  test("a household a few weeks in, with food that presses", async ({ page }) => {
-    const householdId = await signIn(page, `Alex ${crypto.randomUUID().slice(0, 8)}`);
+  test("two people five months in, with food that presses", async ({ page, browser }) => {
+    const householdId = await signIn(page, person());
     await seedLivedInHousehold(page, householdId);
+    await addMember(browser, page, householdId, `Mia ${crypto.randomUUID().slice(0, 8)}`);
     await page.goto(`/h/${householdId}`);
-    await expect(
-      page.getByRole("button", { name: "Aufessen · Joghurt", exact: true }),
-    ).toBeVisible();
-    await capture(page, "phone-fold");
-    await capture(page, "phone-full");
+    await capture(page, "phone-fold", trend(page));
+    await capture(page, "phone-full", trend(page));
+    for (const [name, width, height] of [
+      ["phone-320", 320, 680],
+      ["tablet", 768, 1024],
+      ["laptop", 1024, 768],
+      ["desktop", 1280, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await capture(page, `${name}-full`, trend(page));
+    }
 
-    await page.setViewportSize({ width: 320, height: 680 });
-    await capture(page, "phone-320-full");
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await capture(page, "desktop-full");
-
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize(PHONE);
     await page.goto(`/h/${householdId}/settings`);
     await chooseLanguage(page, "English");
     await page.getByRole("link", { name: "Home", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Eat soon · 5", exact: true })).toBeVisible();
-    await capture(page, "phone-en-full");
+    await capture(page, "phone-en-full", trend(page));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "desktop-en-full", trend(page));
   });
 
-  test("the same household with nothing that presses", async ({ page }) => {
-    const householdId = await signIn(page, `Alex ${crypto.randomUUID().slice(0, 8)}`);
+  test("one person with nothing that presses", async ({ page }) => {
+    const householdId = await signIn(page, person());
     await seedLivedInHousehold(page, householdId, { urgent: false });
     await page.goto(`/h/${householdId}`);
-    await expect(page.getByRole("heading", { name: "Heute eilt nichts" })).toBeVisible();
-    await capture(page, "calm-phone-full");
+    await capture(page, "calm-phone-fold", trend(page));
+    await capture(page, "calm-phone-full", trend(page));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "calm-desktop-full", trend(page));
+  });
+
+  test("a month in which nothing has been eaten or thrown away yet", async ({ page }) => {
+    const householdId = await signIn(page, person());
+    await seedLivedInHousehold(page, householdId, { thisMonth: false });
+    await page.goto(`/h/${householdId}`);
+    await capture(page, "month-open-phone-full", trend(page));
+  });
+
+  test("an established household whose stock is empty", async ({ page }) => {
+    const householdId = await signIn(page, person());
+    await sendCommands(page, householdId, [
+      {
+        type: "add",
+        food_id: await foodId(page, householdId, "Joghurt"),
+        location_id: await fridge(page, householdId),
+        date_kind: "best_before",
+        expires_on: day(0),
+        units: 1,
+        unit_price_cents: 79,
+      },
+    ]);
+    await page.reload();
+    await page.getByRole("button", { name: "Aufessen · Joghurt", exact: true }).click();
+    const saved = page.getByRole("link", { name: /^Größte Rettungen/ });
+    await expect(saved).toBeVisible();
+    // The toast about the shopping list would cover the page.
+    await page.reload();
+    await capture(page, "stock-empty-phone-full", saved);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "stock-empty-desktop-full", saved);
   });
 
   test("a household that has nothing yet", async ({ page }) => {
-    await signIn(page, `Alex ${crypto.randomUUID().slice(0, 8)}`);
-    await capture(page, "empty-phone-full");
+    await signIn(page, person());
+    await capture(page, "new-phone-full", invite(page));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await capture(page, "new-desktop-full", invite(page));
+  });
+
+  test("statistics that load slowly, then fail", async ({ page }) => {
+    const householdId = await signIn(page, person());
+    await seedLivedInHousehold(page, householdId);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/impact?*", async (route) => {
+      await held;
+      await route.fulfill({ status: 503 });
+    });
+    await page.goto(`/h/${householdId}`);
+    await capture(page, "statistics-loading-phone-full", page.locator("[aria-busy=true]"), {
+      settled: false,
+    });
+    release();
+    await capture(
+      page,
+      "statistics-failed-phone-full",
+      page.getByRole("button", { name: "Nochmal versuchen", exact: true }),
+    );
   });
 });
