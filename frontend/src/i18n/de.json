@@ -162,7 +162,9 @@
     "less": "Weniger",
     "stock": "Im Vorrat",
     "viewAll": "Alle ansehen",
-    "later": "Später · {{name}}",
+    "nextDate": "Nächstes Datum",
+    "soon": "{{count}} bald",
+    "shoppers": "Gerade einkaufen · {{names}}",
     "shopping": "Einkaufsliste",
     "saved": "{{money}} gespart",
     "recap": "Im {{month}} habt ihr {{money}} gespart."

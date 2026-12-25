@@ -42,12 +42,38 @@ describe("Home", () => {
     expect(supplies).toEqual({
       total: 3,
       places: [
-        { place: pantry, count: 1 },
-        { place: fridge, count: 2 },
+        { place: pantry, count: 1, soon: 0 },
+        { place: fridge, count: 2, soon: 0 },
       ],
       later: dated(8),
       shopping: 1,
+      shoppers: [],
     });
+  });
+
+  it("includes overdue, today and the next three days in each shelf badge, even when folded", () => {
+    const items = [-2, -1, 0, 1, 2, 3, 4].map(dated);
+    items.push({ ...dated(1), id: "p1", location: pantry, units: 7 });
+    expect(overview(items, [fridge, pantry], [], today).supplies.places).toEqual([
+      { place: fridge, count: 7, soon: 6 },
+      { place: pantry, count: 1, soon: 1 },
+    ]);
+  });
+
+  it("names the people shopping even when the last entry is in the basket", () => {
+    const trips = ["Anna", "Ben"].map((name) => ({
+      member: {
+        id: name,
+        name,
+        initial: name.charAt(0),
+        hue: "green" as const,
+        role: "member" as const,
+        isYou: false,
+      },
+    }));
+    const { supplies } = overview([], [], [{ checked: true }], today, trips);
+    expect(supplies.shopping).toBe(0);
+    expect(supplies.shoppers).toEqual(["Anna", "Ben"]);
   });
 
   it("gives no date to undated food or an empty kitchen", () => {

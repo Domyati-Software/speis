@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
-import { useHousehold, useShopping, useStock } from "../../../../data/queries";
+import { useHousehold, useShopping, useStock, useTrips } from "../../../../data/queries";
 import { EatSoon } from "../../../../home/EatSoon";
 import { overview, progress, type EatSoon as Schedule } from "../../../../home/overview";
 import { Progress } from "../../../../home/Progress";
@@ -32,6 +32,7 @@ function Home() {
   const today = useToday();
   const household = useHousehold(householdId).data;
   const items = useStock(householdId).data;
+  const { trips } = useTrips(householdId);
   const shopping = useShopping(householdId).data;
   if (!items || !household)
     return (
@@ -40,7 +41,7 @@ function Home() {
       </TabPage>
     );
 
-  const { eatSoon, supplies } = overview(items, household.locations, shopping ?? [], today);
+  const { eatSoon, supplies } = overview(items, household.locations, shopping ?? [], today, trips);
   const summary = progress(household, today);
   const firstRun = !items.length && !household.totalAdded && !summary;
   return (

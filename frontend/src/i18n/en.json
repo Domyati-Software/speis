@@ -162,7 +162,9 @@
     "less": "Show less",
     "stock": "In stock",
     "viewAll": "View all",
-    "later": "Later · {{name}}",
+    "nextDate": "Next expiry",
+    "soon": "{{count}} soon",
+    "shoppers": "At the store · {{names}}",
     "shopping": "Shopping list",
     "saved": "{{money}} saved",
     "recap": "You saved {{money}} in {{month}}."

@@ -7,6 +7,7 @@ import {
   type MonthImpact,
   type MonthStats,
   type ShoppingItem,
+  type ShoppingTrip,
   type StockItem,
 } from "../ui/model";
 
@@ -18,9 +19,10 @@ export type EatSoon = {
 
 export type Supplies = {
   total: number;
-  places: { place: Location; count: number }[];
+  places: { place: Location; count: number; soon: number }[];
   later: StockItem | undefined;
   shopping: number;
+  shoppers: string[];
 };
 
 export type Progress = {
@@ -47,6 +49,7 @@ export function overview(
   locations: readonly Location[],
   shopping: readonly Pick<ShoppingItem, "checked">[],
   today: IsoDate,
+  trips: readonly Pick<ShoppingTrip, "member">[] = [],
 ): { eatSoon: EatSoon; supplies: Supplies } {
   const groups = groupByUrgency(items, today);
   const due = groups.today;
@@ -57,18 +60,21 @@ export function overview(
   };
 
   // Inventory counts lots. Ten eggs in one batch still open one row.
-  const counts = new Map<string, number>();
-  for (const { location } of items) {
-    counts.set(location.id, (counts.get(location.id) ?? 0) + 1);
+  const pressing = new Set(eatSoon.pressing);
+  const counts = new Map(locations.map((place) => [place.id, { place, count: 0, soon: 0 }]));
+  for (const item of items) {
+    const shelf = counts.get(item.location.id);
+    if (!shelf) continue;
+    shelf.count++;
+    if (pressing.has(item)) shelf.soon++;
   }
-  const places = locations
-    .map((place) => ({ place, count: counts.get(place.id) ?? 0 }))
-    .filter(({ count }) => count > 0);
+  const places = [...counts.values()].filter(({ count }) => count > 0);
   const later = groups.week[0] ?? groups.later[0];
   const supplies = {
     total: items.length,
     places,
     later: later?.expiresOn ? later : undefined,
+    shoppers: trips.map(({ member }) => member.name),
     shopping: shopping.filter((entry) => !entry.checked).length,
   };
   return { eatSoon, supplies };

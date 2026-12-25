@@ -17,7 +17,8 @@ export function Supplies({ householdId, supplies }: { householdId: string; suppl
   const { t } = useTranslation();
   const lotName = useLotName();
   const language = useLanguage();
-  const { places, total, later, shopping } = supplies;
+  const { places, total, later, shopping, shoppers } = supplies;
+  const showShopping = shopping > 0 || shoppers.length > 0;
   const params = { householdId };
   return (
     <section className="flex min-w-0 flex-col gap-2">
@@ -36,28 +37,38 @@ export function Supplies({ householdId, supplies }: { householdId: string; suppl
         {t("home.stock")}
       </SectionTitle>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(30%,1fr))] gap-2">
-        {places.map(({ place, count }) => (
-          <Link
-            key={place.id}
-            to="/h/$householdId/inventory"
-            params={params}
-            search={{ place: place.id }}
-            aria-label={`${place.name} · ${count}`}
-            className={`pressable flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-ink no-underline pointer-hover:ring-1 pointer-hover:ring-green-line ${backgrounds[place.kind]}`}
-          >
-            <span className="flex max-w-full items-center justify-center gap-1">
-              <span className="w-14 shrink max-[360px]:w-11">
-                <StorageArt kind={place.kind} />
+        {places.map(({ place, count, soon }) => {
+          const badge = soon > 0 ? t("home.soon", { count: soon }) : null;
+          return (
+            <Link
+              key={place.id}
+              to="/h/$householdId/inventory"
+              params={params}
+              search={{ place: place.id }}
+              aria-label={`${place.name} · ${count}${badge ? ` · ${badge}` : ""}`}
+              className={`pressable flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-3 text-center text-ink no-underline pointer-hover:ring-1 pointer-hover:ring-green-line ${backgrounds[place.kind]}`}
+            >
+              <span className="flex max-w-full items-center justify-center gap-1">
+                <span className="w-14 min-w-0 shrink max-[360px]:w-11">
+                  <StorageArt kind={place.kind} />
+                </span>
+                <span className="flex shrink-0 flex-col items-center">
+                  <span className="app-display text-title tabular-nums">{count}</span>
+                  {badge && (
+                    <span className="rounded-full bg-card px-1.5 py-0.5 text-micro font-extrabold text-brand-ink tabular-nums">
+                      {badge}
+                    </span>
+                  )}
+                </span>
               </span>
-              <span className="app-display text-title tabular-nums">{count}</span>
-            </span>
-            <span className="text-note font-extrabold leading-tight [overflow-wrap:anywhere] max-[360px]:text-xs">
-              {place.name}
-            </span>
-          </Link>
-        ))}
+              <span className="text-note font-extrabold leading-tight [overflow-wrap:anywhere] max-[360px]:text-xs">
+                {place.name}
+              </span>
+            </Link>
+          );
+        })}
       </div>
-      {(later || shopping > 0) && (
+      {(later || showShopping) && (
         <div className="surface-group divide-y divide-divider">
           {later?.expiresOn && (
             <Link
@@ -68,26 +79,36 @@ export function Supplies({ householdId, supplies }: { householdId: string; suppl
             >
               <Icon name="calendar" size={20} className="shrink-0 text-brand-ink" />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                {t("home.later", { name: lotName(later, later.variant) })}
+                <span className="block text-xs font-semibold text-ink-2">{t("home.nextDate")}</span>
+                {lotName(later, later.variant)}
               </span>
-              <span className="font-extrabold text-ink-2">
+              <span className="shrink-0 font-extrabold text-ink-2">
                 {later.estimated && "~ "}
                 {formatDayMonth(later.expiresOn, language)}
               </span>
               <Icon name="chevronRight" size={16} className="shrink-0 text-ink-2" />
             </Link>
           )}
-          {shopping > 0 && (
+          {showShopping && (
             <Link
               to="/h/$householdId/shopping"
               params={params}
               className="pressable flex min-h-13 items-center gap-3 first:rounded-t-2xl last:rounded-b-2xl px-3 py-2 text-sm font-bold text-ink no-underline pointer-hover:bg-chip"
             >
               <Icon name="basket" size={20} className="shrink-0 text-brand-ink" />
-              <span className="flex-1">{t("home.shopping")}</span>
-              <span className="font-extrabold text-ink-2 tabular-nums">
-                {t("shopping.openCount", { count: shopping })}
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {t("home.shopping")}
+                {shoppers.length > 0 && (
+                  <span className="block text-note text-ink-2">
+                    {t("home.shoppers", { names: shoppers.join(", ") })}
+                  </span>
+                )}
               </span>
+              {shopping > 0 && (
+                <span className="shrink-0 font-extrabold text-ink-2 tabular-nums">
+                  {t("shopping.openCount", { count: shopping })}
+                </span>
+              )}
               <Icon name="chevronRight" size={16} className="shrink-0 text-ink-2" />
             </Link>
           )}
