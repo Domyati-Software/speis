@@ -23,6 +23,8 @@ const PHONE = { width: 390, height: 844 };
  */
 async function capture(page: Page, name: string, ready: Locator, { settled = true } = {}) {
   await expect(ready).toBeVisible();
+  // A pointer that an earlier step left over a control would draw its hover.
+  await page.mouse.move(0, 0);
   if (settled) await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
   const full = name.endsWith("-full");
