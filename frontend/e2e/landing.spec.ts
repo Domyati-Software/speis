@@ -372,6 +372,53 @@ test("on a short wide screen the keyboard never leaves what it focuses off the s
   }
 });
 
+test("on a short wide screen the fridge check shows each food to the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await openHomepage(page, "/en");
+  const step = page.locator("#check");
+  const heading = step.locator("h3 button");
+  await heading.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  await heading.press("Enter");
+  const clearOfHeader = async (part: Locator) => {
+    await expect(part).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const { header, top } = await underHeader(page, part);
+        return top - header;
+      }, "it starts below the header")
+      .toBeGreaterThanOrEqual(0);
+  };
+  for (const food of ["Free-range eggs", "Parmesan", "Yogurt"]) {
+    await page.keyboard.press("Tab");
+    await expect(step.getByRole("button", { name: "Still here" })).toBeFocused();
+    await clearOfHeader(step.getByRole("group", { name: food }));
+    await page.keyboard.press("Enter");
+  }
+  await clearOfHeader(step.getByText("Fridge is up to date"));
+});
+
+test("on a short wide screen Back to a step far down the list keeps the focus on the screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openHomepage(page, "/en");
+  const heading = page.locator("#check h3 button");
+  await heading.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  await heading.press("Enter");
+  await page
+    .getByRole("navigation", { name: "Main menu" })
+    .getByRole("link", { name: "Recipes" })
+    .press("Enter");
+  await expect(page.locator("#recipes h3 button")).toBeFocused();
+  await page.goBack();
+  await expect(heading).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(":focus")).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#check .story-lesson")).toBeInViewport({ ratio: 1 });
+});
+
 test("the menu reaches a step by keyboard with its row and its demo on the screen", async ({
   page,
 }) => {

@@ -35,13 +35,42 @@ const Steps = createContext<{ open: StepId; show: (id: StepId) => void }>({
 });
 
 /** Beside the list a demo follows the page down. Where the list ends it is pushed up under the
- *  header: this scrolls it back out and says how far the page moves. */
-function reach(stage: HTMLElement | null, behavior: ScrollBehavior) {
-  if (!stage) return 0;
-  const hidden = Number.parseFloat(getComputedStyle(stage).top) - stage.getBoundingClientRect().top;
-  if (!(hidden > 0)) return 0;
-  window.scrollBy({ top: -hidden, behavior });
-  return hidden;
+ *  header: this scrolls it back out. `focus` puts the focus on the step's heading, or on its
+ *  lesson when that scroll takes the heading off the screen. */
+function reach(step: HTMLElement | null, behavior: ScrollBehavior, focus: boolean) {
+  const stage = step?.querySelector<HTMLElement>(".story-stage");
+  const heading = step?.querySelector<HTMLElement>("h3 button");
+  if (!stage || !heading) return;
+  const up = Number.parseFloat(getComputedStyle(stage).top) - stage.getBoundingClientRect().top;
+  const pushed = up > 0;
+  const leaves = pushed && heading.getBoundingClientRect().bottom + up > window.innerHeight;
+  const shown = leaves ? stage.querySelector<HTMLElement>(".story-lesson") : heading;
+  if (focus) shown?.focus({ preventScroll: true });
+  if (pushed) window.scrollBy({ top: -up, behavior });
+}
+
+const stageOf = (node: EventTarget | null) =>
+  node instanceof Element ? node.closest<HTMLElement>(".story-stage") : null;
+
+/** A demo taller than the window follows the page with its lower part off the screen, and no
+ *  scrolling brings a control there into view. This moves the demo up until the control that
+ *  took the keyboard's focus shows. */
+function showFocused({ target }: FocusEvent) {
+  const stage = stageOf(target);
+  if (!stage || !(target instanceof Element)) return;
+  stage.style.top = "";
+  const { position, top } = getComputedStyle(stage);
+  if (position !== "sticky" || !target.matches(":focus-visible")) return;
+  const below = target.getBoundingClientRect().bottom + 16 - window.innerHeight;
+  if (below > 0) stage.style.top = `${Number.parseFloat(top) - below}px`;
+  // Where the list ends the demo moves with the page again, and scrolling does reach it.
+  target.scrollIntoView({ block: "nearest" });
+}
+
+/** The demo goes back to its place once the focus is out of it. */
+function settle({ target, relatedTarget }: FocusEvent) {
+  const stage = stageOf(target);
+  if (stage && stage !== stageOf(relatedTarget)) stage.style.top = "";
 }
 
 /**
@@ -61,18 +90,17 @@ export function Story({ children }: { children: ReactNode }) {
       if (!target || !step || !isStep(step.id)) return;
       const id = step.id;
       flushSync(() => setOpen(id));
-      const stage = step.querySelector<HTMLElement>(".story-stage");
       if (step.getClientRects().length > 0) {
         // A phone shows the step as one block. A link into its demo goes to that part.
-        (stage?.contains(target) ? target : step).scrollIntoView();
+        const inDemo = step.querySelector(".story-stage")?.contains(target);
+        (inDemo ? target : step).scrollIntoView();
       } else {
         // On a wide screen the step has no box of its own: its row sits in the list, its demo
         // beside it. Both have to be on the screen.
         list.current?.scrollIntoView();
         step.querySelector(".story-copy")?.scrollIntoView({ block: "nearest" });
-        reach(stage, "instant");
       }
-      if (target === step) step.querySelector("button")?.focus({ preventScroll: true });
+      reach(step, "instant", target === step);
     }
     const moved = () => go(location.hash);
     /** The same link twice changes no hash, so no event follows. */
@@ -87,10 +115,14 @@ export function Story({ children }: { children: ReactNode }) {
     // React cannot flush a change while it is still mounting this.
     const first = setTimeout(moved);
     document.addEventListener("click", again);
+    document.addEventListener("focusin", showFocused);
+    document.addEventListener("focusout", settle);
     window.addEventListener("hashchange", moved);
     return () => {
       clearTimeout(first);
       document.removeEventListener("click", again);
+      document.removeEventListener("focusin", showFocused);
+      document.removeEventListener("focusout", settle);
       window.removeEventListener("hashchange", moved);
     };
   }, []);
@@ -131,8 +163,7 @@ export function StoryStep({
   const navigate = useNavigate();
   const { open, show } = useContext(Steps);
   const active = open === id;
-  const stage = useRef<HTMLDivElement>(null);
-  const taught = useRef<HTMLDivElement>(null);
+  const step = useRef<HTMLLIElement>(null);
   const { lesson, icon, old } = steps[id];
 
   function choose({ currentTarget }: MouseEvent<HTMLButtonElement>) {
@@ -141,10 +172,7 @@ export function StoryStep({
     // On a phone a taller step above may just have closed. The heading stays under the finger.
     const moved = currentTarget.getBoundingClientRect().top - before;
     if (moved) window.scrollBy({ top: moved, behavior: "instant" });
-    const { bottom } = currentTarget.getBoundingClientRect();
-    const down = reach(stage.current, lively() ? "smooth" : "instant");
-    // The heading leaves the screen with the scroll. The focus goes to what is shown instead.
-    if (bottom + down > window.innerHeight) taught.current?.focus({ preventScroll: true });
+    reach(step.current, lively() ? "smooth" : "instant", true);
     // The address names the open step, so Back returns to it. The page stays where it is.
     void navigate({
       to: ".",
@@ -157,7 +185,13 @@ export function StoryStep({
   }
 
   return (
-    <li className="story-step" id={id} data-open={active || undefined} data-lesson={lesson}>
+    <li
+      className="story-step"
+      id={id}
+      ref={step}
+      data-open={active || undefined}
+      data-lesson={lesson}
+    >
       <div className="story-copy">
         <span className="feature-label">{when}</span>
         <h3>
@@ -177,8 +211,8 @@ export function StoryStep({
           {t(`landing.swap.${lesson}New`)}
         </p>
       </div>
-      <div id={`${id}-demo`} className="story-stage" ref={stage}>
-        <div className="story-lesson" ref={taught} tabIndex={-1}>
+      <div id={`${id}-demo`} className="story-stage">
+        <div className="story-lesson" tabIndex={-1}>
           {art}
           <div>
             {old && <Elsewhere chore={t(old)} />}
