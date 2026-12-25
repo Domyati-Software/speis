@@ -393,6 +393,7 @@ export function SectionTitle({
   fold?: { open: boolean; rows: string; onToggle: () => void; due: ExpiryBadge | null };
   aside?: ReactNode;
 }) {
+  // A long name breaks beside its count instead of pushing it off the screen.
   const title = (
     <>
       {children}
@@ -413,15 +414,20 @@ export function SectionTitle({
           aria-expanded={fold.open}
           aria-controls={fold.open ? fold.rows : undefined}
           onClick={fold.onToggle}
-          className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 text-left"
+          className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 py-2 text-left"
         >
-          {title}
-          {!fold.open && fold.due && (
-            <>
-              <span className="sr-only"> · </span>
-              <Pill badge={fold.due} />
-            </>
-          )}
+          {/* Where the badge finds no room beside the name, it moves under it. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="flex min-w-0 max-w-full items-center gap-2 [overflow-wrap:anywhere]">
+              {title}
+            </span>
+            {!fold.open && fold.due && (
+              <>
+                <span className="sr-only"> · </span>
+                <Pill badge={fold.due} />
+              </>
+            )}
+          </span>
           <Icon
             name="chevronDown"
             size={18}
@@ -433,7 +439,7 @@ export function SectionTitle({
   }
   return (
     <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
-      <h2 className="section-title flex items-center gap-2">{title}</h2>
+      <h2 className="section-title flex items-center gap-2 [overflow-wrap:anywhere]">{title}</h2>
       {aside}
     </div>
   );
@@ -569,7 +575,7 @@ export function Choice({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold tabular-nums disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable inline-flex max-w-full items-center gap-1.5 rounded-full border-[1.5px] py-1.5 text-left text-sm font-bold tabular-nums [overflow-wrap:anywhere] disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
     >
       {children}
     </button>

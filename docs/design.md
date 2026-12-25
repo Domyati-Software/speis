@@ -214,7 +214,7 @@ Without a query the screen shows the last three foods asked about on this device
 
 Typing in Inventory filters the list by food, alias or variety. Enter or the arrow opens the full **Do I have …?** answer. Choose a place in the row below search. The filter button beside the field opens the categories, and they close once one is chosen. The chosen one stays in view as a chip that takes back only itself. Each filter counts the matches allowed by the others. **Clear filters** resets all three.
 
-Under **All**, a tap on a place's heading folds it away, and this device remembers that. The heading keeps its count and says how many items are due ("2 due"), or how many to check once only best-before dates have passed ("3 to check"). A search or a category shows its matches in folded places too.
+Under **All**, a tap on a place's heading folds it away, and this device remembers that. This is offered while at least two places hold food and neither a search nor a category is set. The heading keeps its count and says how many items are due ("2 due"), or how many to check once only best-before dates have passed ("3 to check"). A search or a category shows its matches in folded places too.
 
 ## Data model
 

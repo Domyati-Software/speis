@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { day, daysAgo, foodId, sendCommands, signIn, stopClock } from "./support";
+import { chooseLanguage, day, daysAgo, foodId, sendCommands, signIn, stopClock } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -221,3 +221,176 @@ test("the food nobody is sure about stays on top while categories open and place
     await shelf.click();
   }
 });
+
+/** What reaches past the left or right edge of the phone. The row of places is left out, as it
+ * scrolls sideways on purpose, and so is text that ends in an ellipsis. */
+const outside = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    const past = ({ left, right }: DOMRect) => left < -0.5 || right > innerWidth + 0.5;
+    const wide = document.documentElement.scrollWidth;
+    if (wide > innerWidth) found.push(`the page is ${wide} px wide`);
+    const main = document.querySelector("main") as HTMLElement;
+    const skipped = ".storage-filters, .sr-only, .truncate";
+    for (const el of main.querySelectorAll("a, button, input, svg")) {
+      if (!el.closest(skipped) && past(el.getBoundingClientRect()))
+        found.push(`${el.tagName} in "${el.closest("a, button")?.textContent}"`);
+    }
+    const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      if (text.parentElement?.closest(skipped)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      if ([...range.getClientRects()].some(past)) found.push(`"${text.textContent}"`);
+    }
+    return found;
+  });
+
+const LONG_NAMES = {
+  Deutsch: {
+    // As long as a name may be, 60 characters for a category and 40 for a place, or nearly.
+    categories: [
+      "Glutenfreie Lebensmittel und Backzutaten für unsere 2 Kinder",
+      "Weihnachtsplätzchenbackzutatenaufbewahrungsdosensammelsurium",
+    ],
+    places: ["Gemeinschaftskellervorratskühlschranktür", "Kühlschrank in der Küche der Großeltern"],
+    all: /^Alle · /,
+    place: "Ort",
+    category: "Kategorie",
+    filter: "Nach Kategorie filtern",
+    remove: "entfernen",
+    clear: "Filter zurücksetzen",
+    unsure: /wir unsicher sind/,
+    due: "1 fällig",
+    toCheck: "1 prüfen",
+  },
+  English: {
+    categories: [
+      "Gluten-free groceries and baking ingredients for our 2 girls",
+      "Christmascookiebakingingredientsandhomemadegingerbreadhouses",
+    ],
+    places: ["Grandparentscountrysidehouserefrigerator", "Refrigerator at our grandparents' house"],
+    all: /^All · /,
+    place: "Location",
+    category: "Category",
+    filter: "Filter by category",
+    remove: "Remove the",
+    clear: "Clear filters",
+    unsure: /we are not sure about/,
+    due: "1 due",
+    toCheck: "1 to check",
+  },
+} as const;
+
+for (const [language, words] of Object.entries(LONG_NAMES))
+  for (const width of [320, 390])
+    test(`the longest names of categories and places stay inside ${width} px, in ${language}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const id = await signIn(page);
+      const now = await stopClock(page);
+      if (language === "English") {
+        await page.goto(`/h/${id}/settings`);
+        await chooseLanguage(page, language);
+      }
+      const places = await placeIds(page, id);
+      const rename = async (kind: string, name: string) => {
+        const renamed = await page.request.patch(
+          `/api/households/${id}/locations/${places[kind]}`,
+          {
+            headers: { origin: new URL(page.url()).origin },
+            data: { name },
+          },
+        );
+        expect(renamed.ok()).toBe(true);
+      };
+      const [first, second] = words.categories.map((name) => ({ id: crypto.randomUUID(), name }));
+      const foods = [first, second].map((category, i) => ({
+        type: "create_food",
+        id: crypto.randomUUID(),
+        name: ["Kekse", "Mehl"][i],
+        category: category?.id,
+        location_kind: "pantry",
+      }));
+      const add = (food: number, kind: string, days: number, ago: number) => ({
+        type: "add",
+        food_id: foods[food]?.id,
+        location_id: places[kind],
+        expires_on: day(days, now),
+        date_kind: "best_before",
+        occurred_at: daysAgo(ago, now),
+      });
+      // The fridge asks to check what has passed, the pantry holds something due today, and one of
+      // them has not been seen for weeks.
+      await sendCommands(page, id, [
+        { type: "create_category", ...first },
+        { type: "create_category", ...second },
+        ...foods,
+        add(0, "fridge", -1, 25),
+        add(1, "fridge", 200, 0),
+        add(0, "pantry", 0, 0),
+        add(1, "pantry", 200, 0),
+      ]);
+
+      const chooser = page.getByRole("button", { name: words.filter });
+      const choices = page.getByRole("group", { name: words.category, exact: true });
+      const group = page.getByRole("group", { name: words.place, exact: true });
+      const heading = (name: string) => page.getByRole("heading", { name }).getByRole("button");
+      for (const [fridge, pantry] of [words.places, words.places.toReversed()] as const) {
+        await rename("fridge", fridge as string);
+        await rename("pantry", pantry as string);
+        const fits = async (state: string) =>
+          expect.soft(await outside(page), `${state}, ${fridge}`).toEqual([]);
+        await page.goto(`/h/${id}/inventory`);
+        await expect(page.getByRole("link", { name: words.unsure })).toBeVisible();
+        await expect(heading(fridge as string)).toBeVisible();
+        await fits("filter closed");
+
+        await chooser.click();
+        await expect(choices.getByRole("button")).toHaveCount(2);
+        await fits("filter open");
+        for (const name of words.categories) {
+          if (await choices.isHidden()) await chooser.click();
+          await choices.getByRole("button", { name }).click();
+          const chip = page.getByRole("button", { name: words.remove }).filter({ hasText: name });
+          await expect(chip).toBeVisible();
+          // The list follows the filter a moment later.
+          await expect(heading(fridge as string)).toBeHidden();
+          await fits(`category ${name}`);
+          await group.getByRole("button", { name: fridge }).click();
+          await expect(page.getByRole("button", { name: words.clear })).toBeVisible();
+          await expect(page.getByRole("heading", { name: pantry })).toBeHidden();
+          await fits(`category ${name} and a place`);
+          await group.getByRole("button", { name: words.all }).click();
+          await chip.click();
+          await expect(heading(fridge as string)).toBeVisible();
+        }
+        await group.getByRole("button", { name: fridge }).click();
+        await expect(heading(fridge as string)).toBeHidden();
+        await fits("a place");
+        await group.getByRole("button", { name: words.all }).click();
+
+        for (const [name, badge] of [
+          [fridge, words.toCheck],
+          [pantry, words.due],
+        ] as const) {
+          const fold = heading(name as string);
+          await fold.click();
+          await expect(fold).toHaveAccessibleName(`${name} · 2 · ${badge}`);
+          await fits(`folded with "${badge}"`);
+          for (const part of [
+            fold.getByText("2", { exact: true }),
+            fold.getByText(badge),
+            fold.locator("svg.disclosure-chevron"),
+          ]) {
+            const box = await part.boundingBox();
+            expect.soft(box?.x, `${badge}, ${name}`).toBeGreaterThanOrEqual(0);
+            expect
+              .soft((box?.x ?? 0) + (box?.width ?? 0), `${badge}, ${name}`)
+              .toBeLessThanOrEqual(width);
+          }
+          await fold.click();
+        }
+      }
+    });
