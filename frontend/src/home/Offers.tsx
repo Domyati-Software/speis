@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AssistantPromo } from "../ui/AssistantPromo";
 import { FirstCheck } from "../ui/FirstCheck";
 import { Icon } from "../ui/Icon";
-import { type Figures, type Household, recapMonth, type StockItem } from "../ui/model";
+import { type Household, recapMonth, type StockItem } from "../ui/model";
 import { useToday } from "../ui/parts";
 import { ReminderCard } from "../ui/ReminderCard";
 import { offersCheck } from "../ui/reminderCardState";
@@ -18,11 +18,9 @@ import { MonthRecap } from "./MonthRecap";
  */
 export function Offers({
   household,
-  figures,
   stock,
 }: {
   household: Household;
-  figures: Figures | undefined;
   stock: readonly StockItem[];
 }) {
   const { t } = useTranslation();
@@ -38,13 +36,13 @@ export function Offers({
   if (closed) return null;
   const close = () => setClosed(true);
 
-  const lastMonth = recapDismissed ? null : recapMonth(figures?.impactLastMonth, today);
-  if (lastMonth && figures)
+  const lastMonth = recapDismissed ? null : recapMonth(household.impactLastMonth, today);
+  if (lastMonth && household.impactLastMonth)
     return (
       <MonthRecap
         householdId={householdId}
         month={lastMonth}
-        impact={figures.impactLastMonth}
+        impact={household.impactLastMonth}
         onDismiss={() => {
           dismissRecap();
           close();

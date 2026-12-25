@@ -104,13 +104,10 @@ export function StockTile({ householdId, stock }: { householdId: string; stock: 
 export function MonthTile({
   householdId,
   month,
-  waiting,
   wide,
 }: {
   householdId: string;
   month: Month | null;
-  /** The figures are not known yet, so nothing may be said about them. */
-  waiting: boolean;
   /** Takes the place of the stock tile too while nothing is in stock. */
   wide: boolean;
 }) {
@@ -162,14 +159,12 @@ export function MonthTile({
             )
           )}
           {outcomes && <Shares parts={parts} />}
-          {!month.current && month.counted && (
+          {!month.current && (
             <span className="mt-auto text-micro font-bold text-on-forest">
               {t("home.month.pending", { month: name(today) })}
             </span>
           )}
         </>
-      ) : waiting ? (
-        <span aria-busy="true" className="h-10 w-3/5 animate-skeleton rounded-sm bg-white/15" />
       ) : (
         <span className="text-note font-semibold text-on-forest">{t("home.month.none")}</span>
       )}

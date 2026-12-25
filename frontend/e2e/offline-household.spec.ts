@@ -1,4 +1,3 @@
-/// <reference lib="esnext.temporal" />
 import {
   type Browser,
   type BrowserContext,
@@ -18,7 +17,6 @@ const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 /** What Home asks for, and where. The device saves each of these answers. */
 const REQUESTS = {
-  figures: /\/stats$/,
   firstCheck: /\/first-check$/,
   foods: /\/foods$/,
   household: /\/households\/[^/]+$/,
@@ -55,7 +53,7 @@ async function savedAnswers(page: Page) {
       }),
   );
   return {
-    names: keys.map(([name, , part]) => (part === "figures" ? part : name)).sort(),
+    names: keys.map(([name]) => name).sort(),
     households: [...new Set(keys.flatMap(([, household]) => household ?? []))],
   };
 }
@@ -156,15 +154,14 @@ test("a household the server has not confirmed for a week is gone, whatever was 
   await expect(food(page, "Milch")).toBeHidden();
 });
 
-const ask = (from: Page, method: string, path: string, body?: object) =>
+const ask = (from: Page, method: string, path: string) =>
   from.evaluate(
-    async ([method, path, body]) => {
-      const headers = { "content-type": "application/json" };
-      const response = await fetch(path as string, { method, ...(body && { headers, body }) });
+    async ([method, path]) => {
+      const response = await fetch(path as string, { method });
       if (!response.ok) throw new Error(`${path} answered ${response.status}`);
       return response.status === 204 ? null : response.json();
     },
-    [method, path, body && JSON.stringify(body)],
+    [method, path],
   );
 
 /** Leaves someone on the saved shopping list of a household they joined. `remove` takes them out. */
@@ -192,39 +189,6 @@ async function savedMembership(page: Page, browser: Browser) {
   };
 }
 
-test("a place added in another tab stays when the statistics of this one come late", async ({
-  page,
-  context,
-}) => {
-  const home = await savedHome(page);
-  let arrive = () => {};
-  const late = new Promise<void>((resolve) => {
-    arrive = resolve;
-  });
-  await page.route("**/stats", async (route) => {
-    await late;
-    await route.continue();
-  });
-  await Promise.all([page.waitForRequest("**/stats"), page.reload()]);
-  const other = await context.newPage();
-  await other.goto(`/h/${home}/settings/locations`);
-  await ask(other, "POST", `/api/households/${home}/locations`, { name: "Keller", kind: "other" });
-  await other.reload();
-  await expect(other.getByText("Keller")).toBeVisible();
-  await other.waitForLoadState("networkidle");
-  await other.close();
-
-  const arrived = page.waitForResponse("**/stats");
-  arrive();
-  await arrived;
-  await page.waitForLoadState("networkidle");
-  await cutOff(context);
-  const fresh = await context.newPage();
-  await fresh.goto(`/h/${home}/settings/locations`);
-  await expect(fresh.getByText("Kühlschrank")).toBeVisible();
-  await expect(fresh.getByText("Keller")).toBeVisible();
-});
-
 test("the weekly streak stays when the statistics cannot be read", async ({ page, context }) => {
   await savedHome(page);
   const streak = (on: Page) => on.getByText("Serie: 1 Woche");
@@ -237,154 +201,6 @@ test("the weekly streak stays when the statistics cannot be read", async ({ page
   const fresh = await context.newPage();
   await fresh.goto("/open/home");
   await expect(streak(fresh)).toBeVisible();
-});
-
-/** Holds back the statistics until `release`, which lets them go on or fail. */
-async function holdStatistics(page: Page) {
-  let release = () => {};
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/stats", async (route) => {
-    await held;
-    await route.fallback();
-  });
-  return release;
-}
-
-/** The same person on a device that has saved nothing yet. */
-async function newDevice(browser: Browser, page: Page) {
-  const context = await browser.newContext({ storageState: await page.context().storageState() });
-  return { context, page: await context.newPage() };
-}
-
-const answered = (page: Page, name: Name) =>
-  page.waitForResponse((response) => REQUESTS[name].test(new URL(response.url()).pathname));
-
-for (const [copy, saved] of [
-  ["a saved copy", true],
-  ["no saved copy", false],
-] as const) {
-  test(`a place shows although the connection is cut while the statistics are pending, with ${copy}`, async ({
-    page,
-    browser,
-  }) => {
-    const home = await savedHome(page);
-    const place = { name: "Keller", kind: "other" };
-    await ask(page, "POST", `/api/households/${home}/locations`, place);
-    const device = saved ? { context: page.context(), page } : await newDevice(browser, page);
-    const release = await holdStatistics(device.page);
-    const own = answered(device.page, "household");
-    await device.page.goto(`/h/${home}/settings/locations`);
-    await own;
-    await cutOff(device.context);
-    release();
-    await expect(device.page.getByText("Keller")).toBeVisible();
-    const fresh = await device.context.newPage();
-    await fresh.goto(`/h/${home}/settings/locations`);
-    await expect(fresh.getByText("Keller")).toBeVisible();
-    await device.context.close();
-  });
-}
-
-test("Home opens on a new device before its statistics are there, and says nothing about them", async ({
-  page,
-  browser,
-}) => {
-  const home = await savedHome(page);
-  const device = await newDevice(browser, page);
-  const release = await holdStatistics(device.page);
-  await device.page.goto(`/h/${home}`);
-  await expect(food(device.page, "Milch")).toBeVisible();
-  await expect(device.page.getByText("Noch nichts erfasst")).toBeHidden();
-  release();
-  await expect(device.page.getByText("Noch nichts erfasst")).toBeVisible();
-  await expect(device.page.getByText("Serie: 1 Woche")).toBeVisible();
-  await device.context.close();
-});
-
-test("statistics that fail and were never known count as nothing", async ({ page, browser }) => {
-  const home = await savedHome(page);
-  const device = await newDevice(browser, page);
-  await device.page.route("**/stats", (route) => route.fulfill({ status: 500, json: {} }));
-  await device.page.goto(`/h/${home}`);
-  await expect(food(device.page, "Milch")).toBeVisible();
-  await expect(device.page.getByText("Noch nichts erfasst")).toBeVisible();
-  await expect(device.page.getByText("Serie:")).toBeHidden();
-  await device.context.close();
-});
-
-/** Opens Home at noon of `day` with figures of the running month and week, and saves them. */
-async function countedOn(page: Page, home: string, day: Temporal.PlainDate) {
-  const stats = await ask(page, "GET", `/api/households/${home}/stats`);
-  await page.route("**/stats", (route) =>
-    route.fulfill({
-      json: {
-        ...stats,
-        this_month: { eaten: 9, frozen: 0, thrown_away: 1 },
-        rescued_cents_this_month: 1234,
-        rescued_this_week: 4,
-        week_streak: 7,
-        week_kept: true,
-      },
-    }),
-  );
-  await page.clock.setSystemTime(noon(day));
-  await page.goto(`/h/${home}`);
-  await expect(page.getByText("12,34")).toBeVisible();
-  await expect(page.getByText("Diese Woche 4 Sachen gerettet.")).toBeVisible();
-  await expect(page.getByText("Diese Woche zählt schon.")).toBeVisible();
-}
-const noon = (day: Temporal.PlainDate) =>
-  day.toZonedDateTime({ timeZone: Temporal.Now.timeZoneId(), plainTime: "12:00" })
-    .epochMilliseconds;
-
-test("saved figures keep the name of their month when the next one has begun", async ({
-  page,
-  context,
-}) => {
-  const home = await savedHome(page);
-  const lot = {
-    food_id: await foodId(page, home, "Milch"),
-    location_id: await fridge(page, home),
-    expires_on: day(1),
-  };
-  await sendCommands(page, home, [{ type: "use_up", lot, units: 1 }]);
-  const { last_month_start } = await ask(page, "GET", `/api/households/${home}/stats`);
-  const month = Temporal.PlainDate.from(last_month_start).add({ months: 1 });
-  const next = month.add({ months: 1 });
-  const name = (of: Temporal.PlainDate) => of.toLocaleString("de", { month: "long" });
-  await countedOn(page, home, next.subtract({ days: 1 }));
-  await page.goto(`/h/${home}/waste`);
-  await expect(page.getByRole("button", { name: "Teilen" })).toBeEnabled();
-
-  await page.unroute("**/stats");
-  await cutOff(context);
-  await page.clock.setSystemTime(noon(next));
-  await page.goto(`/h/${home}`);
-  const tile = page.getByRole("link", { name: "12,34" });
-  await expect(tile).toContainText(name(month));
-  await expect(tile).not.toContainText(name(next));
-  await page.goto(`/h/${home}/waste`);
-  await expect(page.locator("section", { hasText: "Eure Ersparnis" })).toContainText(name(month));
-  await page.getByRole("button", { name: "Teilen" }).click();
-  await expect(page.getByRole("dialog").getByRole("img")).toHaveAccessibleName(
-    new RegExp(`^${name(month)} ${month.year}:`),
-  );
-});
-
-test("saved figures of a week are not shown as the next week's", async ({ page, context }) => {
-  const home = await savedHome(page);
-  const today = Temporal.Now.plainDateISO();
-  const sunday = today.add({ days: 7 - today.dayOfWeek });
-  await countedOn(page, home, sunday);
-  await page.unroute("**/stats");
-  await cutOff(context);
-  await page.clock.setSystemTime(noon(sunday.add({ days: 1 })));
-  await page.goto(`/h/${home}`);
-  await expect(page.getByText("Serie: 7 Wochen")).toBeVisible();
-  await expect(page.getByText("Diese Woche zählt schon.")).toBeHidden();
-  await expect(page.getByText("Diese Woche 4 Sachen gerettet.")).toBeHidden();
 });
 
 /** Opens the list of a household the device knows is gone, without a connection. */

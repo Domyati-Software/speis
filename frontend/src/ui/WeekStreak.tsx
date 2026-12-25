@@ -1,22 +1,15 @@
 import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
-import { type Figures, inWeekOf } from "./model";
-import { useToday } from "./parts";
+import type { Household } from "./model";
 import { Replay } from "./Replay";
 
 /**
  * The household's weekly streak. It asks for nothing: any week in which someone unpacks, uses up
  * or checks something counts, and it is lit once the running week does.
  */
-export function WeekStreak({ figures }: { figures: Figures | undefined }) {
-  const today = useToday();
-  if (!figures || figures.weekStreak < 1) return null;
-  return (
-    <WeekStreakPill
-      weeks={figures.weekStreak}
-      kept={figures.weekKept && inWeekOf(figures, today)}
-    />
-  );
+export function WeekStreak({ household }: { household: Household | undefined }) {
+  if (!household || household.weekStreak < 1) return null;
+  return <WeekStreakPill weeks={household.weekStreak} kept={household.weekKept} />;
 }
 
 function WeekStreakPill({ weeks, kept }: { weeks: number; kept: boolean }) {

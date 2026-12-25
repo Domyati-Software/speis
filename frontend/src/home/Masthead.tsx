@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
-import { type Figures, formatDate, type Household } from "../ui/model";
+import { formatDate, type Household } from "../ui/model";
 import { AvatarStack, useLanguage, useToday } from "../ui/parts";
 import { WeekStreak } from "../ui/WeekStreak";
 
@@ -12,15 +12,7 @@ const FACES = 4;
  * Whose page this is: the household's name and its people, with today's date and the weekly
  * streak. A brand-new household reads its first heading in `FirstRun` and gets the date alone.
  */
-export function Masthead({
-  household,
-  figures,
-  named,
-}: {
-  household: Household;
-  figures: Figures | undefined;
-  named: boolean;
-}) {
+export function Masthead({ household, named }: { household: Household; named: boolean }) {
   const { t } = useTranslation();
   const today = useToday();
   const language = useLanguage();
@@ -51,7 +43,7 @@ export function Masthead({
           <span className="sm:hidden">{formatDate(today, language, "short")}</span>
           <span className="hidden sm:inline">{formatDate(today, language, "long")}</span>
         </time>
-        <WeekStreak figures={figures} />
+        <WeekStreak household={household} />
       </div>
     </header>
   );

@@ -320,30 +320,24 @@ test("the automatic eBon switch keeps what was saved when an older refresh ends 
   await page.goto(`/h/${id}/settings`);
   await loaded;
 
-  // Opening a screen refreshes the household. The server reads it before the change, and its answer
-  // arrives after it.
+  // Opening a screen refreshes the household. This refresh reads the household before the
+  // change and ends after it, because its second request is slow.
   let finish = () => {};
   const saved = new Promise<void>((resolve) => {
     finish = resolve;
   });
-  let read = () => {};
-  const before = new Promise<void>((resolve) => {
-    read = resolve;
-  });
   await page.route(
-    (url) => isHousehold(url.href),
+    (url) => isStats(url.href),
     async (route) => {
-      const response = await route.fetch();
-      read();
       await saved;
-      await route.fulfill({ response });
+      await route.continue();
     },
-    { times: 1 },
   );
-  const slow = page.waitForRequest((request) => isHousehold(request.url()));
+  const before = page.waitForResponse((response) => isHousehold(response.url()));
+  const slow = page.waitForRequest((request) => isStats(request.url()));
   await page.getByRole("link", { name: /^Kassenbons per E-Mail/ }).click();
-  const refresh = await slow;
   await before;
+  const refresh = await slow;
 
   const toggle = page.getByRole("switch", { name: "Bekannte eBons automatisch hinzufügen" });
   const save = page.waitForResponse((response) => response.url().endsWith("/auto-add-ebons"));

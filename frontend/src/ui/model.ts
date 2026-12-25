@@ -112,30 +112,20 @@ export type Household = {
   members: Member[];
   needsInvite: boolean;
   locations: Location[];
-  /** A member's mail has reached the receipt address, so receipts by email are set up. */
-  getsReceiptMail: boolean;
-  autoAddEbons: boolean;
-};
-
-/** What the server counted for a household. A phone can hold it past the end
- * of the week and the month it was counted in, so check both before naming them. */
-export type Figures = {
-  /** The phone's day when the server answered. Missing in figures an earlier version saved. */
-  countedOn?: IsoDate;
-  /** The first day of the month that was running for the household. */
-  month: IsoDate;
-  /** `month` and the one before it. */
   thisMonth: MonthStats;
   lastMonth: MonthStats;
-  impactThisMonth: MonthImpact;
-  impactLastMonth: LastMonthImpact;
   rescuedThisWeek: number;
   /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
   weekStreak: number;
-  /** The week that was running already counts. */
+  /** The week that is running already counts. */
   weekKept: boolean;
-  /** Lifetime items added by this household. */
-  totalAdded: number;
+  /** Lifetime items added by this household, or null when stats could not be loaded. */
+  totalAdded: number | null;
+  impactThisMonth?: MonthImpact;
+  impactLastMonth?: LastMonthImpact;
+  /** A member's mail has reached the receipt address, so receipts by email are set up. */
+  getsReceiptMail: boolean;
+  autoAddEbons: boolean;
 };
 
 /** A generic food the user can add: from the frequent grid, search, a scan, or the shopping list. */
@@ -600,13 +590,6 @@ export function recapMonth(impact: LastMonthImpact | undefined, today: IsoDate):
   const lastMonth = addMonths(`${today.slice(0, 8)}01` as IsoDate, -1);
   if (!impact || impact.savedCents <= 0 || Number(today.slice(8)) > 3) return null;
   return (impact.month ?? lastMonth) === lastMonth ? lastMonth : null;
-}
-
-/** The figures were counted in the week, from Monday to Sunday, that `today` is in. */
-export function inWeekOf({ countedOn }: Pick<Figures, "countedOn">, today: IsoDate): boolean {
-  // Day 0 was a Thursday.
-  const week = (date: IsoDate) => Math.floor((dayNumber(date) + 3) / 7);
-  return countedOn !== undefined && week(countedOn) === week(today);
 }
 
 export function daysBetween(from: IsoDate, to: IsoDate): number {

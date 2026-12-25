@@ -1,11 +1,9 @@
 import type { ApiImpact } from "../data/speis";
 import {
   addMonths,
-  type Figures,
   groupByUrgency,
   type Household,
   type IsoDate,
-  inWeekOf,
   type Location,
   type MonthImpact,
   type MonthStats,
@@ -50,10 +48,8 @@ export type Shopping = {
 /** One month's result. Only months with a recorded outcome or a saving have one. */
 export type Month = {
   month: IsoDate;
-  /** False where last month stands in for this one. */
+  /** False where last month stands in, because this month has no result yet. */
   current: boolean;
-  /** The server counted this month too. False when the figures are from before it began. */
-  counted: boolean;
   saved: MonthImpact | null;
   outcomes: MonthStats | null;
 };
@@ -93,55 +89,46 @@ export type Statistics = {
   spending: { month: IsoDate; cents: number } | null;
 };
 
+type Results = Pick<
+  Household,
+  "thisMonth" | "lastMonth" | "impactThisMonth" | "impactLastMonth" | "rescuedThisWeek"
+>;
+
 const count = (tally: MonthStats) => tally.eaten + tally.frozen + tally.discarded;
 
-const monthStart = (today: IsoDate) => `${today.slice(0, 7)}-01`;
-
-/** What was counted for a month, whatever month the phone is in by now. */
-function counted(figures: Figures | undefined, month: IsoDate) {
-  if (figures?.month === month)
-    return { outcomes: figures.thisMonth, saved: figures.impactThisMonth };
-  if (figures && addMonths(figures.month, -1) === month)
-    return { outcomes: figures.lastMonth, saved: figures.impactLastMonth };
-  return null;
+function monthResult(
+  month: IsoDate,
+  current: boolean,
+  tally: MonthStats,
+  impact: MonthImpact | undefined,
+): Month | null {
+  const outcomes = count(tally) > 0 ? tally : null;
+  const saved = impact && impact.savedCents > 0 ? impact : null;
+  return outcomes || saved ? { month, current, saved, outcomes } : null;
 }
 
 /** This month's result, or last month's while this month has none. */
-export function month(figures: Figures | undefined, today: IsoDate): Month | null {
-  const start = monthStart(today);
-  for (const month of [start, addMonths(start, -1)]) {
-    const result = counted(figures, month);
-    if (!result) continue;
-    const outcomes = count(result.outcomes) > 0 ? result.outcomes : null;
-    const saved = result.saved.savedCents > 0 ? result.saved : null;
-    if (outcomes || saved)
-      return {
-        month,
-        current: month === start,
-        counted: counted(figures, start) !== null,
-        saved,
-        outcomes,
-      };
-  }
-  return null;
+export function month(household: Results, today: IsoDate): Month | null {
+  const start = `${today.slice(0, 7)}-01`;
+  return (
+    monthResult(start, true, household.thisMonth, household.impactThisMonth) ??
+    monthResult(addMonths(start, -1), false, household.lastMonth, household.impactLastMonth)
+  );
 }
 
 /**
  * A month in which nothing has happened yet has not beaten the one before, and a month without
  * any outcome is nothing to be measured against.
  */
-export function comparison(figures: Figures | undefined, today: IsoDate): Comparison | null {
-  const start = monthStart(today);
-  const before = addMonths(start, -1);
-  const now = counted(figures, start)?.outcomes;
-  const then = counted(figures, before)?.outcomes;
-  if (!now || !then || !count(now) || !count(then)) return null;
-  const difference = then.discarded - now.discarded;
+export function comparison(household: Results, today: IsoDate): Comparison | null {
+  const { thisMonth, lastMonth } = household;
+  if (!count(thisMonth) || !count(lastMonth)) return null;
+  const difference = lastMonth.discarded - thisMonth.discarded;
   if (!difference) return null;
   return {
     kind: difference > 0 ? "fewer" : "more",
     count: Math.abs(difference),
-    month: before,
+    month: addMonths(`${today.slice(0, 7)}-01`, -1),
   };
 }
 
@@ -152,8 +139,7 @@ export function previewCount(pressing: number, rows: number): number {
 
 export function overview(
   items: readonly StockItem[],
-  household: Pick<Household, "locations">,
-  figures: Figures | undefined,
+  household: Results & Pick<Household, "locations">,
   shopping: readonly Pick<ShoppingItem, "checked" | "name">[],
   trips: readonly { member: Pick<ShoppingTrip["member"], "name"> }[],
   today: IsoDate,
@@ -190,9 +176,9 @@ export function overview(
       names: open.slice(0, 3).map((entry) => entry.name),
       shoppers: trips.map(({ member }) => member.name),
     },
-    month: month(figures, today),
-    comparison: comparison(figures, today),
-    rescuedThisWeek: figures && inWeekOf(figures, today) ? figures.rescuedThisWeek : 0,
+    month: month(household, today),
+    comparison: comparison(household, today),
+    rescuedThisWeek: household.rescuedThisWeek,
   };
 }
 

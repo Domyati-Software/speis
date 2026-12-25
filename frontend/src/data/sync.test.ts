@@ -786,7 +786,6 @@ it("only evicts household queries when membership changes", () => {
 it.each([
   ["a page of a receipt's photo", ["receiptPhoto", "former", "receipt", "page"]],
   ["the receipt mails that failed", ["mailFailures", "former"]],
-  ["the statistics", keys.figures("former")],
 ])("forgets %s once the person is out of the household", (_, queryKey) => {
   const { sync, queryClient } = setUp();
   queryClient.setQueryData(queryKey, "loaded");

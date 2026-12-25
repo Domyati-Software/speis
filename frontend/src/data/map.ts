@@ -1,8 +1,6 @@
 import { FOOD_ICONS, type FoodIconName } from "../ui/foodIcons.gen";
 import {
-  addMonths,
   type Category,
-  type Figures,
   type FoodChoice,
   type FoodMatch,
   type HistoryEntry,
@@ -27,7 +25,6 @@ import {
   type StockItem,
   shortNames,
   type TileHue,
-  todayIso,
   toIsoDate,
   type UnknownHint,
   type WaitingReceipt,
@@ -98,52 +95,19 @@ export function toMe(me: ApiMe): Me {
   };
 }
 
-function toMonthStats({ eaten, frozen, thrown_away }: ApiStats["this_month"]): MonthStats {
-  return { eaten, frozen, discarded: thrown_away };
-}
-
-export function toFigures(stats: ApiStats): Figures {
-  const currency = stats.currency ?? "EUR";
+function toMonthStats(tally: ApiStats["this_month"] | undefined): MonthStats {
   return {
-    countedOn: todayIso(),
-    month: addMonths(stats.last_month_start, 1),
-    thisMonth: toMonthStats(stats.this_month),
-    lastMonth: toMonthStats(stats.last_month),
-    impactThisMonth: { savedCents: stats.rescued_cents_this_month ?? 0, currency },
-    impactLastMonth: {
-      savedCents: stats.rescued_cents_last_month ?? 0,
-      currency,
-      month: stats.last_month_start,
-    },
-    rescuedThisWeek: stats.rescued_this_week,
-    weekStreak: stats.week_streak ?? 0,
-    weekKept: stats.week_kept ?? false,
-    totalAdded: stats.total_added,
+    eaten: tally?.eaten ?? 0,
+    frozen: tally?.frozen ?? 0,
+    discarded: tally?.thrown_away ?? 0,
   };
 }
 
-/** The version before this one saved the figures as a part of the household, and it still reads that
- * record after a rollback. Without these fields its Home would fail. */
-const NO_FIGURES = {
-  thisMonth: { eaten: 0, frozen: 0, discarded: 0 },
-  lastMonth: { eaten: 0, frozen: 0, discarded: 0 },
-  rescuedThisWeek: 0,
-  weekStreak: 0,
-  weekKept: false,
-  totalAdded: null,
-};
-
-/** The figures in a household that the version before this one saved. They count until the next
- * answer, so the update itself costs nobody their streak. */
-export function earlierFigures(household: Household | undefined): Figures | undefined {
-  const figures = household as (Household & Partial<Figures>) | undefined;
-  const lastMonth = figures?.impactLastMonth?.month;
-  return lastMonth
-    ? { ...(figures as Household & Figures), month: addMonths(lastMonth, 1) }
-    : undefined;
-}
-
-export function toHousehold(detail: ApiHousehold, meId: string): Household {
+export function toHousehold(
+  detail: ApiHousehold,
+  stats: ApiStats | undefined,
+  meId: string,
+): Household {
   const members: Member[] = [...detail.members]
     .sort((a, b) => a.joined_at.localeCompare(b.joined_at))
     .map((member, index) => ({
@@ -155,7 +119,6 @@ export function toHousehold(detail: ApiHousehold, meId: string): Household {
       isYou: member.user_id === meId,
     }));
   return {
-    ...NO_FIGURES,
     id: detail.id,
     name: detail.name,
     role: detail.role,
@@ -168,9 +131,40 @@ export function toHousehold(detail: ApiHousehold, meId: string): Household {
         kind,
         defaultNames: default_names ?? undefined,
       })),
+    thisMonth: toMonthStats(stats?.this_month),
+    lastMonth: toMonthStats(stats?.last_month),
+    rescuedThisWeek: stats?.rescued_this_week ?? 0,
+    weekStreak: stats?.week_streak ?? 0,
+    weekKept: stats?.week_kept ?? false,
+    totalAdded: stats ? stats.total_added : null,
+    impactThisMonth: {
+      savedCents: stats?.rescued_cents_this_month ?? 0,
+      currency: stats?.currency ?? "EUR",
+    },
+    impactLastMonth: {
+      savedCents: stats?.rescued_cents_last_month ?? 0,
+      currency: stats?.currency ?? "EUR",
+      month: stats?.last_month_start,
+    },
     needsInvite: detail.needs_invite,
     getsReceiptMail: detail.receipt_mail_at != null,
     autoAddEbons: detail.auto_add_ebons,
+  };
+}
+
+/** For an answer without statistics: the last known ones stay. */
+export function keepStatistics(next: Household, known: Household | undefined): Household {
+  if (!known) return next;
+  return {
+    ...next,
+    thisMonth: known.thisMonth,
+    lastMonth: known.lastMonth,
+    rescuedThisWeek: known.rescuedThisWeek,
+    weekStreak: known.weekStreak,
+    weekKept: known.weekKept,
+    totalAdded: known.totalAdded,
+    impactThisMonth: known.impactThisMonth,
+    impactLastMonth: known.impactLastMonth,
   };
 }
 

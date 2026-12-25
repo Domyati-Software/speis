@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiImpact } from "../data/speis";
 import { fridge, stockItem } from "../test/fixtures";
-import { addDays, type Figures, type Location, type MonthStats } from "../ui/model";
+import { addDays, type Location, type MonthStats } from "../ui/model";
 import { comparison, month, overview, previewCount, ROWS, statistics } from "./overview";
 
 const today = "2026-01-03";
@@ -10,20 +10,16 @@ const dated = (days: number) =>
   stockItem(String(days), "milk", { expiresOn: addDays(today, days) });
 
 const nothing: MonthStats = { eaten: 0, frozen: 0, discarded: 0 };
-const quiet: Figures = {
-  countedOn: today,
-  month: "2026-01-01",
+const quiet = {
+  locations: [fridge],
   thisMonth: nothing,
   lastMonth: nothing,
   impactThisMonth: { savedCents: 0, currency: "EUR" },
   impactLastMonth: { savedCents: 0, currency: "EUR" },
   rescuedThisWeek: 0,
-  weekStreak: 0,
-  weekKept: false,
-  totalAdded: 0,
 };
 const home = (items: Parameters<typeof overview>[0], locations: Location[] = [fridge]) =>
-  overview(items, { locations }, quiet, [], [], today);
+  overview(items, { ...quiet, locations }, [], [], today);
 
 describe("what to eat soon", () => {
   it("lists overdue, today and the next three days oldest first, and names overdue food first", () => {
@@ -92,9 +88,7 @@ describe("what is at home", () => {
   it("counts open shopping entries, names the first three and the members at the store", () => {
     const entry = (name: string, checked = false) => ({ name, checked });
     const list = [entry("Brot"), entry("Milch", true), entry("Eier"), entry("Salz"), entry("Tee")];
-    expect(
-      overview([], { locations: [] }, quiet, list, [{ member: { name: "Mia" } }], today).shopping,
-    ).toEqual({
+    expect(overview([], quiet, list, [{ member: { name: "Mia" } }], today).shopping).toEqual({
       open: 4,
       names: ["Brot", "Eier", "Salz"],
       shoppers: ["Mia"],
@@ -110,7 +104,6 @@ describe("how the household is doing", () => {
     expect(month({ ...quiet, thisMonth: eaten }, today)).toEqual({
       month: "2026-01-01",
       current: true,
-      counted: true,
       saved: null,
       outcomes: eaten,
     });
@@ -120,7 +113,6 @@ describe("how the household is doing", () => {
     expect(month({ ...quiet, impactThisMonth: saved }, today)).toEqual({
       month: "2026-01-01",
       current: true,
-      counted: true,
       saved,
       outcomes: null,
     });
@@ -131,7 +123,6 @@ describe("how the household is doing", () => {
     expect(month(before, today)).toEqual({
       month: "2025-12-01",
       current: false,
-      counted: true,
       saved,
       outcomes: eaten,
     });
@@ -142,7 +133,7 @@ describe("how the household is doing", () => {
 
   it("has no month to report before the first result", () => {
     expect(month(quiet, today)).toBeNull();
-    expect(home([dated(1)]).month).toBeNull();
+    expect(overview([dated(1)], quiet, [], [], today).month).toBeNull();
   });
 
   it("compares discards with all of last month only when both months have an outcome", () => {
@@ -163,45 +154,8 @@ describe("how the household is doing", () => {
     expect(comparison({ ...quiet, thisMonth: last }, today)).toBeNull();
   });
 
-  it("keeps old figures under the month they were counted in", () => {
-    const december = {
-      ...quiet,
-      month: "2025-12-01",
-      thisMonth: { ...eaten, discarded: 1 },
-      impactThisMonth: saved,
-      lastMonth: { ...eaten, discarded: 4 },
-      impactLastMonth: { savedCents: 990, currency: "EUR" },
-    };
-    expect(month(december, today)).toEqual({
-      month: "2025-12-01",
-      current: false,
-      counted: false,
-      saved,
-      outcomes: december.thisMonth,
-    });
-    expect(comparison(december, today)).toBeNull();
-    expect(month(december, "2026-02-01")).toBeNull();
-    // The household is already in the next month, the phone is not.
-    expect(month(december, "2025-11-30")).toMatchObject({
-      month: "2025-11-01",
-      current: true,
-      saved: { savedCents: 990 },
-    });
-  });
-
-  it("counts the week's rescues only until Sunday", () => {
-    // `today` is a Saturday.
-    const rescued = (countedOn: string | undefined, on: string) =>
-      overview([], { locations: [] }, { ...quiet, countedOn, rescuedThisWeek: 3 }, [], [], on)
-        .rescuedThisWeek;
-    expect(rescued(today, "2026-01-04")).toBe(3);
-    expect(rescued(today, "2026-01-05")).toBe(0);
-    expect(rescued(undefined, today)).toBe(0);
-  });
-
-  it("says nothing without figures", () => {
-    const view = overview([], { locations: [] }, undefined, [], [], today);
-    expect([view.month, view.comparison, view.rescuedThisWeek]).toEqual([null, null, 0]);
+  it("passes the week's rescues through", () => {
+    expect(overview([], { ...quiet, rescuedThisWeek: 3 }, [], [], today).rescuedThisWeek).toBe(3);
   });
 });
 

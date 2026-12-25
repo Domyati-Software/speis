@@ -1,13 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { EbonImports } from "../../../../add/EbonImports";
 import { WaitingReceipts } from "../../../../add/WaitingReceipts";
-import {
-  useFigures,
-  useHousehold,
-  useShopping,
-  useStock,
-  useTrips,
-} from "../../../../data/queries";
+import { useHousehold, useShopping, useStock, useTrips } from "../../../../data/queries";
 import { EatSoon } from "../../../../home/EatSoon";
 import { Masthead } from "../../../../home/Masthead";
 import { Offers } from "../../../../home/Offers";
@@ -39,22 +33,20 @@ function Home() {
   const navigate = useNavigate();
   const today = useToday();
   const household = useHousehold(householdId).data;
-  const { figures, waiting } = useFigures(householdId);
   const items = useStock(householdId).data;
   const { trips } = useTrips(householdId);
   const shopping = useShopping(householdId).data;
   const checkDue = useCheckCount(householdId);
-  // With nothing at home, only the figures tell a new household from one that ate everything.
-  if (!items || !household || (!items.length && waiting))
+  if (!items || !household)
     return (
       <TabPage key={householdId} width="wide">
         <SkeletonList count={5} />
       </TabPage>
     );
 
-  const view = overview(items, household, figures, shopping ?? [], trips, today);
+  const view = overview(items, household, shopping ?? [], trips, today);
   const basket = waitingInBasket(shopping ?? [], trips);
-  const firstRun = !items.length && !figures?.totalAdded && !view.month;
+  const firstRun = !items.length && !household.totalAdded && !view.month;
   const notices = (
     <>
       <WaitingReceipts
@@ -73,10 +65,10 @@ function Home() {
       {basket > 0 && <BasketCard householdId={householdId} count={basket} />}
     </>
   );
-  const offers = <Offers household={household} figures={figures} stock={items} />;
+  const offers = <Offers household={household} stock={items} />;
   return (
     <TabPage key={householdId} width="wide">
-      <Masthead household={household} figures={figures} named={!firstRun} />
+      <Masthead household={household} named={!firstRun} />
       {firstRun ? (
         <div className="flex min-w-0 flex-col gap-4">
           {notices}
@@ -98,12 +90,7 @@ function Home() {
           <div className="@container flex min-w-0 flex-col gap-5 md:col-start-2 md:row-span-2 md:row-start-1">
             <div className="grid grid-cols-2 gap-3 @min-[30rem]:grid-cols-3">
               {view.stock && <StockTile householdId={householdId} stock={view.stock} />}
-              <MonthTile
-                householdId={householdId}
-                month={view.month}
-                waiting={waiting}
-                wide={!view.stock}
-              />
+              <MonthTile householdId={householdId} month={view.month} wide={!view.stock} />
               <ShoppingTile householdId={householdId} shopping={view.shopping} />
             </div>
             <Statistics householdId={householdId} view={view} />
