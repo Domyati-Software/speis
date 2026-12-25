@@ -21,6 +21,8 @@ const SMALL_PHONE = { width: 320, height: 568 };
 
 const undoOf = (page: Page) => page.getByRole("button", { name: "Rückgängig" });
 const stopOf = (page: Page) => page.getByRole("button", { name: "Nicht nachkaufen" });
+const closeOf = (page: Page) =>
+  page.getByRole("button", { name: /^(Meldung schließen|Close message)$/ });
 const cardOf = (page: Page) =>
   page.getByRole("status").filter({ has: page.getByRole("button", { name: /Rückgängig|Undo/ }) });
 
@@ -182,17 +184,20 @@ for (const [place, start] of Object.entries({
   "above the next expired food": answerExpired,
 })) {
   for (const size of [PHONE, SMALL_PHONE]) {
-    test(`the answer moves neither undo nor its arrow ${place}, ${size.width} px`, async ({
+    test(`the answer moves neither undo, its arrow nor close ${place}, ${size.width} px`, async ({
       page,
     }) => {
       await page.setViewportSize(size);
       const { answer } = await start(page);
       const undo = undoOf(page);
       const arrow = undo.locator("svg");
-      const before = [await boxOf(undo), await boxOf(arrow)];
+      const close = await boxOf(closeOf(page));
+      expect(Math.min(close.width, close.height)).toBeGreaterThanOrEqual(44);
+      expect(close.y + close.height).toBeLessThanOrEqual((await boxOf(undo)).y);
+      const before = [await boxOf(undo), await boxOf(arrow), close];
       await answer();
       await expect(arrow).toBeVisible();
-      expect([await boxOf(undo), await boxOf(arrow)]).toEqual(before);
+      expect([await boxOf(undo), await boxOf(arrow), await boxOf(closeOf(page))]).toEqual(before);
     });
   }
 }
@@ -704,22 +709,179 @@ for (const [how, by, end] of [
   });
 }
 
-test("a short pull with the mouse on undo runs nothing", async ({ page }) => {
-  await page.clock.install();
+/** Each pull begins on undo and goes further than a tap. The points are from where it began. */
+const PULLS: Record<string, { from: "middle" | "left edge"; way: Point[] }> = {
+  "30 px up in one move": { from: "middle", way: [{ x: 0, y: -30 }] },
+  "32 px to the left in one move": { from: "left edge", way: [{ x: -32, y: 0 }] },
+  "100 px away and back": {
+    from: "middle",
+    way: [
+      { x: -100, y: 0 },
+      { x: 0, y: 0 },
+    ],
+  },
+};
+
+for (const size of [PHONE, SMALL_PHONE]) {
+  for (const [pull, { from, way }] of Object.entries(PULLS)) {
+    for (const pointer of ["mouse", "finger"]) {
+      test(`a ${pointer} that presses undo and goes ${pull} does not undo, ${size.width} px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await page.clock.install();
+        const { sent, answer } = await eatLastYoghurt(page);
+        await answer();
+        const undo = await boxOf(undoOf(page));
+        const at = { ...middleOf(undo), ...(from === "left edge" && { x: undo.x + 24 }) };
+        const to = way.map(({ x, y }) => ({ x: at.x + x, y: at.y + y }));
+        const pause = () => new Promise((resolve) => setTimeout(resolve, 200));
+        if (pointer === "mouse") {
+          await page.mouse.move(at.x, at.y);
+          await page.mouse.down();
+          for (const { x, y } of to) await page.mouse.move(x, y);
+          await pause();
+          await page.mouse.up();
+          // The mouse holds the toast's time while it is over it.
+          await page.mouse.move(at.x, at.y + 300);
+        } else {
+          const touch = await finger(page);
+          await touch.down(at);
+          for (const point of to) await touch.move(point);
+          await pause();
+          await touch.up();
+        }
+        await expect(undoOf(page)).toBeVisible();
+        await page.clock.fastForward(5000);
+        await expect(cardOf(page)).toBeHidden();
+        await eat(page, "Butter");
+        await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
+      });
+    }
+  }
+}
+
+test("a mouse dragged across the message selects its text and leaves the toast in place", async ({
+  page,
+}) => {
+  const { answer } = await eatLastYoghurt(page);
+  await answer();
+  const place = await boxOf(cardOf(page));
+  const text = await boxOf(cardOf(page).getByText(/Joghurt/));
+  const y = text.y + 10;
+  await page.mouse.move(text.x + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(text.x + 90, y, { steps: 5 });
+  expect(await boxOf(cardOf(page))).toEqual(place);
+  await page.mouse.up();
+  expect(await page.evaluate(() => getSelection()?.toString())).toMatch(/^Joghurt/);
+  await expect(undoOf(page)).toBeVisible();
+});
+
+const PRESSES: Record<string, (button: Locator) => Promise<void>> = {
+  "a tap": (button) => button.tap(),
+  "a mouse click": (button) => button.click(),
+  Enter: (button) => button.press("Enter"),
+  Space: (button) => button.press("Space"),
+  "a screen reader": (button) => button.evaluate((element: HTMLElement) => element.click()),
+};
+
+for (const size of [PHONE, SMALL_PHONE]) {
+  for (const [how, press] of Object.entries(PRESSES)) {
+    test(`${how} on close clears the way to Back at once and keeps the change, ${size.width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const id = await signIn(page);
+      await page.goto(`/h/${id}/settings/locations`);
+      await page.getByRole("button", { name: "Ändern", exact: true }).click();
+      await page.getByRole("button", { name: "Vorratskammer löschen" }).press("Enter");
+      await expect(undoOf(page)).toBeVisible();
+      const deleted = page.waitForRequest((request) => request.method() === "DELETE");
+      await press(closeOf(page));
+      await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+      await deleted;
+      await page.touchscreen.tap(38, 107);
+      await expect(page.getByRole("button", { name: "Abmelden" })).toBeVisible();
+      await expect(page.getByRole("link", { name: /^Orte/ })).not.toContainText("Vorratskammer");
+    });
+  }
+
+  test(`a tap on close clears the way out of a check and runs no action, ${size.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const { sent, answer } = await eatInCheck(page);
+    await answer();
+    await closeOf(page).tap();
+    await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+    await page.touchscreen.tap(38, 38);
+    await expect(page).not.toHaveURL(/\/check/);
+    expect(sent).toEqual(["use_up"]);
+  });
+
+  for (const [first, second, from, to, after] of [
+    ["undo", "close", 5, -5, ["use_up", "undo", "use_up"]],
+    ["close", "undo", -5, 5, ["use_up", "use_up"]],
+  ] as const) {
+    test(`a mouse that presses ${first} and lifts on ${second} runs neither, ${size.width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const { sent, answer } = await eatLastYoghurt(page);
+      await answer();
+      const { x } = middleOf(await boxOf(closeOf(page)));
+      const { y } = await boxOf(undoOf(page));
+      await page.mouse.move(x, y + from);
+      await page.mouse.down();
+      await page.mouse.move(x, y + to);
+      await page.mouse.up();
+      // Close would have taken undo away, and an undo would come before this one.
+      await undoOf(page).tap(LONG_BEFORE_ITS_TIME);
+      await expect.poll(() => sent).toEqual(["use_up", "undo"]);
+    });
+
+    test(`a finger that presses ${first} and slips onto ${second} runs only ${first}, ${size.width} px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const { sent, answer } = await eatLastYoghurt(page);
+      await answer();
+      const { x } = middleOf(await boxOf(closeOf(page)));
+      const { y } = await boxOf(undoOf(page));
+      const touch = await finger(page);
+      await touch.down({ x, y: y + from });
+      await touch.move({ x, y: y + to });
+      await touch.up();
+      await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+      await eat(page, "Butter");
+      await expect.poll(() => sent).toEqual(after);
+    });
+  }
+}
+
+test("focus returns to where it was when Enter on close sends the toast away", async ({ page }) => {
   const { sent, answer } = await eatLastYoghurt(page);
   await answer();
-  const { x, y } = middleOf(await boxOf(undoOf(page)));
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x, y - 30, { steps: 6 });
-  await page.mouse.up();
+  const butter = page.getByRole("button", { name: "Aufessen · Butter" });
+  await butter.focus();
+  await closeOf(page).focus();
+  await page.keyboard.press("Enter");
+  await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+  await expect(butter).toBeFocused();
+  expect(sent).toEqual(["use_up"]);
+});
+
+test("focus on close keeps the toast past its five seconds", async ({ page }) => {
+  await page.clock.install();
+  const { answer } = await eatLastYoghurt(page);
+  await answer();
+  await closeOf(page).focus();
+  await page.clock.fastForward(20_000);
   await expect(undoOf(page)).toBeVisible();
-  // The mouse holds the toast's time while it is over it.
-  await page.mouse.move(x, y + 300);
+  await closeOf(page).blur();
   await page.clock.fastForward(5000);
   await expect(cardOf(page)).toBeHidden();
-  await eat(page, "Butter");
-  await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
 });
 
 test("Tab reaches the actions of a toast while a sheet is open, and Escape closes the sheet", async ({
@@ -730,11 +892,11 @@ test("Tab reaches the actions of a toast while a sheet is open, and Escape close
   const sheet = page.getByRole("dialog", { name: "Datum vorbei" });
   const buttons = sheet.getByRole("button");
   await buttons.last().focus();
-  for (const next of [stopOf(page), undoOf(page), buttons.first()]) {
+  for (const next of [stopOf(page), undoOf(page), closeOf(page), buttons.first()]) {
     await page.keyboard.press("Tab");
     await expect(next).toBeFocused();
   }
-  for (const previous of [undoOf(page), stopOf(page), buttons.last()]) {
+  for (const previous of [closeOf(page), undoOf(page), stopOf(page), buttons.last()]) {
     await page.keyboard.press("Shift+Tab");
     await expect(previous).toBeFocused();
   }
@@ -745,14 +907,14 @@ test("Tab reaches the actions of a toast while a sheet is open, and Escape close
   expect(sent).toEqual(["use_up"]);
 });
 
-test("Tab stays with the sheet once an action of the toast has run", async ({ page }) => {
+test("focus goes back into the sheet once an action of the toast has run", async ({ page }) => {
   const { sent, answer } = await answerExpired(page);
   await answer();
+  const buttons = page.getByRole("dialog", { name: "Datum vorbei" }).getByRole("button");
+  await buttons.last().focus();
   await undoOf(page).press("Enter");
   await expect(cardOf(page)).toBeHidden();
   await expect.poll(() => sent).toEqual(["use_up", "undo"]);
-  const buttons = page.getByRole("dialog", { name: "Datum vorbei" }).getByRole("button");
-  await page.keyboard.press("Shift+Tab");
   await expect(buttons.last()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(buttons.first()).toBeFocused();
@@ -771,7 +933,8 @@ test("a toast a screen reader rests on stays past its five seconds", async ({ pa
   await expect(cardOf(page)).toBeHidden();
 });
 
-test("a refusal that replaces the toast during a touch on undo runs nothing", async ({ page }) => {
+/** Eats two foods. `refuse` lets in the answer that rejects the first, and its red toast comes. */
+async function eatRefused(page: Page) {
   const id = await signIn(page);
   await sendCommands(page, id, [
     await addOf(page, id, "Joghurt"),
@@ -784,17 +947,44 @@ test("a refusal that replaces the toast during a touch on undo runs nothing", as
   await arrived();
   await eat(page, "Joghurt");
   await expect(cardOf(page)).toContainText("Joghurt gegessen");
-  const touch = await finger(page);
-  await touch.down(middleOf(await boxOf(undoOf(page))));
-  answer();
   const refusal = page.getByRole("alert").filter({ hasText: "hat sich geändert" });
-  await expect(refusal).toBeVisible();
-  await expect(undoOf(page)).toBeHidden();
-  await touch.up();
-  await expect(refusal).toBeVisible();
-  await eat(page, "Paprika");
-  await expect.poll(() => sent).toEqual(["use_up", "use_up", "use_up"]);
-});
+  const refuse = async () => {
+    answer();
+    await expect(refusal).toBeVisible();
+    await expect(undoOf(page)).toBeHidden();
+  };
+  return { sent, refusal, refuse };
+}
+
+for (const [name, button] of Object.entries({ undo: undoOf, close: closeOf })) {
+  test(`a refusal that replaces the toast during a touch on ${name} stays`, async ({ page }) => {
+    const { sent, refusal, refuse } = await eatRefused(page);
+    const touch = await finger(page);
+    await touch.down(middleOf(await boxOf(button(page))));
+    await refuse();
+    await touch.up();
+    await expect(refusal).toBeVisible();
+    await eat(page, "Paprika");
+    await expect.poll(() => sent).toEqual(["use_up", "use_up", "use_up"]);
+  });
+}
+
+for (const size of [PHONE, SMALL_PHONE]) {
+  test(`close stands in the same place in a refusal and sends it away, ${size.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const { refusal, refuse } = await eatRefused(page);
+    const place = await boxOf(closeOf(page));
+    const undo = middleOf(await boxOf(undoOf(page)));
+    await refuse();
+    expect(await boxOf(closeOf(page))).toEqual(place);
+    await page.touchscreen.tap(undo.x, undo.y);
+    await expect(refusal).toBeVisible();
+    await closeOf(page).tap();
+    await expect(refusal).toBeHidden(LONG_BEFORE_ITS_TIME);
+  });
+}
 
 for (const [how, activate] of Object.entries({
   "A mouse click": (button: Locator) => button.click(),
@@ -838,4 +1028,30 @@ test("the tallest toast stays below an iPhone's notch", async ({ page }) => {
   await stopOf(page).click();
   await expect(cardOf(page)).toContainText("deaktiviert");
   expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(notch);
+});
+
+test("close works beside two actions and three lines under a notch, 320 px", async ({ page }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  const cdp = await page.context().newCDPSession(page);
+  const notch = 47;
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: notch } });
+  const id = await signIn(page);
+  const food_id = crypto.randomUUID();
+  await sendCommands(page, id, [
+    {
+      type: "create_food",
+      id: food_id,
+      name: LONG_NAME,
+      category: "dairy",
+      location_kind: "fridge",
+    },
+    await addOf(page, id, "Joghurt", { food_id }),
+  ]);
+  await page.reload();
+  await eat(page, LONG_NAME);
+  await expect(stopOf(page)).toBeVisible();
+  expect(await expectReadable(page, LONG_NAME.slice(0, 20))).toEqual({ cut: true });
+  expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(notch);
+  await closeOf(page).tap();
+  await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
 });

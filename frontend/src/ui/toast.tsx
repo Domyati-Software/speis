@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   createContext,
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -74,8 +75,34 @@ const ToastDismissContext = createContext<(commandId: string) => void>(() => und
 
 const ToastEndContext = createContext<() => Promise<boolean>>(() => Promise.resolve(true));
 
-/** A finger, pen or mouse button that is down on a toast, and how far it went since. */
-type Press = { pointer: number; toast: number; swipes: boolean; from: Place; way: Place };
+/** A finger, pen or mouse button that went down on a toast. */
+type Press = {
+  pointer: number;
+  toast: number;
+  /** The button it began on. */
+  button: Element | null;
+  /** False for good once it went too far, also when it comes back. */
+  tap: boolean;
+  /** The first finger pulls the card. A mouse does not: it selects the text. */
+  swipes: boolean;
+  from: Place;
+  /** How far it is from where it began. */
+  way: Place;
+};
+
+const buttonOf = (target: EventTarget) =>
+  target instanceof Element ? target.closest("button") : null;
+
+/** A busy page gets several moves as one. The way out and back is then only in their list. */
+function follow(press: Press, e: PointerEvent): Press {
+  const wayTo = (at: PointerEvent) => ({
+    x: at.clientX - press.from.x,
+    y: at.clientY - press.from.y,
+  });
+  const way = wayTo(e);
+  const all = [...(e.getCoalescedEvents?.() ?? []).map(wayTo), way];
+  return { ...press, way, tap: press.tap && all.every(({ x, y }) => Math.hypot(x, y) <= TAP_PX) };
+}
 
 /** Where a finger has pulled the card: up and to the sides with it, and not down. */
 function pullOf({ way }: Press) {
@@ -114,50 +141,6 @@ function flyOff(card: HTMLElement, { x, y }: Place) {
 }
 
 /**
- * A button of the toast. The server can change the toast while a finger is down, and the click then
- * goes to whatever is under the finger when it lifts. So a button acts only on a press that began
- * on it, and that stayed a tap. The keyboard and assistive tools click without a press.
- */
-function ToastAction({
-  onPress,
-  className,
-  children,
-}: {
-  onPress: () => void;
-  className: string;
-  children: ReactNode;
-}) {
-  const press = useRef<{ pointer: number; from: Place }>(undefined);
-  return (
-    <button
-      type="button"
-      className={`pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold ${className}`}
-      onPointerDown={(e) => {
-        press.current = { pointer: e.pointerId, from: { x: e.clientX, y: e.clientY } };
-      }}
-      onPointerMove={(e) => {
-        const from = press.current?.from;
-        if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > TAP_PX) {
-          press.current = undefined;
-        }
-      }}
-      onPointerCancel={() => {
-        press.current = undefined;
-      }}
-      onClick={(e) => {
-        // In an older Safari a click does not say which pointer it came from.
-        const { pointerId = press.current?.pointer } = e.nativeEvent as Partial<PointerEvent>;
-        const began = pointerId !== undefined && pointerId === press.current?.pointer;
-        press.current = undefined;
-        if (began || e.detail === 0) onPress();
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-/**
  * The card and its five seconds. They stand still while a finger, the mouse or focus is on it, and
  * begin again after. What it remembers of each ends with its cause: a finger with its own lift,
  * whatever the others do, focus when it moves on, the mouse when it leaves.
@@ -179,10 +162,13 @@ function ToastCard({
     presses.current = next;
     setDown(next);
   }, []);
+  /** The press that ended last. Its click comes next. */
+  const lifted = useRef<Press>(undefined);
   // The click comes after the lift, so the height lasts until the toast it lands on is gone.
   const [floor, setFloor] = useState<{ toast: number; height: number }>();
   const [hover, setHover] = useState<number>();
   const [focus, setFocus] = useState<number>();
+  const cameFrom = useRef<HTMLElement>(null);
   const paused = down.length > 0 || (hover === toast.id && !!toast.stop) || focus === toast.id;
   const run = paused ? null : `${toast.id}.${toast.round}`;
   const swipe = down.find((press) => press.swipes && press.toast === toast.id);
@@ -194,24 +180,24 @@ function ToastCard({
     return () => clearTimeout(timer);
   }, [run, onEnd]);
 
-  // The window hears a finger even where the button it began on is gone.
+  // The window sees a press all the way. The button it began on does not: the pointer can leave it
+  // in one move, and the button itself can go.
   useEffect(() => {
     const isOf = (e: PointerEvent) => (press: Press) => press.pointer === e.pointerId;
-    const follow = (press: Press, e: PointerEvent): Press => ({
-      ...press,
-      way: { x: e.clientX - press.from.x, y: e.clientY - press.from.y },
-    });
     const move = (e: PointerEvent) => {
       if (!presses.current.some(isOf(e))) return;
       update(presses.current.map((press) => (isOf(e)(press) ? follow(press, e) : press)));
     };
     const end = (e: PointerEvent) => {
-      const press = presses.current.find(isOf(e));
-      if (!press) return;
-      update(presses.current.filter((other) => other !== press));
+      const began = presses.current.find(isOf(e));
+      if (!began) return;
+      update(presses.current.filter((other) => other !== began));
       setFloor((last) => last && { ...last, toast: toast.id });
-      if (e.type !== "pointerup" || !press.swipes || press.toast !== toast.id) return;
-      const pulled = pullOf(follow(press, e));
+      if (e.type !== "pointerup") return;
+      const press = follow(began, e);
+      lifted.current = press;
+      if (!press.swipes || press.toast !== toast.id) return;
+      const pulled = pullOf(press);
       if (!pulled.away) return;
       if (card.current) flyOff(card.current, pulled);
       onEnd();
@@ -229,28 +215,66 @@ function ToastCard({
     };
   }, [toast.id, onEnd, update]);
 
+  /** Focus that goes with the toast returns to where it was before it came here. */
+  const hold = useCallback((element: HTMLDivElement) => {
+    card.current = element;
+    return () => {
+      card.current = null;
+      if (element.contains(document.activeElement))
+        cameFrom.current?.focus({ preventScroll: true });
+    };
+  }, []);
+
+  /**
+   * The server can change the toast while a finger is down, and the click then goes to whatever is
+   * under the finger when it lifts. So a button acts only on a press that began on it and stayed a
+   * tap. The keyboard and assistive tools click without a press.
+   */
+  const act = (action: () => void) => (e: MouseEvent<HTMLButtonElement>) => {
+    const press = lifted.current;
+    lifted.current = undefined;
+    // In an older Safari a click does not say which pointer it came from.
+    const { pointerId = press?.pointer } = e.nativeEvent as Partial<PointerEvent>;
+    const tapped = press?.tap && press.pointer === pointerId && press.button === e.currentTarget;
+    if (tapped || e.detail === 0) action();
+  };
+
   const tone = TOAST_TONE[toast.tone ?? "plain"];
+  const button = `pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold ${tone.action}`;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Touch, hover and focus only stop the time.
     <div
       key={toast.id}
-      ref={card}
+      ref={hold}
       onPointerDown={(e) => {
-        const from = { x: e.clientX, y: e.clientY };
+        lifted.current = undefined;
         // The end of an earlier press can get lost, as when a menu opens over the page.
         const others = presses.current.filter((press) => press.pointer !== e.pointerId);
-        const swipes = others.length === 0;
-        const press = { pointer: e.pointerId, toast: toast.id, swipes, from, way: { x: 0, y: 0 } };
+        const press = {
+          pointer: e.pointerId,
+          toast: toast.id,
+          button: buttonOf(e.target),
+          tap: true,
+          swipes: others.length === 0 && e.pointerType !== "mouse",
+          from: { x: e.clientX, y: e.clientY },
+          way: { x: 0, y: 0 },
+        };
         update([...others, press]);
         setFloor({ toast: toast.id, height: e.currentTarget.getBoundingClientRect().height });
       }}
-      // A press leaves focus where it is. So whatever has focus here was moved here on purpose.
-      onMouseDown={(e) => e.preventDefault()}
+      // A press on a button leaves focus where it is. So focus on one was moved there on purpose.
+      onMouseDown={(e) => {
+        if (buttonOf(e.target)) e.preventDefault();
+      }}
       onPointerEnter={(e) => {
         if (e.pointerType === "mouse") setHover(toast.id);
       }}
       onPointerLeave={() => setHover(undefined)}
-      onFocus={() => setFocus(toast.id)}
+      onFocus={(e) => {
+        const from = e.relatedTarget;
+        if (from instanceof HTMLElement && !e.currentTarget.contains(from)) cameFrom.current = from;
+        setFocus(toast.id);
+      }}
       onBlur={() => setFocus(undefined)}
       role={toast.tone === "error" ? "alert" : "status"}
       // A toast that got shorter under a finger would let its click through to the page.
@@ -258,10 +282,10 @@ function ToastCard({
         minHeight: down.length > 0 || floor?.toast === toast.id ? floor?.height : undefined,
         transform: pull && `translate(${pull.x}px, ${pull.y}px)`,
       }}
-      className={`pointer-events-auto touch-none ${pull ? "" : "transition-transform duration-150"} relative flex min-h-14 w-full flex-wrap content-end items-center gap-x-2.5 overflow-hidden rounded-2xl py-1.5 pr-1.5 pl-4 text-control font-bold leading-snug shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] ${tone.card}`}
+      className={`pointer-events-auto touch-none ${pull ? "" : "transition-transform duration-150"} relative flex w-full flex-col justify-end overflow-hidden rounded-2xl pt-1 pr-1.5 pb-1.5 pl-4 text-control font-bold leading-snug shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)] ${tone.card}`}
     >
       <div
-        className={`flex max-w-full flex-1 basis-auto items-center gap-2.5 ${toast.undo ? "py-1 pr-2.5" : "min-h-11 py-2"}`}
+        className={`flex items-center gap-2.5 pr-11 ${toast.undo ? "min-h-11 py-1" : "min-h-22 pt-2 pb-0.5"}`}
       >
         {toast.tone === "success" ? (
           <span aria-hidden="true" className="w-5 shrink-0 text-center">
@@ -274,27 +298,39 @@ function ToastCard({
             className={`shrink-0 ${tone.icon}`}
           />
         )}
-        <span className="line-clamp-3 min-w-0 hyphens-auto [overflow-wrap:anywhere]">
+        <span
+          className={`${toast.undo ? "line-clamp-3" : "line-clamp-5"} min-w-0 hyphens-auto [overflow-wrap:anywhere]`}
+        >
           {toast.message}
         </span>
       </div>
       {toast.undo && (
-        <div className={`flex flex-wrap justify-end ${toast.stop ? "w-full" : "ml-auto"}`}>
+        <div className="flex justify-end">
           {toast.stop && (
-            <ToastAction key="stop" onPress={toast.stop} className={`-ml-3 mr-auto ${tone.action}`}>
+            <button
+              key="stop"
+              type="button"
+              onClick={act(toast.stop)}
+              className={`${button} -ml-3 mr-auto`}
+            >
               {t("shopping.stop")}
-            </ToastAction>
+            </button>
           )}
-          <ToastAction key="undo" onPress={onUndo} className={tone.action}>
+          <button key="undo" type="button" onClick={act(onUndo)} className={button}>
             <Icon name="undo" size={18} className="shrink-0" />
             {t("common.undo")}
-          </ToastAction>
+          </button>
         </div>
       )}
-      <span
-        aria-hidden="true"
-        className="absolute bottom-[7px] left-1/2 h-1 w-8 -translate-x-1/2 rounded-full bg-current opacity-35 pointer-fine:hidden"
-      />
+      {/* The lower edge never moves, so what is placed from it stays too. */}
+      <button
+        type="button"
+        aria-label={t("common.closeToast")}
+        onClick={act(onEnd)}
+        className="pressable absolute right-1.5 bottom-12.5 flex size-11 items-center justify-center rounded-full"
+      >
+        <Icon name="close" size={20} />
+      </button>
       <span
         key={run}
         aria-hidden="true"
