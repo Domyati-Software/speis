@@ -93,10 +93,10 @@ export function createApiData(
           params: { path: { household_id: id }, query: { month } },
         }),
       ),
-    impact: (id, range) =>
+    impact: (id, range, month) =>
       ok(
         api.GET("/api/households/{household_id}/impact", {
-          params: { path: { household_id: id }, query: { range } },
+          params: { path: { household_id: id }, query: { range, month } },
         }),
       ),
     foods: (id) => ok(api.GET("/api/households/{household_id}/foods", household(id))),

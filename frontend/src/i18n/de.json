@@ -541,6 +541,8 @@
     "signOut": "Abmelden",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
+    "inviteExpired": "Diese Einladung ist abgelaufen.",
+    "inviteAgain": "Neue Einladung erstellen",
     "inviteValid": "Alle mit dem Link können bis {{day}}, 24 Uhr beitreten.",
     "yours": "Deine Haushalte",
     "hub": {
@@ -1127,6 +1129,38 @@
     "m1000": {
       "title": "1.000 Dinge im Blick!",
       "body": "Küchen-Legende. Tausend Dinge im Griff — dein Biomüll kennt dich kaum noch."
+    }
+  },
+  "shareCard": {
+    "share": "Teilen",
+    "save": "Bild speichern",
+    "copy": "Bild kopieren",
+    "imageCopied": "Bild kopiert",
+    "textCopied": "Als Text kopiert",
+    "shareFailed": "Teilen ging nicht. Speichere das Bild und verschick es dann.",
+    "failed": "Das Bild ließ sich nicht erstellen.",
+    "monthly": {
+      "title": "Ersparnis teilen",
+      "saved": "gespart",
+      "rescued_one": "Artikel gerettet",
+      "rescued_other": "Artikel gerettet",
+      "avoided_one": "nicht doppelt gekauft",
+      "avoided_other": "nicht doppelt gekauft",
+      "combined_one": "gerettet oder nicht doppelt gekauft",
+      "combined_other": "gerettet oder nicht doppelt gekauft",
+      "used": "gegessen oder eingefroren"
+    },
+    "milestone": {
+      "title": "Meilenstein teilen",
+      "line": "Unser Vorrat hat keine blinden Flecken mehr."
+    },
+    "invite": {
+      "open": "QR-Code zeigen",
+      "title": "Einladung als Karte",
+      "subtitle": "Zum Scannen hinhalten oder verschicken.",
+      "heading": "Komm in unseren Haushalt",
+      "hint": "Scanne den Code mit deiner Handykamera",
+      "validUntil": "Gültig bis {{day}}, 24 Uhr"
     }
   },
   "flows": {

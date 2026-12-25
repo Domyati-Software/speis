@@ -1,6 +1,5 @@
 from datetime import date, datetime, time, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -34,9 +33,9 @@ def test_week_streak(active: set[date], streak: int) -> None:
     assert week_streak(active, THIS_WEEK) == streak
 
 
-async def test_stats_count_the_weeks_the_kitchen_was_kept_up_to_date(anna: Home) -> None:
-    now = datetime.now().astimezone()
-
+async def test_stats_count_the_weeks_the_kitchen_was_kept_up_to_date(
+    anna: Home, now: datetime
+) -> None:
     def weeks_ago(weeks: int, cmd: dict[str, Any]) -> dict[str, Any]:
         return cmd | {"occurred_at": (now - timedelta(weeks=weeks)).isoformat()}
 
@@ -63,14 +62,13 @@ async def test_stats_count_the_weeks_the_kitchen_was_kept_up_to_date(anna: Home)
 
 
 async def test_a_week_of_the_streak_starts_on_monday_in_the_household_s_time_zone(
-    anna: Home,
+    anna: Home, now: datetime
 ) -> None:
-    berlin = ZoneInfo("Europe/Berlin")
-    today = datetime.now(berlin).date()
+    today = now.date()
     monday = today - timedelta(days=today.weekday())
     # Half past midnight on the Monday two weeks ago is still Sunday in UTC. Counted as that
     # Sunday it would lie three weeks back, behind two quiet weeks.
-    early = datetime.combine(monday - timedelta(weeks=2), time(0, 30), berlin)
+    early = datetime.combine(monday - timedelta(weeks=2), time(0, 30), now.tzinfo)
     await anna.send(anna.add() | {"occurred_at": early.isoformat()})
 
     assert (await anna.get_json("stats"))["week_streak"] == 1

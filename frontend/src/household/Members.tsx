@@ -109,7 +109,7 @@ function InviteRow({ householdId }: { householdId: string }) {
   if (invite) {
     return (
       <div className="border-divider border-t">
-        <InviteCode invite={invite} />
+        <InviteCode householdId={householdId} invite={invite} />
       </div>
     );
   }

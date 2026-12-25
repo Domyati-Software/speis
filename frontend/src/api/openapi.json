@@ -11313,6 +11313,10 @@
                     "last_month": {
                         "$ref": "#/components/schemas/Tally"
                     },
+                    "last_month_start": {
+                        "type": "string",
+                        "format": "date"
+                    },
                     "currency": {
                         "type": "string",
                         "default": "EUR"
@@ -11337,6 +11341,7 @@
                 "type": "object",
                 "required": [
                     "last_month",
+                    "last_month_start",
                     "rescued_this_week",
                     "this_month",
                     "total_added"

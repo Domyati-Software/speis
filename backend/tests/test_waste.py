@@ -8,8 +8,9 @@ def at(when: datetime, cmd: dict[str, Any]) -> dict[str, Any]:
     return cmd | {"occurred_at": when.isoformat()}
 
 
-async def test_waste_counts_the_month_and_leaves_out_gone_and_undone(anna: Home) -> None:
-    now = datetime.now().astimezone()
+async def test_waste_counts_the_month_and_leaves_out_gone_and_undone(
+    anna: Home, now: datetime
+) -> None:
     await anna.send(
         at(now, anna.add(units=4)),
         at(now, anna.add(food_id=CREAM, units=2, date_kind="use_by")),

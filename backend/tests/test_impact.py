@@ -26,9 +26,8 @@ def at(when: datetime, cmd: dict[str, Any]) -> dict[str, Any]:
 
 
 async def test_impact_counts_rescued_near_expiry_and_excludes_far_and_undone(
-    anna: Home,
+    anna: Home, now: datetime
 ) -> None:
-    now = datetime.now().astimezone()
     soon = (now + timedelta(days=2)).date().isoformat()
     far = (now + timedelta(days=20)).date().isoformat()
 
@@ -66,9 +65,8 @@ async def test_impact_counts_rescued_near_expiry_and_excludes_far_and_undone(
 
 
 async def test_rescued_foods_add_up_by_food_and_variety_without_skipped_purchases(
-    anna: Home,
+    anna: Home, now: datetime
 ) -> None:
-    now = datetime.now(ZoneInfo("Europe/Berlin"))
     soon = (now + timedelta(days=2)).date().isoformat()
     far = (now + timedelta(days=20)).date().isoformat()
     bio = anna.key(food_id=MILK, expires_on=soon, variant="Bio")
@@ -87,7 +85,7 @@ async def test_rescued_foods_add_up_by_food_and_variety_without_skipped_purchase
         at(now, command("undo", event_id=undone["id"])),
         at(now, command("discard", lot=cream)),
         at(now, command("avoid_duplicate", food_id=MILK, variant="Bio", units=2)),
-        at(month_start() - timedelta(days=1), command("avoid_duplicate", food_id=CREAM)),
+        at(month_start(now) - timedelta(days=1), command("avoid_duplicate", food_id=CREAM)),
     )
 
     report = await anna.get_json("impact")
@@ -101,8 +99,9 @@ async def test_rescued_foods_add_up_by_food_and_variety_without_skipped_purchase
     assert (await anna.get_json("impact?range=3m"))["avoided_items"] == 3
 
 
-async def test_receipt_price_is_exact_and_teaches_household_price_habit(anna: Home) -> None:
-    now = datetime.now().astimezone()
+async def test_receipt_price_is_exact_and_teaches_household_price_habit(
+    anna: Home, now: datetime
+) -> None:
     soon = (now + timedelta(days=1)).date().isoformat()
     later = (now + timedelta(days=2)).date().isoformat()
 
@@ -126,8 +125,7 @@ async def test_receipt_price_is_exact_and_teaches_household_price_habit(anna: Ho
     assert report["estimated_count"] == 1
 
 
-async def test_piece_counted_food_prorates_pack_price(anna: Home) -> None:
-    now = datetime.now().astimezone()
+async def test_piece_counted_food_prorates_pack_price(anna: Home, now: datetime) -> None:
     soon = (now + timedelta(days=1)).date().isoformat()
 
     # 10-pack of eggs (catalog: 299 cents). Eating 2 eggs = 20% of pack.
@@ -142,8 +140,9 @@ async def test_piece_counted_food_prorates_pack_price(anna: Home) -> None:
     assert report["rescued_cents"] == round(299 * 0.2)
 
 
-async def test_austria_country_override_and_de_fallback(anna: Home, settings: Settings) -> None:
-    now = datetime.now().astimezone()
+async def test_austria_country_override_and_de_fallback(
+    anna: Home, settings: Settings, now: datetime
+) -> None:
     soon = (now + timedelta(days=1)).date().isoformat()
 
     engine = create_async_engine(settings.database_url)
@@ -188,9 +187,8 @@ def test_pdf_parsers_extract_unit_price_cents() -> None:
 
 
 async def test_ebon_lot_price_survives_set_expiry_move_variant_and_food_changes(
-    anna: Home,
+    anna: Home, now: datetime
 ) -> None:
-    now = datetime.now().astimezone()
     initial_date = (now + timedelta(days=7)).date().isoformat()
     soon = (now + timedelta(days=1)).date().isoformat()
 
@@ -326,8 +324,9 @@ async def test_mixed_receipt_prices_are_estimated(anna: Home) -> None:
     assert report["entries"] == []
 
 
-async def test_avoided_packs_count_as_savings_without_changing_stock_or_usage(anna: Home) -> None:
-    now = datetime.now().astimezone()
+async def test_avoided_packs_count_as_savings_without_changing_stock_or_usage(
+    anna: Home, now: datetime
+) -> None:
     await anna.send(
         at(now, anna.add(EGGS, units=10, pack_size=10, variant="Bio", unit_price_cents=349))
     )
@@ -388,9 +387,9 @@ BANANAS = str(built_in_food_id("bananas"))
 BERLIN = ZoneInfo("Europe/Berlin")
 
 
-def month_start(months_ago: int = 0) -> datetime:
+def month_start(now: datetime, months_ago: int = 0) -> datetime:
     """Midnight on the first of a month, on the household's clock."""
-    day = datetime.now(BERLIN).date().replace(day=1)
+    day = now.date().replace(day=1)
     for _ in range(months_ago):
         day = (day - timedelta(days=1)).replace(day=1)
     return datetime.combine(day, time(), BERLIN)
@@ -401,8 +400,9 @@ async def spending(home: Home, period: str = "month") -> list[dict[str, Any]]:
     return report["spending"]
 
 
-async def test_spending_sums_receipt_prices_by_month_and_category(anna: Home) -> None:
-    now = datetime.now(BERLIN)
+async def test_spending_sums_receipt_prices_by_month_and_category(
+    anna: Home, now: datetime
+) -> None:
     undone = at(now, anna.add(CREAM, expires_on="2027-01-01", unit_price_cents=500))
     await anna.send(
         at(now, anna.add(MILK, units=2, unit_price_cents=189)),
@@ -413,7 +413,7 @@ async def test_spending_sums_receipt_prices_by_month_and_category(anna: Home) ->
         at(now, anna.add(SALT, expires_on=None)),
         undone,
         at(now, command("undo", event_id=undone["id"])),
-        at(month_start() - timedelta(days=1), anna.add(MILK, expires_on="2026-11-30"))
+        at(month_start(now) - timedelta(days=1), anna.add(MILK, expires_on="2026-11-30"))
         | {"unit_price_cents": 99},
     )
 
@@ -422,7 +422,7 @@ async def test_spending_sums_receipt_prices_by_month_and_category(anna: Home) ->
     assert [entry["month"] for entry in months] == sorted(entry["month"] for entry in months)
     assert len(months) == 6
     assert months[-1] == {
-        "month": month_start().date().isoformat(),
+        "month": month_start(now).date().isoformat(),
         "cents": 2 * 189 + 349 + 129,
         "categories": [
             {"category": "dairy", "cents": 2 * 189 + 349},
@@ -435,10 +435,10 @@ async def test_spending_sums_receipt_prices_by_month_and_category(anna: Home) ->
     assert await spending(anna, "year") == months
 
 
-async def test_spending_counts_a_month_on_the_household_clock(anna: Home) -> None:
+async def test_spending_counts_a_month_on_the_household_clock(anna: Home, now: datetime) -> None:
     # Half past midnight on the first in Berlin is still the month before in UTC.
     await anna.send(
-        at(month_start(1) + timedelta(minutes=30), anna.add(MILK, unit_price_cents=189))
+        at(month_start(now, 1) + timedelta(minutes=30), anna.add(MILK, unit_price_cents=189))
     )
 
     months = await spending(anna)
@@ -496,8 +496,7 @@ def test_spoiled_early_in_picks_place_when_half_or_more_spoiled_early(
     assert spoiled_early_in(rows, zone) == (places[expected] if expected else None)
 
 
-async def test_impact_reports_early_location_id(anna: Home) -> None:
-    now = datetime.now(ZoneInfo("Europe/Berlin"))
+async def test_impact_reports_early_location_id(anna: Home, now: datetime) -> None:
     lot = {
         "location_id": anna.fridge,
         "expires_on": (now + timedelta(days=3)).date().isoformat(),

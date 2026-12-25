@@ -41,9 +41,42 @@ export async function asGmail(page: Page) {
   });
 }
 
-/** Sends commands as the signed-in person, the way the app's outbox does. */
+/** Stops the phone's clock for the rest of the test and returns the moment it shows. Dates worked
+ * out from that moment stay the ones the app shows, also when midnight falls inside the test. */
+export async function stopClock(page: Page): Promise<Temporal.ZonedDateTime> {
+  const now = Temporal.Now.zonedDateTimeISO();
+  await page.clock.setFixedTime(now.epochMilliseconds);
+  return now;
+}
+
+const monthOf = (now: Temporal.ZonedDateTime) => now.toPlainDate().with({ day: 1 }).toString();
+
+/** Keeps the Impact page on the month of `now`. The page asks for the running month, and the
+ * server's own clock can reach the next one during a test. */
+export async function keepMonth(page: Page, now: Temporal.ZonedDateTime) {
+  await page.route("**/impact?*", (route) => {
+    const url = new URL(route.request().url());
+    if (!url.searchParams.has("month")) url.searchParams.set("month", monthOf(now));
+    return route.continue({ url: url.href });
+  });
+}
+
+/** The same for the household's totals, as they are now. `/stats` takes no month, but once the
+ * server is in the next one it has the same totals under last month. */
+export async function keepStats(page: Page, householdId: string, now: Temporal.ZonedDateTime) {
+  const stats = await (await page.request.get(`/api/households/${householdId}/stats`)).json();
+  const { last_month_start, last_month, rescued_cents_last_month } = stats;
+  const json =
+    last_month_start === monthOf(now)
+      ? { ...stats, this_month: last_month, rescued_cents_this_month: rescued_cents_last_month }
+      : stats;
+  await page.route("**/stats", (route) => route.fulfill({ json }));
+}
+
+/** Sends commands as the signed-in person, the way the app's outbox does: at the phone's time. */
 export async function sendCommands(page: Page, householdId: string, commands: object[]) {
-  const occurred_at = daysAgo(0);
+  const phone = Temporal.Instant.fromEpochMilliseconds(await page.evaluate(() => Date.now()));
+  const occurred_at = daysAgo(0, phone.toZonedDateTimeISO(Temporal.Now.timeZoneId()));
   const results = await page.evaluate(
     async ({ householdId, commands }) => {
       const response = await fetch(`/api/households/${householdId}/commands`, {
@@ -73,15 +106,15 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 
 /** This time of day `days` ago, with the local offset as the app sends it: the server reads the
  * day from it. */
-export function daysAgo(days: number): string {
-  return Temporal.Now.zonedDateTimeISO()
-    .subtract({ days })
-    .toString({ timeZoneName: "never", smallestUnit: "millisecond" });
+export function daysAgo(days: number, now = Temporal.Now.zonedDateTimeISO()): string {
+  return now.subtract({ days }).toString({ timeZoneName: "never", smallestUnit: "millisecond" });
 }
 
-/** The date `offset` days from today in the given zone (local by default), as YYYY-MM-DD. */
-export function day(offset: number, timeZone?: string): string {
-  return Temporal.Now.plainDateISO(timeZone).add({ days: offset }).toString();
+/** The date `offset` days from today, as YYYY-MM-DD. Today is the date in the given zone (local by
+ * default), or of the given moment. */
+export function day(offset: number, from?: string | Temporal.ZonedDateTime): string {
+  const today = typeof from === "object" ? from.toPlainDate() : Temporal.Now.plainDateISO(from);
+  return today.add({ days: offset }).toString();
 }
 
 export async function fridge(page: Page, householdId: string): Promise<string> {
