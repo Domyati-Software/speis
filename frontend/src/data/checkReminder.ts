@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { Me } from "../ui/model";
 import { toMe } from "./map";
 import { keys, useData } from "./queries";
+import { receive } from "./receive";
 import type { ApiMe } from "./speis";
 
 /**
@@ -18,7 +19,7 @@ export function useChangeCheckReminder(householdId: string) {
       const me = toMe(await request);
       const saved = me.households.find((h) => h.id === householdId);
       if (!saved) return;
-      client.setQueryData<Me | null>(keys.me, (current) =>
+      receive<Me | null>(client, keys.me, (current) =>
         current && current.id === me.id
           ? {
               ...current,

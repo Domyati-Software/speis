@@ -6,6 +6,7 @@ import { type DeleteFoodCommand, undoCommand } from "./commands";
 import { toMe } from "./map";
 import type { Snapshot } from "./optimistic";
 import { createOutbox, type OutboxEntry } from "./outbox";
+import { receive } from "./receive";
 import type { ApiMe, ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
 export type { OutboxEntry } from "./outbox";
@@ -208,7 +209,7 @@ export function createSync(
     }
     for (const id of ids) revoked.delete(id);
     for (const id of known) if (!ids.has(id)) forget(id);
-    queryClient.setQueryData(keys.me, toMe(me), { updatedAt: Date.now() });
+    receive(queryClient, keys.me, toMe(me));
   }
 
   // Session queries, offline startup and recovery after a 404 share one request.
@@ -274,11 +275,10 @@ export function createSync(
     if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
     if (revision !== revisions.get(householdId)) return readStock(householdId);
-    const now = { updatedAt: Date.now() };
-    queryClient.setQueryData(keys.stock(householdId), stock, now);
-    if (foods) queryClient.setQueryData(keys.foods(householdId), foods, now);
-    if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes, now);
-    for (const [key, list] of links) queryClient.setQueryData(key, list, now);
+    receive(queryClient, keys.stock(householdId), stock);
+    if (foods) receive(queryClient, keys.foods(householdId), foods);
+    if (recipes) receive(queryClient, keys.recipes(householdId), recipes);
+    for (const [key, list] of links) receive(queryClient, key, list);
     if (contained.size === 0) return stock;
     // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
     // the waiting list before its take leaves the outbox, which hides it until now.

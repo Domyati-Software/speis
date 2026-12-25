@@ -1,40 +1,45 @@
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, type Request, test } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn } from "./support";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** What Home asks for. The device saves each of these answers. */
-const HOME = ["firstCheck", "foods", "household", "imports", "mcpConnections", "me", "stock"];
+/** What Home asks for, and where. The device saves each of these answers. */
+const REQUESTS = {
+  firstCheck: /\/first-check$/,
+  foods: /\/foods$/,
+  household: /\/households\/[^/]+$/,
+  imports: /\/ebon-imports$/,
+  mcpConnections: /\/mcp-tokens$/,
+  me: /\/api\/me$/,
+  stock: /\/stock$/,
+};
+type Name = keyof typeof REQUESTS;
+const HOME = Object.keys(REQUESTS) as Name[];
 
 const food = (page: Page, name: string) => page.getByText(name, { exact: true });
 const cutOff = (target: Page | BrowserContext) =>
   target.route("**/api/**", (route) => route.abort("internetdisconnected"));
 
-/** The answers saved on the device: which, for which households, and how often the app gave up on
- * asking for each again. */
+/** The answers saved on the device: which, and for which households. */
 async function savedAnswers(page: Page) {
-  const queries = await page.evaluate(
+  const keys = await page.evaluate(
     () =>
-      new Promise<{ queryKey: string[]; state: { errorUpdateCount: number } }[]>(
-        (resolve, reject) => {
-          const open = indexedDB.open("keyval-store");
-          open.onerror = () => reject(open.error);
-          open.onsuccess = () => {
-            const store = open.result.transaction("keyval").objectStore("keyval");
-            const copy = store.get(`speis.cache.${localStorage.getItem("speis.account")}`);
-            copy.onsuccess = () => {
-              open.result.close();
-              resolve(copy.result ? JSON.parse(copy.result).clientState.queries : []);
-            };
+      new Promise<string[][]>((resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const prefix = `speis.answer.${localStorage.getItem("speis.account")}.`;
+          const names = open.result.transaction("keyval").objectStore("keyval").getAllKeys();
+          names.onsuccess = () => {
+            open.result.close();
+            const answers = names.result.map(String).filter((name) => name.startsWith(prefix));
+            resolve(answers.map((name) => JSON.parse(name.slice(prefix.length))));
           };
-        },
-      ),
+        };
+      }),
   );
   return {
-    names: queries.map(({ queryKey }) => queryKey[0]).sort(),
-    households: [...new Set(queries.flatMap(({ queryKey }) => queryKey[1] ?? []))],
-    failures: Object.fromEntries(
-      queries.map(({ queryKey, state }) => [queryKey[0], state.errorUpdateCount]),
-    ),
+    names: keys.map(([name]) => name).sort(),
+    households: [...new Set(keys.flatMap(([, household]) => household ?? []))],
   };
 }
 
@@ -63,41 +68,40 @@ async function savedHome(page: Page): Promise<string> {
   return householdId;
 }
 
-/** Opens the household without a connection and leaves it open until the app has given up on every
- * answer once more and saved that. The page's clock runs ahead through the seconds between tries.
- * The pages still load, as the service worker serves them in production. */
-async function openWithoutConnection(page: Page, path: string) {
-  const before = (await savedAnswers(page)).failures;
-  await page.goto(path);
-  await expect(food(page, "Milch")).toBeVisible();
+/** Does something that makes the page ask for these answers, and waits until each request for them
+ * has failed this many times. The app gives up after the fourth. */
+async function asksInVain(page: Page, names: Name[], times: number, act: () => Promise<unknown>) {
+  const failed: string[] = [];
+  const note = (request: Request) => failed.push(new URL(request.url()).pathname);
+  page.on("requestfailed", note);
+  await act();
   await expect
     .poll(async () => {
+      // The page's clock runs ahead through the seconds between tries.
       await page.clock.fastForward(4_000);
-      const { failures } = await savedAnswers(page);
-      return HOME.filter((name) => (failures[name] ?? 0) > (before[name] ?? 0));
+      return names.filter(
+        (name) => failed.filter((path) => REQUESTS[name].test(path)).length >= times,
+      );
     })
-    .toEqual(HOME);
+    .toEqual(names);
+  page.off("requestfailed", note);
 }
 
-/** Counts how often this tab writes its answers to the device. */
-const countSaves = (page: Page) =>
-  page.addInitScript(() => {
-    const put = IDBObjectStore.prototype.put;
-    IDBObjectStore.prototype.put = function (value, key) {
-      if (String(key).startsWith("speis.cache.")) {
-        document.documentElement.dataset.saves = `${Number(document.documentElement.dataset.saves ?? 0) + 1}`;
-      }
-      return put.call(this, value, key);
-    };
+/** Opens the household without a connection and leaves it open until the app has given up on every
+ * answer. The pages still load, as the service worker serves them in production. */
+const openWithoutConnection = (page: Page, path: string, names = HOME) =>
+  asksInVain(page, names, 4, async () => {
+    await page.goto(path);
+    await expect(food(page, "Milch")).toBeVisible();
   });
-const saves = (page: Page) =>
-  page.evaluate(() => Number(document.documentElement.dataset.saves ?? 0));
 
-/** Goes to another page of the app, which asks again, and waits until this tab has saved. */
-async function saveFrom(page: Page) {
-  const before = await saves(page);
-  await page.getByRole("link", { name: "Vorrat" }).click();
-  await expect.poll(() => saves(page)).toBeGreaterThan(before);
+/** An older tab that heard nothing goes to another page of the app and asks in vain. A copy it would
+ * save after that has been saved, as its clock runs on. */
+async function useOlderTab(page: Page) {
+  await asksInVain(page, ["household", "stock"], 1, () =>
+    page.getByRole("link", { name: "Vorrat" }).click(),
+  );
+  await page.clock.fastForward(4_000);
 }
 
 test("the household and its stock still show on the second and third launch without a connection", async ({
@@ -113,67 +117,134 @@ test("the household and its stock still show on the second and third launch with
   expect(await savedNames(page)).toEqual(HOME);
 });
 
-test("a household the server has not confirmed for a week is gone, however often it was opened without a connection", async ({
+test("a household the server has not confirmed for a week is gone, whatever was opened or refused since", async ({
   page,
   context,
 }) => {
   await savedHome(page);
   await cutOff(context);
+  await context.route("**/mcp-tokens", (route) => route.fulfill({ status: 404, json: {} }));
+  const confirmed = HOME.filter((name) => name !== "mcpConnections");
   const now = Date.now();
   await page.clock.install({ time: now + 6 * DAY_MS });
-  await openWithoutConnection(page, "/open/home");
-  expect(await savedNames(page)).toEqual(HOME);
+  await openWithoutConnection(page, "/open/home", confirmed);
+  expect(await savedNames(page)).toEqual(confirmed);
   await page.clock.setSystemTime(now + 8 * DAY_MS);
   await page.goto("/open/home");
   await expect.poll(() => savedNames(page)).toEqual([]);
   await expect(food(page, "Milch")).toBeHidden();
 });
 
-test("a household someone was removed from stays gone, even with an older tab still open on it", async ({
+for (const [clock, offset] of [
+  ["runs on", undefined],
+  ["is set back", 0],
+  ["is set forward", DAY_MS],
+] as const) {
+  test(`a household someone was removed from stays gone with an older tab open on it, when the clock ${clock}`, async ({
+    page,
+    context,
+    browser,
+  }) => {
+    const owner = await browser.newPage();
+    const shared = await signIn(owner);
+    await sendCommands(owner, shared, [{ type: "shopping_add", text: "Kerzen", quantity: 1 }]);
+    const ask = (from: Page, method: string, path: string) =>
+      from.evaluate(
+        async ([method, path]) => {
+          const response = await fetch(path as string, { method });
+          if (!response.ok) throw new Error(`${path} answered ${response.status}`);
+          return response.status === 204 ? null : response.json();
+        },
+        [method, path],
+      );
+    const { code } = await ask(owner, "POST", `/api/households/${shared}/invites`);
+    const own = await signIn(page);
+    await ask(page, "POST", `/api/invites/${code}/accept`);
+    const { id } = await ask(page, "GET", "/api/me");
+
+    await page.goto(`/h/${shared}/shopping`);
+    await expect(food(page, "Kerzen")).toBeVisible();
+    await expect.poll(async () => (await savedAnswers(page)).households).toContain(shared);
+    await cutOff(page);
+    await page.clock.install();
+    await page.reload();
+    await expect(food(page, "Kerzen")).toBeVisible();
+
+    const beforeRemoval = Date.now();
+    await ask(owner, "DELETE", `/api/households/${shared}/members/${id}`);
+    const connected = await context.newPage();
+    await connected.goto("/open/home");
+    await expect(connected).toHaveURL(`/h/${own}`);
+    await expect(connected.getByRole("link", { name: "Vorrat" })).toBeVisible();
+    await expect.poll(async () => (await savedAnswers(connected)).households).toEqual([own]);
+    await connected.close();
+
+    if (offset !== undefined) await page.clock.setSystemTime(beforeRemoval + offset);
+    await useOlderTab(page);
+    await cutOff(context);
+    const fresh = await context.newPage();
+    await fresh.goto(`/h/${shared}/shopping`);
+    await expect(fresh).toHaveURL(`/h/${own}`);
+    await expect(fresh.getByRole("link", { name: "Vorrat" })).toBeVisible();
+    expect((await savedAnswers(fresh)).households).toEqual([own]);
+    await owner.close();
+  });
+}
+
+test("food the server refuses stays gone, even when another tab heard of it in the same millisecond", async ({
   page,
   context,
-  browser,
 }) => {
-  const owner = await browser.newPage();
-  const shared = await signIn(owner);
-  await sendCommands(owner, shared, [{ type: "shopping_add", text: "Kerzen", quantity: 1 }]);
-  const ask = (from: Page, method: string, path: string) =>
-    from.evaluate(
-      async ([method, path]) => {
-        const response = await fetch(path as string, { method });
-        if (!response.ok) throw new Error(`${path} answered ${response.status}`);
-        return response.status === 204 ? null : response.json();
-      },
-      [method, path],
-    );
-  const { code } = await ask(owner, "POST", `/api/households/${shared}/invites`);
-  const own = await signIn(page);
-  await ask(page, "POST", `/api/invites/${code}/accept`);
-  const { id } = await ask(page, "GET", "/api/me");
-
-  await page.goto(`/h/${shared}/shopping`);
-  await expect(food(page, "Kerzen")).toBeVisible();
-  await expect.poll(async () => (await savedAnswers(page)).households).toContain(shared);
-  await cutOff(page);
-  await countSaves(page);
+  await savedHome(page);
+  const moment = Date.now();
+  await page.clock.setFixedTime(moment);
   await page.reload();
-  await expect(food(page, "Kerzen")).toBeVisible();
+  await expect(food(page, "Milch")).toBeVisible();
+  await expect.poll(() => savedNames(page)).toEqual(HOME);
+  await cutOff(context);
 
-  await ask(owner, "DELETE", `/api/households/${shared}/members/${id}`);
-  const connected = await context.newPage();
-  await connected.goto("/open/home");
-  await expect(connected).toHaveURL(`/h/${own}`);
-  await expect.poll(async () => (await savedAnswers(connected)).households).toEqual([own]);
-  await connected.close();
+  const other = await context.newPage();
+  await other.route("**/stock", (route) => route.fulfill({ status: 404, json: {} }));
+  await other.clock.setFixedTime(moment);
+  await other.goto("/open/home");
+  const rest = HOME.filter((name) => name !== "stock");
+  await expect.poll(() => savedNames(other)).toEqual(rest);
+  await other.close();
 
-  await saveFrom(page);
+  await useOlderTab(page);
+  const fresh = await context.newPage();
+  await fresh.goto("/open/home");
+  await expect(fresh.getByRole("link", { name: "Vorrat" })).toBeVisible();
+  expect(await savedNames(fresh)).toEqual(rest);
+  await expect(food(fresh, "Milch")).toBeHidden();
+});
+
+test("a place added in one tab shows without a connection, although another tab read the household before", async ({
+  page,
+  context,
+}) => {
+  const householdId = await savedHome(page);
+  const places = `/h/${householdId}/settings/locations`;
+  await page.goto(places);
+  await expect(page.getByRole("button", { name: "Ort hinzufügen" })).toBeVisible();
+  const other = await context.newPage();
+  await other.goto("/open/home");
+  await expect(food(other, "Milch")).toBeVisible();
+  await other.waitForLoadState("networkidle");
+  await other.close();
+
+  await page.getByRole("button", { name: "Ort hinzufügen" }).click();
+  await page.getByRole("textbox", { name: "Name des Orts" }).fill("Keller");
+  const refreshed = page.waitForResponse("**/foods");
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await expect(food(page, "Keller")).toBeVisible();
+  await refreshed;
+  await page.close();
+
   await cutOff(context);
   const fresh = await context.newPage();
-  await fresh.goto(`/h/${shared}/shopping`);
-  await expect(fresh).toHaveURL(`/h/${own}`);
-  await expect(fresh.getByRole("link", { name: "Vorrat" })).toBeVisible();
-  expect((await savedAnswers(fresh)).households).toEqual([own]);
-  await owner.close();
+  await fresh.goto(places);
+  await expect(food(fresh, "Keller")).toBeVisible();
 });
 
 test("food seen on day six still shows without a connection on day eight, even with a tab open since before", async ({
@@ -184,7 +255,6 @@ test("food seen on day six still shows without a connection on day eight, even w
   const now = Date.now();
   await page.clock.install({ time: now + 6 * DAY_MS });
   await cutOff(page);
-  await countSaves(page);
   await page.reload();
   await expect(food(page, "Milch")).toBeVisible();
 
@@ -196,7 +266,7 @@ test("food seen on day six still shows without a connection on day eight, even w
   await expect.poll(() => savedNames(connected)).toEqual(HOME);
   await connected.close();
 
-  await saveFrom(page);
+  await useOlderTab(page);
   await cutOff(context);
   await page.clock.setSystemTime(now + 8 * DAY_MS);
   const fresh = await context.newPage();

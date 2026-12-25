@@ -48,6 +48,7 @@ import {
   withPendingLinks,
 } from "./map";
 import { applyAll, prepareBatch } from "./optimistic";
+import { receive } from "./receive";
 import type {
   Alias,
   ApiCatalog,
@@ -351,7 +352,7 @@ export function createMembershipSaver(
       const me = toMe(await data.updateMembership(householdId, changes));
       const saved = me.households.find((h) => h.id === householdId);
       if (!saved) return;
-      client.setQueryData<Me | null>(keys.me, (current) =>
+      receive<Me | null>(client, keys.me, (current) =>
         current?.id === me.id
           ? {
               ...current,
@@ -824,7 +825,8 @@ export function useCreateInvite(householdId: string) {
   return useMutation({
     mutationFn: () => data.createInvite(householdId),
     onSuccess: () => {
-      queryClient.setQueryData<Household>(
+      receive<Household>(
+        queryClient,
         keys.household(householdId),
         (old) => old && { ...old, needsInvite: false },
       );
@@ -845,7 +847,7 @@ export function useHouseholdAdmin(householdId: string) {
       // A refresh that began before this change still holds the household as it was. Stop it, or
       // it ends later and puts the old copy back.
       await queryClient.cancelQueries({ queryKey: keys.household(householdId) });
-      queryClient.setQueryData<Household>(keys.household(householdId), (old) => {
+      receive<Household>(queryClient, keys.household(householdId), (old) => {
         const next = toHousehold(detail, undefined, meId);
         return old
           ? {
@@ -910,7 +912,7 @@ export function useMyHouseholds() {
       },
       setMain: async (householdId: string) => {
         const me = await data.setMainHousehold(householdId);
-        queryClient.setQueryData(keys.me, toMe(me));
+        receive(queryClient, keys.me, toMe(me));
       },
       /** Hides the household now. `restore` brings it back if the leave is undone or fails. */
       hide(householdId: string): () => void {
@@ -925,6 +927,11 @@ export function useMyHouseholds() {
       },
       leave: async (householdId: string, userId: string) => {
         await data.removeMember(householdId, userId);
+        receive<Me | null>(
+          queryClient,
+          keys.me,
+          (me) => me && { ...me, households: me.households.filter((h) => h.id !== householdId) },
+        );
         sync.forget(householdId);
         await queryClient.invalidateQueries({ queryKey: keys.me });
       },
@@ -940,7 +947,7 @@ export function useUpdateMe() {
   return useCallback(
     async (changes: Parameters<SpeisData["updateMe"]>[0]) => {
       const me = toMe(await data.updateMe(changes));
-      queryClient.setQueryData<Me | null>(keys.me, (current) => {
+      receive<Me | null>(queryClient, keys.me, (current) => {
         if (!current || current.id !== me.id) return current;
         // Onboarding also creates, renames or joins a household before this request.
         if (changes.onboarded != null || changes.main_household_id != null) return me;

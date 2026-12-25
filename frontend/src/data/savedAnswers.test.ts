@@ -1,52 +1,53 @@
-import { dehydrate, hydrate, QueryClient, type QueryKey } from "@tanstack/react-query";
-import type { PersistedClient } from "@tanstack/react-query-persist-client";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import "fake-indexeddb/auto";
+import { QueryClient, type QueryKey } from "@tanstack/react-query";
+import { clear, get, set } from "idb-keyval";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiError } from "./api";
+import { receive } from "./receive";
 import { createSavedAnswers, outdated } from "./savedAnswers";
 
 const START = Date.parse("2026-12-25T12:00:00Z");
+const DAY = 24 * 60 * 60;
 const noConnection = new TypeError("Failed to fetch");
+const refusal = new ApiError(404, null);
 const me = ["me"];
 const stock = ["stock", "home"];
+const household = ["household", "home"];
 const shared = ["stock", "shared"];
 const meIn = (...ids: string[]) => ({ households: ids.map((id) => ({ id })) });
 
-let device: PersistedClient | undefined;
-beforeEach(() => {
-  device = undefined;
-  vi.useFakeTimers({ now: START });
+beforeEach(() => void vi.useFakeTimers({ now: START, toFake: ["Date"] }));
+afterEach(async () => {
+  vi.useRealTimers();
+  await clear();
 });
-afterEach(() => void vi.useRealTimers());
 
 /** The device's clock at this many seconds. */
 const at = (seconds: number) => vi.setSystemTime(START + seconds * 1000);
 
-/** A tab that starts from what the device holds. Like the app, it saves on every change. */
-function openTab() {
+/** A tab that starts from what the device holds. */
+async function openTab() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const answers = createSavedAnswers(client);
-  let timestamp = device?.timestamp ?? 0;
-  if (device) hydrate(client, device.clientState);
-  const save = () => {
-    const clientState = dehydrate(client, { shouldDehydrateQuery: answers.keeps });
-    device = structuredClone(answers.merge(device, { buster: "6", timestamp, clientState }));
-  };
-  client.getQueryCache().subscribe(save);
+  const answers = createSavedAnswers(client, "anna");
+  await answers.load();
   return {
     client,
-    save,
+    answers,
+    shows: (key: QueryKey) => client.getQueryData(key),
     /** Asks the server. An error is a request that failed. */
     async ask(queryKey: QueryKey, answer: unknown) {
-      if (!(answer instanceof TypeError)) timestamp = Date.now();
+      if (!(answer instanceof Error)) answers.renew();
       const queryFn = () => (answer instanceof Error ? Promise.reject(answer) : answer);
-      await client.invalidateQueries({ queryKey, refetchType: "none" });
-      await client.fetchQuery({ queryKey, queryFn }).catch(() => undefined);
+      await client.fetchQuery({ queryKey, queryFn, staleTime: 0 }).catch(() => undefined);
     },
   };
 }
 
-const saved = (key: QueryKey) =>
-  device?.clientState.queries.find((q) => q.queryHash === JSON.stringify(key))?.state.data;
+/** What a tab opened now, without a connection, shows for each key. */
+async function saved(...queryKeys: QueryKey[]) {
+  const tab = await openTab();
+  return queryKeys.map(tab.shows);
+}
 
 test.each([
   ["no connection", noConnection],
@@ -54,155 +55,236 @@ test.each([
   ["an unavailable server", new ApiError(503, null)],
   ["too many requests", new ApiError(429, null)],
 ])("a saved answer survives %s", async (_, error) => {
-  const tab = openTab();
+  const tab = await openTab();
   await tab.ask(stock, "milk");
-  at(1);
   await tab.ask(stock, error);
   expect(tab.client.getQueryState(stock)?.status).toBe("error");
-  expect(saved(stock)).toBe("milk");
+  expect(await saved(stock)).toEqual(["milk"]);
 });
 
 test.each([401, 403, 404])(
   "a %i removes the saved answer until a new one arrives",
   async (status) => {
-    const tab = openTab();
+    const tab = await openTab();
     await tab.ask(stock, "milk");
-    at(1);
     await tab.ask(stock, new ApiError(status, null));
-    expect(saved(stock)).toBeUndefined();
-    at(2);
+    expect(await saved(stock)).toEqual([undefined]);
     await tab.ask(stock, noConnection);
-    expect(saved(stock)).toBeUndefined();
-    at(3);
+    expect(await saved(stock)).toEqual([undefined]);
     await tab.ask(stock, "bread");
-    expect(saved(stock)).toBe("bread");
+    expect(await saved(stock)).toEqual(["bread"]);
   },
 );
 
 test("a refusal counts even when the retry after it finds no connection", async () => {
-  const tab = openTab();
+  const tab = await openTab();
   await tab.ask(stock, "milk");
-  at(1);
-  const failures = [new ApiError(404, null), noConnection];
+  const failures = [refusal, noConnection];
   const queryFn = () => Promise.reject(failures.shift());
-  const asked = tab.client.fetchQuery({ queryKey: stock, queryFn, retry: 1, retryDelay: 0 });
-  asked.catch(() => undefined);
-  await vi.runAllTimersAsync();
-  expect(tab.client.getQueryData(stock)).toBe("milk");
-  expect(saved(stock)).toBeUndefined();
+  await tab.client
+    .fetchQuery({ queryKey: stock, queryFn, retry: 1, retryDelay: 0 })
+    .catch(() => undefined);
+  expect(tab.shows(stock)).toBe("milk");
+  expect(await saved(stock)).toEqual([undefined]);
 });
 
 test("a request that never succeeded saves nothing", async () => {
-  const tab = openTab();
+  const tab = await openTab();
   await tab.ask(stock, noConnection);
-  await tab.ask(stock, null);
-  expect(device?.clientState.queries).toEqual([]);
+  await tab.ask(me, null);
+  expect(await saved(stock, me)).toEqual([undefined, undefined]);
 });
 
 /** A tab that was open when the shared household was saved, and heard nothing since. */
 async function openSinceBefore() {
-  const first = openTab();
+  const first = await openTab();
   await first.ask(me, meIn("home", "shared"));
   await first.ask(shared, "their list");
-  const stale = openTab();
+  const stale = await openTab();
   await stale.ask(shared, noConnection);
   return stale;
 }
 
 /** Another tab learns that the person left the shared household. */
 async function learnRemoval() {
-  const tab = openTab();
-  tab.client.removeQueries({ queryKey: shared });
+  const tab = await openTab();
   await tab.ask(me, meIn("home"));
   await tab.ask(stock, "milk");
-  expect([saved(me), saved(shared)]).toEqual([meIn("home"), undefined]);
 }
 
-test("a tab that heard nothing does not bring back a household another tab removed", async () => {
-  const stale = await openSinceBefore();
-  at(10);
-  await learnRemoval();
-  at(20);
-  await stale.ask(shared, noConnection);
-  await stale.ask(me, noConnection);
-  expect([saved(me), saved(shared), saved(stock)]).toEqual([meIn("home"), undefined, "milk"]);
+describe.each([
+  ["runs on", 10],
+  ["is set back", -8],
+  ["is set forward", DAY],
+  ["stands still", 0],
+])("a household another tab learned is gone stays gone when the clock %s", (_, seconds) => {
+  test("and a tab that heard nothing asks again", async () => {
+    const stale = await openSinceBefore();
+    await learnRemoval();
+    at(seconds);
+    await stale.ask(shared, noConnection);
+    await stale.ask(me, noConnection);
+    expect(await saved(me, shared, stock)).toEqual([meIn("home"), undefined, "milk"]);
+  });
+
+  test("and that tab then hears about something else", async () => {
+    const stale = await openSinceBefore();
+    await learnRemoval();
+    at(seconds);
+    await stale.ask(["foods", "home"], "catalog");
+    expect(await saved(me, shared, ["foods", "home"])).toEqual([
+      meIn("home"),
+      undefined,
+      "catalog",
+    ]);
+  });
+
+  test("and that tab changes a setting", async () => {
+    const stale = await openSinceBefore();
+    await learnRemoval();
+    at(seconds);
+    receive<object>(stale.client, me, (current) => current && { ...current, language: "en" });
+    expect(stale.shows(me)).toEqual({ ...meIn("home", "shared"), language: "en" });
+    expect(await saved(me, shared)).toEqual([{ ...meIn("home"), language: "en" }, undefined]);
+  });
 });
 
-test("nor when it then gets another answer or changes a setting itself", async () => {
-  const stale = await openSinceBefore();
-  at(10);
-  await learnRemoval();
-  at(20);
-  await stale.ask(["foods", "home"], "catalog");
-  stale.client.setQueryData(me, { ...meIn("home", "shared"), language: "en" });
-  stale.client.setQueryData(shared, "their list, changed");
-  expect([saved(me), saved(shared)]).toEqual([meIn("home"), undefined]);
-  expect(saved(["foods", "home"])).toBe("catalog");
+test("food the server refused stays gone when another tab heard of it in the same millisecond", async () => {
+  const early = await openTab();
+  await early.ask(stock, "milk");
+  const other = await openTab();
+  await other.ask(stock, refusal);
+  await early.ask(stock, noConnection);
+  await early.ask(["recipes", "home"], "soup");
+  expect(await saved(stock, ["recipes", "home"])).toEqual([undefined, "soup"]);
 });
 
 test("a tab that learns of the removal also removes what another tab saved", async () => {
-  const early = openTab();
+  const early = await openTab();
   await early.ask(me, meIn("home", "shared"));
-  at(1);
-  const other = openTab();
+  const other = await openTab();
   await other.ask(shared, "their list");
-  expect(saved(shared)).toBe("their list");
-  at(10);
+  expect(await saved(shared)).toEqual(["their list"]);
   await early.ask(me, meIn("home"));
-  expect(saved(shared)).toBeUndefined();
+  expect(await saved(shared)).toEqual([undefined]);
 });
 
-test("a tab that heard nothing keeps the newer answers and their time", async () => {
-  const stale = await openSinceBefore();
-  at(100);
-  const fresh = openTab();
-  await fresh.ask(shared, "newer list");
-  at(200);
-  await stale.ask(shared, noConnection);
-  expect(saved(shared)).toBe("newer list");
-  expect(device?.timestamp).toBe(START + 100_000);
+test("a confirmed change is saved although another tab read the household after this one", async () => {
+  const tab = await openTab();
+  await tab.ask(household, { name: "Home", locations: ["Fridge"], weekStreak: 1 });
+  at(2);
+  await (await openTab()).ask(household, { name: "Home", locations: ["Fridge"], weekStreak: 2 });
+  at(4);
+  const answer = { name: "Home", locations: ["Fridge", "Cellar"] };
+  receive<object>(tab.client, household, (before) => ({ ...before, ...answer }));
+  expect(tab.shows(household)).toEqual({ ...answer, weekStreak: 1 });
+  expect(await saved(household)).toEqual([{ ...answer, weekStreak: 2 }]);
 });
 
-test("a tab keeps what another tab saved and it never asked for", async () => {
-  const tab = openTab();
-  await tab.ask(me, meIn("home"));
-  const other = openTab();
-  await other.ask(stock, "milk");
-  at(10);
+test("changes that two tabs confirm at the same moment are both saved", async () => {
+  const first = await openTab();
+  await first.ask(me, meIn("home"));
+  const second = await openTab();
+  receive<object>(first.client, me, (current) => ({ ...current, language: "en" }));
+  receive<object>(second.client, me, (current) => ({ ...current, digestTimes: ["07:00"] }));
+  expect(await saved(me)).toEqual([{ ...meIn("home"), language: "en", digestTimes: ["07:00"] }]);
+});
+
+test("a change the server has not confirmed is not saved", async () => {
+  const tab = await openTab();
+  await tab.ask(household, { name: "Home" });
+  tab.client.setQueryData(household, { name: "Garden flat" });
+  await tab.ask(household, noConnection);
+  expect(await saved(household)).toEqual([{ name: "Home" }]);
+});
+
+test("a week without an answer that succeeded empties the device", async () => {
+  const tab = await openTab();
+  await tab.ask(stock, "milk");
+  at(6 * DAY);
+  await (await openTab()).ask(stock, noConnection);
+  await tab.ask(["recipes", "home"], refusal);
+  expect(await saved(stock)).toEqual(["milk"]);
+  at(8 * DAY);
+  expect(await saved(stock)).toEqual([undefined]);
+});
+
+test("any answer that succeeded keeps the device's answers for another week", async () => {
+  const tab = await openTab();
+  await tab.ask(stock, "milk");
+  at(6 * DAY);
   await tab.ask(["recipes", "home"], "soup");
-  expect([saved(stock), saved(["recipes", "home"])]).toEqual(["milk", "soup"]);
+  at(8 * DAY);
+  expect(await saved(stock)).toEqual(["milk"]);
 });
 
-test("a change made on this device is saved with the time of the answer it changes", async () => {
-  const tab = openTab();
-  await tab.ask(me, meIn("home"));
-  at(60);
-  tab.client.setQueryData(me, { ...meIn("home"), language: "en" });
-  expect(saved(me)).toEqual({ ...meIn("home"), language: "en" });
-  expect(device?.clientState.queries[0]?.state.dataUpdatedAt).toBe(START);
-});
-
-test("fresh answers replace saved ones after the device's clock was corrected backwards", async () => {
-  const ahead = openTab();
-  await ahead.ask(me, meIn("home"));
-  await ahead.ask(stock, "milk");
-  at(-3600);
-  const tab = openTab();
-  await tab.ask(me, meIn("home"));
+test("closing the account leaves nothing, whatever still arrives", async () => {
+  const tab = await openTab();
+  await tab.ask(stock, "milk");
+  const closed = tab.answers.close();
   await tab.ask(stock, "bread");
-  expect(saved(stock)).toBe("bread");
+  await closed;
+  expect(await saved(stock)).toEqual([undefined]);
+});
+
+describe("a copy saved by an earlier version", () => {
+  const blob = "speis.cache.anna";
+  const copy = (answers: [QueryKey, unknown, string][], timestamp = START, buster = "6") =>
+    JSON.stringify({
+      buster,
+      timestamp,
+      clientState: {
+        mutations: [],
+        queries: answers.map(([queryKey, data, status]) => ({ queryKey, state: { data, status } })),
+      },
+    });
+
+  test("opens with this one, also after its requests failed", async () => {
+    await set(
+      blob,
+      copy([
+        [me, meIn("home"), "success"],
+        [stock, "milk", "error"],
+      ]),
+    );
+    expect(await saved(me, stock)).toEqual([meIn("home"), "milk"]);
+    expect(await get(blob)).toBeUndefined();
+    expect(await saved(me, stock)).toEqual([meIn("home"), "milk"]);
+  });
+
+  test("keeps the time of its last answer", async () => {
+    await set(blob, copy([[stock, "milk", "success"]]));
+    at(6 * DAY);
+    expect(await saved(stock)).toEqual(["milk"]);
+    at(8 * DAY);
+    expect(await saved(stock)).toEqual([undefined]);
+  });
+
+  test.each([
+    ["is over a week old", START - 8 * DAY * 1000, "6"],
+    ["has a shape the app no longer reads", START, "2"],
+  ])("is thrown away when it %s", async (_, timestamp, buster) => {
+    await set(blob, copy([[stock, "milk", "success"]], timestamp, buster));
+    expect(await saved(stock)).toEqual([undefined]);
+    expect(await get(blob)).toBeUndefined();
+  });
+
+  test("does not replace newer answers when a tab still running that version saves again", async () => {
+    await (await openTab()).ask(stock, "bread");
+    await set(blob, copy([[shared, "their list", "success"]]));
+    expect(await saved(stock, shared)).toEqual(["bread", undefined]);
+  });
 });
 
 test.each([
   ["an answer whose request failed", "milk", noConnection, true],
   ["an answer whose request the server failed", "milk", new ApiError(503, null), true],
   ["an answer that just arrived", "milk", "oats", false],
-  ["an answer the server refuses", "milk", new ApiError(404, null), false],
+  ["an answer the server refuses", "milk", refusal, false],
   ["an answer that never arrived, whose screen offers a retry", noConnection, noConnection, false],
 ])("asks again by itself: %s", async (_, first, second, asksAgain) => {
-  const tab = openTab();
+  const tab = await openTab();
   await tab.ask(stock, first);
-  at(1);
   await tab.ask(stock, second);
   const query = tab.client.getQueryCache().find({ queryKey: stock });
   expect(query && outdated(query)).toBe(asksAgain);
