@@ -17,7 +17,6 @@ from speis.receipts.lines import (
     NotGrocery,
     ParsedDocument,
     ParsedReceipt,
-    ReceiptLine,
     fits_search_budget,
     merged,
 )
@@ -35,6 +34,7 @@ from speis.receipts.shopware import parse_shopware
 from speis.receipts.spar import parse_spar
 from speis.receipts.store_names import STORE_NAMES as STORE_NAMES
 from speis.receipts.till_photo import WordBox
+from speis.receipts.verify import summed_total
 from speis.receipts.wolt import parse_wolt
 
 type Parser = Callable[[str], ParsedReceipt]
@@ -91,6 +91,10 @@ class StoreReceipt(ParsedReceipt, frozen=True, kw_only=True):
     store: str
 
 
+def _of_store(parsed: ParsedReceipt, store: str) -> StoreReceipt:
+    return StoreReceipt(merged(parsed.lines), parsed.missing, parsed.total_cents, store=store)
+
+
 class ReceiptTooLarge(Exception):
     pass
 
@@ -127,7 +131,7 @@ def read_chain(
             continue
         if not parsed.lines:
             continue
-        receipt = StoreReceipt(merged(parsed.lines), parsed.missing, store=store)
+        receipt = _of_store(parsed, store)
         if store == "rewe" and channel == "photo" and not has_rewe_header(text):
             return admit(receipt, text, channel="photo")
         return receipt
@@ -149,7 +153,7 @@ def read_other(
         raise NotAReceipt
     if not fits_search_budget(ParsedReceipt(all_lines)):
         raise ReceiptTooLarge
-    kept: list[ReceiptLine] = []
+    kept: list[ParsedReceipt] = []
     missing: ItemsMissing | AmountMissing | None = None
     rejected_reason: str | None = None
     for sec in sections:
@@ -157,13 +161,14 @@ def read_other(
             continue
         rel = grocery_relevance(sec.document, sec.text, channel=channel)
         if rel.keep:
-            kept.extend(sec.document.receipt.lines)
+            kept.append(sec.document.receipt)
             if missing is None and sec.document.receipt.missing is not None:
                 missing = sec.document.receipt.missing
         elif rejected_reason is None:
             rejected_reason = rel.reason
     if kept:
-        return StoreReceipt(merged(kept), missing, store=OTHER)
+        lines = [line for receipt in kept for line in receipt.lines]
+        return StoreReceipt(merged(lines), missing, summed_total(kept), store=OTHER)
     if rejected_reason is not None:
         raise NotGrocery(rejected_reason)
     raise NotAReceipt
@@ -214,7 +219,7 @@ def parse_receipt(
     if len(parsers) == 1 and OTHER in parsers:
         parsed = parsers[OTHER](text)
         if parsed.lines:
-            return StoreReceipt(merged(parsed.lines), parsed.missing, store=OTHER)
+            return _of_store(parsed, OTHER)
         raise NotAReceipt
     effective_channel: Channel = channel or (
         "photo" if ("aldi" in parsers or "lidl" in parsers) else "pdf"
@@ -227,7 +232,7 @@ def parse_receipt(
             return read_other(text, effective_channel, rows=rows, proven_only=proven_only)
         parsed = other_parser(text)
         if parsed.lines:
-            return StoreReceipt(merged(parsed.lines), parsed.missing, store=OTHER)
+            return _of_store(parsed, OTHER)
     raise NotAReceipt
 
 

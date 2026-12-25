@@ -774,6 +774,8 @@ class WaitingReceipt(Base):
     lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
     # What the receipt shows was not read, as `ParsedReceipt.missing`.
     missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    # The total it prints. None when none was read, or it arrived before Speis kept it.
+    total_cents: Mapped[int | None] = mapped_column(default=None)
     capture_id: Mapped[UUID | None] = mapped_column(default=None)
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # SHA-256 of the uploaded bytes and of the lines read, to find a repeated upload.

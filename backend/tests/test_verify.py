@@ -2,12 +2,20 @@
 
 import json
 
+import pytest
+
 from speis.receipts.aldi import parse_aldi
 from speis.receipts.edeka import parse_edeka_kassenbon
-from speis.receipts.lines import AmountMissing, ItemsMissing
+from speis.receipts.lines import AmountMissing, ItemsMissing, ParsedReceipt
 from speis.receipts.model_read import SCHEMA, Adjustment, answered_receipt, parse_answer
 from speis.receipts.shortcut import parse_shortcut_receipt
-from speis.receipts.verify import amount_missing, items_missing
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
+from speis.receipts.verify import (
+    MAX_TOTAL_CENTS,
+    amount_missing,
+    items_missing,
+    summed_total,
+)
 
 
 def test_amount_and_items_missing_helpers() -> None:
@@ -51,7 +59,8 @@ def test_model_schema_pipe_rows_keep_embedded_pipes_and_reject_bad_tokens() -> N
     short_payload = json.dumps(
         {"r": True, "s": "other", "t": 557, "l": ["Vollmilch 1L|2|109", "Butter 250g|1|239"]}
     )
-    assert answered_receipt(parse_answer(short_payload)).missing == AmountMissing(100)
+    short = answered_receipt(parse_answer(short_payload))
+    assert (short.missing, short.total_cents) == (AmountMissing(100), 557)
 
     pipe_name = parse_answer(
         json.dumps({"r": True, "s": "other", "t": 298, "l": ["Bio | 12|2|149"], "a": []})
@@ -84,6 +93,67 @@ def test_edeka_detached_prices_preserve_shortfall_and_aldi_omits_missing_count()
     assert aldi.missing is None
 
 
+@pytest.mark.parametrize(
+    ("text", "missing", "total"),
+    [
+        pytest.param(
+            "Lidl\nMilch  1,19 A\nPfand  0,25 A\nRabatt Milch  -0,20\nzu zahlen  2,24",
+            AmountMissing(100),
+            224,
+            id="deposit and discount",
+        ),
+        pytest.param(
+            "BILLA\nMilch C 1.19\nBrot B 2.98\nZwischensumme EUR 5.17\n"
+            "Rabattpickerl -0.80\nSumme EUR 4.37",
+            AmountMissing(100),
+            437,
+            id="discount under the subtotal",
+        ),
+        pytest.param(
+            "4305615574356 PROKUDENT  €1,99 A\nZwischensumme  €4,99\n"
+            "Du hast insgesamt €0,50 gespart!\nSumme  €4,49",
+            AmountMissing(300),
+            449,
+            id="coupon under the subtotal",
+        ),
+        pytest.param(
+            "ALDI\n123456 Vollmilch  1,09 A\nS u m m e  3.38\n2 Artikel",
+            ItemsMissing(1),
+            338,
+            id="count of items",
+        ),
+        pytest.param(
+            "ALDI\n123456 Vollmilch  1,09 A\n2 Artikel", ItemsMissing(1), None, id="no total"
+        ),
+        pytest.param(
+            "EDEKA\n*** KASSENBON ***\nMilch  1,00\nBrot  2,00\nZWISCHENSUMME  4,00\n"
+            "PFANDRUECK.  0,50\nZU ZAHLEN  3,50",
+            AmountMissing(100),
+            None,
+            id="only a subtotal",
+        ),
+        pytest.param(
+            "Milch  1,15 A\nBrot  2,00 A\nSumme  3,15 €", None, 315, id="store without rules"
+        ),
+    ],
+)
+def test_the_total_is_the_one_printed(
+    text: str, missing: AmountMissing | ItemsMissing | None, total: int | None
+) -> None:
+    receipt = parse_receipt(text, PHOTO_PARSERS)
+
+    assert (receipt.missing, receipt.total_cents) == (missing, total)
+
+
+@pytest.mark.parametrize(
+    ("totals", "total"), [([300, 200], 500), ([300, None], None), ([MAX_TOTAL_CENTS, 1], None)]
+)
+def test_invoices_in_one_document_share_a_total_only_when_each_has_one(
+    totals: list[int | None], total: int | None
+) -> None:
+    assert summed_total(ParsedReceipt([], total_cents=each) for each in totals) == total
+
+
 def test_shortcut_dict_and_compact_missing_amount_parity() -> None:
     short_dict = json.dumps(
         {"store": "rewe", "lines": [{"name": "Milch", "amount": 1}], "total": 3}
@@ -93,6 +163,8 @@ def test_shortcut_dict_and_compact_missing_amount_parity() -> None:
     ).encode()
     assert parse_shortcut_receipt(short_dict).missing == AmountMissing(200)
     assert parse_shortcut_receipt(short_compact).missing == AmountMissing(200)
+    assert parse_shortcut_receipt(short_dict).total_cents == 300
+    assert parse_shortcut_receipt(short_compact).total_cents == 300
 
     pfand_dict = json.dumps(
         {

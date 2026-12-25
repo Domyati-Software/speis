@@ -9831,6 +9831,16 @@
                     "store": {
                         "type": "string"
                     },
+                    "total_cents": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "capture_id": {
                         "oneOf": [
                             {

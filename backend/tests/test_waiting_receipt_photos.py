@@ -25,7 +25,9 @@ type Reads = Callable[..., None]
 
 MILK_LINE = ReceiptLine(text="H-MILCH", name="H-MILCH", units=1, unit_price_cents=189)
 CREAM_LINE = ReceiptLine(text="SCHLAGSAHNE", name="SCHLAGSAHNE", units=1, unit_price_cents=99)
-INCOMPLETE = StoreReceipt(store="rewe", lines=[MILK_LINE, CREAM_LINE], missing=ItemsMissing(2))
+INCOMPLETE = StoreReceipt(
+    store="rewe", lines=[MILK_LINE, CREAM_LINE], missing=ItemsMissing(2), total_cents=617
+)
 COMPLETE = StoreReceipt(store="rewe", lines=[MILK_LINE, CREAM_LINE])
 
 
@@ -96,6 +98,7 @@ async def test_every_member_reopens_an_incomplete_receipt_with_its_photo(
 
     assert tops(scanned) == [[(0, 0.3)], [(1, 0.2)]]
     assert opened == scanned
+    assert opened["total_cents"] == 617
     assert len(opened["photos"]) == 2
     for photo_id, page in zip(opened["photos"], pages, strict=True):
         shown = await ben.client.get(
@@ -208,6 +211,7 @@ async def test_undoing_an_add_brings_the_receipt_back_without_its_photo(
     opened = await reopened(anna, receipt_id)
     assert [item["name"] for item in opened["items"]] == ["H-MILCH", "SCHLAGSAHNE"]
     assert opened["missing"] == {"type": "items_missing", "count": 2}
+    assert opened["total_cents"] == 617
     assert "photos" not in opened
     assert tops(opened) == [[], []]
 
@@ -293,6 +297,7 @@ async def test_photo_and_items_added_by_hand_move_with_the_receipt(
         ("Butter", 2, True),
     ]
     assert tops(opened) == [[(0, 0.3)], [(0, 0.4)], []]
+    assert opened["total_cents"] == 617
     shown = await anna.client.get(f"{waiting_url(cabin, receipt_id)}/photos/{photo_id}")
     assert shown.content == jpeg()
     gone = await anna.client.get(f"{waiting_url(anna.id, receipt_id)}/photos/{photo_id}")

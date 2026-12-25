@@ -71,6 +71,9 @@ class WaitingReceiptSource(Protocol):
     @property
     def missing(self) -> ItemsMissing | AmountMissing | None: ...
 
+    @property
+    def total_cents(self) -> int | None: ...
+
 
 def log_step(step: Step, household_id: UUID, receipt_id: UUID, **fields: object) -> None:
     logger.info(
@@ -107,6 +110,7 @@ def waiting_receipt(
         store=receipt.store,
         lines=lines,
         missing=missing,
+        total_cents=receipt.total_cents,
         capture_id=capture_id,
         upload_digest=upload,
         content_digest=hashlib.sha256(

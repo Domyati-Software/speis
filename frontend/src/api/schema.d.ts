@@ -2012,6 +2012,7 @@ export interface components {
             items: components["schemas"]["ReceiptItem"][];
             missing: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
             store: string;
+            total_cents?: number | null;
             capture_id?: string | null;
             recent_adds?: components["schemas"]["RecentAdd"][] | null;
             waiting_id?: string | null;

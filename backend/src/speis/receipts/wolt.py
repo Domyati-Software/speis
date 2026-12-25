@@ -13,7 +13,7 @@ from speis.receipts.lines import (
     unit_cents,
     units,
 )
-from speis.receipts.verify import amount_missing
+from speis.receipts.verify import checked
 
 # Wolt prints the receipt in the language of the app: `3.19` in English, `3,19` in German.
 _AMOUNT = r"-?\d+[.,]\d\d"
@@ -65,7 +65,7 @@ def parse_wolt(text: str) -> ParsedReceipt:
             name.append(line)
     # `body()` already required `_TOTAL` after `_HEADER`.
     total = next(match for line in text.splitlines() if (match := _TOTAL.fullmatch(line.strip())))
-    return ParsedReceipt(items, amount_missing(cents(total["amount"]), observed))
+    return checked(items, cents(total["amount"]), observed)
 
 
 def _first(text: str, pattern: re.Pattern[str]) -> re.Match[str] | None:

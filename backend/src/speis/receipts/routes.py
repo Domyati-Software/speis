@@ -173,6 +173,8 @@ class Receipt(Struct):
     items: list[ReceiptItem]
     missing: ItemsMissing | AmountMissing | None
     store: str
+    # The total the receipt prints, None when none was read. What is missing counts towards it.
+    total_cents: int | None = None
     # The photo's capture when receipt collection kept it: send the review there once added.
     capture_id: UUID | None = None
     recent_adds: list[RecentAdd] | None = None
@@ -273,6 +275,8 @@ class ParkReceipt(Struct):
     store: StoreKey
     lines: list[ParkReceiptLine]
     missing: ItemsMissing | AmountMissing | None = None
+    # The clients that park a receipt know no total.
+    total_cents: None = None
     capture_id: UUID | None = None
 
 
@@ -434,7 +438,10 @@ async def _read_photo_receipt(
 async def _open(db: AsyncSession, waiting: WaitingReceipt, *, photos: bool = True) -> Receipt:
     """The waiting receipt's items like a fresh read, matched now, so links made since it was
     saved count. Without `photos` the caller shows another photo than the one saved."""
-    parsed = msgspec.convert({"lines": waiting.lines, "missing": waiting.missing}, ParsedReceipt)
+    parsed = msgspec.convert(
+        {"lines": waiting.lines, "missing": waiting.missing, "total_cents": waiting.total_cents},
+        ParsedReceipt,
+    )
     receipt = await match_receipt(db, waiting.household_id, parsed, waiting.store)
     for item, line in zip(receipt.items, waiting.lines, strict=True):
         if line.get("edits") is not None:
@@ -483,7 +490,9 @@ async def _read_and_keep(
         return Kept(waiting, new=False)
     receipt, capture_id, photos = await read()
     if not receipt.lines:
-        return Receipt([], receipt.missing, receipt.store, capture_id)
+        return Receipt(
+            [], receipt.missing, receipt.store, receipt.total_cents, capture_id=capture_id
+        )
     return await keep_waiting(
         db, household_id, receipt, via=via, capture_id=capture_id, upload=upload, photos=photos
     )
@@ -943,5 +952,6 @@ async def match_receipt(
         items=items,
         recent_adds=await recent_adds(db, household_id, food_ids) or None,
         missing=parsed.missing,
+        total_cents=parsed.total_cents,
         store=store,
     )

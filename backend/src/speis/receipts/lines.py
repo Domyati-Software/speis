@@ -68,10 +68,12 @@ class AmountMissing(Struct, frozen=True, tag="amount_missing"):
 
 class ParsedReceipt(Struct, frozen=True):
     """`missing` says what the receipt itself shows was not read, None when nothing was or the
-    receipt prints nothing to check against."""
+    receipt prints nothing to check against. `total_cents` is the total it prints, None when no
+    total was read."""
 
     lines: list[ReceiptLine]
     missing: ItemsMissing | AmountMissing | None = None
+    total_cents: int | None = None
 
 
 class ParsedDocument(Struct, frozen=True):
