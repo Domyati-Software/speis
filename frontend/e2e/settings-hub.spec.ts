@@ -1,22 +1,5 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { signIn, signUp } from "./support";
-
-/** Lets someone new join the household with a fresh invite code. */
-async function join(page: Page, browser: Browser, householdId: string, name: string) {
-  const code = await page.evaluate(async (id) => {
-    const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
-    return (await response.json()).code as string;
-  }, householdId);
-  const context = await browser.newContext({ locale: "de-DE" });
-  const guest = await context.newPage();
-  await signUp(guest, name);
-  const status = await guest.evaluate(
-    async (code) => (await fetch(`/api/invites/${code}/accept`, { method: "POST" })).status,
-    code,
-  );
-  expect(status).toBe(201);
-  await context.close();
-}
+import { expect, type Page, test } from "@playwright/test";
+import { join, signIn } from "./support";
 
 async function addLocation(page: Page, householdId: string, name: string) {
   const status = await page.evaluate(

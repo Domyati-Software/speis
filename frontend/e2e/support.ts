@@ -1,5 +1,5 @@
 /// <reference lib="esnext.temporal" />
-import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, type Route } from "@playwright/test";
 
 /** Signs in a new person and leaves them on the first welcome step. */
 export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice(0, 8)}`) {
@@ -29,6 +29,23 @@ export async function signIn(page: Page, name?: string): Promise<string> {
   await page.getByRole("button", { name: "Überspringen" }).click();
   await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
   return new URL(page.url()).pathname.split("/")[2] as string;
+}
+
+/** Lets someone new join the household with a fresh invite code. */
+export async function join(page: Page, browser: Browser, householdId: string, name: string) {
+  const code = await page.evaluate(async (id) => {
+    const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
+    return (await response.json()).code as string;
+  }, householdId);
+  const context = await browser.newContext({ locale: "de-DE" });
+  const guest = await context.newPage();
+  await signUp(guest, name);
+  const status = await guest.evaluate(
+    async (code) => (await fetch(`/api/invites/${code}/accept`, { method: "POST" })).status,
+    code,
+  );
+  expect(status).toBe(201);
+  await context.close();
 }
 
 /** Shows the page the signed-in person's address at gmail.com instead of dev.localhost, the only

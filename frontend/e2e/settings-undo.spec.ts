@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, sendCommands, signIn } from "./support";
+import { day, foodId, join, sendCommands, signIn } from "./support";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -134,6 +134,37 @@ test("a second deleted place stays off the list while the first is saved", async
   expect(await placesOf(page, household)).toHaveLength(2);
 });
 
+test("a person taken out stays off the list when someone else joins", async ({ page, browser }) => {
+  await page.clock.install();
+  const { id, household } = await settings(page);
+  await join(page, browser, id, "Ben");
+  await page.goto(`/h/${id}/settings/members`);
+  const more = (name: string) => page.getByRole("button", { name: `Mehr zu ${name}` });
+  await more("Ben").press("Enter");
+  await page.getByRole("button", { name: "Aus dem Haushalt nehmen" }).press("Enter");
+  await rest(page);
+  await join(page, browser, id, "Cleo");
+  // Coming back to the app asks for a list that is some time old again.
+  await page.clock.fastForward(60_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect(more("Cleo")).toBeVisible();
+  await expect(more("Ben")).toBeHidden();
+
+  await endToast(page);
+  await expect(undoOf(page)).toBeHidden();
+  const names = () =>
+    page.evaluate(
+      async (path) =>
+        (await (await fetch(path)).json()).members.map(
+          ({ display_name }: { display_name: string }) => display_name,
+        ),
+      household,
+    );
+  await expect.poll(names).not.toContain("Ben");
+  expect(await names()).toContain("Cleo");
+  await expect(more("Ben")).toBeHidden();
+});
+
 test("signing out right after deleting a place still deletes it", async ({ page }) => {
   const name = `E2E ${crypto.randomUUID().slice(0, 8)}`;
   const id = await signIn(page, name);
@@ -174,9 +205,12 @@ test("a place deleted in one household stays in the other", async ({ page }) => 
     .getByRole("button", { name: /Zuhause/ })
     .first()
     .press("Enter");
+  // The address changes before the page does.
   await expect(page).toHaveURL(new RegExp(`/h/${first}`));
+  await expect(bubble).toContainText("Zuhause");
   await rest(page);
   await page.getByRole("link", { name: "Haushalt und Einstellungen" }).press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/h/${first}/settings`));
   await rest(page);
   const places = page.getByRole("link", { name: /^Orte/ });
   await expect(places).toContainText("Vorratskammer");
