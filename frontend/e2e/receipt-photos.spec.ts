@@ -99,7 +99,7 @@ const PHOTOS: Photo[] = [
     store: "aldi",
     rows: ALDI_ROSSDORF,
     wrong:
-      "Three names keep only the first OCR box (GARNELEN, GRANA P., BIO HAHN.), umlauts are lost (ISLAN., STABCHEN, APFEL), and OCR misreads SCHLENNERF. and MUL1S.",
+      "GRANA P. GER. keeps only the first OCR box, without its 150G, and the dots of three names blur into the letters: ISLAN. RAUCHERL., STABCHEN and APFEL.",
   },
   {
     file: "rewe-frankfurt-2022-05-21.jpg",
@@ -127,7 +127,6 @@ const PHOTOS: Photo[] = [
       ["REXONA MAX.PROT.DEO STICK B.B."],
       ["SAGROTAN SCHAUM KIRSCHBL 250ML"],
     ],
-    wrong: "OCR reads 250ml as 250M1.",
   },
   {
     file: "rewe-mainz-2022-10-05.jpg",
@@ -169,27 +168,25 @@ const PHOTOS: Photo[] = [
     file: "aldi-sued-rossdorf-2026-12-07-2.jpg",
     store: "aldi",
     rows: ALDI_ROSSDORF,
-    wrong: "All 33 rows read right but one: OCR reads MÜLLS. as MÜ11S.",
   },
   {
     file: "aldi-sued-rossdorf-2026-12-07-3.jpg",
     store: "aldi",
     rows: ALDI_ROSSDORF,
     wrong:
-      "The first Aldi shot at twice the size reads much the same: three names cut to the first OCR box, umlauts lost, SCHLENNERF. and MUL11S.",
+      "The first Aldi shot at twice the size keeps only the first OCR box of two names, GARNELEN and GRANA P. GER., loses the dots of ISLAN. RAUCHERL., STABCHEN, KRAUTER-MIX and APFEL, and reads SCHLENMERF. and MÜLLLS.",
   },
   {
     file: "rewe-darmstadt-2026-02-06.jpg",
     store: "rewe",
     rows: REWE_DARMSTADT_7828,
     wrong:
-      "The receipt is narrow in this shot, so its small print reads badly: KNUS. JOGH. and HP PUD. CHOC are lost, HP PUD. VAN.+TOP. is cut short and H-MILCH counts ×2.",
+      "The outline lies on the floor beside the receipt (#380), so the upload shows no print and is called no receipt.",
   },
   {
     file: "rewe-darmstadt-2026-02-06-2.jpg",
     store: "rewe",
     rows: REWE_DARMSTADT_7828,
-    wrong: "OCR drops a period (SCHLEFI BORDEL) and reads MO as HO.",
   },
   {
     file: "rewe-darmstadt-2019-03-27.jpg",
