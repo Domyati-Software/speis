@@ -883,6 +883,11 @@ export function useHouseholdAdmin(householdId: string) {
         data.setMemberRole(householdId, userId, role).then(store),
       removeMember: async (userId: string) => {
         await data.removeMember(householdId, userId);
+        receive<Household>(
+          queryClient,
+          keys.household(householdId),
+          (old) => old && { ...old, members: old.members.filter((m) => m.id !== userId) },
+        );
         await queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
         await queryClient.invalidateQueries({ queryKey: keys.household(householdId) });
       },
