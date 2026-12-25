@@ -267,6 +267,17 @@
     --focus: #fff;
   }
 
+  /* One figure about the household: its name, the figure, and what it is made of. The tile is
+     the link to the page behind the figure. */
+  .stat-tile {
+    @apply flex min-w-0 flex-col gap-2 border border-line bg-card p-3.5 text-ink no-underline transition-colors pointer-hover:border-green-line max-[360px]:p-2.5;
+    border-radius: var(--radius-row);
+  }
+  .stat-tile[data-tone="report"] {
+    @apply border-forest-card bg-forest-card text-white pointer-hover:border-chart-eaten;
+    --focus: #fff;
+  }
+
   /* Actions work on native buttons, router links and file input labels. */
   .action-primary,
   .action-secondary,

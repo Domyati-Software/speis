@@ -85,7 +85,7 @@ test("the household screen sums up each section and opens it on its own page", a
   await expect(title).toHaveText("Was Speis sich merkt");
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
-  await page.getByRole("button", { name: "Zurück zu Bald essen", exact: true }).click();
+  await page.getByRole("button", { name: "Zurück zur Startseite", exact: true }).click();
   await expect(page).toHaveURL(hub);
 
   // A section opened from a link, with nothing to go back to, still leads to the hub.

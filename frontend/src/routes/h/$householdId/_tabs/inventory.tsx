@@ -181,6 +181,7 @@ function Inventory() {
         </>
       ) : (
         <>
+          <UnsureCard householdId={householdId} count={actionableUnsureCount} />
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="field flex-1 pr-1">
               <Icon name="search" size={20} className="shrink-0" />
@@ -312,7 +313,6 @@ function Inventory() {
             </div>
           )}
 
-          <UnsureCard householdId={householdId} count={actionableUnsureCount} />
           {stock.isPending ? (
             <SkeletonList count={6} />
           ) : resultCount === 0 ? (
