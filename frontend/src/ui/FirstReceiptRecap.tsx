@@ -8,7 +8,7 @@ import { useLanguage, useLotName, useToday } from "./parts";
 
 /**
  * Says once what a household's first receipt did: how much went where, and what goes first. It
- * is a card on Eat soon and asks for nothing. It is gone after the visit that showed it.
+ * is a card on Home and asks for nothing. It is gone after the visit that showed it.
  */
 export function FirstReceiptRecap({ householdId }: { householdId: string }) {
   const { t } = useTranslation();

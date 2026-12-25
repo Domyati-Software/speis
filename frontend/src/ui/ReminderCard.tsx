@@ -30,9 +30,7 @@ export function ReminderCard({
   const me = useMe().data;
   return me ? (
     <Offer me={me} householdId={householdId} stock={stock} extra={extra} otherwise={otherwise} />
-  ) : (
-    otherwise
-  );
+  ) : null;
 }
 
 function Offer({
@@ -67,6 +65,7 @@ function Offer({
     today,
     attempt,
   });
+  if (push.state === undefined || attempt === "closed") return null;
   if (card.kind === "hidden") return otherwise;
 
   const time = me.digestTimes[0] ?? "08:00";

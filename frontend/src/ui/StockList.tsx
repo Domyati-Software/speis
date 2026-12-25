@@ -5,16 +5,14 @@ import { Icon } from "./Icon";
 import { MoveSheet } from "./MoveSheet";
 import { isExpired, type StockItem } from "./model";
 import { consumeIcon, packRemovalOptions, tracksWholePacks } from "./packQuantities";
-import { useToday } from "./parts";
+import { Tile, useLotName, useToday } from "./parts";
 import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import {
   canOpen,
   consumeLabel,
-  countLabel,
+  lotAmount,
   type StockAction,
-  StockCard,
-  StockIdentity,
   type StockView,
   type TakeOut,
   useStockAction,
@@ -56,25 +54,6 @@ export function useLotSheets(householdId: string, items: readonly StockItem[]) {
     />
   );
   return { open, sheets };
-}
-
-/** The cards of Eat soon. `list` draws some of `items`, once for each date group; `sheets` goes
- * on the page once. */
-export function useStockList(householdId: string, items: readonly StockItem[]) {
-  const lots = useLotSheets(householdId, items);
-  const list = (shown: readonly StockItem[]) => (
-    <div className="food-grid max-md:gap-0 max-md:overflow-hidden max-md:rounded-2xl max-md:border max-md:border-line">
-      {shown.map((item) => (
-        <StockCard
-          key={item.id}
-          householdId={householdId}
-          item={item}
-          onSelect={(view) => lots.open(item, view)}
-        />
-      ))}
-    </div>
-  );
-  return { list, sheets: lots.sheets };
 }
 
 function LotSheets({
@@ -141,15 +120,32 @@ export function StockActionSheet({
   commit: (action: StockAction, units?: number) => void;
 }) {
   const { t } = useTranslation();
-  const title =
-    view !== "menu" && tracksWholePacks(item) ? t(`takeOut.packs.${view}`) : t(`takeOut.${view}`);
+  const name = useLotName()(item, item.variant);
+  const lot = [lotAmount(t, item), item.location.name].filter(Boolean).join(" · ");
+  const wholePacks = tracksWholePacks(item);
+  const head =
+    view === "menu"
+      ? { title: name, label: t("actions.more", { name }), subtitle: lot }
+      : {
+          title: t(wholePacks ? `takeOut.packs.${view}` : `takeOut.${view}`),
+          subtitle: `${name} · ${lot}`,
+        };
   return (
-    <Sheet title={title} tone={view === "discarded" ? "danger" : undefined} onClose={onClose}>
+    <Sheet
+      {...head}
+      lead={
+        <Tile
+          short={item.short}
+          icon={item.icon}
+          variant={item.variant}
+          tile={item.tile}
+          homemade={item.homemade}
+        />
+      }
+      tone={view === "discarded" ? "danger" : undefined}
+      onClose={onClose}
+    >
       <div className="flex flex-col gap-3 overflow-y-auto [&_button:focus-visible]:-outline-offset-4">
-        <div className="flex items-center gap-2.5">
-          <StockIdentity item={item} />
-          {item.counted && <span className="text-sm font-bold">{countLabel(t, item)}</span>}
-        </div>
         {view === "menu" ? (
           <MoreActions item={item} onOpen={() => commit("open")} onSelect={onSelect} />
         ) : (

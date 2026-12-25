@@ -388,10 +388,17 @@ async function statsAfter(page: Page, householdId: string, month: Temporal.Plain
   };
 }
 
-/** The month the next Impact report is asked for. Without one the server reports on its own month,
- * which here has the same figures. */
+/** Whether an address asks for the Impact report of one month. Home asks for three months too, for
+ * its statistics. */
+const monthReport = (address: string) =>
+  address.includes("/impact?") && new URL(address).searchParams.get("range") === "month";
+
+/** The month the next report of one month is asked for. Without one the server reports on its own
+ * month, which here has the same figures. */
 const askedMonth = async (page: Page) =>
-  new URL((await page.waitForRequest("**/impact?*")).url()).searchParams.get("month");
+  new URL(
+    (await page.waitForRequest((request) => monthReport(request.url()))).url(),
+  ).searchParams.get("month");
 
 const monthName = (month: Temporal.PlainDate) =>
   month.toLocaleString("de", { month: "long", year: "numeric" });
@@ -448,6 +455,73 @@ test("the recap at the start of a month shares the month before", async ({ page 
   );
 });
 
+test("the recap is Home's one offer, under the food, and stays gone once it is dismissed", async ({
+  page,
+}) => {
+  const householdId = await signIn(page);
+  const month = await householdMonth(page, householdId);
+  await rescueFood(page, householdId, month);
+  // A yogurt that is due the day after the month turns, so Home has food to show.
+  await sendCommands(page, householdId, [
+    {
+      type: "add",
+      food_id: await foodId(page, householdId, "Joghurt"),
+      location_id: await fridge(page, householdId),
+      date_kind: "best_before",
+      expires_on: month.add({ months: 1, days: 1 }).toString(),
+    },
+  ]);
+  const turned = await statsAfter(page, householdId, month);
+  // Once the month has turned, the server counts all of it as last month.
+  const stats = {
+    ...turned,
+    last_month: turned.this_month,
+    this_month: { eaten: 0, frozen: 0, thrown_away: 0 },
+    rescued_cents_this_month: 0,
+  };
+  await page.route("**/stats", (route) => route.fulfill({ json: stats }));
+  await page.clock.setFixedTime(firstDayAfter(month, "Europe/Berlin", 12));
+  await page.goto(`/h/${householdId}`);
+
+  const name = (of: Temporal.PlainDate) => of.toLocaleString("de", { month: "long" });
+  const recap = page.getByRole("region", { name: `${name(month)}-Rückblick`, exact: true });
+  await expect(recap.getByRole("link")).toHaveText(
+    "~5,67 € gespart durch rechtzeitiges Aufbrauchen oder vermiedene Doppelkäufe",
+  );
+  const tile = page.getByRole("link", {
+    name: `${name(month)} ~5,67 € gespart 3 gegessen 1 weggeworfen ${name(month.add({ months: 1 }))}: noch nichts erfasst`,
+    exact: true,
+  });
+  const food = page.getByRole("button", { name: "Aufessen · Joghurt", exact: true });
+  const invite = page.getByRole("link", { name: "Jemanden einladen", exact: true });
+  await expect(invite).toBeHidden();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [offer, ...above] = await Promise.all(
+      [recap, food, tile].map((part) => part.boundingBox()),
+    );
+    if (!offer) throw new Error("Home shows no recap");
+    for (const part of above) expect(part && part.y + part.height).toBeLessThanOrEqual(offer.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+
+  // Last month is not the report's own month, so the sentence opens the range that holds it.
+  await recap.getByRole("link").click();
+  await expect(page).toHaveURL(`/h/${householdId}/waste?range=3m`);
+  await expect(
+    page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "3 Monate" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await recap.getByRole("button", { name: "Rückblick ausblenden", exact: true }).click();
+  await expect(recap).toBeHidden();
+  // Closing an offer leaves its place empty for this visit.
+  await page.waitForLoadState("networkidle");
+  await expect(invite).toBeHidden();
+  await page.reload();
+  await expect(invite).toBeVisible();
+  await expect(recap).toBeHidden();
+});
+
 test.describe("on a phone in Tokyo with a household in Berlin", () => {
   test.use({ timezoneId: "Asia/Tokyo" });
 
@@ -495,7 +569,7 @@ test("the recap offers no card when its month has nothing to show", async ({ pag
   const turned = { ...stats, rescued_cents_last_month: 567 };
   await page.route("**/stats", (route) => route.fulfill({ json: turned }));
   await page.clock.setFixedTime(firstDayAfter(month, "Europe/Berlin", 12));
-  const answered = page.waitForResponse("**/impact?*");
+  const answered = page.waitForResponse((response) => monthReport(response.url()));
   await page.goto(`/h/${householdId}`);
   await answered;
   const recap = page.locator(".surface-report", { hasText: "-Rückblick" });
