@@ -40,6 +40,7 @@ import {
   PrimaryButton,
   SectionTitle,
   SkeletonList,
+  SwitchMark,
   Tile,
   useLanguage,
   useLotName,
@@ -150,12 +151,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
               }
             }}
           >
-            <span
-              aria-hidden="true"
-              className={`flex h-6 w-10 items-center rounded-full p-1 ${grouped ? "justify-end bg-brand" : "bg-ink-3"}`}
-            >
-              <span className="size-4 rounded-full bg-white" />
-            </span>
+            <SwitchMark on={grouped} size="sm" />
             {t("shopping.group")}
           </button>
           {active.length > 1 && (
@@ -213,14 +209,18 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
               <div className="overflow-hidden surface-group">{open.map(row)}</div>
             </section>
           )}
-          {groups.map(([key, rows]) => (
-            <section key={key} className="flex flex-col gap-1.5">
-              <SectionTitle count={rows.length}>
-                {names.get(key) ?? t("shopping.other")}
-              </SectionTitle>
-              <div className="overflow-hidden surface-group">{rows.map(row)}</div>
-            </section>
-          ))}
+          {groups.length > 0 && (
+            <div className="overflow-hidden surface-group">
+              {groups.map(([key, rows]) => (
+                <section key={key} data-motion className="border-line border-t first:border-t-0">
+                  <h2 className="m-0 px-3.5 pt-2.5 text-note font-extrabold text-ink-2">
+                    {names.get(key) ?? t("shopping.other")}
+                  </h2>
+                  {rows.map(row)}
+                </section>
+              ))}
+            </div>
+          )}
           {basket.length > 0 && (
             <section className="flex flex-col gap-1.5">
               <SectionTitle count={basket.length}>{t("shopping.basket")}</SectionTitle>
@@ -415,7 +415,7 @@ function Row({
     <div
       data-shopping={item.id}
       data-motion
-      className={`border-divider border-t first:border-t-0 ${highlight ? "bg-brand-soft" : "motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out"}`}
+      className={`border-divider border-t first-of-type:border-t-0 ${highlight ? "bg-brand-soft" : "motion-safe:transition-colors motion-safe:duration-150 motion-safe:ease-out"}`}
     >
       <div className="grid min-h-16 scroll-mb-44 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1 px-1 py-1 sm:px-2">
         <Checkbox
@@ -442,19 +442,15 @@ function Row({
                 tile={food.tile}
                 size="sm"
                 homemade={food.homemade}
-                count={item.units}
               />
             </span>
           )}
           <span className="min-w-0 flex-1">
-            <span className="block break-words text-base font-bold leading-snug">
+            <span className="block break-words hyphens-auto text-base font-bold leading-snug">
               <span className={item.checked ? "text-ink-2 line-through" : ""}>{item.name}</span>
-              {item.units > 1 && (
-                <span
-                  className={`ml-1 text-xs font-semibold text-ink-2 ${food ? "min-[360px]:hidden" : ""}`}
-                >
-                  ×{item.units}
-                </span>
+              {/* The stepper says it for an open entry. */}
+              {item.checked && item.units > 1 && (
+                <span className="ml-1.5 text-note font-bold text-ink-2">×{item.units}</span>
               )}
             </span>
             {(needsVariant || item.addedBy) && (

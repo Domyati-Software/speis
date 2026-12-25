@@ -8,7 +8,8 @@ export async function signUp(page: Page, name = `E2E ${crypto.randomUUID().slice
   const login = page.waitForResponse("/api/auth/dev-login");
   await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
   expect((await login).status()).toBeLessThan(300);
-  await expect(page).toHaveURL(/\/welcome\?step=intro/);
+  // Signing in loads the whole app again, which takes a busy machine more than 10 seconds.
+  await expect(page).toHaveURL(/\/welcome\?step=intro/, { timeout: 30_000 });
 }
 
 export async function skipDemo(page: Page) {

@@ -46,7 +46,7 @@ export function SheetHandle({
         if (dragged.current) dragged.current = false;
         else onScanning(!scanning);
       }}
-      className="flex h-6 w-full shrink-0 touch-none items-end justify-center lg:hidden"
+      className="relative flex h-6 w-full shrink-0 touch-none items-end justify-center before:absolute before:inset-x-0 before:-inset-y-2.5 lg:hidden"
     >
       <span className="h-[5px] w-10 rounded-[3px] bg-bar-off" />
     </button>

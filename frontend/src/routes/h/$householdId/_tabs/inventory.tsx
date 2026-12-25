@@ -579,7 +579,7 @@ const FoodCard = memo(function FoodCard({
         <Link
           {...link}
           onContextMenu={single ? showActions : undefined}
-          className="inventory-link pressable @max-[320px]:flex-wrap"
+          className="inventory-link pressable"
         >
           <Tile
             short={first.short}
