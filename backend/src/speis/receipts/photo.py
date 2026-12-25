@@ -16,7 +16,8 @@ import anyio
 from msgspec import Struct
 from PIL import Image, ImageOps
 
-from speis.receipts.columns import in_name, reseated, text
+from speis.receipts.columns import reseated, text
+from speis.receipts.fields import names_on
 from speis.receipts.generic import parse_document
 from speis.receipts.lines import AmountMissing, NotAReceipt, NotGrocery
 from speis.receipts.stores import read_receipt
@@ -541,14 +542,15 @@ def _runs_on(a: Word, b: Word) -> bool:
     """True when the name in `b` goes on where `a` ends, as OCR splits one printed name into
     boxes: they touch, and where they meet their middles are at most a quarter of the shorter
     height apart."""
-    if a.x >= b.x or a.width <= 0 or b.width <= 0 or not in_name(b.text):
+    if a.x >= b.x or a.width <= 0 or b.width <= 0:
         return False
     height = min(a.height, b.height)
     end, start = a.x + a.width / 2, b.x - b.width / 2
     if abs(start - end) > height / 2:
         return False
     seam = (end + start) / 2
-    return abs(a.y + a.slope * (seam - a.x) - b.y - b.slope * (seam - b.x)) <= height / 4
+    level = abs(a.y + a.slope * (seam - a.x) - b.y - b.slope * (seam - b.x)) <= height / 4
+    return level and names_on(a.text, b.text)
 
 
 def _overlaps_x(a: Word, b: Word) -> bool:

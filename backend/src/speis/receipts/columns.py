@@ -106,25 +106,12 @@ def reseated(rows: list[list[Word]]) -> list[list[Word]]:
     return rows
 
 
-def _in_price_column(box: str) -> bool:
-    """Whether a box holds an amount, a count or a scrap of them."""
-    return any(p.fullmatch(box) for p in (_AMOUNT_WORD, _COUNT_WORD, _COLUMN_SCRAP))
-
-
-def in_name(box: str) -> bool:
-    """Whether a box holds print of a name, even a short piece such as `150g`: it has a letter
-    and is no part of the price column and no column's header or run of tax letters."""
-    return (
-        any(map(str.isalpha, box))
-        and not _in_price_column(box)
-        and not _COLUMN_MARKER.fullmatch(box)
-    )
-
-
 def _split(row: list[Word]) -> tuple[list[Word], list[Word]]:
     """The row's name and its price column: the trailing amounts, counts and their scraps."""
     n = len(row)
-    while n and _in_price_column(row[n - 1].text):
+    while n and any(
+        pattern.fullmatch(row[n - 1].text) for pattern in (_AMOUNT_WORD, _COUNT_WORD, _COLUMN_SCRAP)
+    ):
         n -= 1
     return row[:n], row[n:]
 

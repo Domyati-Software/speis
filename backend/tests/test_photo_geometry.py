@@ -103,6 +103,26 @@ def test_a_tax_letter_that_touches_its_price_does_not_move_to_its_level() -> Non
     ]
 
 
+@pytest.mark.parametrize("quantity", ["2 Stk x", "2 x"], ids=["rewe", "lidl"])
+def test_a_quantity_that_touches_a_name_keeps_its_own_row(quantity: str) -> None:
+    words = [
+        Word("REWE", x=250, y=100, height=32, width=104, slope=-0.25),
+        Word("EUR", x=420, y=87.5, height=32, width=64, slope=-0.25),
+        Word("BROT", x=90, y=200, height=32, width=80),
+        Word("1,58 B", x=420, y=117.5, height=32, width=100, slope=-0.25),
+        Word(quantity, x=180, y=200, height=32, width=100),
+        Word("0,79", x=300, y=170, height=32, width=72, slope=-0.25),
+        Word("SUMME EUR 1,58", x=250, y=220, height=32, width=284, slope=-0.25),
+    ]
+    assert [text(row) for row in lines(words)] == [
+        "REWE",
+        "EUR",
+        "BROT  1,58 B",
+        f"{quantity}  0,79",
+        "SUMME EUR 1,58",
+    ]
+
+
 def test_perpendicular_stacked_column_box_is_dropped_from_tilted_lines() -> None:
     """On a tilted photo, OCR can read a vertical column of tax letters (`B B B B B`) as a
     single sideways box (`ggggg`) nearly perpendicular to the receipt's lines."""

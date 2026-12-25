@@ -4,6 +4,7 @@ chain, whose till prints the same layout. Pure: no database, no network."""
 import re
 from itertools import takewhile
 
+from speis.receipts.fields import name_and_rest
 from speis.receipts.lines import (
     INVOICE,
     NotAReceipt,
@@ -18,7 +19,7 @@ from speis.receipts.lines import (
 )
 from speis.receipts.verify import items_missing
 
-# The number, then the name and the price when OCR read them, see `_name_and_price`. Aldi Süd
+# The number, then the name and the price when OCR read them, see `_name_and_rest`. Aldi Süd
 # printed 4- or 5-digit numbers until 2019, which the name always follows. HOFER prints an
 # 8-digit number before the deposit it adds under a drink, `80000472 Einweg Pfand`, which the
 # till counts among the items and nobody buys.
@@ -62,40 +63,19 @@ _NORD_WEIGHT = re.compile(r"(?i:kg\b.*|.*/kg\b.*)")
 _NORD_WEIGHT_HEADING = re.compile(r"(?i:kg\s+\S+/kg\b.*)")
 _NORD_CANCEL = re.compile(r".*\sMINUS\b.*")
 _GAP = re.compile(r"\s{2,}")
-# Where the price column starts: at the amount, which OCR may read with its tax letter, or at
-# the `MINUS` that Aldi Nord printed before it. The `0,33L` of a drink is part of its name.
-_PRICE = re.compile(rf"MINUS\b|{_AMOUNT.pattern}(?:\s?[A-E])?(?!\w)")
-# What else of the price column OCR can leave that has two letters: its header, or the tax
-# letters of several rows in one box.
-_PRICE_LETTERS = re.compile(r"EUR|[A-E]{2,}")
-# A size in a box of its own, `150g` or `24%`. A price ends in a digit or a capital tax letter.
-_SIZE = re.compile(r"\d\S*[a-z%]")
 
 
-def _names(box: str) -> bool:
-    if _PRICE_LETTERS.fullmatch(box):
-        return False
-    return named(box) or _SIZE.fullmatch(box) is not None
-
-
-def _name_and_price(printed: str) -> tuple[str, str]:
-    """The name `printed` starts with, and what follows it. OCR can split a name into boxes, so
-    it runs up to the price column: `Grana P. ger.  150g  2,99 A`. A price that OCR garbled,
-    `0A`, is no word and no size, so without an amount the name ends at the last of those. The
-    name is empty when OCR lost it."""
-    boxes = _GAP.split(printed.strip())
-    end = next((i for i, box in enumerate(boxes) if _PRICE.match(box)), None)
-    if end is None:
-        ends = [i + 1 for i, box in enumerate(boxes) if _names(box)]
-        end = ends[-1] if ends else 1
-    return receipt_text(" ".join(boxes[:end])), "  ".join(boxes[end:])
+def _name_and_rest(printed: str) -> tuple[str, str]:
+    """The name `printed` starts with, empty when OCR lost it, and the fields after it."""
+    name, rest = name_and_rest(_GAP.split(printed.strip()))
+    return receipt_text(name), "  ".join(rest)
 
 
 def article_line(printed: str) -> tuple[str, str]:
     """The key and name of a line as a model reads it, as the parser keys and names it: the
     article number, and the name without the number. A line without a number keeps its name."""
     if item := _ITEM.fullmatch(printed):
-        name, _ = _name_and_price(item["rest"])
+        name, _ = _name_and_rest(item["rest"])
         return f"ALDI {item['number']}", name or item["number"]
     return receipt_text(printed), printed
 
@@ -127,9 +107,7 @@ def _numbered_start(lines: list[str], before_end: list[str]) -> int | None:
     """Where today's items start without the header: at least two priced 6-digit item lines,
     and an Aldi tax letter, item count, letter-spaced total, or banner."""
     priced = [
-        match
-        for line in before_end
-        if (match := _PRICED_ITEM.fullmatch(line)) and named(match["name"])
+        match for line in before_end if (match := _PRICED_ITEM.fullmatch(line)) and _has_name(line)
     ]
     has_sign = (
         any(_TAX_LETTER.match(match["tail"]) for match in priced)
@@ -138,11 +116,13 @@ def _numbered_start(lines: list[str], before_end: list[str]) -> int | None:
     )
     if len(priced) < 2 or not has_sign:
         return None
-    return next(
-        i
-        for i, line in enumerate(lines)
-        if (match := _ITEM.fullmatch(line)) and named(_name_and_price(match["rest"])[0])
-    )
+    return next(i for i, line in enumerate(lines) if _has_name(line))
+
+
+def _has_name(line: str) -> bool:
+    """Whether `line` is a numbered item whose name OCR read."""
+    item = _ITEM.fullmatch(line)
+    return item is not None and named(_name_and_rest(item["rest"])[0])
 
 
 def _nord_layout(lines: list[str], before_end: list[str]) -> bool:
@@ -214,9 +194,9 @@ def _numbered_items(text: str, body_lines: list[str]) -> ParsedReceipt:
         read += 1
         if item["deposit"]:
             continue
-        name, price = _name_and_price(item["rest"])
+        name, rest = _name_and_rest(item["rest"])
         name = name or item["number"]
-        amount = _AMOUNT.search(price)
+        amount = _AMOUNT.search(rest)
         if bought(name, amount[0] if amount else ""):
             items.append(ReceiptLine(f"ALDI {item['number']}", name, 1))
     printed_count = next(
@@ -244,7 +224,7 @@ def _nord_items(lines: list[str]) -> list[ReceiptLine]:
         if count_line := _NORD_EACH.fullmatch(line):
             each = count_line
             continue
-        name, _ = _name_and_price(line)
+        name, _ = _name_and_rest(line)
         if _NORD_WEIGHT.fullmatch(line) or not named(name):
             continue
         amount = found[0] if (found := _AMOUNT.search(line)) else ""
