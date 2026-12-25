@@ -1,13 +1,5 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import {
-  boxOf,
-  finger,
-  holdAnswer,
-  middleOf,
-  type Point,
-  sendCommands,
-  signIn,
-} from "./support";
+import { boxOf, finger, holdAnswer, middleOf, type Point, sendCommands, signIn } from "./support";
 import {
   addOf,
   answerExpired,
