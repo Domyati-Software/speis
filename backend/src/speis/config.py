@@ -14,6 +14,7 @@ class ConfigError(Exception):
 
 
 ReceiptReader = Literal["gemini", "haiku", "ocr"]
+IdentifyModel = Literal["gemini", "haiku"]
 
 
 def _validate_https_origin(value: str, name: str) -> None:
@@ -70,6 +71,9 @@ class Settings(msgspec.Struct, frozen=True, kw_only=True, rename="upper"):
     # Blank the paper below the total of each collected image, and cut OCR's text there, before
     # any model reads it or it is stored. A photo without a total found is then not collected.
     redact_receipts: bool = False
+    # The models asked what a receipt line and its variety are, in order, such as
+    # `gemini,haiku`. Empty turns asking off. See `receipts/identifying.py`.
+    identify_models: tuple[IdentifyModel, ...] = ()
     gemini_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
     anthropic_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
     posthog_api_key: Annotated[str, msgspec.Meta(min_length=1)] | None = None
@@ -171,9 +175,12 @@ def load_settings(env: Mapping[str, str]) -> Settings:
         names = normalized.get("RECEIPT_MODELS", "")
         readers = dict.fromkeys(names.split(",") if names else [])
         readers["ocr"] = None
-        settings = msgspec.convert(
-            {**normalized, "RECEIPT_MODELS": tuple(readers)}, Settings, strict=False
-        )
+        identify = normalized.get("IDENTIFY_MODELS", "")
+        lists = {
+            "RECEIPT_MODELS": tuple(readers),
+            "IDENTIFY_MODELS": tuple(dict.fromkeys(identify.split(",") if identify else [])),
+        }
+        settings = msgspec.convert({**normalized, **lists}, Settings, strict=False)
         if names and not settings.collect_on:
             raise ConfigError("RECEIPT_MODELS needs the R2 bucket that their answers go to")
         return settings

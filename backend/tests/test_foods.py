@@ -10,7 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import Location
-from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods import sync
+from speis.foods.catalog import (
+    RETIRED_CATEGORIES,
+    built_in_categories,
+    built_in_food_id,
+    category_named,
+    load_catalog,
+)
 from speis.foods.locations import infer_category_default_locations
 from speis.foods.sync import sync_foods
 from tests.conftest import MakeUser
@@ -130,7 +137,7 @@ async def test_custom_categories_are_reusable_and_scoped_to_the_household(
         "de": "Für Gäste",
         "en": "Für Gäste",
     }
-    assert next(food for food in body["foods"] if food["key"] == "cake")["category"] == "cake"
+    assert next(food for food in body["foods"] if food["key"] == "cake")["category"] == "bread"
     assert next(f for f in body["foods"] if f["id"] == food["id"])["category"] == key
     assert key not in {category["key"] for category in (await catalog(ben.client))["categories"]}
     assert (await ben.send(food))[0]["status"] == "rejected"
@@ -146,7 +153,7 @@ async def test_custom_category_and_food_validation_rejects_bad_entries(
         command("create_category", id=MILK, name="Squatted"),
         command("create_food", name="Ghost", category="unknown_key", location_kind="pantry"),
         command("create_food", name="Ghost", category=MILK, location_kind="pantry"),
-        command("create_food", name="Bad\x00Food", category="pantry", location_kind="pantry"),
+        command("create_food", name="Bad\x00Food", category="baking", location_kind="pantry"),
     ]
 
     results = await anna.send(*bad_commands)
@@ -160,7 +167,7 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
     make_user: MakeUser,
 ) -> None:
     anna = await Home.of(await make_user("Anna"))
-    cake = command("create_food", name="Erdbeerkuchen", category="cake", location_kind="pantry")
+    cake = command("create_food", name="Erdbeerkuchen", category="bread", location_kind="pantry")
     salami = command(
         "create_food",
         name="Trüffelsalami",
@@ -173,7 +180,7 @@ async def test_new_built_in_categories_provide_shelf_life_estimates_for_custom_f
     body = await catalog(anna.client)
     by_id = {food["id"]: food for food in body["foods"]}
     assert by_id[cake["id"]]["predictions"][anna.pantry]["built_in"] == 3
-    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 4
+    assert by_id[cake["id"]]["predictions"][anna.fridge]["built_in"] == 5
     assert by_id[salami["id"]]["predictions"][anna.fridge]["built_in"] == 7
 
 
@@ -295,6 +302,87 @@ async def test_search_needs_a_query(make_user: MakeUser) -> None:
     response = await anna.get(f"/api/households/{household_id}/foods/search", params={"q": ""})
 
     assert response.status_code == 400
+
+
+def test_every_retired_category_has_a_current_one() -> None:
+    current = built_in_categories()
+
+    assert RETIRED_CATEGORIES.keys().isdisjoint(current)
+    assert set(RETIRED_CATEGORIES.values()) <= current.keys()
+
+
+def test_a_households_own_category_wins_over_a_former_name() -> None:
+    assert category_named("Vorrat", {}) == "baking"
+    assert category_named("vorrat", {"own": "Vorrat"}) == "own"
+    assert category_named("Käse", {"own": "Käse"}) == "cheese"
+    assert category_named("Zauberei", {}) is None
+
+
+async def test_a_phone_may_still_send_a_retired_category(make_user: MakeUser) -> None:
+    home = await Home.of(await make_user("Anna"))
+    sent = [
+        command("create_food", name=f"Zauber {key}", category=key, location_kind="pantry")
+        for key in RETIRED_CATEGORIES
+    ]
+
+    results = await home.send(*sent)
+
+    assert {result["status"] for result in results} == {"applied"}
+    foods = {food["name"]["de"]: food["category"] for food in (await home.foods())["foods"]}
+    assert {key: foods[f"Zauber {key}"] for key in RETIRED_CATEGORIES} == RETIRED_CATEGORIES
+
+
+async def test_syncing_moves_own_foods_out_of_retired_categories(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    home = await Home.of(await make_user("Anna"))
+    names = {f"Zauber {key}": key for key in [*RETIRED_CATEGORIES, "cheese"]}
+    await home.send(
+        *(
+            command("create_food", name=name, category="cheese", location_kind="pantry")
+            for name in names
+        )
+    )
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update foods set category = :category where name_de = :name"),
+            [{"name": name, "category": key} for name, key in names.items()],
+        )
+    await engine.dispose()
+
+    await run_sync_foods(settings.database_url)
+
+    foods = {food["name"]["de"]: food["category"] for food in (await home.foods())["foods"]}
+    assert {name: foods[name] for name in names} == {
+        name: RETIRED_CATEGORIES.get(key, key) for name, key in names.items()
+    }
+
+
+async def test_a_food_the_version_before_saves_during_a_deploy_moves_without_a_restart(
+    make_user: MakeUser, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sync, "RETIRED_SECONDS", 0.02)
+    home = await Home.of(await make_user("Anna"))
+    await home.send(
+        command("create_food", name="Zaubersuppe", category="cheese", location_kind="pantry")
+    )
+    engine = create_async_engine(settings.database_url)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("update foods set category = 'soups' where name_de = 'Zaubersuppe'")
+        )
+    await engine.dispose()
+
+    async def category() -> str:
+        foods = (await home.foods())["foods"]
+        return next(food["category"] for food in foods if food["name"]["de"] == "Zaubersuppe")
+
+    for _ in range(500):
+        if await category() != "soups":
+            break
+        await asyncio.sleep(0.02)
+    assert await category() == "ready_meals"
 
 
 async def test_syncing_the_catalog_again_changes_nothing(settings: Settings) -> None:
@@ -520,7 +608,7 @@ async def test_custom_spices_get_a_spice_icon_and_households_can_set_food_icons(
     bad_icon = command(
         "create_food",
         name="Unsinn",
-        category="pantry",
+        category="baking",
         location_kind="pantry",
         icon="not-an-icon",
     )

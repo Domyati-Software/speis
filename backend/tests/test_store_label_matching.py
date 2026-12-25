@@ -45,6 +45,8 @@ def test_kaufland_till_prefixes() -> None:
         ("nahkauf", "THUNFISCHFI. FRISCH", "fish_fillet"),
         ("other", "THUNFISCHFI.", "fish_fillet"),
         ("rewe", "W. SÜSS SCHOKO 400G", "muesli"),
+        ("rewe", "ERDBEEREN OHNE SCHOKOLADE", "strawberries"),
+        ("rewe", "ZQX SCHOKO ERDBEER JOGHURT", "yogurt"),
         ("rewe", "W. SUESS BONBONS", "hard_candy"),
         ("rewe", "Milchreis Naturelle", "rice_pudding"),
         ("rewe", "Kartoffel Gnocc. 500g", "gnocchi"),
@@ -400,7 +402,7 @@ def test_a_butchers_bare_name_suggests_its_counter() -> None:
     ("name", "expected"),
     [
         # SPAR's counter shortens cheeses, yoghurts, pasta and flours, and glues weights on.
-        ("ZQX Bergk. g.u. 300g", "emmental"),
+        ("ZQX Bergk. g.u. 300g", "semi_hard_cheese"),
         ("ZQX Manch. 150g", "semi_hard_cheese"),
         ("ZQX Emmentscheiben 150g", "emmental"),
         ("ZQX Granapadanodop", "parmesan"),

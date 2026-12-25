@@ -186,6 +186,19 @@ def test_models_need_the_bucket_and_known_names(env: dict[str, str], message: st
         load_settings({**VALID_ENV, **env})
 
 
+@pytest.mark.parametrize(
+    ("models", "order"),
+    [("gemini,haiku", ("gemini", "haiku")), ("haiku,haiku", ("haiku",)), ("", ())],
+)
+def test_the_models_that_identify_lines_need_no_bucket(models: str, order: tuple[str, ...]) -> None:
+    assert load_settings({**VALID_ENV, "IDENTIFY_MODELS": models}).identify_models == order
+
+
+def test_only_known_models_identify_lines() -> None:
+    with pytest.raises(ConfigError, match="IDENTIFY_MODELS"):
+        load_settings({**VALID_ENV, "IDENTIFY_MODELS": "ocr"})
+
+
 def test_collected_photos_are_redacted_only_when_asked() -> None:
     assert not load_settings({**VALID_ENV, **R2}).redact_receipts
     assert load_settings({**VALID_ENV, **R2, "REDACT_RECEIPTS": "true"}).redact_receipts

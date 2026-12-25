@@ -126,7 +126,7 @@ async def test_expanding_clever_keeps_a_households_existing_link(make_user: Make
 
     [item] = (await anna.read_receipt(pdf)).json()["items"]
     assert item["name"] == "CLEVER MILCH"
-    assert item["match"] == {"type": "known", "food_id": MILK, "variant": None}
+    assert item["match"] == {"type": "known", "food_id": MILK, "variant": ""}
 
 
 def test_a_text_pdf_uses_the_billa_till_layout() -> None:

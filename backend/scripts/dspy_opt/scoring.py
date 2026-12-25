@@ -9,7 +9,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import msgspec
 
@@ -112,18 +112,25 @@ def load_photo_cases(
     return cases
 
 
-def stratified_split(
-    cases: Sequence[ReceiptCase], val_fraction: float = 0.3, seed: int = 0
-) -> tuple[list[ReceiptCase], list[ReceiptCase]]:
+class StoreCase(Protocol):
+    @property
+    def name(self) -> str: ...
+    @property
+    def store_prefix(self) -> str: ...
+
+
+def stratified_split[C: StoreCase](
+    cases: Sequence[C], val_fraction: float = 0.3, seed: int = 0
+) -> tuple[list[C], list[C]]:
     """Deterministically split cases into `(train, val)` stratified by `store_prefix`."""
     if not 0.0 <= val_fraction < 1.0:
         raise ValueError("val_fraction must be in [0.0, 1.0)")
-    by_store: dict[str, list[ReceiptCase]] = defaultdict(list)
+    by_store: dict[str, list[C]] = defaultdict(list)
     for case in cases:
         by_store[case.store_prefix].append(case)
     rng = random.Random(seed)
-    train: list[ReceiptCase] = []
-    val: list[ReceiptCase] = []
+    train: list[C] = []
+    val: list[C] = []
     for store in sorted(by_store):
         group = list(by_store[store])
         rng.shuffle(group)

@@ -1,14 +1,61 @@
-from sqlalchemy import delete
+import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
+
+import anyio
+from advanced_alchemy.extensions.litestar import SQLAlchemyAsyncConfig
+from litestar import Litestar
+from sqlalchemy import case, delete, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.db.models import Food, FoodReferencePrice, FoodTerm
-from speis.foods.catalog import Catalog, tile_label
+from speis.foods.catalog import RETIRED_CATEGORIES, Catalog, tile_label
 from speis.foods.terms import insert_terms
+
+logger = logging.getLogger(__name__)
+
+RETIRED_SECONDS = 5 * 60
+
+
+async def leave_retired_categories(db: AsyncSession) -> None:
+    """Moves households' own foods into the categories that took the place of retired ones."""
+    await db.execute(
+        update(Food)
+        .where(Food.category.in_(RETIRED_CATEGORIES))
+        .values(category=case(RETIRED_CATEGORIES, value=Food.category))
+    )
+
+
+def leave_retired_categories_regularly(
+    alchemy: SQLAlchemyAsyncConfig,
+) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
+    """Runs leave_retired_categories every RETIRED_SECONDS while the app runs. During a deploy the
+    version before still creates foods after this one's sync_foods. A failed run waits for the
+    next."""
+
+    async def run() -> None:
+        while True:
+            await anyio.sleep(RETIRED_SECONDS)
+            try:
+                async with alchemy.get_session() as db, db.begin():
+                    await leave_retired_categories(db)
+            except Exception as error:
+                logger.error("Leaving retired categories failed (%s)", type(error).__name__)
+
+    @asynccontextmanager
+    async def lifespan(_: Litestar) -> AsyncIterator[None]:
+        async with anyio.create_task_group() as tasks:
+            tasks.start_soon(run)
+            yield
+            tasks.cancel_scope.cancel()
+
+    return lifespan
 
 
 async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
-    """Upserts the built-in foods, DE reference prices, and search terms."""
+    """Upserts the built-in foods, DE reference prices, and search terms, and moves households' own
+    foods out of retired categories."""
     categories = {c.key: c for c in catalog.categories}
     rows = [
         {
@@ -53,6 +100,7 @@ async def sync_foods(db: AsyncSession, catalog: Catalog) -> int:
             where=Food.household_id.is_(None),
         )
     )
+    await leave_retired_categories(db)
     price_rows = [
         {
             "food_id": food.id,

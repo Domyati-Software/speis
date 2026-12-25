@@ -314,7 +314,7 @@ export function createFoodCommand(
     type: "create_food",
     ...stamp(),
     name: name.trim(),
-    category: "pantry",
+    category: "baking",
     location_kind: "fridge",
     date_kind: "best_before",
     ...kind,
