@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, sendCommands, signIn, stopClock } from "./support";
 
 test("food past its date asks what happened, one item at a time", async ({ page }) => {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   const location = await fridge(page, householdId);
   const add = async (name: string, days: number, dateKind: string) => ({
     type: "add",
     food_id: await foodId(page, householdId, name),
     location_id: location,
-    expires_on: day(days),
+    expires_on: day(days, now),
     date_kind: dateKind,
     units: 1,
   });
@@ -158,13 +159,14 @@ test("a mistyped use-by date can be corrected from the pack", async ({ page }) =
 
 test("ask me later keeps the prompt away for the rest of the day", async ({ page }) => {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   const location = await fridge(page, householdId);
   await sendCommands(page, householdId, [
     {
       type: "add",
       food_id: await foodId(page, householdId, "Joghurt"),
       location_id: location,
-      expires_on: day(-1),
+      expires_on: day(-1, now),
       date_kind: "best_before",
       units: 1,
     },

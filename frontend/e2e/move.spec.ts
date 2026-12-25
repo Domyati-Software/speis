@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { centerCard, day, foodId, fridge, sendCommands, signIn, swipeLeft } from "./support";
+import {
+  centerCard,
+  day,
+  foodId,
+  fridge,
+  sendCommands,
+  signIn,
+  stopClock,
+  swipeLeft,
+} from "./support";
 
 test("move part of a lot from the fridge to the pantry, then the rest to the freezer", async ({
   page,
@@ -210,6 +219,7 @@ test("a swipe cannot swallow keyboard activation of the food link", async ({ pag
 
 test("MHD stays to the left of the duration with or without a variety", async ({ page }) => {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   const lot = {
     type: "add",
     location_id: await fridge(page, householdId),
@@ -217,12 +227,12 @@ test("MHD stays to the left of the duration with or without a variety", async ({
     units: 1,
   };
   await sendCommands(page, householdId, [
-    { ...lot, food_id: await foodId(page, householdId, "Milch"), expires_on: day(2) },
+    { ...lot, food_id: await foodId(page, householdId, "Milch"), expires_on: day(2, now) },
     {
       ...lot,
       food_id: await foodId(page, householdId, "Joghurt"),
       variant: "Vanille",
-      expires_on: day(90),
+      expires_on: day(90, now),
     },
   ]);
   await page.reload();
@@ -254,11 +264,12 @@ test("similar yogurt flavors stay readable alongside their quantities and dates"
   page,
 }) => {
   const householdId = await signIn(page);
+  const now = await stopClock(page);
   const yogurt = {
     type: "add",
     food_id: await foodId(page, householdId, "Joghurt"),
     location_id: await fridge(page, householdId),
-    expires_on: day(1),
+    expires_on: day(1, now),
     date_kind: "best_before",
   };
   const chocolate = "Erdbeere mit Schokoladensplittern";
@@ -293,12 +304,13 @@ test("a single food can be consumed in one tap or discarded through the menu, bo
   page,
 }) => {
   const id = await signIn(page);
+  const now = await stopClock(page);
   await sendCommands(page, id, [
     {
       type: "add",
       food_id: await foodId(page, id, "Joghurt"),
       location_id: await fridge(page, id),
-      expires_on: day(0),
+      expires_on: day(0, now),
       date_kind: "best_before",
       units: 1,
     },

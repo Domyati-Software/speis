@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
+import {
+  day,
+  foodId,
+  fridge,
+  keepMonth,
+  receiptPdf,
+  sendCommands,
+  signIn,
+  stopClock,
+} from "./support";
 
 function quantity(page: Page, name: string) {
   return page.getByRole("group", { name: `Wie viele ${name}`, exact: true }).locator("[aria-live]");
@@ -287,6 +296,8 @@ test.describe("on a phone", () => {
 
 async function withCream(page: Page, lots: number[]) {
   const id = await signIn(page);
+  const now = await stopClock(page);
+  await keepMonth(page, now);
   const food_id = await foodId(page, id, "Sahne");
   const location_id = await fridge(page, id);
   await sendCommands(page, id, [
@@ -294,7 +305,7 @@ async function withCream(page: Page, lots: number[]) {
       type: "add",
       food_id,
       location_id,
-      expires_on: day(10 + index),
+      expires_on: day(10 + index, now),
       date_kind: "best_before",
       units,
       unit_price_cents: 159,
@@ -306,7 +317,7 @@ async function withCream(page: Page, lots: number[]) {
   const count = lots.reduce((total, units) => total + units, 0);
   const suggestion = page.getByRole("option", { name: `Sahne ${count} zu Hause` });
   await expect(suggestion).toBeVisible();
-  return { id, field, suggestion, dialog: page.getByRole("dialog") };
+  return { id, now, field, suggestion, dialog: page.getByRole("dialog") };
 }
 
 test("editing a shopping variety leaves matching stock unchanged", async ({ page }) => {
@@ -451,7 +462,7 @@ test("shopping can split three missing items and undo both outcomes and the purc
   page,
 }) => {
   await page.setViewportSize({ width: 338, height: 648 });
-  const { id, suggestion, dialog } = await withCream(page, [3, 6]);
+  const { id, now, suggestion, dialog } = await withCream(page, [3, 6]);
   await suggestion.click();
   const minus = dialog.getByRole("button", { name: "Eins weniger", exact: true }).nth(1);
   const split = dialog.getByRole("button", { name: "Aufteilen" });
@@ -478,7 +489,7 @@ test("shopping can split three missing items and undo both outcomes and the purc
     });
   const saved = page.waitForResponse((r) => r.url().endsWith("/commands"));
   await dialog.getByRole("button", { name: "Aktualisieren & auf die Liste" }).click();
-  const lot = { expires_on: day(11) };
+  const lot = { expires_on: day(11, now) };
   expect((await saved).request().postDataJSON()).toMatchObject([
     {
       type: "check_stock",
@@ -517,6 +528,7 @@ test("ten varieties keep the header and purchase actions visible while scrolling
 }) => {
   await page.setViewportSize({ width: 338, height: 648 });
   const id = await signIn(page);
+  const now = await stopClock(page);
   const food_id = await foodId(page, id, "Joghurt");
   const location_id = await fridge(page, id);
   const flavors = [
@@ -537,10 +549,10 @@ test("ten varieties keep the header and purchase actions visible while scrolling
       food_id,
       location_id,
       variant,
-      expires_on: day(index + 1),
+      expires_on: day(index + 1, now),
       date_kind: "best_before",
     })),
-    { type: "open", lot: { food_id, location_id, variant: flavors[0], expires_on: day(1) } },
+    { type: "open", lot: { food_id, location_id, variant: flavors[0], expires_on: day(1, now) } },
   ]);
   await page.goto(`/h/${id}/shopping`);
   await page.getByRole("combobox").fill("Joghurt");

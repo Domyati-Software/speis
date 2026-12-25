@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { expect, type Page, test } from "@playwright/test";
 import { prepareZXingModule, readBarcodes } from "zxing-wasm/reader";
 import type { ShareCard } from "../src/share/cards";
-import { foodId, fridge, sendCommands, signIn } from "./support";
+import { foodId, fridge, keepMonth, sendCommands, signIn } from "./support";
 
 const wasm = readFileSync(
   createRequire(import.meta.url).resolve("zxing-wasm/reader/zxing_reader.wasm"),
@@ -344,12 +344,7 @@ test("a month's savings are shared from the balance with the figures it shows", 
   const householdId = await signIn(page);
   const month = await householdMonth(page, householdId);
   await rescueFood(page, householdId, month);
-  // The page asks for the running month, and by now the server can be in the next one.
-  await page.route("**/impact?*", (route) => {
-    const url = new URL(route.request().url());
-    url.searchParams.set("month", month.toString());
-    return route.continue({ url: url.href });
-  });
+  await keepMonth(page, month.toZonedDateTime("Europe/Berlin"));
   await page.goto(`/h/${householdId}/waste`);
   const hero = page.locator("section", { hasText: "Eure Ersparnis" });
   await expect(hero).toContainText("5,67 €");

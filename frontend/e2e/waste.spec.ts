@@ -1,20 +1,36 @@
-/// <reference lib="esnext.temporal" />
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import {
+  day,
+  daysAgo,
+  foodId,
+  fridge,
+  keepMonth,
+  sendCommands,
+  signIn,
+  stopClock,
+} from "./support";
 
 test("household impact shows savings, waste trends, month selection, and calculation details", async ({
   page,
 }) => {
   const householdId = await signIn(page);
   const location = await fridge(page, householdId);
-  const now = new Date();
-  const lastMonth = new Date(now.getFullYear(), now.getMonth(), 1, 12);
-  lastMonth.setDate(lastMonth.getDate() - 3);
-  const bought = new Date(lastMonth.getTime() - 4 * 86_400_000).toISOString();
+  const now = await stopClock(page);
+  await keepMonth(page, now);
+  const lastMonth = now.with({ day: 1, hour: 12 }).subtract({ days: 3 });
+  const bought = daysAgo(4, lastMonth);
   const milk = await foodId(page, householdId, "Milch");
   const yogurt = await foodId(page, householdId, "Joghurt");
-  const soonLot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(1) });
-  const farLot = (food_id: string) => ({ food_id, location_id: location, expires_on: day(30) });
+  const soonLot = (food_id: string) => ({
+    food_id,
+    location_id: location,
+    expires_on: day(1, now),
+  });
+  const farLot = (food_id: string) => ({
+    food_id,
+    location_id: location,
+    expires_on: day(30, now),
+  });
 
   await sendCommands(page, householdId, [
     {
@@ -36,7 +52,7 @@ test("household impact shows savings, waste trends, month selection, and calcula
   await sendCommands(page, householdId, [
     ...[1, 2, 3].map(() => ({
       type: "discard",
-      occurred_at: lastMonth.toISOString(),
+      occurred_at: daysAgo(0, lastMonth),
       lot: farLot(milk),
     })),
     { type: "discard", lot: farLot(milk) },
@@ -121,9 +137,11 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
     },
     { householdId, taken: [milk, bread] },
   );
-  const lastMonth = Temporal.Now.zonedDateTimeISO().with({ day: 1 }).subtract({ days: 3 });
-  const then = lastMonth.toString({ timeZoneName: "never", smallestUnit: "millisecond" });
-  const lot = (food_id: string, expires_on = day(1)) => ({
+  const now = await stopClock(page);
+  await keepMonth(page, now);
+  const lastMonth = now.with({ day: 1 }).subtract({ days: 3 });
+  const then = daysAgo(0, lastMonth);
+  const lot = (food_id: string, expires_on = day(1, now)) => ({
     food_id,
     location_id: location,
     expires_on,
@@ -133,7 +151,7 @@ test("the rescued foods of the chosen period are a mosaic with a summary in word
     { ...add, ...lot(milk), units: 2 },
     { ...add, ...lot(bread), units: 1 },
     { type: "use_up", lot: lot(milk), units: 2 },
-    { type: "freeze", lot: lot(bread), to_location_id: freezer, expires_on: day(60) },
+    { type: "freeze", lot: lot(bread), to_location_id: freezer, expires_on: day(60, now) },
     { type: "avoid_duplicate", food_id: bread, units: 1 },
     ...others.flatMap((id) => {
       const old = lot(id, lastMonth.toPlainDate().toString());
