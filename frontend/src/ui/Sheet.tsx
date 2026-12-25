@@ -8,6 +8,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -100,11 +101,13 @@ export function Sheet({
   children: ReactNode;
   tall?: boolean;
   surface?: "canvas" | "card";
-  /** Toasts appear while this sheet is open, so it leaves room for one above it. */
+  /** Toasts appear while this sheet is open, so it leaves room for one above it. It does so without
+   * being asked when a toast is there as it opens. */
   toasts?: boolean;
 }) {
   const { t } = useTranslation();
   useOverlay(onClose, { history });
+  const [room] = useState(() => toasts || document.querySelector("[data-toasts] > *") !== null);
   const host = use(SheetHost) ?? (typeof document === "undefined" ? null : document.body);
   const titleId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -166,7 +169,7 @@ export function Sheet({
   return createPortal(
     <div
       ref={wrapper}
-      className={`fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center ${toasts ? "pt-(--toast-room)" : ""}`}
+      className={`fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center ${room ? "pt-(--toast-room)" : ""}`}
     >
       <button
         type="button"
@@ -184,7 +187,7 @@ export function Sheet({
         aria-label={label}
         aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
-        className={`relative flex ${toasts ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        className={`relative flex ${room ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"

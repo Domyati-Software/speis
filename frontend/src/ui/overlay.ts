@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 export type CloseOverlay = (() => void) | (() => boolean);
 
@@ -10,10 +10,26 @@ type Entry = {
 
 const MARKER = "__speisOverlay";
 const stack: Entry[] = [];
+const listeners = new Set<() => void>();
 let nextId = 1;
 let historyGuarded = false;
 let ignoringPop = false;
 let cleanupScheduled = false;
+
+function stackChanged() {
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Which sheet or full-screen overlay is on top. It changes once that one is on the page or gone. */
+export function useTopOverlay() {
+  const top = () => stack.at(-1)?.id ?? null;
+  return useSyncExternalStore(subscribe, top, top);
+}
 
 function hasHistoryEntry(): boolean {
   return stack.some((entry) => entry.history);
@@ -110,10 +126,12 @@ export function useOverlay(
       history,
     };
     stack.push(entry);
+    stackChanged();
     if (history) pushGuard();
     return () => {
       const idx = stack.indexOf(entry);
       if (idx !== -1) stack.splice(idx, 1);
+      stackChanged();
       if (history && !hasHistoryEntry()) scheduleGuardCleanup();
     };
   }, [active, history]);

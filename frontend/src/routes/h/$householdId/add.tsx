@@ -834,7 +834,10 @@ function Unpack({
                 </InlineFoodSearch>
               </div>
               {!searching && (live.length > 0 || checkedNonFood.length > 0) && (
-                <div className="shrink-0 bg-canvas px-4 py-3 lg:px-6 lg:pb-[max(24px,env(safe-area-inset-bottom))]">
+                <div
+                  data-toasts-above=""
+                  className="shrink-0 bg-canvas px-4 py-3 lg:px-6 lg:pb-[max(24px,env(safe-area-inset-bottom))]"
+                >
                   <PrimaryButton icon="check" onClick={finishUnpack}>
                     {stagedUnits > 0
                       ? t("flows.add.addStaged", { count: stagedUnits })

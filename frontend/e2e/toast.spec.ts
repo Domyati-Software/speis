@@ -84,6 +84,16 @@ async function sameButton(button: Locator) {
   return async () => expect(await before?.evaluate((element) => element.isConnected)).toBe(true);
 }
 
+async function expectAbove(page: Page, sheet: Locator) {
+  await expect(sheet).toBeVisible();
+  const free = async () => {
+    const card = await boxOf(cardOf(page));
+    return (await boxOf(sheet)).y - card.y - card.height;
+  };
+  await expect.poll(free).toBeGreaterThanOrEqual(0);
+  expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(0);
+}
+
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Hauptmenü" });
 const wayHome = (page: Page) => page.getByRole("link", { name: "Zurück zur Startseite" });
 
@@ -502,17 +512,51 @@ test("a recipe's buttons that change during a touch on undo do not move it", asy
   await expect.poll(() => sent).toEqual(["shopping_add", "add", "undo"]);
 });
 
-test("a sheet that opens or closes leaves the toast where it is", async ({ page }) => {
+test("a toast makes way for a sheet that opens, and is back in its place once it closes", async ({
+  page,
+}) => {
   await page.clock.install();
   await listParmesan(page);
   const onPage = await boxOf(cardOf(page));
   await page.getByRole("button", { name: "Das koche ich" }).click();
   const sheet = page.getByRole("dialog", { name: "Was hast du verbraucht?" });
-  await expect(sheet).toBeVisible();
-  expect(await boxOf(cardOf(page))).toEqual(onPage);
+  await expectAbove(page, sheet);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
-  expect(await boxOf(cardOf(page))).toEqual(onPage);
+  await expect.poll(() => boxOf(cardOf(page))).toEqual(onPage);
+});
+
+test("the tallest sheet leaves room for a toast that is there as it opens, 320 px", async ({
+  page,
+}) => {
+  await page.setViewportSize(SMALL_PHONE);
+  const id = await signIn(page);
+  await page.goto(`/h/${id}/food/${await foodId(page, id, "Butter")}`);
+  await page.getByRole("button", { name: "Auf die Einkaufsliste" }).click();
+  await page.getByRole("button", { name: "Symbol ändern" }).click();
+  await expectAbove(page, page.getByRole("dialog", { name: "Symbol auswählen" }));
+});
+
+test("a toast leaves the buttons of a celebration free, 320 px", async ({ page }) => {
+  await page.setViewportSize(SMALL_PHONE);
+  await page.clock.install();
+  const id = await signIn(page);
+  await sendCommands(page, id, [await addOf(page, id, "Butter")]);
+  const stats = await (await page.request.get(`/api/households/${id}/stats`)).json();
+  await page.reload();
+  // The app celebrates only a number that is higher than the one it saw before.
+  await expect(inviteHint(page)).toBeVisible();
+  await page.route("**/stats", (route) => route.fulfill({ json: { ...stats, total_added: 100 } }));
+  await eat(page, "Butter");
+  const card = page.getByRole("dialog", { name: "100 Dinge im Blick!" });
+  await expect(card).toBeVisible();
+  const first = await boxOf(card.getByRole("button").first());
+  await expect
+    .poll(async () => {
+      const toast = await boxOf(cardOf(page));
+      return toast.y + toast.height;
+    })
+    .toBeLessThanOrEqual(first.y);
 });
 
 test("a toast that comes along to the next page takes its place there", async ({ page }) => {
@@ -539,4 +583,47 @@ test("a toast stands above the keyboard", async ({ page }) => {
   await eatLastYoghurt(page);
   const card = await boxOf(cardOf(page));
   expect(card.y + card.height).toBeLessThanOrEqual(480);
+});
+
+test("a tap elsewhere does what it always does, and the toast keeps its place and its five seconds", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { sent, answer } = await eatLastYoghurt(page);
+  await answer();
+  const before = await boxOf(cardOf(page));
+  // From here on only the test moves the time, by 2.5 s and 2.5 s again.
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  await page.clock.runFor(1500);
+  const touch = await finger(page);
+  for (const target of [page.getByRole("heading").first(), inviteHint(page)]) {
+    // The list above still closes its gap. A trial waits until the target stands still.
+    await target.click({ trial: true });
+    await touch.down(middleOf(await boxOf(target)));
+    await touch.up();
+  }
+  await expect(inviteHint(page)).toBeHidden();
+  await expect(undoOf(page)).toBeVisible();
+  expect(await boxOf(cardOf(page))).toEqual(before);
+  // Had a tap started the time again, half of it would be left.
+  await page.clock.runFor(2500);
+  await expect(cardOf(page)).toBeHidden();
+  expect(sent).toEqual(["use_up"]);
+});
+
+test("the next change replaces the toast, and only that one can still be undone", async ({
+  page,
+}) => {
+  await page.clock.install();
+  const { sent, answer } = await eatLastYoghurt(page);
+  await answer();
+  await eat(page, "Butter");
+  await expect(cardOf(page)).toHaveCount(1);
+  await expect(cardOf(page)).toContainText("Butter");
+  await expect(cardOf(page)).not.toContainText("Joghurt");
+  await undoOf(page).click();
+  await expect(page.getByRole("button", { name: "Aufessen · Butter" })).toBeVisible();
+  await expect(cardOf(page)).toBeHidden();
+  await expect.poll(() => sent).toEqual(["use_up", "use_up", "undo"]);
+  await expect(page.getByRole("button", { name: "Aufessen · Joghurt" })).toBeHidden();
 });

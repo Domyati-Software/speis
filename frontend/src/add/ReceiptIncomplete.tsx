@@ -222,6 +222,7 @@ export function AddMissingPanel({
   return (
     <section
       ref={panel}
+      data-toasts-above=""
       role="dialog"
       aria-labelledby={titleId}
       tabIndex={-1}

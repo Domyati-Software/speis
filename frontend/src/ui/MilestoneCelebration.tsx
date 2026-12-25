@@ -122,6 +122,7 @@ function MilestoneDialog({
         className="fixed inset-0 cursor-default border-0 bg-transparent p-0"
       />
       <div
+        data-toasts-above=""
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
