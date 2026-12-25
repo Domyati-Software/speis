@@ -916,6 +916,7 @@ async def test_dm_glued_protein_bar_abbreviations(db: AsyncSession) -> None:
 async def test_a_creased_cookie_and_chio_tortillas_name_their_food(db: AsyncSession) -> None:
     names: dict[str, str | None] = {
         "ZQX AMENICAN COGKIES": "biscuits",
+        "ZQX AMENICAN COGRIES": "biscuits",
         "CHIO TORTILLAS SALTED": "tortilla_chips",
         "CHIO RED PAPRIKA": "crisps",
         "ZQX TORTILLAS": "wraps",
