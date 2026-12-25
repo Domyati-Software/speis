@@ -54,6 +54,14 @@ async def test_sign_in_creates_a_user_and_a_session(
     }
 
 
+async def test_sign_in_from_the_homepage_opens_the_household_not_the_homepage(
+    client: AsyncTestClient, fake_google: FakeGoogle
+) -> None:
+    response = await sign_in(client, fake_google, next_path="/")
+
+    assert response.headers["location"] == "/open/home"
+
+
 async def test_signing_in_again_updates_the_same_user_and_keeps_the_household(
     client: AsyncTestClient, fake_google: FakeGoogle
 ) -> None:
