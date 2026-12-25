@@ -6,12 +6,12 @@ import type { UnpackContext } from "../add/unpack";
 import { newId, nowIso } from "../data/commands";
 import { Icon } from "../ui/Icon";
 import type { Location } from "../ui/model";
-import { PrimaryButton, Tile, useLotName, useToday } from "../ui/parts";
+import { PrimaryButton, useLotName, useToday } from "../ui/parts";
 import { CreateLesson } from "./CreateLesson";
 import { CATALOG, openLessons, type Sample, type Taught, taughtLines } from "./demoReceipt";
 import { PaperReceipt } from "./PaperReceipt";
 import { RecognizedCard } from "./RecognizedCard";
-import { ScanRecap, SpongeIcon } from "./ScanRecap";
+import { ScanRecap, TaughtTile } from "./ScanRecap";
 import { Heading, Page, type Progress, Quiet } from "./WelcomePage";
 
 const SCAN_MS = 1200;
@@ -107,6 +107,7 @@ export function Demo({
     return (
       <ReceiptList
         rows={phase.review.rows}
+        linked={phase.review.linked}
         pendingCreates={phase.review.pendingCreates}
         missing={null}
         householdId={householdId}
@@ -196,13 +197,13 @@ export function Learned({
       title: t("add.receipt.steps.matchTitle"),
       body: t("flows.welcome.demo.matchBody"),
       fixes: taught.filter(
-        (line) => line.original === "unknown" && line.food && line.key !== "grapes",
+        (line) => line.before.kind === "unknown" && line.food && line.key !== "grapes",
       ),
     },
     {
       title: t("add.receipt.steps.checkTitle"),
       body: t("add.receipt.steps.checkBody"),
-      fixes: taught.filter((line) => line.food && line.original === "suggested"),
+      fixes: taught.filter((line) => line.food && line.before.kind === "suggested"),
     },
     {
       title: t("flows.welcome.demo.newTitle"),
@@ -217,7 +218,7 @@ export function Learned({
     {
       title: t("add.receipt.steps.addTitle"),
       body: t("add.receipt.steps.addBody"),
-      fixes: taught.filter((line) => line.food && line.original === "known"),
+      fixes: taught.filter((line) => line.food && line.before.kind === "known"),
     },
   ];
   return (
@@ -248,30 +249,13 @@ export function Learned({
               <div className="min-w-0 flex-1">
                 <h2 className="mt-1 mb-0 text-base font-extrabold">{title}</h2>
                 <p className="mt-1 mb-0 text-sm font-semibold text-ink-2">{body}</p>
-                {fixes.map(({ key, printed, food, variant }) => (
-                  <div key={key} className="mt-2 flex items-center gap-2.5">
-                    {!food && key === "sponge" && (
-                      <span
-                        data-tile="grey"
-                        className="flex size-[38px] shrink-0 items-center justify-center rounded-[11px] bg-[var(--tb)]"
-                      >
-                        <SpongeIcon />
-                      </span>
-                    )}
-                    {food && (
-                      <Tile
-                        short={food.short}
-                        icon={food.icon}
-                        variant={variant}
-                        tile={food.tile}
-                        size="md"
-                        homemade={food.homemade}
-                      />
-                    )}
+                {fixes.map((line) => (
+                  <div key={line.key} className="mt-2 flex items-center gap-2.5">
+                    <TaughtTile line={line} size="md" />
                     <div className="min-w-0 break-words">
-                      <div className="font-mono text-xs text-ink-2">{printed}</div>
+                      <div className="font-mono text-xs text-ink-2">{line.printed}</div>
                       <div className="font-extrabold">
-                        {food ? lotName(food, variant) : t("add.receipt.notFood")}
+                        {line.food ? lotName(line.food, line.variant) : t("add.receipt.notFood")}
                       </div>
                     </div>
                   </div>

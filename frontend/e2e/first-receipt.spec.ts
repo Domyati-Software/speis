@@ -107,6 +107,13 @@ test("a new household's first receipt says what to do and counts it down", async
     /^3Zum Vorrat hinzufügen2 TeileWähl die Artikel aus/,
   ]);
   await settledShot(page, "first-receipt-done");
+
+  // With nothing selected the button adds nothing, and the last step says so instead of "tap Add".
+  for (const box of await list.getByRole("checkbox").all()) await box.uncheck();
+  await expect(list.getByRole("button", { name: "Nichts ausgewählt" })).toBeDisabled();
+  await expect(steps.getByRole("listitem").last()).toHaveText(
+    "3Zum Vorrat hinzufügen0 TeileHier ist nichts für den Vorrat ausgewählt.",
+  );
 });
 
 test("the closed steps stay closed, and the first receipt still gets its recap", async ({
@@ -143,14 +150,22 @@ test("a first receipt added next to a full basket is the last one with the steps
   await page.getByRole("link", { name: /im Korb.*Jetzt auspacken/ }).click();
   await expect(page.getByRole("button", { name: "1 Teil in den Vorrat" })).toBeVisible();
 
-  const list = page.getByRole("region", { name: "Kassenbon" });
+  // Taking a receipt back puts it on the list of receipts to look at, which is a region too.
+  const list = page.getByRole("region", { name: "Kassenbon", exact: true });
   const steps = list.getByRole("region", { name: "So geht’s" });
   await upload(page, "SCHLAGSAHNE         0,99 B");
   await expect(steps).toBeVisible();
   await list.getByRole("button", { name: "1 hinzufügen" }).click();
   await expect(list).toBeHidden();
 
+  // Taking that receipt back makes the next one the first again.
+  await page.getByRole("button", { name: "Rückgängig" }).click();
   await upload(page, "BIO EIER 10ER       2,99 B");
+  await expect(steps).toBeVisible();
+  await list.getByRole("button", { name: "1 hinzufügen" }).click();
+  await expect(list).toBeHidden();
+
+  await upload(page, "H-MILCH MINUS L     1,89 B");
   await expect(list.getByRole("button", { name: "1 hinzufügen" })).toBeVisible();
   await expect(steps).toBeHidden();
 });

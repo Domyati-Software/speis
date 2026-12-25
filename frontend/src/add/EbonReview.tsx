@@ -10,7 +10,6 @@ import { PrimaryButton, useToday } from "../ui/parts";
 import { ConfirmSheet, DangerButton, SheetHost } from "../ui/Sheet";
 import { useToast } from "../ui/toast";
 import { useOnline } from "../ui/useOnline";
-import { useReceiptSteps } from "./firstReceipt";
 import { ReceiptList } from "./ReceiptList";
 import { commitReceipt, type ReceiptReview, receipt } from "./receipt";
 import { draftFor, type UnpackContext } from "./unpack";
@@ -131,7 +130,6 @@ function Editor({
   const online = useOnline();
   const resolve = useResolveBarcode(householdId);
   const toast = useToast();
-  const steps = useReceiptSteps(householdId, useHousehold(householdId).data?.totalAdded);
   const [initial] = useState(() => initialReview(batch, adds, foods, context));
   const [review, setReview] = useState(initial);
   const [discard, setDiscard] = useState(false);
@@ -171,12 +169,12 @@ function Editor({
     <>
       <ReceiptList
         rows={review.rows}
+        linked={review.linked}
         pendingCreates={review.pendingCreates}
         householdId={householdId}
         locations={context.locations}
         missing={null}
         resolveBarcode={resolve}
-        steps={steps}
         onChange={(event) => setReview(receipt(review, event, context))}
         finish={{
           label,

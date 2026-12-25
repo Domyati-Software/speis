@@ -1,15 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import {
-  asGmail,
-  day,
-  daysAgo,
-  foodId,
-  fridge,
-  receiptPdf,
-  sendCommands,
-  settledShot,
-  signIn,
-} from "./support";
+import { asGmail, day, daysAgo, foodId, fridge, receiptPdf, sendCommands, signIn } from "./support";
 
 /** A forwarded eBon mail as Cloudflare Email Routing hands it on: its results field first. */
 function ebonMail(from: string, ...items: string[]): string {
@@ -435,13 +425,8 @@ test("opt in, inspect, correct and undo an automatic eBon from Receipt Mail afte
   await expect(review.getByText("Milch", { exact: true })).toBeVisible();
   const save = review.getByRole("button", { name: "Änderungen speichern" });
   await expect(save).toBeDisabled();
-  // The food is in the stock already, so the last step saves changes instead of adding.
-  await expect(review.getByRole("region", { name: "So geht’s" }).getByRole("listitem")).toHaveText([
-    "Lebensmittel zuordnenErledigt",
-    "Vorschläge prüfenErledigt",
-    /^3Änderungen speichern1 Teil/,
-  ]);
-  await settledShot(page, "ebon-steps");
+  // The food is in the stock already: correcting it is not a first receipt to be led through.
+  await expect(review.getByRole("region", { name: "So geht’s" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(view).toBeFocused();
   await expect(page.evaluate(() => document.documentElement.scrollWidth)).resolves.toBe(320);

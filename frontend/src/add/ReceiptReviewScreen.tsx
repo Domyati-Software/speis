@@ -1,7 +1,7 @@
 import { useBlocker } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useHousehold, useReviewCapture, useThrowAwayReceipt } from "../data/queries";
+import { useReviewCapture, useThrowAwayReceipt } from "../data/queries";
 import type { Command } from "../data/speis";
 import { useServerChange } from "../household/parts";
 import type { Receipt, ScanResult } from "../ui/model";
@@ -30,6 +30,7 @@ export function ReceiptReviewScreen({
   original,
   context,
   householdId,
+  totalAdded,
   resolveBarcode,
   hasStaged,
   onAdd,
@@ -40,6 +41,8 @@ export function ReceiptReviewScreen({
   original?: ReceiptReview;
   context: UnpackContext;
   householdId: string;
+  /** What the household has tracked so far, which says whether this can be its first receipt. */
+  totalAdded: number | null | undefined;
   resolveBarcode: (code: string) => Promise<ScanResult>;
   /** Leaving the page would lose a staged basket. */
   hasStaged: () => boolean;
@@ -51,7 +54,7 @@ export function ReceiptReviewScreen({
   const throwAwayReceipt = useThrowAwayReceipt(householdId);
   const reviewCapture = useReviewCapture(householdId);
   const change = useServerChange();
-  const steps = useReceiptSteps(householdId, useHousehold(householdId).data?.totalAdded);
+  const steps = useReceiptSteps(householdId, totalAdded);
   const [review, setReview] = useState(() => {
     const current = receiptReview(read, context);
     return original
@@ -117,6 +120,7 @@ export function ReceiptReviewScreen({
     <>
       <ReceiptList
         rows={review.rows}
+        linked={review.linked}
         pendingCreates={review.pendingCreates}
         missing={review.missing}
         householdId={householdId}

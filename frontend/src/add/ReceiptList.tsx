@@ -36,8 +36,10 @@ import { ReceiptSteps } from "./ReceiptSteps";
 import {
   canScanPackage,
   hintedFood,
+  linksToSave,
   printedHint,
   type ReceiptEvent,
+  type ReceiptReview,
   type ReceiptRow,
   teaches,
   unitsToAdd,
@@ -95,6 +97,7 @@ function sections(rows: readonly ReceiptRow[]) {
  */
 export function ReceiptList({
   rows,
+  linked,
   pendingCreates = [],
   resolveBarcode,
   missing,
@@ -110,6 +113,8 @@ export function ReceiptList({
   finish,
 }: {
   rows: readonly ReceiptRow[];
+  /** What the server already remembers for a text, which is what a row's choice is new against. */
+  linked: ReceiptReview["linked"];
   pendingCreates?: readonly FoodCreation[];
   resolveBarcode?: (code: string) => Promise<ScanResult>;
   missing: Missing | null;
@@ -132,7 +137,10 @@ export function ReceiptList({
     current: GuideStep | undefined;
     skip: string;
   };
-  /** Says what to do on a household's first receipt. The guide does that itself. */
+  /**
+   * Says what to do on a household's first receipt, while there is something to add or to give a
+   * food. The guide does that itself, so its caller passes none.
+   */
   steps?: { onClose: () => void };
   finish?: ReceiptFinish;
 }) {
@@ -189,6 +197,11 @@ export function ReceiptList({
 
   const correction = ending.correction;
   const empty = count === 0 && !correction && !done;
+  const links = linksToSave({ rows, linked });
+  const explains = done ? undefined : steps;
+  const unavailable = needsFood.some(
+    ({ row }) => row.line.kind === "needs_food" && row.line.unavailable,
+  );
 
   const closePicker = () => {
     setRetry(false);
@@ -251,7 +264,7 @@ export function ReceiptList({
       key={index}
       name={row.name}
       line={line}
-      remembered={teaches(row)}
+      remembered={teaches(row, links)}
       highlight={target?.index === index}
       inactive={!!correction?.locked || (!!target && target.index !== index)}
       onToggle={() => onChange({ type: "toggle", index })}
@@ -342,17 +355,14 @@ export function ReceiptList({
             <MissingNotice missing={missing} />
           </p>
         )}
-        {steps && !guide && (
-          <ReceiptSteps rows={rows} correcting={!!correction} onClose={steps.onClose} />
-        )}
-        {needsFood.length > 0 && !guide && !steps && (
+        {explains && <ReceiptSteps rows={rows} onClose={explains.onClose} />}
+        {/* The steps say how to give a line its food, but not that a moved receipt's food is
+            missing in this household. */}
+        {needsFood.length > 0 && !guide && (unavailable || !explains) && (
           <p className="m-0 text-sm font-semibold text-ink-2">
-            {t(
-              needsFood.some(({ row }) => row.line.kind === "needs_food" && row.line.unavailable)
-                ? "add.receipt.reviewHere"
-                : "add.receipt.open",
-              { count: needsFood.length },
-            )}
+            {t(unavailable ? "add.receipt.reviewHere" : "add.receipt.open", {
+              count: needsFood.length,
+            })}
           </p>
         )}
         {needsFood.length > 0 && (
@@ -460,7 +470,7 @@ export function ReceiptList({
               <li key={index} className="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3.5">
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-semibold text-ink-2">{row.name}</span>
-                  {teaches(row) && <Remembered />}
+                  {teaches(row, links) && <Remembered />}
                 </span>
                 <button
                   type="button"
@@ -783,7 +793,7 @@ function FoodRow({
 }: {
   name: string;
   line: FoodLine;
-  /** The member chose this food for the line, and Speis did not know it before. */
+  /** The member chose this food or its variety for the line, and adding the receipt saves that. */
   remembered: boolean;
   highlight: boolean;
   inactive: boolean;

@@ -1,11 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import {
-  firstReceiptSeen,
-  forgetFirstReceipt,
-  receiptStepsClosed,
-  rememberFirstReceipt,
-  rememberReceiptStepsClosed,
-} from "../data/device";
+import { firstReceiptMark, receiptStepsMark } from "../data/device";
 import type { IsoDate } from "../ui/model";
 import type { SessionEntry } from "./unpack";
 
@@ -49,31 +43,31 @@ export function receiptRecap(entries: readonly SessionEntry[]): ReceiptRecap {
 }
 
 /**
- * Whether this device should recap the receipt: once per household, and only while the
- * household is new. A kitchen with `totalAdded` items behind it knows what a receipt does.
+ * Whether the household's next receipt is its first on this device: none was added here before,
+ * and the household is new. A kitchen with `totalAdded` items behind it knows what a receipt does.
  */
-export function recapsFirstReceipt(
+export function awaitsFirstReceipt(
   householdId: string,
   totalAdded: number | null | undefined,
 ): boolean {
   return (
-    !firstReceiptSeen(householdId) &&
+    !firstReceiptMark(householdId).isSet() &&
     totalAdded !== null &&
     totalAdded !== undefined &&
     totalAdded < NEW_HOUSEHOLD_ITEMS
   );
 }
 
-/** Whether a review explains its steps, by the same rule as the recap, and how to close that. */
+/** Whether the review of a first receipt explains its steps, and how to close that for good. */
 export function useReceiptSteps(
   householdId: string,
   totalAdded: number | null | undefined,
 ): { onClose: () => void } | undefined {
-  const [closed, setClosed] = useState(() => receiptStepsClosed(householdId));
-  if (closed || !recapsFirstReceipt(householdId, totalAdded)) return undefined;
+  const [closed, setClosed] = useState(() => receiptStepsMark(householdId).isSet());
+  if (closed || !awaitsFirstReceipt(householdId, totalAdded)) return undefined;
   return {
     onClose: () => {
-      rememberReceiptStepsClosed(householdId);
+      receiptStepsMark(householdId).set();
       setClosed(true);
     },
   };
@@ -94,22 +88,32 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * Stages the one-time recap for a household's first receipt and marks it seen on this device.
- * Returns an undo callback that rolls both back, or null when this receipt does not recap.
+ * Records on this device that the household's first receipt is in. A member who leaves for Eat
+ * soon gets the one-time recap there. One who stays with a staged basket sees no recap, so only
+ * the review's steps end and the next receipt still recaps. Returns what takes this back, or null
+ * when nothing was recorded: no first receipt, or one that added nothing.
  */
 export function recordFirstReceipt(
   householdId: string,
   entries: readonly SessionEntry[],
   totalAdded: number | null | undefined,
+  leaving: boolean,
 ): (() => void) | null {
-  if (!recapsFirstReceipt(householdId, totalAdded)) return null;
+  if (!awaitsFirstReceipt(householdId, totalAdded)) return null;
   const recap = receiptRecap(entries);
   if (recap.count === 0) return null;
-  rememberFirstReceipt(householdId);
+  if (!leaving) {
+    const steps = receiptStepsMark(householdId);
+    if (steps.isSet()) return null;
+    steps.set();
+    return steps.clear;
+  }
+  const seen = firstReceiptMark(householdId);
+  seen.set();
   set({ householdId, recap });
   return () => {
     if (pending?.householdId === householdId) set(null);
-    forgetFirstReceipt(householdId);
+    seen.clear();
   };
 }
 

@@ -372,6 +372,8 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
     name: /Beim nächsten Scan dieses Bons.*4 Artikeln/,
   });
   await expect(recap.getByRole("columnheader")).toHaveText(["Heute", "Nächstes Mal"]);
+  // This spec runs with reduced motion: the underline stands there, undrawn.
+  await expect(page.locator(".recap-underline")).toHaveCSS("animation-name", "none");
   await expect(recap.locator("tbody tr")).toHaveText([
     /ORANG\.SFT 1L.*Nicht erkannt.*Orangensaft/,
     /KÄSEKUCHEN.*Geraten: Käse.*Kuchen/,
@@ -629,13 +631,20 @@ test("fixing every line directly ends the review without the guide", async ({ pa
     list.getByRole("heading", { name: "Speis hat 7 von 11 Artikeln erkannt" }),
   ).toBeVisible();
   await expect(list.getByText(/^Tipp auf eine Zeile/)).toHaveCount(0);
+  // A line Speis recognized can be changed too, and the last screen says how Speis had read it.
+  await list.getByRole("button", { name: /^Milch · BIO VOLLMILCH 1L/ }).click();
+  await page
+    .getByRole("dialog", { name: "BIO VOLLMILCH 1L" })
+    .getByRole("button", { name: "Kein Lebensmittel" })
+    .click();
   await list.getByRole("button", { name: "Fertig" }).click();
   await expect(
     page.getByRole("heading", { name: "Einmal korrigieren. Speis merkt es sich." }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("table", { name: /Beim nächsten Scan dieses Bons.*4 Artikeln/ }),
-  ).toBeVisible();
+  const recap = page.getByRole("table", { name: /Beim nächsten Scan dieses Bons.*5 Artikeln/ });
+  await expect(recap.locator("tbody tr").filter({ hasText: "BIO VOLLMILCH 1L" })).toHaveText(
+    /BIO VOLLMILCH 1L.*Erkannt: Milch.*Kein Lebensmittel/,
+  );
   expect(sent).toEqual([]);
 });
 

@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
-import { Tile, useLotName } from "../ui/parts";
+import { Tile, useLotName, useName } from "../ui/parts";
 import type { Taught } from "./demoReceipt";
 import "./ScanRecap.css";
 
-export function SpongeIcon() {
+function SpongeIcon() {
   return (
     <svg aria-hidden="true" className="size-[76%]" viewBox="0 0 100 100">
       <path d="M9 37L67 14L93 36V67L33 89L9 69Z" fill="#ffd46d" stroke="#513e24" strokeWidth="3" />
@@ -19,6 +19,55 @@ export function SpongeIcon() {
   );
 }
 
+const GREY_TILE = { sm: "size-[34px] rounded-[10px]", md: "size-[38px] rounded-[11px]" };
+
+/** The tile of what a fixed line is now: its food, or a grey one for something that is not food. */
+export function TaughtTile({
+  line: { key, food, variant },
+  size,
+}: {
+  line: Taught;
+  size: keyof typeof GREY_TILE;
+}) {
+  if (food)
+    return (
+      <Tile
+        short={food.short}
+        icon={food.icon}
+        variant={variant}
+        tile={food.tile}
+        size={size}
+        homemade={food.homemade}
+      />
+    );
+  return (
+    <span
+      data-tile="grey"
+      className={`flex shrink-0 items-center justify-center bg-[var(--tb)] ${GREY_TILE[size]}`}
+    >
+      {key === "sponge" && <SpongeIcon />}
+    </span>
+  );
+}
+
+/** How Speis read a line before the person fixed it, in the words the review uses. */
+function useReadAs(): (before: Taught["before"]) => string {
+  const { t } = useTranslation();
+  const name = useName();
+  return (before) => {
+    switch (before.kind) {
+      case "unknown":
+        return t("flows.welcome.demo.beforeUnknown");
+      case "not_food":
+        return t("add.receipt.notFood");
+      case "suggested":
+        return t("flows.welcome.demo.beforeGuess", { name: name(before.food.names) });
+      case "known":
+        return t("flows.welcome.demo.beforeKnown", { name: name(before.food.names) });
+    }
+  };
+}
+
 /**
  * The lines the person fixed, each as Speis read it today and as it will read it next time. The
  * two columns are the lesson: what is amber on the left is already right on the right.
@@ -26,6 +75,7 @@ export function SpongeIcon() {
 function Comparison({ taught }: { taught: readonly Taught[] }) {
   const { t } = useTranslation();
   const lotName = useLotName();
+  const readAs = useReadAs();
   const count = taught.length;
   return (
     <table className="recap-compare mx-auto w-full max-w-sm table-fixed border-separate border-spacing-x-2 border-spacing-y-1.5">
@@ -45,18 +95,12 @@ function Comparison({ taught }: { taught: readonly Taught[] }) {
         </tr>
       </thead>
       <tbody>
-        {taught.map(({ key, printed, food, variant, original }) => (
-          <tr key={key}>
+        {taught.map((line) => (
+          <tr key={line.key}>
             <td className="relative rounded-xl bg-amber-soft px-2.5 py-2 text-left align-middle">
-              <span className="block break-words font-mono text-xs font-bold">{printed}</span>
+              <span className="block break-words font-mono text-xs font-bold">{line.printed}</span>
               <span className="recap-was block text-xs font-extrabold text-amber-ink">
-                {original === "unknown"
-                  ? t("flows.welcome.demo.beforeUnknown")
-                  : key === "cake"
-                    ? t("flows.welcome.demo.beforeGuess", {
-                        name: t("flows.welcome.demo.cheeseGuess"),
-                      })
-                    : t("add.receipt.guess")}
+                {readAs(line.before)}
               </span>
               <span
                 aria-hidden="true"
@@ -68,29 +112,13 @@ function Comparison({ taught }: { taught: readonly Taught[] }) {
             <td className="rounded-xl bg-brand-soft py-2 pr-2 pl-3.5 text-left align-middle">
               <span className="flex items-center gap-2.5">
                 <span className="relative shrink-0">
-                  {food ? (
-                    <Tile
-                      short={food.short}
-                      icon={food.icon}
-                      variant={variant}
-                      tile={food.tile}
-                      size="sm"
-                      homemade={food.homemade}
-                    />
-                  ) : (
-                    <span
-                      data-tile="grey"
-                      className="flex size-[34px] items-center justify-center rounded-[10px] bg-[var(--tb)]"
-                    >
-                      {key === "sponge" && <SpongeIcon />}
-                    </span>
-                  )}
+                  <TaughtTile line={line} size="sm" />
                   <span className="absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-brand text-white shadow-[0_0_0_2px_var(--color-brand-soft)]">
                     <Icon name="check" size={10} strokeWidth={4} />
                   </span>
                 </span>
                 <span className="min-w-0 flex-1 text-note font-extrabold leading-tight">
-                  {food ? lotName(food, variant) : t("add.receipt.notFood")}
+                  {line.food ? lotName(line.food, line.variant) : t("add.receipt.notFood")}
                 </span>
               </span>
             </td>
