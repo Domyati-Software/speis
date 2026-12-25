@@ -12,6 +12,7 @@ from speis.receipts.lines import (
     ParsedReceipt,
     ReceiptLine,
     bought,
+    most_alike,
     receipt_text,
     unit_cents_from_total,
     units,
@@ -88,10 +89,17 @@ def negate_inline_discounts(lines: list[LineNode]) -> list[LineNode] | None:
     return out if changed else None
 
 
-def take_back(items: list[ReceiptLine], name: str) -> None:
-    """Remove the most recent item matching `name` when cancelled by a void line."""
-    taken = next((i for i in reversed(range(len(items))) if items[i].name == name), None)
-    if taken is not None:
+def take_back(items: list[ReceiptLine], name: str, voided: int | None = None) -> None:
+    """Remove the most recent item called `name`. Under a void header, OCR may read the two names
+    apart: then the item of the `voided` amount named most like it goes."""
+    named_so = {i: item.name for i, item in enumerate(items) if item.name == name}
+    if not named_so and voided is not None:
+        named_so = {
+            i: item.name
+            for i, item in enumerate(items)
+            if item.unit_price_cents is not None and item.unit_price_cents * item.units == voided
+        }
+    if (taken := most_alike(name, named_so)) is not None:
         del items[taken]
 
 
@@ -173,7 +181,7 @@ def _assemble_items(lines: list[LineNode], schema: ReceiptSchema) -> ParsedRecei
         last = None
 
         if line.cents < 0 or pending_void:
-            take_back(items, name)
+            take_back(items, name, abs(line.cents) if pending_void else None)
             pending_void = False
             continue
         if not name:

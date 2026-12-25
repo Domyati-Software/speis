@@ -867,3 +867,16 @@ def test_a_crease_repair_does_not_reconcile_other_columns(text: str) -> None:
 def test_a_branch_number_beside_the_currency_heading_is_no_price(gap: str) -> None:
     text = f"Filiale  1234{gap}EUR\nMilch  1,19\nSumme  1,19\nBar  1,19"
     assert [line.name for line in parse_generic(text).lines] == ["MILCH"]
+
+
+def test_a_voided_item_whose_name_ocr_read_apart_is_taken_back() -> None:
+    text = (
+        "Shampoo Repair  1,85\nAve Deospray Dark  1,85\nKekse  1,75\n"
+        "ZEILENSTORNO\nAxe Deospray Dark  -1,85\nSumme EUR  3,60"
+    )
+    assert [line.name for line in parse_generic(text).lines] == ["SHAMPOO REPAIR", "KEKSE"]
+
+
+def test_a_coupon_of_an_items_price_takes_nothing_back() -> None:
+    text = "Haferflocken  0,95\nKekse  1,25\nPayback Coupon  -0,95\nSumme EUR  1,25"
+    assert [line.name for line in parse_generic(text).lines] == ["HAFERFLOCKEN", "KEKSE"]
