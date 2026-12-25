@@ -110,9 +110,17 @@ A lot is drawn the same way wherever it is listed:
 
 - More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name.
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place.
-- The date is `ExpiryStack` with `layout="row"`: the badge, with what kind of date it is beside or under it.
+- Use `ExpiryStack` for the date badge and its caption. Inventory uses `layout="row"` and the compact Home row uses `layout="home"`.
 
-Home, Recipes and the shopping list use the same compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home it only appears when there is no reminder or invite to show.
+### Home
+
+Keep **Eat soon** above the illustrated places and the monthly report on phones. From 768 px, keep the food in one column and put the rest in the second. Use one `surface-group` of compact rows with the food and expiry on the first line and the place, quantity and actions on the second. The tile and homemade mark belong to the food link. Give the primary action a filled 44 px target and leave the menu alongside it. Show four rows before the reveal control, or five when that would leave just one hidden.
+
+Use `StorageArt` on each occupied place. Include the total and any **soon** badge in the link name. Keep the next expiry and shopping list together below the tiles. Let place names and shopper names wrap. Drop the grid and heading when the kitchen empties.
+
+Reserve `surface-report` for the monthly summary. Every visible outcome segment has a written label and count. The small monthly savings bars are decorative and disappear on narrow screens so the money fits. A month with zero savings gets no bar.
+
+Home, Recipes and the shopping list share the compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home the reminder and first check take priority, then the invitation, then the assistant. Keep the slot empty after dismissal until the next visit.
 
 ### Sheets
 
