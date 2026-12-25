@@ -4,11 +4,18 @@ import { useTranslation } from "react-i18next";
 import { AssistantPromo } from "../ui/AssistantPromo";
 import { FirstCheck } from "../ui/FirstCheck";
 import { Icon } from "../ui/Icon";
-import type { Household, StockItem } from "../ui/model";
+import { type Household, recapMonth, type StockItem } from "../ui/model";
+import { useToday } from "../ui/parts";
 import { ReminderCard } from "../ui/ReminderCard";
 import { offersCheck } from "../ui/reminderCardState";
 import { useDismissed } from "../ui/useDismissed";
+import { MonthRecap } from "./MonthRecap";
 
+/**
+ * Home's one offer. Last month's recap leads in the first days of a month, as the only offer that
+ * runs out. The reminder and the first check follow, then the invitation, then the assistant.
+ * Closing one leaves the place empty for this visit, so nothing moves under the finger.
+ */
 export function Offers({
   household,
   stock,
@@ -20,8 +27,28 @@ export function Offers({
   const householdId = household.id;
   const [closed, setClosed] = useState(false);
   const [dismissed, dismissInvite] = useDismissed(`speis:inviteDismissed:${householdId}`);
+  const today = useToday();
+  // The key names the running month without a leading zero, as phones already stored it.
+  const [year, month] = today.split("-").map(Number);
+  const [recapDismissed, dismissRecap] = useDismissed(
+    `speis:recapDismissed:${householdId}:${year}-${month}`,
+  );
   if (closed) return null;
   const close = () => setClosed(true);
+
+  const lastMonth = recapDismissed ? null : recapMonth(household.impactLastMonth, today);
+  if (lastMonth && household.impactLastMonth)
+    return (
+      <MonthRecap
+        householdId={householdId}
+        month={lastMonth}
+        impact={household.impactLastMonth}
+        onDismiss={() => {
+          dismissRecap();
+          close();
+        }}
+      />
+    );
 
   const fallback =
     household.needsInvite && !dismissed ? (

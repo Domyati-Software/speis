@@ -145,7 +145,7 @@ Below the tiles, preview the report under a `section-title` with a text link to 
 
 From 768 px use two columns: the receipts and notices, the card and the offer on the left, the tiles and the previews on the right. The order in the document is the same in both layouts. The tiles become three in a row, and the two lists sit side by side, once their column is wide enough. Both use a container query, so they follow the column and not the window.
 
-Home, Recipes and the shopping list share the compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home the reminder and first check take priority, then the invitation, then the assistant. Keep the slot empty after dismissal until the next visit.
+Home, Recipes and the shopping list share the compact assistant offer (`AssistantPromo`). Dismissing it hides it on all three tabs. On Home the reminder and first check take priority, then the invitation, then the assistant. In the first three days of a month, last month's recap (`MonthRecap`) comes before them all. It is a `surface-report` card: a `section-label` heading, the saving as the link to the report, and the share action (`ShareLastMonth`) under it. It is an offer, so it keeps the offer's place and never stands above the food. Keep the slot empty after dismissal until the next visit.
 
 ### Sheets
 
