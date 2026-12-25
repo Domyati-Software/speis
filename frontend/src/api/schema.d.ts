@@ -763,6 +763,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/households/{household_id}/receipts/waiting/{receipt_id}/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WaitingPhoto */
+        get: operations["ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdPhotosPhotoIdWaitingPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/households/{household_id}/ebon-imports/{import_id}/correct": {
         parameters: {
             query?: never;
@@ -1859,6 +1876,7 @@ export interface components {
             /** Format: uuid */
             destination_id: string;
             lines?: components["schemas"]["ParkReceiptLine"][] | null;
+            opened_by_hand?: string[] | null;
         };
         /** Names */
         Names: {
@@ -1945,6 +1963,30 @@ export interface components {
             units: number;
             unit_price_cents?: number | null;
             edits?: components["schemas"]["ReviewEdits"] | null;
+            /** @default false */
+            manual?: boolean;
+        };
+        /** PhotoBox */
+        PhotoBox: {
+            page: number;
+            corners: [
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ],
+                [
+                    number,
+                    number
+                ]
+            ];
         };
         /** PhotoUpload */
         PhotoUpload: {
@@ -1971,9 +2013,11 @@ export interface components {
             items: components["schemas"]["ReceiptItem"][];
             missing: components["schemas"]["ItemsMissing"] | components["schemas"]["AmountMissing"] | null;
             store: string;
+            total_cents?: number | null;
             capture_id?: string | null;
             recent_adds?: components["schemas"]["RecentAdd"][] | null;
             waiting_id?: string | null;
+            photos?: string[];
         };
         /** ReceiptAddress */
         ReceiptAddress: {
@@ -1987,6 +2031,8 @@ export interface components {
             match: components["schemas"]["Known"] | components["schemas"]["Suggested"] | components["schemas"]["Unknown"] | components["schemas"]["NotFood"];
             unit_price_cents?: number | null;
             edits?: components["schemas"]["ReviewEdits"];
+            boxes?: components["schemas"]["PhotoBox"][];
+            manual?: boolean;
         };
         /** ReceiptLink */
         ReceiptLink: {
@@ -4480,6 +4526,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad request syntax or unsupported method */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status_code: number;
+                        detail: string;
+                        extra?: null | {
+                            [key: string]: unknown;
+                        } | unknown[];
+                    };
+                };
+            };
+        };
+    };
+    ApiHouseholdsHouseholdIdReceiptsWaitingReceiptIdPhotosPhotoIdWaitingPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                household_id: string;
+                receipt_id: string;
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request fulfilled, document follows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
             };
             /** @description Bad request syntax or unsupported method */
             400: {

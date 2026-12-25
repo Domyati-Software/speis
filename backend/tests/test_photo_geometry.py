@@ -1,13 +1,16 @@
 from collections.abc import Callable
+from io import BytesIO
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import ANY, Mock
 
 import pytest
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 from speis.receipts import photo
 from speis.receipts.generic import parse_generic
-from speis.receipts.photo import PhotoLine, Word, lines, recover_total, reseated, text
+from speis.receipts.locate import PhotoBox
+from speis.receipts.photo import Frame, PhotoLine, Word, lines, recover_total, reseated, text
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
@@ -541,16 +544,21 @@ def test_a_photo_no_parser_reads_is_detected_again_on_its_text_alone(
 
     monkeypatch.setattr(photo, "ocr", on_the_print)
     image = Image.new("RGB", (1500, 2000), "white")
+    frame = Frame.whole(image, page=0, turn=0)
     page = [photo.PhotoLine(text(row), row) for row in lines(names)]
 
-    retry = photo.retry_photo(image, names, page)
+    retry = photo.retry_photo(image, names, page, frame)
 
     assert seen == [(440, 380)]
     parsed = parse_receipt("\n".join(entry.text for entry in retry), PHOTO_PARSERS)
     assert [line.name for line in parsed.lines] == ["MILCH", "BROT"]
+    # The crop starts at 380, 360 of the photo.
+    assert retry[0].words[0].boxes == (
+        PhotoBox(0, ((0.3333, 0.24), (0.4667, 0.24), (0.4667, 0.26), (0.3333, 0.26))),
+    )
 
     found = [word for line in retry for word in line.words]
-    monkeypatch.setattr(photo, "upright", lambda _: (found, image))
+    monkeypatch.setattr(photo, "upright", lambda *_: (found, image, frame))
     assert photo.photo_read([b""]) == photo.PhotoRead(
         "\n".join(line.text for line in retry), [line.words for line in retry]
     )
@@ -788,3 +796,117 @@ def test_curved_paper_whose_slant_differs_by_column_keeps_its_rows() -> None:
         "VISA",
         "EUR 5,55",
     ]
+
+
+def test_an_enlarged_reread_marks_the_words_where_the_photo_shows_them(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = [("MILCH", "1,29 B"), ("BROT", "1,99 B"), ("SUMME EUR", "3,28")]
+    boxes = []
+    for y, (name, amount) in zip((300, 360, 420), rows, strict=True):
+        boxes.append((name, [(150, y), (450, y), (450, y + 30), (150, y + 30)]))
+        boxes.append((amount, [(600, y), (690, y), (690, y + 30), (600, y + 30)]))
+    monkeypatch.setattr(photo, "ocr", lambda _: photo.Read(boxes, 0.99))
+    image = Image.new("RGB", (600, 800), "white")
+
+    names = [Word("MILCH", x=200, y=210, height=20, width=200)]
+    page = [PhotoLine("MILCH", names)]
+    retry = photo.retry_photo(image, names, page, Frame.whole(image, page=2, turn=0))
+
+    # Read at 900 x 1200, half as large again as the photo.
+    assert retry[0].words[0].boxes == (
+        PhotoBox(2, ((0.1667, 0.25), (0.5, 0.25), (0.5, 0.275), (0.1667, 0.275))),
+    )
+
+
+DARK = [255] * 128 + [0] * 128
+BRIGHT = DARK[::-1]
+
+
+def _marks(image: Image.Image, channel: int) -> tuple[int, int, int, int]:
+    """Where the image is red (0), green (1) or blue (2)."""
+    other = [image.getchannel(c).point(DARK) for c in range(3) if c != channel]
+    own = image.getchannel(channel).point(BRIGHT)
+    box = ImageChops.multiply(ImageChops.multiply(*other), own).getbbox()
+    assert box is not None
+    return box
+
+
+def _ocr_of_the_red_line(image: Image.Image) -> photo.Read:
+    """Reads the red line, and surely only when the blue header is above it."""
+    left, top, right, bottom = _marks(image, 0)
+    corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
+    header = image.getchannel(2).point(BRIGHT)
+    above = header.crop((0, 0, image.width, top)).resize((1, 1), Image.Resampling.BOX)
+    upright = above.getpixel((0, 0)) or header.getbbox() is None
+    return photo.Read([("MILCH", corners)], 0.99 if upright else 0.5)
+
+
+@pytest.mark.parametrize("line_width", [900, 300], ids=["read once", "reread in enlarged bands"])
+@pytest.mark.parametrize("clockwise", [0, 90, 180, 270])
+def test_a_word_is_marked_where_the_browser_shows_it_however_the_photo_is_turned(
+    clockwise: int, line_width: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(photo, "ocr", _ocr_of_the_red_line)
+    receipt = Image.new("RGB", (1200, 1600))
+    draw = ImageDraw.Draw(receipt)
+    draw.rectangle((200, 100, 1000, 180), fill="blue")
+    draw.rectangle((100, 600, 100 + line_width, 660), fill="red")
+    upload = receipt.rotate(-clockwise, expand=True)
+    # A camera stores the turn as metadata, which the browser applies.
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    stored = upload.rotate(90, expand=True)
+    content = BytesIO()
+    stored.save(content, "JPEG", quality=100, exif=exif)
+    shown = ImageOps.exif_transpose(Image.open(content))
+    assert shown.size == upload.size
+
+    words, _, _ = photo.upright(content.getvalue(), 3)
+
+    assert [word.text for word in words] == ["MILCH"]
+    (box,) = words[0].boxes
+    assert box.page == 3
+    left, top, right, bottom = _marks(upload, 0)
+    edges = (left / upload.width, top / upload.height, right / upload.width, bottom / upload.height)
+    xs, ys = zip(*box.corners, strict=True)
+    assert (min(xs), min(ys), max(xs), max(ys)) == pytest.approx(edges, abs=0.004)
+    # The first corner is where the text starts, in reading order.
+    first = {0: (0, 1), 90: (2, 1), 180: (2, 3), 270: (0, 3)}[clockwise]
+    assert box.corners[0] == pytest.approx([edges[i] for i in first], abs=0.004)
+
+
+def test_a_line_on_two_screenshots_keeps_its_place_on_both() -> None:
+    def page(number: int, *names: str) -> list[PhotoLine]:
+        frame = Frame(number, 0, 0.001, 0.001)
+        corners = [(100, 100), (300, 100), (300, 140), (100, 140)]
+        return [PhotoLine(name, [photo.box_word(name, corners, frame)]) for name in names]
+
+    receipt = photo.stitch([page(0, "MILCH", "BROT"), page(1, "BROT", "SALZ")])
+
+    assert [[box.page for box in line.words[0].boxes] for line in receipt] == [[0], [0, 1], [1]]
+
+
+def _jpeg(size: tuple[int, int], **options: Any) -> bytes:
+    out = BytesIO()
+    Image.new("RGB", size, "white").save(out, "JPEG", **options)
+    return out.getvalue()
+
+
+def test_a_photo_that_waits_carries_no_metadata() -> None:
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    exif[0x010F] = "Phone"
+    exif.get_ifd(0x8825)[1] = "N"
+    tagged = _jpeg((3000, 1000), exif=exif, comment=b"home")
+
+    with Image.open(BytesIO(photo.to_keep(photo.Photo(tagged, "image/jpeg", "jpg")))) as kept:
+        # Turned as the browser showed the upload, which its boxes were measured on.
+        assert kept.size == (667, 2000)
+        assert not kept.getexif()
+        assert "comment" not in kept.info
+
+
+def test_a_photo_the_app_already_stripped_waits_as_it_is() -> None:
+    plain = _jpeg((900, 2000))
+    assert photo.to_keep(photo.Photo(plain, "image/jpeg", "jpg")) == plain

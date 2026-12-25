@@ -40,6 +40,7 @@ const KNOWN_ERRORS = [
   "check_reminder_no_phone",
   "check_reminder_muted",
   "check_reminder_paused",
+  "receipt_changed",
 ] as const;
 type KnownError = (typeof KNOWN_ERRORS)[number];
 
