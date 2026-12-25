@@ -20,7 +20,14 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
   ]);
 
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
-  await page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ }).click();
+  const unsure = page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ });
+  // A to-do leads its page, above the search and the filters.
+  const [todo, search] = await Promise.all([
+    unsure.boundingBox(),
+    page.getByRole("searchbox").boundingBox(),
+  ]);
+  expect(todo && search && todo.y < search.y).toBe(true);
+  await unsure.click();
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
   await page.getByRole("button", { name: "Weg (unbekannt)", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
