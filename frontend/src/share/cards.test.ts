@@ -105,6 +105,14 @@ describe("the monthly card", () => {
     expect(said(only, "de")).toBe("Dezember 2026: 23,40 € gespart, 2 nicht doppelt gekauft");
   });
 
+  it("gives one count when the report does not tell rescued food from skipped purchases", () => {
+    const old = card({ rescued_foods: undefined, avoided_items: undefined });
+    expect(said(old, "de")).toBe(
+      "Dezember 2026: ~23,40 € gespart, 14 gerettet oder nicht doppelt gekauft, 92 % gegessen oder eingefroren",
+    );
+    expect(said(old, "en")).toContain("14 rescued or not bought twice");
+  });
+
   it("does not exist before anything was saved", () => {
     expect(monthlyCard(report({ rescued_items: 0 }), new Map())).toBeNull();
   });

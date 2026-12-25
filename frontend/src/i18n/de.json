@@ -1125,6 +1125,8 @@
       "rescued_other": "Artikel gerettet",
       "avoided_one": "nicht doppelt gekauft",
       "avoided_other": "nicht doppelt gekauft",
+      "combined_one": "gerettet oder nicht doppelt gekauft",
+      "combined_other": "gerettet oder nicht doppelt gekauft",
       "used": "gegessen oder eingefroren"
     },
     "milestone": {

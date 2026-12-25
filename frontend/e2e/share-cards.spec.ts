@@ -75,13 +75,14 @@ const food = (id: string, icon: "milk" | "carrot" | null, tile: "blue" | "peach"
 const CARDS: ShareCard[] = [
   {
     kind: "monthly",
-    month: "2026-12-01",
     savedCents: 2340,
     currency: "EUR",
     estimated: true,
     usedPercent: 92,
     rescued: {
+      kind: "breakdown",
       range: "month",
+      month: "2026-12-01",
       eaten: 7,
       frozen: 2,
       avoided: 1,

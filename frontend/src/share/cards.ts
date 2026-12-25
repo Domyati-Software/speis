@@ -12,8 +12,6 @@ type ImpactReport = components["schemas"]["ImpactReport"];
 export type ShareCard =
   | {
       kind: "monthly";
-      /** The first day of the last month covered. */
-      month: IsoDate;
       savedCents: number;
       currency: string;
       estimated: boolean;
@@ -38,7 +36,6 @@ export function monthlyCard(
   if (report.rescued_items === 0) return null;
   return {
     kind: "monthly",
-    month: report.month as IsoDate,
     savedCents: report.rescued_cents,
     currency: report.currency,
     estimated: report.estimated_count > 0,
@@ -52,8 +49,8 @@ type MonthlyCard = Extract<ShareCard, { kind: "monthly" }>;
 const EARLIER_MONTHS = { month: 0, "3m": 2, year: 11 } as const;
 
 /** "Dezember 2026" or "Oktober–Dezember 2026": a picture is still read when "this month" is over. */
-export function periodName({ month, rescued }: MonthlyCard, language: Language): string {
-  const last = new Date(`${month}T00:00:00Z`);
+export function periodName({ rescued }: MonthlyCard, language: Language): string {
+  const last = new Date(`${rescued.month}T00:00:00Z`);
   const first = new Date(last);
   first.setUTCMonth(last.getUTCMonth() - EARLIER_MONTHS[rescued.range]);
   return new Intl.DateTimeFormat(language, {
@@ -70,19 +67,21 @@ export function savedMoney(card: MonthlyCard, language: Language): string {
 /** The figures under the mosaic. Purchases nobody made twice are in the euro total, so they stand
  * beside the rescued food and are not counted into it. */
 export function monthlyFigures(card: MonthlyCard, { t, language }: CardWords) {
-  const { eaten, frozen, avoided } = card.rescued;
-  const count = (value: number) => new Intl.NumberFormat(language).format(value);
+  const { rescued } = card;
   const figures: { value: string; label: string }[] = [];
-  if (eaten + frozen > 0)
-    figures.push({
-      value: count(eaten + frozen),
-      label: t("shareCard.monthly.rescued", { count: eaten + frozen }),
-    });
-  if (avoided > 0)
-    figures.push({
-      value: count(avoided),
-      label: t("shareCard.monthly.avoided", { count: avoided }),
-    });
+  const add = (what: "rescued" | "avoided" | "combined", count: number) => {
+    if (count > 0)
+      figures.push({
+        value: new Intl.NumberFormat(language).format(count),
+        label: t(`shareCard.monthly.${what}`, { count }),
+      });
+  };
+  if (rescued.kind === "total") {
+    add("combined", rescued.items);
+  } else {
+    add("rescued", rescued.eaten + rescued.frozen);
+    add("avoided", rescued.avoided);
+  }
   if (card.usedPercent !== null)
     figures.push({
       value: new Intl.NumberFormat(language, { style: "percent" }).format(card.usedPercent / 100),
@@ -94,7 +93,7 @@ export function monthlyFigures(card: MonthlyCard, { t, language }: CardWords) {
 export function cardFileName(card: ShareCard): string {
   switch (card.kind) {
     case "monthly":
-      return `speis-${card.month.slice(0, 7)}.png`;
+      return `speis-${card.rescued.month.slice(0, 7)}.png`;
     case "milestone":
       return `speis-${card.milestone}.png`;
     case "invite":
