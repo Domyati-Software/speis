@@ -73,7 +73,7 @@ export function Spending({
                 >
                   <span className="flex items-end" style={{ height: `${BAR_MAX + 2}px` }}>
                     <span
-                      className="w-4 rounded-t-md bg-bar-on transition-opacity duration-150 motion-reduce:transition-none"
+                      className="w-4 rounded-t-sm bg-bar-on transition-opacity duration-150 motion-reduce:transition-none"
                       style={{ height: `${height}px`, opacity: pressed ? 1 : 0.45 }}
                     />
                   </span>

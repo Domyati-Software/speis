@@ -93,9 +93,9 @@ function Placeholder() {
       aria-busy="true"
       className="flex h-44 animate-skeleton flex-col gap-2 rounded-2xl bg-card px-3.5 py-3"
     >
-      <span className="h-3 w-20 rounded bg-chip" />
-      <span className="h-3 w-28 rounded bg-chip" />
-      <span className="mt-1.5 h-4 w-3/5 rounded bg-chip" />
+      <span className="h-3 w-20 rounded-sm bg-chip" />
+      <span className="h-3 w-28 rounded-sm bg-chip" />
+      <span className="mt-1.5 h-4 w-3/5 rounded-sm bg-chip" />
       <span className="mt-auto flex items-end gap-1 border-divider border-b">
         {OUTLINE.map((height) => (
           <span key={height} className="flex flex-1 items-end justify-center gap-1">

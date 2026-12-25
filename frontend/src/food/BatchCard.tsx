@@ -275,7 +275,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
         </div>
 
         <DisclosurePanel open={inlineAction !== null}>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[14px] bg-track p-2">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-track p-2">
             {wholePack && (
               <span className="text-xs font-bold text-ink-2">
                 {t(bottled ? "detail.bottles" : "detail.units")}
@@ -296,7 +296,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
                   type="button"
                   aria-label={t("takeOut.packLabel", { count: size })}
                   onClick={() => submitInline(size)}
-                  className="pressable h-10 shrink-0 whitespace-nowrap rounded-[11px] bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
+                  className="pressable h-10 shrink-0 whitespace-nowrap rounded-xl bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
                 >
                   {t("takeOut.pack", { count: size })}
                 </button>
@@ -304,7 +304,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
               <button
                 type="button"
                 onClick={() => submitInline(unitTotal)}
-                className="pressable h-10 shrink-0 whitespace-nowrap rounded-[11px] bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
+                className="pressable h-10 shrink-0 whitespace-nowrap rounded-xl bg-card px-2.5 text-sm font-extrabold text-brand-ink tabular-nums"
               >
                 {t("takeOut.all", { count: unitTotal })}
               </button>
@@ -316,7 +316,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
                     : `actions.${shownInlineAction}`,
                 )}
                 onClick={() => submitInline(Math.min(takeUnits, unitTotal))}
-                className={`pressable flex h-10 shrink-0 items-center justify-center rounded-[11px] px-3 text-sm font-extrabold text-white ${
+                className={`pressable flex h-10 shrink-0 items-center justify-center rounded-xl px-3 text-sm font-extrabold text-white ${
                   shownInlineAction === "eaten" ? "bg-act-eaten" : "bg-act-thrown"
                 }`}
               >

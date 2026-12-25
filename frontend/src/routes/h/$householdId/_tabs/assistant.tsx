@@ -118,7 +118,7 @@ function AssistantPage() {
                 <GroceryPhotoExample />
               ) : (
                 <>
-                  <blockquote className="m-0 mt-auto rounded-[18px_18px_4px_18px] bg-brand-soft p-3 text-sm font-bold text-brand-ink">
+                  <blockquote className="m-0 mt-auto rounded-2xl rounded-br-sm bg-brand-soft p-3 text-sm font-bold text-brand-ink">
                     {t(scenario.prompt)}
                   </blockquote>
                   <button

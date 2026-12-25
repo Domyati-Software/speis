@@ -47,12 +47,12 @@ export function AssistantKey({
         <p className={HINT_TEXT}>{t("household.mcp.manualHint")}</p>
 
         {created && (
-          <div className="flex flex-col gap-2 rounded-xl bg-brand-soft/40 p-3">
+          <div className="surface-inset flex flex-col gap-2 bg-brand-soft/40 p-3">
             <p className="m-0 text-sm font-extrabold text-brand-ink">
               {t("household.mcp.createdTitle", { name: created.name })}
             </p>
             <p className={HINT_TEXT}>{t("household.mcp.createdOnce")}</p>
-            <code className="block break-all rounded-xl border border-line bg-canvas px-3 py-2 font-mono text-xs font-bold text-ink">
+            <code className="block break-all rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-xs font-bold text-ink">
               {created.token}
             </code>
             <div className="flex flex-wrap gap-2">

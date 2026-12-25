@@ -48,7 +48,7 @@ export function SheetHandle({
       }}
       className="relative flex h-6 w-full shrink-0 touch-none items-end justify-center before:absolute before:inset-x-0 before:-inset-y-2.5 lg:hidden"
     >
-      <span className="h-[5px] w-10 rounded-[3px] bg-bar-off" />
+      <span className="h-[5px] w-10 rounded-sm bg-bar-off" />
     </button>
   );
 }
@@ -116,10 +116,10 @@ export function CameraView({
           aria-hidden="true"
           className={`absolute top-[calc(env(safe-area-inset-top)+76px)] left-1/2 -translate-x-1/2 rounded-2xl transition-[height,width,box-shadow] duration-150 ${compact ? "h-[84px] w-[210px]" : "h-[118px] w-[240px]"} ${green ? "shadow-[0_0_0_9999px_rgba(46,106,76,.18),0_0_28px_rgba(127,224,166,.55)]" : ""}`}
         >
-          <span className={`${corner} top-0 left-0 rounded-tl-[14px] border-r-0 border-b-0`} />
-          <span className={`${corner} top-0 right-0 rounded-tr-[14px] border-b-0 border-l-0`} />
-          <span className={`${corner} bottom-0 left-0 rounded-bl-[14px] border-t-0 border-r-0`} />
-          <span className={`${corner} right-0 bottom-0 rounded-br-[14px] border-t-0 border-l-0`} />
+          <span className={`${corner} top-0 left-0 rounded-tl-2xl border-r-0 border-b-0`} />
+          <span className={`${corner} top-0 right-0 rounded-tr-2xl border-b-0 border-l-0`} />
+          <span className={`${corner} bottom-0 left-0 rounded-bl-2xl border-t-0 border-r-0`} />
+          <span className={`${corner} right-0 bottom-0 rounded-br-2xl border-t-0 border-l-0`} />
           <span
             className={`absolute inset-x-[18px] top-1/2 h-0.5 -translate-y-1/2 rounded-sm transition-colors duration-150 ${green ? "bg-cam-success" : live ? "bg-chart-eaten" : "bg-white/30"}`}
           />

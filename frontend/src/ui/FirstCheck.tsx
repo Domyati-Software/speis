@@ -143,7 +143,7 @@ export function FirstCheck({
   return (
     <section
       aria-label={t("firstCheck.label")}
-      className="flex items-start gap-3 rounded-[20px] bg-card p-3.5"
+      className="flex items-start gap-3 rounded-2xl bg-card p-3.5"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
         <Icon name="bell" />

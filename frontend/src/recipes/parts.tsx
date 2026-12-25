@@ -112,7 +112,7 @@ export function RecipeArt({ match }: { match: RecipeMatch }) {
       {ingredients.map((food) => (
         <span
           key={food.id}
-          className="rounded-[18px] shadow-sm first:-rotate-12 last:rotate-12 only:rotate-0 nth-2:-translate-y-2"
+          className="rounded-2xl shadow-sm first:-rotate-12 last:rotate-12 only:rotate-0 nth-2:-translate-y-2"
         >
           <Tile
             short={food.short}
