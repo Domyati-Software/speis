@@ -5,7 +5,7 @@ import { useMe } from "../data/queries";
 import type { ApiMcpToken } from "../data/speis";
 import { PrimaryButton, useLanguage } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
-import { SheetToast, useToast } from "../ui/toast";
+import { useToast } from "../ui/toast";
 import { HouseholdChoice } from "./HouseholdChoice";
 import { HINT_TEXT, IconButton, useServerChange } from "./parts";
 
@@ -169,12 +169,7 @@ function HouseholdsSheet({
   };
 
   return (
-    <Sheet
-      title={t("household.mcp.changeTitle", { name })}
-      surface="card"
-      onClose={onClose}
-      above={<SheetToast />}
-    >
+    <Sheet title={t("household.mcp.changeTitle", { name })} surface="card" onClose={onClose} toasts>
       <HouseholdChoice
         households={households}
         chosen={chosen.map((h) => h.id)}
@@ -204,12 +199,7 @@ function RemovalSheet({
   const language = useLanguage();
   const others = households.filter((h) => h.id !== householdId);
   return (
-    <Sheet
-      title={t("household.mcp.removeTitle", { name })}
-      surface="card"
-      onClose={onClose}
-      above={<SheetToast />}
-    >
+    <Sheet title={t("household.mcp.removeTitle", { name })} surface="card" onClose={onClose} toasts>
       <p className="m-0 break-words text-sm font-semibold text-ink-2">
         {t("household.mcp.removeBody", { name, others: quotedNames(others, language) })}
       </p>

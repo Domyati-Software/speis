@@ -8,7 +8,7 @@ import { useServerChange } from "../household/parts";
 import { HomeIconBadge } from "../ui/HomeIcon";
 import type { HouseholdRef } from "../ui/model";
 import { Sheet } from "../ui/Sheet";
-import { SheetToast, useDismissToast, useToast } from "../ui/toast";
+import { useDismissToast, useToast } from "../ui/toast";
 import { moveLines, type ReceiptReview } from "./receipt";
 
 export type PreviousReview = {
@@ -134,7 +134,7 @@ export function useReceiptMoves(
     return true;
   };
   const sheet = picker && (
-    <Sheet title={t("add.waiting.moveTitle")} onClose={close} above={<SheetToast />}>
+    <Sheet title={t("add.waiting.moveTitle")} onClose={close} toasts>
       {picker.review && <p className="text-sm font-bold text-ink-2">{t("add.waiting.moveHint")}</p>}
       <div className="min-h-0 overflow-y-auto rounded-2xl bg-card">
         {destinations.map((h) => (

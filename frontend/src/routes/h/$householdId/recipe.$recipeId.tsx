@@ -33,9 +33,9 @@ function RecipeDetail() {
   const tallFooter = (match?.missing.length ?? 0) > 0;
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--toast-offset", tallFooter ? "176px" : "104px");
+    document.documentElement.style.setProperty("--sync-offset", tallFooter ? "176px" : "104px");
     return () => {
-      document.documentElement.style.removeProperty("--toast-offset");
+      document.documentElement.style.removeProperty("--sync-offset");
     };
   }, [tallFooter]);
 

@@ -45,7 +45,7 @@ export function Sheet({
   children,
   tall = false,
   surface = "canvas",
-  above,
+  toasts = false,
 }: {
   /** The heading, beside the round Close button. It names the dialog. */
   title: ReactNode;
@@ -73,7 +73,8 @@ export function Sheet({
   children: ReactNode;
   tall?: boolean;
   surface?: "canvas" | "card";
-  above?: ReactNode;
+  /** Toasts appear while this sheet is open, so it stays below their place. */
+  toasts?: boolean;
 }) {
   const { t } = useTranslation();
   useOverlay(onClose, { history });
@@ -158,7 +159,7 @@ export function Sheet({
   return createPortal(
     <div
       ref={wrapper}
-      className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center"
+      className={`fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center ${toasts ? "pt-(--toast-place)" : ""}`}
     >
       <button
         type="button"
@@ -168,7 +169,6 @@ export function Sheet({
         onClick={onClose}
         className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
-      {above}
       <section
         ref={panel}
         role="dialog"
@@ -177,7 +177,7 @@ export function Sheet({
         aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
         onKeyDown={trapTab}
-        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        className={`relative flex ${toasts ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-[28px] px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"

@@ -11,7 +11,7 @@ import { Icon } from "../ui/Icon";
 import { type FoodChoice, type RememberedLink, relativeDay } from "../ui/model";
 import { Tile, useLanguage, useLotName, useName, useToday, useVariantLabel } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
-import { SheetToast, useUndoable } from "../ui/toast";
+import { useUndoable } from "../ui/toast";
 import { VariantForm } from "../ui/VariantSheet";
 
 /** "REWE" for a line, "…1621" for a code. */
@@ -227,7 +227,7 @@ export function LinkSheet({
         </span>
       }
       onClose={onClose}
-      above={<SheetToast />}
+      toasts
     >
       <div className="flex flex-col gap-3 overflow-y-auto">
         <div className="flex items-center gap-3 rounded-2xl bg-card p-3.5">

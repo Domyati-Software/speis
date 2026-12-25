@@ -303,10 +303,10 @@ function Unpack({
   useEffect(() => {
     primeAudio();
     window.addEventListener("pointerdown", primeAudio, { once: true });
-    document.documentElement.style.setProperty("--toast-offset", "92px");
+    document.documentElement.style.setProperty("--sync-offset", "92px");
     return () => {
       window.removeEventListener("pointerdown", primeAudio);
-      document.documentElement.style.removeProperty("--toast-offset");
+      document.documentElement.style.removeProperty("--sync-offset");
     };
   }, []);
 
@@ -368,7 +368,7 @@ function Unpack({
 
   /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. */
   const saveAndLeave = (toEatSoon = false) => {
-    document.documentElement.style.removeProperty("--toast-offset");
+    document.documentElement.style.removeProperty("--sync-offset");
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
       const committed = commitDraft();

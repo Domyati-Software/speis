@@ -33,7 +33,6 @@ import {
 import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
 import { countLabel, showsTimes } from "./StockCard";
-import { SheetToast } from "./toast";
 
 export function CheckShell({
   title,
@@ -245,9 +244,6 @@ export function CheckDone({
           </div>
         ))}
       </dl>
-      <div className="-mx-4 flex justify-center has-[>div:empty]:hidden">
-        <SheetToast />
-      </div>
       {totals.gone.length > 0 && (
         <section className="mt-2 flex flex-col gap-2">
           <h3 className="section-title mx-1">

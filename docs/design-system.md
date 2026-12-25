@@ -29,6 +29,7 @@ The [guide](../frontend/scripts/design-system/guide.tsx) imports the app stylesh
 | [Household layout](../frontend/src/ui/household.css) | Header, tabs, the page frames, responsive food lists and the unpack area |
 | [App header](../frontend/src/ui/AppHeader.tsx) | The household bar and the tabs, on the tab pages and on a food or recipe page |
 | [Sheet](../frontend/src/ui/Sheet.tsx) and [stock sheets](../frontend/src/ui/StockList.tsx) | The sheet with its heading, Close button and way out, and the menu behind the “…” of a food row |
+| [Toast](../frontend/src/ui/toast.tsx) | The message after an action, with its undo |
 | [Shared controls](../frontend/src/ui/parts.tsx) and [Stepper](../frontend/src/ui/Stepper.tsx) | Buttons, choices, quantities, switches, expiry badges, level labels and food tiles |
 | [Action icons](../frontend/src/ui/Icon.tsx) and [food illustration guide](food-icons.md) | Recognisable controls and ingredients |
 | [App shell](../frontend/src/routes/__root.tsx) and [manifest](../frontend/src/pwa/manifest.ts) | Browser chrome, startup background and install colours |
@@ -132,6 +133,17 @@ Use a sheet for a short decision that needs the page behind it for context. Use 
 - A sheet rises from the bottom edge on a phone and sits in the middle from 640 px. Open a second sheet in place of the first; never stack two. Focus moves into the second sheet, and closing it returns focus to the control that opened the first.
 - A sheet opened inside a modal `<dialog>` has to render inside that dialog. The dialog provides itself through `SheetHost`.
 
+### Toasts
+
+A toast says what an action did and offers to undo it. `useToast` shows one. `useUndoable` sends a stock action and shows one that undoes it.
+
+- Every toast stands in the same place: at the top of the screen, below the notch, over every page and sheet. The server can change a toast while a finger is on its way to undo, and pages and sheets change underneath. Undo stays where it is through all of that because its place depends on none of it. Do not give a page or a sheet a place for toasts.
+- The buttons are the last row, undo on the right with its arrow. A longer message or a second button makes the toast grow upwards. The server's answer may change the message, the second button and the colours.
+- A button acts only on a press that began on it. A finger on the toast keeps it there.
+- A message takes at most three lines and then ends with “…”. The name comes first in most messages, so a very long name can cut off what happened to it.
+- A toast stays for five seconds, and starts them again when the server changes it or a finger leaves it. For that time it may cover the top 130 px below the notch: the header, a title and part of Back or Close. Anything someone needs right after an action belongs further down.
+- A sheet that is open while a toast appears passes `toasts`. It then ends below that place, so a toast never covers its heading or its Close button.
+
 ### Empty lists
 
 Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and the first useful action as `action-secondary action-compact`. An empty search result is different. Keep the query visible, say that nothing matched and offer to clear it.
@@ -151,6 +163,7 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how many rows follow. The chip sits right after the name on every page. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. Pass `fold` where a group can be folded away: the whole heading becomes the button and the count stays in view. Give it `dueBadge` as `due`, so a folded group still says how much of it is due or past its date, or how much to check when only best-before dates have passed. |
 | Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. On Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
 | Sheet | `Sheet` with a `title`. Keep the display typeface for pages. |
+| Word after an action | `useUndoable` for a stock action, `useToast` for anything else. Pass `tone="error"` when it failed. See Toasts. |
 | Short uppercase label | `section-label`. |
 | Empty list | `EmptyState` with the first useful action inside it. |
 | Tick | `Checkbox`. Give it visible text, or a `label` when the row already names the food. |

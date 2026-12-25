@@ -38,7 +38,7 @@ import {
 import { haptic } from "../../../ui/haptics";
 import type { FoodChoice, Household, IsoDate, Location, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
-import { SheetToast, useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
+import { useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean; scope?: "all"; location?: string };
 
@@ -495,18 +495,13 @@ function CheckRunner({
               locationRemaining={locationRemaining}
             />
           </div>
-          <div>
-            <div className="-mx-4 flex justify-center">
-              <SheetToast />
-            </div>
-            <CheckActions
-              householdId={householdId}
-              item={current.item}
-              onAnswer={answer}
-              onStepBack={onStepBack}
-              onSkip={skip}
-            />
-          </div>
+          <CheckActions
+            householdId={householdId}
+            item={current.item}
+            onAnswer={answer}
+            onStepBack={onStepBack}
+            onSkip={skip}
+          />
         </>
       ) : total > 0 ? (
         <CheckDone

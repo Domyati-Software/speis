@@ -8,7 +8,7 @@ import { useFoodMap } from "../data/queries";
 import type { Names, StockItem } from "./model";
 import { PrimaryButton, useLotName, useName, useVariantLabel } from "./parts";
 import { Sheet } from "./Sheet";
-import { SheetToast, useUndoable } from "./toast";
+import { useUndoable } from "./toast";
 
 /** "Sorte ändern": gives a lot another variety, or none. A lot of that variety takes it in. */
 export function VariantSheet({
@@ -71,7 +71,7 @@ export function VariantForm({
       title={title}
       subtitle={t("variant.now", { variant: variantLabel(food, current) })}
       onClose={onClose}
-      above={<SheetToast />}
+      toasts
     >
       <form
         className="flex flex-col gap-[13px] overflow-y-auto"

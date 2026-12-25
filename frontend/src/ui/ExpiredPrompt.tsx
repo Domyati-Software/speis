@@ -17,7 +17,7 @@ import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "./parts"
 import { SetDateSheet } from "./SetDateSheet";
 import { Sheet } from "./Sheet";
 import { partName, useStockAction } from "./StockCard";
-import { SheetToast, useToast, useUndoable } from "./toast";
+import { useToast, useUndoable } from "./toast";
 
 const laterKey = (householdId: string) => `speis.expired.later.${householdId}`;
 
@@ -194,7 +194,7 @@ export function ExpiredSheet({
       }
       label={t("flows.expired.label")}
       onClose={onLater}
-      above={<SheetToast />}
+      toasts
     >
       <div
         className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-note leading-snug ${

@@ -1736,8 +1736,7 @@
       "fewer": "Eine Portion weniger",
       "more": "Eine Portion mehr",
       "done": "Fertig gekocht",
-      "cooked": "{{name}} gekocht",
-      "cookedShort": "Rezept gekocht"
+      "cooked": "{{name}} gekocht"
     },
     "edit": {
       "titleNew": "Neues Rezept",

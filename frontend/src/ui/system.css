@@ -14,6 +14,9 @@
   --frame-narrow: 48rem;
   /* The one centred column of a focused task, at every width. */
   --frame-task: 36rem;
+  /* The top of the screen, where every toast appears. The tallest one, three lines of message above
+     its buttons, just fits. A sheet that shows toasts starts below it. */
+  --toast-place: calc(130px + env(safe-area-inset-top));
   /* How long the parts of a page take to arrive, and how far apart they start. */
   --rise: 320ms;
   --stagger: 40ms;
