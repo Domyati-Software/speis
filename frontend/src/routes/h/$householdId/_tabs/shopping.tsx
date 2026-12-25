@@ -6,7 +6,6 @@ import { useVariantChips } from "../../../../add/variants";
 import { normalizeVariant } from "../../../../data/apply";
 import {
   shoppingCheckCommand,
-  shoppingClaimCommand,
   shoppingQuantityCommand,
   shoppingRemoveCommand,
   shoppingVariantCommand,
@@ -48,6 +47,7 @@ import {
 } from "../../../../ui/parts";
 import { Sheet } from "../../../../ui/Sheet";
 import { ShoppingAdd } from "../../../../ui/ShoppingAdd";
+import { ClaimButton, ClaimedBy, ShoppingMode } from "../../../../ui/ShoppingMode";
 import { Stepper } from "../../../../ui/Stepper";
 import { useUndoable } from "../../../../ui/toast";
 import { useOnline } from "../../../../ui/useOnline";
@@ -72,6 +72,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
   const foods = useFoodMap(householdId);
   const categories = useCategories(householdId) ?? [];
   const name = useName();
+  const language = useLanguage();
   const names = new Map(categories.map((c) => [c.key, name(c.name)]));
   const [saved, setSaved] = useState(() => readOrder(householdId));
   const order = orderedKeys([...names.keys()], saved);
@@ -82,9 +83,9 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
       return true;
     }
   });
-  const groups = grouped ? aisles(items, foods, order) : [];
-  const active = groups.map(([key]) => key).filter(Boolean);
   const open = items.filter((item) => !item.checked);
+  const groups = grouped ? aisles(open, foods, order) : [];
+  const active = groups.map(([key]) => key).filter(Boolean);
   const basket = items.filter((item) => item.checked);
   const trip = useTrips(householdId, { live: true });
   const together = (useHousehold(householdId).data?.members.length ?? 0) > 1;
@@ -93,6 +94,16 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
   const [asking, setAsking] = useState(false);
   const tripRunning = trip.trips.length > 0;
   const first = notice[0];
+  const others = trip.trips.filter((shopper) => !shopper.member.isYou);
+  const company =
+    others[0] && trip.trips[0]
+      ? t("shopping.trip.othersWithYou", {
+          names: new Intl.ListFormat(language, { type: "conjunction" }).format(
+            others.map((other) => other.member.name),
+          ),
+          time: clock(trip.trips[0].startedAt, language),
+        })
+      : null;
   const message = !online
     ? t("shopping.disconnected")
     : first && notice.length === 1 && first.added
@@ -108,6 +119,64 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
       setAsking(true);
     }
   };
+  const [leftTrip, setLeftTrip] = useState<string | null>(null);
+  const [ending, setEnding] = useState(false);
+  const mine = trip.mine?.startedAt;
+  const endTrip = () => {
+    setEnding(true);
+    return change(trip.end).finally(() => setEnding(false));
+  };
+  const showChange = () => {
+    const row = Array.from(document.querySelectorAll<HTMLElement>("[data-shopping]")).find(
+      (row) => row.dataset.shopping === target?.item.id,
+    );
+    row?.querySelector<HTMLInputElement>("input[type=checkbox]")?.focus({ preventScroll: true });
+  };
+  const liveNotice = (
+    <>
+      <button
+        type="button"
+        disabled={!target || !online}
+        className="pressable h-11 w-full truncate empty:hidden rounded-xl px-2 text-sm font-bold text-brand-ink enabled:bg-brand-soft"
+        onClick={showChange}
+      >
+        {message}
+      </button>
+      <span className="sr-only" role="status" aria-atomic="true">
+        {message}
+      </span>
+    </>
+  );
+  if (mine && mine !== leftTrip) {
+    return (
+      <AnchoredShopping key="mode" local={local}>
+        <ShoppingMode
+          householdId={householdId}
+          items={items}
+          sections={(open) =>
+            grouped
+              ? aisles(open, foods, order).map(([key, rows]) => ({
+                  key,
+                  title: names.get(key) ?? t("shopping.other"),
+                  rows,
+                }))
+              : [{ key: "all", title: null, rows: open }]
+          }
+          company={company}
+          notice={together && liveNotice}
+          busy={ending}
+          onDone={() => {
+            // Without a connection the trip runs on, but the list must not be a trap.
+            void endTrip().then(() => {
+              setLeftTrip(mine);
+              window.scrollTo({ top: 0, behavior: "instant" });
+            });
+          }}
+          onUnpack={() => void endTrip()}
+        />
+      </AnchoredShopping>
+    );
+  }
   const row = (item: ShoppingItem) => (
     <Row
       key={item.id}
@@ -132,7 +201,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
         </div>
         <FridgeCheckLink householdId={householdId} />
       </header>
-      {together && <TripBar trip={trip} online={online} />}
+      {(together || open.length > 0) && <TripBar trip={trip} online={online} alone={!together} />}
       <ShoppingAdd householdId={householdId} items={shopping.data ?? []} />
 
       {open.length > 0 && (
@@ -177,24 +246,7 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
           data-motion="still"
           className="sticky top-[calc(4rem+env(safe-area-inset-top))] z-10 h-11 bg-canvas lg:top-[calc(5rem+env(safe-area-inset-top))]"
         >
-          <button
-            type="button"
-            disabled={!target || !online}
-            className="pressable h-11 w-full truncate rounded-xl px-2 text-sm font-bold text-brand-ink enabled:bg-brand-soft"
-            onClick={() => {
-              const row = Array.from(
-                document.querySelectorAll<HTMLElement>("[data-shopping]"),
-              ).find((row) => row.dataset.shopping === target?.item.id);
-              row
-                ?.querySelector<HTMLInputElement>("input[type=checkbox]")
-                ?.focus({ preventScroll: true });
-            }}
-          >
-            {message}
-          </button>
-          <span className="sr-only" role="status" aria-atomic="true">
-            {message}
-          </span>
+          {liveNotice}
         </div>
       )}
       {shopping.isPending ? (
@@ -276,9 +328,21 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
   );
 }
 
+function clock(at: string, language: string) {
+  return new Date(at).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+}
+
 /** "Anna ist einkaufen, seit 17:40" for everyone, with Fertig for the shopper. Without a trip
  * of your own, starting one. */
-function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: boolean }) {
+function TripBar({
+  trip,
+  online,
+  alone,
+}: {
+  trip: ReturnType<typeof useTrips>;
+  online: boolean;
+  alone: boolean;
+}) {
   const { t } = useTranslation();
   const language = useLanguage();
   const change = useServerChange();
@@ -306,15 +370,12 @@ function TripBar({ trip, online }: { trip: ReturnType<typeof useTrips>; online: 
       <div className="flex flex-col gap-1.5">
         {startButton}
         <span className="mx-1 text-note font-semibold text-ink-2">
-          {t("shopping.trip.startHint")}
+          {t(alone ? "shopping.trip.aloneHint" : "shopping.trip.startHint")}
         </span>
       </div>
     );
   }
-  const time = new Date(first.startedAt).toLocaleTimeString(language, {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const time = clock(first.startedAt, language);
   const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
     others.map((other) => other.member.name),
   );
@@ -459,17 +520,7 @@ function Row({
                 {item.addedBy && <Avatar member={item.addedBy} size={18} />}
               </span>
             )}
-            {claimer && (
-              <span
-                data-hue={claimer.hue}
-                className="mt-0.5 flex items-center gap-1.5 text-note font-extrabold text-[var(--af)]"
-              >
-                <Avatar member={claimer} size={16} />
-                {claimer.isYou
-                  ? t("shopping.claim.you")
-                  : t("shopping.claim.other", { name: claimer.name })}
-              </span>
-            )}
+            {claimer && <ClaimedBy member={claimer} />}
           </span>
         </button>
         {!item.checked && (
@@ -483,26 +534,12 @@ function Row({
             more={t("add.more")}
           />
         )}
-        {claims && !item.checked && !item.claimedBy && (
-          <button
-            type="button"
-            aria-label={t("shopping.claim.takeLabel", { name: item.name })}
-            onClick={() => send(shoppingClaimCommand(item, true))}
-            className="pressable action-outline action-inline col-start-2 col-end-4 justify-self-start shrink-0 whitespace-nowrap"
-          >
-            {t("shopping.claim.take")}
-          </button>
-        )}
-        {claimer?.isYou && (
-          <button
-            type="button"
-            aria-label={t("shopping.claim.releaseLabel", { name: item.name })}
-            onClick={() => send(shoppingClaimCommand(item, false))}
-            data-tone="quiet"
-            className="pressable action-text col-start-2 col-end-4 justify-self-start shrink-0 whitespace-nowrap text-note"
-          >
-            {t("shopping.claim.release")}
-          </button>
+        {claims && (
+          <ClaimButton
+            item={item}
+            householdId={householdId}
+            className="col-start-2 col-end-4 justify-self-start shrink-0"
+          />
         )}
       </div>
       {editing && (

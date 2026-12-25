@@ -107,9 +107,11 @@ export function shoppingVariantOptions(
 export function ShoppingAdd({
   householdId,
   items,
+  autoFocus = false,
 }: {
   householdId: string;
   items: readonly ShoppingItem[];
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation();
   const name = useName();
@@ -248,6 +250,8 @@ export function ShoppingAdd({
           <span className="sr-only">{t("shopping.addLabel")}</span>
           <input
             ref={input}
+            // biome-ignore lint/a11y/noAutofocus: only where a tap just asked for this field
+            autoFocus={autoFocus}
             value={text}
             onChange={(event) => {
               setText(event.target.value);

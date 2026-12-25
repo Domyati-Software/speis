@@ -464,9 +464,18 @@
       "lastSeen_one": "Last seen {{count}} day ago",
       "lastSeen_other": "Last seen {{count}} days ago"
     },
+    "mode": {
+      "left_one": "{{count}} to go",
+      "left_other": "{{count}} to go",
+      "allInBasket": "All in the basket",
+      "doneTitle": "You've got everything",
+      "doneBody": "Unpack at home and it goes into your stock.",
+      "forgot": "Forgot something?"
+    },
     "trip": {
       "start": "I'm shopping",
       "startHint": "The others get a heads-up and can still add to the list.",
+      "aloneHint": "Shows the list large, to tick off at the store.",
       "offline": "I'm shopping · needs a connection",
       "you": "You're shopping, since {{time}}",
       "others_one": "{{names}} is shopping, since {{time}}",

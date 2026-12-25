@@ -30,7 +30,6 @@ export function aisles(
   const groups = new Map(order.map((key) => [key, [] as ShoppingItem[]]));
   const other: ShoppingItem[] = [];
   for (const item of items) {
-    if (item.checked) continue;
     const category = item.foodId && foods?.get(item.foodId)?.category;
     ((category && groups.get(category)) || other).push(item);
   }

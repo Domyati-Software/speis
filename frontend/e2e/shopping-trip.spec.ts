@@ -56,7 +56,7 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await expect(question).toContainText("Wir sagen den anderen Bescheid.");
   await question.getByRole("button", { name: "Ja" }).click();
   await expect(question).toBeHidden();
-  await expect(anna.getByText(/^Du bist einkaufen, seit \d\d:\d\d/)).toBeVisible();
+  await expect(anna.getByRole("heading", { name: "Noch 1" })).toBeVisible();
 
   await ben.getByRole("link", { name: "Einkaufen" }).click();
   await expect(
@@ -102,6 +102,59 @@ test("Anna goes shopping, Ben sees it, they split the list, and Ben's addition r
   await anna.getByRole("checkbox", { name: /^Kaffee/ }).check();
   await expect(question).toBeHidden();
   await phone.close();
+});
+
+test("someone who lives alone ticks the list off in the shopping mode", async ({
+  page,
+  context,
+}) => {
+  const id = await signIn(page);
+  await page.getByRole("link", { name: "Einkaufen" }).click();
+  const start = page.getByRole("button", { name: "Ich bin einkaufen" });
+  await expect(page.getByRole("combobox", { name: "Etwas hinzufügen" })).toBeVisible();
+  await expect(start).toBeHidden();
+  await sendCommands(page, id, [
+    { type: "shopping_add", food_id: await foodId(page, id, "Milch"), quantity: 2 },
+    { type: "shopping_add", food_id: await foodId(page, id, "Brot") },
+    { type: "shopping_add", text: "Kerzen" },
+  ]);
+  await page.reload();
+  await start.click();
+  await expect(page.getByRole("heading", { name: "Noch 3" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mehr" })).toBeHidden();
+
+  // The whole row ticks, and the emptied aisle leaves the list.
+  await page.getByText("Milch", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Noch 2" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Milchprodukte & Eier" })).toBeHidden();
+  const basket = page.getByRole("button", { name: "Im Korb · 1" });
+  await basket.click();
+  await page.getByRole("checkbox", { name: "Milch×2" }).uncheck();
+  await expect(page.getByRole("heading", { name: "Milchprodukte & Eier" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Noch was vergessen?" }).click();
+  const field = page.getByRole("combobox", { name: "Etwas hinzufügen" });
+  await expect(field).toBeFocused();
+  await field.fill("Servietten");
+  await field.press("Enter");
+  await expect(page.getByRole("heading", { name: "Noch 4" })).toBeVisible();
+
+  // Without a connection the trip cannot end, but the normal list still comes back.
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await expect(page.getByRole("heading", { name: "Einkaufen" })).toBeVisible();
+  await expect(page.getByText(/^Du bist einkaufen, seit \d\d:\d\d/)).toBeVisible();
+  await context.setOffline(false);
+  await page.reload();
+
+  for (const name of ["Milch×2", "Brot", "Kerzen", "Servietten"]) {
+    await page.getByRole("checkbox", { name }).check();
+  }
+  await expect(page.getByRole("heading", { name: "Alles im Korb" })).toBeVisible();
+  const ended = saved(page, "DELETE", "/shopping/trip");
+  await page.getByRole("link", { name: "Jetzt auspacken" }).click();
+  await ended;
+  await expect(page).toHaveURL(/\/add\?basket=true/);
 });
 
 test("visible aisles move in one tap and keep their order after reload", async ({ page }) => {
