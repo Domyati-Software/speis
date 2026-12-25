@@ -541,6 +541,8 @@
     "signOut": "Sign out",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
+    "inviteExpired": "This invite has expired.",
+    "inviteAgain": "Create a new invite",
     "inviteValid": "Anyone with the link can join until the end of {{day}}.",
     "yours": "Your households",
     "hub": {
@@ -1128,6 +1130,38 @@
       "body": "Kitchen legend. A thousand items in sight — your trash can barely knows you."
     }
   },
+  "shareCard": {
+    "share": "Share",
+    "save": "Save picture",
+    "copy": "Copy picture",
+    "imageCopied": "Picture copied",
+    "textCopied": "Copied as text",
+    "shareFailed": "Sharing didn't work. Save the picture and send it from there.",
+    "failed": "Couldn't create the picture.",
+    "monthly": {
+      "title": "Share your savings",
+      "saved": "saved",
+      "rescued_one": "item rescued",
+      "rescued_other": "items rescued",
+      "avoided_one": "not bought twice",
+      "avoided_other": "not bought twice",
+      "combined_one": "rescued or not bought twice",
+      "combined_other": "rescued or not bought twice",
+      "used": "eaten or frozen"
+    },
+    "milestone": {
+      "title": "Share milestone",
+      "line": "Our kitchen has no more blind spots."
+    },
+    "invite": {
+      "open": "Show QR code",
+      "title": "Invite card",
+      "subtitle": "Hold it up to be scanned, or send it.",
+      "heading": "Join our household",
+      "hint": "Scan the code with your phone camera",
+      "validUntil": "Valid until the end of {{day}}"
+    }
+  },
   "flows": {
     "update": {
       "ready": "A new version is ready.",
@@ -1340,8 +1374,31 @@
       "rescuedKicker": "Your savings",
       "howCalculated": "How it's calculated",
       "saved": "Food value",
-      "rescuedItems_one": "{{count}} item saved or skipped",
-      "rescuedItems_other": "{{count}} items saved or skipped",
+      "rescued": {
+        "period": {
+          "month": "this month",
+          "3m": "in the last 3 months",
+          "year": "in the last 12 months"
+        },
+        "pastPeriod": {
+          "month": "in {{month}}",
+          "3m": "in the 3 months to {{month}}",
+          "year": "in the 12 months to {{month}}"
+        },
+        "headline_one": "{{count}} item rescued {{period}}",
+        "headline_other": "{{count}} items rescued {{period}}",
+        "combined_one": "{{count}} item rescued or not bought twice {{period}}",
+        "combined_other": "{{count}} items rescued or not bought twice {{period}}",
+        "onlyAvoided_one": "{{count}} item not bought twice {{period}}",
+        "onlyAvoided_other": "{{count}} items not bought twice {{period}}",
+        "none": "Nothing rescued yet {{period}}",
+        "nonePast": "Nothing rescued {{period}}",
+        "avoided_one": "Plus {{count}} item not bought twice",
+        "avoided_other": "Plus {{count}} items not bought twice",
+        "including": "Including {{names}}",
+        "more_one": "{{count}} more food",
+        "more_other": "{{count}} more foods"
+      },
       "emptyHero": "Eat or freeze food near expiry, or skip a purchase you already have at home, to see your savings here.",
       "usageTitle": "What happened to your food",
       "usageHeadline": "{{pct}}% eaten or frozen",
@@ -1876,8 +1933,6 @@
       "fastMore": "Or none at all: let e-receipts arrive by email"
     },
     "swap": {
-      "title": "What you can",
-      "accent": "stop doing.",
       "elsewhere": "Elsewhere",
       "learnOld": "Fix the same receipt shorthand again next week",
       "learnNew": "Correct it once, for everyone",
@@ -1894,10 +1949,12 @@
       "restockOld": "Remember what ran out and write it down",
       "restockNew": "The last one lists itself",
       "restockBody": "Use up the last carton and it is on the shared shopping list. A spare at home keeps it off.",
+      "cookNew": "Cooking updates your kitchen",
+      "cookBody": "When dinner is done, say what ran out and what is left. Speis adjusts your stock and can put the leftovers in the fridge.",
       "botsNew": "Ask the AI you already use",
       "botsBody": "Gemini, ChatGPT and Claude can check your stock, match your recipes and add to the list.",
-      "botsMore": "See an example chat",
-      "note": "Compared with the public product pages of 16 pantry and shopping apps on 24 December 2026. Not every point applies to every app.",
+      "syncNew": "Speis asks before it is wrong",
+      "syncBody": "A kitchen changes without anyone telling the app. Speis asks about food nobody has confirmed for a while. One tap answers: still here, less or gone.",
       "notTitle": "When Speis isn’t the right pick",
       "notNutrition": "You want calories, macros or a weekly meal plan. Speis tracks what’s at home.",
       "notStores": "You shop outside Germany and Austria. Other receipts only work when Speis can read every price.",
@@ -1919,9 +1976,9 @@
       "defaultEstimate": "Est. {{days}} days",
       "dateQuestion": "When’s the best-before date?",
       "inDays": "In {{days}} days",
-      "nextReceipt": "Maya’s next receipt",
+      "nextReceipt": "Your next receipt",
       "matched": "Learned for your fridge",
-      "continue": "See Maya’s receipt",
+      "continue": "See the next receipt",
       "estimate": "~{{days}} days"
     },
     "journey": {
@@ -1930,31 +1987,22 @@
     },
     "ocr": {
       "when": "Saturday · 11:20 am",
-      "title": "Maya unpacks. You scan the receipt.",
-      "body": "Speis remembers your match on Maya’s next receipt.",
+      "title": "You unpack. Speis reads the receipt.",
+      "body": "Speis recognises your match from last time on this receipt.",
       "mockHeader": "Receipt read · {{count}} items",
-      "label": "Maya’s receipt",
+      "label": "Saturday’s receipt",
       "viewStock": "See what’s left three days later",
       "fridgeEstimate": "Fridge · ~{{days}} days",
       "fromDates": "From your dates"
     },
-    "ereceipts": {
-      "ocrTitle": "Photograph a receipt",
-      "ocrBody": "Speis reads photos of receipts from {{stores}}. You can also use a screenshot from the EDEKA app or a Lidl Plus receipt.",
-      "pdfTitle": "Upload a PDF receipt",
-      "pdfBody": "Save the digital receipt from your supermarket app and open the PDF in Speis. This works with {{stores}}.",
-      "mailTitle": "Forward by email",
-      "mailBody": "Send digital receipts from {{stores}} to your household’s Speis address. Set up an email forwarding rule to do this automatically.",
-      "storesLabel": "Supported stores"
-    },
     "shopping": {
       "when": "Tuesday · 5:42 pm",
-      "title": "Maya stops at the store.",
-      "body": "Her list knows what’s still at home.",
+      "title": "You stop at the store.",
+      "body": "Your list knows what’s still at home.",
       "packed": "Picked up by you",
-      "mockStatus": "Maya’s at the store",
+      "mockStatus": "Shared list · live",
       "apples": "Apples",
-      "maya": "Picked up by Maya",
+      "inCart": "Already in the cart",
       "bread": "Sourdough bread",
       "needed": "Still needed",
       "basil": "Fresh basil",
@@ -1963,7 +2011,7 @@
       "mockSaved": "~€1.79 saved",
       "progress": "{{have}} of {{count}} packed",
       "recipeItem": "From your recipe",
-      "restocked": "The milk you finished is already on her list.",
+      "restocked": "This morning’s milk is already on your list.",
       "ask": "Plan tonight’s dinner",
       "minimum": "Auto-added · 0 of 1 left",
       "skip": "Skip"
@@ -1972,15 +2020,15 @@
       "when": "Tuesday · 5:45 pm",
       "title": "What’s for",
       "accent": "dinner?",
-      "body": "Ask your usual AI before Maya checks out.",
+      "body": "Ask your usual AI before checkout.",
       "examples": "Example questions",
       "mockConnected": "Example chat with Speis",
       "dinnerQuestion": "What can we make with those tomatoes?",
       "stockQuestion": "Do we still have milk?",
       "stockAnswer": "Yes, there’s whole milk with about {{time}} left.",
       "listQuestion": "Can you add Parmesan to the list?",
-      "listAnswer": "Parmesan added to Maya’s list.",
-      "outOfMilk": "You used the last carton. Milk is on Maya’s list.",
+      "listAnswer": "Parmesan added to your shared list.",
+      "outOfMilk": "You used the last carton. Milk is on your shared list.",
       "packed": "You’ve already packed the Parmesan.",
       "saved": "Your recipes",
       "missing": "Missing",
@@ -2006,7 +2054,7 @@
     },
     "kitchen": {
       "when": "Tuesday · 8:10 am",
-      "title": "What do we",
+      "title": "What do you",
       "accent": "still have?",
       "body": "The last of the milk goes into your coffee.",
       "name": "Our kitchen",
@@ -2020,7 +2068,7 @@
       "pasta": "Penne",
       "garlic": "Garlic",
       "oatMilk": "Oat milk",
-      "empty": "The empty carton is on Maya’s list.",
+      "empty": "The empty carton is on your shopping list.",
       "stillMilk": "Any milk left?",
       "usually": "You buy milk every 3 days",
       "sat": "Sat",
@@ -2036,7 +2084,7 @@
       "cheese": "Parmesan",
       "view": "View shopping list",
       "readyTitle": "Pasta it is.",
-      "readyBody": "Maya gets the Parmesan. You save tomorrow’s lunch.",
+      "readyBody": "Parmesan is on the list. You save tomorrow’s lunch.",
       "lunch": "Lunch is ready, too.",
       "saved": "One portion of pasta goes back into the fridge.",
       "save": "Save a portion for tomorrow",
@@ -2044,6 +2092,22 @@
       "portion": "1 portion · Tomorrow",
       "used": "Used up",
       "back": "Back to recipe"
+    },
+    "check": {
+      "when": "Sunday · 10:15 am",
+      "title": "Is that",
+      "accent": "still right?",
+      "body": "Someone ate the yogurt and told nobody. Speis asks, you tap.",
+      "yogurt": "Yogurt",
+      "gone": "Gone",
+      "again": "Check again",
+      "also": "Speis also asks",
+      "shopWhen": "After a shop",
+      "shopAsk": "Still have the open milk from Saturday?",
+      "pushWhen": "In your reminder",
+      "pushAsk": "Yogurt expires today. Also: is the milk still there?",
+      "freezerWhen": "From the freezer",
+      "freezerAsk": "Ice cream has been frozen for 4 months. Eat it this week?"
     },
     "faq": {
       "title": "Common questions",

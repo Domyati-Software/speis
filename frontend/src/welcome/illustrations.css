@@ -1,7 +1,8 @@
 .kitchen-stock,
 .receipt-result,
 .shopping-preview,
-.assistant-chat {
+.assistant-chat,
+.check-card {
   border-radius: 24px;
   color: #183c2b;
   background: #fffef9;
@@ -26,7 +27,8 @@
   border-top: 1px solid #dee6db;
 }
 .receipt-result > strong,
-.shopping-preview strong {
+.shopping-preview strong,
+.check-card > strong {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -47,8 +49,36 @@
   align-content: center;
   justify-items: center;
   padding: clamp(32px, 4vw, 56px) 7%;
-  border-radius: 36px;
   color: #19392a;
+}
+
+.shopping-progress progress,
+.check-card progress {
+  height: 7px;
+  appearance: none;
+  border: none;
+  background: #dfeadd;
+  border-radius: 999px;
+  overflow: hidden;
+}
+:is(.shopping-progress, .check-card) progress::-webkit-progress-bar {
+  background: #dfeadd;
+}
+:is(.shopping-progress, .check-card) progress::-webkit-progress-value {
+  background: #147247;
+  border-radius: 999px;
+}
+:is(.shopping-progress, .check-card) progress::-moz-progress-bar {
+  background: #147247;
+}
+.recipe-undo,
+.check-again {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 740;
 }
 
 .demo-view {
@@ -74,12 +104,21 @@
   .assistant-reply,
   .leftover-result,
   .restock-link,
+  .check-lot,
+  .check-done,
   .grocery-bag > span > svg {
     animation: match-receipt 300ms ease-out;
   }
 }
 .site-landing
-  :is(.assistant-chat, .shopping-preview, .kitchen-stock, .recipe-paper, .receipt-result)
+  :is(
+    .assistant-chat,
+    .shopping-preview,
+    .kitchen-stock,
+    .recipe-paper,
+    .receipt-result,
+    .check-card
+  )
   :focus-visible {
   outline: 3px solid #14613b;
   outline-offset: 3px;

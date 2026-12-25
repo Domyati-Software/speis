@@ -20,7 +20,7 @@ const daysSinceShop = 3;
 
 export function useDemoFoods(scan: Scan) {
   const { t } = useTranslation();
-  // Visitors can follow Maya's receipt without first trying the hero.
+  // Visitors can follow the story's receipt without first trying the hero.
   const learned = scan?.days ? scan.product : "milk";
   const correctedDays = scan?.days ?? products.milk.dates[0];
 

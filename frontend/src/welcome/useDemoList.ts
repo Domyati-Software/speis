@@ -2,7 +2,7 @@ import { useState } from "react";
 
 export const questions = ["dinner", "stock", "list"] as const;
 export type Question = (typeof questions)[number];
-type ItemState = "needed" | "maya" | "you";
+type ItemState = "needed" | "other" | "you";
 export type DemoList = {
   apples: ItemState;
   bread: ItemState;
@@ -12,7 +12,7 @@ export type DemoList = {
 };
 
 export function useDemoList() {
-  const [list, setList] = useState<DemoList>({ apples: "maya", bread: "needed", basil: "needed" });
+  const [list, setList] = useState<DemoList>({ apples: "other", bread: "needed", basil: "needed" });
   const [question, setQuestion] = useState<Question>("dinner");
 
   function pack(id: keyof DemoList, checked: boolean) {

@@ -1,0 +1,176 @@
+.check-scene {
+  display: grid;
+  grid-template-columns: minmax(0, min(340px, 55%)) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(20px, 3vw, 36px);
+  padding: clamp(28px, 4vw, 52px) clamp(20px, 5%, 44px);
+  color: #19392a;
+  background:
+    radial-gradient(#0d2f2112 1.5px, transparent 1.5px) 0 0 / 18px 18px,
+    #fde6dc;
+}
+.check-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  min-height: 356px;
+  padding: 20px 22px 22px;
+}
+.check-card > strong span {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #e7f6e1;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.check-card progress {
+  display: block;
+  width: 100%;
+  margin-block: 2px 22px;
+}
+.check-ask {
+  display: grid;
+  align-items: center;
+}
+.check-lot {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+/* Floated, the name is laid out with the rest and not on the border. It comes first for a screen
+   reader, and the food's picture stands above it. */
+.check-lot > :nth-child(2) {
+  order: -1;
+}
+.check-lot legend {
+  float: left;
+  width: 100%;
+  margin-top: 10px;
+  font: 600 26px / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.check-lot small {
+  min-height: 2.9em;
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.45;
+  color: #48604e;
+}
+.check-lot > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+}
+.check-lot button {
+  min-height: 52px;
+  padding: 6px 4px;
+  border: 2px solid var(--deep);
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  background: #fff;
+}
+.check-lot button[data-answer="still"] {
+  background: var(--lime);
+}
+.check-lot button:hover {
+  box-shadow: 3px 4px 0 var(--deep);
+  transform: translate(-1px, -2px);
+}
+.check-done {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  text-align: center;
+}
+.check-done > svg {
+  box-sizing: content-box;
+  padding: 13px;
+  border-radius: 50%;
+  color: var(--deep);
+  background: var(--lime);
+}
+.check-done > b {
+  font: 600 26px / 1.1 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.check-done ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  font-size: 14px;
+  font-weight: 620;
+  color: #48604e;
+}
+.check-done li b {
+  color: #183c2b;
+  font-weight: 850;
+}
+.check-moments .feature-label {
+  margin-bottom: 10px;
+  color: #30453b;
+}
+.check-moments ul {
+  display: grid;
+  gap: 10px;
+}
+.check-moments li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--deep);
+  border-radius: 18px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  background: #fffef9;
+}
+.check-moments svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #11633f;
+}
+.check-moments small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #48604e;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .check-lot button {
+    transition:
+      transform 0.15s,
+      box-shadow 0.15s;
+  }
+}
+@media (max-width: 1100px) {
+  .check-scene {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .check-card,
+  .check-moments {
+    width: min(100%, 400px);
+  }
+}
+@media (max-width: 359px) {
+  .check-scene {
+    padding-inline: 12px;
+  }
+  .check-card {
+    padding-inline: 14px;
+  }
+  .check-lot > div {
+    gap: 6px;
+  }
+}
