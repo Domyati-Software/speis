@@ -19,8 +19,15 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
     await add("Milch", 0),
   ]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
-  await page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
+  const unsure = page.getByRole("link", { name: /2 Sachen, bei denen wir unsicher sind/ });
+  // A to-do leads its page, above the search and the filters.
+  const [todo, search] = await Promise.all([
+    unsure.boundingBox(),
+    page.getByRole("searchbox").boundingBox(),
+  ]);
+  expect(todo && search && todo.y < search.y).toBe(true);
+  await unsure.click();
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
   await page.getByRole("button", { name: "Weg (unbekannt)", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
@@ -39,7 +46,7 @@ test("items nobody confirmed for weeks are unsure; a check sorts them out", asyn
     "aria-pressed",
     "true",
   );
-  await page.getByRole("link", { name: "Zurück zu Bald essen" }).click();
+  await page.getByRole("link", { name: "Zurück zur Startseite" }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
   await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/inventory`);
@@ -82,7 +89,7 @@ test("smart check shows why, snoozes skipped items, and offers full fridge check
     },
   ]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
   await expect(page.getByText("Kühlschrank · 1")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
@@ -144,7 +151,7 @@ test("low multi-container Less shows remaining count and cross-scope Undo leaves
     },
   ]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
   await expect(page.getByRole("heading", { name: "Milch" })).toBeVisible();
   await page.getByRole("button", { name: "Weniger", exact: true }).click();
@@ -232,7 +239,7 @@ test("counted lot with learned cadence opens pre-filled stepper sheet on Less", 
     },
   ]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.reload();
   await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
   await expect(page.getByRole("heading", { name: "Eier" })).toBeVisible();
@@ -289,7 +296,7 @@ test("Back button steps back through Still, Skip, and Gone including from Done",
     await add("Butter", 24),
   ]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Kühlschrank-Check · 3" }).click();
 
   // Card 1: Paprika — Back is not shown yet; tap Noch da by mistake.
@@ -355,7 +362,7 @@ test("drinks show Getrunken directly and Back restores from Done", async ({ page
       units: 1,
     },
   ]);
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Kühlschrank-Check · 1" }).click();
   const drunk = page.getByRole("button", { name: "Getrunken", exact: true });
   await expect(drunk).toBeVisible();
@@ -389,7 +396,7 @@ test("reclassification dismisses stale toast and keeps edits when undoing anothe
   });
   await sendCommands(page, householdId, [await add("Paprika", 25), await add("Frischkäse", 24)]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Kühlschrank-Check · 2" }).click();
 
   await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
@@ -445,7 +452,7 @@ test("detached toast Undo updates saved run and offline Back restores the card",
   });
   await sendCommands(page, householdId, [await add("Paprika", 25), await add("Frischkäse", 24)]);
 
-  await page.getByRole("link", { name: "Vorrat" }).click();
+  await page.getByRole("link", { name: "Vorrat", exact: true }).click();
   await page.getByRole("link", { name: "Kühlschrank-Check · 2" }).click();
 
   // Answer Paprika, detour to Add, click Undo while detached, then return to Check.

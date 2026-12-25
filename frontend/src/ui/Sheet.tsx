@@ -64,8 +64,9 @@ export function Sheet({
    * it. Its Close button, Escape and Back still close it. */
   guarded?: boolean;
   /** Start on the heading instead of the first control: for a list to browse that begins with a
-   * search field, where a phone would raise its keyboard over the list. */
-  focus?: "title";
+   * search field, where a phone would raise its keyboard over the list. Start on Close where the
+   * other controls wait for something to load. */
+  focus?: "title" | "close";
   /** A sheet that throws food away says so with its heading. */
   tone?: "danger";
   onClose: CloseOverlay;
@@ -84,7 +85,9 @@ export function Sheet({
   useSheetExit(wrapper);
   const opener = useRef<HTMLElement | null | undefined>(undefined);
   if (opener.current === undefined && typeof document !== "undefined") {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Focus on the body is no focus: the button that had it was disabled or is gone.
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
   }
 
   useEffect(() => {
@@ -142,7 +145,8 @@ export function Sheet({
     const last = focusables[focusables.length - 1];
     if (!first || !last) return;
     if (event.shiftKey) {
-      if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+      const active = document.activeElement;
+      if (active === first || active === dialog || !dialog.contains(active)) {
         event.preventDefault();
         last.focus();
       }
@@ -200,6 +204,7 @@ export function Sheet({
           <button
             type="button"
             data-sheet-close
+            data-autofocus={focus === "close" || undefined}
             className="pressable icon-button"
             aria-label={t("common.close")}
             onClick={onClose}

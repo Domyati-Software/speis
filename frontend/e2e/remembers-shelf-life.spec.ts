@@ -24,7 +24,7 @@ test("Intelligence opens remembered shelf lives for direct editing", async ({ pa
   await days.press("Enter");
   await expect(page.getByText("Butter · Kühlschrank: 30 Tage festgelegt")).toBeVisible();
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
-  await page.getByRole("link", { name: "Bald essen" }).click();
+  await page.getByRole("link", { name: "Zuhause" }).click();
 
   await expect(page.getByText("Was Speis sich merkt", { exact: true })).toHaveCount(0);
   const shortcut = page.getByRole("link", { name: "Speis Intelligence", exact: true });
@@ -52,7 +52,7 @@ test("Intelligence opens remembered shelf lives for direct editing", async ({ pa
   await expect(butter).toContainText("60 Tage · von dir festgelegt");
   await page.getByRole("button", { name: "Zurück", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}/intelligence`);
-  await page.getByRole("button", { name: "Zurück zu Bald essen", exact: true }).click();
+  await page.getByRole("button", { name: "Zurück zur Startseite", exact: true }).click();
   await expect(page).toHaveURL(`/h/${householdId}`);
   await expect(shortcut).toBeInViewport();
 });

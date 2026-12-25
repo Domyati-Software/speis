@@ -8,8 +8,8 @@ const WEEKDAYS = {
   de: ["So.", "Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa."],
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
 };
-const weekday = (offset: number, language: "de" | "en") =>
-  WEEKDAYS[language][new Date(`${householdDay(offset)}T00:00:00Z`).getUTCDay()] ?? "";
+const weekday = (date: string, language: "de" | "en") =>
+  WEEKDAYS[language][new Date(`${date}T00:00:00Z`).getUTCDay()] ?? "";
 
 const api = async (page: Page, path: string) => (await page.request.get(path)).json();
 const check = (page: Page, householdId: string) =>
@@ -38,8 +38,15 @@ async function stock(page: Page, householdId: string): Promise<{ skyr: Lot; brea
 
 async function newHousehold(page: Page, english = false, name?: string) {
   await fakePush(page, "default");
+  const earliest = householdDay(0);
   const householdId = await signIn(page, name);
+  const latest = householdDay(0);
   const lots = await stock(page, householdId);
+  // The days on offer count from the day the person joined, also after midnight.
+  const [first] = (await check(page, householdId)).options.days;
+  const joined = Temporal.PlainDate.from(first).subtract({ days: 3 });
+  expect([earliest, latest]).toContain(joined.toString());
+  const joinedPlus = (days: number) => joined.add({ days }).toString();
   if (english) {
     await page.request.put("/api/me", {
       headers: { origin: new URL(page.url()).origin },
@@ -47,7 +54,7 @@ async function newHousehold(page: Page, english = false, name?: string) {
     });
   }
   await page.reload();
-  return { householdId, ...lots };
+  return { householdId, joinedPlus, ...lots };
 }
 
 const offer = (page: Page) => page.getByRole("region", { name: "Erinnerungen" });
@@ -66,10 +73,10 @@ async function bookFromCard(page: Page, householdId: string, name: RegExp | stri
 test("a new household books one check before its next shop and cancels it on Home", async ({
   page,
 }) => {
-  const { householdId, skyr, bread } = await newHousehold(page);
+  const { householdId, joinedPlus, skyr, bread } = await newHousehold(page);
   const card = offer(page);
   const tick = card.getByRole("checkbox", {
-    name: `Vor dem Einkauf einmal nach Skyr fragen? ${weekday(3, "de")}, 8 Uhr`,
+    name: `Vor dem Einkauf einmal nach Skyr fragen? ${weekday(joinedPlus(3), "de")}, 8 Uhr`,
   });
   await expect(tick).not.toBeChecked();
   await page.screenshot({ path: test.info().outputPath("offer-de.png") });
@@ -79,12 +86,15 @@ test("a new household books one check before its next shop and cancels it on Hom
   await card.getByRole("checkbox", { name: /nach Skyr fragen/ }).uncheck();
   await bookFromCard(page, householdId, /nach Skyr fragen/);
   await card.getByRole("group", { name: "Welches Lebensmittel" }).getByText("Brot").click();
-  await card.getByRole("group", { name: "Welcher Tag" }).getByText(weekday(5, "de")).click();
+  await card
+    .getByRole("group", { name: "Welcher Tag" })
+    .getByText(weekday(joinedPlus(5), "de"))
+    .click();
   await expect
     .poll(async () => {
       return (await check(page, householdId)).booking;
     })
-    .toEqual({ lot: bread, day: householdDay(5), time: "08:00" });
+    .toEqual({ lot: bread, day: joinedPlus(5), time: "08:00" });
   await expect(card.getByRole("checkbox", { name: /nach Brot fragen/ })).toBeChecked();
   await page.screenshot({ path: test.info().outputPath("booked-de.png") });
 
@@ -92,7 +102,7 @@ test("a new household books one check before its next shop and cancels it on Hom
   await page.reload();
   const home = page.getByRole("region", { name: "Check vor dem Einkauf" });
   const booked = home.getByRole("checkbox", {
-    name: `Vor dem Einkauf einmal nach Brot fragen? ${weekday(5, "de")}, 8 Uhr`,
+    name: `Vor dem Einkauf einmal nach Brot fragen? ${weekday(joinedPlus(5), "de")}, 8 Uhr`,
   });
   await expect(booked).toBeChecked();
   await booked.uncheck();
@@ -105,22 +115,25 @@ test("a new household books one check before its next shop and cancels it on Hom
 test("the household's reminder settings show the booking and pause every reminder", async ({
   page,
 }) => {
-  const { householdId, skyr } = await newHousehold(page);
+  const { householdId, joinedPlus, skyr } = await newHousehold(page);
   await bookFromCard(page, householdId, /nach Skyr fragen/);
   expect((await check(page, householdId)).booking.lot).toEqual(skyr);
 
   await page.goto(`/h/${householdId}/settings/reminder`);
   await expect(
-    page.getByText(`Check vor dem Einkauf: Skyr, ${weekday(3, "de")}, 8 Uhr`),
+    page.getByText(`Check vor dem Einkauf: Skyr, ${weekday(joinedPlus(3), "de")}, 8 Uhr`),
   ).toBeVisible();
+  const earliest = householdDay(13);
   await page.getByRole("button", { name: "2 Wochen Pause" }).click();
+  await expect(page.getByText(/^Pausiert bis /)).toBeVisible();
+  const paused = (await api(page, "/api/me")).reminders_paused_until;
+  expect([earliest, householdDay(13)]).toContain(paused);
   const until = new Intl.DateTimeFormat("de", {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
-  }).format(new Date(`${householdDay(13)}T00:00:00Z`));
+  }).format(new Date(`${paused}T00:00:00Z`));
   await expect(page.getByText(`Pausiert bis ${until}`)).toBeVisible();
-  expect((await api(page, "/api/me")).reminders_paused_until).toBe(householdDay(13));
   await page.screenshot({ path: test.info().outputPath("paused-de.png") });
 
   await page.getByRole("button", { name: "Check absagen" }).click();
@@ -202,10 +215,10 @@ test("gone removes stock without restocking and undo brings it back", async ({ p
 });
 
 test("the check and its landing speak English to an English account", async ({ page }) => {
-  const { householdId, skyr } = await newHousehold(page, true);
+  const { householdId, joinedPlus, skyr } = await newHousehold(page, true);
   await expect(
     page.getByRole("region", { name: "Reminders" }).getByRole("checkbox", {
-      name: `Check Skyr once before shopping? ${weekday(3, "en")} at 8 AM.`,
+      name: `Check Skyr once before shopping? ${weekday(joinedPlus(3), "en")} at 8 AM.`,
     }),
   ).not.toBeChecked();
   await page.screenshot({ path: test.info().outputPath("offer-en.png") });

@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "../ui/Icon";
 
 export type Progress = { step: number; of: number };
 
@@ -30,9 +31,10 @@ export function Page({
             <button
               type="button"
               onClick={onBack}
-              className="pressable action-outline action-inline mr-auto"
+              aria-label={t("common.back")}
+              className="pressable nav-button mr-auto"
             >
-              {t("common.back")}
+              <Icon name="back" size={20} />
             </button>
           )}
           {headerAction}
@@ -63,8 +65,8 @@ export function Page({
   );
 }
 
-export function Heading({ title, body, icon }: { title: string; body: string; icon?: ReactNode }) {
-  const paragraphs = body.split("\n");
+export function Heading({ title, body, icon }: { title: string; body?: string; icon?: ReactNode }) {
+  const paragraphs = body?.split("\n") ?? [];
   return (
     <div>
       <div className="flex items-center gap-3.5">

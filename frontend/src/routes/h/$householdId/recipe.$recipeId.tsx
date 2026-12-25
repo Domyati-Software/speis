@@ -158,9 +158,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
       )}
       {recipe.steps && (
         <section className="border-t border-line px-1 pt-3 text-base leading-relaxed text-ink-3 [overflow-wrap:anywhere]">
-          <h2 className="m-0 mb-2 text-base font-extrabold text-ink">
-            {t("recipes.detail.steps")}
-          </h2>
+          <h2 className="section-title mb-2">{t("recipes.detail.steps")}</h2>
           <p className="m-0 whitespace-pre-line">{recipe.steps}</p>
         </section>
       )}
@@ -213,7 +211,7 @@ function IngredientRow({
           <Link
             to="/h/$householdId/shopping"
             params={{ householdId }}
-            className="text-note font-bold text-brand-ink no-underline"
+            className="pressable action-text -mr-2"
           >
             {t("recipes.detail.listed")}
           </Link>
@@ -243,7 +241,7 @@ function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCoo
   const unlisted = match.missing.filter((m) => !isListed(m.ingredient.foodId));
 
   return (
-    <div className="detail-bar flex flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+    <div className="detail-bar flex flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 lg:px-8 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
       <button type="button" onClick={onCook} className="pressable action-primary">
         <Icon name="pot" size={22} />
         {t("recipes.detail.cook")}
@@ -258,7 +256,7 @@ function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCoo
               t("recipes.detail.added", { count: unlisted.length }),
             )
           }
-          className="pressable flex min-h-[52px] items-center justify-center gap-2.5 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-brand-ink disabled:text-ink-2"
+          className="pressable action-outline"
         >
           <Icon name={unlisted.length === 0 ? "check" : "basket"} size={18} />
           {unlisted.length === 0 ? t("recipes.detail.allListed") : t("recipes.detail.addMissing")}

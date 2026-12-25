@@ -34,7 +34,8 @@
 .pantry-hero h1 > * {
   display: block;
 }
-.pantry-hero em {
+/* As specific as the highlighter rule in Landing.css, which pulls every other em outwards. */
+.pantry-hero h1 em {
   width: fit-content;
   margin-inline: auto;
   color: var(--accent);
@@ -71,6 +72,10 @@
   background: var(--tint);
   box-shadow: var(--hard);
   rotate: var(--turn);
+}
+.sticker-art {
+  display: grid;
+  place-items: center;
 }
 .hero-stickers .sticker:nth-child(1) {
   --tint: #ffd0c2;

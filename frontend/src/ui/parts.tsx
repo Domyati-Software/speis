@@ -67,6 +67,8 @@ const TILE_SIZE = {
     className: "size-[clamp(76px,14dvh,120px)] rounded-[26%] text-[clamp(26px,5dvh,40px)]",
     showLabel: true,
   },
+  /** As large as the place it is put in, such as a tile of the mosaic. */
+  fill: { className: "size-full rounded-xl text-lead", showLabel: false },
 };
 
 export function FoodIcon({
@@ -250,13 +252,14 @@ export function ExpiryStack({
   layout = "detail",
 }: {
   item: DatedItem;
-  layout?: "detail" | "row";
+  layout?: "detail" | "row" | "home";
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
   const today = useToday();
   const badge = expiryBadge(item, today, t, language);
-  const row = layout === "row";
+  const row = layout !== "detail";
+  const passed = isExpired(item, today);
   // Keep the German abbreviation next to the duration. Past dates retain their full caption.
   const short =
     row &&
@@ -266,11 +269,31 @@ export function ExpiryStack({
     !item.estimated &&
     !badge.check;
   const caption =
-    row && item.dateKind === "use_by" && item.expiresOn && !isExpired(item, today)
+    row && item.dateKind === "use_by" && item.expiresOn && !passed
       ? t("badge.useBy")
       : badge.caption;
+  const label = short ? (
+    <>
+      <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
+        {t("badge.bestBeforeShort")}
+      </span>
+      <span className="sr-only">{t("badge.bestBeforeLong")}</span>
+    </>
+  ) : (
+    caption
+  );
+  if (layout === "home") {
+    // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
+    const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
+    return (
+      <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
+        {caption && <span className={spelled}>{label}</span>}
+        <Pill badge={badge} />
+      </span>
+    );
+  }
   const placement = row
-    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-[54px]"
+    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-(--badge-indent,54px)"
     : "flex-col items-end gap-[3px]";
   return (
     <span
@@ -278,16 +301,7 @@ export function ExpiryStack({
     >
       {caption && (
         <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
-          {short ? (
-            <>
-              <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
-                {t("badge.bestBeforeShort")}
-              </span>
-              <span className="sr-only">{t("badge.bestBeforeLong")}</span>
-            </>
-          ) : (
-            caption
-          )}
+          {label}
         </span>
       )}
       <Pill badge={badge} />
@@ -503,19 +517,26 @@ export function Choice({
   on,
   onClick,
   large = false,
+  disabled = false,
+  label,
   children,
 }: {
   on: boolean;
   onClick: () => void;
   large?: boolean;
+  disabled?: boolean;
+  /** What a tap does, where the visible text only names the value. */
+  label?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      aria-label={label}
+      disabled={disabled}
       onClick={onClick}
-      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold tabular-nums disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
     >
       {children}
     </button>
@@ -562,11 +583,13 @@ export function Checkbox({
   checked,
   onChange,
   label,
+  size = "md",
   className,
   children,
 }: {
   checked: boolean;
   onChange: () => void;
+  size?: "md" | "lg";
   describedBy?: string;
   /** For a checkbox without visible text. */
   label?: string;
@@ -578,9 +601,11 @@ export function Checkbox({
       <span className="relative flex shrink-0">
         <span
           aria-hidden="true"
-          className={`flex size-6 items-center justify-center rounded-lg border-2 transition-colors duration-150 ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
+          className={`flex items-center justify-center border-2 transition-colors duration-150 ${size === "lg" ? "size-8 rounded-[10px]" : "size-6 rounded-lg"} ${checked ? "border-brand bg-brand text-white" : "border-ink-2/75"}`}
         >
-          {checked && <Icon name="check" size={16} strokeWidth={3} className="pop-in" />}
+          {checked && (
+            <Icon name="check" size={size === "lg" ? 21 : 16} strokeWidth={3} className="pop-in" />
+          )}
         </span>
         <input
           type="checkbox"
@@ -639,14 +664,24 @@ export function SwitchRow({
         onChange={(event) => !locked && onChange(event.target.checked)}
         className="sr-only"
       />
-      <span
-        aria-hidden="true"
-        className={`relative ${busy || locked ? "opacity-50" : ""} h-8 w-[52px] shrink-0 rounded-full transition-colors duration-150 motion-reduce:duration-0 ${checked ? "bg-brand" : "bg-bar-off"}`}
-      >
-        <span
-          className={`absolute top-[3px] size-[26px] rounded-full bg-white shadow-sm left-[3px] transition-transform duration-150 motion-reduce:duration-0 ${checked ? "translate-x-5" : ""}`}
-        />
+      <span className={busy || locked ? "opacity-50" : undefined}>
+        <SwitchMark on={checked} />
       </span>
     </label>
+  );
+}
+
+/** The drawn switch, for the element with `role="switch"` around it. `sm` sits in a toolbar. */
+export function SwitchMark({ on, size = "md" }: { on: boolean; size?: "sm" | "md" }) {
+  const small = size === "sm";
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative block shrink-0 rounded-full transition-colors duration-150 motion-reduce:duration-0 ${small ? "h-6 w-10" : "h-8 w-[52px]"} ${on ? "bg-brand" : "bg-bar-off"}`}
+    >
+      <span
+        className={`absolute top-[3px] left-[3px] rounded-full bg-white shadow-sm transition-transform duration-150 motion-reduce:duration-0 ${small ? "size-[18px]" : "size-[26px]"} ${on ? (small ? "translate-x-4" : "translate-x-5") : ""}`}
+      />
+    </span>
   );
 }

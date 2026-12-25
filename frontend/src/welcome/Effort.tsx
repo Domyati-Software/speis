@@ -63,14 +63,6 @@ function Tapes() {
   );
 }
 
-const swaps = [
-  ["learn", "people"],
-  ["mail", "mail"],
-  ["stores", "receipt"],
-  ["dates", "calendar"],
-  ["restock", "basket"],
-] as const;
-
 const step = (n: number) => ({ "--n": n }) as CSSProperties;
 
 function ScanTotal({ count, label }: { count: number; label: string }) {
@@ -135,55 +127,6 @@ export function Effort() {
             </a>
           </article>
         </div>
-        <h3 className="swap-title">
-          {t("landing.swap.title")} <em>{t("landing.swap.accent")}</em>
-        </h3>
-        <ul className="swaps">
-          {swaps.map(([key, icon], index) => (
-            <li key={key} className="swap" style={step(index)}>
-              <span className="swap-icon">
-                <Icon name={icon} size={24} />
-              </span>
-              <p className="swap-old">
-                <span className="swap-tag">{t("landing.swap.elsewhere")}</span>{" "}
-                {t(`landing.swap.${key}Old`)}
-              </p>
-              <strong className="swap-new">{t(`landing.swap.${key}New`)}</strong>
-              <p className="swap-body">{t(`landing.swap.${key}Body`)}</p>
-            </li>
-          ))}
-          <li className="swap swap-bonus">
-            <span className="swap-bots">
-              {(["gemini", "chatgpt", "claude"] as const).map((bot) => (
-                <img
-                  key={bot}
-                  src={`/assistant-icons/${bot}.svg`}
-                  alt=""
-                  width="34"
-                  height="34"
-                  loading="lazy"
-                />
-              ))}
-            </span>
-            <strong className="swap-new">{t("landing.swap.botsNew")}</strong>
-            <p className="swap-body">{t("landing.swap.botsBody")}</p>
-            <a className="effort-more" href="#assistant">
-              {t("landing.swap.botsMore")} <Icon name="down" size={18} />
-            </a>
-          </li>
-          <li className="swap swap-honest">
-            <strong className="swap-new">{t("landing.swap.notTitle")}</strong>
-            <ul className="swap-reasons">
-              {(["Nutrition", "Stores", "Receipt"] as const).map((reason) => (
-                <li key={reason} className="swap-reason">
-                  <Icon name="close" size={18} />
-                  {t(`landing.swap.not${reason}`)}
-                </li>
-              ))}
-            </ul>
-          </li>
-        </ul>
-        <p className="effort-note">{t("landing.swap.note")}</p>
       </div>
     </section>
   );

@@ -99,6 +99,11 @@ export type Prompt = "reminder_card" | "first_check";
 
 export type MonthStats = { eaten: number; frozen: number; discarded: number };
 export type MonthImpact = { savedCents: number; currency: string };
+export type LastMonthImpact = MonthImpact & {
+  /** The first day of the month the household's server counted. Missing in a cached household or
+   * from a server older than this field. */
+  month?: IsoDate;
+};
 
 export type Household = {
   id: string;
@@ -108,7 +113,7 @@ export type Household = {
   needsInvite: boolean;
   locations: Location[];
   thisMonth: MonthStats;
-  lastMonthDiscarded: number;
+  lastMonth: MonthStats;
   rescuedThisWeek: number;
   /** Weeks in a row in which someone kept the kitchen up to date. One quiet week is forgiven. */
   weekStreak: number;
@@ -117,7 +122,7 @@ export type Household = {
   /** Lifetime items added by this household, or null when stats could not be loaded. */
   totalAdded: number | null;
   impactThisMonth?: MonthImpact;
-  impactLastMonth?: MonthImpact;
+  impactLastMonth?: LastMonthImpact;
   /** A member's mail has reached the receipt address, so receipts by email are set up. */
   getsReceiptMail: boolean;
   autoAddEbons: boolean;
@@ -553,6 +558,15 @@ export function addMonths(date: IsoDate, months: number): IsoDate {
   const [y = 2026, m = 1, d = 1] = date.split("-").map(Number);
   const last = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
+/** The month the recap on Home is about, in the first three days of a new one. Null as long as
+ * the total is of an older month: the household can be in another timezone than the phone, and a
+ * cached total can be from before the month turned. */
+export function recapMonth(impact: LastMonthImpact | undefined, today: IsoDate): IsoDate | null {
+  const lastMonth = addMonths(`${today.slice(0, 8)}01` as IsoDate, -1);
+  if (!impact || impact.savedCents <= 0 || Number(today.slice(8)) > 3) return null;
+  return (impact.month ?? lastMonth) === lastMonth ? lastMonth : null;
 }
 
 export function daysBetween(from: IsoDate, to: IsoDate): number {

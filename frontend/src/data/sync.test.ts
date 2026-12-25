@@ -2,7 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
-import type { ApiMe, ApiRecipe, ApiStock, Command } from "./speis";
+import type { ApiMe, ApiRecipe, ApiStock, Command, ReceiptLink } from "./speis";
 import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
 
 let saved: OutboxEntry[];
@@ -67,6 +67,8 @@ const api: SyncData = {
   me: async () => user(),
   foods: async () => catalog,
   recipes: async () => [],
+  barcodes: async () => [],
+  receiptLinks: async () => [],
   stock: async () => server,
   send: async () => [],
 };
@@ -384,6 +386,69 @@ describe("sync across requests", () => {
     expect(atRemoval).toEqual([savedRecipe]);
   });
 
+  describe("a receipt line that was just linked", () => {
+    const link: Command = {
+      type: "link_receipt_text",
+      id: "link-1",
+      occurred_at: add.occurred_at,
+      text: "BIO LEICHTMILCH",
+      food_id: "milk",
+    };
+    const linked = { text: "BIO LEICHTMILCH", food_id: "milk" } as ReceiptLink;
+    const key = keys.receiptLinks(HOUSEHOLD);
+
+    /** A server whose list of lines answers when the test says so, and counts how often it is read. */
+    function linking(client: QueryClient) {
+      const lines = deferred<ReceiptLink[]>();
+      const state = { reads: 0 };
+      const data: SyncData = {
+        ...api,
+        receiptLinks: () => {
+          state.reads += 1;
+          return lines.promise;
+        },
+      };
+      return { sync: createSync(data, client, "anna"), lines, state };
+    }
+
+    it("stays in the outbox until the loaded list of lines has it", async () => {
+      const client = new QueryClient();
+      const { sync, lines, state } = linking(client);
+      client.setQueryData(key, []);
+      let atRemoval: unknown;
+      sync.subscribe(() => {
+        if (!sync.entries().length) atRemoval = client.getQueryData(key);
+      });
+      sync.enqueue(HOUSEHOLD, [{ command: link }]);
+      await vi.waitFor(() => expect(state.reads).toBe(1));
+      expect(sync.entries().map((entry) => entry.command.id)).toEqual(["link-1"]);
+      lines.resolve([linked]);
+      await sync.settled();
+      expect(atRemoval).toEqual([linked]);
+    });
+
+    it("is not overwritten by a read of the list that began before the server had it", async () => {
+      const client = new QueryClient();
+      const { sync, lines } = linking(client);
+      const early = deferred<ReceiptLink[]>();
+      const earlyRead = client.fetchQuery({ queryKey: key, queryFn: () => early.promise });
+      sync.enqueue(HOUSEHOLD, [{ command: link }]);
+      lines.resolve([linked]);
+      await sync.settled();
+      early.resolve([]);
+      await earlyRead.catch(() => undefined);
+      expect(client.getQueryData(key)).toEqual([linked]);
+    });
+
+    it("reads no list that nothing has loaded", async () => {
+      const { sync, state } = linking(new QueryClient());
+      sync.enqueue(HOUSEHOLD, [{ command: link }]);
+      await sync.settled();
+      expect(state.reads).toBe(0);
+      expect(sync.entries()).toEqual([]);
+    });
+  });
+
   it("flushes other households even if one cannot sync", async () => {
     const { sync, state, queryClient } = setUp();
     state.stockFails = true;
@@ -477,6 +542,16 @@ describe("sync across requests", () => {
     await sync.settled();
     expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
   });
+});
+
+it("finds the reports of the running month that phones saved before a month could be asked for", () => {
+  expect(keys.impact(HOUSEHOLD, "3m")).toEqual(["impact", HOUSEHOLD, "3m"]);
+  expect(keys.impact(HOUSEHOLD, "month", "2026-11-01")).toEqual([
+    "impact",
+    HOUSEHOLD,
+    "month",
+    "2026-11-01",
+  ]);
 });
 
 it("continues syncing other households when a former household disappears after accepting a batch", async () => {

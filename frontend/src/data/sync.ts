@@ -9,7 +9,10 @@ import { createOutbox, type OutboxEntry } from "./outbox";
 import type { ApiMe, ApiStock, Command, CommandResult, SpeisData } from "./speis";
 
 export type { OutboxEntry } from "./outbox";
-export type SyncData = Pick<SpeisData, "stock" | "foods" | "recipes" | "send" | "me">;
+export type SyncData = Pick<
+  SpeisData,
+  "stock" | "foods" | "recipes" | "barcodes" | "receiptLinks" | "send" | "me"
+>;
 
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
@@ -23,7 +26,9 @@ const householdKeys = {
   recipes: (h: string) => ["recipes", h] as const,
   history: (h: string, foodId: string) => ["history", h, foodId, "events"] as const,
   waste: (h: string, month: string) => ["waste", h, month] as const,
-  impact: (h: string, range: "month" | "3m" | "year") => ["impact", h, range] as const,
+  impact: (h: string, range: "month" | "3m" | "year", month?: string) =>
+    // Phones keep reports of the running month under the short key.
+    month ? (["impact", h, range, month] as const) : (["impact", h, range] as const),
   receiptShortcut: (h: string) => ["receiptShortcut", h] as const,
   imports: (h: string) => ["imports", h] as const,
   receiptAddress: (h: string) => ["receiptAddress", h] as const,
@@ -225,8 +230,9 @@ export function createSync(
 
   /**
    * Fetches the stock and, in the same step, drops the commands in `batch` from the outbox.
-   * Refresh changed foods and recipes before dropping their optimistic versions. Otherwise
-   * opening a just-saved recipe can initialize its editor with an empty draft.
+   * Refresh changed foods, recipes and links before dropping their optimistic versions. Otherwise
+   * opening a just-saved recipe can initialize its editor with an empty draft, and a line that
+   * was just linked leaves "What Speis remembers" for a moment, which closes its open sheet.
    */
   async function refresh(
     householdId: string,
@@ -247,10 +253,23 @@ export function createSync(
     const changesRecipes = batch.some(
       ({ command }) => command.type === "save_recipe" || command.type === "delete_recipe",
     );
-    const [stock, foods, recipes] = await Promise.all([
+    // Only a list of links that was loaded can show a link, so only that one is read again.
+    const linkLists = (
+      batch.some((e) => LINK_COMMANDS.has(e.command.type))
+        ? ([
+            [keys.barcodes(householdId), () => data.barcodes(householdId)],
+            [keys.receiptLinks(householdId), () => data.receiptLinks(householdId)],
+          ] as const)
+        : []
+    ).filter(([key]) => queryClient.getQueryState(key));
+    // A read of such a list that began before the server had this batch would end later and put
+    // the list back as it was. A read that begins from here on has the batch in it.
+    await Promise.all(linkLists.map(([queryKey]) => queryClient.cancelQueries({ queryKey })));
+    const [stock, foods, recipes, links] = await Promise.all([
       data.stock(householdId),
       changesFoods ? data.foods(householdId) : undefined,
       changesRecipes ? data.recipes(householdId) : undefined,
+      Promise.all(linkLists.map(async ([key, read]) => [key, await read()] as const)),
     ]);
     if (account !== session || revoked.has(householdId)) throw new Error("Session ended");
     // A write started after this background read. Its refresh takes priority.
@@ -258,6 +277,7 @@ export function createSync(
     queryClient.setQueryData(keys.stock(householdId), stock);
     if (foods) queryClient.setQueryData(keys.foods(householdId), foods);
     if (recipes) queryClient.setQueryData(keys.recipes(householdId), recipes);
+    for (const [key, list] of links) queryClient.setQueryData(key, list);
     if (contained.size === 0) return stock;
     // A receipt taken in this batch is gone from the server, applied or rejected: drop it from
     // the waiting list before its take leaves the outbox, which hides it until now.
@@ -277,13 +297,11 @@ export function createSync(
     // The shopping list lives in the stock just set, so a list change refetches nothing else.
     if (batch.every((e) => e.command.type.startsWith("shopping_"))) return stock;
     const removed = batch.some((e) => e.command.type === "delete_food");
-    const links = batch.some((e) => LINK_COMMANDS.has(e.command.type));
     for (const key of [
       keys.household(householdId),
       // What the check offers depends on the food at home.
       keys.firstCheck(householdId),
       ...(foods ? [] : [keys.foods(householdId)]),
-      ...(links ? [keys.barcodes(householdId), keys.receiptLinks(householdId)] : []),
       ["history", householdId],
       ["impact", householdId],
       ["waste", householdId],

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { firstReceiptSeen, rememberFirstReceipt } from "../data/device";
+import { firstReceiptMark, receiptStepsMark } from "../data/device";
 import { foodChoice } from "../test/fixtures";
 import type { Location } from "../ui/model";
 import {
+  awaitsFirstReceipt,
   hideFirstReceiptRecap,
-  recapsFirstReceipt,
   receiptRecap,
   recordFirstReceipt,
 } from "./firstReceipt";
@@ -70,7 +70,7 @@ describe("receiptRecap", () => {
   });
 });
 
-describe("recapsFirstReceipt", () => {
+describe("awaitsFirstReceipt", () => {
   beforeEach(() => {
     const stored = new Map<string, string>();
     vi.stubGlobal("localStorage", {
@@ -88,20 +88,20 @@ describe("recapsFirstReceipt", () => {
     [null, false],
     [undefined, false],
   ])("a household with %s items behind it: %s", (totalAdded, recaps) => {
-    expect(recapsFirstReceipt("home", totalAdded)).toBe(recaps);
+    expect(awaitsFirstReceipt("home", totalAdded)).toBe(recaps);
   });
 
   it("recaps once per household on a device", () => {
-    rememberFirstReceipt("home");
+    firstReceiptMark("home").set();
 
-    expect(recapsFirstReceipt("home", 3)).toBe(false);
-    expect(recapsFirstReceipt("other", 3)).toBe(true);
+    expect(awaitsFirstReceipt("home", 3)).toBe(false);
+    expect(awaitsFirstReceipt("other", 3)).toBe(true);
   });
 
   it("stays quiet on a device that cannot remember having shown it", () => {
     vi.unstubAllGlobals();
 
-    expect(recapsFirstReceipt("home", 0)).toBe(false);
+    expect(awaitsFirstReceipt("home", 0)).toBe(false);
   });
 });
 
@@ -120,20 +120,40 @@ describe("recordFirstReceipt", () => {
   });
 
   it("remembers the household and returns an undo callback that rolls both back", () => {
-    const undo = recordFirstReceipt("home", [entry("milk")], 0);
+    const undo = recordFirstReceipt("home", [entry("milk")], 0, true);
 
     expect(undo).not.toBeNull();
-    expect(firstReceiptSeen("home")).toBe(true);
-    expect(recordFirstReceipt("home", [entry("milk")], 1)).toBeNull();
+    expect(firstReceiptMark("home").isSet()).toBe(true);
+    expect(recordFirstReceipt("home", [entry("milk")], 1, true)).toBeNull();
 
     undo?.();
-    expect(firstReceiptSeen("home")).toBe(false);
-    expect(recapsFirstReceipt("home", 0)).toBe(true);
+    expect(firstReceiptMark("home").isSet()).toBe(false);
+    expect(awaitsFirstReceipt("home", 0)).toBe(true);
   });
 
   it("does not mark the household seen when totalAdded is unknown or no packs were added", () => {
-    expect(recordFirstReceipt("home", [entry("milk")], undefined)).toBeNull();
-    expect(recordFirstReceipt("home", [entry("milk", { staged: true })], 0)).toBeNull();
-    expect(firstReceiptSeen("home")).toBe(false);
+    expect(recordFirstReceipt("home", [entry("milk")], undefined, true)).toBeNull();
+    expect(recordFirstReceipt("home", [entry("milk", { staged: true })], 0, true)).toBeNull();
+    expect(firstReceiptMark("home").isSet()).toBe(false);
+  });
+
+  it("only ends the steps for a member who stays, and undo brings them back", () => {
+    const undo = recordFirstReceipt("home", [entry("milk")], 0, false);
+
+    expect(receiptStepsMark("home").isSet()).toBe(true);
+    // No recap was shown, so the next receipt still gets one.
+    expect(awaitsFirstReceipt("home", 1)).toBe(true);
+
+    undo?.();
+    expect(receiptStepsMark("home").isSet()).toBe(false);
+  });
+
+  it("leaves steps alone that the member closed, and that a later household does not get", () => {
+    receiptStepsMark("home").set();
+
+    expect(recordFirstReceipt("home", [entry("milk")], 0, false)).toBeNull();
+    expect(receiptStepsMark("home").isSet()).toBe(true);
+    expect(recordFirstReceipt("old", [entry("milk")], 50, false)).toBeNull();
+    expect(receiptStepsMark("old").isSet()).toBe(false);
   });
 });

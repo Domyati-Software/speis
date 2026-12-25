@@ -19,7 +19,7 @@ for (const [name, action, individual, consume] of [
         food_id: food,
         location_id: location,
         units: 2,
-        expires_on: day(60),
+        expires_on: day(2),
         date_kind: "best_before",
       },
     ]);

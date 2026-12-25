@@ -330,7 +330,7 @@ function ThemeRow() {
 export function SectionIcon({ name }: { name: IconName }) {
   return (
     <span
-      className={`flex size-10 shrink-0 items-center justify-center rounded-xl @max-[15rem]:hidden ${name === "bin" ? "bg-danger/10 text-danger-ink" : name === "mail" || name === "camera" || name === "bell" ? "bg-amber-fill/25 text-amber-ink" : "bg-brand-soft text-brand-ink"}`}
+      className={`flex size-10 shrink-0 items-center justify-center rounded-xl @max-[15rem]:hidden ${name === "bin" ? "bg-danger/10 text-danger-ink" : "bg-brand-soft text-brand-ink"}`}
     >
       <Icon name={name} />
     </span>

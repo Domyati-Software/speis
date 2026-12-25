@@ -1,4 +1,4 @@
-import { acceptsLine, type ReceiptReview } from "../add/receipt";
+import { linksToSave, type ReceiptReview, teaches } from "../add/receipt";
 import type { Language } from "../i18n";
 import type { FoodChoice, Receipt, ReceiptItem } from "../ui/model";
 
@@ -182,40 +182,28 @@ export function demoReceipt(foods: readonly FoodChoice[], language: Language): S
   return { items, newFood, missing: null, store: "demo", captureId: null, waitingId: null };
 }
 
-/** A line the person changed in the demo: what it printed, and the food they chose or null for not food. */
+/**
+ * A line the person fixed in the demo: what it printed, how Speis read it, and the food they
+ * chose or null for not food.
+ */
 export type Taught = {
   key: SampleKey;
-  original: ReceiptItem["match"]["kind"];
+  before: ReceiptItem["match"];
   printed: string;
   food: FoodChoice | null;
   variant?: string;
 };
 
-/** What the review changed against how Speis read the receipt, line by line. */
+/** The lines the review says it remembers, by the review's own rule, with how Speis read each. */
 export function taughtLines(read: Sample, review: ReceiptReview): Taught[] {
-  return review.rows.flatMap(({ name, line }, index): Taught[] => {
+  const links = linksToSave(review);
+  return review.rows.flatMap((row, index): Taught[] => {
     const item = read.items[index];
-    if (!item || !acceptsLine(line)) return [];
-    const { key, match: before } = item;
-    if (line.kind === "food") {
-      const same =
-        before.kind !== "unknown" &&
-        before.kind !== "not_food" &&
-        before.food.id === line.draft.food.id;
-      return same
-        ? []
-        : [
-            {
-              key,
-              original: before.kind,
-              printed: name,
-              food: line.draft.food,
-              variant: line.draft.variant === name ? undefined : line.draft.variant,
-            },
-          ];
-    }
-    if (line.kind === "not_food" && before.kind !== "not_food")
-      return [{ key, original: before.kind, printed: name, food: null }];
-    return [];
+    if (!item || !teaches(row, links)) return [];
+    const { name, line } = row;
+    const fixed = { key: item.key, before: item.match, printed: name };
+    if (line.kind !== "food") return [{ ...fixed, food: null }];
+    const { food, variant } = line.draft;
+    return [{ ...fixed, food, variant: variant === name ? undefined : variant }];
   });
 }

@@ -1,5 +1,5 @@
 import { devices, expect, type Page, test } from "@playwright/test";
-import { signIn, signUp, skipDemo, toHousehold } from "./support";
+import { settledShot, signIn, signUp, skipDemo, toHousehold } from "./support";
 
 /** Records every request that writes, from now on: a POST to commands, an invite, a rename. */
 function writes(page: Page): string[] {
@@ -33,10 +33,7 @@ test("the language chosen on the welcome screen is saved for the account", async
   await expect(english).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Show me how" }).click();
   await expect(page.getByRole("heading", { name: "Try it with our sample receipt" })).toBeVisible();
-  await expect(
-    page.getByText("See how Speis reads a receipt and learns from your corrections."),
-  ).toBeVisible();
-  const useSample = page.getByRole("button", { name: "Show me the items" });
+  const useSample = page.getByRole("button", { name: "Scan the sample receipt" });
   await expect(useSample).toBeVisible();
   await expect
     .poll(async () => (await (await page.request.get("/api/me")).json()).locale)
@@ -104,7 +101,7 @@ test("receipt practice offers a retry when only the food catalog failed", async 
   await expect(page.getByRole("button", { name: "Überspringen" })).toBeVisible();
   await page.unroute(catalog);
   await retry.click();
-  await expect(page.getByRole("button", { name: "Zeig mir die Artikel" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Beispielbon scannen" })).toBeEnabled();
 });
 
 async function renameStarter(page: Page) {
@@ -149,7 +146,7 @@ test("household setup can retry after losing the connection", async ({ page }) =
   await expect(retry).toBeVisible({ timeout: 15000 });
   await page.unroute(household);
   await retry.click();
-  await expect(page.getByRole("button", { name: "Zeig mir die Artikel" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Beispielbon scannen" })).toBeEnabled();
 });
 
 test.describe("desktop welcome", () => {
@@ -230,10 +227,8 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   const sent = writes(page);
 
   await expect(page.getByRole("img", { name: "Schritt 2 von 3" })).toBeVisible();
-  await expect(
-    page.getByText("Schau, wie Speis den Bon liest und aus deinen Korrekturen lernt."),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toHaveText("Zurück");
+  await settledShot(page, "practice-intro");
+  await expect(page.getByRole("button", { name: "Zurück", exact: true })).toBeVisible();
   const sample = page.getByRole("img", { name: "Beispiel-Kassenbon" });
   await expect(sample).toContainText("KÄSEKUCHEN");
   await expect(sample).toContainText("KORNMARKT");
@@ -246,7 +241,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   ]) {
     await page.setViewportSize(size);
     await expect(sample).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole("button", { name: "Zeig mir die Artikel" })).toBeInViewport({
+    await expect(page.getByRole("button", { name: "Beispielbon scannen" })).toBeInViewport({
       ratio: 1,
     });
     await expect(page.getByRole("button", { name: "Überspringen" })).toBeInViewport({ ratio: 1 });
@@ -254,7 +249,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
     expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(size.height);
   }
   if (initialSize) await page.setViewportSize(initialSize);
-  await page.getByRole("button", { name: "Zeig mir die Artikel" }).click();
+  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
 
   const list = page.getByRole("region", { name: "Kassenbon" });
   const orangeJuiceHint = list.getByText(/ORANG\.SFT steht für Orangensaft/);
@@ -264,6 +259,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   ).toBeVisible();
   await expect(orangeJuiceHint).toBeHidden();
   await expect(cakeHint).toBeHidden();
+  await settledShot(page, "practice-recognized");
   await list.getByRole("button", { name: "4 Artikel prüfen" }).click();
   await expect(orangeJuiceHint).toBeVisible();
   await expect(cakeHint).toBeHidden();
@@ -361,49 +357,46 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(cakeHint).toBeHidden();
   await expect(list.getByRole("checkbox", { name: /^Orangensaft · ORANG\.SFT 1L/ })).toBeChecked();
   await expect(list.getByRole("checkbox", { name: /^Milch · BIO VOLLMILCH 1L/ })).toBeChecked();
+  await expect(list.getByRole("region", { name: "So geht’s" })).toHaveCount(0);
+  // A row says it is remembered only where the person taught Speis something.
+  const remembered = list.getByRole("listitem").filter({ hasText: "Gemerkt für den nächsten Bon" });
+  await expect(remembered).toHaveText([/^Kuchen/, /^Orangensaft/, /^Weintrauben/]);
+  await settledShot(page, "practice-review");
   await list.getByRole("button", { name: "Fertig" }).click();
 
   await expect(page.getByText("Speis Intelligence", { exact: true })).toBeVisible();
   const takeaway = page.getByRole("heading", { name: "Einmal korrigieren. Speis merkt es sich." });
   await expect(takeaway).toBeVisible();
+  // The picture is the lesson: each corrected line as Speis read it today and reads it next time.
+  const recap = page.getByRole("table", {
+    name: /Beim nächsten Scan dieses Bons.*4 Artikeln/,
+  });
+  await expect(recap.getByRole("columnheader")).toHaveText(["Heute", "Nächstes Mal"]);
+  // This spec runs with reduced motion: the underline stands there, undrawn.
+  await expect(page.locator(".recap-underline")).toHaveCSS("animation-name", "none");
+  await expect(recap.locator("tbody tr")).toHaveText([
+    /ORANG\.SFT 1L.*Nicht erkannt.*Orangensaft/,
+    /KÄSEKUCHEN.*Geraten: Käse.*Kuchen/,
+    /WEINTRAUBEN GRÜN 500G.*Nicht erkannt.*Weintrauben · Grün/,
+    /SPÜLSCHWAMM.*Nicht erkannt.*Kein Lebensmittel/,
+  ]);
   await expect(
-    page.getByText("Heute einmal korrigieren, bei jedem weiteren Scan weniger Arbeit."),
+    recap.locator("tbody tr").nth(2).locator('[data-part="berry"]').first(),
+  ).toHaveAttribute("fill", "#bcdb68");
+  await expect(recap.locator("tfoot td")).toHaveText(["4 korrigiert", "0 zu prüfen"]);
+  await expect(
+    page.getByText("Was du heute korrigierst, erkennt Speis beim nächsten Bon von allein."),
   ).toBeVisible();
-  const recap = page.getByRole("img", { name: /Beim nächsten Scan dieses Bons.*4 Artikeln/ });
-  await expect(recap).toBeVisible();
-  const card = recap.locator(".recap-front");
-  await expect(card).toContainText("ORANG.SFT 1L");
-  await expect(recap.locator(".recap-static")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Korrekturen pausieren" })).toBeHidden();
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.getByRole("button", { name: "Korrekturen pausieren" }).click();
+  await settledShot(page, "practice-learned");
   const checklist = page.getByText("Deine Checkliste für den Bon");
   await expect(checklist).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 520 });
+  await settledShot(page, "practice-learned-small");
   await expect(takeaway).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Weiter" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("img", { name: "Schritt 2 von 3" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Weiter" })).toBeInViewport({ ratio: 1 });
   if (viewport) await page.setViewportSize(viewport);
-  await page.getByRole("button", { name: "Korrekturen fortsetzen" }).click();
-  const swipe = () =>
-    card.evaluate((element) => {
-      for (const animation of element.getAnimations()) animation.finish();
-    });
-  await expect(recap.locator(".recap-count")).toHaveText("Nächstes Mal 3 Artikel zu prüfen");
-  await swipe();
-  await expect(card).toContainText("KÄSEKUCHEN");
-  await expect(card.locator(".recap-morph span")).toHaveText(["Käse", "Kuchen"]);
-  await swipe();
-  await expect(card).toContainText("WEINTRAUBEN GRÜN 500G");
-  await expect(card.locator('[data-part="berry"]').first()).toHaveAttribute("fill", "#bcdb68");
-  await swipe();
-  await expect(card).toContainText("SPÜLSCHWAMM");
-  await expect(card.locator(".recap-stamp")).toHaveText("Kein Lebensmittel");
-  await expect(recap.locator(".recap-count")).toHaveText("Nächstes Mal 0 Artikel zu prüfen");
-  await swipe();
-  await expect(card).toContainText("ORANG.SFT 1L");
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await checklist.click();
   await expect(page.getByRole("listitem")).toHaveText([
     /Lebensmittel zuordnen.*ORANG\.SFT 1L.*Orangensaft/,
@@ -470,7 +463,7 @@ test("skipping the guide restores normal food search without saving practice edi
   await start.tap();
   const sent = writes(page);
   const skip = page.getByRole("button", { name: "Überspringen" });
-  const showItems = page.getByRole("button", { name: "Zeig mir die Artikel" });
+  const showItems = page.getByRole("button", { name: "Beispielbon scannen" });
   await expect(showItems).toBeEnabled();
   await expect(skip).toBeInViewport({ ratio: 1 });
   expect(await skip.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThan(startBox.y);
@@ -499,12 +492,62 @@ test("skipping the guide restores normal food search without saving practice edi
   expect(sent).toEqual([]);
 });
 
+test("analytics tell a skipped practice from a finished one", async ({ page }) => {
+  await page.route("**/api/analytics/config", (route) =>
+    route.fulfill({
+      json: { enabled: true, api_key: "e2e", api_host: "https://analytics.invalid" },
+    }),
+  );
+  // PostHog itself drops the events of a headless browser, so record what the app hands it.
+  await page.route(/\/posthog-js\.js/, (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+        const idle = () => {};
+        let id = "";
+        window.captured = [];
+        export default {
+          init: idle, reset: idle, opt_in_capturing: idle, opt_out_capturing: idle,
+          identify: (user) => { id = user; },
+          get_distinct_id: () => id,
+          get_session_id: () => "",
+          capture: (event, properties) => window.captured.push({ event, ...properties }),
+        };`,
+    }),
+  );
+  const practices = () =>
+    page.evaluate(() =>
+      (window as unknown as { captured: { event: string; step?: string }[] }).captured.filter(
+        ({ event, step }) => event === "onboarding_step_completed" && step === "demo",
+      ),
+    );
+  const completed = { event: "onboarding_step_completed", step: "demo" };
+  await signUp(page);
+  await skipDemo(page);
+  await expect.poll(practices).toEqual([{ ...completed, outcome: "skipped" }]);
+
+  // Leaving the guide is not leaving the practice.
+  await page.getByRole("button", { name: "Zurück", exact: true }).click();
+  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
+  const list = page.getByRole("region", { name: "Kassenbon" });
+  await list.getByRole("button", { name: "4 Artikel prüfen" }).click();
+  await list.getByRole("button", { name: "Anleitung überspringen" }).click();
+  await list.getByRole("button", { name: "Fertig" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Fertig" }).click();
+  await expect(page.getByText("Speis Intelligence", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect.poll(practices).toEqual([
+    { ...completed, outcome: "skipped" },
+    { ...completed, outcome: "finished" },
+  ]);
+});
+
 /** Opens the sample review as someone new, with the writes sent since. */
 async function scanSample(page: Page) {
   await signUp(page);
   await page.getByRole("button", { name: "Zeig mir, wie’s geht" }).click();
   const sent = writes(page);
-  await page.getByRole("button", { name: "Zeig mir die Artikel" }).click();
+  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
   const list = page.getByRole("region", { name: "Kassenbon" });
   await expect(list.getByRole("button", { name: "4 Artikel prüfen" })).toBeVisible();
   return { list, sent };
@@ -588,13 +631,20 @@ test("fixing every line directly ends the review without the guide", async ({ pa
     list.getByRole("heading", { name: "Speis hat 7 von 11 Artikeln erkannt" }),
   ).toBeVisible();
   await expect(list.getByText(/^Tipp auf eine Zeile/)).toHaveCount(0);
+  // A line Speis recognized can be changed too, and the last screen says how Speis had read it.
+  await list.getByRole("button", { name: /^Milch · BIO VOLLMILCH 1L/ }).click();
+  await page
+    .getByRole("dialog", { name: "BIO VOLLMILCH 1L" })
+    .getByRole("button", { name: "Kein Lebensmittel" })
+    .click();
   await list.getByRole("button", { name: "Fertig" }).click();
   await expect(
     page.getByRole("heading", { name: "Einmal korrigieren. Speis merkt es sich." }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("img", { name: /Beim nächsten Scan dieses Bons.*4 Artikeln/ }),
-  ).toBeVisible();
+  const recap = page.getByRole("table", { name: /Beim nächsten Scan dieses Bons.*5 Artikeln/ });
+  await expect(recap.locator("tbody tr").filter({ hasText: "BIO VOLLMILCH 1L" })).toHaveText(
+    /BIO VOLLMILCH 1L.*Erkannt: Milch.*Kein Lebensmittel/,
+  );
   expect(sent).toEqual([]);
 });
 
@@ -606,7 +656,7 @@ test("home replays just the receipt and lets a solo owner finish inviting", asyn
   await expect(invite).toBeVisible();
   const sent = writes(page);
   await replay.click();
-  await page.getByRole("button", { name: "Zeig mir die Artikel" }).click();
+  await page.getByRole("button", { name: "Beispielbon scannen" }).click();
   await expect(
     page.getByRole("heading", { name: "Speis hat 7 von 11 Artikeln erkannt" }),
   ).toBeVisible();

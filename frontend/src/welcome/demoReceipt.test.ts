@@ -138,9 +138,25 @@ describe("demoReceipt", () => {
     const notFood = receipt(fixed, { type: "not_food", index: 0 }, context);
     expect(taughtLines(read, notFood)[0]).toEqual({
       key: "milk",
-      original: "known",
+      before: read.items[0]?.match,
       printed: "BIO VOLLMILCH 1L",
       food: null,
     });
+    expect(read.items[0]?.match.kind).toBe("known");
+  });
+
+  it("counts a confirmed guess, as the review does", () => {
+    const read = demoReceipt(catalog, "de");
+    if (!read) throw new Error("no demo receipt");
+    const start = receiptReview(read, context);
+    // The cake line is read as cheese. Saying it is cheese is a choice, and it is linked.
+    const confirmed = receipt(
+      start,
+      { type: "pick", index: 4, food: food("slicedCheese") },
+      context,
+    );
+    expect(taughtLines(read, confirmed).map(({ key, before }) => [key, before.kind])).toEqual([
+      ["cake", "suggested"],
+    ]);
   });
 });
