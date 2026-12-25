@@ -1052,6 +1052,8 @@
     "overdue": "Overdue",
     "due_one": "{{count}} due",
     "due_other": "{{count}} due",
+    "toCheck_one": "{{count}} to check",
+    "toCheck_other": "{{count}} to check",
     "today": "Today",
     "tomorrow": "Tomorrow"
   },
@@ -2285,7 +2287,13 @@
   },
   "firstCheck": {
     "stale": "There is no reminder at {{time}} any more. Choose a new time:",
-    "staleBooked": "There is no reminder at {{time}} any more, so the check will not go out.",
+    "dropped": {
+      "time": "There is no reminder at {{time}} any more, so the check will not go out.",
+      "paused": "Your reminders are paused until then, so the check will not go out.",
+      "muted": "Reminders for this household are off, so the check will not go out.",
+      "device": "None of your devices gets reminders right now, so the check will not go out."
+    },
+    "settings": "Change reminders",
     "waiting": "Booked once reminders are on.",
     "label": "Check before shopping",
     "offer": "Check {{name}} once before shopping? {{when}}.",

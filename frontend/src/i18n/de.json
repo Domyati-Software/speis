@@ -1052,6 +1052,8 @@
     "overdue": "Abgelaufen",
     "due_one": "{{count}} fällig",
     "due_other": "{{count}} fällig",
+    "toCheck_one": "{{count}} prüfen",
+    "toCheck_other": "{{count}} prüfen",
     "today": "Heute",
     "tomorrow": "Morgen"
   },
@@ -2285,7 +2287,13 @@
   },
   "firstCheck": {
     "stale": "Um {{time}} gibt es keine Erinnerung mehr. Wähle eine neue Uhrzeit:",
-    "staleBooked": "Um {{time}} gibt es keine Erinnerung mehr, so entfällt der Check.",
+    "dropped": {
+      "time": "Um {{time}} gibt es keine Erinnerung mehr, so entfällt der Check.",
+      "paused": "Bis dahin pausieren deine Erinnerungen, so entfällt der Check.",
+      "muted": "Erinnerungen für diesen Haushalt sind aus, so entfällt der Check.",
+      "device": "Gerade bekommt keins deiner Geräte Erinnerungen, so entfällt der Check."
+    },
+    "settings": "Erinnerungen ändern",
     "waiting": "Gebucht, sobald Erinnerungen an sind.",
     "label": "Check vor dem Einkauf",
     "offer": "Vor dem Einkauf einmal nach {{name}} fragen? {{when}}",

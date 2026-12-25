@@ -29,7 +29,7 @@ import {
 import { TabPage } from "../../../../ui/Page";
 import { SectionTitle, SkeletonList, useLanguage, useToday } from "../../../../ui/parts";
 import { ReminderCard, useReminderOffer } from "../../../../ui/ReminderCard";
-import { offersCheck } from "../../../../ui/reminderCardState";
+import { answersTap, offersCheck } from "../../../../ui/reminderCardState";
 import { useStockList } from "../../../../ui/StockList";
 import { WeekStreak } from "../../../../ui/WeekStreak";
 
@@ -110,8 +110,7 @@ function SecondaryBanners({
   const today = useToday();
   const receipts = useWaitingReceipts(householdId);
   const { card, loading: cardLoading, ...reminder } = useReminderOffer(householdId, stock);
-  const inCard = offersCheck(card);
-  const check = useCheckOffer(householdId, inCard ? "card" : "home");
+  const check = useCheckOffer(householdId, offersCheck(card) ? "card" : "home");
   const [year, month, day = 1] = today.split("-").map(Number);
   const [recapDismissed, dismissRecap] = useDismissed(
     `speis:recapDismissed:${householdId}:${year}-${month}`,
@@ -133,7 +132,7 @@ function SecondaryBanners({
       invite: household?.needsInvite && !inviteDismissed,
       assistant: assistant.offered,
     },
-    checkIsDue(check.view),
+    checkIsDue(check.view) || answersTap(card),
   );
   const show = (banner: HomeBanner) => {
     switch (banner) {
@@ -166,7 +165,7 @@ function SecondaryBanners({
           <CheckCard householdId={householdId} stock={stock} offer={check} />
         ) : (
           <ReminderCard card={card} {...reminder}>
-            {inCard && <CheckBody householdId={householdId} stock={stock} offer={check} />}
+            <CheckBody householdId={householdId} stock={stock} offer={check} />
           </ReminderCard>
         );
       case "invite":

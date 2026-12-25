@@ -10,7 +10,9 @@ import {
   lotOf,
   slotLabel,
 } from "./firstCheckState";
+import { homeBanners } from "./homeBanner";
 import type { StockItem } from "./model";
+import { offersCheck, reminderCard } from "./reminderCardState";
 
 const skyr = { food_id: "skyr", location_id: "fridge", expires_on: "2027-01-07", variant: null };
 const bread = { food_id: "bread", location_id: "pantry", expires_on: "2027-01-20", variant: null };
@@ -40,6 +42,8 @@ const inputs = (more: Partial<CheckViewInputs>): CheckViewInputs => ({
   waiting: null,
   place: "card",
   pushOn: false,
+  pausedUntil: null,
+  muted: false,
   closed: false,
   ...more,
 });
@@ -52,7 +56,7 @@ describe("the check's offer", () => {
       choice: { lot: skyr, day: "2026-12-21", time: "12:00" },
       checked: false,
       waiting: false,
-      stale: false,
+      dropped: null,
     });
   });
 
@@ -79,7 +83,7 @@ describe("the check's offer", () => {
       choice: picked,
       checked: false,
       waiting: false,
-      stale: false,
+      dropped: null,
     });
   });
 
@@ -96,16 +100,25 @@ describe("the check's offer", () => {
       choice: waiting,
       checked: true,
       waiting: true,
-      stale: false,
+      dropped: null,
+    });
+  });
+
+  it("shows a change to a booking that waits for reminders to come on", () => {
+    const waiting = { ...booking, time: "12:00" };
+    expect(checkView(inputs({ check: CHANGEABLE, waiting }))).toMatchObject({
+      choice: waiting,
+      waiting: true,
+      dropped: null,
     });
   });
 
   it("shows a booking without choices left with only a way to cancel it", () => {
     for (const place of ["card", "home", "settings"] as const) {
-      expect(checkView(inputs({ check: BOOKED, place }))).toEqual({
+      expect(checkView(inputs({ check: BOOKED, place, pushOn: true }))).toEqual({
         kind: "booked",
         booking,
-        stale: false,
+        dropped: null,
       });
     }
     expect(checkView(inputs({ check: CHANGEABLE, place: "settings" })).kind).toBe("booked");
@@ -126,13 +139,13 @@ describe("the check's offer", () => {
     expect(checkView(inputs({ check: moved }))).toMatchObject({
       kind: "offer",
       checked: true,
-      stale: true,
+      dropped: "time",
       choice: { time: "18:00" },
     });
     expect(checkView(inputs({ check: { ...BOOKED, stale: true }, place: "settings" }))).toEqual({
       kind: "booked",
       booking: { lot: bread, day: "2026-12-23", time: "18:00" },
-      stale: true,
+      dropped: "time",
     });
   });
 
@@ -173,16 +186,71 @@ describe("the landing", () => {
   });
 });
 
+describe("a booking the server would drop", () => {
+  const dropped = (more: Partial<CheckViewInputs>) => {
+    const view = checkView(inputs({ check: BOOKED, place: "home", pushOn: true, ...more }));
+    return view.kind === "booked" || view.kind === "offer" ? view.dropped : undefined;
+  };
+
+  it("says why, the time first", () => {
+    expect(dropped({})).toBeNull();
+    expect(dropped({ pushOn: false })).toBe("device");
+    expect(dropped({ muted: true, pushOn: false })).toBe("muted");
+    expect(dropped({ pausedUntil: booking.day })).toBe("paused");
+    expect(dropped({ pausedUntil: "2026-12-22" })).toBeNull();
+    expect(dropped({ check: { ...BOOKED, stale: true }, pushOn: false })).toBe("time");
+  });
+
+  it("says so while it can still be changed, but not of an offer nobody booked", () => {
+    expect(dropped({ check: CHANGEABLE, place: "card", pushOn: false })).toBe("device");
+    expect(dropped({ check: OFFERED, place: "card", pushOn: false })).toBeNull();
+  });
+});
+
 describe("checkIsDue", () => {
   it("holds while the check can be booked or changed, and for a booking that would be dropped", () => {
     expect(checkIsDue(checkView(inputs({})))).toBe(true);
-    expect(checkIsDue(checkView(inputs({ check: CHANGEABLE })))).toBe(true);
+    expect(checkIsDue(checkView(inputs({ check: CHANGEABLE, pushOn: true })))).toBe(true);
     expect(checkIsDue(checkView(inputs({ check: { ...BOOKED, stale: true } })))).toBe(true);
+    const paused = { check: BOOKED, pushOn: true, pausedUntil: booking.day };
+    expect(checkIsDue(checkView(inputs(paused)))).toBe(true);
   });
 
   it("ends once the booking is settled, taken by someone else or closed", () => {
-    expect(checkIsDue(checkView(inputs({ check: BOOKED })))).toBe(false);
+    expect(checkIsDue(checkView(inputs({ check: BOOKED, pushOn: true })))).toBe(false);
     expect(checkIsDue(checkView(inputs({ check: TAKEN })))).toBe(false);
     expect(checkIsDue(checkView(inputs({ closed: true })))).toBe(false);
   });
+
+  it.each([
+    { push: "ask", stale: false, card: "offer", dropped: "device" },
+    { push: "home-screen-only", stale: true, card: "ios-home-screen", dropped: "time" },
+  ] as const)(
+    "shows a booking no device receives beside a waiting receipt: $card, stale $stale",
+    (row) => {
+      const reminders = reminderCard({
+        push: row.push,
+        accountDevices: 0,
+        closed: false,
+        expiry: true,
+        paused: false,
+        stock: [item()],
+        today: "2026-12-20",
+        attempt: "idle",
+      });
+      expect(reminders.kind).toBe(row.card);
+      const place = offersCheck(reminders) ? "card" : "home";
+      const view = checkView(inputs({ check: { ...BOOKED, stale: row.stale }, place }));
+      // The reminder card draws every view but "hidden", with the reason as its warning.
+      expect(view).toEqual({ kind: "booked", booking, dropped: row.dropped });
+      const state = {
+        waitingReceipts: true,
+        monthlyRecap: false,
+        reminders: true,
+        invite: true,
+        assistant: true,
+      };
+      expect(homeBanners(state, checkIsDue(view))).toEqual(["reminders", "waitingReceipts"]);
+    },
+  );
 });

@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { day, fakePush, foodId, fridge, sendCommands, signIn } from "./support";
+import { devices, expect, type Page, test } from "@playwright/test";
+import { day, fakePush, foodId, fridge, sendCommands, signIn, signUp, skipDemo } from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -124,6 +124,7 @@ test("Eat soon shows one secondary banner at a time and hands the place down", a
   await expectOnly(null);
   await page.reload();
   await expectOnly(null);
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("a waiting receipt never hides the check before the next shop while it has a deadline", async ({
@@ -168,6 +169,112 @@ test("a waiting receipt never hides the check before the next shop while it has 
   await shot(page, "check-card-stale");
   await check.getByRole("group", { name: "Welche Uhrzeit" }).getByText("12:00").click();
   await expect.poll(status).toBe("booked 12:00 false");
+});
+
+test("a booking no device would receive says so beside a waiting receipt", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1100 });
+  await fakePush(page, "default");
+  const name = `E2E ${crypto.randomUUID().slice(0, 8)}`;
+  const id = await signIn(page, name);
+  await stockUp(page, id);
+  await parkReceipt(page, id);
+  await page.reload();
+  const card = page.getByRole("region", { name: "Erinnerungen" });
+  const receipts = page.getByRole("region", { name: "Kassenbons zum Ansehen" });
+  await card.getByRole("checkbox").check();
+  await card.getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  const path = `/api/households/${id}/first-check`;
+  const status = async () => (await (await page.request.get(path)).json()).status;
+  await expect.poll(status).toBe("booked");
+
+  // Signing out takes the account's only device away.
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await expect(page).toHaveURL(/\/login/);
+  // Past the days it could be changed on, the server sends no choices any more.
+  await page.route(`**${path}`, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), options: null } });
+  });
+  await page.getByLabel("Dein Name").fill(name);
+  await page.getByRole("button", { name: "Dev-Anmeldung" }).click();
+  await expect(page).toHaveURL(new RegExp(`/h/${id}$`));
+
+  const warning = card.getByText("Gerade bekommt keins deiner Geräte Erinnerungen");
+  await expect(warning).toBeVisible();
+  await expect(card).toContainText("Check vor dem Einkauf: ");
+  await expect(card.getByRole("button", { name: "Check absagen" })).toBeVisible();
+  await expect(receipts).toBeVisible();
+  await shot(page, "check-no-device");
+
+  // The answer to the tap stays, and once it is closed the settled booking makes way.
+  await card.getByRole("button", { name: "Erinnerungen einschalten" }).click();
+  await expect(card).toContainText(/Erinnerungen um .* sind an/);
+  await expect(warning).toBeHidden();
+  await expect(receipts).toBeVisible();
+  await card.getByRole("button", { name: "Erinnerungsangebot schließen" }).click();
+  await expect(card).toBeHidden();
+  await expect(receipts).toBeVisible();
+  expect(await status()).toBe("booked");
+
+  // A pause past the check's day would drop it too, and the way to end it is one tap away.
+  await updateMe(page, { pause_reminders: true });
+  await page.reload();
+  const check = page.getByRole("region", { name: "Check vor dem Einkauf" });
+  await expect(check).toContainText("Bis dahin pausieren deine Erinnerungen");
+  await expect(receipts).toBeVisible();
+  await shot(page, "check-paused");
+  await check.getByRole("link", { name: "Erinnerungen ändern" }).click();
+  await expect(page.getByRole("button", { name: "Fortsetzen" })).toBeVisible();
+  // The settings ask for the check again, and the test may end before that answer.
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+test("Safari on an iPhone warns of a booking that would be dropped, beside a waiting receipt", async ({
+  browser,
+}) => {
+  const phone = await browser.newContext({
+    ...devices["iPhone 13"],
+    viewport: { width: 390, height: 1100 },
+    deviceScaleFactor: 1,
+    locale: "de-DE",
+  });
+  const page = await phone.newPage();
+  await signUp(page);
+  await skipDemo(page);
+  await page.getByRole("button", { name: "Später, im Browser weiter" }).click();
+  await page.getByRole("button", { name: "Haushalt erstellen" }).click();
+  await page.getByRole("button", { name: "Überspringen" }).click();
+  await expect(page).toHaveURL(/\/h\/[0-9a-f-]+$/);
+  const id = new URL(page.url()).pathname.split("/")[2] as string;
+  await stockUp(page, id);
+  await parkReceipt(page, id);
+
+  // Booked while another device received reminders. That one is gone, and so is the check's time.
+  const headers = origin(page);
+  const endpoint = `https://push.invalid/e2e/${crypto.randomUUID()}`;
+  const subscriptions = "/api/me/push-subscriptions";
+  const keys = { p256dh: "p256dh", auth: "auth" };
+  const added = await page.request.put(subscriptions, { headers, data: { endpoint, keys } });
+  expect(added.ok()).toBe(true);
+  const path = `/api/households/${id}/first-check`;
+  const { options } = await (await page.request.get(path)).json();
+  const booking = { lot: options.lots[0], day: options.days[0], time: options.times[0] };
+  expect((await page.request.put(path, { headers, data: booking })).ok()).toBe(true);
+  const removed = await page.request.delete(subscriptions, { headers, data: { endpoint } });
+  expect(removed.ok()).toBe(true);
+  await updateMe(page, { digest_times: ["12:00"] });
+  await page.reload();
+
+  const card = page.getByRole("region", { name: "Erinnerungen" });
+  await expect(card).toContainText("Auf dem iPhone kommen Erinnerungen nur vom Home-Bildschirm");
+  await expect(card).toContainText(
+    "Um 08:00 gibt es keine Erinnerung mehr, so entfällt der Check.",
+  );
+  await expect(card.getByRole("button", { name: "Check absagen" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Kassenbons zum Ansehen" })).toBeVisible();
+  await shot(page, "check-iphone-stale");
+  await phone.close();
 });
 
 /** A fridge, a pantry and a freezer with something in each. */
@@ -256,6 +363,11 @@ test("a place in Inventory folds away, stays folded, and still answers a search"
   await page.reload();
   await expect(shelf).toHaveAccessibleName("Kühlschrank · 5 · 2 fällig");
   await shot(page, "inventory-folded-due");
+  // Once only best-before dates have passed, there is something to check, not to eat today.
+  await page.clock.setFixedTime(new Date(`${day(7)}T12:00:00`));
+  await page.reload();
+  await expect(shelf).toHaveAccessibleName("Kühlschrank · 5 · 3 prüfen");
+  await shot(page, "inventory-folded-to-check");
   await shelf.click();
   await expect(shelf).toHaveAccessibleName("Kühlschrank · 5");
 });

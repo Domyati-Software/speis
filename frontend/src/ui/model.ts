@@ -732,8 +732,8 @@ export function expiryBadge(
 }
 
 /**
- * How many of `items` are due today or past their date, in the look of the most pressing one.
- * Null when none is.
+ * How many of `items` are due today or past their date, in the look of the most pressing one. It
+ * asks to check them when all are past a best-before date. Null when none is due.
  */
 export function dueBadge(
   items: readonly DatedItem[],
@@ -745,7 +745,9 @@ export function dueBadge(
   const badges = due.map((item) => expiryBadge(item, today, t, language));
   const red = badges.filter((badge) => badge.tone === "red");
   const worst = red.find((badge) => badge.filled) ?? red[0] ?? badges[0];
-  return worst ? { ...worst, label: t("badge.due", { count: due.length }), caption: "" } : null;
+  if (!worst) return null;
+  const label = t(worst.check ? "badge.toCheck" : "badge.due", { count: due.length });
+  return { ...worst, label, caption: "" };
 }
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";

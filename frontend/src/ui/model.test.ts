@@ -153,11 +153,6 @@ describe("dueBadge", () => {
 
   it("counts what is due today or past its date, in the look of the most pressing", () => {
     const later = item("2026-12-05");
-    expect(dueBadge([later, passed], today, tDe, "de")).toMatchObject({
-      tone: "amber",
-      check: true,
-      label: "1 fällig",
-    });
     expect(dueBadge([passed, due, later], today, tEn, "en")).toMatchObject({
       tone: "red",
       filled: false,
@@ -169,6 +164,15 @@ describe("dueBadge", () => {
       filled: true,
       label: "3 fällig",
     });
+  });
+
+  it("asks to check when all that is due is past a best-before date", () => {
+    const alsoPassed = item("2026-12-01", "best_before");
+    const look = { tone: "amber", filled: false, check: true };
+    const german = dueBadge([item("2026-12-05"), passed], today, tDe, "de");
+    expect(german).toMatchObject({ ...look, label: "1 prüfen" });
+    const english = dueBadge([alsoPassed, passed], today, tEn, "en");
+    expect(english).toMatchObject({ ...look, label: "2 to check" });
   });
 
   it("is absent when nothing is due", () => {

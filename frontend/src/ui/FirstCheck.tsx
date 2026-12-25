@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeFirstCheck, useFirstCheck } from "../data/firstCheck";
@@ -28,6 +29,7 @@ export function useCheckOffer(householdId: string, place: Place) {
   const server = useServerChange();
   const updateMe = useUpdateMe();
   const pushOn = (me?.pushDevices ?? 0) > 0;
+  const household = me?.households.find((h) => h.id === householdId);
   // An offer unticked on this visit stays on screen, so it can be ticked again.
   const [unticked, setUnticked] = useState<ApiCheckOptions | null>(null);
   const [picked, setPicked] = useState<ApiBooking | null>(null);
@@ -37,7 +39,18 @@ export function useCheckOffer(householdId: string, place: Place) {
   const [busy, setBusy] = useState(false);
   // The box ticks at once, and follows the server's answer when it comes.
   const [ticked, setTicked] = useState<boolean | null>(null);
-  const answer = checkView({ check, unticked, picked, waiting, place, pushOn, closed });
+  const answer = checkView({
+    // Without the account, a booking would look as if no device received it.
+    check: me ? check : undefined,
+    unticked,
+    picked,
+    waiting,
+    place,
+    pushOn,
+    pausedUntil: me?.remindersPausedUntil ?? null,
+    muted: !household?.notifyExpiry || !household.notifyCheck,
+    closed,
+  });
   const view = answer.kind === "offer" && ticked !== null ? { ...answer, checked: ticked } : answer;
 
   const act = async (tick: boolean, action: () => Promise<unknown>) => {
@@ -73,7 +86,7 @@ export function useCheckOffer(householdId: string, place: Place) {
     setClosed(true);
     void server(() => updateMe({ close_prompt: "first_check" }));
   };
-  return { view, loading: isLoading, busy, book, cancel, untick, close };
+  return { view, loading: isLoading || !me, busy, book, cancel, untick, close };
 }
 
 type CheckOffer = ReturnType<typeof useCheckOffer>;
@@ -119,11 +132,11 @@ export function CheckBody({
     case "booked":
       return (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="min-w-0 flex-1 text-sm font-bold">
+          <span className={`min-w-0 text-sm font-bold ${view.dropped ? "basis-full" : "flex-1"}`}>
             {t("firstCheck.booked", { name: name(view.booking.lot), when: when(view.booking) })}
-            {view.stale && (
+            {view.dropped && (
               <span className="block font-semibold text-danger-ink">
-                {t("firstCheck.staleBooked", { time: view.booking.time })}
+                {t(`firstCheck.dropped.${view.dropped}`, { time: view.booking.time })}
               </span>
             )}
           </span>
@@ -131,7 +144,7 @@ export function CheckBody({
             type="button"
             disabled={busy}
             onClick={cancel}
-            className="pressable action-text disabled:opacity-50"
+            className={`pressable action-text disabled:opacity-50 ${view.dropped ? "-ml-2" : ""}`}
           >
             {t("firstCheck.cancel")}
           </button>
@@ -174,6 +187,16 @@ export function CheckCard({
       </span>
       <div className="min-w-0 flex-1">
         <CheckBody householdId={householdId} stock={stock} offer={offer} />
+        {view.kind === "booked" && view.dropped && (
+          <Link
+            to="/h/$householdId/settings/$section"
+            params={{ householdId, section: "reminder" }}
+            className="pressable action-text -ml-2"
+          >
+            {t("firstCheck.settings")}
+            <Icon name="chevronRight" size={16} />
+          </Link>
+        )}
       </div>
       {view.kind === "offer" && !view.checked && (
         <button
@@ -206,7 +229,7 @@ function Offer({
 }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const { options, choice, checked, waiting, stale } = view;
+  const { options, choice, checked, waiting, dropped } = view;
   const same = (a: ApiLotKey, b: ApiLotKey) => JSON.stringify(a) === JSON.stringify(b);
   return (
     <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
@@ -220,7 +243,12 @@ function Offer({
       {waiting && (
         <p className="m-0 pl-9 text-sm font-semibold text-ink-2">{t("firstCheck.waiting")}</p>
       )}
-      {stale && (
+      {dropped && dropped !== "time" && (
+        <p className="m-0 pl-9 text-sm font-semibold text-danger-ink">
+          {t(`firstCheck.dropped.${dropped}`)}
+        </p>
+      )}
+      {dropped === "time" && (
         <div className="flex flex-col gap-1.5 pl-9">
           <p className="m-0 text-sm font-semibold text-danger-ink">
             {t("firstCheck.stale", { time: choice.time })}
@@ -235,7 +263,7 @@ function Offer({
           </Picker>
         </div>
       )}
-      {checked && !stale && (
+      {checked && dropped !== "time" && (
         <div className="flex flex-col gap-1.5 pl-9">
           <Picker label={t("firstCheck.food")}>
             {options.lots.slice(0, 4).map((lot) => (
