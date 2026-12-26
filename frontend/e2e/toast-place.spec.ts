@@ -4,6 +4,7 @@ import {
   boxOf,
   chooseLanguage,
   day,
+  doubleText,
   finger,
   foodId,
   holdAnswer,
@@ -352,12 +353,6 @@ test("the basket no longer asks about a trip that was started while the question
   await expect(waits).toBeHidden();
 });
 
-/** Doubles the size of all text, as someone does in the settings of their browser. */
-async function doubleText(page: Page) {
-  const browser = await page.context().newCDPSession(page);
-  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
-}
-
 for (const { language, eaten, stop, label, listed, off } of [
   {
     language: "Deutsch",
@@ -410,5 +405,57 @@ for (const { language, eaten, stop, label, listed, off } of [
         await expect(cardOf(page)).toContainText(off);
       });
     }
+  }
+}
+
+/** The sheets of Vorrat, and what opens each. */
+const IN_STOCK: Record<string, { opener: string; sheet: string }> = {
+  "the batches of a food": { opener: "Alle Butter zeigen", sheet: "Butter" },
+  "the category picker": { opener: "Kategorie: Alle Kategorien", sheet: "Kategorie" },
+};
+
+for (const [what, { opener, sheet: name }] of Object.entries(IN_STOCK)) {
+  for (const [width, height, text] of [
+    [390, 844, "ordinary"],
+    [320, 844, "doubled"],
+    [320, 568, "doubled"],
+  ] as const) {
+    test(`a toast stands whole above ${what}, and both can be used, ${width} x ${height} px with ${text} text`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const id = await signIn(page);
+      await sendCommands(page, id, [
+        await addOf(page, id, "Joghurt", { expires_on: day(3) }),
+        await addOf(page, id, "Butter", { expires_on: day(5) }),
+        await addOf(page, id, "Butter", { expires_on: day(9) }),
+        // With food of one category only there is nothing to pick.
+        await addOf(page, id, "Paprika", { expires_on: day(9) }),
+      ]);
+      if (text === "doubled") await doubleText(page);
+      await page.goto(`/h/${id}/inventory`);
+      await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
+      await page.getByRole("button", { name: "Aktionen für Joghurt" }).click();
+      const menu = page.getByRole("dialog", { name: "Aktionen für Joghurt" });
+      await menu.getByRole("button", { name: "Aufessen" }).click();
+      await expect(stopOf(page)).toBeVisible();
+      await page.getByRole("button", { name: opener }).click();
+      const sheet = page.getByRole("dialog", { name });
+      await expect(sheet).toBeVisible();
+      const free = async () => {
+        const card = await boxOf(cardOf(page));
+        return (await boxOf(sheet)).y - card.y - card.height;
+      };
+      await expect.poll(free).toBe(8);
+      expect(await expectReadable(page, "Einkaufsliste")).toEqual({ cut: false });
+      // The last button of the sheet can be reached too.
+      const last = sheet.getByRole("button").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      await last.click({ trial: true });
+      await undoOf(page).tap();
+      await expect(cardOf(page)).toBeHidden();
+      await expect(sheet).toBeVisible();
+    });
   }
 }
