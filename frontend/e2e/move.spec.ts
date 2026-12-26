@@ -298,14 +298,16 @@ test("a stock row stays readable on a narrow phone", async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(`/h/${householdId}/inventory`);
     const row = page.getByRole("link", { name: /^Hackfleisch/ });
-    const name = await row.getByText("Hackfleisch", { exact: true }).boundingBox();
-    const badge = await row.getByText("Morgen", { exact: true }).boundingBox();
-    const box = await row.boundingBox();
-    if (!name || !badge || !box) throw new Error("The row is not on the page");
-    expect(name.height, `one line of name at ${width} px`).toBeLessThan(30);
-    expect(badge.x + badge.width, `the whole badge at ${width} px`).toBeLessThanOrEqual(
-      box.x + box.width,
-    );
+    // The list draws its rows anew when the fresh stock arrives, also between two of these.
+    await expect(async () => {
+      const name = await boxOf(row.getByText("Hackfleisch", { exact: true }));
+      const badge = await boxOf(row.getByText("Morgen", { exact: true }));
+      const box = await boxOf(row);
+      expect(name.height, `one line of name at ${width} px`).toBeLessThan(30);
+      expect(badge.x + badge.width, `the whole badge at ${width} px`).toBeLessThanOrEqual(
+        box.x + box.width,
+      );
+    }).toPass({ timeout: 10_000 });
   }
 });
 

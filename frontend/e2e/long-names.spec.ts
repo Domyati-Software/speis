@@ -313,7 +313,10 @@ test("an answer and a guide keep their words whole on every phone", async ({ pag
   };
   await page.route("**/first-check/landed", (route) => route.fulfill({ json: { lot } }));
   await page.goto(`/h/${id}/check-one?nudge=nudge-1`);
+  // Not sent yet, so the page says that too.
+  await page.route("**/commands", () => {});
   await page.getByRole("button", { name: "Weg" }).click();
+  await expect(page.getByText("1 noch nicht gesendet")).toBeVisible();
   await expect(page.getByRole("button", { name: "Rückgängig" }).first()).toBeVisible();
   await onEachPhone(page, "answer");
 });
