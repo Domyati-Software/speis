@@ -28,6 +28,14 @@ function riseOver(card: HTMLElement) {
   return bottom - Math.min(...tops) + GAP_PX;
 }
 
+/** Scrolls `part` clear of the toast that lies over it. The toast itself stays where it is. */
+export function scrollClearOfToast(part: HTMLElement) {
+  const card = document.querySelector<HTMLElement>("[data-toasts] > *");
+  if (!card) return;
+  part.style.scrollMarginBottom = `${window.innerHeight - card.offsetTop + GAP_PX}px`;
+  part.scrollIntoView({ block: "nearest", behavior: "instant" });
+}
+
 /**
  * What the person did since the toast took its place. `now` is true only until the app is done with
  * a tap, a key or a step back, so it tells what that did from what came later or by itself.

@@ -1,5 +1,5 @@
 import { Link, useMatch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeCheckReminder } from "../data/checkReminder";
 import { useServerChange } from "../household/parts";
@@ -9,6 +9,7 @@ import { listMotion } from "../ui/motion";
 import { PrimaryButton, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { StorageArt } from "../ui/StorageArt";
+import { scrollClearOfToast } from "../ui/toastPlace";
 import {
   forgetShop,
   formatBookedAt,
@@ -151,10 +152,23 @@ export function AfterShopCard({
   const server = useServerChange();
   const [busy, setBusy] = useState(false);
   const [pickingTime, setPickingTime] = useState(false);
+  const currentQuestion = view?.questions[0] ?? null;
+  const question = useRef<HTMLFieldSetElement>(null);
+  const answered = useRef(false);
+  const asked = currentQuestion?.id;
+  // The answer to one question shows a toast, which on a small phone lies over the answers to the
+  // next one. It has found its place before the page is painted.
+  useEffect(() => {
+    if (!asked || !answered.current) return;
+    answered.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (question.current) scrollClearOfToast(question.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [asked]);
 
   if (!me || !household || !view) return null;
 
-  const currentQuestion = view.questions[0] ?? null;
   const step = view.total - view.questions.length + 1;
   const canHostImports =
     Boolean(activeShop?.importIds.length) && (view.questions.length > 0 || view.check > 0);
@@ -214,7 +228,11 @@ export function AfterShopCard({
           householdId={householdId}
           item={currentQuestion}
           illustrated
-          onAnswer={(commandId) => rememberAnswer(householdId, currentQuestion.id, commandId)}
+          ref={question}
+          onAnswer={(commandId) => {
+            answered.current = true;
+            rememberAnswer(householdId, currentQuestion.id, commandId);
+          }}
           className="px-3.5 pt-1 pb-3.5"
         />
       )}

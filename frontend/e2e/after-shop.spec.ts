@@ -11,9 +11,11 @@ import {
   chooseLanguage,
   day,
   daysAgo,
+  boxOf as exactBoxOf,
   foodId,
   forward,
   fridge,
+  middleOf,
   receiptPdf,
   sendCommands,
   signIn,
@@ -131,6 +133,37 @@ test("steps through questions one at a time and books a quick reminder", async (
   await page.reload();
   await card(page).getByRole("button", { name: "Absagen" }).click();
   await expect(card(page)).toBeHidden();
+});
+
+test("the answers to the next question are free at once, and undo stays put, 320 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const householdId = await signIn(page);
+  await lastWeeksFridge(page, householdId, true);
+  await page.reload();
+  await addReceipt(page, CREAM_AND_BUTTER, 2);
+  const question = card(page).locator("fieldset");
+  const undo = page.getByRole("button", { name: "Rückgängig" });
+  const message = page.getByRole("status").filter({ has: undo });
+  await expect(question).toContainText("Butter");
+  await page.getByRole("button", { name: "Meldung schließen" }).tap();
+  await question.getByRole("button", { name: "Noch da" }).tap();
+  await expect(question).toContainText("Sahne");
+  await expect(message).toContainText("Butter");
+  const place = await exactBoxOf(undo);
+  const top = (await exactBoxOf(message)).y;
+  for (const name of ["Noch da", "Aufgebraucht", "Weggeworfen"]) {
+    const { y, height } = await exactBoxOf(question.getByRole("button", { name }));
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y + height).toBeLessThanOrEqual(top);
+  }
+  // Where the answer stands now, without the scrolling that a tap by name would do first.
+  const thrown = middleOf(await exactBoxOf(question.getByRole("button", { name: "Weggeworfen" })));
+  await page.touchscreen.tap(thrown.x, thrown.y);
+  await expect(message).toContainText("Sahne");
+  await expect(question).toHaveCount(0);
+  expect(await exactBoxOf(undo)).toEqual(place);
 });
 
 test("books a custom time via the sheet even when weekly fridge checks are muted", async ({
