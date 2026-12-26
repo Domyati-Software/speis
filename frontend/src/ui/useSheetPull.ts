@@ -98,16 +98,12 @@ export function useSheetPull({
     if (done?.pointer !== e.pointerId) return;
     pull.current = undefined;
     const to = { y: e.clientY, at: e.timeStamp };
-    if (guarded || !letsGo(done.from, done.last, to, panel.current?.offsetHeight ?? 0)) {
-      setDown(undefined);
-      return;
+    if (!guarded && letsGo(done.from, done.last, to, panel.current?.offsetHeight ?? 0)) {
+      personActs();
+      onClose();
     }
-    personActs();
-    onClose();
-    // The way out begins where the finger let go. A sheet that stays after all goes back up.
-    requestAnimationFrame(() => {
-      if (!pull.current) setDown(undefined);
-    });
+    // A sheet that has closed is off the page with this, and leaves from where the finger let go.
+    setDown(undefined);
   });
 
   /** The finger is gone without a lift: the browser took it, or the page was hidden. */
