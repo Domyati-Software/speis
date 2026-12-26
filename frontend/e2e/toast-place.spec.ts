@@ -1,0 +1,347 @@
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  addMember,
+  boxOf,
+  day,
+  finger,
+  foodId,
+  holdAnswer,
+  middleOf,
+  receiptPdf,
+  sendCommands,
+  signIn,
+} from "./support";
+import {
+  addOf,
+  answerExpired,
+  cardOf,
+  eat,
+  eatLastYoghurt,
+  inviteHint,
+  PHONE,
+  SMALL_PHONE,
+  stopOf,
+  undoOf,
+  watchUndo,
+} from "./toastSupport";
+
+test.describe.configure({ mode: "parallel" });
+
+/** What happens while undo shows, or together with it, without a tap on what opens or closes.
+ * `waits` comes once the toast is gone, and not before. */
+type ByItself = { happens: () => Promise<unknown>; waits?: Locator };
+type Waiting = ByItself & { waits: Locator };
+
+const question = (page: Page) => page.getByRole("dialog", { name: "Datum vorbei" });
+const askTrip = (page: Page) => page.getByRole("dialog", { name: "Bist du gerade einkaufen?" });
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Hauptmenü" });
+const stockRead = (page: Page) =>
+  page.waitForResponse(
+    (response) => response.request().method() === "GET" && response.url().endsWith("/stock"),
+  );
+
+/** Eats the last yoghurt while an expired cream waits on the server for the next stock read. */
+async function expiredArrives(page: Page): Promise<Waiting> {
+  const { id, answer } = await eatLastYoghurt(page);
+  await sendCommands(page, id, [
+    await addOf(page, id, "Sahne", { expires_on: day(-1), date_kind: "use_by" }),
+  ]);
+  return {
+    happens: async () => {
+      const read = stockRead(page);
+      await answer();
+      await read;
+    },
+    waits: question(page),
+  };
+}
+
+/** Takes milk off the list of a household of two, and then puts butter in the basket. */
+async function basketAsks(page: Page, browser: Browser): Promise<Waiting> {
+  const id = await signIn(page);
+  await addMember(browser, page, id, `Ben ${crypto.randomUUID().slice(0, 6)}`);
+  await sendCommands(
+    page,
+    id,
+    await Promise.all(
+      ["Milch", "Butter"].map(async (name) => ({
+        type: "shopping_add",
+        food_id: await foodId(page, id, name),
+      })),
+    ),
+  );
+  await page.goto(`/h/${id}/shopping`);
+  await expect(page.getByText("Die anderen bekommen Bescheid")).toBeVisible();
+  await page.getByRole("button", { name: /^Milch/ }).click();
+  await page
+    .getByRole("dialog", { name: "Milch" })
+    .getByRole("button", { name: "Von der Liste" })
+    .click();
+  await expect(undoOf(page)).toBeVisible();
+  return {
+    happens: () => page.getByRole("checkbox", { name: /^Butter/ }).check(),
+    waits: askTrip(page),
+  };
+}
+
+async function celebrationArrives(page: Page): Promise<Waiting> {
+  const id = await signIn(page);
+  await sendCommands(page, id, [await addOf(page, id, "Butter")]);
+  const stats = await (await page.request.get(`/api/households/${id}/stats`)).json();
+  await page.reload();
+  // The app celebrates only a number that is higher than the one it saw before.
+  await expect(inviteHint(page)).toBeVisible();
+  await page.route("**/stats", (route) => route.fulfill({ json: { ...stats, total_added: 100 } }));
+  return {
+    happens: async () => {
+      const read = page.waitForResponse("**/stats");
+      await eat(page, "Butter");
+      await read;
+    },
+    waits: page.getByRole("dialog", { name: "100 Dinge im Blick!" }),
+  };
+}
+
+/** Opens a recipe for tomatoes, which are at home. */
+async function openRecipe(page: Page) {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    await addOf(page, id, "Tomaten"),
+    {
+      type: "save_recipe",
+      recipe_id: crypto.randomUUID(),
+      name: "Tomatensuppe",
+      servings: 2,
+      ingredients: [{ food_id: await foodId(page, id, "Tomaten"), amount: "", staple: false }],
+    },
+  ]);
+  await page.goto(`/h/${id}/recipes`);
+  await page.getByRole("link", { name: /Tomatensuppe/ }).click();
+}
+
+/** Someone else eats the yoghurt that the open question is about. */
+const eatenElsewhere = async (page: Page, id: string) => {
+  const { food_id, location_id, expires_on } = await addOf(page, id, "Joghurt", {
+    expires_on: day(-1),
+  });
+  const lot = { food_id, location_id, expires_on };
+  await sendCommands(page, id, [{ type: "use_up", lot, units: 1 }]);
+};
+
+/** Someone else enters a food that is past its date for longer than the one in the question. */
+const olderElsewhere = async (page: Page, id: string) =>
+  sendCommands(page, id, [
+    await addOf(page, id, "Sahne", { expires_on: day(-5), date_kind: "best_before" }),
+  ]);
+
+const RECEIPT = {
+  name: "receipt.pdf",
+  mimeType: "application/pdf",
+  buffer: receiptPdf("SCHLAGSAHNE         0,99 B"),
+};
+const receiptField = (page: Page) => page.getByLabel("Kassenbon einlesen");
+const receipt = (page: Page) => page.getByRole("region", { name: "Kassenbon", exact: true });
+
+const BY_ITSELF: Record<string, (page: Page, browser: Browser) => Promise<ByItself>> = {
+  "an expired food arrives": expiredArrives,
+  "a celebration arrives": celebrationArrives,
+  "the basket asks about a trip": basketAsks,
+  "the food in question is eaten elsewhere": async (page) => {
+    const { id, answer } = await answerExpired(page);
+    await eatenElsewhere(page, id);
+    return {
+      happens: async () => {
+        await answer();
+        await expect(question(page)).toBeHidden();
+      },
+    };
+  },
+  "an older food arrives during a question": async (page) => {
+    const { id, answer } = await answerExpired(page);
+    await olderElsewhere(page, id);
+    return {
+      happens: async () => {
+        const read = stockRead(page);
+        await answer();
+        await read;
+        // The question on the screen is still the same one.
+        await expect(question(page).getByRole("heading", { name: /Joghurt/ })).toBeVisible();
+      },
+    };
+  },
+  "a question is answered, and the next one comes at once": async (page) => {
+    const id = await signIn(page);
+    await sendCommands(page, id, [
+      await addOf(page, id, "Joghurt", { expires_on: day(-1) }),
+      await addOf(page, id, "Hähnchenbrust", { expires_on: day(-2), date_kind: "use_by" }),
+    ]);
+    await page.reload();
+    await expect(question(page)).toBeVisible();
+    return {
+      happens: async () => {
+        await question(page).getByRole("button", { name: "Gegessen", exact: true }).click();
+        await expect(question(page).getByRole("heading", { name: /Joghurt/ })).toBeVisible();
+        await expect(undoOf(page)).toBeVisible();
+      },
+    };
+  },
+  "a recipe is cooked": async (page) => {
+    await openRecipe(page);
+    await page.getByRole("button", { name: "Das koche ich" }).click();
+    return {
+      happens: async () => {
+        await page.getByRole("button", { name: "Fertig gekocht" }).click();
+        await expect(tabs(page)).toBeVisible();
+        await expect(undoOf(page)).toBeVisible();
+      },
+    };
+  },
+  "a recipe is deleted": async (page) => {
+    await openRecipe(page);
+    await page.getByRole("button", { name: "Rezept bearbeiten" }).click();
+    return {
+      happens: async () => {
+        await page.getByRole("button", { name: "Rezept löschen" }).click();
+        await expect(tabs(page)).toBeVisible();
+        await expect(undoOf(page)).toBeVisible();
+      },
+    };
+  },
+  "a receipt is added": async (page) => {
+    await signIn(page);
+    await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+    await receiptField(page).setInputFiles(RECEIPT);
+    const add = receipt(page).getByRole("button", { name: "1 hinzufügen" });
+    await expect(add).toBeVisible();
+    return {
+      happens: async () => {
+        await add.click();
+        await expect(tabs(page)).toBeVisible();
+        await expect(undoOf(page)).toBeVisible();
+      },
+    };
+  },
+  "a receipt has been read": async (page) => {
+    const id = await signIn(page);
+    await sendCommands(page, id, [
+      { type: "shopping_add", food_id: await foodId(page, id, "Butter") },
+    ]);
+    await page.goto(`/h/${id}/add`);
+    const list = page.getByRole("group", { name: "Von deiner Liste" });
+    await list.getByRole("button", { name: /Butter/ }).click();
+    await expect(undoOf(page)).toBeVisible();
+    return {
+      happens: async () => {
+        await receiptField(page).setInputFiles(RECEIPT);
+        await expect(receipt(page)).toBeVisible();
+      },
+    };
+  },
+  "a receipt has moved to another household": async (page) => {
+    const id = await signIn(page);
+    const headers = { Origin: new URL(page.url()).origin };
+    for (const [url, data] of [
+      ["/api/households", { name: "Ferienhaus" }],
+      [
+        `/api/households/${id}/receipts/waiting`,
+        { store: "rewe", lines: [{ name: "MILCH", text: "MILCH", units: 1 }] },
+      ],
+    ] as const) {
+      expect((await page.request.post(url, { headers, data })).ok()).toBe(true);
+    }
+    await page.goto(`/h/${id}/add`);
+    await page.getByRole("button", { name: "Verschieben" }).click();
+    return {
+      happens: async () => {
+        await page.getByRole("dialog").getByRole("button", { name: "Ferienhaus" }).click();
+        await expect(undoOf(page)).toBeVisible();
+      },
+    };
+  },
+};
+
+for (const [what, start] of Object.entries(BY_ITSELF)) {
+  for (const size of [PHONE, SMALL_PHONE]) {
+    test(`where undo stands nothing else acts until the toast is gone: ${what}, ${size.width} px`, async ({
+      page,
+      browser,
+    }) => {
+      await page.setViewportSize(size);
+      const { happens, waits } = await start(page, browser);
+      const watch = await watchUndo(page);
+      await happens();
+      expect(await watch.end()).toEqual([]);
+      if (waits) await expect(waits).toBeVisible();
+    });
+  }
+}
+
+/** Ways to keep a toast, and what ends each. */
+const KEEP: Record<string, (page: Page) => Promise<() => Promise<unknown>>> = {
+  "a finger": async (page) => {
+    const touch = await finger(page);
+    await touch.down(middleOf(await boxOf(undoOf(page))));
+    return async () => {
+      await touch.move({ x: 200, y: 300 });
+      await touch.up();
+    };
+  },
+  "the mouse": async (page) => {
+    await stopOf(page).hover();
+    return () => page.mouse.move(0, 0);
+  },
+  focus: async (page) => {
+    await undoOf(page).focus();
+    return () => undoOf(page).blur();
+  },
+};
+
+for (const [what, keep] of Object.entries(KEEP)) {
+  test(`a question that waits for a toast kept by ${what} comes once the toast is gone`, async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const { happens } = await expiredArrives(page);
+    await happens();
+    const release = await keep(page);
+    await page.clock.fastForward(20_000);
+    await expect(undoOf(page)).toBeVisible();
+    await expect(question(page)).toBeHidden();
+    await release();
+    await page.clock.fastForward(5000);
+    await expect(cardOf(page)).toBeHidden();
+    await expect(question(page)).toBeVisible();
+  });
+}
+
+for (const [what, start, from, back] of [
+  ["expired food", expiredArrives, "Einkaufen", "Zuhause"],
+  ["a trip", basketAsks, "Zuhause", "Einkaufen"],
+] as const) {
+  test(`a question about ${what} that waits comes when the person is back on its page`, async ({
+    page,
+    browser,
+  }) => {
+    const { happens, waits } = await start(page, browser);
+    await happens();
+    await page.getByRole("link", { name: from, exact: true }).click();
+    await expect(undoOf(page)).toBeVisible();
+    await expect(undoOf(page)).toBeHidden();
+    await expect(waits).toBeHidden();
+    await page.getByRole("link", { name: back, exact: true }).click();
+    await expect(waits).toBeVisible();
+  });
+}
+
+test("the basket no longer asks about a trip that was started while the question waited", async ({
+  page,
+  browser,
+}) => {
+  const { happens, waits } = await basketAsks(page, browser);
+  await happens();
+  await page.getByRole("button", { name: "Ich bin einkaufen" }).click();
+  await page.getByRole("button", { name: "Fertig" }).click();
+  await expect(page.getByRole("button", { name: "Ich bin einkaufen" })).toBeVisible();
+  await expect(undoOf(page)).toBeHidden();
+  await expect(waits).toBeHidden();
+});

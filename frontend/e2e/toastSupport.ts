@@ -35,6 +35,45 @@ export async function addOf(page: Page, id: string, name: string, more: object =
   };
 }
 
+/**
+ * Watches the place where undo first stands, frame by frame until the toast is gone. `end` waits for
+ * that and tells what else a tap there would have run.
+ */
+export async function watchUndo(page: Page) {
+  const watch = await page.evaluateHandle(() => {
+    const others = new Set<string>();
+    let place: DOMRect | undefined;
+    let over = false;
+    const look = () => {
+      const undo = [...document.querySelectorAll("[data-toasts] button")].find((button) =>
+        /Rückgängig|Undo/.test(button.textContent ?? ""),
+      );
+      place ??= undo?.getBoundingClientRect();
+      over = place !== undefined && !undo;
+      if (over) return;
+      if (place) {
+        const { left, right, top, bottom } = place;
+        for (const x of [left + 4, (left + right) / 2, right - 4]) {
+          for (const y of [top + 4, (top + bottom) / 2, bottom - 4]) {
+            const hit = document.elementFromPoint(x, y);
+            const acts = hit?.closest("a, button, input, label, select, textarea, [role=button]");
+            if (acts && acts !== undo) others.add(acts.textContent || acts.outerHTML.slice(0, 80));
+          }
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    return { others, over: () => over };
+  });
+  return {
+    end: async () => {
+      await expect.poll(() => watch.evaluate(({ over }) => over()), { timeout: 20_000 }).toBe(true);
+      return watch.evaluate(({ others }) => [...others]);
+    },
+  };
+}
+
 /** A toast whose answer waits. `answer` lets it in and waits until the toast has changed. */
 export type Held = { sent: string[]; answer: () => Promise<void> };
 
@@ -48,7 +87,7 @@ export const eat = (page: Page, name: string) =>
   tap(page, page.getByRole("button", { name: `Aufessen · ${name}` }));
 
 /** Eats the last yoghurt. The answer adds "Nicht nachkaufen" to the toast. */
-export async function eatLastYoghurt(page: Page): Promise<Held> {
+export async function eatLastYoghurt(page: Page): Promise<Held & { id: string }> {
   const id = await signIn(page);
   await sendCommands(page, id, [await addOf(page, id, "Joghurt"), await addOf(page, id, "Butter")]);
   await page.reload();
@@ -60,6 +99,7 @@ export async function eatLastYoghurt(page: Page): Promise<Held> {
   await expect(undoOf(page)).toBeVisible();
   await held.arrived();
   return {
+    id,
     sent: held.sent,
     answer: async () => {
       held.answer();
@@ -100,7 +140,7 @@ export async function eatInCheck(page: Page): Promise<Held> {
 }
 
 /** Answers what became of the first expired food. The question about the next one comes up. */
-export async function answerExpired(page: Page): Promise<Held> {
+export async function answerExpired(page: Page): Promise<Held & { id: string }> {
   const id = await signIn(page);
   await sendCommands(page, id, [
     await addOf(page, id, "Joghurt", { expires_on: day(-1) }),
@@ -114,6 +154,7 @@ export async function answerExpired(page: Page): Promise<Held> {
   await expect(sheet.getByRole("heading", { name: "Was ist aus Joghurt geworden?" })).toBeVisible();
   await held.arrived();
   return {
+    id,
     sent: held.sent,
     answer: async () => {
       held.answer();

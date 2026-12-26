@@ -89,6 +89,7 @@ import { PrimaryButton, useLotName, useName, useToday } from "../../../ui/parts"
 import { SetDateSheet } from "../../../ui/SetDateSheet";
 import { SyncStatus } from "../../../ui/SyncStatus";
 import { useLearnedMessage, useToast } from "../../../ui/toast";
+import type { NewToast } from "../../../ui/toasts";
 
 // Keep camera shortcuts in navigation state so opening a shared URL never requests the camera.
 type AddMode = "photo" | "barcode" | "search";
@@ -352,26 +353,37 @@ function Unpack({
     if (message) toast({ message });
   };
 
+  /** Resolves once the other page is there. */
   const navigateAway = (options?: { ignoreBlocker?: boolean; toEatSoon?: boolean }) => {
-    if (!options?.toEatSoon && canGoBack) router.history.back(options);
-    else
-      void router.navigate({
-        to: "/h/$householdId",
-        params: { householdId },
-        ...(options?.toEatSoon ? { replace: true } : {}),
-        ignoreBlocker: options?.ignoreBlocker,
+    if (!options?.toEatSoon && canGoBack) {
+      const arrived = new Promise<void>((resolve) => {
+        const stop = router.subscribe("onResolved", () => {
+          stop();
+          resolve();
+        });
       });
+      router.history.back(options);
+      return arrived;
+    }
+    return router.navigate({
+      to: "/h/$householdId",
+      params: { householdId },
+      ...(options?.toEatSoon ? { replace: true } : {}),
+      ignoreBlocker: options?.ignoreBlocker,
+    });
   };
 
-  /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. */
-  const saveAndLeave = (toEatSoon = false) => {
+  /** `toEatSoon` leaves for Eat soon, wherever the add screen was opened from. What there is to
+   * undo is shown on the page it leads to, so that the toast need not move. */
+  const saveAndLeave = (toEatSoon = false, done?: NewToast) => {
+    let undoable = done;
     const open = stateRef.current.sheet;
     if (open.kind === "draft") {
       const committed = commitDraft();
       const added = stateRef.current.session.at(-1);
       const sentIds = committed?.send.map((c) => c.id) ?? [];
       if (added && !added.staged && sentIds.length > 0) {
-        toast({
+        undoable ??= {
           message:
             learnedByAdding(committed?.send) ??
             t("add.addedOnClose", { name: nameIn(lotName(open.draft.food, added.variant)) }),
@@ -384,13 +396,13 @@ function Unpack({
               units: open.draft.units,
             });
           },
-        });
+        };
       }
     }
     if (trip.mine && stateRef.current.session.some((e) => !e.undone && !e.staged)) {
       void trip.end().catch(() => undefined);
     }
-    navigateAway({ ignoreBlocker: true, toEatSoon });
+    void navigateAway({ ignoreBlocker: true, toEatSoon }).then(() => undoable && toast(undoable));
   };
 
   const { live, committedSession, stagedUnits, checkedNonFood, fromYourList, stillOnList } =
@@ -495,17 +507,20 @@ function Unpack({
     // stays as it was.
     const leaving = !hasStaged();
     const undoFirst = recordFirstReceipt(householdId, entries, household?.totalAdded, leaving);
-    if (leaving) saveAndLeave(undoFirst !== null);
-    if (entries.length === 0) return;
-    toast({
-      message: t("add.receipt.added", { count: addedCount(entries) }),
-      undo: () => {
-        undoFirst?.();
-        for (const entry of [...entries].reverse()) undoEntry(entry);
-        // The take goes last: undoing it puts a waiting receipt back.
-        for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);
-      },
-    });
+    const done: NewToast | undefined =
+      entries.length === 0
+        ? undefined
+        : {
+            message: t("add.receipt.added", { count: addedCount(entries) }),
+            undo: () => {
+              undoFirst?.();
+              for (const entry of [...entries].reverse()) undoEntry(entry);
+              // The take goes last: undoing it puts a waiting receipt back.
+              for (const { type, id } of commands) if (type === "take_receipt") undoCommand(id);
+            },
+          };
+    if (leaving) saveAndLeave(undoFirst !== null, done);
+    else if (done) toast(done);
   };
 
   const addNewProduct = (product: NewProductAdd) => {

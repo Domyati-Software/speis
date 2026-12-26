@@ -1,5 +1,12 @@
 import { useRouterState } from "@tanstack/react-router";
-import { type RefObject, useEffectEvent, useLayoutEffect, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTopOverlay } from "./overlay";
 
 const GAP_PX = 8;
@@ -22,18 +29,48 @@ function riseOver(card: HTMLElement) {
 }
 
 /**
- * Finds the place for a toast when it appears, when another page opens, and when a sheet or another
- * overlay opens or closes. Nothing else moves it, so its undo button stays put when the server
- * changes the toast or the page. It also stays while it is `held`: a finger may be on that button.
+ * What the person did since the toast took its place. `now` is true only until the app is done with
+ * a tap, a key or a step back, so it tells what that did from what came later or by itself.
+ */
+function usePersonActs() {
+  const acts = useRef({ now: false, since: false });
+  useEffect(() => {
+    const act = () => {
+      acts.current = { now: true, since: true };
+      setTimeout(() => {
+        acts.current.now = false;
+      });
+    };
+    const types = ["click", "keydown", "popstate"];
+    for (const type of types) window.addEventListener(type, act, true);
+    return () => {
+      for (const type of types) window.removeEventListener(type, act, true);
+    };
+  }, []);
+  return acts;
+}
+
+/**
+ * Finds the place for a toast when it appears. After that only the person moves it: a sheet or
+ * another overlay that they open or close, and a page that they go to. Whatever opens or closes by
+ * itself can push it up to keep its own buttons free, but never lets it down, where a button of the
+ * page would come to lie under a finger on its way to undo. While it is `held` it stays anyway.
  */
 export function useToastPlace(card: RefObject<HTMLElement | null>, id: number, held: boolean) {
   const page = useRouterState({ select: ({ resolvedLocation }) => resolvedLocation?.pathname });
   const overlay = useTopOverlay();
+  const acts = usePersonActs();
   const [rise, setRise] = useState(0);
-  const place = useEffectEvent(() => {
-    if (card.current && !held) setRise(riseOver(card.current));
+  const place = useEffectEvent((anew: boolean) => {
+    if (!card.current || held) return;
+    const next = riseOver(card.current);
+    setRise((rise) => (anew ? next : Math.max(rise, next)));
+    acts.current.since = false;
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: These three say when to look again.
-  useLayoutEffect(() => place(), [id, page, overlay]);
+  // biome-ignore-start lint/correctness/useExhaustiveDependencies: Each says when to look again.
+  useLayoutEffect(() => place(true), [id]);
+  useLayoutEffect(() => place(acts.current.now), [overlay]);
+  useLayoutEffect(() => place(acts.current.since), [page]);
+  // biome-ignore-end lint/correctness/useExhaustiveDependencies: Each says when to look again.
   return `max(${rise}px, calc(104px + env(safe-area-inset-bottom)))`;
 }

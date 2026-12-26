@@ -537,9 +537,10 @@ test("the tallest sheet leaves room for a toast that is there as it opens, 320 p
   await expectAbove(page, page.getByRole("dialog", { name: "Symbol auswählen" }));
 });
 
-test("a toast leaves the buttons of a celebration free, 320 px", async ({ page }) => {
+test("a toast that comes during a celebration leaves its buttons free, 320 px", async ({
+  page,
+}) => {
   await page.setViewportSize(SMALL_PHONE);
-  await page.clock.install();
   const id = await signIn(page);
   await sendCommands(page, id, [await addOf(page, id, "Butter")]);
   const stats = await (await page.request.get(`/api/households/${id}/stats`)).json();
@@ -547,16 +548,25 @@ test("a toast leaves the buttons of a celebration free, 320 px", async ({ page }
   // The app celebrates only a number that is higher than the one it saw before.
   await expect(inviteHint(page)).toBeVisible();
   await page.route("**/stats", (route) => route.fulfill({ json: { ...stats, total_added: 100 } }));
+  let reached = false;
+  await page.route("**/commands", (route) => {
+    if (!reached) return route.abort();
+    const commands: { id: string }[] = route.request().postDataJSON();
+    const no = { status: "rejected", reason: "stock_changed" };
+    return route.fulfill({ json: commands.map((command) => ({ id: command.id, ...no })) });
+  });
   await eat(page, "Butter");
+  await page.reload();
   const card = page.getByRole("dialog", { name: "100 Dinge im Blick!" });
   await expect(card).toBeVisible();
+  // The server can be reached again and refuses what the phone had kept.
+  reached = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const refusal = page.getByRole("alert").filter({ hasText: "hat sich geändert" });
+  await expect(refusal).toBeVisible();
+  const toast = await boxOf(refusal);
   const first = await boxOf(card.getByRole("button").first());
-  await expect
-    .poll(async () => {
-      const toast = await boxOf(cardOf(page));
-      return toast.y + toast.height;
-    })
-    .toBeLessThanOrEqual(first.y);
+  expect(toast.y + toast.height).toBeLessThanOrEqual(first.y);
 });
 
 test("a toast that comes along to the next page takes its place there", async ({ page }) => {

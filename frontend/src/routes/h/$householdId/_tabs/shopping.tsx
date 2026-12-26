@@ -17,7 +17,12 @@ import {
   useShopping,
   useTrips,
 } from "../../../../data/queries";
-import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
+import {
+  asksAboutTrip,
+  declineTrip,
+  openTripQuestions,
+  tripDeclinedAt,
+} from "../../../../data/trip";
 import { useServerChange } from "../../../../household/parts";
 import { AisleOrder } from "../../../../ui/AisleOrder";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
@@ -49,7 +54,7 @@ import { ClaimButton, ClaimedBy, useShoppingEntry } from "../../../../ui/Shoppin
 import { ShoppingMode } from "../../../../ui/ShoppingMode";
 import { TripBar, TripQuestion } from "../../../../ui/ShoppingTrip";
 import { Stepper } from "../../../../ui/Stepper";
-import { useUndoable } from "../../../../ui/toast";
+import { useOpensItself, useUndoable } from "../../../../ui/toast";
 import { useAisles } from "../../../../ui/useAisles";
 import { useOnline } from "../../../../ui/useOnline";
 
@@ -160,7 +165,8 @@ function ShoppingPlan({
 }) {
   const { t } = useTranslation();
   const online = useOnline();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(() => openTripQuestions.has(householdId));
+  const asks = useOpensItself(asking);
   const open = items.filter((item) => !item.checked);
   const basket = items.filter((item) => item.checked);
   const { grouped, names } = layout;
@@ -170,8 +176,17 @@ function ShoppingPlan({
     const declinedAt = tripDeclinedAt(householdId);
     const hasTrip = trips.some((trip) => trip.member.isYou);
     if (together && asksAboutTrip({ hasTrip, online, declinedAt, now: Date.now() })) {
+      openTripQuestions.add(householdId);
       setAsking(true);
     }
+  };
+  const answerTrip = () => {
+    openTripQuestions.delete(householdId);
+    setAsking(false);
+  };
+  const startTrip = () => {
+    answerTrip();
+    onStart();
   };
   const row = (item: ShoppingItem) => (
     <Row
@@ -203,7 +218,7 @@ function ShoppingPlan({
           online={online}
           alone={!together}
           busy={busy}
-          onStart={onStart}
+          onStart={startTrip}
           onEnd={onEnd}
         />
       )}
@@ -295,15 +310,12 @@ function ShoppingPlan({
           </Link>
         </div>
       )}
-      {asking && (
+      {asks && (
         <TripQuestion
-          onYes={() => {
-            setAsking(false);
-            onStart();
-          }}
+          onYes={startTrip}
           onNo={() => {
             declineTrip(householdId);
-            setAsking(false);
+            answerTrip();
           }}
         />
       )}

@@ -18,7 +18,7 @@ import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "./parts"
 import { SetDateSheet } from "./SetDateSheet";
 import { Sheet } from "./Sheet";
 import { partName, useStockAction } from "./StockCard";
-import { useToast, useUndoable } from "./toast";
+import { useOpensItself, useToast, useUndoable } from "./toast";
 
 const laterKey = (householdId: string) => `speis.expired.later.${householdId}`;
 
@@ -58,6 +58,11 @@ export function ExpiredPrompt({
   const stale = expired.filter((item) => abandoned(item, today));
   const open = expired.filter((item) => !abandoned(item, today) && !handled.has(item.id));
   const total = open.length + handled.size;
+  // The one on the screen stays until it is answered, also when an older one arrives.
+  const [asked, setAsked] = useState<string>();
+  const item = later ? undefined : (open.find(({ id }) => id === asked) ?? open[0]);
+  if (item?.id !== asked) setAsked(item?.id);
+  const opens = useOpensItself(item !== undefined);
 
   useEffect(() => {
     const fresh = stale.filter((item) => !archived.current.has(item.id));
@@ -66,8 +71,7 @@ export function ExpiredPrompt({
     send(...fresh.map(goneCommand));
   }, [stale, send]);
 
-  const item = open[0];
-  if (later || !item) return null;
+  if (!item || !opens) return null;
   return (
     <ExpiredSheet
       key={item.id}

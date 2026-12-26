@@ -138,6 +138,20 @@ export function useToast() {
   return useToasts().show;
 }
 
+/**
+ * Whether a sheet that nobody opened with a tap may be open. It would push the toast up and bring
+ * its own buttons to where undo was, so it waits until the toast is gone. Once open it stays, also
+ * while its answers show toasts.
+ */
+export function useOpensItself(wanted: boolean) {
+  const toasts = useToasts();
+  const toast = useSyncExternalStore(toasts.subscribe, toasts.current, toasts.current);
+  const [open, setOpen] = useState(false);
+  const opens = wanted && (open || !toast);
+  if (opens !== open) setOpen(opens);
+  return opens;
+}
+
 function useStopRestock(householdId: string) {
   const { send, undo } = useCommands(householdId);
   const toast = useToast();

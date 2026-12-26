@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import { highestMilestone, type ItemMilestone } from "./milestones";
 import { useOverlay } from "./overlay";
 import { useLanguage } from "./parts";
+import { useOpensItself } from "./toast";
 
 const CONFETTI: readonly {
   dx: string;
@@ -73,7 +74,8 @@ export function MilestoneCelebration({ householdId }: { householdId: string }) {
     });
   }, []);
 
-  if (!active || active.householdId !== householdId || onAddScreen) return null;
+  const opens = useOpensItself(active?.householdId === householdId && !onAddScreen);
+  if (!active || !opens) return null;
 
   return <Celebration milestone={active.milestone} onClose={close} />;
 }
