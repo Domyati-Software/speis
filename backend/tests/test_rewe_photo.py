@@ -401,8 +401,7 @@ def test_detached_prices_fill_gaps_without_swapping_two_items(rows: str) -> None
 
 def test_a_loose_total_above_summe_is_not_the_amount_of_the_last_item() -> None:
     receipt = parse_rewe_photo(
-        "REWE\nEUR\nBUTTER  0,49 B\nKEKSE  2,58 B\nMILCH\n"
-        "2 Stk x  1,29\n5,26\nSUMME EUR\n5,26"
+        "REWE\nEUR\nBUTTER  0,49 B\nKEKSE  2,58 B\nMILCH\n2 Stk x  1,29\n5,26\nSUMME EUR\n5,26"
     )
     assert [(line.units, line.amount_cents) for line in receipt.lines] == [
         (1, None),
