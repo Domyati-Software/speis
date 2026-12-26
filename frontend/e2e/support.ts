@@ -284,11 +284,16 @@ export async function forwardFrom(
  */
 export async function readReceipt(page: Page, ...items: string[]): Promise<Locator> {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  // The server starts its reader with the first receipt, and a busy machine takes long for that.
+  const read = page.waitForResponse(
+    (response) => response.request().method() === "POST" && /\/receipts\?/.test(response.url()),
+  );
   await page.getByLabel("Kassenbon einlesen").setInputFiles({
     name: "ebon.pdf",
     mimeType: "application/pdf",
     buffer: receiptPdf(...items),
   });
+  await read;
   const list = page.getByRole("region", { name: "Kassenbon", exact: true });
   await expect(list).toBeVisible();
   return list;
