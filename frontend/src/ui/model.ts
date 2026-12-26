@@ -392,7 +392,10 @@ export type ShoppingTrip = { member: Member; startedAt: string };
 export type FoodMatch = {
   kind: "known" | "suggested";
   food: FoodChoice;
-  /** The variety a known code or line remembers. */
+  /**
+   * The variety a known code or line remembers, or a receipt line's own written out: empty when it
+   * says no more than the food. Null leaves it to the printed description.
+   */
   variant: string | null;
 };
 

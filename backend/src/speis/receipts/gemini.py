@@ -2,7 +2,7 @@
 parsers give, plus what the call cost in tokens."""
 
 import base64
-from typing import Literal
+from typing import Any, Literal
 
 import anyio
 import httpx
@@ -14,6 +14,7 @@ from speis.receipts.model_read import (
     PROMPT,
     SCHEMA,
     ModelAnswer,
+    TextAnswer,
     answered_or_none,
     parse_answer,
 )
@@ -63,18 +64,25 @@ def pdf_parts(content: bytes) -> Parts:
     ]
 
 
-def request_body(
-    parts: Parts, thinking: ThinkingLevel, resolution: MediaResolution
-) -> dict[str, object]:
+def request_body(parts: Parts, schema: dict[str, Any], thinking: ThinkingLevel) -> dict[str, Any]:
     return {
         "contents": [{"role": "user", "parts": parts}],
         "generationConfig": {
             "responseMimeType": "application/json",
-            "responseJsonSchema": SCHEMA,
+            "responseJsonSchema": schema,
             "thinkingConfig": {"thinkingLevel": thinking},
-            "mediaResolution": f"MEDIA_RESOLUTION_{resolution.upper()}",
         },
     }
+
+
+async def _generate(
+    client: httpx.AsyncClient, api_key: str, model: str, body: dict[str, Any]
+) -> dict[str, Any]:
+    response = await client.post(
+        f"{API}/{model}:generateContent", headers={"x-goog-api-key": api_key}, json=body
+    )
+    response.raise_for_status()
+    return response.json()
 
 
 async def read_with_gemini(
@@ -86,13 +94,22 @@ async def read_with_gemini(
     resolution: MediaResolution = "high",
 ) -> GeminiRead:
     """`client` sets the timeout: a receipt can take Gemini over a minute."""
-    response = await client.post(
-        f"{API}/{model}:generateContent",
-        headers={"x-goog-api-key": api_key},
-        json=request_body(parts, thinking, resolution),
+    body = request_body(parts, SCHEMA, thinking)
+    body["generationConfig"]["mediaResolution"] = f"MEDIA_RESOLUTION_{resolution.upper()}"
+    return parse_response(await _generate(client, api_key, model, body))
+
+
+async def answer_text(
+    client: httpx.AsyncClient, api_key: str, schema: dict[str, Any], system: str, text: str
+) -> TextAnswer:
+    """One question in text, answered as JSON in `schema`, tried once."""
+    body = request_body([{"text": text}], schema, "low")
+    body["systemInstruction"] = {"parts": [{"text": system}]}
+    payload = await _generate(client, api_key, MODEL, body)
+    usage = _usage(payload)
+    return TextAnswer(
+        _text(payload), usage.prompt_tokens, usage.output_tokens + usage.thinking_tokens
     )
-    response.raise_for_status()
-    return parse_response(response.json())
 
 
 def retryable(status: int) -> bool:
@@ -118,15 +135,17 @@ async def read_pdf(client: httpx.AsyncClient, api_key: str, content: bytes) -> G
     return await _read_with_retries(client, api_key, pdf_parts(content))
 
 
-def parse_response(payload: dict) -> GeminiRead:
-    text = "".join(
+def _text(payload: dict[str, Any]) -> str:
+    return "".join(
         part.get("text", "")
         for part in payload["candidates"][0]["content"]["parts"]
         if not part.get("thought")
     )
-    answer = parse_answer(text)
+
+
+def _usage(payload: dict[str, Any]) -> Usage:
     meta = payload["usageMetadata"]
-    usage = Usage(
+    return Usage(
         prompt_tokens=meta.get("promptTokenCount", 0),
         image_tokens=sum(
             d.get("tokenCount", 0)
@@ -136,4 +155,8 @@ def parse_response(payload: dict) -> GeminiRead:
         output_tokens=meta.get("candidatesTokenCount", 0),
         thinking_tokens=meta.get("thoughtsTokenCount", 0),
     )
-    return GeminiRead(answered_or_none(answer), meta, usage)
+
+
+def parse_response(payload: dict[str, Any]) -> GeminiRead:
+    answer = parse_answer(_text(payload))
+    return GeminiRead(answered_or_none(answer), payload["usageMetadata"], _usage(payload))

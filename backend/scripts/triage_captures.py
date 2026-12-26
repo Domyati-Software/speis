@@ -116,8 +116,8 @@ from speis.receipts.collect import (
     pdf_read,
 )
 from speis.receipts.lines import ParsedReceipt, ReceiptLine
+from speis.receipts.matching import match_receipt
 from speis.receipts.photo import photo_text
-from speis.receipts.routes import match_receipt
 from speis.receipts.stores import (
     OTHER,
     PARSERS,

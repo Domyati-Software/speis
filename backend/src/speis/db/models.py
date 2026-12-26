@@ -710,6 +710,32 @@ class ReceiptAlias(Base):
     name: Mapped[str | None]
 
 
+class IdentifiedLine(Base):
+    """What a language model said a printed receipt line is, kept for every household so that no
+    line is asked about twice. No food and no category: the catalog does not cover the line."""
+
+    __tablename__ = "identified_lines"
+    __table_args__ = (
+        CheckConstraint(
+            "(category is null) = (food_name is null) and (food_id is null or category is null)",
+            name="one_answer",
+        ),
+    )
+
+    # `till_of(store)`: the same name can be another product at another store's till.
+    till: Mapped[str] = mapped_column(primary_key=True)
+    # The printed name, normalized for case and spaces.
+    name: Mapped[str] = mapped_column(primary_key=True)
+    food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    # A food the catalog lacks, and the category it belongs to.
+    category: Mapped[Category | None] = mapped_column(Text())
+    food_name: Mapped[str | None]
+    # What the line says beyond the food: empty for nothing, null when the answer was not usable.
+    variant: Mapped[str | None]
+    model: Mapped[str]
+    identified_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Recipe(Base):
     __tablename__ = "recipes"
     __table_args__ = (

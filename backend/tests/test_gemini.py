@@ -8,9 +8,9 @@ import pytest
 import respx
 
 from scripts.gemini_cost import parts_for
-from speis.receipts.gemini import API, MODEL, image_parts, read_pdf, read_with_gemini
+from speis.receipts.gemini import API, MODEL, answer_text, image_parts, read_pdf, read_with_gemini
 from speis.receipts.lines import ReceiptLine
-from speis.receipts.model_read import PDF, SCHEMA
+from speis.receipts.model_read import PDF, SCHEMA, TextAnswer
 from speis.receipts.photo import Photo
 
 
@@ -131,3 +131,22 @@ async def test_gemini_read_pdf_sends_application_pdf_and_prompt(respx_mock: resp
     assert read.receipt is not None
     assert read.receipt.store == "penny"
     assert read.receipt.lines == [ReceiptLine("H-MILCH 3,5%", "H-MILCH 3,5%", 2, 109)]
+
+
+async def test_gemini_answers_a_question_in_text(respx_mock: respx.Router) -> None:
+    route = respx_mock.post(f"{API}/{MODEL}:generateContent").respond(
+        json=answer({"l": ["1|milk"]})
+    )
+
+    async with httpx.AsyncClient() as client:
+        read = await answer_text(client, "key", {"type": "object"}, "the catalog", "1|H-MILCH")
+
+    assert read == TextAnswer('{"l": ["1|milk"]}', input_tokens=1300, output_tokens=200)
+    sent = json.loads(route.calls.last.request.content)
+    assert sent["systemInstruction"] == {"parts": [{"text": "the catalog"}]}
+    assert sent["contents"] == [{"role": "user", "parts": [{"text": "1|H-MILCH"}]}]
+    assert sent["generationConfig"] == {
+        "responseMimeType": "application/json",
+        "responseJsonSchema": {"type": "object"},
+        "thinkingConfig": {"thinkingLevel": "low"},
+    }

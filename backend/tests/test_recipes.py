@@ -87,7 +87,7 @@ async def test_delete_removes_a_recipe_and_saving_restores_it(anna: Home) -> Non
 
 
 async def test_a_custom_food_from_the_same_batch_can_be_an_ingredient(anna: Home) -> None:
-    custom = command("create_food", name="Kokosmilch", category="pantry", location_kind="pantry")
+    custom = command("create_food", name="Kokosmilch", category="baking", location_kind="pantry")
 
     results = await anna.send(custom, save(ingredients=[{"food_id": custom["id"]}]))
 

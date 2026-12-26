@@ -24,6 +24,7 @@ from speis.cli import SpeisCLIPlugin
 from speis.config import Settings, load_settings
 from speis.db.session import committing_session
 from speis.foods.routes import FoodsController
+from speis.foods.sync import leave_retired_categories_regularly
 from speis.households.check_reminder import CheckReminderController
 from speis.households.first_check import FirstCheckController
 from speis.households.guards import membership_guard, provide_membership
@@ -50,6 +51,7 @@ from speis.notifications.routes import PushSubscriptionController, push_key
 from speis.notifications.schedule import send_every_quarter_hour
 from speis.receipts.automatic import ImportsController
 from speis.receipts.collect import Collector, collector_for
+from speis.receipts.identifying import Identifier, identifier_for
 from speis.receipts.inbound import (
     ForwardingConfirmationController,
     ReceiptAddressController,
@@ -101,9 +103,11 @@ def create_app(
     push: PushSender | None = None,
     collector: Collector | None = None,
     analytics: Analytics | None = None,
+    identifier: Identifier | None = None,
 ) -> Litestar:
-    """`push` replaces the real push sender and `collector` the receipt collector that the
-    settings ask for, for tests. With push off nothing is sent."""
+    """`push` replaces the real push sender, and `collector` and `identifier` the receipt
+    collector and the models that the settings ask for, for tests. With push off nothing is
+    sent."""
     settings = settings or load_settings(os.environ)
     alchemy = SQLAlchemyAsyncConfig(
         connection_string=settings.database_url,
@@ -126,6 +130,15 @@ def create_app(
 
     def provide_collector(state: State) -> Collector | None:
         return state.collector
+
+    @asynccontextmanager
+    async def identifying(app: Litestar) -> AsyncIterator[None]:
+        async with identifier_for(settings, identifier) as active:
+            app.state.identifier = active
+            yield
+
+    def provide_identifier(state: State) -> Identifier | None:
+        return state.identifier
 
     @asynccontextmanager
     async def tracking(app: Litestar) -> AsyncIterator[None]:
@@ -201,8 +214,10 @@ def create_app(
         lifespan=[
             forget_old_receipts_hourly(alchemy),
             forget_old_oauth_hourly(alchemy),
+            leave_retired_categories_regularly(alchemy),
             *reminders,
             collecting,
+            identifying,
             tracking,
         ],
         plugins=[SQLAlchemyPlugin(config=alchemy), SpeisCLIPlugin()],
@@ -211,6 +226,7 @@ def create_app(
             "db_session": Provide(committing_session(alchemy)),
             "push": Provide(lambda: sender, sync_to_thread=False),
             "collector": Provide(provide_collector, sync_to_thread=False),
+            "identifier": Provide(provide_identifier, sync_to_thread=False),
             "analytics": Provide(provide_analytics, sync_to_thread=False),
             "sessions": Provide(lambda: sessions, sync_to_thread=False),
         },
