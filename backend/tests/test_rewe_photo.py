@@ -416,6 +416,28 @@ def test_a_loose_price_above_the_first_item_leaves_the_prices_below_unsure() -> 
     assert [receipt.stock_price(line) for line in receipt.lines] == [None] * 4
 
 
+def test_a_price_whose_product_name_is_lost_leaves_the_others_and_is_missing() -> None:
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\nBUTTER  1,99 B\n1,37 B\nKAESE  4,49 B\nMILCH  0,99 B\nSUMME EUR 8,84"
+    )
+    assert [receipt.stock_price(line) for line in receipt.lines] == [199, 449, 99]
+    assert receipt.missing == AmountMissing(137)
+
+
+def test_a_loose_price_in_the_middle_leaves_the_rows_above_it_alone() -> None:
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\nBUTTER  1,99 B\n0,59 B\nKAESE  4,49 B\nMILCH\nBROT\nSUMME EUR 9,96"
+    )
+    assert [receipt.stock_price(line) for line in receipt.lines] == [199, None, None, None]
+
+
+def test_a_loose_total_does_not_make_the_prices_above_it_unsure() -> None:
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\nBUTTER\nKAESE  4,49 B\nMILCH  0,99 B\n7,47\nSUMME EUR 7,47"
+    )
+    assert [receipt.stock_price(line) for line in receipt.lines] == [None, 449, 99]
+
+
 def test_a_confirmed_multiplication_shows_that_the_prices_did_not_shift() -> None:
     receipt = parse_rewe_photo(
         "REWE\nEUR\nBUTTER\nKAESE  4,49 B\nMILCH  3,78 B\n2 Stk x  1,89\n0,99 B\nSUMME EUR 10,26"

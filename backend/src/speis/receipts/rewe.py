@@ -218,11 +218,12 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
         for i in rows:
             _, own, count = entries[i]
             if not own:
-                break
+                return run
             if count and (each := _EACH.search(count[0])) and counted(each[0], count["units"], own):
                 return []
             run.append(i)
-        return run
+        # With a price on every row to the end, none lost its own to a neighbour.
+        return []
 
     def detached(amount: str) -> None:
         # A price above the very first item means the column starts one row early.
@@ -234,7 +235,7 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
         # run of priced rows above it is sure.
         elif not any(own for _, own, _ in entries[gaps[0] :]):
             amounts.insert(gaps.popleft(), amount)
-        else:
+        elif cents(amount) != total:
             unsure.update(priced_run(reversed(range(len(entries)))))
 
     for line in lines:

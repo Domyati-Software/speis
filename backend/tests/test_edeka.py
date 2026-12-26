@@ -636,3 +636,16 @@ def test_unread_prices_are_compared_with_the_subtotal_before_the_deposit_return(
     )
     assert receipt.total_cents == 200
     assert receipt.price_note == UnreadPrices(1)
+
+
+@pytest.mark.parametrize(
+    "detail", ["0,512 kg x 3,99 €/kg  2,04 B", "0,51 € x 4  2,04 B"], ids=["weight", "count"]
+)
+def test_an_amount_on_the_line_under_its_item_is_no_sign_of_a_shift(detail: str) -> None:
+    receipt = parse_receipt(
+        PAPER.format(f"Sennenkäse  1,39 B\nBananen\n{detail}\nTeig-Mix\nSushi-Box  0,99 B", "6,91"),
+        PHOTO_PARSERS,
+    )
+    prices = {line.name: receipt.stock_price(line) for line in receipt.lines}
+    assert (prices["SENNENKÄSE"], prices["SUSHI-BOX"]) == (139, 99)
+    assert isinstance(receipt.price_note, UnreadPrices)
