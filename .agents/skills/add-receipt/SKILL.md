@@ -24,6 +24,7 @@ Ask the user for any detail missing from their request. Skip questions they alre
 - **Store or generic.**
   - **Existing store.** Check the appropriate registry in `backend/src/speis/receipts/stores.py` for the store and input type, including `billa`.
   - **Generic.** `other`, read by `parse_generic` in `backend/src/speis/receipts/generic.py`.
+  - **No grocery shopping**, such as a restaurant. Speis must read it and then refuse it. Redact it as in step 3, put it in `backend/tests/receipts/refused/<name>/` instead of the corpus ([README](../../../backend/tests/receipts/README.md#receipts-that-are-refused)) and skip step 6.
 
 ## 2. Build ground truth from the original receipt
 

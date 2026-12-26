@@ -19,6 +19,7 @@ import { openCornerCheck, readWithCorners } from "./support";
  */
 
 const CORPUS = new URL("../../backend/tests/receipts/corpus/", import.meta.url);
+const REFUSED = new URL("../../backend/tests/receipts/refused/", import.meta.url);
 const READS = fileURLToPath(new URL("../test-results/receipt-corpus/", import.meta.url));
 
 const RECEIPTS = readdirSync(CORPUS, { withFileTypes: true })
@@ -59,6 +60,21 @@ function distance(a: string, b: string): number {
 function close(a: string, b: string): boolean {
   const [x, y] = [fold(a), fold(b)];
   return distance(x, y) * 4 <= Math.max(x.length, y.length);
+}
+
+for (const receipt of readdirSync(REFUSED).sort()) {
+  test(`the photo ${receipt} is refused after its corners are found`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const photo = readFileSync(new URL(`${receipt}/1.jpg`, REFUSED));
+    const scanner = await openCornerCheck(page, photo, `receipt-corpus/${receipt}-corners`);
+    const answer = await readWithCorners(page, scanner);
+
+    expect(answer.status()).toBe(422);
+    expect(await answer.json()).toMatchObject({ detail: "not_a_grocery_receipt" });
+    await expect(
+      page.getByText("Das sieht nicht nach einem Lebensmittel-Kassenbon aus."),
+    ).toBeVisible();
+  });
 }
 
 const show = ({ name, units }: Row) => `${name} ×${units}`;

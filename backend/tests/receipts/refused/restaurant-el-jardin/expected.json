@@ -1,0 +1,10 @@
+{
+  "rows": [
+    {"text": "WASSER MEDIUM 0,75L", "name": "WASSER MEDIUM 0,75L", "units": 1},
+    {"text": "WASSER MEDIUM 0,75L", "name": "WASSER MEDIUM 0,75L", "units": 1},
+    {"text": "BRUNCH", "name": "BRUNCH", "units": 5},
+    {"text": "INKLUSIVE GETRÄNKE BRUNCH", "name": "INKLUSIVE GETRÄNKE BRUNCH", "units": 5}
+  ],
+  "total_cents": 25520,
+  "reason": "served_food"
+}

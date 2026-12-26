@@ -74,17 +74,26 @@ class GrammarPatterns(NamedTuple):
 
 
 _TIMES = r"[xX*×]"  # noqa: RUF001
-_FUZZY_TARGETS = ("summe", "endsumme", "gesamt", "gesamtbetrag", "gesamtsumme", "total")
+_FUZZY_TARGETS = (
+    "summe",
+    "endsumme",
+    "endbetrag",
+    "gesamt",
+    "gesamtbetrag",
+    "gesamtsumme",
+    "total",
+)
 
+_TOTAL_LABEL = (
+    r"(?P<sub>zwischen)?summe|end(?:summe|betrag)|gesamt(?:summe|betrag|preis)?|total|zu\s+zahlen"
+)
 _TOTAL_EXACT = re.compile(
-    rf"(?i:(?P<sub>zwischen)?summe|endsumme|gesamt(?:summe|betrag|preis)?|total|zu\s+zahlen"
-    rf"|rechnungsbetrag)\b"
+    rf"(?i:{_TOTAL_LABEL}|rechnungsbetrag)\b"
     rf"(?:\s+(?i:in\s+(?:EUR|CHF|USD|GBP)|EUR|CHF|USD|GBP|PREIS|\(incl\.?\s*VAT\)|\(inkl\.?\s*MwSt\.?\)))?"
     rf"[\s:]*?(?P<amount>{MONEY_ANY}|-?{NUMBER_ANY}){NOISE}"
 )
 _TOTAL_LABEL_ONLY = re.compile(
-    rf"^(?i:(?P<sub>zwischen)?summe|endsumme|gesamt(?:summe|betrag|preis)?|total|zu\s+zahlen)\b"
-    rf"(?:\s+(?:{CURR_SYM}|preis))*[\s:]*$",
+    rf"^(?:{_TOTAL_LABEL})\b(?:\s+(?:{CURR_SYM}|preis))*[\s:]*$",
     re.I,
 )
 STANDALONE_MONEY = re.compile(rf"^(?P<amount>{MONEY_ANY}|{NUMBER_ANY}){NOISE}$")
@@ -114,6 +123,7 @@ _PERCENT_DISCOUNT = re.compile(
     re.I,
 )
 _BARCODE_LEAD = re.compile(r"^(\d{13}|\d{12}|\d{8})\s+(?!(?:\d+[.,]\d\d)(?:\s|$))(?=\S)")
+_LEAD_COUNT = re.compile(rf"(?P<count>[1-9]\d?)\s*{_TIMES}\s+(?P<name>.+)")
 _TAX_LINE = re.compile(
     rf"{TAX_WORD.pattern}|(?:[A-Z]\s*)?\d{{1,2}}(?:[.,]\d)?\s*%\s*:|.*\d(?:[.,]\d)?\s?%\s+\d"
 )
@@ -146,6 +156,13 @@ def clean_name(text: str) -> str | None:
     """Return `text` without any leading barcode when it still names a product, else None."""
     stripped_name = strip_barcode(text)
     return stripped_name if named(stripped_name) else None
+
+
+def lead_count(name: str) -> tuple[int, str] | None:
+    """The count and the name of `5 x Brunch`, printed without the price of one."""
+    if (match := _LEAD_COUNT.fullmatch(name)) and named(match["name"]):
+        return int(match["count"]), match["name"]
+    return None
 
 
 def is_currency_header(node: LineNode) -> bool:

@@ -14,6 +14,10 @@ The test discovers every corpus folder. Each food needs a correct first suggesti
 
 A department subtotal can cover several foods. Match only the broad type printed on the receipt and keep `text` null. Speis never applies a saved household link to such a row.
 
+## Receipts that are refused
+
+`refused/<name>/` holds a photo of a receipt that is no grocery shopping, such as one from a restaurant. `expected.json` has the rows and the total that the reader for stores without rules of their own must read, and the `reason` why the relevance check in `speis/receipts/relevance.py` then refuses them. `tests/test_refused_photos.py` and the scanner test `receipt-corpus.spec.ts` check every folder. Redact a photo as for the [corpus](corpus/README.md#adding-a-receipt), but keep what tells the receipt apart, such as its table number.
+
 ## How to read ambiguous labels
 
 - ALDI uses the same item number for Herta Finesse [ham](https://www.aldi-sued.de/produkt/herta-finesse-100-g-schinken-000000000205207001) and [turkey breast](https://www.aldi-sued.de/produkt/herta-finesse-100-g-putenbrust-000000000205207003). Use `deli_meat` when the receipt omits the variety.

@@ -20,6 +20,7 @@ from speis.receipts.till_items import (
     apply_trailing_count,
     build_schema,
     item_label,
+    split_count_column,
     take_back,
 )
 from speis.receipts.till_lines import (
@@ -189,7 +190,7 @@ def _assemble_structural_items(lines: list[LineNode], schema: ReceiptSchema) -> 
     last: tuple[int, int | None] | None = None
     pending_void = False
 
-    for line in lines:
+    for line in split_count_column(lines):
         if line.role == "void_hdr":
             pending_void = True
             continue
@@ -205,10 +206,10 @@ def _assemble_structural_items(lines: list[LineNode], schema: ReceiptSchema) -> 
                 nm = receipt_text(line.name)
                 if nm and bought(nm, ""):
                     if pending_void:
-                        take_back(items, nm)
+                        take_back(items, nm, None, under_header=True)
                         pending_void = False
                         continue
-                    items.append(ReceiptLine(nm, nm, units(1)))
+                    items.append(ReceiptLine(nm, nm, units(line.times or 1)))
                     last = (len(items) - 1, None)
                 elif nm:
                     last = None
@@ -232,7 +233,7 @@ def _assemble_structural_items(lines: list[LineNode], schema: ReceiptSchema) -> 
         counted = None
         last = None
         if line.cents < 0 or pending_void:
-            take_back(items, name, abs(line.cents) if pending_void else None)
+            take_back(items, name, abs(line.cents), under_header=pending_void)
             pending_void = False
             continue
         if not name:

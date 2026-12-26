@@ -764,6 +764,64 @@ def test_gate_ignores_parser_mapping_identity() -> None:
         parse_receipt(non_grocery, dict(UPLOAD_PARSERS))
 
 
+def _bought(text: str) -> list[tuple[str, int, int | None]]:
+    return [(line.name, line.units, line.amount_cents) for line in parse_generic(text).lines]
+
+
+def test_a_count_before_every_name_is_the_count() -> None:
+    text = (
+        "1 x Wasser  7.60 EUR 1\n5 x Brunch  220.00 EUR 2\n5 x inklusive Getränke\n20.00 EUR 1\n"
+        "3 x 100g Oliven  5.00 EUR 1\nENDBETRAG  252.60 EUR\n"
+    )
+
+    assert _bought(text) == [
+        ("WASSER", 1, 760),
+        ("BRUNCH", 5, 22000),
+        ("INKLUSIVE GETRÄNKE", 5, 2000),
+        ("100G OLIVEN", 3, 500),
+    ]
+
+
+def test_a_count_before_a_name_whose_price_ocr_lost_is_the_count() -> None:
+    text = (
+        "EUR\n1 x Milch  1,99 A\n2 x Butter  3,98 A\n3 x Brot  ###\nSUMME EUR  11,94\nBar  11,94\n"
+    )
+
+    lines = parse_document(text).receipt.lines
+
+    assert [(line.name, line.units) for line in lines][:2] == [("MILCH", 1), ("BUTTER", 2)]
+    assert lines[2].units == 3 and lines[2].name.startswith("BROT")
+
+
+def test_a_count_before_one_name_of_several_is_a_pack() -> None:
+    text = "EUR\nMilch  1,19 A\n10 x Eier Bodenhaltung  1,90 A\nSUMME EUR  3,09\n"
+
+    assert _bought(text) == [("MILCH", 1, 119), ("10 X EIER BODENHALTUNG", 1, 190)]
+
+
+@pytest.mark.parametrize(
+    ("items", "total"),
+    [
+        ("1 x Milch  1,99 A\n2 x Butter  3,98 A\n1 x Butter  -1,99 A", "3,98"),
+        ("Milch  1,99 A\nButter 2 x 1,99  3,98 A\nButter  -1,99 A", "3,98"),
+    ],
+    ids=["a count before the name", "a count after the name"],
+)
+def test_voiding_one_of_several_keeps_the_others(items: str, total: str) -> None:
+    text = f"EUR\n{items}\nSUMME EUR  {total}\n"
+
+    assert _bought(text) == [("MILCH", 1, 199), ("BUTTER", 1, 199)]
+
+
+def test_a_misread_litre_ends_a_name_and_a_weight_does_not() -> None:
+    text = (
+        "EUR\nWasser Medium 0,751  1,00 A\nBananen 0,751  kg x 2,00/kg  1,50 A\nSUMME EUR  2,50\n"
+    )
+
+    assert next(name for name, *_ in _bought(text)) == "WASSER MEDIUM 0,75L"
+    assert not [name for name, *_ in _bought(text) if "BANANEN 0,75L" in name]
+
+
 def test_till_repair_rungs_and_2d_column_splitter() -> None:
     from speis.receipts.photo import Word
     from speis.receipts.till import read_till
