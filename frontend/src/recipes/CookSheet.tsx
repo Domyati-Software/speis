@@ -49,6 +49,7 @@ export function CookSheet({
   const defaultPortions = Math.max(1, Math.ceil(match.recipe.servings / 2));
   const [keep, setKeep] = useState(true);
   const [portions, setPortions] = useState(defaultPortions);
+  const [cooked, setCooked] = useState(false);
   const changed =
     !keep ||
     portions !== defaultPortions ||
@@ -58,6 +59,8 @@ export function CookSheet({
   const existing = leftoverFood(match.recipe.name, foods);
 
   const done = () => {
+    // The sheet stays until the next page is there, and each press would book the food again.
+    setCooked(true);
     const commands = cookCommands(
       rows.map((m) => ({ match: m, choice: choices[m.ingredient.foodId] ?? "not_used" })),
       keep && fridge ? { name: match.recipe.name, portions, fridge, food: existing, today } : null,
@@ -160,7 +163,12 @@ export function CookSheet({
           </div>
         )}
       </div>
-      <button type="button" onClick={done} className="pressable action-primary shrink-0">
+      <button
+        type="button"
+        disabled={cooked}
+        onClick={done}
+        className="pressable action-primary shrink-0"
+      >
         <Icon name="check" size={22} />
         {t("recipes.cook.done")}
       </button>

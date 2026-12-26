@@ -273,3 +273,65 @@ test("Save includes a newly named ingredient in the same request as the recipe",
   ]);
   await expect(page.getByRole("heading", { name: "Reisesuppe" })).toBeVisible();
 });
+
+/** Opens a recipe that takes one of the six tomatoes at home. */
+async function openTomatoSoup(page: Page) {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Tomaten");
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id,
+      location_id: await fridge(page, id),
+      expires_on: day(2),
+      date_kind: "best_before",
+      units: 6,
+    },
+    {
+      type: "save_recipe",
+      recipe_id: crypto.randomUUID(),
+      name: "Tomatensuppe",
+      servings: 2,
+      ingredients: [{ food_id, amount: "1", staple: false }],
+    },
+  ]);
+  await page.goto(`/h/${id}/recipes`);
+  await page.getByRole("link", { name: /Tomatensuppe/ }).click();
+  await expect(page.getByRole("button", { name: "Das koche ich" })).toBeVisible();
+  return id;
+}
+
+test("a recipe is cooked once, however often it is tapped while Home loads", async ({ page }) => {
+  const id = await openTomatoSoup(page);
+  let loadHome = () => {};
+  const held = new Promise<void>((resolve) => {
+    loadHome = resolve;
+  });
+  await page.route(/_tabs\/index\.tsx\?tsr-split/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Das koche ich" }).click();
+  const cooked = page.getByRole("button", { name: "Fertig gekocht" });
+  await cooked.dblclick({ force: true });
+  await expect(page.getByText("Tomatensuppe gekocht")).toBeVisible();
+  await cooked.click({ force: true });
+  loadHome();
+  await expect(page.getByRole("link", { name: /Selbst gemacht Tomatensuppe/ })).toBeVisible();
+
+  const stock = async () => {
+    const { lots } = await (await page.request.get(`/api/households/${id}/stock`)).json();
+    return lots.map((lot: { units: number }) => lot.units).toSorted();
+  };
+  await expect.poll(stock, "one portion of soup, five tomatoes").toEqual([1, 5]);
+});
+
+test("a double tap on Speichern leads back to the recipe, not past it", async ({ page }) => {
+  await openTomatoSoup(page);
+  await page.getByRole("button", { name: "Rezept bearbeiten" }).click();
+  await expect(page.getByLabel("Rezeptname")).toHaveValue("Tomatensuppe");
+  await page.getByRole("button", { name: "Speichern" }).dblclick({ force: true });
+  await expect(page.getByLabel("Rezeptname")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Das koche ich" })).toBeVisible();
+});
