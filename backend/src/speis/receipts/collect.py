@@ -397,7 +397,11 @@ class Collector:
         receipt = result.receipt
         if kind == "email" and receipt and receipt != ours.receipt:
             uncertain = ModelOnlyReceipt(
-                receipt.lines, receipt.missing, receipt.total_cents, store=receipt.store
+                receipt.lines,
+                receipt.missing,
+                receipt.total_cents,
+                receipt.price_note,
+                store=receipt.store,
             )
             return Collected(uncertain, result.capture_id)
         return result

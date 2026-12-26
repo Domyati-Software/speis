@@ -95,8 +95,7 @@ def take_back(items: list[ReceiptLine], name: str, voided: int | None = None) ->
     candidates = {
         i: item.name
         for i, item in enumerate(items)
-        if item.name == name
-        or (item.unit_price_cents is not None and item.unit_price_cents * item.units == voided)
+        if item.name == name or (voided is not None and item.amount_cents == voided)
     }
     if (taken := most_alike(name, candidates)) is not None:
         del items[taken]
@@ -138,7 +137,9 @@ def apply_trailing_count(
             else items[idx].unit_price_cents
         )
     )
-    items[idx] = replace(items[idx], units=qty, unit_price_cents=new_price)
+    items[idx] = replace(
+        items[idx], units=qty, unit_price_cents=new_price, line_price_cents=None
+    ).priced(last_cents)
     return True
 
 
@@ -188,12 +189,7 @@ def _assemble_items(lines: list[LineNode], schema: ReceiptSchema) -> ParsedRecei
             continue
         if bought(name, ""):
             qty = units(count or 1)
-            unit_price = (
-                line.unit_price
-                if line.unit_price is not None
-                else unit_cents_from_total(line.cents, qty)
-            )
-            items.append(ReceiptLine(name, name, qty, unit_price))
+            items.append(ReceiptLine(name, name, qty, line.unit_price).priced(line.cents))
             last = (len(items) - 1, line.cents)
         else:
             last = None

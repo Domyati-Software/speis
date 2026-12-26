@@ -11,14 +11,14 @@ type Unreadable = {
   paper: string;
 };
 
-/** A creased SPAR receipt, still tilted once the scanner cut it out, without its ketchup. */
+/** A creased SPAR receipt, still tilted once the scanner cut it out, without its rolls. */
 const CREASED: Unreadable = {
   photo: "spar-innsbruck",
   line: [
-    [0.13, 0.338],
-    [0.7, 0.336],
+    [0.13, 0.3523],
     [0.7, 0.3515],
-    [0.13, 0.353],
+    [0.7, 0.361],
+    [0.13, 0.3626],
   ],
   paper: "rgb(179 163 150)",
 };
@@ -123,6 +123,18 @@ async function expectFits(page: Page, review: Locator) {
   await page.setViewportSize(PHONE);
 }
 
+/** The answers to a line stand in one row, down to the narrowest phone. */
+async function expectOneRow(page: Page, detail: Locator) {
+  await page.setViewportSize({ ...PHONE, width: 320 });
+  const tops = await detail
+    .getByRole("button")
+    .filter({ hasText: /\S/ })
+    .evaluateAll((answers) => answers.map((answer) => answer.getBoundingClientRect().top));
+  expect(tops.length).toBeGreaterThan(1);
+  expect(new Set(tops).size).toBe(1);
+  await page.setViewportSize(PHONE);
+}
+
 /** Taps where the target is, whether or not it takes the tap. */
 async function tapAt(page: Page, target: Locator) {
   const box = await target.boundingBox();
@@ -150,7 +162,7 @@ test("a creased receipt photo with missing items highlights tilted lines along t
   const list = review.getByRole("button", { name: "Liste", exact: true });
   const photoTab = review.getByRole("button", { name: "Foto", exact: true });
   await expect(list).toHaveAttribute("aria-pressed", "true");
-  await expect(figures(review)).toHaveText(/^Gelesen8,16\s€Fehlt0,40\s€Summe8,56\s€$/);
+  await expect(figures(review)).toHaveText(/^Gelesen8,12\s€Fehlt0,44\s€Summe8,56\s€$/);
   await expect(review.getByRole("listitem").filter({ hasText: "ENJOY SANDWICH" })).toContainText(
     /4,58\s€/,
   );
@@ -160,7 +172,7 @@ test("a creased receipt photo with missing items highlights tilted lines along t
   await review.getByRole("button", { name: "Bon-Foto prüfen" }).click();
   await expect(photoTab).toHaveAttribute("aria-pressed", "true");
   await expect(photo(review)).toBeVisible();
-  await expect(figures(review)).toHaveText(/^0,40\s€ fehlen8,16\s€ von 8,56\s€ gelesen$/);
+  await expect(figures(review)).toHaveText(/^0,44\s€ fehlen8,12\s€ von 8,56\s€ gelesen$/);
   await expect(outlines(review)).toHaveCount(receipt.items.filter((item) => item.boxes).length);
   const [first] = receipt.items.flatMap((item) => item.boxes ?? []);
   const [left, right] = first?.corners ?? [];
@@ -182,11 +194,12 @@ test("a creased receipt photo with missing items highlights tilted lines along t
   const name = receipt.items.filter((item) => item.boxes)[1]?.name ?? "";
   const detail = review.getByRole("region", { name });
   await expect(detail.getByRole("button", { name: "Kein Lebensmittel" })).toBeVisible();
-  await expect(detail).toContainText(/0,44\s€/);
+  await expect(detail).toContainText(/0,20\s€/);
   // The line stays in view above its detail.
   const [mark, card] = [await line.boundingBox(), await detail.boundingBox()];
   expect((mark?.y ?? 0) + (mark?.height ?? 0)).toBeLessThan(card?.y ?? 0);
   await expectFits(page, review);
+  await expectOneRow(page, detail);
   await shots(page, "photo-selected", { narrow: true });
   await detail.getByRole("button", { name: "Kein Lebensmittel" }).click();
   await detail.getByRole("button", { name: "Ist ein Lebensmittel" }).click();
@@ -271,13 +284,30 @@ for (const { locale, labels } of [
     const review = page.getByRole("region", { name: labels.receipt, exact: true });
     await expect(figures(review)).toBeVisible();
     await expectFits(page, review);
+    await page.setViewportSize({ ...PHONE, width: 320 });
+    const action = review.getByRole("button", {
+      name: locale === "de" ? "Kein Lebensmittel" : "Not food",
+      exact: true,
+    });
+    await expect(action).toBeVisible();
+    expect(
+      await action.evaluate((button) => {
+        const text = document.createRange();
+        if (!button.lastChild) return false;
+        text.selectNodeContents(button.lastChild);
+        return text.getClientRects().length === 1 && button.scrollWidth <= button.clientWidth;
+      }),
+    ).toBe(true);
+    await page.setViewportSize(PHONE);
     await shots(page, `long-list-${locale}`, { narrow: true });
 
     await review.getByRole("button", { name: labels.open }).click();
     for (const [index, shot] of ["guessed", "needs-food"].entries()) {
       await outlines(review).nth(index).click();
-      await expect(review.getByRole("region", { name: answer.items[index]?.name })).toBeVisible();
+      const detail = review.getByRole("region", { name: answer.items[index]?.name });
+      await expect(detail).toBeVisible();
       await expectFits(page, review);
+      await expectOneRow(page, detail);
       await shots(page, `long-photo-${shot}-${locale}`, { narrow: true });
     }
     await expect(review.getByRole("button", { name: labels.edit })).toHaveCount(0);
@@ -292,8 +322,9 @@ test("missing items are added beside the photo, and adding the receipt asks whil
   expect(receipt.missing).toEqual({ type: "items_missing", count: 1 });
   // Only a count is missing, so there is no amount to show as read.
   await expect(figures(review)).toHaveText(/^1 Artikel fehltSumme105,80\s€$/);
-  // The Aldi lines have no price, and none is made up for them.
-  await expect(review.getByRole("listitem").first()).not.toContainText("€");
+  await expect(review.getByRole("listitem").filter({ hasText: /MEERSALZSCHINKEN/i })).toContainText(
+    /2,49\s€/,
+  );
   await shots(page, "needs-food");
   // What still needs a food has its own question, which is not the one asked here.
   for (;;) {
@@ -431,7 +462,7 @@ test("a receipt kept for later opens with its photo again, on which the missing 
 }) => {
   const householdId = await openAdd(page);
   const { review, receipt } = await read(page, CREASED);
-  const card = /^Gelesen8,16\s€Fehlt0,40\s€Summe8,56\s€$/;
+  const card = /^Gelesen8,12\s€Fehlt0,44\s€Summe8,56\s€$/;
   await expect(figures(review)).toHaveText(card);
   await review.getByRole("button", { name: "Später prüfen" }).click();
   await expect(review).toBeHidden();
@@ -485,10 +516,10 @@ test("a receipt kept for later opens with its photo again, on which the missing 
   const search = page.getByRole("dialog", { name: "Fehlenden Artikel hinzufügen" });
   await search.getByRole("searchbox").fill("Feta");
   await search.getByRole("button", { name: /^Feta/ }).first().click();
-  await expect(figures(review)).toHaveText(/^Gelesen8,16\s€Von Hand hinzugefügt: 1Summe8,56\s€$/);
+  await expect(figures(review)).toHaveText(/^Gelesen8,12\s€Von Hand hinzugefügt: 1Summe8,56\s€$/);
   await review.getByRole("button", { name: "Bon-Foto prüfen" }).scrollIntoViewIfNeeded();
   await shots(page, "list-added-by-hand");
-  await review.getByRole("button", { name: "5 hinzufügen" }).click();
+  await review.getByRole("button", { name: "6 hinzufügen" }).click();
   await expect(review).toBeHidden();
   await expect(page.getByText(/\d+ Teile dazu/)).toBeVisible();
 
@@ -507,3 +538,49 @@ test("a receipt kept for later opens with its photo again, on which the missing 
   });
   expect(cached).toEqual([]);
 });
+
+for (const [label, note, message] of [
+  ["an unread price", { type: "unread_prices", count: 1 }, "1 Preis nicht lesbar"],
+  [
+    "a doubtful digit",
+    { type: "price_mismatch", short_cents: 60 },
+    "Preise ergeben 0,60 € weniger",
+  ],
+] as const) {
+  test(`${label} offers the photo and allows adding without confirmation`, async ({ page }) => {
+    const household = await openAdd(page);
+    const line = { name: "MILCH", text: "MILCH", units: 1 };
+    const parked = await page.request.post(`/api/households/${household}/receipts/waiting`, {
+      headers: { origin: new URL(page.url()).origin },
+      data: { store: "rewe", lines: [line] },
+    });
+    const { id } = await parked.json();
+    await readAs(page, {
+      store: "rewe",
+      items: [
+        {
+          ...line,
+          line_price_cents: note.type === "price_mismatch" ? 69 : null,
+          boxes: printedAt(0.25),
+          match: { type: "known", food_id: await foodId(page, household, "Milch"), variant: null },
+        },
+      ],
+      total_cents: 129,
+      missing: null,
+      price_note: note,
+      waiting_id: id,
+      photos: [crypto.randomUUID()],
+    });
+    const review = page.getByRole("region", { name: "Kassenbon", exact: true });
+    await expect(figures(review)).toHaveText(`${message}Summe1,29 €`);
+    const addMissing = review.getByRole("button", { name: "Fehlenden Artikel hinzufügen" });
+    await expect(addMissing).toHaveCount(0);
+    await review.getByRole("button", { name: "Bon-Foto prüfen" }).click();
+    await expect(photo(review)).toBeVisible();
+    await expect(addMissing).toBeVisible();
+    await review.getByRole("button", { name: "Liste", exact: true }).click();
+    await review.getByRole("button", { name: "1 hinzufügen" }).click();
+    await expect(review).toBeHidden();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}

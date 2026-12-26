@@ -737,7 +737,17 @@ export function toScanResult(
 }
 
 export function toReceipt(
-  { items, missing, total_cents, store, capture_id, waiting_id, recent_adds, photos }: ApiReceipt,
+  {
+    items,
+    missing,
+    price_note,
+    total_cents,
+    store,
+    capture_id,
+    waiting_id,
+    recent_adds,
+    photos,
+  }: ApiReceipt,
   foods: ReadonlyMap<string, FoodChoice>,
   links: readonly Extract<Command, { type: "link_receipt_text" }>[] = [],
 ): Receipt {
@@ -756,6 +766,7 @@ export function toReceipt(
         units,
         offered,
         unitPriceCents: unit_price_cents ?? null,
+        linePriceCents: item.line_price_cents,
         ...(edits && { edits, editedFood: edits.food_id ? foods.get(edits.food_id) : undefined }),
         ...(boxes && { boxes }),
         ...(manual && { manual }),
@@ -774,11 +785,17 @@ export function toReceipt(
             : (matchedFood(match, foods) ?? { kind: "unknown", ...toUnknownHint(match) }),
       };
     }),
-    incomplete: missing && {
-      missing,
-      totalCents: total_cents ?? null,
-      photos: photos && waiting_id ? { kind: "saved", receiptId: waiting_id, ids: photos } : null,
-    },
+    totalCents: total_cents ?? null,
+    incomplete:
+      missing || price_note
+        ? {
+            missing,
+            priceNote: price_note,
+            totalCents: total_cents ?? null,
+            photos:
+              photos && waiting_id ? { kind: "saved", receiptId: waiting_id, ids: photos } : null,
+          }
+        : null,
     store,
     ...(recent_adds ? { recentAdds: recent_adds } : {}),
     captureId: capture_id ?? null,

@@ -27,7 +27,7 @@ from speis.receipts.identifying import (
     identify_lines,
     stored_answers,
 )
-from speis.receipts.lines import AmountMissing, ItemsMissing, ParsedReceipt, ReceiptLine
+from speis.receipts.lines import AmountMissing, ItemsMissing, ParsedReceipt, PriceNote, ReceiptLine
 from speis.receipts.locate import PhotoBox
 from speis.receipts.waiting import ReviewEdits
 
@@ -47,6 +47,7 @@ class ReceiptItem(Struct):
     units: int
     match: Resolution | NotFood
     unit_price_cents: int | None = None
+    line_price_cents: int | None = None
     edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
     boxes: list[PhotoBox] | msgspec.UnsetType = msgspec.UNSET
     manual: bool | msgspec.UnsetType = msgspec.UNSET
@@ -69,13 +70,14 @@ class Receipt(Struct):
     store: str
     # The total the receipt prints, None when none was read. What is missing counts towards it.
     total_cents: int | None = None
+    price_note: PriceNote | None = None
     # The photo's capture when receipt collection kept it: send the review there once added.
     capture_id: UUID | None = None
     recent_adds: list[RecentAdd] | None = None
     # The waiting receipt it is saved as. Adding it takes it off the list with `take_receipt`.
     waiting_id: UUID | None = None
     # The pages of the photo it waits with, for `GET /waiting/{id}/photos/{photo_id}`. Only a
-    # receipt with something missing keeps them.
+    # receipt with missing items or uncertain prices keeps them.
     photos: list[UUID] | msgspec.UnsetType = msgspec.UNSET
 
 
@@ -264,7 +266,8 @@ async def match_receipt(
             name=line.name,
             units=line.units,
             match=_counter_match(store, line.name) if line.text is None else matches[line.text],
-            unit_price_cents=line.unit_price_cents,
+            unit_price_cents=parsed.stock_price(line),
+            line_price_cents=line.amount_cents,
         )
         for line in parsed.lines
     ]
@@ -279,5 +282,6 @@ async def match_receipt(
         recent_adds=await recent_adds(db, household_id, food_ids) or None,
         missing=parsed.missing,
         total_cents=parsed.total_cents,
+        price_note=parsed.price_note,
         store=store,
     )

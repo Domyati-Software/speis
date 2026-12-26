@@ -27,6 +27,15 @@ function LeftText({ sums: { missing, byHand } }: { sums: ReceiptSums }) {
   return t("add.receipt.amountLeft", { amount: money(missing.cents) });
 }
 
+function PriceNote({ note }: { note: NonNullable<ReceiptSums["priceNote"]> }) {
+  const { t } = useTranslation();
+  const money = useEuro();
+  if (note.type === "unread_prices") return t("add.receipt.unreadPrices", { count: note.count });
+  return note.short_cents
+    ? t("add.receipt.pricesShort", { amount: money(note.short_cents) })
+    : t("add.receipt.priceMismatch");
+}
+
 const sumRow = "m-0 flex items-baseline justify-between gap-3 px-2.5";
 
 /** What was read, what is missing and the printed total, beside a picture that opens the photo.
@@ -34,7 +43,7 @@ const sumRow = "m-0 flex items-baseline justify-between gap-3 px-2.5";
 export function SumCard({ sums, picture }: { sums: ReceiptSums; picture?: ReactNode }) {
   const { t } = useTranslation();
   const money = useEuro();
-  const { readCents, totalCents, missing, byHand } = sums;
+  const { readCents, totalCents, missing, priceNote, byHand } = sums;
   return (
     <div className="flex shrink-0 items-center gap-2.5 rounded-2xl bg-card p-3">
       {picture}
@@ -46,6 +55,11 @@ export function SumCard({ sums, picture }: { sums: ReceiptSums; picture?: ReactN
           <p className={`${sumRow} py-1`}>
             {t("add.receipt.sumRead")}
             <span>{money(readCents)}</span>
+          </p>
+        )}
+        {priceNote && (
+          <p className="m-0 px-2.5 py-1 text-ink-2">
+            <PriceNote note={priceNote} />
           </p>
         )}
         {byHand > 0 && (
@@ -84,9 +98,16 @@ export function MissingBar({ sums, onAdd }: { sums: ReceiptSums; onAdd: () => vo
   return (
     <div className="mt-2 flex items-center gap-2 rounded-2xl bg-card py-1.5 pr-1.5 pl-3.5">
       <div role="status" className="min-w-0 flex-1 tabular-nums">
-        <p className="m-0 text-sm font-extrabold leading-snug">
-          <LeftText sums={sums} />
-        </p>
+        {sums.priceNote && (
+          <p className="m-0 text-sm font-semibold text-ink-2">
+            <PriceNote note={sums.priceNote} />
+          </p>
+        )}
+        {(missing || sums.byHand > 0) && (
+          <p className="m-0 text-sm font-extrabold leading-snug">
+            <LeftText sums={sums} />
+          </p>
+        )}
         {totalCents !== null && (
           <p className="m-0 text-xs font-semibold text-ink-2">
             {readCents === null
@@ -149,7 +170,9 @@ export function AddAnywaySheet({
       title={
         skips
           ? t("add.receipt.skipTitle", { count: needsFood.length })
-          : t("add.receipt.missingConfirmTitle")
+          : missing?.type === "amount_missing"
+            ? t("add.receipt.amountConfirmTitle")
+            : t("add.receipt.missingConfirmTitle")
       }
       onClose={onClose}
       surface="card"

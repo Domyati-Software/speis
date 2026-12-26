@@ -46,7 +46,7 @@ test("the receipt scanner outlines the receipt, and its corners can be moved bef
     page
       .getByRole("alert")
       .getByText(
-        "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR und HOFER, von anderen Läden, wenn jeder Preis scharf ist.",
+        "Speis findet auf diesem Foto keine Artikel, die die Summe ergeben. Es liest Fotos und Screenshots von Kassenbons von Aldi, Lidl, Netto, Kaufland, REWE, Nahkauf, EDEKA, dm, Rossmann, BILLA, SPAR und HOFER, von anderen Läden, wenn jeder Preis scharf ist.",
       ),
   ).toBeVisible();
   expect(uploaded).toBe(1);

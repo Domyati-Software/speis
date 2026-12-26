@@ -14,7 +14,6 @@ from speis.receipts.lines import (
     named,
     receipt_text,
     stripped,
-    unit_cents,
     units,
 )
 from speis.receipts.verify import checked
@@ -88,9 +87,10 @@ def parse_dm(text: str, *, photo: bool = False) -> ParsedReceipt:
     ):
         raise NotAReceipt
     return checked(
-        [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
+        [ReceiptLine(i.name, i.name, i.count).priced(i.amount) for i in items],
         total_cents,
         paid,
+        photo=photo,
     )
 
 

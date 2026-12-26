@@ -54,6 +54,15 @@ describe("the sums of an incomplete receipt", () => {
 });
 
 describe("linePrice", () => {
+  it("keeps the printed amount even when a unit rounds down or the member edits units", () => {
+    const multi = { ...milkLine, units: 3, unitPriceCents: 33, linePriceCents: 100 };
+    const { rows } = review(
+      [multi, { ...waterLine, unitPriceCents: 100, linePriceCents: null }],
+      [{ type: "set_units", index: 0, units: 2 }],
+    );
+    expect(rows.map(linePrice)).toEqual([100, null]);
+  });
+
   it("is the price of all packs, and none for a line without a price or added by hand", () => {
     const { rows } = review(
       [{ ...milkLine, unitPriceCents: 189 }, waterLine],

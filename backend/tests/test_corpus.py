@@ -273,3 +273,15 @@ async def test_a_photo_of_a_receipt_reads_with_its_header_painted_out(
     else:
         # Painting the header out moves OCR's boxes, so a name may read with other spaces.
         assert unspaced(answer["items"]) == unspaced(want["rows"])
+
+
+@pytest.mark.ocr
+async def test_the_sideways_photo_recovers_the_amount_of_each_line_of_its_ebon(anna: Home) -> None:
+    pdf = parse_receipt((CORPUS / "rewe-paper-ebon/receipt.txt").read_text(), PARSERS)
+    answer = (await anna.read_receipt_photo(*images(CORPUS / "rewe-sideways"))).json()
+    assert answer["total_cents"] == pdf.total_cents == 6786
+    assert answer["price_note"] is None
+    assert answer["missing"] is None
+    assert [item["line_price_cents"] for item in answer["items"]] == [
+        item.amount_cents for item in pdf.lines
+    ]

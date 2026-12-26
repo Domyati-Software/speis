@@ -114,9 +114,9 @@ def _plain(text: str) -> str:
 
 
 def _prices(item: ReceiptLine) -> frozenset[int]:
-    if item.unit_price_cents is None:
-        return frozenset()
-    return frozenset({item.unit_price_cents, item.unit_price_cents * item.units})
+    return frozenset(
+        value for value in (item.unit_price_cents, item.amount_cents) if value is not None
+    )
 
 
 def _aligned(items: Sequence[ReceiptLine], rows: Sequence[_Row]) -> list[int | None]:

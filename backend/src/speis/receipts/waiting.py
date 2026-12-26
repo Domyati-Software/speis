@@ -6,8 +6,7 @@ once; throwing it away deletes it. Each step logs one `waiting_receipt` record w
 prices or store, so the log drain can count how many were saved, opened, added or thrown away.
 
 A photo that was read incompletely waits with its receipt, so that whoever opens it, on any
-device, can find what is missing (`waiting_photos.py`). It goes when the receipt goes, and undoing
-an add brings back only the receipt.
+device, can check items and prices. After an add only undo can bring it back, for 24 hours.
 """
 
 import hashlib
@@ -26,8 +25,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from speis.db.models import WaitingReceipt
 from speis.domain import DateKind, LocationKind, LocationName, Variant
 from speis.households.service import lock_household
-from speis.receipts.lines import AmountMissing, ItemsMissing
-from speis.receipts.waiting_photos import PhotoPage, replace_photos
+from speis.receipts.lines import AmountMissing, ItemsMissing, PriceNote, ReceiptLine
+from speis.receipts.waiting_photos import PhotoPage, keep_for_undo, replace_photos, restore_photos
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, Units
 from speis.stock.commands import ReceiptText
 from speis.stock.state import WaitingBefore
@@ -98,6 +97,9 @@ class WaitingReceiptSource(Protocol):
     @property
     def total_cents(self) -> int | None: ...
 
+    @property
+    def price_note(self) -> PriceNote | None: ...
+
 
 def log_step(step: Step, household_id: UUID, receipt_id: UUID, **fields: object) -> None:
     logger.info(
@@ -129,17 +131,20 @@ def waiting_receipt(
 ) -> WaitingReceipt:
     lines = msgspec.to_builtins(receipt.lines)
     missing = msgspec.to_builtins(receipt.missing)
+    note = msgspec.to_builtins(receipt.price_note)
+    fingerprint = [receipt.store, lines, missing]
+    if note:
+        fingerprint.append(note)
     return WaitingReceipt(
         household_id=household_id,
         store=receipt.store,
         lines=lines,
         missing=missing,
+        price_note=note,
         total_cents=receipt.total_cents,
         capture_id=capture_id,
         upload_digest=upload,
-        content_digest=hashlib.sha256(
-            msgspec.json.encode([receipt.store, lines, missing])
-        ).digest(),
+        content_digest=hashlib.sha256(msgspec.json.encode(fingerprint)).digest(),
     )
 
 
@@ -217,7 +222,9 @@ class ReceiptChanged(Exception):
 
 
 def reviewed_lines(
-    saved: Sequence[dict[str, Any]], sent: Sequence[ParkReceiptLine], opened: list[str] | None
+    saved: Sequence[dict[str, Any]],
+    sent: Sequence[ParkReceiptLine],
+    opened: list[str | ParkReceiptLine] | None,
 ) -> list[dict[str, Any]]:
     """The saved lines with what a review made of them. The lines that were read stay, with the
     parser's own fields. The items added by hand are replaced by the review's, as long as it was
@@ -225,7 +232,13 @@ def reviewed_lines(
     by hand, so it has to send every saved line."""
     read, added = list(sent), []
     if opened is not None:
-        if opened != [line["name"] for line in saved if line.get("manual")]:
+        manual = [line for line in saved if line.get("manual")]
+        # Installed versions sent just the names. Compare all fields on newer reviews.
+        if all(isinstance(item, str) for item in opened):
+            same = opened == [line["name"] for line in manual]
+        else:
+            same = opened == msgspec.convert(manual, list[ParkReceiptLine])
+        if not same:
             raise ReceiptChanged
         saved = [line for line in saved if not line.get("manual")]
         read = [line for line in sent if not line.manual]
@@ -233,15 +246,23 @@ def reviewed_lines(
     if [(line.text, line.name) for line in read] != [(old["text"], old["name"]) for old in saved]:
         raise ReceiptChanged
     return [
-        {**old, **msgspec.to_builtins(line), "manual": old.get("manual", False)}
+        {
+            **old,
+            **msgspec.to_builtins(line),
+            "manual": old.get("manual", False),
+            "unit_price_cents": line.unit_price_cents or old.get("unit_price_cents"),
+            "line_price_cents": msgspec.convert(old, ReceiptLine).amount_cents,
+        }
         for old, line in zip(saved, read, strict=True)
     ] + msgspec.to_builtins(added)
 
 
 async def take_waiting(
-    db: AsyncSession, household_id: UUID, receipt_id: UUID
+    db: AsyncSession, household_id: UUID, receipt_id: UUID, take_id: UUID | None = None
 ) -> WaitingBefore | None:
     """Takes the receipt off the list, and answers it as it was. None when it is no longer there."""
+    if take_id is not None:
+        await keep_for_undo(db, household_id, receipt_id, take_id)
     fields = [getattr(WaitingReceipt, field) for field in WaitingBefore.__struct_fields__]
     taken = (
         await db.execute(
@@ -253,10 +274,15 @@ async def take_waiting(
     return None if taken is None else WaitingBefore(**taken._asdict())
 
 
-async def untake_waiting(db: AsyncSession, household_id: UUID, before: WaitingBefore) -> None:
+async def untake_waiting(
+    db: AsyncSession, household_id: UUID, before: WaitingBefore, take_id: UUID
+) -> None:
     """Puts a taken receipt back on the list, as it was."""
-    await db.execute(
+    restored = await db.scalar(
         insert(WaitingReceipt)
         .values(household_id=household_id, **msgspec.structs.asdict(before))
         .on_conflict_do_nothing()
+        .returning(WaitingReceipt.id)
     )
+    if restored is not None:
+        await restore_photos(db, household_id, restored, take_id)

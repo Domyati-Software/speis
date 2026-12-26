@@ -404,11 +404,11 @@ def test_waiting_lines_round_trip_without_changing_nullable_prices(
 
 
 @pytest.mark.parametrize("field", ["amount", "unit_price_cents"])
-def test_negative_prices_are_skipped_and_zero_keeps_an_unpriced_item(field: str) -> None:
+def test_negative_prices_are_skipped_and_zero_is_a_free_item(field: str) -> None:
     receipt = parse_shortcut_receipt(
         msgspec.json.encode({"lines": [{"text": "Milch", field: 0}, {"text": "Butter", field: -1}]})
     )
-    assert receipt.lines == [ReceiptLine("MILCH", "Milch", 1)]
+    assert receipt.lines == [ReceiptLine("MILCH", "Milch", 1, line_price_cents=0)]
 
 
 def test_compact_receipts_normalize_stores_and_exclude_deposits() -> None:
@@ -416,7 +416,7 @@ def test_compact_receipts_normalize_stores_and_exclude_deposits() -> None:
         b'{"r":true,"s":"REWE","l":["Pfand|1|100","Milk|1|0","Butter|1|-100"]}'
     )
     assert receipt.store == "rewe"
-    assert receipt.lines == [ReceiptLine("MILK", "Milk", 1)]
+    assert receipt.lines == [ReceiptLine("MILK", "Milk", 1, line_price_cents=0)]
     with pytest.raises(NotAReceipt):
         parse_shortcut_receipt(b'{"r":true,"s":"REWE","l":["Pfand|1|100"]}')
 

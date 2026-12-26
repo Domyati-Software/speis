@@ -178,7 +178,8 @@ def _build_line(
 
     vat = Decimal(metrics["vat"].replace(",", ".")) if prices_are_net else None
     clamped_price = gross_unit_cents(unit_price, vat)
-    return ReceiptLine(key, label, units(qty), clamped_price)
+    item = ReceiptLine(key, label, units(qty), clamped_price)
+    return item if prices_are_net else item.priced(int(total_price * 100))
 
 
 def _parse_decimal(raw: str) -> Decimal:

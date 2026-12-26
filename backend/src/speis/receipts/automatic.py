@@ -190,7 +190,7 @@ async def _auto_add(
         location = by_id.get(location_id) if location_id else None
         pack = variant_pack_size(food, habit, variant)
         units = line.units * (pack or 1)
-        price = line.unit_price_cents
+        price = receipt.stock_price(line)
         if (
             not location
             or not 1 <= units <= MAX_UNITS

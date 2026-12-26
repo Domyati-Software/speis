@@ -13,7 +13,6 @@ from speis.receipts.lines import (
     receipt_text,
     stated_count,
     stripped,
-    unit_cents,
 )
 from speis.receipts.verify import checked
 
@@ -35,7 +34,7 @@ _TOTAL = re.compile(rf"Summe:?\s*{_EURO}?({_AMOUNT})")
 _SAVED = re.compile(rf"\binsgesamt\s+{_EURO}?({_AMOUNT})\s+gespart\b")
 
 
-def parse_rossmann(text: str) -> ParsedReceipt:
+def parse_rossmann(text: str, *, photo: bool = False) -> ParsedReceipt:
     """The rows above `Zwischensumme`. The name Rossmann stands only below the total, so the
     receipt is known by its rows, an EAN before each name, and by its totals: the subtotal less
     the coupons saved is the total exactly. The amount missing compares the total with every
@@ -65,8 +64,8 @@ def parse_rossmann(text: str) -> ParsedReceipt:
         amount, name = row["amount"], receipt_text(row["name"])
         paid += cents(amount)
         if bought(name, amount):
-            count = stated_count(amount, row["price"], row["count"]) or 1
-            rows.append(ReceiptLine(name, name, count, unit_cents(amount, count)))
+            count = stated_count(amount, row["price"], row["count"], photo=photo) or 1
+            rows.append(ReceiptLine(name, name, count).priced(amount))
     if not rows or subtotal - saved != total or subtotal < paid:
         raise NotAReceipt
-    return checked(rows, total, paid - saved)
+    return checked(rows, total, paid - saved, photo=photo)

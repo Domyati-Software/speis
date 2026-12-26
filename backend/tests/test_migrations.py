@@ -13,7 +13,7 @@ from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.foods.catalog import built_in_food_id
 from tests.conftest import MakeUser
-from tests.stock_helpers import Home, join
+from tests.stock_helpers import Home, join, text_pdf
 from tests.stock_helpers import command as stock_command
 
 
@@ -825,3 +825,57 @@ async def test_only_households_created_after_the_first_check_shipped_get_it(
         rows = await connection.execute(text("select name, offers_first_check from households"))
         assert {name: offered for name, offered in rows} == {"Before": False, "After": True}
     await engine.dispose()
+
+
+async def test_receipts_from_before_amounts_and_held_photos_wait_and_come_back_as_they_were(
+    make_user: MakeUser, settings: Settings
+) -> None:
+    """One receipt waits and one was added before the upgrade. As the version before wrote
+    them, their lines carry no amount and the add names no shortfall and holds no photo."""
+    config = alembic_config(settings)
+    home = await Home.of(await make_user("Anna"))
+    waits, added = [
+        (
+            await home.client.post(
+                f"/api/households/{home.id}/receipts",
+                params={"save": "true"},
+                files={"file": ("ebon.pdf", text_pdf("REWE Markt GmbH", "EUR", item, total))},
+            )
+        ).json()
+        for item, total in (("MILCH 1,19 B", "SUMME EUR 1,19"), ("BUTTER 2,29 B", "SUMME EUR 2,29"))
+    ]
+    taken = stock_command("take_receipt", receipt_id=added["waiting_id"])
+    await home.send(taken, home.add(receipt=taken["id"]))
+    await asyncio.to_thread(command.downgrade, config, "e5a7c1d9b326")
+    engine = create_async_engine(settings.database_url)
+    without_amounts = (
+        "(select jsonb_agg(line - 'line_price_cents') from jsonb_array_elements({}) line)"
+    )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(f"update waiting_receipts set lines = {without_amounts.format('lines')}")
+        )
+        await connection.execute(
+            text(
+                "update events set payload = jsonb_set(payload #- '{waiting,price_note}', "
+                f"'{{waiting,lines}}', {without_amounts.format("payload #> '{waiting,lines}'")}) "
+                "where payload #> '{waiting,lines}' is not null"
+            )
+        )
+    await engine.dispose()
+
+    await asyncio.to_thread(command.upgrade, config, "head")
+
+    await home.send(stock_command("undo", event_id=taken["id"]))
+    for before, price in ((waits, 119), (added, 229)):
+        opened = await home.get_json(f"receipts/waiting/{before['waiting_id']}")
+        assert [item["name"] for item in opened["items"]] == [
+            item["name"] for item in before["items"]
+        ]
+        assert [item["unit_price_cents"] for item in opened["items"]] == [price]
+        assert (opened["missing"], opened["total_cents"], opened["price_note"]) == (
+            None,
+            price,
+            None,
+        )
+        assert opened["items"][0]["line_price_cents"] == price

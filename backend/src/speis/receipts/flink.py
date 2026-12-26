@@ -11,7 +11,6 @@ from speis.receipts.lines import (
     bought,
     cents,
     receipt_text,
-    unit_cents,
     units,
 )
 from speis.receipts.verify import checked
@@ -45,7 +44,8 @@ def parse_flink(text: str) -> ParsedReceipt:
     position = 0
     name: list[str] | None = None
     between_pages = False
-    for line in body(text, _HEADER, _TOTAL):
+    lines, total = body(text, _HEADER, _TOTAL)
+    for line in lines:
         if between_pages or _PAGE_END.fullmatch(line):
             between_pages = not _HEADER.fullmatch(line)
             continue
@@ -65,8 +65,7 @@ def parse_flink(text: str) -> ParsedReceipt:
         key = receipt_text(printed)
         if end["quantity"] and "PFAND" not in key and bought(key, end["amount"]):
             count = units(int(end["quantity"]))
-            items.append(ReceiptLine(key, printed, count, unit_cents(end["amount"], count)))
+            items.append(ReceiptLine(key, printed, count).priced(end["amount"]))
     if not items:
         raise NotAReceipt
-    total = next(match for line in text.splitlines() if (match := _TOTAL.fullmatch(line.strip())))
     return checked(items, cents(total["amount"]), observed)

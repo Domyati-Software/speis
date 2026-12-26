@@ -7,6 +7,7 @@ export type ReceiptSums = {
   totalCents: number | null;
   /** What is still missing, null once the member added it. */
   missing: Missing | null;
+  priceNote?: Incomplete["priceNote"];
   /** The packs added by hand. */
   byHand: number;
 };
@@ -24,20 +25,22 @@ function stillMissing(missing: Missing, byHand: number): Missing | null {
  */
 export function receiptSums(
   rows: readonly ReceiptRow[],
-  { missing, totalCents }: Pick<Incomplete, "missing" | "totalCents">,
+  { missing, totalCents, priceNote }: Omit<Incomplete, "photos">,
 ): ReceiptSums {
   const byHand = unitsToAdd(rows.filter((row) => row.manual));
   const read =
-    missing.type === "amount_missing" && totalCents !== null ? totalCents - missing.cents : null;
+    missing?.type === "amount_missing" && totalCents !== null ? totalCents - missing.cents : null;
   return {
     readCents: read !== null && read >= 0 ? read : null,
     totalCents,
-    missing: stillMissing(missing, byHand),
+    missing: missing && stillMissing(missing, byHand),
+    priceNote,
     byHand,
   };
 }
 
 /** What the line cost, null when no price was read. */
-export function linePrice({ unitPriceCents, units }: ReceiptRow): number | null {
-  return unitPriceCents == null ? null : unitPriceCents * units;
+export function linePrice({ linePriceCents, unitPriceCents, offered }: ReceiptRow): number | null {
+  if (linePriceCents !== undefined) return linePriceCents;
+  return unitPriceCents == null ? null : unitPriceCents * offered.units;
 }

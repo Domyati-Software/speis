@@ -14,7 +14,6 @@ from speis.receipts.lines import (
     receipt_text,
     stated_count,
     stripped,
-    unit_cents,
 )
 from speis.receipts.verify import checked
 
@@ -86,9 +85,10 @@ def parse_lidl(text: str) -> ParsedReceipt:
     ):
         raise NotAReceipt
     return checked(
-        [ReceiptLine(i.name, i.name, i.count, unit_cents(i.amount, i.count)) for i in items],
+        [ReceiptLine(i.name, i.name, i.count).priced(i.amount) for i in items],
         total_cents,
         paid,
+        photo=True,
     )
 
 
