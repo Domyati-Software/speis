@@ -124,6 +124,45 @@ async function useOlderTab(page: Page) {
 // saved in between would count as decades old. Each test moves the clock from here on.
 test.beforeEach(({ page }) => page.clock.install());
 
+/** Puts the household back as the app saved it before Home showed last month's results. */
+const saveHouseholdBeforeHome = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open("keyval-store");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const act = open.result.transaction("keyval", "readwrite");
+          let changed = 0;
+          const cursor = act.objectStore("keyval").openCursor();
+          cursor.onsuccess = () => {
+            const record = cursor.result;
+            if (!record) return;
+            if (/^speis\.answer\..*\["household",/.test(String(record.key))) {
+              const { lastMonth, ...data } = record.value.data;
+              data.lastMonthDiscarded = lastMonth.discarded;
+              record.update({ ...record.value, version: "6", data });
+              changed++;
+            }
+            record.continue();
+          };
+          act.onerror = () => reject(act.error);
+          act.oncomplete = () => {
+            open.result.close();
+            resolve(changed);
+          };
+        };
+      }),
+  );
+
+test("Home opens on a device that saved the household before an update", async ({ page }) => {
+  const householdId = await savedHome(page);
+  expect(await saveHouseholdBeforeHome(page)).toBe(1);
+  await page.goto(`/h/${householdId}`);
+  await expect(food(page, "Milch")).toBeVisible();
+  await expect(page.getByText("Something went wrong!")).toHaveCount(0);
+});
+
 test("the household and its stock still show on the second and third launch without a connection", async ({
   page,
   context,
