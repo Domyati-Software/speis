@@ -49,22 +49,26 @@ def parse_kaufland_photo(text: str) -> ParsedReceipt:
         item, quantity = _PHOTO
         for i, line in enumerate(lines):
             continuation = quantity.fullmatch(line)
-            # Opening hours such as 7.00 - 22.00 look like an amount without its tax letter.
-            if continuation or (item.fullmatch(line) and _TAXED.fullmatch(line)):
+            # Opening hours, 7.00 - 22.00, look like two amounts without a tax letter.
+            if continuation or (
+                item.fullmatch(line)
+                and (_TAXED.fullmatch(line) or len(re.findall(_AMOUNT, line)) == 1)
+            ):
                 start = i - 1 if i and continuation else i
                 text = "\n".join(["Preis EUR", *lines[start:]])
                 break
     return parse_kaufland(text, photo=True)
 
 
-def _name_above(lines: list[str], i: int, item: re.Pattern[str], quantity: re.Pattern[str]) -> bool:
+def _name_above(lines: list[str], i: int, quantity: re.Pattern[str]) -> bool:
     """Whether line `i` is a name whose count or weight is on the next line. It can end in a
     size that looks like an amount, `Fritz-Kola 0,33`, but then has no tax letter."""
     line = lines[i]
-    row = quantity.fullmatch(lines[i + 1]) if i + 1 < len(lines) else None
-    if not row or _DISCOUNT.fullmatch(line) or quantity.fullmatch(line):
-        return False
-    return not item.fullmatch(line) or bool(row["amount"] and not _TAXED.fullmatch(line))
+    return (
+        i + 1 < len(lines)
+        and quantity.fullmatch(lines[i + 1]) is not None
+        and not any(other.fullmatch(line) for other in (_TAXED, _DISCOUNT, quantity))
+    )
 
 
 def parse_kaufland(text: str, *, photo: bool = False) -> ParsedReceipt:
@@ -83,10 +87,10 @@ def parse_kaufland(text: str, *, photo: bool = False) -> ParsedReceipt:
             # K Card discounts have no tax letter even on PDFs.
             observed += cents(discount[1])
             continue
-        if _name_above(lines, i, item, quantity):
+        if _name_above(lines, i, quantity):
             continue
         if row := quantity.fullmatch(line):
-            if not i or not _name_above(lines, i - 1, item, quantity):
+            if not i or not _name_above(lines, i - 1, quantity):
                 continue
             name = lines[i - 1]
         elif row := (photo and _COUNT_ONLY.fullmatch(line)) or item.fullmatch(line):

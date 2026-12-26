@@ -1,7 +1,7 @@
 import pytest
 
 from speis.receipts.kaufland import parse_kaufland
-from speis.receipts.lines import ReceiptLine, UnreadPrices
+from speis.receipts.lines import AmountMissing, ReceiptLine, UnreadPrices
 from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
 
 
@@ -57,7 +57,7 @@ def test_a_size_on_a_wrapped_name_is_not_the_amount_on_a_photo(name: str) -> Non
     assert receipt.missing is receipt.price_note is None
 
 
-@pytest.mark.parametrize("first", ["", "Milch  1,19 B\n"])
+@pytest.mark.parametrize("first", ["", "Milch  1,19 B\n", "Milch  1,19\n"])
 def test_a_lost_kaufland_header_does_not_add_the_address_or_a_notice(first: str) -> None:
     receipt = parse_receipt(
         f"Kaufland - Musterweg 1\n12345 Teststadt\nMo - Sa 7.00 - 22.00\nDE123456789\n{first}"
@@ -70,6 +70,34 @@ def test_a_lost_kaufland_header_does_not_add_the_address_or_a_notice(first: str)
         ReceiptLine("BROT", "BROT", 2, 129)
     ]
     assert receipt.missing is receipt.price_note is None
+
+
+def test_a_size_on_a_name_is_not_the_amount_when_the_count_line_lost_its_own() -> None:
+    receipt = parse_receipt(
+        "Kaufland\nPreis EUR\nFritz-Kola 0,33\n2 * 1,29\nSumme 2,58", PHOTO_PARSERS
+    )
+    assert receipt.lines == [ReceiptLine("FRITZ-KOLA 0,33", "FRITZ-KOLA 0,33", 2)]
+    assert receipt.price_note == UnreadPrices(1)
+
+
+@pytest.mark.parametrize(
+    ("above", "names", "missing"),
+    [
+        ("Rabatt  -0,20", ["MILCH", "BROT"], 258),
+        ("2 * 0,99  1,98", ["MILCH", "BROT"], 238),
+        ("Eier  1,29 B", ["MILCH", "BROT", "EIER"], 109),
+    ],
+)
+def test_a_count_that_lost_its_name_does_not_take_the_line_above(
+    above: str, names: list[str], missing: int
+) -> None:
+    receipt = parse_receipt(
+        f"Kaufland\nPreis EUR\nMilch  1,19 B\nBrot\n2 * 0,99  1,98 B\n{above}\n"
+        "2 * 1,29  2,58 B\nSumme  5,55",
+        PHOTO_PARSERS,
+    )
+    assert [line.name for line in receipt.lines] == names
+    assert receipt.missing == AmountMissing(missing)
 
 
 @pytest.mark.parametrize("separator", ["  ", "\n"])
