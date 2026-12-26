@@ -62,7 +62,7 @@ test("days fixed on the food page date the next add, until they are forgotten", 
   await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await page.getByRole("button", { name: "Fertig ausgepackt" }).click();
 
-  await page.getByRole("link", { name: /Milch in 2 Teilen/ }).click();
+  await page.getByRole("link", { name: /Milch .*\bin 2 Teilen\b/ }).click();
   // The lot just added is dated by the fixed days.
   await expect(page.getByRole("article").filter({ hasText: "~10 Tage" })).toHaveCount(1);
   await openSettings(page);

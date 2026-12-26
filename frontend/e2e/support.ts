@@ -105,6 +105,12 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
   );
 }
 
+/** Doubles the size of all text, as someone does in the settings of their browser. */
+export async function doubleText(page: Page) {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+}
+
 /** This time of day `days` ago, with the local offset as the app sends it: the server reads the
  * day from it. */
 export function daysAgo(days: number, now = Temporal.Now.zonedDateTimeISO()): string {

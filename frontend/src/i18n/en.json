@@ -224,14 +224,13 @@
   "inventory": {
     "title": "Inventory",
     "search": "Search inventory",
-    "matches_one": "{{count}} result",
-    "matches_other": "{{count}} results",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items",
     "filterLabel": "Location",
     "categoryLabel": "Category",
     "all": "All",
     "outOfStock": "Out of stock",
     "unsure": "Unsure",
-    "stillThere": "Still there?",
     "batches_one": "in {{count}} place",
     "batches_other": "in {{count}} parts",
     "expand": "Show all {{name}}",
@@ -239,8 +238,11 @@
     "noMatches": "No matching items",
     "searchAll": "Search all foods",
     "emptyLocation": "Nothing here.",
-    "filterByCategory": "Filter by category",
-    "removeFilter": "Remove the {{name}} filter",
+    "showAs": {
+      "list": "Show as a list",
+      "pictures": "Show as pictures"
+    },
+    "allCategories": "All categories",
     "clearFilters": "Clear filters"
   },
   "check": {
@@ -1129,6 +1131,7 @@
   "badge": {
     "bestBeforeShort": "best before",
     "useBy": "Use by",
+    "useByInline": "use by",
     "bestBeforeLong": "best before",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",

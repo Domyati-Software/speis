@@ -238,6 +238,24 @@ export function Pill({ badge, children }: { badge: ExpiryBadge; children?: React
   );
 }
 
+/** How soon, in words alone. In a long list only what is due stands out, by its colour. */
+function DueText({ badge }: { badge: ExpiryBadge }) {
+  const tone = {
+    red: "text-danger-ink",
+    amber: "text-amber-ink",
+    green: "text-ink",
+    none: "text-ink-2",
+  };
+  return (
+    <span
+      className={`inline-flex min-w-0 max-w-full items-center gap-1 text-sm font-extrabold tabular-nums hyphens-auto [overflow-wrap:anywhere] ${tone[badge.tone]}`}
+    >
+      {badge.check && <Icon name="eye" size={14} className="shrink-0" />}
+      <span className="min-w-0">{badge.label}</span>
+    </span>
+  );
+}
+
 export function useBadge(): (item: DatedItem) => ExpiryBadge {
   const { t } = useTranslation();
   const language = useLanguage();
@@ -249,63 +267,84 @@ export function useToday(): IsoDate {
   return todayIso();
 }
 
-export function ExpiryStack({
-  item,
-  layout = "detail",
-}: {
-  item: DatedItem;
-  layout?: "detail" | "row" | "home";
-}) {
+/** "MHD", read out in full. */
+function ShortBestBefore() {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const today = useToday();
-  const badge = expiryBadge(item, today, t, language);
-  const row = layout !== "detail";
-  const passed = isExpired(item, today);
-  // Keep the German abbreviation next to the duration. Past dates retain their full caption.
-  const short =
-    row &&
-    language === "de" &&
-    item.dateKind === "best_before" &&
-    item.expiresOn &&
-    !item.estimated &&
-    !badge.check;
-  const caption =
-    row && item.dateKind === "use_by" && item.expiresOn && !passed
-      ? t("badge.useBy")
-      : badge.caption;
-  const label = short ? (
+  return (
     <>
       <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
         {t("badge.bestBeforeShort")}
       </span>
       <span className="sr-only">{t("badge.bestBeforeLong")}</span>
     </>
-  ) : (
-    caption
   );
-  if (layout === "home") {
-    // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
-    const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
-    return (
-      <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
-        {caption && <span className={spelled}>{label}</span>}
-        <Pill badge={badge} />
-      </span>
-    );
-  }
-  const placement = row
-    ? "items-center gap-1.5 @max-[320px]:basis-full @max-[320px]:pl-(--badge-indent,54px)"
-    : "flex-col items-end gap-[3px]";
+}
+
+/** A lot's date as a line of text, for a long list. No fill or outline tells a use-by from a
+ * best-before date here, so the words always name the kind, and say when the date is a guess. */
+export function ExpiryText({ item }: { item: DatedItem }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const badge = expiryBadge(item, today, t, language);
+  const useBy = item.dateKind === "use_by";
+  const kind = t(`dateKind.${item.dateKind}`);
+  const short = language === "de" && !useBy && !badge.check;
+  const words = isExpired(item, today)
+    ? item.estimated
+      ? `${kind} ${badge.caption}`
+      : badge.caption
+    : useBy
+      ? t("badge.useByInline")
+      : !short && kind;
   return (
-    <span
-      className={`flex shrink-0 ${placement} ${row && !short ? "@min-[320px]:flex-col-reverse @min-[320px]:items-end @min-[320px]:gap-1" : ""}`}
-    >
-      {caption && (
-        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
-          {label}
+    <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 hyphens-auto [overflow-wrap:anywhere]">
+      {item.expiresOn && short && <ShortBestBefore />}
+      <DueText badge={badge} />
+      {item.expiresOn && (
+        <span className="min-w-0 empty:hidden">
+          {[words, item.estimated && t("flows.estimated")].filter(Boolean).join(", ")}
         </span>
       )}
+    </span>
+  );
+}
+
+/** A lot's date as a badge under its caption, for the food page and the quantity sheet. */
+export function ExpiryStack({ item }: { item: DatedItem }) {
+  const badge = useBadge()(item);
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-[3px]">
+      {badge.caption && (
+        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
+          {badge.caption}
+        </span>
+      )}
+      <Pill badge={badge} />
+    </span>
+  );
+}
+
+/** A lot's date in a row on Home: the kind of date, then the badge. */
+export function HomeExpiry({ item }: { item: DatedItem }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const badge = useBadge()(item);
+  const passed = isExpired(item, useToday());
+  // Keep the German abbreviation next to the duration. Past dates retain their full caption.
+  const short =
+    language === "de" &&
+    item.dateKind === "best_before" &&
+    item.expiresOn &&
+    !item.estimated &&
+    !badge.check;
+  const caption =
+    item.dateKind === "use_by" && item.expiresOn && !passed ? t("badge.useBy") : badge.caption;
+  // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
+  const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
+  return (
+    <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
+      {caption && <span className={spelled}>{short ? <ShortBestBefore /> : caption}</span>}
       <Pill badge={badge} />
     </span>
   );
@@ -383,6 +422,7 @@ export function SectionTitle({
   count,
   filter,
   fold,
+  plain = false,
   aside,
 }: {
   children: ReactNode;
@@ -393,6 +433,8 @@ export function SectionTitle({
   /** Makes the heading a button that folds the rows with the id `rows` away. Once they are, it
    * shows `due`, so food that turned urgent is not out of sight. */
   fold?: { open: boolean; rows: string; onToggle: () => void; due: ExpiryBadge | null };
+  /** The count as a bare number, without the chip behind it. */
+  plain?: boolean;
   aside?: ReactNode;
 }) {
   // A long name breaks beside its count instead of pushing it off the screen.
@@ -403,7 +445,7 @@ export function SectionTitle({
         <>
           {/* Read as "Fridge · 7", the chip being a number without words. */}
           <span className="sr-only"> · </span>
-          <CountChip count={count} filter={filter} />
+          <CountChip count={count} filter={filter} plain={plain} />
         </>
       )}
     </>
@@ -425,8 +467,17 @@ export function SectionTitle({
             </span>
             {!fold.open && fold.due && (
               <>
-                <span className="sr-only"> · </span>
-                <Pill badge={fold.due} />
+                <span className="-mx-1 text-ink-2"> · </span>
+                {fold.due.caption ? (
+                  <>
+                    <DueText badge={{ ...fold.due, label: `${fold.due.label},` }} />
+                    <span className="min-w-0 text-ink-2 text-sm hyphens-auto [overflow-wrap:anywhere]">
+                      {fold.due.caption}
+                    </span>
+                  </>
+                ) : (
+                  <DueText badge={fold.due} />
+                )}
               </>
             )}
           </span>
@@ -452,18 +503,20 @@ export function CountChip({
   count,
   filter,
   label,
+  plain = false,
 }: {
   count: number;
   filter?: unknown;
   /** What is counted, read out after the number where the heading does not say it. */
   label?: string;
+  plain?: boolean;
 }) {
   return (
     <Replay
       on={count}
       scope={filter}
       play="pop-in"
-      className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-chip px-1.5 text-note font-extrabold text-ink-2 tabular-nums"
+      className={`inline-flex shrink-0 items-center justify-center font-extrabold text-ink-2 tabular-nums ${plain ? "text-sm" : "h-[22px] min-w-[22px] rounded-full bg-chip px-1.5 text-note"}`}
     >
       {count}
       {label && <span className="sr-only"> {label}</span>}

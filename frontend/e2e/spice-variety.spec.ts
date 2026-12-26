@@ -58,8 +58,8 @@ test("a specific spice teaches the barcode and spices filter by category", async
   await search.clear();
 
   // The category filter shows only the spices.
-  await page.getByRole("button", { name: "Nach Kategorie filtern" }).click();
-  await page.getByRole("button", { name: "Gewürze · 2" }).click();
+  await page.getByRole("button", { name: "Kategorie: Alle Kategorien" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Gewürze 2" }).click();
   await expect(page.getByRole("link", { name: /^Milch/ })).toBeHidden();
   await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Alle · 2" })).toBeVisible();
@@ -69,7 +69,7 @@ test("a specific spice teaches the barcode and spices filter by category", async
   await page.getByRole("button", { name: /Kühlschrank · 0/ }).click();
   await expect(page.getByRole("link", { name: /^Pfeffer/ })).toBeHidden();
   await page.getByRole("button", { name: "Filter zurücksetzen" }).click();
-  await expect(page.getByRole("button", { name: "Filter „Gewürze“ entfernen" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Kategorie: Alle Kategorien" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Milch/ })).toBeVisible();
 
   // "Do I have …?" lists each spice by name under its category.

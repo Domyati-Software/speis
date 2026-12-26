@@ -13,6 +13,8 @@ CREAM = str(built_in_food_id("cream"))
 SALT = str(built_in_food_id("salt"))
 PUDDING = str(built_in_food_id("protein_pudding"))
 CINNAMON = str(built_in_food_id("cinnamon"))
+# When a command happened unless the test says otherwise. It stays put while the server's clock runs
+# on, so a test that asks how long ago something was sends its own `occurred_at`.
 NOW = "2026-12-04T18:30:00+01:00"
 
 
