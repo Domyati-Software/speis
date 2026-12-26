@@ -248,10 +248,10 @@ function DueText({ badge }: { badge: ExpiryBadge }) {
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 whitespace-nowrap text-sm font-extrabold tabular-nums ${tone[badge.tone]}`}
+      className={`inline-flex min-w-0 max-w-full items-center gap-1 text-sm font-extrabold tabular-nums hyphens-auto [overflow-wrap:anywhere] ${tone[badge.tone]}`}
     >
-      {badge.check && <Icon name="eye" size={14} />}
-      {badge.label}
+      {badge.check && <Icon name="eye" size={14} className="shrink-0" />}
+      <span className="min-w-0">{badge.label}</span>
     </span>
   );
 }
@@ -314,7 +314,7 @@ export function ExpiryStack({
   }
   if (layout === "row") {
     return (
-      <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+      <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 hyphens-auto [overflow-wrap:anywhere]">
         {short && label}
         <DueText badge={badge} />
         {!short && <span className="min-w-0">{label}</span>}

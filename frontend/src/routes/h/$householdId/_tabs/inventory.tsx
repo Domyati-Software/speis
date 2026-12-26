@@ -645,7 +645,7 @@ const FoodRow = memo(function FoodRow({ group, householdId, unsureIds, onAct }: 
   const label = lotName(first, first.variant);
 
   return (
-    <div data-motion className="@container">
+    <div data-motion>
       <div className={`flex items-center ${single ? HOLDABLE : ""}`}>
         <Link
           to="/h/$householdId/food/$foodId"
@@ -654,20 +654,23 @@ const FoodRow = memo(function FoodRow({ group, householdId, unsureIds, onAct }: 
           className="inventory-link pressable"
         >
           <FoodTile group={group} size="category" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere] sm:text-lead">
-              {label}
+          {/* With large text the words move under the tile, and the amount under the words. */}
+          <span className="flex min-w-0 flex-1 basis-28 flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="min-w-0 flex-1 basis-24">
+              <span className="block text-base font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere] sm:text-lead">
+                {label}
+              </span>
+              <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-note font-semibold leading-tight text-ink-2">
+                <FoodCaption
+                  group={group}
+                  unsure={single && unsureIds.has(first.id)}
+                  dated={!expanded}
+                />
+              </span>
             </span>
-            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-note font-semibold leading-tight text-ink-2">
-              <FoodCaption
-                group={group}
-                unsure={single && unsureIds.has(first.id)}
-                dated={!expanded}
-              />
+            <span className="flex max-w-full items-center text-note font-bold text-ink-2 tabular-nums empty:hidden">
+              <FoodAmount group={group} />
             </span>
-          </span>
-          <span className="flex shrink-0 items-center text-note font-bold text-ink-2 tabular-nums">
-            <FoodAmount group={group} />
           </span>
         </Link>
         {single ? (
@@ -702,35 +705,34 @@ const FoodPicture = memo(function FoodPicture({ group, householdId, unsureIds, o
   const single = group.lots.length === 1;
   if (!first) return null;
   return (
-    <div data-motion className={single ? HOLDABLE : ""}>
+    <div data-motion className={`flex flex-col ${single ? HOLDABLE : ""}`}>
       <Link
         to="/h/$householdId/food/$foodId"
         params={{ householdId, foodId: group.foodId }}
         onContextMenu={single ? rightClick(() => onAct(first, "move")) : undefined}
-        className="pressable flex h-full flex-col gap-2 rounded-2xl text-ink no-underline"
+        className="pressable flex flex-1 flex-col gap-2 rounded-2xl text-ink no-underline"
       >
         <span className="relative block aspect-square w-full [&>span]:rounded-2xl">
           <FoodTile group={group} size="fill" />
         </span>
-        <span className="flex flex-1 flex-col gap-0.5">
+        <span className="flex flex-col gap-0.5">
           <span className="text-control font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere]">
             {lotName(first, first.variant)}
           </span>
           <span className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold leading-tight text-ink-2 hyphens-auto [overflow-wrap:anywhere]">
             <FoodCaption group={group} unsure={single && unsureIds.has(first.id)} />
           </span>
-          <span
-            className={`mt-auto flex items-center text-note font-bold text-ink-2 tabular-nums ${single ? "min-h-11 pr-9" : "pt-1"}`}
-          >
-            <FoodAmount group={group} />
-          </span>
         </span>
       </Link>
-      {single && (
-        <span className="absolute right-0 bottom-1.5">
-          <LotActions lot={first} onAct={onAct} />
-        </span>
-      )}
+      {/* Side by side while there is room, so the amount never lies under the menu's button. */}
+      <span className="flex flex-wrap items-center text-note font-bold text-ink-2 tabular-nums">
+        <FoodAmount group={group} />
+        {single && (
+          <span className="-mr-2 ml-auto">
+            <LotActions lot={first} onAct={onAct} />
+          </span>
+        )}
+      </span>
     </div>
   );
 });

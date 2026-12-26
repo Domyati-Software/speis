@@ -333,56 +333,125 @@ test("Inventory can show pictures instead of rows, and this device remembers it"
   await expect(page.getByRole("button", { name: "Als Bilder zeigen" })).toBeVisible();
 });
 
-for (const text of ["ordinary", "doubled"] as const)
-  test(`every kind of food fits as a picture with ${text} text`, async ({ page }) => {
-    const id = await signIn(page);
-    const places = await placeIds(page, id);
-    const lot = async (name: string, kind: string, days: number, more: object = {}) => ({
-      type: "add",
-      food_id: await foodId(page, id, name),
-      location_id: places[kind],
-      expires_on: day(days),
-      date_kind: "best_before",
-      ...more,
-    });
-    await sendCommands(page, id, [
-      await lot("Frischkäse", "fridge", -1),
-      await lot("Paprika", "fridge", 3, { occurred_at: daysAgo(25) }),
-      await lot("Joghurt", "fridge", 5, { variant: "Erdbeere mit Schokoladensplittern", units: 3 }),
-      await lot("Milch", "fridge", 2),
-      await lot("Milch", "fridge", 9),
-      await lot("Hackfleisch", "fridge", 1, { date_kind: "use_by" }),
-      await lot("Brot", "fridge", 4),
-      await lot("Reis", "pantry", 300),
-      {
-        type: "freeze",
-        lot: {
-          food_id: await foodId(page, id, "Brot"),
-          location_id: places.fridge,
-          expires_on: day(4),
-        },
-        to_location_id: places.freezer,
-        expires_on: day(90),
-      },
-    ]);
-    if (text === "doubled") await doubleText(page);
-    await page.goto(`/h/${id}/inventory`);
-    await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
-    for (const width of [390, 320]) {
-      await page.setViewportSize({ width, height: 844 });
-      await expect(row(page, "Milch")).toContainText("in 2 Teilen");
-      await expect(row(page, "Hackfleisch")).toContainText("Verbrauchsdatum");
-      await expect(row(page, "Paprika")).toContainText("Unsicher");
-      await expect(row(page, "Brot")).toContainText("Eingefroren heute");
-      // The button that opens the categories keeps its words whole, whatever stands beside it.
-      expect((await picker(page).boundingBox())?.height).toBeLessThan(
-        text === "doubled" ? 130 : 50,
-      );
-      await shot(page, `inventory-pictures-${text}-${width}`);
-      expect(await outside(page, text === "doubled" ? "header" : "")).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+/** The words and amounts in the rows and pictures of food that are cut off or lie over each other or
+ * over a button. A row clips what leaves it, so the page itself never gets wider. */
+const clashes = (page: Page) =>
+  page.evaluate(async () => {
+    const found: string[] = [];
+    for (const cell of document.querySelectorAll<HTMLElement>(
+      ".inventory-list > *, .inventory-pictures > *",
+    )) {
+      // A row off screen is not drawn.
+      cell.scrollIntoView({ block: "center" });
+      await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+      const parts: { what: string; box: DOMRect; button?: true }[] = [];
+      const texts = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+        // The tile holds a picture and its count.
+        if (!text.textContent?.trim() || text.parentElement?.closest(".sr-only, [data-tile]"))
+          continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const box of range.getClientRects()) parts.push({ what: text.textContent, box });
+      }
+      for (const bars of cell.querySelectorAll('[role="img"]'))
+        if (!bars.closest("[data-tile]"))
+          parts.push({ what: "the level", box: bars.getBoundingClientRect() });
+      const edge = cell.getBoundingClientRect();
+      const name = cell.querySelector("a")?.textContent;
+      for (const { what, box } of parts)
+        if (
+          box.left < edge.left - 0.5 ||
+          box.right > edge.right + 0.5 ||
+          box.bottom > edge.bottom + 0.5
+        )
+          found.push(`"${what}" is cut off in "${name}"`);
+      for (const button of cell.querySelectorAll("button"))
+        parts.push({ what: "the button", box: button.getBoundingClientRect(), button: true });
+      parts.forEach((a, i) => {
+        for (const b of parts.slice(i + 1)) {
+          if (a.what === b.what || (a.button && b.button)) continue;
+          const wide = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+          const high = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+          // The boxes of two lines of text reach a little into each other.
+          if (wide > 1 && high > Math.min(a.box.height, b.box.height) * 0.4)
+            found.push(`"${a.what}" and "${b.what}" overlap in "${name}"`);
+        }
+      });
     }
+    return found;
   });
+
+for (const text of ["ordinary", "doubled"] as const)
+  for (const view of ["rows", "pictures"] as const)
+    test(`every kind of food can be read in ${view} with ${text} text`, async ({ page }) => {
+      const id = await signIn(page);
+      const places = await placeIds(page, id);
+      const lot = async (name: string, kind: string, days: number | null, more: object = {}) => ({
+        type: "add",
+        food_id: await foodId(page, id, name),
+        location_id: places[kind],
+        expires_on: days === null ? null : day(days),
+        date_kind: "best_before",
+        ...more,
+      });
+      await sendCommands(page, id, [
+        await lot("Frischkäse", "fridge", -1),
+        await lot("Paprika", "fridge", 3, { occurred_at: daysAgo(25) }),
+        await lot("Joghurt", "fridge", 5, {
+          variant: "Erdbeere mit Schokoladensplittern",
+          units: 3,
+        }),
+        await lot("Milch", "fridge", 1, { date_kind: "use_by" }),
+        await lot("Milch", "fridge", 9, { date_kind: "use_by" }),
+        await lot("Hackfleisch", "fridge", -1, { date_kind: "use_by" }),
+        await lot("Eier", "fridge", 12, { units: 10 }),
+        await lot("Brot", "fridge", 4),
+        await lot("Mehl", "pantry", null),
+        await lot("Reis", "pantry", 300),
+        {
+          type: "freeze",
+          lot: {
+            food_id: await foodId(page, id, "Brot"),
+            location_id: places.fridge,
+            expires_on: day(4),
+          },
+          to_location_id: places.freezer,
+          expires_on: day(90),
+        },
+      ]);
+      if (text === "doubled") await doubleText(page);
+      await page.goto(`/h/${id}/inventory`);
+      if (view === "pictures")
+        await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
+      else await page.getByRole("button", { name: "Alle Milch zeigen" }).click();
+      for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [name, says] of [
+          ["Milch", "in 2 Teilen"],
+          ["Hackfleisch", "Abgelaufen"],
+          ["Paprika", "Unsicher"],
+          ["Brot", "Eingefroren heute"],
+          ["Mehl", "Ohne Datum"],
+        ] as const)
+          await expect(row(page, name).first()).toContainText(says);
+        await expect(page.getByText("10 Stück", { exact: true })).toBeVisible();
+        // The button that opens the categories keeps its words whole, whatever stands beside it.
+        expect((await picker(page).boundingBox())?.height).toBeLessThan(
+          text === "doubled" ? 130 : 50,
+        );
+        expect.soft(await clashes(page), `${width} px`).toEqual([]);
+        if (SHOTS)
+          for (const name of ["Hackfleisch", "Eier", "Mehl"]) {
+            await row(page, name).evaluate((el) => el.scrollIntoView({ block: "center" }));
+            await shot(page, `inventory-fit-${name}-${view}-${text}-${width}`);
+          }
+        const beyond =
+          text === "ordinary" ? "" : view === "rows" ? "header, .inventory-list" : "header";
+        expect(await outside(page, beyond)).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      }
+    });
 
 test("the food nobody is sure about stays on top while places fold", async ({ page }) => {
   const id = await signIn(page);
