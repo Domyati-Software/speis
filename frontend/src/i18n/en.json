@@ -1959,30 +1959,27 @@
       "darkMode": "Switch to dark mode"
     },
     "hero": {
-      "title": "Receipt in.",
-      "accent": "Pantry done.",
-      "subtitle": "One photo of your receipt puts the whole shop in your pantry. No typing, no scanning barcode after barcode.",
+      "title": "Speis. Everything in",
+      "accent": "your kitchen,",
+      "subtitle": "Snap a photo of your receipt. Speis keeps track of what you have, what’s about to expire, and what to buy next.",
       "ctaPrimary": "Get started free",
       "ctaSecondary": "How it works",
       "stores": "Reads receipts from",
       "useMilk": "Mark as empty",
       "autoAdded": "Added automatically",
-      "kicker": "The pantry app without the typing",
-      "stamp": "ONE PHOTO • WHOLE SHOP • ONE PHOTO • WHOLE SHOP • ",
-      "price": "1×"
+      "end": "in your pocket.",
+      "scan": "Snap your receipt.",
+      "fill": "See your whole shop appear.",
+      "dates": "Know at a glance",
+      "first": "what to use first.",
+      "tomorrow": "Tomorrow"
     },
     "tape": {
-      "typing": "No typing",
-      "barcodes": "No barcode marathon",
-      "dates": "No guessing dates",
-      "twice": "No buying twice",
       "photo": "One photo",
       "pdf": "One PDF",
-      "mail": "One email",
-      "done": "Done"
+      "mail": "One email"
     },
     "effort": {
-      "kicker": "The maths on a weekly shop",
       "title": "{{count}} items.",
       "accent": "One photo.",
       "slowTitle": "Barcode by barcode",

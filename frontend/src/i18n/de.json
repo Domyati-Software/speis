@@ -1959,30 +1959,27 @@
       "darkMode": "Dunklen Modus aktivieren"
     },
     "hero": {
-      "title": "Bon rein.",
-      "accent": "Vorrat steht.",
-      "subtitle": "Ein Foto vom Kassenbon, und der ganze Einkauf liegt im Vorrat. Ohne Abtippen, ohne Barcode für Barcode.",
+      "title": "Speis. Deine",
+      "accent": "ganze Küche,",
+      "subtitle": "Fotografiere deinen Kassenbon. Speis zeigt dir, was noch da ist, was bald abläuft und was auf die Einkaufsliste gehört.",
       "ctaPrimary": "Kostenlos starten",
       "ctaSecondary": "So geht’s",
       "stores": "Liest Kassenbons von",
       "useMilk": "Als leer markieren",
       "autoAdded": "Automatisch ergänzt",
-      "kicker": "Die Vorrats-App ohne Tipparbeit",
-      "stamp": "EIN FOTO • GANZER EINKAUF • EIN FOTO • GANZER EINKAUF • ",
-      "price": "1×"
+      "end": "immer dabei.",
+      "scan": "Fotografiere den Bon.",
+      "fill": "Speis erkennt deinen Einkauf.",
+      "dates": "Sieh auf einen Blick,",
+      "first": "was zuerst weg muss.",
+      "tomorrow": "Morgen"
     },
     "tape": {
-      "typing": "Kein Abtippen",
-      "barcodes": "Kein Barcode-Marathon",
-      "dates": "Kein Datum-Raten",
-      "twice": "Kein Doppelkauf",
       "photo": "Ein Foto",
       "pdf": "Eine PDF",
-      "mail": "Eine Mail",
-      "done": "Fertig"
+      "mail": "Eine Mail"
     },
     "effort": {
-      "kicker": "Rechenbeispiel Wocheneinkauf",
       "title": "{{count}} Artikel.",
       "accent": "Ein Foto.",
       "slowTitle": "Barcode für Barcode",

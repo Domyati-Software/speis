@@ -1,54 +1,10 @@
-.effort {
-  padding-top: clamp(56px, 7vw, 100px);
-  text-align: center;
-}
 .effort > .site-width {
-  margin-block: clamp(64px, 8vw, 120px) var(--section-space);
+  margin-block: var(--section-space);
+  max-width: 1240px;
 }
-
-/* Two banners cross above the section and run in opposite directions. */
-.tapes {
-  display: grid;
-}
-.tape {
-  grid-area: 1 / 1;
-  width: 110vw;
-  margin-left: -5vw;
-  overflow: clip;
-  border-block: 2px solid var(--edge);
-  background: var(--pop);
-  color: var(--deep);
-  rotate: -2.4deg;
-  font: italic 650 clamp(24px, 3.6vw, 50px) / 1 var(--font-display);
-  letter-spacing: -0.04em;
-  white-space: nowrap;
-}
-.tape-forest {
-  background: var(--pine);
-  color: var(--cream);
-  rotate: 1.9deg;
-  translate: 0 clamp(50px, 6.6vw, 96px);
-}
-.tape > div {
-  display: flex;
-  width: max-content;
-  padding-block: clamp(9px, 1.1vw, 16px);
-}
-.tape span {
-  display: flex;
-  align-items: center;
-  gap: clamp(16px, 2vw, 32px);
-  padding-right: clamp(16px, 2vw, 32px);
-}
-.tape svg {
-  flex-shrink: 0;
-  fill: currentColor;
-}
-
 .site-landing .effort h2 {
-  margin-top: clamp(16px, 2vw, 26px);
-  font-size: clamp(44px, 9.4vw, 136px);
-  line-height: 0.92;
+  text-align: center;
+  font-size: clamp(38px, 5vw, 78px);
 }
 .effort-math {
   display: grid;
@@ -61,9 +17,8 @@
   display: flex;
   flex-direction: column;
   padding: clamp(22px, 3vw, 44px);
-  border: 2px solid var(--edge);
   border-radius: clamp(26px, 3.4vw, 44px);
-  box-shadow: 8px 10px 0 var(--edge);
+  box-shadow: var(--hard);
 }
 .effort-card h3 {
   font: 650 clamp(26px, 3vw, 40px) / 1.05 var(--font-display);
@@ -71,13 +26,11 @@
 }
 .effort-slow {
   background: var(--slab);
-  rotate: -1deg;
 }
 .effort-fast {
   position: relative;
-  background: var(--lime);
-  color: var(--deep);
-  rotate: 1deg;
+  background: #007b55;
+  color: white;
 }
 .speis-public .effort-body {
   max-width: 34ch;
@@ -95,7 +48,8 @@
 .effort-count {
   display: inline-block;
   font: 650 clamp(96px, 15vw, 216px) / 0.82 var(--font-display);
-  letter-spacing: -0.07em;
+  letter-spacing: -0.05em;
+  margin-right: 0.06em;
 }
 .effort-slow .effort-count {
   color: var(--tomato-ink);
@@ -139,10 +93,8 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border: 2px solid var(--edge);
   border-radius: 26%;
   background: #fffef9;
-  box-shadow: 2px 2px 0 var(--edge);
 }
 .effort-shelf > .effort-done {
   background: var(--pine);
@@ -163,10 +115,6 @@
 @media (max-width: 767px) {
   .effort-math {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .effort-card {
-    box-shadow: 5px 6px 0 var(--edge);
-    rotate: none;
   }
   .effort-shelf {
     grid-template-columns: repeat(6, minmax(0, 1fr));

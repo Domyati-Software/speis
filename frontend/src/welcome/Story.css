@@ -25,7 +25,7 @@
   counter-increment: stop;
   position: relative;
   padding: 18px 20px 18px 84px;
-  border: 2px solid transparent;
+  border: 1px solid transparent;
   border-bottom-color: var(--rule);
 }
 .story-copy::before {
@@ -33,10 +33,9 @@
   position: absolute;
   left: 18px;
   top: 24px;
-  color: transparent;
-  font: italic 600 46px / 1 var(--font-display);
+  color: var(--accent);
+  font: 520 36px / 1 var(--font-display);
   letter-spacing: -0.06em;
-  -webkit-text-stroke: 1.5px var(--accent);
 }
 .story-copy .feature-label {
   margin-bottom: 6px;
@@ -91,7 +90,7 @@
    light theme's ink. */
 .story-step[data-open] .story-copy,
 .story-lesson {
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   border-radius: 28px;
   background: var(--tint);
   color: var(--ink);
@@ -122,9 +121,9 @@
   --accent: var(--lime);
 }
 .story-stage > :not(.story-lesson) {
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   border-radius: 36px;
-  box-shadow: 8px 10px 0 var(--edge);
+  box-shadow: var(--hard);
 }
 @media (min-width: 900px) {
   .story-list {
@@ -216,6 +215,5 @@
   }
   .story-stage > :not(.story-lesson) {
     border-radius: 24px;
-    box-shadow: 5px 6px 0 var(--edge);
   }
 }

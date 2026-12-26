@@ -1,4 +1,4 @@
-import { type CSSProperties, Fragment } from "react";
+import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "../ui/Icon";
 import { FoodIcon } from "../ui/parts";
@@ -33,36 +33,6 @@ const SHOP = [
   "strawberry",
 ] as const;
 
-const tapes = [
-  ["lemon", ["typing", "barcodes", "dates", "twice"]],
-  ["forest", ["photo", "pdf", "mail", "done"]],
-] as const;
-
-/** Two crossing banners. The section below says the same in sentences, so readers skip them. */
-function Tapes() {
-  const { t } = useTranslation();
-  return (
-    <div className="tapes" aria-hidden="true">
-      {tapes.map(([tone, words]) => (
-        <div key={tone} className={`tape tape-${tone}`}>
-          <div>
-            {[0, 1, 2, 3].map((copy) => (
-              <span key={copy}>
-                {words.map((word) => (
-                  <Fragment key={word}>
-                    {t(`landing.tape.${word}`)}
-                    <Icon name="sparkle" size={22} />
-                  </Fragment>
-                ))}
-              </span>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 const step = (n: number) => ({ "--n": n }) as CSSProperties;
 
 function ScanTotal({ count, label }: { count: number; label: string }) {
@@ -82,9 +52,7 @@ export function Effort() {
   const count = SHOP.length;
   return (
     <section className="effort" id="effort" aria-labelledby="effort-title">
-      <Tapes />
       <div className="site-width">
-        <p className="site-kicker">{t("landing.effort.kicker")}</p>
         <h2 id="effort-title">
           {t("landing.effort.title", { count })} <em>{t("landing.effort.accent")}</em>
         </h2>
