@@ -31,10 +31,10 @@ const SAMPLE: readonly CategoryInfo[] = [
   category("plant_milk", "Milchalternativen & Eiersatz", "Dairy & egg alternatives"),
   category("plant_protein", "Tofu & pflanzliche Alternativen", "Tofu & plant-based alternatives"),
   category("vegetables", "Gemüse", "Vegetables"),
-  category("bread", "Brot & Brötchen", "Bread & rolls"),
+  category("bread", "Gebäck", "Bakery"),
   category("frozen", "Tiefkühl", "Frozen"),
   category("oils_vinegar", "Öle & Essig", "Oils & vinegar"),
-  category("snacks", "Chips & Knabbereien", "Crisps & snacks"),
+  category("sweets", "Süßes & Snacks", "Snacks & sweets"),
   category("petfood", "Tierfutter", "Pet food"),
   category("custom-travel", "Reiseproviant", "Travel snacks", null),
 ];

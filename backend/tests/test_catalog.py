@@ -288,9 +288,9 @@ def test_icon_manifest_uses_decoded_catalog_keys(tmp_path: Path) -> None:
         ("grapefruit", "fruit"),
         ("squid", "fish"),
         ("surimi", "fish"),
-        ("truffles", "mushrooms"),
+        ("truffles", "vegetables"),
         ("bamboo_shoots", "canned"),
-        ("mashed_potatoes", "mixes"),
+        ("mashed_potatoes", "ready_meals"),
     ],
 )
 def test_foods_added_for_austrian_titles_sit_on_their_shelf(key: str, category: str) -> None:

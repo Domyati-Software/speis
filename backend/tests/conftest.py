@@ -39,6 +39,7 @@ from speis.cli import run_sync_foods
 from speis.config import Settings
 from speis.db.models import PushSubscription
 from speis.notifications.push import Push, PushResult
+from speis.receipts.identifying import Identifier
 from tests.database import local_database
 from tests.mcp_helpers import create_mcp_token
 from tests.stock_helpers import Home
@@ -342,9 +343,14 @@ async def make_user(
     async with AsyncExitStack() as stack:
 
         async def make(
-            name: str, locale: str = "de", *, portal: BlockingPortal | None = None
+            name: str,
+            locale: str = "de",
+            *,
+            portal: BlockingPortal | None = None,
+            identifier: Identifier | None = None,
         ) -> AsyncTestClient:
-            client = AsyncTestClient(app=create_app(settings, push=pushes), base_url=PUBLIC_URL)
+            app = create_app(settings, push=pushes, identifier=identifier)
+            client = AsyncTestClient(app=app, base_url=PUBLIC_URL)
             if portal is not None:
                 client.blocking_portal = portal
             await stack.enter_async_context(client)

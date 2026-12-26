@@ -339,7 +339,7 @@ async def test_create_food_adds_a_searchable_custom_food(anna: Home) -> None:
 
 async def test_create_food_refuses_an_id_a_built_in_food_could_take(anna: Home) -> None:
     squat = {
-        **command("create_food", name="Räuchertofu", category="pantry", location_kind="pantry"),
+        **command("create_food", name="Räuchertofu", category="baking", location_kind="pantry"),
         "id": str(built_in_food_id("tofu_smoked")),
     }
 

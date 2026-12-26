@@ -176,7 +176,7 @@ def test_austrian_store_labels_use_the_product_name(brand: str, product: str, fo
         ("Käserebellen ZQX Nussrebell", "semi_hard_cheese"),
         ("Käserebellen ZQX Heublumen Rebell", "semi_hard_cheese"),
         ("Käserebellen ZQX Camembert", "camembert"),
-        ("Käserebellen ZQX Bergkäse", "emmental"),
+        ("Käserebellen ZQX Bergkäse", "semi_hard_cheese"),
         ("Knorr ZQX Feinschmecker Pfeffersauce", "sauce_mix"),
         ("Knorr ZQX Gulasch Saft Würfel", "sauce_mix"),
         ("Knorr ZQX Asia Snackbecher Ente", "instant_noodles"),

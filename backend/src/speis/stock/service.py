@@ -23,7 +23,12 @@ from speis.db.models import (
     stock_minimum,
 )
 from speis.domain import EventSource
-from speis.foods.catalog import built_in_categories, tile_label, valid_food_icons
+from speis.foods.catalog import (
+    RETIRED_CATEGORIES,
+    built_in_categories,
+    tile_label,
+    valid_food_icons,
+)
 from speis.foods.predict import remember_add_days, remember_shelf_lives, resolve, shelf_life_layers
 from speis.foods.terms import insert_terms
 from speis.households.service import lock_member_household
@@ -758,6 +763,7 @@ async def _create_category(db: AsyncSession, ctx: Context, command: CreateCatego
 
 
 async def _category_key(db: AsyncSession, ctx: Context, key: str) -> str:
+    key = RETIRED_CATEGORIES.get(key, key)
     if key in built_in_categories():
         return key
     try:

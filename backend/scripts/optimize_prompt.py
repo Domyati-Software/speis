@@ -5,8 +5,7 @@
     --token-weight 0.1 --target-output-tokens 600 --max-calls 45 --threads 2
 
 Offline DSPy instruction and `dspy.Flex` optimizer for `PROMPT` in `speis.receipts.model_read`.
-Supports local subscription CLIs (`claude/<model>`, `agy/<model>`) as well as standard DSPy API
-model IDs (`gemini/...`, `anthropic/...`).
+Uses local subscription CLIs (`claude/<model>`, `agy/<model>`, `codex/<model>`), never API keys.
 """
 
 from __future__ import annotations
@@ -23,7 +22,9 @@ from scripts.dspy_opt.cli_lms import (
     CLI_TIMEOUT_SECONDS,
     DEFAULT_MODEL,
     DEFAULT_REFLECTION_MODEL,
+    RECEIPT_WRAPPER_SCHEMA,
     make_lm,
+    require_dspy,
 )
 from scripts.dspy_opt.scoring import (
     DEFAULT_TARGET_OUTPUT_TOKENS,
@@ -39,16 +40,6 @@ from scripts.dspy_opt.scoring import (
 )
 from speis.receipts.model_read import IMAGES, PROMPT, STORES, answered_or_none
 from speis.receipts.photo import Photo, for_models
-
-
-def _require_dspy() -> Any:
-    try:
-        import dspy  # pyright: ignore[reportMissingImports]
-    except ImportError as error:
-        raise SystemExit(
-            "dspy is not installed. Run with: uv run --group dspy python -m scripts.optimize_prompt"
-        ) from error
-    return dspy
 
 
 def _extract_output_tokens(usage_map: dict[str, dict[str, Any]]) -> int | None:
@@ -349,7 +340,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--model",
         default=DEFAULT_MODEL,
-        help=f"Task LM (default: {DEFAULT_MODEL}; claude/<m>, agy/<m>, or provider/model).",
+        help=f"Task LM (default: {DEFAULT_MODEL}; claude/<m>, agy/<m>, or codex/<m>).",
     )
     parser.add_argument(
         "--reflection-model",
@@ -448,7 +439,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     print("  train:", ", ".join(c.name for c in train_cases))
     print("  val:  ", ", ".join(c.name for c in val_cases))
 
-    dspy = _require_dspy()
+    dspy = require_dspy()
     token_cache: dict[tuple[str, tuple[str, ...]], int] = {}
     baseline = (
         build_flex_reader(dspy, PROMPT, options.max_predictor_calls, token_cache)
@@ -472,7 +463,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         return
 
     task_lm = make_lm(
-        dspy, options.model, timeout=options.timeout, cache=(options.token_weight == 0.0)
+        dspy,
+        options.model,
+        # A Flex program chooses its own outputs, so no one schema fits its calls.
+        schema=None if options.flex else RECEIPT_WRAPPER_SCHEMA,
+        timeout=options.timeout,
+        cache=(options.token_weight == 0.0),
     )
     reflection_lm = make_lm(dspy, options.reflection_model, timeout=options.timeout, cache=True)
     train_examples = _to_examples(dspy, train_cases)

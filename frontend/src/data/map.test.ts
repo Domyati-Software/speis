@@ -818,7 +818,12 @@ describe("toReceipt", () => {
               text: "ALDI 665935",
               name: "SCHMAND LF 24%",
               units: 1,
-              match: { type: "suggested", food_ids: ["cream", "milk"], product: null },
+              match: {
+                type: "suggested",
+                food_ids: ["cream", "milk"],
+                product: null,
+                variant: "Laktosefrei",
+              },
             },
             {
               text: "NATURELLE",
@@ -847,7 +852,7 @@ describe("toReceipt", () => {
           text: "ALDI 665935",
           name: "SCHMAND LF 24%",
           units: 1,
-          match: { kind: "suggested", food: { id: "cream" } },
+          match: { kind: "suggested", food: { id: "cream" }, variant: "Laktosefrei" },
         },
         {
           text: "NATURELLE",
@@ -863,6 +868,37 @@ describe("toReceipt", () => {
       ],
       incomplete: { missing: { type: "items_missing", count: 1 } },
     });
+  });
+
+  it("keeps the variety empty that a link still waiting to be sent left empty", () => {
+    const { items } = toReceipt(
+      {
+        items: [
+          {
+            text: "H-MILCH",
+            name: "H-MILCH",
+            units: 1,
+            match: { type: "suggested", food_ids: ["cream"], product: null },
+          },
+        ],
+        missing: null,
+        store: "aldi",
+      },
+      foods,
+      [
+        {
+          type: "link_receipt_text",
+          id: "l1",
+          occurred_at: "2026-12-04T18:00:00+01:00",
+          text: "H-MILCH",
+          food_id: "milk",
+          variant: null,
+          picked: true,
+        },
+      ],
+    );
+    // The review fills in the printed name for null only.
+    expect(items[0]?.match).toMatchObject({ kind: "known", food: { id: "milk" }, variant: "" });
   });
 });
 

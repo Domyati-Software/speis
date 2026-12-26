@@ -18,16 +18,18 @@ async def test_mcp_tools_end_to_end(
     make_user: MakeUser, client: AsyncTestClient, settings: Settings
 ):
     now = datetime.now(UTC)
-    overdue_day = (now.date() - timedelta(days=2)).isoformat()
-    soon_day = (now.date() + timedelta(days=3)).isoformat()
-    later_day = (now.date() + timedelta(days=20)).isoformat()
+    today = now.date()
+    occurred_at = now.isoformat()
+    overdue_day = (today - timedelta(days=2)).isoformat()
+    soon_day = (today + timedelta(days=3)).isoformat()
+    later_day = (today + timedelta(days=20)).isoformat()
 
     alice = await make_user("Alice")
     home = await Home.of(alice)
     await home.send(
         command(
             "add",
-            occurred_at=now.isoformat(),
+            occurred_at=occurred_at,
             food_id=MILK,
             location_id=home.fridge,
             expires_on=overdue_day,
@@ -36,7 +38,7 @@ async def test_mcp_tools_end_to_end(
         ),
         command(
             "add",
-            occurred_at=now.isoformat(),
+            occurred_at=occurred_at,
             food_id=MILK,
             location_id=home.fridge,
             expires_on=soon_day,
@@ -45,7 +47,7 @@ async def test_mcp_tools_end_to_end(
         ),
         command(
             "add",
-            occurred_at=now.isoformat(),
+            occurred_at=occurred_at,
             food_id=SALT,
             location_id=home.pantry,
             expires_on=later_day,
@@ -282,6 +284,12 @@ async def test_mcp_create_custom_food_and_category_and_batch_limit(
     assert cf["status"] == "applied"
     assert cf["category"] == "cheese"
     assert cf["created_category"] is False
+
+    # So do the names a category had before, for an assistant that remembers them.
+    for name, key in (("Speiseeis", "frozen"), ("Pilze", "vegetables"), ("pantry", "baking")):
+        food = {"name": f"Zauber {name}", "category": name}
+        made = (await call_tool(client, token, "create_food", food))["structuredContent"]
+        assert (made["category"], made["created_category"]) == (key, False)
 
     catalog = await home.foods()
     assert any(c["name"]["de"] == "Korean Pantry" for c in catalog["categories"])

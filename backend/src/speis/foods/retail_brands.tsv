@@ -55,9 +55,9 @@ Em-eukal	brand_as_food		sweets
 Emotionali	brand_as_food		sweets
 Erasmi	brand_as_food		sweets
 Farm Brothers	brand_as_food		sweets
-Ferdinand Wolff	brand_as_food		snacks
+Ferdinand Wolff	brand_as_food		sweets
 Fever-Tree	brand_as_food		drinks
-Fiore Mio	brand_as_food		snacks
+Fiore Mio	brand_as_food		sweets
 Fisherman's Friend	brand_as_food		sweets
 Flirt	brand_as_food		drinks
 Fonti di Crodo	brand_as_food		drinks
@@ -93,7 +93,7 @@ Hohes C	brand_as_food		drinks
 Holy	brand_as_food		drinks
 HPF Getränke	brand_as_food		drinks
 Husumer Mineralbrunnen	brand_as_food		drinks
-IBU	brand_as_food		snacks
+IBU	brand_as_food		sweets
 Ileburger	brand_as_food		drinks
 Ivorell	brand_as_food		drinks
 J. D. Gross	brand_as_food		sweets
@@ -107,12 +107,12 @@ Kit Kat	brand_as_food		sweets
 Kloster Kitchen	brand_as_food		drinks
 Klosterkitchen	brand_as_food		drinks
 Knoppers	brand_as_food		sweets
-Konditorei Wild	brand_as_food		snacks
+Konditorei Wild	brand_as_food		sweets
 KRÜGER YOU	brand_as_food		drinks
 Kumpf	brand_as_food		drinks
 Küchle	brand_as_food		sweets
 Le Sirop de Monin	brand_as_food		drinks
-Lebküchnerei Woitinek	brand_as_food		snacks
+Lebküchnerei Woitinek	brand_as_food		sweets
 LEMONAID	brand_as_food		drinks
 Lichtenauer	brand_as_food		drinks
 Light Live	brand_as_food		drinks
@@ -160,7 +160,7 @@ Paulberger	brand_as_food		drinks
 PEZ International	brand_as_food		sweets
 Pfanner	brand_as_food		drinks
 Piasten	brand_as_food		sweets
-Praum & Sommer	brand_as_food		snacks
+Praum & Sommer	brand_as_food		sweets
 PRIME	brand_as_food		drinks
 Pulmoll	brand_as_food		sweets
 Punica	brand_as_food		drinks
@@ -178,7 +178,7 @@ Rio d'Oro	brand_as_food		drinks
 River	brand_as_food		drinks
 Rockstar Energy	brand_as_food		drinks
 Rotbäckchen	brand_as_food		drinks
-Safari	brand_as_food		snacks
+Safari	brand_as_food		sweets
 Samcros	brand_as_food		sweets
 San Pellegrino	brand_as_food		drinks
 Sanpellegrino	brand_as_food		drinks
@@ -248,12 +248,12 @@ WICK	brand_as_food		sweets
 Wiebold	brand_as_food		sweets
 WiesGart	brand_as_food		drinks
 WIHA	brand_as_food		sweets
-Witte Spezialitäten	brand_as_food		snacks
+Witte Spezialitäten	brand_as_food		sweets
 Wittenseer	brand_as_food		drinks
 Wolfra	brand_as_food		drinks
 Woogie	brand_as_food		sweets
 Wrigley's	brand_as_food		sweets
-XOX Snack	brand_as_food		snacks
+XOX Snack	brand_as_food		sweets
 Yogurette	brand_as_food		sweets
 Yokai	brand_as_food		drinks
 1001 Delights	multi_food		
@@ -2744,6 +2744,7 @@ Yakult	multi_food
 Yeni Raki	multi_food		
 YES	multi_food		
 yfood	multi_food		
+Yopro	multi_food		
 Yuki & Love	multi_food		
 Yum Yum	multi_food		
 YumYum	multi_food		

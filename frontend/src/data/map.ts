@@ -693,7 +693,7 @@ function matchedFood(
   return {
     kind: resolution.type,
     food,
-    variant: resolution.type === "known" ? resolution.variant : null,
+    variant: resolution.variant ?? null,
   };
 }
 
@@ -747,7 +747,7 @@ export function toReceipt(
       const offered = {
         kind: match.type,
         foodId: offeredFoodId(match),
-        variant: match.type === "known" ? match.variant : null,
+        variant: match.type === "known" ? match.variant || null : null,
         units,
       };
       const row = {
@@ -764,8 +764,7 @@ export function toReceipt(
       if (linked) {
         if (linked.food_id === null) return { ...row, match: { kind: "not_food" } };
         const food = foods.get(linked.food_id);
-        if (food)
-          return { ...row, match: { kind: "known", food, variant: linked.variant ?? null } };
+        if (food) return { ...row, match: { kind: "known", food, variant: linked.variant ?? "" } };
       }
       return {
         ...row,

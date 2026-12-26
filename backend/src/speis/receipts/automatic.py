@@ -32,7 +32,7 @@ from speis.foods.predict import cadence_days, opened_days, resolve, shelf_life_l
 from speis.households.service import lock_member_household
 from speis.notifications.text import LocalizedName
 from speis.receipts.collect import ModelOnlyReceipt
-from speis.receipts.routes import recent_adds
+from speis.receipts.matching import recent_adds
 from speis.receipts.stores import STORE_NAMES, StoreReceipt
 from speis.receipts.waiting import REPEAT_WINDOW, keep_waiting
 from speis.stock.apply import MAX_UNIT_PRICE_CENTS, MAX_UNITS, Add

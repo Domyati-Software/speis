@@ -42,7 +42,7 @@ test("the balance shows what receipts cost per month and category", async ({ pag
   await expect(spending).toContainText(/7,57\s€/);
   await expect(spending.getByRole("listitem")).toHaveText([
     /Milchprodukte & Eier.*50\s%.*3,78\s€/,
-    /Brot & Brötchen.*33\s%.*2,50\s€/,
+    /Gebäck.*33\s%.*2,50\s€/,
     /Obst.*17\s%.*1,29\s€/,
   ]);
   await expect(spending).not.toContainText("Gewürze");
