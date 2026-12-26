@@ -240,10 +240,10 @@ export function StockCard({
     <div
       {...swipe}
       data-motion
-      className={`food-row @container relative flex min-w-0 touch-pan-y items-center gap-1 rounded-none border-0 border-divider border-t py-2 pr-1 pl-17 max-[360px]:pl-16 max-[15rem]:flex-wrap max-[15rem]:justify-end ${HOLDABLE} ${className}`}
+      className={`food-row @container relative flex min-w-0 touch-pan-y items-center gap-1 rounded-none border-0 border-divider border-t py-2 pr-1 pl-17 max-[360px]:pl-16 max-[20rem]:flex-wrap max-[20rem]:justify-end ${HOLDABLE} ${className}`}
     >
       {/* The link is inline, so the place and the amount run on in the line of its date. */}
-      <div className="min-w-0 flex-1 text-xs font-semibold leading-relaxed text-ink-2 max-[15rem]:basis-full">
+      <div className="min-w-0 flex-1 text-xs font-semibold leading-relaxed text-ink-2 max-[20rem]:basis-full">
         <Link
           to="/h/$householdId/food/$foodId"
           params={{ householdId, foodId: item.foodId }}

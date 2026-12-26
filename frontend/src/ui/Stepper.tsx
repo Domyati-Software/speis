@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Icon } from "./Icon";
 import { Replay } from "./Replay";
+import { roomFor } from "./roomFor";
 
 const styles = {
   default: {
@@ -12,7 +13,7 @@ const styles = {
   compact: {
     container: "gap-1",
     button: "size-11 rounded-full text-brand-ink pointer-hover:bg-chip",
-    count: "w-5 text-lg max-[15rem]:w-auto max-[15rem]:min-w-5",
+    count: "w-5 text-lg max-[20rem]:w-auto max-[20rem]:min-w-5",
     icon: 18,
   },
   pill: {
@@ -89,7 +90,9 @@ export function Stepper({
                 setDraft(null);
               }
             }}
+            maxLength={5}
             ref={(el) => el?.focus()}
+            style={{ minWidth: roomFor(draft) }}
             className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}
           />
         ) : editable ? (

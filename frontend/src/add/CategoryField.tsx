@@ -55,7 +55,7 @@ export function CategoryField({
         {chosen ? (
           <>
             <CategoryTile category={chosen} />
-            <span className="min-w-0 flex-1 truncate max-[15rem]:whitespace-normal text-base font-extrabold text-ink">
+            <span className="min-w-0 flex-1 truncate max-[20rem]:whitespace-normal text-base font-extrabold text-ink">
               {name(chosen.name)}
             </span>
             <span className="shrink-0 text-xs font-extrabold text-brand-ink">
@@ -72,7 +72,7 @@ export function CategoryField({
               <Icon name="box" size={18} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate max-[15rem]:whitespace-normal text-base font-extrabold leading-tight text-ink">
+              <span className="block truncate max-[20rem]:whitespace-normal text-base font-extrabold leading-tight text-ink">
                 {t("flows.manual.chooseCategory")}
               </span>
               <span

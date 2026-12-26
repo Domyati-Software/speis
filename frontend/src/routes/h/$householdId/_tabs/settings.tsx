@@ -48,7 +48,7 @@ function HouseholdSettings() {
               params={{ householdId }}
               className="pressable flex min-h-[56px] items-center gap-3 rounded-2xl border border-green-line/30 bg-panel px-4 @max-xs:gap-1.5 @max-xs:px-2 text-base font-extrabold text-ink no-underline"
             >
-              <span className="flex size-10 shrink-0 items-center @max-[15rem]:hidden justify-center rounded-xl bg-brand-soft text-brand-ink">
+              <span className="flex size-10 shrink-0 items-center @max-[20rem]:hidden justify-center rounded-xl bg-brand-soft text-brand-ink">
                 <Icon name="chart" />
               </span>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">

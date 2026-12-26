@@ -57,8 +57,8 @@ function EstimateCard({
 
   return (
     <div className="shrink-0 overflow-hidden surface-group">
-      <div className="flex items-center gap-3 p-3.5 max-[15rem]:flex-wrap">
-        <span className="min-w-0 flex-1 max-[15rem]:basis-full">
+      <div className="flex items-center gap-3 p-3.5 max-[20rem]:flex-wrap">
+        <span className="min-w-0 flex-1 max-[20rem]:basis-full">
           <span className="block text-title font-extrabold leading-tight">
             {days === null ? t("flows.add.noEstimate") : shelfLifeLabel(days, estimate, t)}
           </span>
@@ -85,10 +85,10 @@ function EstimateCard({
       <button
         type="button"
         onClick={onSetDate}
-        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 py-2 text-left text-sm font-extrabold text-brand-ink max-[15rem]:flex-wrap max-[15rem]:justify-end"
+        className="pressable flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 py-2 text-left text-sm font-extrabold text-brand-ink max-[20rem]:flex-wrap max-[20rem]:justify-end"
       >
         <Icon name="calendar" size={18} />
-        <span className="min-w-0 flex-1 leading-snug max-[15rem]:basis-40">
+        <span className="min-w-0 flex-1 leading-snug max-[20rem]:basis-40">
           {t(`flows.setDate.setPackageDate.${draft.dateKind}`)}
         </span>
         <span className="shrink-0 whitespace-nowrap font-semibold text-ink-2">
@@ -126,7 +126,7 @@ function StorageQuestion({
           freezer: freezer.name,
         })}
       </legend>
-      <div className="clear-both grid grid-cols-2 gap-2 max-[15rem]:grid-cols-1">
+      <div className="clear-both grid grid-cols-2 gap-2 max-[20rem]:grid-cols-1">
         {[fridge, freezer].map((location) => (
           <button
             key={location.id}
@@ -269,7 +269,7 @@ export function DraftForm({
   return (
     <>
       <div className="-mx-4 flex min-h-0 flex-auto flex-col gap-4 overflow-y-auto px-4 pb-1">
-        <div className="flex items-center gap-2.5 rounded-3xl bg-panel p-3 max-[375px]:flex-wrap max-[15rem]:flex-wrap">
+        <div className="flex items-center gap-2.5 rounded-3xl bg-panel p-3 max-[375px]:flex-wrap max-[20rem]:flex-wrap">
           <Tile
             short={draft.food.short}
             icon={draft.food.icon}
@@ -281,7 +281,7 @@ export function DraftForm({
             bump={bump}
           />
           <span
-            className={`min-w-0 flex-1 max-[15rem]:basis-40 ${hint ? "max-[375px]:basis-40" : ""}`}
+            className={`min-w-0 flex-1 max-[20rem]:basis-40 ${hint ? "max-[375px]:basis-40" : ""}`}
           >
             <span className="form-title block hyphens-auto">{foodName}</span>
             <span
@@ -306,7 +306,7 @@ export function DraftForm({
           </span>
           <fieldset
             aria-label={t("add.units")}
-            className="m-0 flex shrink-0 items-center rounded-full border-0 bg-card p-0.5 max-[375px]:ml-auto max-[15rem]:ml-auto"
+            className="m-0 flex shrink-0 items-center rounded-full border-0 bg-card p-0.5 max-[375px]:ml-auto max-[20rem]:ml-auto"
           >
             <button
               type="button"
@@ -338,7 +338,7 @@ export function DraftForm({
           onChange={(variant) => onEdit({ type: "set_variant", variant })}
         />
         {draft.packSize !== null && (
-          <div className="flex shrink-0 items-center justify-between gap-3 surface-group px-3.5 py-1.5 max-[15rem]:flex-wrap">
+          <div className="flex shrink-0 items-center justify-between gap-3 surface-group px-3.5 py-1.5 max-[20rem]:flex-wrap">
             <span className="text-base font-extrabold">{t("add.perPack")}</span>
             <Stepper
               value={draft.packSize}

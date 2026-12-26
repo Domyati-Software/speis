@@ -49,7 +49,7 @@ export function PaperReceipt({ sample }: { sample: Receipt }) {
             </li>
           ))}
         </ul>
-        <div className="flex justify-between text-base font-bold max-[15rem]:text-control leading-tight">
+        <div className="flex justify-between text-base font-bold max-[20rem]:text-control leading-tight">
           <span>{t("flows.welcome.demo.receiptTotal")}</span>
           <span>{total}</span>
         </div>

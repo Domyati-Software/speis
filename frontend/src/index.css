@@ -445,10 +445,10 @@ body {
   overflow-wrap: break-word;
 }
 
-/* A phone whose text is set about twice as large. The room goes to the words: tiles, gaps and
-   buttons keep their ordinary size, and a word that is still too wide breaks at a syllable.
-   In rem, so no phone gets this at the ordinary text size. */
-@media (width < 18rem) {
+/* A phone whose text is set larger than it has room for. The smallest phone with ordinary text is
+   20rem wide, and this one has less. The room goes to the words: tiles, gaps and buttons keep their
+   ordinary size, and a word that is still too wide breaks at a syllable. */
+@media (width < 20rem) {
   :root[data-app-theme] {
     --spacing: 4px;
   }

@@ -4,6 +4,7 @@ import { useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedExactly } from "../ui/model";
 import { Tile, useLanguage, useName, useToday } from "../ui/parts";
+import { roomFor } from "../ui/roomFor";
 import { type Ingredient, ingredientChoices, kitchenIngredients } from "./model";
 
 const EMPTY_INPUT = { name: "", amount: "", staple: false, index: 0 };
@@ -90,10 +91,10 @@ export function IngredientEditor({
             return (
               <li
                 key={ingredient.foodId}
-                className="flex items-center min-[375px]:gap-1 border-divider border-t py-2 pl-2 first:border-t-0 min-[375px]:pl-3 max-[15rem]:flex-wrap max-[15rem]:justify-end"
+                className="flex flex-wrap items-center justify-end min-[375px]:gap-1 border-divider border-t py-2 pl-2 first:border-t-0 min-[375px]:pl-3"
               >
                 {food && <FoodTile food={food} />}
-                <div className="min-w-0 flex-1 pl-1 max-[15rem]:basis-[70%]">
+                <div className="min-w-0 flex-1 basis-24 pl-1 max-[20rem]:basis-[70%]">
                   <span className="block text-base font-extrabold leading-tight [overflow-wrap:anywhere]">
                     {label}
                   </span>
@@ -116,7 +117,8 @@ export function IngredientEditor({
                       search.current?.focus();
                     }
                   }}
-                  className={`${amountClass} w-[84px] min-[375px]:w-24 max-[15rem]:w-40 sm:w-28`}
+                  className={`${amountClass} w-[84px] min-[375px]:w-24 sm:w-28`}
+                  style={{ minWidth: `min(100% - 48px, ${roomFor(ingredient.amount)})` }}
                 />
                 <button
                   type="button"
@@ -180,7 +182,7 @@ export function IngredientEditor({
         </div>
         {query && (
           <>
-            <div className="mx-3 flex items-center gap-3 border-divider border-t py-2.5">
+            <div className="mx-3 flex flex-wrap items-center gap-3 border-divider border-t py-2.5">
               <input
                 value={pending.amount}
                 maxLength={40}
@@ -188,6 +190,7 @@ export function IngredientEditor({
                 placeholder={t("recipes.edit.amount")}
                 enterKeyHint="next"
                 className={`${amountClass} w-1/3`}
+                style={{ minWidth: `min(100%, ${roomFor(pending.amount)})` }}
                 onChange={(event) => onInput({ amount: event.target.value })}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.nativeEvent.isComposing) {

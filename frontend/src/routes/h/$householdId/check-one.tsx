@@ -158,13 +158,13 @@ function Ask({
           <span className="min-w-0">{item.location.name}</span>
         </span>
       </article>
-      <div className="flex gap-2.5 max-[15rem]:flex-wrap">
+      <div className="flex gap-2.5 max-[20rem]:flex-wrap">
         {answers.map(({ answer, label, icon, className }) => (
           <button
             key={answer}
             type="button"
             onClick={() => onAnswer(answer)}
-            className={`pressable flex min-h-[88px] flex-1 max-[15rem]:basis-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-transparent text-base font-extrabold ${className}`}
+            className={`pressable flex min-h-[88px] flex-1 max-[20rem]:basis-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-transparent text-base font-extrabold ${className}`}
           >
             <Icon name={icon} size={26} />
             {t(label)}

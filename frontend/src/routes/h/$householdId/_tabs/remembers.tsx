@@ -86,7 +86,7 @@ function Remembers() {
 
       <fieldset
         aria-label={t("remembers.filter")}
-        className="m-0 -mt-2 grid min-w-0 grid-cols-2 gap-2 border-0 p-0 sm:grid-cols-4 [&>button]:justify-between [&>button]:whitespace-normal [&>button]:px-3 [&>button]:text-left [&>button]:[overflow-wrap:anywhere]"
+        className="m-0 -mt-2 grid min-w-0 grid-cols-2 gap-2 border-0 p-0 max-[15rem]:grid-cols-1 sm:grid-cols-4 [&>button]:justify-between [&>button]:whitespace-normal [&>button]:px-3 [&>button]:text-left [&>button]:[overflow-wrap:anywhere]"
       >
         {(["all", "receipt_line", "barcode", "shelf_life"] as const).map((k) => (
           <Choice key={k} on={kind === k} onClick={() => setKind(k)}>

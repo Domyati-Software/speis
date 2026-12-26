@@ -162,7 +162,7 @@ export function ReminderTimes({
                   type="time"
                   value={editor.value}
                   onChange={(event) => setEditor({ ...editor, value: event.target.value })}
-                  className="max-w-full rounded-xl border-[1.5px] border-brand bg-card px-3 py-2 text-xl font-extrabold tabular-nums text-ink"
+                  className="max-w-full rounded-xl border-[1.5px] border-brand bg-card px-3 py-2 text-xl font-extrabold tabular-nums text-ink max-[20rem]:text-base"
                 />
               </span>
             </label>

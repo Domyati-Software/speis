@@ -138,7 +138,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
                 />
               ))}
             {staples.length > 0 && (
-              <li className="flex min-h-14 items-center gap-2.5 border-divider border-t px-3.5 py-1.5 first:border-t-0 max-[15rem]:flex-wrap max-[15rem]:justify-end">
+              <li className="flex min-h-14 items-center gap-2.5 border-divider border-t px-3.5 py-1.5 first:border-t-0 max-[20rem]:flex-wrap max-[20rem]:justify-end">
                 <span
                   role="img"
                   aria-label={t("recipes.detail.staple")}
@@ -146,7 +146,7 @@ function Body({ match, householdId, isListed }: RecipeProps) {
                 >
                   <Icon name="minus" size={14} />
                 </span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink-2 max-[15rem]:basis-40">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink-2 max-[20rem]:basis-40">
                   {staples.map(ingredientName).join(", ")}
                 </span>
                 <span className="text-note font-semibold text-ink-2">
@@ -184,7 +184,7 @@ function IngredientRow({
   const home = match.status === "home";
 
   return (
-    <li className="flex min-h-14 items-center gap-2.5 border-divider border-t px-3.5 py-1.5 first:border-t-0 max-[15rem]:flex-wrap max-[15rem]:justify-end">
+    <li className="flex min-h-14 items-center gap-2.5 border-divider border-t px-3.5 py-1.5 first:border-t-0 max-[20rem]:flex-wrap max-[20rem]:justify-end">
       {home ? (
         <span
           role="img"
@@ -200,7 +200,7 @@ function IngredientRow({
           className="size-6 shrink-0 rounded-full border-2 border-dashed border-amber-line"
         />
       )}
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink max-[15rem]:basis-40">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-base font-bold text-ink max-[20rem]:basis-40">
         {name}
         {match.ingredient.amount && (
           <span className="text-sm font-semibold text-ink-2"> {match.ingredient.amount}</span>

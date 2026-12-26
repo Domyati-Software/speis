@@ -28,9 +28,9 @@ export function ReceiptSteps({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex min-h-12 w-full items-center gap-2 px-3.5 py-2 text-left text-sm font-bold"
+        className="flex min-h-12 w-full items-center gap-2 px-3.5 py-2 text-left text-sm font-bold max-[15rem]:flex-wrap"
       >
-        <span id={titleId} className="min-w-0 flex-1 font-extrabold">
+        <span id={titleId} className="min-w-0 flex-1 font-extrabold max-[15rem]:basis-full">
           {t("add.receipt.steps.title")}
         </span>
         <span className="tabular-nums">

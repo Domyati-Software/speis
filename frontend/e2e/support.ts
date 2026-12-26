@@ -136,9 +136,13 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 }
 
 /** Doubles the size of all text, as someone does in the settings of their browser. */
-export async function doubleText(page: Page) {
+export const doubleText = (page: Page) => setTextSize(page, 32);
+
+/** The size that someone set as the default in their browser, in pixels. It starts at 16. */
+export async function setTextSize(page: Page, standard: number) {
   const browser = await page.context().newCDPSession(page);
-  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  const fixed = Math.round((standard * 13) / 16);
+  await browser.send("Page.setFontSizes", { fontSizes: { standard, fixed } });
 }
 
 /** This time of day `days` ago, with the local offset as the app sends it: the server reads the
@@ -526,10 +530,11 @@ export const placeIds = (page: Page, id: string): Promise<Record<string, string>
     );
   }, id);
 
-/** What reaches past the left or right edge of the phone, and the words that reach out of the shape
- * drawn behind them, as in the round corner of a pill. The row of places is left out, as it scrolls
- * sideways on purpose, and so are folded parts, text that ends in an ellipsis, and the number in the
- * small circle on the corner of a tile. */
+/** What a person cannot read or reach: what goes past the left or right edge of the phone, words that
+ * reach out of the shape drawn behind them, as in the round corner of a pill, or lie on a button, or
+ * stand one letter below the other, and a number, an amount or a date that its field cuts. The row
+ * of places is left out, as it scrolls sideways on purpose, and so are folded parts, text that ends
+ * in an ellipsis, and the number in the small circle on the corner of a tile. */
 export const outside = (page: Page) =>
   page.evaluate(() => {
     const found: string[] = [];
@@ -579,15 +584,54 @@ export const outside = (page: Page) =>
       if (!el.closest(skipped) && past(el.getBoundingClientRect()))
         found.push(`${el.tagName} in "${el.closest("a, button")?.textContent}"`);
     }
+    for (const input of main.querySelectorAll("input")) {
+      if (input.closest(skipped) || !input.value) continue;
+      let cut = input.scrollWidth > input.clientWidth;
+      if (/date|time/.test(input.type)) {
+        // These draw their value in parts of their own, which the field does not report as cut.
+        const free = input.cloneNode() as HTMLInputElement;
+        free.style.cssText =
+          "position:absolute;width:max-content;min-width:0;max-width:none;flex:none";
+        input.after(free);
+        cut = free.offsetWidth > input.offsetWidth + 0.5;
+        free.remove();
+      }
+      // The end of a long name may be missing while nobody types in it.
+      const name = /^(text|search|email)$/.test(input.type) && !/^\d/.test(input.value);
+      if (cut && !name) found.push(`"${input.value}" is cut in its field`);
+    }
+    /** Whether it stays where it is while the page scrolls under it. */
+    const floats = (el: Element | null): boolean =>
+      !!el &&
+      el !== main &&
+      (/fixed|sticky/.test(getComputedStyle(el).position) || floats(el.parentElement));
+    const buttons = [...main.querySelectorAll("button, input:not([type=checkbox])")].filter(
+      (button) => !button.closest(skipped) && !floats(button),
+    );
     const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
     for (let text = texts.nextNode(); text; text = texts.nextNode()) {
       if (text.parentElement?.closest(skipped)) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       const lines = [...range.getClientRects()];
-      if (lines.some(past)) found.push(`"${text.textContent}"`);
+      const words = text.textContent?.trim() ?? "";
+      if (lines.some(past)) found.push(`"${words}"`);
+      if (words.length > 7 && lines.length > words.length / 3)
+        found.push(`"${words}" has ${lines.length} lines`);
+      for (const button of buttons) {
+        if (button.contains(text) || floats(text.parentElement)) continue;
+        const at = button.getBoundingClientRect();
+        const under = lines.some(
+          (line) =>
+            Math.min(line.right, at.right) - Math.max(line.left, at.left) > 1 &&
+            Math.min(line.bottom, at.bottom) - Math.max(line.top, at.top) > 4,
+        );
+        if (under) found.push(`"${words}" lies on "${button.ariaLabel || button.textContent}"`);
+      }
       for (let el = text.parentElement; el && el !== main; el = el.parentElement) {
         const shape = el;
+        // Words further down in a part that scrolls are not cut.
+        if (/auto|scroll/.test(getComputedStyle(shape).overflowY)) break;
         // A list guesses the height of the rows it has not drawn yet.
         if (!drawn(shape) || shape.matches(".inventory-list")) continue;
         const cut = lines.filter((line) => !covers(shape, line)).length;

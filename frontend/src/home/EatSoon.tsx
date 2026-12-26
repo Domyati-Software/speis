@@ -166,10 +166,10 @@ function Next({ householdId, lot }: { householdId: string; lot: StockItem }) {
       to="/h/$householdId/inventory"
       params={{ householdId }}
       search={{ place: lot.location.id }}
-      className="pressable flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 text-sm font-bold text-ink no-underline max-[15rem]:flex-wrap max-[15rem]:justify-end focus-visible:-outline-offset-4 pointer-hover:bg-chip"
+      className="pressable flex min-h-14 items-center gap-3 border-divider border-t px-3.5 py-2 text-sm font-bold text-ink no-underline max-[20rem]:flex-wrap max-[20rem]:justify-end focus-visible:-outline-offset-4 pointer-hover:bg-chip"
     >
       <Icon name="calendar" size={20} className="shrink-0 text-brand-ink" />
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] max-[15rem]:basis-40">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere] max-[20rem]:basis-40">
         <span className="block text-xs font-semibold text-ink-2">{t("home.nextDate")}</span>
         {lotName(lot, lot.variant)}
       </span>

@@ -1,12 +1,18 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  boxOf,
   day,
   daysAgo,
   doubleText,
   foodId,
+  forward,
+  fridge,
+  openLotDate,
   outside,
   placeIds,
+  readReceipt,
   sendCommands,
+  setTextSize,
   shot,
   signIn,
 } from "./support";
@@ -94,12 +100,21 @@ async function longNames(page: Page) {
   return { id, member, food, recipe };
 }
 
-for (const text of ["ordinary", "doubled"])
-  test(`no page runs off a phone with long names and ${text} text`, async ({ page }) => {
+/** The widths to look at for each text size. From 24 px on 360 px and from 20 px on 320 px the rules
+ * for a narrow phone apply, so the sizes just before that are here too. */
+const SIZES = {
+  16: [390, 360, 320],
+  20: [390, 360, 320],
+  24: [390, 360, 320],
+  32: [390, 360, 320],
+};
+
+for (const [text, widths] of Object.entries(SIZES))
+  test(`no page runs off a phone with long names and ${text} px text`, async ({ page }) => {
     const { id, member, food, recipe } = await longNames(page);
-    if (text === "doubled") await doubleText(page);
+    await setTextSize(page, Number(text));
     const fits = async (name: string) => {
-      for (const width of [390, 320]) {
+      for (const width of widths) {
         await page.setViewportSize({ width, height: 844 });
         expect.soft(await outside(page), `${name} at ${width} px`).toEqual([]);
         await shot(page, `long-names-${name}-${text}-${width}`);
@@ -172,4 +187,162 @@ test("the name of a place stays in one piece on a narrow phone while the places 
     return range.getClientRects().length;
   });
   expect(lines).toBe(1);
+});
+
+/** Phones and text sizes around the steps at which the rules for large text begin. */
+const PHONES = [
+  [320, 16],
+  [360, 16],
+  [375, 16],
+  [320, 20],
+  [360, 20],
+  [390, 20],
+  [320, 24],
+  [360, 24],
+  [390, 24],
+  [320, 32],
+  [360, 32],
+  [390, 32],
+  [430, 32],
+] as const;
+
+/** Looks at the open page on each of the phones. */
+async function onEachPhone(page: Page, name: string) {
+  for (const [width, text] of PHONES) {
+    await page.setViewportSize({ width, height: 844 });
+    await setTextSize(page, text);
+    expect.soft(await outside(page), `${name} at ${width} px, text ${text} px`).toEqual([]);
+    await shot(page, `field-${name}-${width}-${text}`);
+  }
+}
+
+test("a field shows all of its number, amount or date on every phone", async ({ page }) => {
+  const { id, food, recipe } = await longNames(page);
+  await page.goto(`/h/${id}/food/${food}`);
+  await page
+    .getByRole("button", { name: /^Menge von .* ändern$/ })
+    .last()
+    .click();
+  const sheet = page.getByRole("dialog", { name: "Menge ändern" });
+  await sheet.getByRole("button", { name: "12", exact: true }).click();
+  await sheet.getByRole("textbox").fill("125");
+  await onEachPhone(page, "amount");
+  await page.keyboard.press("Enter");
+  await expect(sheet.getByRole("button", { name: "125", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.goto(`/h/${id}/remembers`);
+  await page.getByRole("button", { name: /3650 Tage/ }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue("3650");
+  await onEachPhone(page, "shelf-life");
+
+  await page.goto(`/h/${id}/recipe/${recipe}/edit`);
+  await expect(page.getByLabel(/^Menge.*Milch/)).toHaveValue("500 ml");
+  await onEachPhone(page, "recipe");
+  await page.getByRole("combobox").fill("Butter");
+  await page.getByRole("textbox", { name: "Menge", exact: true }).fill("1250 ml");
+  await onEachPhone(page, "recipe-new");
+
+  await page.goto(`/h/${id}/settings/reminder`);
+  await page.getByRole("button", { name: "Andere" }).first().click();
+  await page.getByRole("spinbutton").fill("25");
+  await onEachPhone(page, "days");
+  await page.getByRole("button", { name: "Uhrzeit hinzufügen" }).click();
+  await page.getByLabel("Uhrzeit wählen").fill("18:30");
+  await onEachPhone(page, "time");
+});
+
+test("ordinary names stay clear of the buttons beside them on every phone", async ({ page }) => {
+  const id = await signIn(page);
+  await page.goto("/welcome?step=intro");
+  await expect(page.getByRole("button", { name: "Zeig mir, wie’s geht" })).toBeVisible();
+  await onEachPhone(page, "welcome");
+
+  const [meat, milk, location_id] = await Promise.all([
+    foodId(page, id, "Hackfleisch"),
+    foodId(page, id, "Milch"),
+    fridge(page, id),
+  ]);
+  const lot = { food_id: milk, location_id, expires_on: day(2) };
+  await sendCommands(page, id, [
+    { type: "add", food_id: meat, location_id, expires_on: day(-1), date_kind: "use_by" },
+    { type: "add", ...lot, date_kind: "best_before" },
+    { type: "open", lot, opened_expires_on: day(2) },
+  ]);
+  await page.goto(`/h/${id}`);
+  await page.getByRole("button", { name: "Später fragen" }).click();
+  await expect(page.getByText("Abgelaufen")).toBeVisible();
+  await onEachPhone(page, "home");
+
+  await page.goto(`/h/${id}/food/${milk}`);
+  await expect(page.getByRole("button", { name: "Getrunken" })).toBeVisible();
+  await onEachPhone(page, "drunk");
+
+  await page.goto(`/h/${id}`);
+  await readReceipt(page, "UNBEKANNTESPRODUKT 12,49 B", "MILCH 1,29 B");
+  await expect(page.getByRole("button", { name: "Kein Lebensmittel" }).first()).toBeVisible();
+  await onEachPhone(page, "receipt");
+});
+
+test("the camera leaves room for the search and the way out with large text", async ({ page }) => {
+  const id = await signIn(page);
+  for (const item of ["MILCH 1,29 B", "BUTTER 2,29 B", "BROT 1,11 B"])
+    await forward(page, id, item);
+  await page.goto(`/h/${id}/add`);
+  const close = page.getByRole("button", { name: "Auspacken beenden" });
+  await expect(close).toBeVisible();
+  /** What a finger in the middle of it would press. */
+  const pressed = (at: typeof close) =>
+    at.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+  for (const width of [768, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await setTextSize(page, 32);
+    await shot(page, `add-close-${width}`);
+    expect.soft(await pressed(close), `close at ${width} px`).toBe(true);
+  }
+  await page.getByRole("button", { name: "Barcode", exact: true }).click();
+  const search = page.getByRole("searchbox").or(page.getByRole("combobox")).first();
+  for (const text of [24, 32]) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await setTextSize(page, text);
+    await shot(page, `add-camera-${text}`);
+    expect.soft(await pressed(search), `search with ${text} px text`).toBe(true);
+    const receipt = await boxOf(page.getByText("Kassenbon", { exact: true }).last());
+    expect.soft(receipt.y + receipt.height).toBeLessThanOrEqual(568);
+  }
+});
+
+test("what a finger has to hit keeps its size with large text", async ({ page }) => {
+  const id = await signIn(page);
+  const milk = await foodId(page, id, "Milch");
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id: milk,
+      location_id: await fridge(page, id),
+      expires_on: day(2),
+      date_kind: "best_before",
+    },
+  ]);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto(`/h/${id}/food/${milk}`);
+  const calendar = await openLotDate(page, page.getByRole("button", { name: "Datum ändern" }));
+  const next = page.getByRole("button", { name: "Nächster Monat" });
+  const picked = calendar.locator("[aria-pressed=true]").first();
+  // As wide as on a phone with ordinary text.
+  expect((await boxOf(picked)).width).toBe(40);
+  await doubleText(page);
+  await shot(page, "touch-calendar");
+  expect((await boxOf(next)).height).toBeGreaterThanOrEqual(44);
+  expect((await boxOf(picked)).width).toBe(40);
+
+  await page.goto(`/h/${id}/shopping`);
+  await page.getByRole("combobox").fill("Milch");
+  const kind = page.getByRole("button", { name: "3,5 %" }).first();
+  await expect(kind).toBeVisible();
+  await shot(page, "touch-suggestion");
+  expect((await boxOf(kind)).height).toBeGreaterThanOrEqual(44);
 });

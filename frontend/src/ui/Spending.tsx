@@ -78,7 +78,7 @@ export function Spending({
                     />
                   </span>
                   <span
-                    className={`text-xs font-bold max-[15rem]:text-note ${pressed ? "text-ink" : "text-ink-2"}`}
+                    className={`text-xs font-bold max-[20rem]:text-note ${pressed ? "text-ink" : "text-ink-2"}`}
                   >
                     {monthName(month.month, "short").replace(".", "")}
                   </span>
@@ -104,8 +104,8 @@ export function Spending({
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {shown.map((entry) => (
                   <li key={entry.category ?? ""} data-motion="" className="flex flex-col gap-1">
-                    <span className="flex items-baseline justify-between gap-2 text-sm font-bold max-[15rem]:flex-wrap">
-                      <span className="min-w-0 truncate max-[15rem]:whitespace-normal text-ink">
+                    <span className="flex items-baseline justify-between gap-2 text-sm font-bold max-[20rem]:flex-wrap">
+                      <span className="min-w-0 truncate max-[20rem]:whitespace-normal text-ink">
                         {entry.category === null
                           ? t("flows.impact.spendingOther")
                           : categoryName(entry.category)}
