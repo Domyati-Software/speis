@@ -365,6 +365,10 @@
       animation: dialog-out 160ms var(--ease-in) forwards;
     }
   }
+  /* Pulled down, it is moving already and goes on from there. */
+  .sheet-leaving.sheet-leaving > .sheet-panel[data-pulled] {
+    animation-timing-function: var(--ease-out);
+  }
   /* One sheet replaced by another: the new one brings its own backdrop. */
   .sheet-leaving.sheet-leaving[data-swap] > .sheet-backdrop {
     display: none;
