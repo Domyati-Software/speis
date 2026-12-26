@@ -5,8 +5,12 @@ import { ApiError, isRefusal } from "./api";
 import { savers } from "./receive";
 import { householdOf, keys } from "./sync";
 
-/** Raise it when the app can no longer read what it saved. Older answers are then thrown away. */
-const VERSION = "6";
+/**
+ * Raise it when the app can no longer read what it saved, for example when a screen reads a new field
+ * of `Household`. Older answers are then ignored. Otherwise the screen crashes on them before it asks
+ * the server, and stays broken after a reload.
+ */
+const VERSION = "7";
 
 type SavedAnswer = { version: string; queryKey: QueryKey; data: unknown };
 

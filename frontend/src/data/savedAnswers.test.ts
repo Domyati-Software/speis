@@ -240,10 +240,11 @@ test("closing the account leaves nothing, whatever still arrives", async () => {
 
 test.each([
   ["is empty", null],
-  ["has no data", { version: "6", queryKey: me }],
-  ["has no key", { version: "6", data: meIn("home") }],
-  ["is a profile without households", { version: "6", queryKey: me, data: {} }],
-  ["was written by a later version", { version: "7", queryKey: me, data: meIn("home") }],
+  ["has no data", { version: "7", queryKey: me }],
+  ["has no key", { version: "7", data: meIn("home") }],
+  ["is a profile without households", { version: "7", queryKey: me, data: {} }],
+  ["was written by an earlier version", { version: "6", queryKey: me, data: meIn("home") }],
+  ["was written by a later version", { version: "8", queryKey: me, data: meIn("home") }],
 ])("a record that %s costs only itself", async (_, record) => {
   const tab = await openTab();
   await tab.ask(me, meIn("home"));
@@ -355,7 +356,7 @@ describe("without a database", () => {
 
 describe("a copy saved by an earlier version", () => {
   const blob = "speis.cache.anna";
-  const copy = (answers: [QueryKey, unknown, string][], timestamp = START, buster = "6") =>
+  const copy = (answers: [QueryKey, unknown, string][], timestamp = START, buster = "7") =>
     JSON.stringify({
       buster,
       timestamp,
@@ -387,7 +388,7 @@ describe("a copy saved by an earlier version", () => {
   });
 
   test.each([
-    ["is over a week old", START - 8 * DAY * 1000, "6"],
+    ["is over a week old", START - 8 * DAY * 1000, "7"],
     ["has a shape the app no longer reads", START, "2"],
   ])("is thrown away when it %s", async (_, timestamp, buster) => {
     await set(blob, copy([[stock, "milk", "success"]], timestamp, buster));
@@ -478,7 +479,7 @@ describe("a copy saved by an earlier version", () => {
 
     test.each([
       ["lists none of the same households", copy([[me, profile("new", "new"), "success"]])],
-      ["is damaged", '{"buster":"6"'],
+      ["is damaged", '{"buster":"7"'],
       ["has a shape the app no longer reads", copy([[me, both, "success"]], START, "2")],
     ])("leaves nothing when it %s", async (_, text) => {
       expect(await open(both, text)).toEqual(nothing);
