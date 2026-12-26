@@ -98,31 +98,43 @@ for (const text of ["ordinary", "doubled"])
   test(`no page runs off a phone with long names and ${text} text`, async ({ page }) => {
     const { id, member, food, recipe } = await longNames(page);
     if (text === "doubled") await doubleText(page);
-    // Each page with words that are only there once it has loaded.
-    const pages = {
-      home: ["", LONG.foods[0]],
-      shopping: ["/shopping", LONG.entry],
-      recipes: ["/recipes", LONG.recipe],
-      waste: ["/waste", LONG.foods[1]],
-      remembers: ["/remembers", LONG.foods[0]],
-      food: [`/food/${food}`, LONG.variant],
-      recipe: [`/recipe/${recipe}`, LONG.foods[0]],
-      "recipe-edit": [`/recipe/${recipe}/edit`, LONG.foods[0]],
-      settings: ["/settings", LONG.household],
-      members: ["/settings/members", member],
-      places: ["/settings/locations", LONG.place],
-      reminder: ["/settings/reminder", LONG.household],
-      households: ["/settings/households", LONG.second],
-      check: ["/check", LONG.place],
-    } as const;
-    for (const [name, [path, words]] of Object.entries(pages)) {
-      await page.goto(`/h/${id}${path}`);
-      await expect(page.getByText(words).filter({ visible: true }).first()).toBeVisible();
+    const fits = async (name: string) => {
       for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
         expect.soft(await outside(page), `${name} at ${width} px`).toEqual([]);
         await shot(page, `long-names-${name}-${text}-${width}`);
       }
+    };
+    await page.goto(`/h/${id}`);
+    const later = page.getByRole("button", { name: "Später fragen" });
+    await expect(later).toBeVisible();
+    await fits("expired");
+    await later.click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // Each page with its title and a long name on it.
+    const pages = {
+      home: ["", LONG.household, LONG.foods[0]],
+      shopping: ["/shopping", "Einkaufen", LONG.entry],
+      recipes: ["/recipes", "Rezepte", LONG.recipe],
+      waste: ["/waste", "Eure Bilanz", LONG.foods[1]],
+      remembers: ["/remembers", "Was Speis sich merkt", LONG.foods[0]],
+      food: [`/food/${food}`, LONG.foods[0], LONG.variant],
+      recipe: [`/recipe/${recipe}`, LONG.recipe, LONG.foods[0]],
+      "recipe-edit": [`/recipe/${recipe}/edit`, "Rezept bearbeiten", LONG.foods[0]],
+      settings: ["/settings", LONG.household, LONG.place],
+      members: ["/settings/members", "Mitglieder", member],
+      places: ["/settings/locations", "Orte", LONG.place],
+      reminder: ["/settings/reminder", "Mitteilungen", LONG.household],
+      households: ["/settings/households", "Deine Haushalte", LONG.second],
+      check: ["/check", "Kühlschrank-Check", LONG.place],
+    } as const;
+    for (const [name, [path, title, words]] of Object.entries(pages)) {
+      // Inside the app: loading it anew for every page asks a busy browser for thousands of files.
+      await page.evaluate((path) => history.pushState(null, "", path), `/h/${id}${path}`);
+      await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+      await expect(page.getByText(words).filter({ visible: true }).first()).toBeVisible();
+      await fits(name);
     }
   });
 

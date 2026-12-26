@@ -537,7 +537,8 @@ export const outside = (page: Page) =>
     // A sheet covers the page, so while one is open it is what has to fit.
     const main =
       document.querySelector('[role="dialog"]') ?? document.querySelector("main") ?? document.body;
-    const skipped = "[inert], .storage-filters, .sr-only, .truncate, .bg-brand.absolute";
+    const skipped =
+      "[inert], .storage-filters, .sr-only, .max-sm\\:sr-only, .truncate, .bg-brand.absolute";
     const wide = document.documentElement.scrollWidth;
     if (wide > innerWidth) found.push(`the page is ${wide} px wide`);
 
