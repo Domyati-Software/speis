@@ -17,7 +17,7 @@ import {
   toSettings,
   undoOf,
 } from "./settingsSupport";
-import { day, foodId, sendCommands } from "./support";
+import { day, daysAgo, foodId, sendCommands } from "./support";
 
 /** Signing out and the stock commands of this phone, in each of its phases. The changes behind a
  * toast are in `sign-out.spec.ts`, and the settings in `server-change.spec.ts`. */
@@ -348,6 +348,48 @@ for (const [which, arrived, said] of [
     expect(sent).toEqual(arrived ? [["Joghurt"]] : []);
   });
 }
+
+test("a step back in a check while the server ends the session keeps the answer, and says so", async ({
+  page,
+}) => {
+  const place = await settings(page);
+  const lot = { location_id: place.idOf("fridge"), expires_on: day(20), units: 1 };
+  const foods = ["Paprika", "Frischkäse"].map(async (name, index) => ({
+    type: "add",
+    occurred_at: daysAgo(25 - index),
+    food_id: await foodId(page, place.id, name),
+    date_kind: "best_before",
+    ...lot,
+  }));
+  await sendCommands(page, place.id, await Promise.all(foods));
+  await openPlaces(page);
+  await removePlace(page, "Vorratskammer");
+  await toSettings(page);
+  const change = await holdWrites(page, "**/locations/*");
+  const logout = await holdWrites(page, LOGOUT);
+  await signOutButton(page).press("Enter");
+  await change.arrived(1);
+  await page.getByRole("link", { name: "Einkaufen", exact: true }).press("Enter");
+  await page.getByRole("link", { name: "Kühlschrank-Check · 2" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+  const saved = page.waitForResponse(COMMANDS);
+  await page.getByRole("button", { name: "Noch da", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await saved;
+  await change.pass();
+  await logout.arrived(1);
+  const back = page.getByRole("button", { name: "Zurück", exact: true });
+  await back.press("Enter");
+  await expect(alertOf(page)).toHaveText(notUndone("Änderung an Vorrat oder Liste", true));
+  await expect(page.getByRole("heading", { name: "Frischkäse" })).toBeVisible();
+  await expect(page.getByText("2/2")).toBeVisible();
+  await expect(back).toBeVisible();
+  // The server turns the sign-out down. Now the same step back works.
+  await logout.refuse();
+  await expect(alertOf(page)).toContainText(REFUSED);
+  await back.press("Enter");
+  await expect(page.getByRole("heading", { name: "Paprika" })).toBeVisible();
+});
 
 test("without a question the same holds: a change to the list is not taken while the session ends", async ({
   page,

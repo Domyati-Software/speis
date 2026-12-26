@@ -1104,7 +1104,7 @@ describe("while the server ends the session", () => {
     sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "a" } }, { command: { ...add, id: "b" } }]);
     // Whoever sent them says first that it is done.
     expect(ends).toEqual([]);
-    await sync.undo(HOUSEHOLD, add.id);
+    expect(await sync.undo(HOUSEHOLD, add.id)).toBe(false);
     expect(ends).toEqual([
       { status: "too_late", ids: ["a", "b"] },
       { status: "not_undone", id: add.id },

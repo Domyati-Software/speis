@@ -208,7 +208,7 @@ export function createSync(
   const revisions = new Map<string, number>();
   let session = 0;
   let leaving = false;
-  const cancelling = new Map<OutboxEntry, { promise: Promise<void>; settle: () => void }>();
+  const cancelling = new Map<OutboxEntry, { promise: Promise<boolean>; settle: () => void }>();
   const notify = () => {
     for (const listener of listeners) listener();
   };
@@ -575,11 +575,12 @@ export function createSync(
     },
 
     /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it.
-     * Resolves once the local cancellation or compensation is reflected in `entries()`. */
-    undo(householdId: string, commandId: string): Promise<void> {
+     * Resolves once the local cancellation or compensation is reflected in `entries()`, with false
+     * when the session is ending and nothing is taken back. */
+    undo(householdId: string, commandId: string): Promise<boolean> {
       if (leaving) {
         turnDown({ status: "not_undone", id: commandId });
-        return Promise.resolve();
+        return Promise.resolve(false);
       }
       const entry = entries.find(
         (e) => e.householdId === householdId && e.command.id === commandId,
@@ -590,12 +591,12 @@ export function createSync(
         const undo = { householdId, command: undoCommand(commandId) };
         const account = session;
         let settle!: () => void;
-        const promise = new Promise<void>((resolve) => {
-          settle = resolve;
+        const promise = new Promise<boolean>((resolve) => {
+          settle = () => resolve(true);
           outbox.cancel(entry, undo, (compensate) => {
             cancelling.delete(entry);
             if (account !== session || revoked.has(householdId)) {
-              resolve();
+              settle();
               return;
             }
             if (compensate) {
@@ -606,7 +607,7 @@ export function createSync(
               snapshots.delete(commandId);
               change(entries.filter((e) => e !== entry));
             }
-            resolve();
+            settle();
           });
         });
         // A synchronous `outbox.cancel` (e.g. without a userId) settles before we reach here.
@@ -616,7 +617,7 @@ export function createSync(
         return promise;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
 
     flush,

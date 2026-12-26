@@ -352,19 +352,12 @@ function CheckRunner({
     }
     if (active.pendingReversal || !hasSessionAnswer(active.session, commandId)) return;
     setRun(key, { ...active, pendingReversal: true });
-    try {
-      await undo(commandId);
-    } catch {
-      const latest = getRun(key);
-      if (latest && latest.session.runId === runId) {
-        setRun(key, { ...latest, pendingReversal: false });
-      }
-      return;
-    }
+    const undone = await undo(commandId).catch(() => false);
     const latest = getRun(key);
     if (!latest || latest.session.runId !== runId) return;
+    // An answer that still stands keeps its place in the check.
     setRun(key, {
-      session: undoSessionAnswer(latest.session, commandId),
+      session: undone ? undoSessionAnswer(latest.session, commandId) : latest.session,
       pendingReversal: false,
     });
   };

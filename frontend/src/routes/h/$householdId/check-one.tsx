@@ -53,10 +53,8 @@ function CheckOne() {
     send(command);
     setAnswered({ answer: kind, item, commandId: command.id });
   };
-  const takeBack = () => {
-    if (!answered) return;
-    undo(answered.commandId);
-    setAnswered(null);
+  const takeBack = async () => {
+    if (answered && (await undo(answered.commandId))) setAnswered(null);
   };
 
   let content: React.ReactNode;
