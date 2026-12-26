@@ -608,6 +608,71 @@ for (const { from, start, back } of [
   }
 }
 
+test("a toast goes up for the buttons of a recipe, and down again on the way back", async ({
+  page,
+}) => {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    await addOf(page, id, "Butter"),
+    await addOf(page, id, "Tomaten"),
+    {
+      type: "save_recipe",
+      recipe_id: crypto.randomUUID(),
+      name: "Tomatensuppe",
+      servings: 2,
+      ingredients: [{ food_id: await foodId(page, id, "Tomaten"), amount: "", staple: false }],
+    },
+  ]);
+  await page.reload();
+  await eat(page, "Butter");
+  await expect(stopOf(page)).toBeVisible();
+  const low = await boxOf(cardOf(page));
+  await page.getByRole("link", { name: /Tomatensuppe/ }).click();
+  await expect(tabs(page)).toBeHidden();
+  await expect.poll(async () => (await boxOf(cardOf(page))).y).toBeLessThan(low.y);
+  await page.goBack();
+  await expect(tabs(page)).toBeVisible();
+  await expect.poll(() => boxOf(cardOf(page))).toEqual(low);
+});
+
+for (const [way, close] of Object.entries({
+  "its Close button": (page: Page) =>
+    page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click(),
+  Escape: (page: Page) => page.keyboard.press("Escape"),
+  "the browser's Back": (page: Page) => page.goBack(),
+})) {
+  test(`a toast goes up for a sheet, and down again when ${way} closes it`, async ({ page }) => {
+    const id = await signIn(page);
+    await sendCommands(page, id, [
+      {
+        type: "save_recipe",
+        recipe_id: crypto.randomUUID(),
+        name: "Tomatensuppe",
+        servings: 2,
+        ingredients: [{ food_id: await foodId(page, id, "Parmesan"), amount: "", staple: false }],
+      },
+    ]);
+    await page.goto(`/h/${id}/recipes`);
+    await page.getByRole("link", { name: /Tomatensuppe/ }).click();
+    const cook = page.getByRole("button", { name: "Das koche ich" });
+    const sheet = page.getByRole("dialog", { name: "Was hast du verbraucht?" });
+    // An earlier sheet: the app hears of Back from then on, long before this toast does.
+    await cook.click();
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+    await page.getByRole("button", { name: "Parmesan auf die Einkaufsliste" }).click();
+    await expect(undoOf(page)).toBeVisible();
+    const low = await boxOf(cardOf(page));
+    await cook.click();
+    await expect(sheet).toBeVisible();
+    await expect.poll(async () => (await boxOf(cardOf(page))).y).toBeLessThan(low.y);
+    await close(page);
+    await expect(sheet).toBeHidden();
+    await expect.poll(async () => (await boxOf(cardOf(page))).y).toBe(low.y);
+  });
+}
+
 test("a toast stands above the keyboard", async ({ page }) => {
   await page.addInitScript(() => {
     // The keyboard of a phone covers the page and only makes the part that can be seen smaller.

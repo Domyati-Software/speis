@@ -137,12 +137,13 @@ async function openRecipe(page: Page, own?: string) {
   return id;
 }
 
-/** Opens a recipe on a phone that has to load Home first. `arrive` lets the code of Home in. */
+/** Opens a recipe on a phone that has to load Home first. `load` lets the code of Home in, and
+ * `arrive` also waits until Home is there. */
 async function openRecipeFarFromHome(page: Page, own?: string) {
   const id = await openRecipe(page, own);
-  let arrive = () => {};
+  let load = () => {};
   const held = new Promise<void>((resolve) => {
-    arrive = resolve;
+    load = resolve;
   });
   await page.route(/_tabs\/index\.tsx\?tsr-split/, async (route) => {
     await held;
@@ -154,9 +155,10 @@ async function openRecipeFarFromHome(page: Page, own?: string) {
   return {
     id,
     cooked,
+    load,
     arrive: async () => {
       await expect(tabs(page)).toBeHidden();
-      arrive();
+      load();
       // The month's card, which leads to another page and can lie under a toast that stands high.
       await expect(page.locator("a[href$='/waste']").first()).toBeVisible();
     },
@@ -502,6 +504,33 @@ test("a finger that rests on undo while the next page arrives still undoes", asy
   await expect(cardOf(page)).toBeHidden();
   await expect.poll(() => sent.at(-1)).toBe("undo");
 });
+
+for (const size of [PHONE, SMALL_PHONE]) {
+  test(`undo that waits for Home comes down with Back, and stands above the tabs after Forward, ${size.width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const { cooked, load } = await openRecipeFarFromHome(page);
+    await cooked.click();
+    await expect(undoOf(page)).toBeVisible();
+    const gapAbove = async (part: Locator) => {
+      const card = await boxOf(cardOf(page));
+      return (await boxOf(part)).y - card.y - card.height;
+    };
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    const cook = page.getByRole("button", { name: "Das koche ich" });
+    await expect.poll(() => gapAbove(cook)).toBeLessThan(60);
+    expect(await gapAbove(cook)).toBeGreaterThanOrEqual(0);
+    const home = page.waitForResponse(/_tabs\/index\.tsx\?tsr-split/);
+    load();
+    await home;
+    await page.goForward();
+    await expect(tabs(page)).toBeVisible();
+    await expect.poll(() => gapAbove(tabs(page))).toBeLessThan(60);
+    expect(await gapAbove(tabs(page))).toBeGreaterThanOrEqual(0);
+  });
+}
 
 test("food added on the way to a page that never comes can still be undone", async ({ page }) => {
   const id = await signIn(page);

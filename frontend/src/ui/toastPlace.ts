@@ -1,12 +1,5 @@
 import { useRouterState } from "@tanstack/react-router";
-import {
-  type RefObject,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type RefObject, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { useTopOverlay } from "./overlay";
 
 const GAP_PX = 8;
@@ -38,24 +31,39 @@ export function scrollClearOfToast(part: HTMLElement) {
 
 /**
  * True while the app deals with a tap, a key or a step back, and no longer. So it tells what the
- * person just did from what comes later or by itself.
+ * person just did from what comes later or by itself. It listens from the start: the window calls
+ * its listeners in the order they came, and `overlay.ts` closes a sheet on Back in one of them.
  */
-function usePersonActs() {
-  const acts = useRef(false);
-  useEffect(() => {
-    const act = () => {
-      acts.current = true;
-      setTimeout(() => {
-        acts.current = false;
-      });
-    };
-    const types = ["click", "keydown", "popstate"];
-    for (const type of types) window.addEventListener(type, act, true);
-    return () => {
-      for (const type of types) window.removeEventListener(type, act, true);
-    };
-  }, []);
-  return acts;
+let acts = false;
+if (typeof window !== "undefined") {
+  const act = () => {
+    acts = true;
+    setTimeout(() => {
+      acts = false;
+    });
+  };
+  for (const type of ["click", "keydown", "popstate"]) window.addEventListener(type, act, true);
+}
+
+/** The page that the router goes to, the one that is there, and whether the action that brought the
+ * toast chose the goal. */
+export type Way = { goal: string; page: string | undefined; own: boolean };
+
+/**
+ * Whether the toast may come `down` for what just changed: the way, or else a sheet or the toast.
+ *
+ * An action that leads to another page goes there in the step that makes its toast. So the first
+ * goal a card sees is its `own`, and that page comes by itself, however late. Any other goal is the
+ * person's, and from then on so is every page.
+ */
+export function follow(
+  before: Way,
+  { goal, page }: Pick<Way, "goal" | "page">,
+  acts: boolean,
+): Way & { down: boolean } {
+  const own = before.own && goal === before.goal;
+  const moved = goal !== before.goal || page !== before.page;
+  return { goal, page, own, down: moved ? !own : acts };
 }
 
 /**
@@ -64,29 +72,21 @@ function usePersonActs() {
  * its place. Whatever comes, opens or closes by itself can push it up to keep its own buttons free,
  * but never lets it down, where a button of the page would come to lie under a finger on its way to
  * undo. So a refusal stands where the toast before it stood. While it is `held` it stays anyway.
- *
- * An action that leads to another page goes there in the step that makes its toast. So a page that
- * comes late was the router's `goal` already when the card came on the screen. The person went to
- * any other.
  */
 export function useToastPlace(card: RefObject<HTMLElement | null>, id: number, held: boolean) {
   const goal = useRouterState({ select: ({ location }) => location.pathname });
   const page = useRouterState({ select: ({ resolvedLocation }) => resolvedLocation?.pathname });
   const overlay = useTopOverlay();
-  const acts = usePersonActs();
-  const goalBefore = useRef(goal);
+  const way = useRef<Way>({ goal, page, own: true });
   const [rise, setRise] = useState(0);
-  const place = useEffectEvent((anew: boolean) => {
+  const place = useEffectEvent(() => {
+    const { down, ...next } = follow(way.current, { goal, page }, acts);
+    way.current = next;
     if (!card.current || held) return;
-    const next = riseOver(card.current);
-    setRise((rise) => (anew ? next : Math.max(rise, next)));
+    const free = riseOver(card.current);
+    setRise((rise) => (down ? free : Math.max(rise, free)));
   });
-  // biome-ignore-start lint/correctness/useExhaustiveDependencies: Each says when to look again.
-  useLayoutEffect(() => place(acts.current), [id, overlay]);
-  useLayoutEffect(() => {
-    place(goal !== goalBefore.current);
-    goalBefore.current = goal;
-  }, [page]);
-  // biome-ignore-end lint/correctness/useExhaustiveDependencies: Each says when to look again.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: They say when to look again.
+  useLayoutEffect(() => place(), [id, overlay, goal, page]);
   return `max(${rise}px, calc(104px + env(safe-area-inset-bottom)))`;
 }
