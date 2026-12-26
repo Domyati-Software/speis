@@ -51,7 +51,6 @@ logger = logging.getLogger(__name__)
 CLIENT_ID_PREFIX = "speis_client_"
 CLIENT_SECRET_PREFIX = "speis_secret_"
 CODE_LIFETIME = timedelta(minutes=10)
-ABANDONED_CLIENT_LIFETIME = timedelta(hours=24)
 CLEANUP_SECONDS = 3600
 MAX_REDIRECT_URIS = 10
 MAX_URI_LENGTH = 512
@@ -370,12 +369,8 @@ async def forget_old_oauth(db: AsyncSession, now: datetime | None = None) -> Non
             or_(McpOAuthCode.expires_at < cutoff_now, McpOAuthCode.used_at.is_not(None))
         )
     )
-    has_code = exists(select(1).where(McpOAuthCode.client_id == McpOAuthClient.client_id))
     await db.execute(
-        sql_delete(McpOAuthClient).where(
-            McpOAuthClient.created_at < cutoff_now - ABANDONED_CLIENT_LIFETIME,
-            ~has_code,
-        )
+        sql_delete(McpOAuthClient).where(McpOAuthClient.registration_expires_at < cutoff_now)
     )
     reaches_household = exists(select(1).where(McpTokenHousehold.token_id == McpToken.id))
     await db.execute(sql_delete(McpToken).where(~reaches_household))
@@ -613,7 +608,7 @@ class PrivateOAuthController(Controller):
         if data.resource and not _is_valid_resource(data.resource, settings):
             raise ClientException("invalid_target")
 
-        client = await db_session.get(McpOAuthClient, data.client_id)
+        client = await db_session.get(McpOAuthClient, data.client_id, with_for_update=True)
         if client is None:
             raise NotFoundException("unknown_client")
         if data.redirect_uri not in client.redirect_uris:
@@ -624,6 +619,7 @@ class PrivateOAuthController(Controller):
         household_ids = await lock_chosen_households(db_session, chosen, request.user.id)
         await check_free_slots(db_session, household_ids)
 
+        client.registration_expires_at = None
         now = datetime.now().astimezone()
         code = secrets.token_urlsafe(32)
         db_session.add(
