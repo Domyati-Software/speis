@@ -16,6 +16,7 @@ from speis.receipts.lines import (
     after,
     bought,
     cents,
+    counted,
     named,
     receipt_text,
     stated_count,
@@ -247,8 +248,20 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
             detached(price[1])
 
     # The amount column may sit one row high, even the total on the last item.
-    if len(amounts) == len(entries) + 1 and cents(amounts[-1]) == total:
-        amounts.pop()
+    if amounts and cents(amounts[-1]) == total:
+        if len(amounts) == len(entries) + 1:
+            amounts.pop()
+        elif (
+            len(amounts) == len(entries) > 1
+            and lines[-1] == amounts[-1]
+            and not entries[-1][1]
+            and (last := entries[-1][2])
+            and (each := _EACH.search(last[0]))
+            and counted(each[0], last["units"], amounts[-2])
+        ):
+            # The first price is gone. The last multiplication confirms the
+            # price above it, and the loose total belongs to no product.
+            amounts = ["", *amounts[:-1]]
     align = len(amounts) == len(entries)
     items: list[ReceiptLine] = []
     observed = 0

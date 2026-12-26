@@ -448,8 +448,21 @@ def _keep_rows(read: Read, best: Read, preserve: StoreReceipt | None) -> Read:
         or len(candidate.lines) != len(preserve.lines)
     ):
         return read
-    if candidate.price_note is None or all(
-        (a.text, a.name, a.units) == (b.text, b.name, b.units)
+    if candidate.price_note is None:
+        # Keep the wider crop of an unchanged name for proofreading. A tighter
+        # box can cut off the period at the end of an abbreviation.
+        names = {line.name for line in candidate.lines}
+        original = {s: box for s, box in read.boxes if s.upper() in names}
+        for i, (label, box) in enumerate(best.boxes):
+            if (old := original.get(label)) is None:
+                continue
+            first, second = box_word(label, old), box_word(label, box)
+            if abs(first.y - second.y) < second.height / 2 and first.width > second.width:
+                best.boxes[i] = label, old
+        return best
+
+    if all(
+        a.units == b.units and re.sub(r"\W", "", a.name) == re.sub(r"\W", "", b.name)
         for a, b in zip(candidate.lines, preserve.lines, strict=True)
     ):
         return best

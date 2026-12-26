@@ -397,3 +397,16 @@ def test_detached_prices_fill_gaps_without_swapping_two_items(rows: str) -> None
     receipt = parse_rewe_photo(f"REWE\nEUR\n{rows}\nSUMME EUR 7,47")
     assert [line.unit_price_cents for line in receipt.lines] == [199, 449, 99]
     assert receipt.price_note is receipt.missing is None
+
+
+def test_a_loose_total_above_summe_is_not_the_amount_of_the_last_item() -> None:
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\nBUTTER  0,49 B\nKEKSE  2,58 B\nMILCH\n"
+        "2 Stk x  1,29\n5,26\nSUMME EUR\n5,26"
+    )
+    assert [(line.units, line.amount_cents) for line in receipt.lines] == [
+        (1, None),
+        (1, 49),
+        (2, 258),
+    ]
+    assert receipt.price_note == UnreadPrices(1)
