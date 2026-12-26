@@ -51,6 +51,9 @@ async function skipPurchase(page: Page): Promise<Held> {
     ),
   );
   await page.goto(`/h/${id}/shopping`);
+  // The phone may still show an answer from before the list was filled, and it already knows of the
+  // cream. Once Enter sends a command, no newer answer would come until this test lets it.
+  await expect(page.getByRole("button", { name: "Eins mehr" })).toHaveCount(wanted.length);
   const field = page.getByRole("combobox", { name: "Etwas hinzufügen" });
   await field.fill("Sahne");
   // Only once the stock is loaded does the app know that there is some at home.
@@ -631,6 +634,8 @@ test("the next change replaces the toast, and only that one can still be undone"
   await expect(cardOf(page)).toHaveCount(1);
   await expect(cardOf(page)).toContainText("Butter");
   await expect(cardOf(page)).not.toContainText("Joghurt");
+  // An undo before this command leaves the phone would only drop it. `sync.test.ts` tests that.
+  await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
   await undoOf(page).click();
   await expect(page.getByRole("button", { name: "Aufessen · Butter" })).toBeVisible();
   await expect(cardOf(page)).toBeHidden();
