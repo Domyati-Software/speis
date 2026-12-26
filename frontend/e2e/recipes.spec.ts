@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, daysAgo, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
+import {
+  day,
+  daysAgo,
+  foodId,
+  fridge,
+  holdAnswer,
+  pickCategory,
+  sendCommands,
+  signIn,
+} from "./support";
 
 async function addIngredient(page: Page, food: string, amount = "", staple = false) {
   await page.getByLabel("Neue Zutat").fill(food);
@@ -272,4 +281,134 @@ test("Save includes a newly named ingredient in the same request as the recipe",
     }),
   ]);
   await expect(page.getByRole("heading", { name: "Reisesuppe" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByLabel("Rezeptname")).toBeHidden();
+  expect(new URL(page.url()).pathname).not.toContain("/recipe/");
+});
+
+/** Opens a recipe that takes one of the six tomatoes at home. */
+async function openTomatoSoup(page: Page) {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Tomaten");
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id,
+      location_id: await fridge(page, id),
+      expires_on: day(2),
+      date_kind: "best_before",
+      units: 6,
+    },
+    {
+      type: "save_recipe",
+      recipe_id: crypto.randomUUID(),
+      name: "Tomatensuppe",
+      servings: 2,
+      ingredients: [{ food_id, amount: "1", staple: false }],
+    },
+  ]);
+  await page.goto(`/h/${id}/recipes`);
+  await page.getByRole("link", { name: /Tomatensuppe/ }).click();
+  await expect(page.getByRole("button", { name: "Das koche ich" })).toBeVisible();
+  return id;
+}
+
+/** Opens the cook sheet on a phone that has to load Home first. */
+async function cookFarFromHome(page: Page) {
+  const id = await openTomatoSoup(page);
+  let loadHome = () => {};
+  const held = new Promise<void>((resolve) => {
+    loadHome = resolve;
+  });
+  await page.route(/_tabs\/index\.tsx\?tsr-split/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Das koche ich" }).click();
+  return {
+    cooked: page.getByRole("button", { name: "Fertig gekocht" }),
+    loadHome: () => loadHome(),
+    /** The units of each lot at home: soup, then tomatoes. */
+    stock: async () => {
+      const { lots } = await (await page.request.get(`/api/households/${id}/stock`)).json();
+      return lots.map((lot: { units: number }) => lot.units).toSorted();
+    },
+  };
+}
+
+test("a recipe is cooked once, however often it is tapped while Home loads", async ({ page }) => {
+  const { cooked, loadHome, stock } = await cookFarFromHome(page);
+  await cooked.dblclick({ force: true });
+  await expect(page.getByText("Tomatensuppe gekocht")).toBeVisible();
+  await cooked.focus();
+  await page.keyboard.press("Enter");
+  await expect(cooked).toBeFocused();
+  loadHome();
+  await expect(page.getByRole("link", { name: /Selbst gemacht Tomatensuppe/ })).toBeVisible();
+  await expect.poll(stock, "one portion of soup, five tomatoes").toEqual([1, 5]);
+});
+
+test("a recipe can be cooked again once it was undone while Home loads", async ({ page }) => {
+  const { cooked, loadHome, stock } = await cookFarFromHome(page);
+  await cooked.press("Enter");
+  await expect(cooked).toBeDisabled();
+  await expect(cooked).toBeFocused();
+  await expect.poll(stock, "one portion of soup, five tomatoes").toEqual([1, 5]);
+  const undo = await holdAnswer(page);
+  await page.getByRole("button", { name: "Rückgängig" }).click();
+  await undo.arrived();
+  await expect(cooked, "the server can still refuse the undo").toBeDisabled();
+  undo.answer();
+  await expect(cooked).toBeEnabled();
+  await expect.poll(stock, "all six tomatoes").toEqual([6]);
+  await cooked.click();
+  await expect(cooked).toBeDisabled();
+  loadHome();
+  await expect.poll(stock, "one portion of soup, five tomatoes").toEqual([1, 5]);
+});
+
+test("a double tap on Speichern leads back to the recipe, not past it", async ({ page }) => {
+  await openTomatoSoup(page);
+  await page.getByRole("button", { name: "Rezept bearbeiten" }).click();
+  await expect(page.getByLabel("Rezeptname")).toHaveValue("Tomatensuppe");
+  // By id, because a save whose answer was lost is sent again.
+  const saves = new Set<string>();
+  page.on("request", (request) => {
+    if (!request.url().endsWith("/commands")) return;
+    for (const { type, id } of request.postDataJSON()) if (type === "save_recipe") saves.add(id);
+  });
+  await page.getByRole("button", { name: "Speichern" }).dblclick({ force: true });
+  await expect(page.getByLabel("Rezeptname")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Das koche ich" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Das koche ich" })).toBeVisible();
+  expect(saves.size).toBe(1);
+});
+
+test("a double tap that saves a recipe together with a new food leads to the recipe", async ({
+  page,
+}) => {
+  // Here "Anlegen & wählen" lies right over "Speichern".
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTomatoSoup(page);
+  await page.getByRole("button", { name: "Rezept bearbeiten" }).click();
+  await expect(page.getByLabel("Rezeptname")).toHaveValue("Tomatensuppe");
+  const search = page.getByLabel("Neue Zutat");
+  await search.fill("Xqz Reisemix");
+  await search.press("ArrowUp");
+  await expect(page.getByRole("option", { selected: true })).toHaveAccessibleName(
+    /^Neu: .*Reisemix/,
+  );
+  await page.getByRole("button", { name: "Speichern" }).click();
+  const product = page.getByRole("region", { name: "Neues Produkt" });
+  await pickCategory(page, product, "Backzutaten");
+  // Under another name than the search still says.
+  await product.getByLabel("Name", { exact: true }).fill("Backteig");
+  await product.getByRole("button", { name: "Anlegen & wählen" }).dblclick();
+  await expect(page.getByLabel("Rezeptname")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Das koche ich" })).toBeVisible();
+  await expect(page.getByText("Backteig", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/recipes$/);
 });

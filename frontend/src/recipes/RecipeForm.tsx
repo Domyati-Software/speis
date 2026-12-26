@@ -7,6 +7,7 @@ import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { nameIn } from "../ui/messageName";
 import type { FoodChoice } from "../ui/model";
+import { afterOverlays } from "../ui/overlay";
 import { PrimaryButton } from "../ui/parts";
 import { ConfirmSheet, DangerButton } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
@@ -70,12 +71,15 @@ export function RecipeForm({
     const creates = entries.filter((entry) => usedIds.has(entry.food.id));
     send(...creationCommands(...creates), saveRecipeCommand(recipeId, finalDraft));
     settled.current = true;
-    // Editing opens from the recipe. Replacing the editor would put that detail page in history twice.
-    if (recipe && router.history.canGoBack()) return router.history.back();
-    void navigate({
-      to: "/h/$householdId/recipe/$recipeId",
-      params: { householdId, recipeId },
-      replace: true,
+    setCreating(null);
+    afterOverlays(() => {
+      // Editing opens from the recipe. Replacing the editor would put that detail page in history twice.
+      if (recipe && router.history.canGoBack()) return router.history.back();
+      void navigate({
+        to: "/h/$householdId/recipe/$recipeId",
+        params: { householdId, recipeId },
+        replace: true,
+      });
     });
   };
 
@@ -92,6 +96,8 @@ export function RecipeForm({
   };
 
   const commit = (intent: Intent) => {
+    // Saved and about to leave: the second tap of a double tap.
+    if (settled.current) return;
     const selected = picker.options[picker.active];
     if (selected) add(selected, intent);
     else if (picker.canCreate) setCreating(intent);

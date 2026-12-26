@@ -353,6 +353,7 @@
 
   :is(.action-primary, .action-secondary, .action-outline, .action-danger, .nav-button):is(
     :disabled,
+    [aria-disabled="true"],
     :has(> input:disabled)
   ) {
     @apply cursor-default border-transparent bg-chip text-ink-2 shadow-none;
