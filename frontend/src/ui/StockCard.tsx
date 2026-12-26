@@ -7,6 +7,7 @@ import type { Command } from "../data/speis";
 import { haptic } from "./haptics";
 import { Icon } from "./Icon";
 import { HOLDABLE, SLOP, useLongPress } from "./longPress";
+import { nameIn } from "./messageName";
 import { agoLabel, displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
 import { tracksWholePacks, wholePackLabel } from "./packQuantities";
 import {
@@ -88,7 +89,7 @@ export function useStockAction(householdId: string) {
   return (item: StockItem, action: StockAction, units = 1) => {
     const command = commandFor(action, item, today, units);
     if (!command) return;
-    const named = lotName(item, item.variant);
+    const named = nameIn(lotName(item, item.variant));
     const label = units > 1 ? `${named} ×${units}` : named;
     const doneKey = action === "eaten" && isDrink(item) ? "drunk" : action;
     const done = t(`actions.done.${doneKey}`, { name: label });

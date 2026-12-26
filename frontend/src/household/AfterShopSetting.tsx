@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { State } from "../ui/changes";
 import { PresetNumber } from "./SettingCard";
 
 /** The delay the quick reminder on the "After your shop" card offers. */
@@ -9,7 +10,7 @@ export function AfterShopSetting({
 }: {
   delayMinutes: number;
   disabled: boolean;
-  onChangeDelay: (minutes: number) => Promise<boolean>;
+  onChangeDelay: (minutes: number) => Promise<State>;
 }) {
   const { t } = useTranslation();
   return (

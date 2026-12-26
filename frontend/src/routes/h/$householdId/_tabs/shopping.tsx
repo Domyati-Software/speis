@@ -17,7 +17,12 @@ import {
   useShopping,
   useTrips,
 } from "../../../../data/queries";
-import { asksAboutTrip, declineTrip, tripDeclinedAt } from "../../../../data/trip";
+import {
+  asksAboutTrip,
+  declineTrip,
+  openTripQuestions,
+  tripDeclinedAt,
+} from "../../../../data/trip";
 import { useServerChange } from "../../../../household/parts";
 import { AisleOrder } from "../../../../ui/AisleOrder";
 import { AssistantPromo } from "../../../../ui/AssistantPromo";
@@ -29,6 +34,7 @@ import {
   useLiveChanges,
   useStableList,
 } from "../../../../ui/LiveShopping";
+import { nameIn } from "../../../../ui/messageName";
 import type { FoodChoice, ShoppingItem, ShoppingTrip } from "../../../../ui/model";
 import {
   Avatar,
@@ -48,7 +54,7 @@ import { ClaimButton, ClaimedBy, useShoppingEntry } from "../../../../ui/Shoppin
 import { ShoppingMode } from "../../../../ui/ShoppingMode";
 import { TripBar, TripQuestion } from "../../../../ui/ShoppingTrip";
 import { Stepper } from "../../../../ui/Stepper";
-import { useUndoable } from "../../../../ui/toast";
+import { useOpensItself, useUndoable } from "../../../../ui/toast";
 import { useAisles } from "../../../../ui/useAisles";
 import { useOnline } from "../../../../ui/useOnline";
 
@@ -76,9 +82,15 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
   const change = useServerChange();
   const [busy, setBusy] = useState(false);
   const [leftTrip, setLeftTrip] = useState<string | null>(null);
-  const changeTrip = (action: () => Promise<unknown>) => {
+  const startTrip = async () => {
     setBusy(true);
-    return change(action).finally(() => setBusy(false));
+    await change((t) => t("ended.change.tripStart"), start);
+    setBusy(false);
+  };
+  const endTrip = async () => {
+    setBusy(true);
+    await change((t) => t("ended.change.tripEnd"), end);
+    setBusy(false);
   };
 
   const live = together && trips.length > 0 && <LiveNotice notice={notice} items={items} />;
@@ -95,12 +107,12 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
           busy={busy}
           onDone={() => {
             // Without a connection the trip runs on, but the list must not be a trap.
-            void changeTrip(end).then(() => {
+            void endTrip().then(() => {
               setLeftTrip(mine.startedAt);
               window.scrollTo({ top: 0, behavior: "instant" });
             });
           }}
-          onUnpack={() => void changeTrip(end)}
+          onUnpack={() => void endTrip()}
         />
       </AnchoredShopping>
     );
@@ -117,8 +129,8 @@ function ShoppingList({ householdId, preference }: { householdId: string; prefer
         together={together}
         live={live}
         busy={busy}
-        onStart={() => void changeTrip(start)}
-        onEnd={() => void changeTrip(end)}
+        onStart={() => void startTrip()}
+        onEnd={() => void endTrip()}
       />
     </AnchoredShopping>
   );
@@ -153,7 +165,8 @@ function ShoppingPlan({
 }) {
   const { t } = useTranslation();
   const online = useOnline();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(() => openTripQuestions.has(householdId));
+  const asks = useOpensItself(asking);
   const open = items.filter((item) => !item.checked);
   const basket = items.filter((item) => item.checked);
   const { grouped, names } = layout;
@@ -163,8 +176,17 @@ function ShoppingPlan({
     const declinedAt = tripDeclinedAt(householdId);
     const hasTrip = trips.some((trip) => trip.member.isYou);
     if (together && asksAboutTrip({ hasTrip, online, declinedAt, now: Date.now() })) {
+      openTripQuestions.add(householdId);
       setAsking(true);
     }
+  };
+  const answerTrip = () => {
+    openTripQuestions.delete(householdId);
+    setAsking(false);
+  };
+  const startTrip = () => {
+    answerTrip();
+    onStart();
   };
   const row = (item: ShoppingItem) => (
     <Row
@@ -196,7 +218,7 @@ function ShoppingPlan({
           online={online}
           alone={!together}
           busy={busy}
-          onStart={onStart}
+          onStart={startTrip}
           onEnd={onEnd}
         />
       )}
@@ -268,6 +290,7 @@ function ShoppingPlan({
       {basket.length > 0 && (
         <div
           data-motion="still"
+          data-toasts-above=""
           className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 mt-auto bg-canvas py-2 max-[320px]:bottom-[calc(6.5rem+env(safe-area-inset-bottom))] lg:bottom-0"
         >
           <Link
@@ -287,15 +310,12 @@ function ShoppingPlan({
           </Link>
         </div>
       )}
-      {asking && (
+      {asks && (
         <TripQuestion
-          onYes={() => {
-            setAsking(false);
-            onStart();
-          }}
+          onYes={startTrip}
           onNo={() => {
             declineTrip(householdId);
-            setAsking(false);
+            answerTrip();
           }}
         />
       )}
@@ -426,7 +446,7 @@ function ShoppingItemSheet({
     onClose();
     undoable(
       shoppingVariantCommand(item, variant),
-      t("variant.changed", { name: lotName(food, variant) }),
+      t("variant.changed", { name: nameIn(lotName(food, variant)) }),
     );
   };
 
@@ -485,7 +505,10 @@ function ShoppingItemSheet({
           type="button"
           onClick={() => {
             onClose();
-            undoable(shoppingRemoveCommand(item), t("shopping.removed", { name: item.name }));
+            undoable(
+              shoppingRemoveCommand(item),
+              t("shopping.removed", { name: nameIn(item.name) }),
+            );
           }}
           data-tone="danger"
           className="pressable action-outline action-compact w-full"

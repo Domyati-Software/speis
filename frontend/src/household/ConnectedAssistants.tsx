@@ -3,9 +3,10 @@ import { useTranslation } from "react-i18next";
 import { useRemoveMcpConnection, useSetMcpHouseholds } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpToken } from "../data/speis";
+import { nameIn } from "../ui/messageName";
 import { PrimaryButton, useLanguage } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
-import { SheetToast, useToast } from "../ui/toast";
+import { useToast } from "../ui/toast";
 import { HouseholdChoice } from "./HouseholdChoice";
 import { HINT_TEXT, IconButton, useServerChange } from "./parts";
 
@@ -122,16 +123,21 @@ function useRemoval({ householdId, connection, onDisconnected }: ConnectionProps
   const change = useServerChange();
   const removal = useRemoveMcpConnection(householdId, connection.id);
   const { name, households } = connection;
-  const household = households.find((h) => h.id === householdId)?.name;
+  const household = households.find((h) => h.id === householdId)?.name ?? "";
 
   const remove = async (from: "here" | "everywhere") => {
-    if (removal.isPending || !(await change(() => removal.mutateAsync(from)))) return;
+    if (removal.isPending) return;
+    const { kind } = await change(
+      (t) => t("ended.change.disconnect", { name: nameIn(name) }),
+      () => removal.mutateAsync(from),
+    );
+    if (kind !== "saved") return;
     if (from === "everywhere" || households.length === 1) onDisconnected();
     toast({
       message:
         from === "everywhere"
-          ? t("household.mcp.revoked", { name })
-          : t("household.mcp.removed", { name, household }),
+          ? t("household.mcp.revoked", { name: nameIn(name) })
+          : t("household.mcp.removed", { name: nameIn(name), household: nameIn(household) }),
     });
   };
   return { pending: removal.isPending, remove };
@@ -158,23 +164,26 @@ function HouseholdsSheet({
 
   const submit = async () => {
     const ids = chosen.map((h) => h.id);
-    if (save.isPending || !(await change(() => save.mutateAsync(ids)))) return;
+    if (save.isPending) return;
+    const { kind } = await change(
+      (t) => t("ended.change.access", { name: nameIn(name) }),
+      () => save.mutateAsync(ids),
+    );
+    if (kind !== "saved") return;
     onClose();
     toast({
       message: t("household.mcp.householdsSaved", {
-        name,
-        households: quotedNames(chosen, language),
+        name: nameIn(name),
+        households: quotedNames(
+          chosen.map((h) => ({ name: nameIn(h.name) })),
+          language,
+        ),
       }),
     });
   };
 
   return (
-    <Sheet
-      title={t("household.mcp.changeTitle", { name })}
-      surface="card"
-      onClose={onClose}
-      above={<SheetToast />}
-    >
+    <Sheet title={t("household.mcp.changeTitle", { name })} surface="card" onClose={onClose} toasts>
       <HouseholdChoice
         households={households}
         chosen={chosen.map((h) => h.id)}
@@ -204,12 +213,7 @@ function RemovalSheet({
   const language = useLanguage();
   const others = households.filter((h) => h.id !== householdId);
   return (
-    <Sheet
-      title={t("household.mcp.removeTitle", { name })}
-      surface="card"
-      onClose={onClose}
-      above={<SheetToast />}
-    >
+    <Sheet title={t("household.mcp.removeTitle", { name })} surface="card" onClose={onClose} toasts>
       <p className="m-0 break-words text-sm font-semibold text-ink-2">
         {t("household.mcp.removeBody", { name, others: quotedNames(others, language) })}
       </p>

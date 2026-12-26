@@ -4,7 +4,7 @@ import { useReceiptShortcut } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { SkeletonList } from "../ui/parts";
 import { useToast } from "../ui/toast";
-import { HINT_TEXT, SMALL_BUTTON, Step, useCopy, useServerChange } from "./parts";
+import { HINT_TEXT, SMALL_BUTTON, Step, useCopy } from "./parts";
 import { ShortcutPreview } from "./ShortcutPreview";
 
 export const APPLE_INTELLIGENCE_PROMPT = `Extract the purchased items from this supermarket receipt photo as a JSON dictionary with keys:
@@ -21,7 +21,6 @@ Skip deposits (Pfand), empties (Leergut), coupons, discounts (Rabatt), and negat
 export function ReceiptShortcut({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const change = useServerChange();
   const { shortcut, replace, pending } = useReceiptShortcut(householdId);
 
   if (shortcut.isPending) return <SkeletonList />;
@@ -29,14 +28,10 @@ export function ReceiptShortcut({ householdId }: { householdId: string }) {
   const { url: shortcutUrl, icloud_url: iCloudUrl } = shortcut.data;
 
   const renew = () => {
-    const confirmed = new Promise<boolean>((resolve) => {
-      toast({
-        message: t("household.receiptShortcut.replaced"),
-        undo: () => resolve(false),
-        commit: () => resolve(true),
-      });
+    toast({
+      message: t("household.receiptShortcut.replaced"),
+      change: { what: (t) => t("ended.change.link"), ...replace() },
     });
-    void change(() => replace.mutateAsync(confirmed));
   };
 
   return (

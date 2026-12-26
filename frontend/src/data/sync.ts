@@ -15,6 +15,13 @@ export type SyncData = Pick<
   "stock" | "foods" | "recipes" | "barcodes" | "receiptLinks" | "send" | "me"
 >;
 
+/** What became of commands: the server's result for one, or that this phone did not take them, or
+ * did not undo one, as the server was already ending the session. */
+export type CommandEnd =
+  | CommandResult
+  | { status: "too_late"; ids: readonly string[] }
+  | { status: "not_undone"; id: string };
+
 const MAX_BATCH = 500;
 const RETRY_MS = 30_000;
 
@@ -195,12 +202,13 @@ export function createSync(
   /** The commands the server took since the app opened, and the undos sent for each command. */
   const accepted = new Set<string>();
   const undos = new Map<string, string[]>();
-  const resultsListeners = new Set<(result: CommandResult) => void>();
+  const resultsListeners = new Set<(end: CommandEnd) => void>();
   const listeners = new Set<() => void>();
   const flushing = new Map<string, Promise<void>>();
   const revisions = new Map<string, number>();
   let session = 0;
-  const cancelling = new Map<OutboxEntry, { promise: Promise<void>; settle: () => void }>();
+  let leaving = false;
+  const cancelling = new Map<OutboxEntry, { promise: Promise<boolean>; settle: () => void }>();
   const notify = () => {
     for (const listener of listeners) listener();
   };
@@ -209,6 +217,20 @@ export function createSync(
   function change(next: readonly OutboxEntry[]) {
     entries = next;
     notify();
+  }
+
+  function tell(end: CommandEnd) {
+    for (const listener of resultsListeners) listener(end);
+  }
+
+  /** Whoever sent them may only now say that it is done, and this has to follow that. */
+  function turnDown(end: CommandEnd) {
+    queueMicrotask(() => tell(end));
+  }
+
+  /** The server refused the request, so there is no result that says why. */
+  function refused(commands: readonly Command[]) {
+    for (const { id } of commands) tell({ id, status: "rejected", reason: null });
   }
 
   const holds = (id: string) => accepted.has(id) || entries.some((e) => e.command.id === id);
@@ -240,20 +262,24 @@ export function createSync(
     receive(queryClient, keys.me, toMe(me));
   }
 
+  async function readAccount(account: number): Promise<ApiMe | null> {
+    const changes = () => queryClient.getQueryState(keys.me)?.dataUpdateCount;
+    const before = changes();
+    const current = await data.me();
+    if (account !== session || !current || current.id !== userId) return null;
+    // A setting was saved during this read. The answer may be older and would take it back.
+    if (changes() !== before) return readAccount(account);
+    applyAccount(current);
+    return current;
+  }
+
   // Session queries, offline startup and recovery after a 404 share one request.
   let checking: Promise<ApiMe | null> | undefined;
   function me() {
     const account = session;
-    checking ??= data
-      .me()
-      .then((current) => {
-        if (account !== session || !current || current.id !== userId) return null;
-        applyAccount(current);
-        return current;
-      })
-      .finally(() => {
-        if (account === session) checking = undefined;
-      });
+    checking ??= readAccount(account).finally(() => {
+      if (account === session) checking = undefined;
+    });
     return checking;
   }
 
@@ -357,7 +383,7 @@ export function createSync(
       const results = await data.send(householdId, commands);
       if (account !== session) return;
       for (const result of results) {
-        for (const listener of resultsListeners) listener(result);
+        tell(result);
         if (result.status === "rejected") {
           console.warn(`Speis: command ${result.id} rejected: ${result.reason}`);
         } else {
@@ -368,6 +394,7 @@ export function createSync(
       if (!(error instanceof ApiError && [400, 413, 422].includes(error.status))) throw error;
       if (commands.length === 1) {
         console.error("Speis: invalid command", commands[0]?.id, error);
+        if (account === session) refused(commands);
         return;
       }
       const middle = Math.floor(commands.length / 2);
@@ -421,6 +448,7 @@ export function createSync(
       const dropped = new Set(claim.entries);
       outbox.finish(claim.entries, "remove");
       change(entries.filter((entry) => !dropped.has(entry)));
+      refused(claim.entries.map((entry) => entry.command));
       void queryClient.invalidateQueries({ queryKey: keys.stock(householdId) });
       return true;
     } finally {
@@ -499,11 +527,18 @@ export function createSync(
       };
     },
 
-    onResult(listener: (result: CommandResult) => void) {
+    /** Hears of every command that the server answered, and of every one that was refused. */
+    onResult(listener: (end: CommandEnd) => void) {
       resultsListeners.add(listener);
       return () => {
         resultsListeners.delete(listener);
       };
+    },
+
+    leaving: () => leaving,
+    /** While the server ends the session, those that wait are still sent, but no new one is taken. */
+    setLeaving(next: boolean) {
+      leaving = next;
     },
 
     subscribe(listener: () => void): () => void {
@@ -527,6 +562,8 @@ export function createSync(
 
     enqueue(householdId: string, items: readonly { command: Command; before?: Snapshot }[]) {
       if (revoked.has(householdId)) return;
+      if (leaving)
+        return turnDown({ status: "too_late", ids: items.map(({ command }) => command.id) });
       for (const { command, before } of items) {
         if (before) snapshots.set(command.id, before);
         if (command.type === "undo") noteUndo(command.event_id, command.id);
@@ -538,8 +575,13 @@ export function createSync(
     },
 
     /** A command the server has not seen yet is simply dropped. Otherwise the server undoes it.
-     * Resolves once the local cancellation or compensation is reflected in `entries()`. */
-    undo(householdId: string, commandId: string): Promise<void> {
+     * Resolves once the local cancellation or compensation is reflected in `entries()`, with false
+     * when the session is ending and nothing is taken back. */
+    undo(householdId: string, commandId: string): Promise<boolean> {
+      if (leaving) {
+        turnDown({ status: "not_undone", id: commandId });
+        return Promise.resolve(false);
+      }
       const entry = entries.find(
         (e) => e.householdId === householdId && e.command.id === commandId,
       );
@@ -549,12 +591,12 @@ export function createSync(
         const undo = { householdId, command: undoCommand(commandId) };
         const account = session;
         let settle!: () => void;
-        const promise = new Promise<void>((resolve) => {
-          settle = resolve;
+        const promise = new Promise<boolean>((resolve) => {
+          settle = () => resolve(true);
           outbox.cancel(entry, undo, (compensate) => {
             cancelling.delete(entry);
             if (account !== session || revoked.has(householdId)) {
-              resolve();
+              settle();
               return;
             }
             if (compensate) {
@@ -565,7 +607,7 @@ export function createSync(
               snapshots.delete(commandId);
               change(entries.filter((e) => e !== entry));
             }
-            resolve();
+            settle();
           });
         });
         // A synchronous `outbox.cancel` (e.g. without a userId) settles before we reach here.
@@ -575,7 +617,7 @@ export function createSync(
         return promise;
       }
       this.enqueue(householdId, [{ command: undoCommand(commandId) }]);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
 
     flush,

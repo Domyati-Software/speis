@@ -14,6 +14,42 @@ test("onboarding lets a new user pick their household icon", async ({ page }) =>
   );
 });
 
+test("a household renamed while an older account read is under way has its new name in the switcher", async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByRole("link", { name: "Haushalt und Einstellungen" }).click();
+  const rename = async (name: string) => {
+    await page.getByRole("button", { name: "Haushalt umbenennen" }).click();
+    await page.getByLabel("Name des Haushalts").fill(name);
+    await page.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  };
+  let release = () => {};
+  const renamedAgain = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let read = false;
+  await page.route("**/api/me", async (route) => {
+    if (read) return route.fallback();
+    const response = await route.fetch();
+    read = true;
+    await renamedAgain;
+    await route.fulfill({ response });
+  });
+  await rename("Eltern");
+  await expect.poll(() => read).toBe(true);
+  await rename("Berghütte");
+  const older = page.waitForResponse("**/api/me");
+  release();
+  await (await older).finished();
+  await page.getByRole("link", { name: "Zuhause", exact: true }).click();
+  await page.getByTestId("home-bubble").click();
+  const sheet = page.getByRole("dialog", { name: "Haushalt wechseln" });
+  await expect(sheet.getByText("Berghütte")).toBeVisible();
+  await expect(sheet.getByText("Eltern")).toBeHidden();
+});
+
 test("swipe and tap the home bubble to swap households and pick icons", async ({ page }) => {
   const firstId = await signIn(page);
   const bubble = page.getByTestId("home-bubble");

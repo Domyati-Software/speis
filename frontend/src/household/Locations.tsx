@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useHouseholdAdmin, useStock } from "../data/queries";
+import { mayBeSaved } from "../ui/changes";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import type { Household, Location } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
-import { useToast } from "../ui/toast";
+import { useToasts } from "../ui/toast";
 import { IconButton, ROW, SMALL_BUTTON, useServerChange } from "./parts";
 
 const kindIcons = { fridge: "box", freezer: "snow", pantry: "pack", other: "home" } as const;
@@ -13,7 +15,7 @@ export function Locations({ household }: { household: Household }) {
   const { t } = useTranslation();
   const admin = useHouseholdAdmin(household.id);
   const stock = useStock(household.id).data;
-  const toast = useToast();
+  const { show: toast, send } = useToasts();
   const change = useServerChange();
   const [editing, setEditing] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -28,18 +30,15 @@ export function Locations({ household }: { household: Household }) {
     const [moved] = ids.splice(index, 1);
     if (!moved) return;
     ids.splice(index + by, 0, moved);
-    const restore = admin.preview((h) => ({
-      ...h,
-      locations: ids.flatMap((id) => h.locations.filter((l) => l.id === id)),
-    }));
-    void change(() => admin.orderLocations(ids), restore);
+    void send({ what: (t) => t("ended.change.order"), ...admin.orderLocations(ids) });
   };
 
   const remove = (location: Location) => {
     const count = lotsIn(location);
+    const name = nameIn(location.name);
     if (count > 0) {
       toast({
-        message: t("household.locations.notEmpty", { name: location.name, count }),
+        message: t("household.locations.notEmpty", { name, count }),
         tone: "error",
       });
       return;
@@ -48,14 +47,12 @@ export function Locations({ household }: { household: Household }) {
       toast({ message: t("household.errors.last_location"), tone: "error" });
       return;
     }
-    const restore = admin.preview((h) => ({
-      ...h,
-      locations: h.locations.filter((l) => l.id !== location.id),
-    }));
     toast({
-      message: t("household.locations.deleted", { name: location.name }),
-      undo: restore,
-      commit: () => void change(() => admin.deleteLocation(location.id), restore),
+      message: t("household.locations.deleted", { name }),
+      change: {
+        what: (t) => t("ended.change.place", { name }),
+        ...admin.deleteLocation(location.id),
+      },
     });
   };
 
@@ -72,12 +69,12 @@ export function Locations({ household }: { household: Household }) {
                 submitLabel={t("common.save")}
                 onCancel={() => setRenaming(null)}
                 onSubmit={async (name) => {
-                  if (
-                    name === location.name ||
-                    (await change(() => admin.renameLocation(location.id, name)))
-                  ) {
-                    setRenaming(null);
-                  }
+                  if (name === location.name) return setRenaming(null);
+                  const state = await change(
+                    (t) => t("ended.change.rename", { name: nameIn(location.name) }),
+                    () => admin.renameLocation(location.id, name),
+                  );
+                  if (state.kind === "saved") setRenaming(null);
                 }}
               />
             </div>
@@ -138,7 +135,15 @@ export function Locations({ household }: { household: Household }) {
             <NewLocation
               onCancel={() => setAdding(false)}
               onSubmit={async (name, kind) => {
-                if (await change(() => admin.addLocation(name, kind))) setAdding(false);
+                if (
+                  mayBeSaved(
+                    await change(
+                      (t) => t("ended.change.add", { name: nameIn(name) }),
+                      () => admin.addLocation(name, kind),
+                    ),
+                  )
+                )
+                  setAdding(false);
               }}
             />
           </div>

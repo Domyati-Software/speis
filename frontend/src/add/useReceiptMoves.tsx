@@ -4,10 +4,12 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { keys, useData, useMe } from "../data/queries";
 import { useServerChange } from "../household/parts";
+import { mayBeSaved } from "../ui/changes";
 import { HomeIconBadge } from "../ui/HomeIcon";
+import { nameIn } from "../ui/messageName";
 import type { HouseholdRef } from "../ui/model";
 import { Sheet } from "../ui/Sheet";
-import { SheetToast, useDismissToast, useToast } from "../ui/toast";
+import { useToasts } from "../ui/toast";
 import { moveLines, type openedByHand, type ReceiptReview } from "./receipt";
 
 export type PreviousReview = {
@@ -56,8 +58,7 @@ export function useReceiptMoves(
 
   const change = useServerChange();
   const router = useRouter();
-  const toast = useToast();
-  const dismiss = useDismissToast();
+  const { show: toast, dismissCommand: dismiss } = useToasts();
   const undoKey = useRef<string | null>(null);
   const clearUndo = () => {
     if (undoKey.current) dismiss(undoKey.current);
@@ -79,21 +80,28 @@ export function useReceiptMoves(
       replace: true,
       ignoreBlocker: true,
     });
+  const moveBack = async (from: string, to: HouseholdRef, id: string, reviewing: boolean) => {
+    setBusy(true);
+    const { kind } = await change(
+      (t) => t("ended.change.receiptBack"),
+      () => move(to.id, from, { id }),
+    );
+    if (kind === "saved") {
+      const original = previousReview.current;
+      if (original && original.id === id && original.householdId === from)
+        original.destination = null;
+      if (reviewing) await openReview(from, id);
+      toast({ message: t("add.waiting.movedBack") });
+    }
+    setBusy(false);
+  };
   const offerUndo = (from: string, to: HouseholdRef, id: string, reviewing: boolean) => {
     undoKey.current = `move-${id}`;
     toast({
       commandId: undoKey.current,
-      message: t("add.waiting.moved", { name: to.name }),
+      message: t("add.waiting.moved", { name: nameIn(to.name) }),
       undo: () => {
-        setBusy(true);
-        void change(async () => {
-          await move(to.id, from, { id });
-          const original = previousReview.current;
-          if (original && original.id === id && original.householdId === from)
-            original.destination = null;
-          if (reviewing) await openReview(from, id);
-          toast({ message: t("add.waiting.movedBack") });
-        }).finally(() => setBusy(false));
+        void moveBack(from, to, id, reviewing);
       },
     });
   };
@@ -113,30 +121,26 @@ export function useReceiptMoves(
   const choose = async (to: HouseholdRef) => {
     if (!picker || busy) return;
     setBusy(true);
-    try {
-      await change(async () => {
-        await move(householdId, to.id, picker);
-        if (picker.reviewed) {
-          // Pending food creations belong only to the source. Never send their commands across.
-          previousReview.current = {
-            householdId,
-            id: picker.id,
-            review: picker.reviewed.review,
-            destination: to.id,
-          };
-          // Keep unsaved basket items in their own household.
-          if (!staged) {
-            await openReview(to.id, picker.id);
-            return;
-          }
-          onLeaveReview();
-        }
-        setPicker(null);
-        offerUndo(householdId, to, picker.id, false);
-      });
-    } finally {
-      setBusy(false);
+    const state = await change(
+      (t) => t("ended.change.receiptMove", { name: nameIn(to.name) }),
+      () => move(householdId, to.id, picker),
+    );
+    if (state.kind === "saved" && picker.reviewed) {
+      // Pending food creations belong only to the source. Never send their commands across.
+      previousReview.current = {
+        householdId,
+        id: picker.id,
+        review: picker.reviewed.review,
+        destination: to.id,
+      };
+      // Keep unsaved basket items in their own household.
+      if (staged) onLeaveReview();
+      else await openReview(to.id, picker.id);
     }
+    setBusy(false);
+    if (mayBeSaved(state)) setPicker(null);
+    if (state.kind === "saved" && (staged || !picker.reviewed))
+      offerUndo(householdId, to, picker.id, false);
   };
   const close = () => {
     if (busy) return false;
@@ -144,7 +148,7 @@ export function useReceiptMoves(
     return true;
   };
   const sheet = picker && (
-    <Sheet title={t("add.waiting.moveTitle")} onClose={close} above={<SheetToast />}>
+    <Sheet title={t("add.waiting.moveTitle")} onClose={close} toasts>
       {picker.reviewed && (
         <p className="text-sm font-bold text-ink-2">{t("add.waiting.moveHint")}</p>
       )}

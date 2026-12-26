@@ -1,11 +1,13 @@
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError } from "../data/api";
+import { outcomeOf } from "../data/outcome";
 import { useSetLanguage } from "../data/queries";
 import type { Language } from "../i18n";
+import type { Name, State } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import { Segmented, useLanguage } from "../ui/parts";
-import { useToast } from "../ui/toast";
+import { useToast, useToasts } from "../ui/toast";
 
 export const ROW =
   "flex min-h-14 items-center gap-3 border-divider border-t px-3.5 first:border-t-0";
@@ -27,27 +29,6 @@ export function Step({ n, title, children }: { n: number; title: string; childre
   );
 }
 
-const KNOWN_ERRORS = [
-  "last_owner",
-  "only_household",
-  "location_not_empty",
-  "last_location",
-  "too_many_mailboxes",
-  "too_many_mcp_tokens",
-  "first_check_taken",
-  "first_check_no_phone",
-  "check_reminder_time",
-  "check_reminder_no_phone",
-  "check_reminder_muted",
-  "check_reminder_paused",
-  "receipt_changed",
-] as const;
-type KnownError = (typeof KNOWN_ERRORS)[number];
-
-function isKnown(detail: string | null): detail is KnownError {
-  return KNOWN_ERRORS.some((code) => code === detail);
-}
-
 /** Copies text and says in a toast that it did, or that it could not. */
 export function useCopy() {
   const { t } = useTranslation();
@@ -64,27 +45,28 @@ export function useCopy() {
   };
 }
 
-/** Runs a server change and says in one line what went wrong, in kitchen words. */
+/**
+ * Sends a change that nobody can undo, named by `what`. It answers how the change ended, and a toast
+ * says so unless it was saved. Signing out waits for it. `undo` takes back what the page showed
+ * before the server's yes. `lost` is what the toast adds when the answer is lost.
+ */
 export function useServerChange() {
-  const { t } = useTranslation();
-  const toast = useToast();
-  return async (change: () => Promise<unknown>, onError?: () => void): Promise<boolean> => {
-    try {
-      await change();
-      return true;
-    } catch (error) {
-      onError?.();
-      const detail = error instanceof ApiError ? error.detail : null;
-      toast({
-        tone: "error",
-        message: isKnown(detail)
-          ? t(`household.errors.${detail}`)
-          : error instanceof ApiError
-            ? t("household.errors.failed")
-            : t("household.errors.offline"),
-      });
-      return false;
-    }
+  const { send } = useToasts();
+  const client = useQueryClient();
+  return (
+    what: Name,
+    request: () => Promise<unknown>,
+    undo = () => {},
+    lost?: Name,
+  ): Promise<State> => {
+    const save = async () => {
+      const outcome = await outcomeOf(request);
+      if (outcome.kind !== "saved") undo();
+      // The toast says that the app will show what holds.
+      if (outcome.kind === "unknown") void client.invalidateQueries();
+      return outcome;
+    };
+    return send({ what, save, undo, lost });
   };
 }
 
@@ -122,6 +104,7 @@ export function LanguagePicker() {
     if (language === next || setLanguage.isPending) return;
     void i18n.changeLanguage(next);
     void change(
+      (t) => t("ended.change.language"),
       () => setLanguage.mutateAsync(next),
       () => void i18n.changeLanguage(language),
     );

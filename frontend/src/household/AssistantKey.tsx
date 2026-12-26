@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { useCreateMcpKey } from "../data/mcpConnections";
 import { useMe } from "../data/queries";
 import type { ApiMcpTokenCreated } from "../data/speis";
+import { mayBeSaved } from "../ui/changes";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import { HouseholdChoice } from "./HouseholdChoice";
 import { HINT_TEXT, SMALL_BUTTON, useCopy, useServerChange } from "./parts";
 
@@ -24,20 +26,31 @@ export function AssistantKey({
   const create = useCreateMcpKey(householdId);
   const [name, setName] = useState("");
   const [chosen, setChosen] = useState([householdId]);
+  const [open, setOpen] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (create.isPending) return;
     const label = name.trim() || t("household.mcp.defaultName");
-    await change(async () => {
-      onCreated(await create.mutateAsync({ name: label, chosen }));
-      setName("");
-      setChosen([householdId]);
-    });
+    const state = await change(
+      (t) => t("ended.change.key", { name: nameIn(label) }),
+      async () => onCreated(await create.mutateAsync({ name: label, chosen })),
+      undefined,
+      (t) => t("ended.keyLost"),
+    );
+    if (!mayBeSaved(state)) return;
+    setName("");
+    setChosen([householdId]);
+    // A new key is there to be copied. Without it the form is done, as the next press makes another.
+    setOpen(state.kind === "saved");
   };
 
   return (
-    <details open={created !== null} className="border-divider border-t">
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="border-divider border-t"
+    >
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-bold text-ink-2">
         <span>{t("household.mcp.manualTitle")}</span>
         <Icon name="chevronDown" size={18} className="text-ink-2" />
@@ -64,7 +77,14 @@ export function AssistantKey({
                 <Icon name="copy" size={16} />
                 {t("household.mcp.copyToken")}
               </button>
-              <button type="button" onClick={() => onCreated(null)} className={SMALL_BUTTON}>
+              <button
+                type="button"
+                onClick={() => {
+                  onCreated(null);
+                  setOpen(false);
+                }}
+                className={SMALL_BUTTON}
+              >
                 {t("common.done")}
               </button>
             </div>

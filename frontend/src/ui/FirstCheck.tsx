@@ -56,12 +56,9 @@ export function FirstCheck({
   const act = async (tick: boolean, action: () => Promise<unknown>) => {
     setBusy(true);
     setTicked(tick);
-    try {
-      await server(action);
-    } finally {
-      setBusy(false);
-      setTicked(null);
-    }
+    await server((t) => t(tick ? "ended.change.check" : "ended.change.checkCancel"), action);
+    setBusy(false);
+    setTicked(null);
   };
   const book = (booking: ApiBooking) => {
     setPicked(booking);
@@ -88,7 +85,11 @@ export function FirstCheck({
   };
   const close = () => {
     setClosed(true);
-    void server(() => updateMe({ close_prompt: "first_check" }));
+    void server(
+      (t) => t("ended.change.hint"),
+      () => updateMe({ close_prompt: "first_check" }),
+      () => setClosed(false),
+    );
   };
   const when = (booking: ApiBooking) => slotLabel(booking.day, booking.time, language);
 

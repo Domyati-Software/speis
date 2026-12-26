@@ -23,7 +23,8 @@ export function DeleteAccount() {
   const confirmDelete = async () => {
     if (pending) return;
     setPending(true);
-    if (await change(deleteAccount)) return;
+    const { kind } = await change((t) => t("ended.change.account"), deleteAccount);
+    if (kind === "saved") return;
     setPending(false);
     setConfirming(false);
   };

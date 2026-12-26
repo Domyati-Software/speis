@@ -5,6 +5,7 @@ import { forgetShelfLifeCommand, MAX_FIXED_DAYS, setShelfLifeCommand } from "../
 import { useCategoryName, useHousehold } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import {
   estimateReason,
   type FoodChoice,
@@ -135,7 +136,7 @@ export function ShelfLifeSheet({
             change(
               setShelfLifeCommand(shelfLife, days),
               t("shelfLife.fixed", {
-                name: label(shelfLife),
+                name: nameIn(label(shelfLife)),
                 duration: t("badge.days", { count: days }),
               }),
             );
@@ -204,7 +205,7 @@ export function ShelfLifeSheet({
               onClick={() =>
                 change(
                   fixed ? setShelfLifeCommand(shelfLife, null) : forgetShelfLifeCommand(shelfLife),
-                  t("remembers.forgotten", { name: label(shelfLife) }),
+                  t("remembers.forgotten", { name: nameIn(label(shelfLife)) }),
                 )
               }
             >

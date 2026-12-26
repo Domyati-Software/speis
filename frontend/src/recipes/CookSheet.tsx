@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCommands, useFoods, useHousehold } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import { addDays, formatDayMonth, relativeDay, shortNames } from "../ui/model";
 import { Segmented, Tile, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
-import { SheetToast, useToast } from "../ui/toast";
+import { useToast } from "../ui/toast";
 import {
   type CookChoice,
   cookCommands,
@@ -19,8 +20,6 @@ import {
 import { useIngredientName } from "./parts";
 
 const CHOICES: readonly CookChoice[] = ["used_up", "some_left", "not_used"];
-// Leave room for Undo beside the confirmation on narrow screens.
-const MAX_TOAST_NAME_LENGTH = 12;
 
 /** "What did you use?": one row per ingredient at home, and the leftovers for the fridge. */
 export function CookSheet({
@@ -32,6 +31,7 @@ export function CookSheet({
   match: RecipeMatch;
   householdId: string;
   onClose: () => void;
+  /** Leaves for another page. */
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -65,10 +65,8 @@ export function CookSheet({
     send(...commands);
     const undoable = commands.filter((c) => c.type !== "create_food").reverse();
     toast({
-      message:
-        match.recipe.name.length <= MAX_TOAST_NAME_LENGTH
-          ? t("recipes.cook.cooked", { name: match.recipe.name })
-          : t("recipes.cook.cookedShort"),
+      forNextPage: true,
+      message: t("recipes.cook.cooked", { name: nameIn(match.recipe.name) }),
       undo:
         undoable.length > 0
           ? () => {
@@ -84,7 +82,7 @@ export function CookSheet({
       title={t("recipes.cook.title")}
       subtitle={rows.length > 0 && t("recipes.cook.hint")}
       onClose={onClose}
-      above={<SheetToast />}
+      toasts
       guarded={changed}
     >
       <div className="-mx-4 flex min-h-0 flex-col gap-3 overflow-y-auto px-4">

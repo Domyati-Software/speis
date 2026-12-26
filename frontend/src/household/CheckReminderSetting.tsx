@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { State } from "../ui/changes";
 import { Segmented } from "../ui/parts";
 import { PresetNumber, SettingOption } from "./SettingCard";
 
@@ -13,7 +14,7 @@ export function CheckReminderSetting({
   checkEveryDays: number;
   combineCheckWithExpiry: boolean;
   disabled: boolean;
-  onChangeCadence: (days: number) => Promise<boolean>;
+  onChangeCadence: (days: number) => Promise<State>;
   onChangeCombine: (combine: boolean) => void;
 }) {
   const { t } = useTranslation();

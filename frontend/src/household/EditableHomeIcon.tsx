@@ -46,11 +46,12 @@ export function EditableHomeIcon({
         <Sheet title={t("household.pickIcon")} subtitle={homeName} onClose={() => setOpen(false)}>
           <HomeIconPicker
             value={icon}
-            onChange={(next) => {
-              void change(async () => {
-                await updateMembership({ icon: next });
-                setOpen(false);
-              });
+            onChange={async (next) => {
+              const { kind } = await change(
+                (t) => t("ended.change.icon"),
+                () => updateMembership({ icon: next }),
+              );
+              if (kind === "saved") setOpen(false);
             }}
           />
         </Sheet>

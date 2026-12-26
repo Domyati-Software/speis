@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useData, useMe, useStock, useUpdateMe, useUpdateMembership } from "../data/queries";
 import { type PushState, usePush } from "../pwa/push";
+import type { Name, State } from "../ui/changes";
 import { FirstCheck } from "../ui/FirstCheck";
 import { Icon } from "../ui/Icon";
 import { formatDayMonth } from "../ui/model";
@@ -128,13 +129,14 @@ export function Reminder({ householdId }: { householdId: string }) {
   const [confirming, setConfirming] = useState(false);
   const household = me?.households.find((h) => h.id === householdId);
   if (!me || !household) return null;
-  async function act(action: () => Promise<unknown>): Promise<boolean> {
+  async function act(
+    action: () => Promise<unknown>,
+    what: Name = (t) => t("ended.change.reminders"),
+  ): Promise<State> {
     setBusy(true);
-    try {
-      return await change(action);
-    } finally {
-      setBusy(false);
-    }
+    const state = await change(what, action);
+    setBusy(false);
+    return state;
   }
   return (
     <section className="flex flex-col gap-2.5">
@@ -143,8 +145,8 @@ export function Reminder({ householdId }: { householdId: string }) {
           <PushRow
             state={push.state}
             busy={busy}
-            onAllow={() => act(push.allow)}
-            onSignUp={() => act(push.signUp)}
+            onAllow={() => act(push.allow, (t) => t("ended.change.push"))}
+            onSignUp={() => act(push.signUp, (t) => t("ended.change.push"))}
           />
         </SettingCard>
       )}

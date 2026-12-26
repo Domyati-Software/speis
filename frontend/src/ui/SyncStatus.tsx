@@ -36,7 +36,7 @@ export function SyncStatus({ inline = false }: { inline?: boolean }) {
           className={
             inline
               ? "shrink-0 self-center first:mt-[env(safe-area-inset-top)]"
-              : "pointer-events-none fixed inset-x-0 bottom-[calc(var(--toast-offset,104px)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-end px-3"
+              : "pointer-events-none fixed inset-x-0 bottom-[calc(var(--sync-offset,104px)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-end px-3"
           }
         >
           <output className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-chip px-2.5 text-xs font-extrabold text-chip-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]">

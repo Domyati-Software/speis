@@ -38,7 +38,7 @@ import {
 import { haptic } from "../../../ui/haptics";
 import type { FoodChoice, Household, IsoDate, Location, StockItem } from "../../../ui/model";
 import { EmptyState, useLotName, useToday } from "../../../ui/parts";
-import { SheetToast, useDismissToast, useRestockActions, useToast } from "../../../ui/toast";
+import { useRestockActions, useToasts } from "../../../ui/toast";
 
 type CheckSearch = { unsure?: boolean; scope?: "all"; location?: string };
 
@@ -224,8 +224,7 @@ function CheckRunner({
   const { sessionKey, scope } = mode;
   const { t } = useTranslation();
   const { send, undo } = useCommands(householdId);
-  const toast = useToast();
-  const dismissToast = useDismissToast();
+  const { show: toast, dismissCommand: dismissToast } = useToasts();
   const restock = useRestockActions(householdId);
   const lotName = useLotName();
 
@@ -353,19 +352,12 @@ function CheckRunner({
     }
     if (active.pendingReversal || !hasSessionAnswer(active.session, commandId)) return;
     setRun(key, { ...active, pendingReversal: true });
-    try {
-      await undo(commandId);
-    } catch {
-      const latest = getRun(key);
-      if (latest && latest.session.runId === runId) {
-        setRun(key, { ...latest, pendingReversal: false });
-      }
-      return;
-    }
+    const undone = await undo(commandId).catch(() => false);
     const latest = getRun(key);
     if (!latest || latest.session.runId !== runId) return;
+    // An answer that still stands keeps its place in the check.
     setRun(key, {
-      session: undoSessionAnswer(latest.session, commandId),
+      session: undone ? undoSessionAnswer(latest.session, commandId) : latest.session,
       pendingReversal: false,
     });
   };
@@ -495,18 +487,13 @@ function CheckRunner({
               locationRemaining={locationRemaining}
             />
           </div>
-          <div>
-            <div className="-mx-4 flex justify-center">
-              <SheetToast />
-            </div>
-            <CheckActions
-              householdId={householdId}
-              item={current.item}
-              onAnswer={answer}
-              onStepBack={onStepBack}
-              onSkip={skip}
-            />
-          </div>
+          <CheckActions
+            householdId={householdId}
+            item={current.item}
+            onAnswer={answer}
+            onStepBack={onStepBack}
+            onSkip={skip}
+          />
         </>
       ) : total > 0 ? (
         <CheckDone

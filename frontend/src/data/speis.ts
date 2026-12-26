@@ -150,6 +150,7 @@ export interface SpeisData {
   pushKey(): Promise<string | null>;
   signUpForPush(subscription: Schemas["NewSubscription"]): Promise<void>;
   signOffPush(endpoint: string): Promise<void>;
-  signOut(): Promise<void>;
+  /** Stops trying once `gaveUp` says so. */
+  signOut(gaveUp: AbortSignal): Promise<void>;
   deleteAccount(): Promise<void>;
 }

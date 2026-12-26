@@ -8,6 +8,7 @@ import { codeTail } from "../data/map";
 import { useHousehold, useRememberedLinks } from "../data/queries";
 import type { Command } from "../data/speis";
 import { Icon } from "./Icon";
+import { nameIn } from "./messageName";
 import type { FoodChoice, LinkKey, RememberedLink, StockItem } from "./model";
 import { useName } from "./parts";
 import { Sheet } from "./Sheet";
@@ -159,11 +160,11 @@ export function FixLotSheet({
   const pick = (food: FoodChoice) =>
     food.id === item.foodId
       ? onClose()
-      : move(food.id, t("fix.moved", { name: what, food: name(food.names) }));
+      : move(food.id, t("fix.moved", { name: nameIn(what), food: nameIn(name(food.names)) }));
   const addNew = (product: NewProductAdd) =>
     move(
       product.create.id,
-      t("fix.moved", { name: what, food: product.create.name }),
+      t("fix.moved", { name: nameIn(what), food: nameIn(product.create.name) }),
       creationCommands(product),
     );
 
@@ -193,7 +194,7 @@ export function FixLotSheet({
       onCreate={setCreating}
       onClose={onClose}
     >
-      <NotFoodButton onClick={() => move(null, t("fix.notFood", { name: what }))} />
+      <NotFoodButton onClick={() => move(null, t("fix.notFood", { name: nameIn(what) }))} />
     </FixSearchSheet>
   );
 }

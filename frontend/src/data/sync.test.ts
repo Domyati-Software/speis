@@ -2,8 +2,17 @@ import { QueryClient } from "@tanstack/react-query";
 import { get, update } from "idb-keyval";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api";
+import { toMe } from "./map";
 import type { ApiMe, ApiRecipe, ApiStock, Command, ReceiptLink } from "./speis";
-import { createSync, keys, type OutboxEntry, restoreCachedMe, type SyncData } from "./sync";
+import {
+  type CommandEnd,
+  createSync,
+  keys,
+  type OutboxEntry,
+  receiveProfile,
+  restoreCachedMe,
+  type SyncData,
+} from "./sync";
 
 let saved: OutboxEntry[];
 vi.mock("idb-keyval", () => ({
@@ -836,6 +845,26 @@ it("shares an account check and retries failed confirmation on reconnect", async
   expect(send).toHaveBeenCalledTimes(3);
 });
 
+it("reads the account again when a setting was saved during the read", async () => {
+  const client = new QueryClient();
+  let answerOld!: (me: ApiMe) => void;
+  const old = new Promise<ApiMe>((resolve) => {
+    answerOld = resolve;
+  });
+  const saved = { ...user(), digest_times: ["12:45"] };
+  const me = vi.fn<SyncData["me"]>().mockReturnValueOnce(old).mockResolvedValue(saved);
+  const sync = createSync({ ...api, me }, client, "anna");
+  client.setQueryData(keys.me, toMe(user()));
+
+  const read = sync.me();
+  receiveProfile(client, toMe(saved), () => toMe(saved));
+  answerOld(user());
+
+  expect(await read).toBe(saved);
+  expect(client.getQueryData(keys.me)).toMatchObject({ digestTimes: ["12:45"] });
+  expect(me).toHaveBeenCalledTimes(2);
+});
+
 it("only evicts household queries when membership changes", () => {
   const { sync, queryClient } = setUp();
   queryClient.setQueryData(["unrelated", "former"], 42);
@@ -963,4 +992,133 @@ it("resolves sync.undo only after local offline cancellation updates entries and
   expect(notifiedEmpty).toBe(true);
   expect(sync.entries()).toEqual([]);
   expect(saved).toEqual([]);
+});
+
+/** What `sync` told of its commands. */
+function endsOf(sync: ReturnType<typeof createSync>) {
+  const ends: CommandEnd[] = [];
+  sync.onResult((end) => ends.push(end));
+  return ends;
+}
+
+describe("a refused command", () => {
+  it.each([400, 413, 422])("is told when the server answers it alone with %i", async (status) => {
+    const send = vi.fn(async (_: string, commands: Command[]) => {
+      if (commands.some(({ id }) => id === "bad")) throw new ApiError(status, null);
+      return commands.map(({ id }) => ({ id, status: "applied" as const, reason: null }));
+    });
+    const sync = tab({ ...api, send });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "bad" } }]);
+    await sync.settled();
+    expect(ends).toEqual([
+      { id: add.id, status: "applied", reason: null },
+      { id: "bad", status: "rejected", reason: null },
+    ]);
+    expect(await sync.hasUnsent()).toBe(false);
+  });
+
+  it("is told for each command of a request that the server refuses for good", async () => {
+    const sync = tab({
+      ...api,
+      send: async () => {
+        throw new ApiError(410, null);
+      },
+    });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }, { command: { ...add, id: "second" } }]);
+    await sync.settled();
+    expect(ends).toEqual([
+      { id: add.id, status: "rejected", reason: null },
+      { id: "second", status: "rejected", reason: null },
+    ]);
+    expect(sync.entries()).toEqual([]);
+  });
+
+  const refusals: Record<string, SyncData["send"]> = {
+    "in its answer": async (_, commands) =>
+      commands.map(({ id }) => ({ id, status: "rejected", reason: "stock_changed" })),
+    "as one it cannot read": async () => {
+      throw new ApiError(422, null);
+    },
+    "for good": async () => {
+      throw new ApiError(410, null);
+    },
+  };
+
+  it.each(Object.entries(refusals))(
+    "%s is told once and stops counting, and one whose undo is refused counts again",
+    async (_, refuse) => {
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      let send: SyncData["send"] = async (_, commands) =>
+        commands.map(({ id }) => ({ id, status: "applied", reason: null }));
+      const sync = tab({ ...api, send: (id, commands) => send(id, commands) });
+      sync.enqueue(HOUSEHOLD, [{ command: add }]);
+      await sync.settled();
+      const ends = endsOf(sync);
+      send = refuse;
+
+      sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "refused" } }]);
+      expect(sync.stands("refused")).toBe(true);
+      await sync.settled();
+      expect(sync.stands("refused")).toBe(false);
+      expect(ends).toEqual([expect.objectContaining({ id: "refused", status: "rejected" })]);
+
+      await sync.undo(HOUSEHOLD, add.id);
+      expect(sync.stands(add.id)).toBe(false);
+      const undo = sync.entries()[0]?.command.id;
+      await sync.settled();
+      expect(sync.stands(add.id)).toBe(true);
+      expect(ends.slice(1)).toEqual([expect.objectContaining({ id: undo, status: "rejected" })]);
+    },
+  );
+
+  it("is not told when it only could not be sent", async () => {
+    const sync = tab({
+      ...api,
+      send: async () => {
+        throw new ApiError(503, null);
+      },
+    });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await sync.settled();
+    expect(ends).toEqual([]);
+    expect(await sync.hasUnsent()).toBe(true);
+  });
+});
+
+describe("while the server ends the session", () => {
+  it("sends what waits, and takes neither a new command nor an undo", async () => {
+    let offline = true;
+    const send = vi.fn(async () => {
+      if (offline) throw new TypeError("offline");
+      return [];
+    });
+    const sync = tab({ ...api, send });
+    const ends = endsOf(sync);
+    sync.enqueue(HOUSEHOLD, [{ command: add }]);
+    await sync.settled();
+    sync.setLeaving(true);
+    sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "a" } }, { command: { ...add, id: "b" } }]);
+    // Whoever sent them says first that it is done.
+    expect(ends).toEqual([]);
+    expect(await sync.undo(HOUSEHOLD, add.id)).toBe(false);
+    expect(ends).toEqual([
+      { status: "too_late", ids: ["a", "b"] },
+      { status: "not_undone", id: add.id },
+    ]);
+    expect(sync.entries().map(({ command }) => command.id)).toEqual([add.id]);
+    expect(["a", "b", add.id].map(sync.stands)).toEqual([false, false, true]);
+    offline = false;
+    await sync.flush();
+    expect(send).toHaveBeenLastCalledWith(HOUSEHOLD, [add]);
+    expect(saved).toEqual([]);
+
+    sync.setLeaving(false);
+    sync.enqueue(HOUSEHOLD, [{ command: { ...add, id: "c" } }]);
+    await sync.settled();
+    expect(send).toHaveBeenLastCalledWith(HOUSEHOLD, [{ ...add, id: "c" }]);
+  });
 });

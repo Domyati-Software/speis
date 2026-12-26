@@ -17,6 +17,7 @@ import {
   SAVE_LABELS,
   usagePercent,
 } from "../../../../ui/impactFormat";
+import { nameIn } from "../../../../ui/messageName";
 import { type FoodChoice, formatDate, type IsoDate } from "../../../../ui/model";
 import { Back, TabPage } from "../../../../ui/Page";
 import {
@@ -438,7 +439,7 @@ function ShortenButton({ householdId, fix }: { householdId: string; fix: ShelfLi
           undoable(
             setShelfLifeCommand(fix, fix.days),
             t("shelfLife.fixed", {
-              name: `${name(fix.food.names)} · ${fix.location.name}`,
+              name: nameIn(`${name(fix.food.names)} · ${fix.location.name}`),
               duration: t("badge.days", { count: fix.days }),
             }),
           )

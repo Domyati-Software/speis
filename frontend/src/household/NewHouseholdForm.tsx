@@ -2,7 +2,9 @@ import { useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMyHouseholds } from "../data/queries";
+import { mayBeSaved } from "../ui/changes";
 import { firstUnusedHomeIcon, HomeIconPicker } from "../ui/HomeIcon";
+import { nameIn } from "../ui/messageName";
 import type { HomeIcon } from "../ui/model";
 import { NameForm } from "../ui/NameForm";
 import { useServerChange } from "./parts";
@@ -14,7 +16,7 @@ export function NewHouseholdForm({
 }: {
   usedIcons: readonly HomeIcon[];
   onCancel: () => void;
-  onCreated?: () => void;
+  onCreated: () => void;
 }) {
   const { t } = useTranslation();
   const mine = useMyHouseholds();
@@ -31,13 +33,16 @@ export function NewHouseholdForm({
         submitLabel={t("household.create")}
         onCancel={onCancel}
         onSubmit={async (name) => {
-          let id = "";
-          const created = await change(async () => {
-            id = await mine.create(name, icon);
-          });
-          if (!created) return;
-          onCreated?.();
-          await router.navigate({ to: "/h/$householdId", params: { householdId: id } });
+          let householdId = "";
+          const state = await change(
+            (t) => t("ended.change.create", { name: nameIn(name) }),
+            async () => {
+              householdId = await mine.create(name, icon);
+            },
+          );
+          if (mayBeSaved(state)) onCreated();
+          if (state.kind === "saved")
+            await router.navigate({ to: "/h/$householdId", params: { householdId } });
         }}
       />
     </div>

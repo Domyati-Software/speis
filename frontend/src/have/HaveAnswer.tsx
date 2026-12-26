@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { confirmCommand, shoppingAddCommand, takeOutCommand } from "../data/commands";
 import { useCommands, useHistory, useRecipes, useShopping, useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import {
   daysBetween,
   durationLabel,
@@ -207,7 +208,7 @@ function Unsure({
     const commands = lots.map((lot) => takeOutCommand(lot, "eaten", lot.units));
     send(...commands);
     toast({
-      message: t("recipes.have.goneDone", { name: label }),
+      message: t("recipes.have.goneDone", { name: nameIn(label) }),
       undo: () => {
         for (const command of [...commands].reverse()) undo(command.id);
       },
@@ -327,7 +328,7 @@ function No({
             onAct();
             undoable(
               shoppingAddCommand({ food_id: food.id }),
-              t("recipes.detail.addedOne", { name: label }),
+              t("recipes.detail.addedOne", { name: nameIn(label) }),
             );
           }}
           className="pressable action-primary"
@@ -391,7 +392,7 @@ function Unknown({ householdId, query }: { householdId: string; query: string })
           onClick={() =>
             undoable(
               shoppingAddCommand({ text: query }),
-              t("recipes.detail.addedOne", { name: query }),
+              t("recipes.detail.addedOne", { name: nameIn(query) }),
             )
           }
           className="pressable action-primary"

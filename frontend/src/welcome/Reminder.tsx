@@ -39,10 +39,13 @@ export function Reminder({
       () => true,
       () => false,
     );
-    const saved = await change(() => updateMe({ digest_times: times }));
+    const { kind } = await change(
+      (t) => t("ended.change.reminders"),
+      () => updateMe({ digest_times: times }),
+    );
     setBusy(false);
     setFailed(!connected);
-    if (saved && connected) onDone();
+    if (kind === "saved" && connected) onDone();
   };
 
   return (
@@ -110,7 +113,7 @@ export function Reminder({
           onChange={(next) => {
             setPreview(next.find((time) => !times.includes(time)) ?? next[0]);
             setTimes(next);
-            return true;
+            return { kind: "saved" };
           }}
         />
       </div>

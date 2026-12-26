@@ -8,6 +8,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -29,6 +30,33 @@ const open: Open[] = [];
 /** Counts sheets as they open, to tell one sheet replacing another from a sheet that closes. */
 let opened = 0;
 
+const tabStops = (root: Element | null) =>
+  [...(root?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(
+    (element) => element.offsetParent !== null,
+  );
+
+/** Tab goes round the sheet and through the buttons of a toast, which lies above it. */
+function goRound(event: KeyboardEvent, dialog: HTMLElement) {
+  if (event.key !== "Tab" || event.defaultPrevented) return;
+  const back = event.shiftKey;
+  const toasts = document.querySelector("[data-toasts]");
+  const active = document.activeElement ?? document.body;
+  const here = [dialog, toasts].find((part) => part?.contains(active));
+  // Focus is in something else that is modal, such as the camera.
+  if (!here && active !== document.body) return;
+  const ahead = back ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+  if (here && tabStops(here).some((stop) => active.compareDocumentPosition(stop) & ahead)) return;
+  const parts = (here === dialog) === back ? [dialog, toasts] : [toasts, dialog];
+  const round = parts.flatMap(tabStops);
+  if (back) round.reverse();
+  // The buttons of a toast do not take focus below a modal that the browser itself opened.
+  const next = [...round, dialog].find((stop) => {
+    stop.focus();
+    return document.activeElement === stop;
+  });
+  if (next) event.preventDefault();
+}
+
 /** A sheet over the page. Closes on Escape, browser Back, the backdrop and its Close button.
  * Its head reads the same on every sheet: what it is about, the question, one quiet line. */
 export function Sheet({
@@ -45,7 +73,7 @@ export function Sheet({
   children,
   tall = false,
   surface = "canvas",
-  above,
+  toasts = false,
 }: {
   /** The heading, beside the round Close button. It names the dialog. */
   title: ReactNode;
@@ -73,10 +101,13 @@ export function Sheet({
   children: ReactNode;
   tall?: boolean;
   surface?: "canvas" | "card";
-  above?: ReactNode;
+  /** Toasts appear while this sheet is open, so it leaves room for one above it. It does so without
+   * being asked when a toast is there as it opens. */
+  toasts?: boolean;
 }) {
   const { t } = useTranslation();
   useOverlay(onClose, { history });
+  const [room] = useState(() => toasts || document.querySelector("[data-toasts] > *") !== null);
   const host = use(SheetHost) ?? (typeof document === "undefined" ? null : document.body);
   const titleId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -95,6 +126,10 @@ export function Sheet({
     if (!dialog) return;
     const self: Open = { panel: dialog, returnTo: opener.current ?? null };
     open.push(self);
+    const onKey = (event: KeyboardEvent) => {
+      if (open.at(-1) === self) goRound(event, dialog);
+    };
+    window.addEventListener("keydown", onKey);
     if (!dialog.contains(document.activeElement)) {
       const target =
         dialog.querySelector<HTMLElement>("[data-autofocus]") ??
@@ -106,6 +141,7 @@ export function Sheet({
       target.focus({ preventScroll: true });
     }
     return () => {
+      window.removeEventListener("keydown", onKey);
       open.splice(open.indexOf(self), 1);
       queueMicrotask(() => {
         // Strict Mode replays this effect while the sheet is still open.
@@ -129,38 +165,11 @@ export function Sheet({
     if (!panel.current?.contains(document.activeElement)) heading.current?.focus();
   }, [title]);
 
-  const trapTab = (event: React.KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "Tab") return;
-    const dialog = panel.current;
-    if (!dialog) return;
-    const focusables = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-      (el) => el.offsetParent !== null,
-    );
-    if (focusables.length === 0) {
-      event.preventDefault();
-      dialog.focus();
-      return;
-    }
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (!first || !last) return;
-    if (event.shiftKey) {
-      const active = document.activeElement;
-      if (active === first || active === dialog || !dialog.contains(active)) {
-        event.preventDefault();
-        last.focus();
-      }
-    } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
-
   if (!host) return null;
   return createPortal(
     <div
       ref={wrapper}
-      className="fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center"
+      className={`fixed inset-0 z-[60] flex flex-col items-center justify-end sm:justify-center ${room ? "pt-(--toast-room)" : ""}`}
     >
       <button
         type="button"
@@ -170,16 +179,15 @@ export function Sheet({
         onClick={onClose}
         className={`sheet-backdrop absolute inset-0 ${surface === "card" ? "bg-black/40" : "bg-black/45"}`}
       />
-      {above}
       <section
         ref={panel}
+        data-toasts-above=""
         role="dialog"
         aria-modal="true"
         aria-label={label}
         aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
-        onKeyDown={trapTab}
-        className={`relative flex ${above ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        className={`relative flex ${room ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
         <span
           aria-hidden="true"

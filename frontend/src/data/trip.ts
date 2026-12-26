@@ -32,6 +32,12 @@ export function tripDeclinedAt(householdId: string): number | null {
   }
 }
 
+/**
+ * Households whose question about a trip was not answered yet. It waits here while a toast is on
+ * the screen, also when the person looks at another page meanwhile.
+ */
+export const openTripQuestions = new Set<string>();
+
 export function declineTrip(householdId: string, now = Date.now()) {
   try {
     localStorage.setItem(key(householdId), String(now));

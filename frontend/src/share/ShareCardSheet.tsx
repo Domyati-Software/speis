@@ -4,7 +4,7 @@ import { Icon } from "../ui/Icon";
 import { PrimaryButton, useLanguage } from "../ui/parts";
 import { RescuedFoodList } from "../ui/RescuedMosaic";
 import { Sheet } from "../ui/Sheet";
-import { SheetToast, useToast } from "../ui/toast";
+import { useToast } from "../ui/toast";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -84,14 +84,7 @@ export function ShareCardSheet({
   const save = () => file && saveFile(file);
 
   return (
-    <Sheet
-      title={title}
-      subtitle={subtitle}
-      surface="card"
-      focus="close"
-      onClose={onClose}
-      above={<SheetToast />}
-    >
+    <Sheet title={title} subtitle={subtitle} surface="card" focus="close" onClose={onClose} toasts>
       {picture.state === "failed" ? (
         <p role="alert" className="m-0 py-8 text-center text-base font-semibold text-ink-2">
           {t("shareCard.failed")}

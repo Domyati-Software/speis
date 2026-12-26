@@ -5,6 +5,7 @@ import { useFoodMap, useStock } from "../data/queries";
 import { assessLot, buildDriftIndex } from "./drift";
 import { Icon } from "./Icon";
 import { formatMoney } from "./impactFormat";
+import { nameIn } from "./messageName";
 import { daysBetween, relativeDay, type StockItem } from "./model";
 import {
   LevelBars,
@@ -75,12 +76,13 @@ export function ShoppingStockSheet({
     const command = shoppingStockCommand(check, drafts, action, visible);
     const removed = action === "ranOut" || action === "spoiled" ? total : total - left;
     onClose();
+    const marked = nameIn(name);
     if (command.purchase?.action === "skip") {
       undoable(command, {
-        message: t("shopping.stock.skipped", { name }),
+        message: t("shopping.stock.skipped", { name: marked }),
         onSaving: (saving) =>
           t("shopping.stock.savedAmount", {
-            name,
+            name: marked,
             price: formatMoney(saving.value_cents, saving.currency, language, !saving.exact),
           }),
       });
@@ -88,10 +90,10 @@ export function ShoppingStockSheet({
     }
     const message =
       action === "skip"
-        ? t("shopping.stock.updated", { name })
+        ? t("shopping.stock.updated", { name: marked })
         : removed > 0
-          ? t("shopping.stock.removed", { name, count: removed })
-          : t("shopping.added", { name });
+          ? t("shopping.stock.removed", { name: marked, count: removed })
+          : t("shopping.added", { name: marked });
     undoable(command, message);
   }
 

@@ -507,21 +507,6 @@ input[type="search"]::-webkit-search-cancel-button {
   }
 }
 
-/* Leave space for the result and Undo alongside long German varieties. */
-@media (max-width: 26rem) {
-  .check-shell [role="status"] {
-    gap: 4px;
-    padding: 6px 4px 6px 12px;
-    font-size: 13px;
-  }
-  .check-shell [role="status"] > svg {
-    display: none;
-  }
-  .check-shell [role="status"] button {
-    padding-inline: 8px;
-  }
-}
-
 .disclosure-chevron {
   transition: transform 200ms var(--ease-out);
 }

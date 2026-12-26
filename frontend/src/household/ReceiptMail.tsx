@@ -13,7 +13,9 @@ import {
   useReceiptMailboxes,
 } from "../data/queries";
 import type { ApiForwardingRequest } from "../data/speis";
+import { mayBeSaved } from "../ui/changes";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import { SwitchRow } from "../ui/parts";
 import { useToast } from "../ui/toast";
 import { useOnline } from "../ui/useOnline";
@@ -109,45 +111,39 @@ function OtherMailboxes({ householdId }: { householdId: string }) {
   const change = useServerChange();
   const { mailboxes, add, remove } = useReceiptMailboxes(householdId);
   const [address, setAddress] = useState("");
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
-  const visible = mailboxes.filter((mailbox) => !hidden.has(mailbox));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = address.trim();
     if (!trimmed || add.isPending) return;
-    if (await change(() => add.mutateAsync(trimmed))) setAddress("");
+    if (
+      mayBeSaved(
+        await change(
+          (t) => t("ended.change.mailboxAdd", { name: nameIn(trimmed) }),
+          () => add.mutateAsync(trimmed),
+        ),
+      )
+    )
+      setAddress("");
   };
   const drop = (mailbox: string) => {
-    setHidden((current) => new Set(current).add(mailbox));
-    const restore = () =>
-      setHidden((current) => {
-        const next = new Set(current);
-        next.delete(mailbox);
-        return next;
-      });
+    const name = nameIn(mailbox);
     toast({
-      message: t("household.receiptMail.mailboxes.removed", { email: mailbox }),
-      undo: restore,
-      commit: () => {
-        void change(() => remove.mutateAsync(mailbox)).then((ok) => {
-          if (!ok) restore();
-        });
-      },
+      message: t("household.receiptMail.mailboxes.removed", { email: name }),
+      change: { what: (t) => t("ended.change.mailbox", { name }), ...remove(mailbox) },
     });
   };
   return (
     <div className="flex flex-col gap-2 border-divider border-t px-3.5 py-3">
       <p className="m-0 text-sm font-bold">{t("household.receiptMail.mailboxes.title")}</p>
       <p className={HINT_TEXT}>{t("household.receiptMail.mailboxes.hint")}</p>
-      {visible.length > 0 && (
+      {mailboxes.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {visible.map((mailbox) => (
+          {mailboxes.map((mailbox) => (
             <li key={mailbox} className="flex min-h-11 items-center gap-2">
               <span className="min-w-0 flex-1 break-all text-sm font-semibold">{mailbox}</span>
               <IconButton
                 icon="bin"
                 label={t("household.receiptMail.mailboxes.remove", { email: mailbox })}
-                disabled={remove.isPending}
                 onClick={() => drop(mailbox)}
               />
             </li>
@@ -197,7 +193,12 @@ function Forwarding({
   const card = (request: ApiForwardingRequest) => (
     <ForwardingRequest
       request={request}
-      done={() => void change(() => done.mutateAsync(request.id))}
+      done={() =>
+        void change(
+          (t) => t("ended.change.forwarding"),
+          () => done.mutateAsync(request.id),
+        )
+      }
       pending={done.isPending}
     />
   );
@@ -232,11 +233,9 @@ export function useOfferedReceiptMail(householdId: string) {
 export function ReceiptMail({ householdId }: { householdId: string }) {
   const { t } = useTranslation();
   const toast = useToast();
-  const change = useServerChange();
   const copy = useCopy();
   const mail = useOfferedReceiptMail(householdId);
-  const { replace } = useReceiptAddress(householdId);
-  const [replacing, setReplacing] = useState(false);
+  const { replace, pending } = useReceiptAddress(householdId);
   if (mail === null) {
     return <Navigate to="/h/$householdId/settings" params={{ householdId }} replace />;
   }
@@ -245,13 +244,9 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
   const guide = guideFor(email);
 
   const renew = () => {
-    setReplacing(true);
     toast({
       message: t("household.receiptMail.replaced"),
-      undo: () => setReplacing(false),
-      commit: () => {
-        void change(() => replace.mutateAsync()).finally(() => setReplacing(false));
-      },
+      change: { what: (t) => t("ended.change.address"), ...replace() },
     });
   };
 
@@ -268,6 +263,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              disabled={pending}
               onClick={() => void copy(address, t("household.receiptMail.copied"))}
               className={SMALL_BUTTON}
             >
@@ -276,7 +272,7 @@ export function ReceiptMail({ householdId }: { householdId: string }) {
             </button>
             <button
               type="button"
-              disabled={replace.isPending || replacing}
+              disabled={pending}
               onClick={renew}
               data-tone="quiet"
               className="pressable action-text"

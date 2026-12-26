@@ -32,6 +32,36 @@ export async function signIn(page: Page, name?: string): Promise<string> {
   return new URL(page.url()).pathname.split("/")[2] as string;
 }
 
+/** Lets someone new join the households, each with a fresh invite code. */
+export async function join(
+  page: Page,
+  browser: Browser,
+  householdIds: string | string[],
+  name: string,
+) {
+  const codes = await page.evaluate(
+    (ids) =>
+      Promise.all(
+        ids.map(async (id) => {
+          const response = await fetch(`/api/households/${id}/invites`, { method: "POST" });
+          return (await response.json()).code as string;
+        }),
+      ),
+    [householdIds].flat(),
+  );
+  const context = await browser.newContext({ locale: "de-DE" });
+  const guest = await context.newPage();
+  await signUp(guest, name);
+  for (const code of codes) {
+    const status = await guest.evaluate(
+      async (code) => (await fetch(`/api/invites/${code}/accept`, { method: "POST" })).status,
+      code,
+    );
+    expect(status).toBe(201);
+  }
+  await context.close();
+}
+
 /** Shows the page the signed-in person's address at gmail.com instead of dev.localhost, the only
  * domain dev sign-in makes; the server keeps the real address. */
 export async function asGmail(page: Page) {
@@ -260,11 +290,16 @@ export async function forwardFrom(
  */
 export async function readReceipt(page: Page, ...items: string[]): Promise<Locator> {
   await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  // The server starts its reader with the first receipt, and a busy machine takes long for that.
+  const read = page.waitForResponse(
+    (response) => response.request().method() === "POST" && /\/receipts\?/.test(response.url()),
+  );
   await page.getByLabel("Kassenbon einlesen").setInputFiles({
     name: "ebon.pdf",
     mimeType: "application/pdf",
     buffer: receiptPdf(...items),
   });
+  await read;
   const list = page.getByRole("region", { name: "Kassenbon", exact: true });
   await expect(list).toBeVisible();
   return list;
@@ -439,6 +474,67 @@ export async function chooseLanguage(page: Page, language: "Deutsch" | "English"
   );
   await page.getByRole("button", { name: language, exact: true }).click();
   expect((await saved).ok()).toBe(true);
+}
+
+/**
+ * Holds the server's answer to the next commands back until `answer`. `sent` lists every command
+ * from then on, in the app's order: it sends the next one once the last is answered. Wait for
+ * `arrived` before a finger goes down, because a finger held for long makes no click. With `reject`
+ * the answer says that the server did not take the commands.
+ */
+export async function holdAnswer(page: Page, { reject = false } = {}) {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  let answered = false;
+  const sent: string[] = [];
+  await page.route("**/commands", async (route) => {
+    const first = sent.length === 0;
+    const commands: { id: string; type: string }[] = route.request().postDataJSON();
+    sent.push(...commands.map((command) => command.type));
+    if (!first) return route.continue();
+    const response = await route.fetch();
+    answered = true;
+    await held;
+    if (!reject) return route.fulfill({ response });
+    const results = commands.map(({ id }) => ({ id, status: "rejected", reason: "stock_changed" }));
+    await route.fulfill({ response, json: results });
+  });
+  return { sent, answer, arrived: () => expect.poll(() => answered).toBe(true) };
+}
+
+export type Point = { x: number; y: number };
+
+/** A finger on the screen. Its click goes to whatever is under it when it lifts, as on a phone. */
+export async function finger(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel",
+    ...touchPoints: (Point & { id: number })[]
+  ) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  return {
+    /** Puts the finger down, and a second one if it says where. */
+    down: async (at: Point, second?: Point) => {
+      await touch("touchStart", { ...at, id: 0 });
+      if (second) await touch("touchStart", { ...at, id: 0 }, { ...second, id: 1 });
+    },
+    move: (to: Point) => touch("touchMove", { ...to, id: 0 }),
+    /** Lifts the second finger. The first one stays down. */
+    liftSecond: (at: Point) => touch("touchEnd", { ...at, id: 1 }),
+    up: () => touch("touchEnd"),
+    cancel: () => touch("touchCancel"),
+  };
+}
+
+export async function boxOf(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("nothing to measure");
+  return box;
+}
+
+export function middleOf({ x, y, width, height }: Awaited<ReturnType<typeof boxOf>>): Point {
+  return { x: x + width / 2, y: y + height / 2 };
 }
 
 type Place = "fridge" | "freezer" | "pantry";

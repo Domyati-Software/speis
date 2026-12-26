@@ -1,15 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useHousehold, useHouseholdAdmin, useMe, useSignOut } from "../../../../data/queries";
+import { useHousehold, useHouseholdAdmin, useMe } from "../../../../data/queries";
 import { EditableHomeIcon } from "../../../../household/EditableHomeIcon";
 import { useServerChange } from "../../../../household/parts";
 import { type Group, SECTIONS } from "../../../../household/sections";
 import { Icon } from "../../../../ui/Icon";
+import { nameIn } from "../../../../ui/messageName";
 import { DEFAULT_HOME_ICON, type Household } from "../../../../ui/model";
 import { NameForm } from "../../../../ui/NameForm";
 import { Back, TabPage } from "../../../../ui/Page";
 import { PageTitle, SectionTitle, SkeletonList } from "../../../../ui/parts";
+import { useSignOut } from "../../../../ui/useSignOut";
 
 export const Route = createFileRoute("/h/$householdId/_tabs/settings")({
   component: HouseholdSettings,
@@ -20,7 +22,7 @@ function HouseholdSettings() {
   const { t } = useTranslation();
   const { householdId } = Route.useParams();
   const household = useHousehold(householdId).data;
-  const signOutAndForget = useSignOut();
+  const { signOut: signOutAndForget, leaving } = useSignOut();
   const navigate = useNavigate();
 
   const signOut = async () => {
@@ -67,8 +69,9 @@ function HouseholdSettings() {
 
       <button
         type="button"
+        aria-busy={leaving}
         onClick={() => void signOut()}
-        className="pressable flex min-h-12 items-center justify-center gap-2 surface-group md:self-end md:px-8 text-base font-extrabold text-ink"
+        className="pressable aria-busy:opacity-50 flex min-h-12 items-center justify-center gap-2 surface-group md:self-end md:px-8 text-base font-extrabold text-ink"
       >
         <Icon name="logout" />
         {t("household.signOut")}
@@ -109,7 +112,11 @@ function Title({ household }: { household: Household }) {
         submitLabel={t("common.save")}
         onCancel={() => setRenaming(false)}
         onSubmit={async (name) => {
-          if (await change(() => admin.rename(name))) setRenaming(false);
+          const { kind } = await change(
+            (t) => t("ended.change.rename", { name: nameIn(household.name) }),
+            () => admin.rename(name),
+          );
+          if (kind === "saved") setRenaming(false);
         }}
       />
     );
