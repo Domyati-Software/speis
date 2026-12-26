@@ -883,6 +883,10 @@ for (const [language, words] of Object.entries(LONG_NAMES))
           text === "doubled" ? "32px" : "16px",
         );
         await expect(page.getByRole("link", { name: words.unsure })).toBeVisible();
+        // The saved names come first, and the second round only swaps the two.
+        await expect(group.locator('[data-storage="fridge"]')).toHaveAccessibleName(
+          `${fridge} · 3`,
+        );
         await expect(heading(fridge as string)).toBeVisible();
         await fits("sheet closed");
         // Room for a word or two of what someone looks for.
