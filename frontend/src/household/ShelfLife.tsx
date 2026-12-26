@@ -166,7 +166,10 @@ export function ShelfLifeSheet({
                   aria-describedby={!valid ? "shelf-life-range" : undefined}
                   onFocus={(event) => event.currentTarget.select()}
                   onChange={(event) => setInput(event.target.value)}
-                  style={{ minWidth: roomFor(String(MAX_FIXED_DAYS)) }}
+                  onBlur={() => valid && setInput(String(days))}
+                  maxLength={5}
+                  // Always the same width, so leaving the field moves no button.
+                  style={{ minWidth: roomFor("00000") }}
                   className="h-11 w-18 rounded-xl border border-line bg-canvas text-center text-xl font-extrabold tabular-nums outline-none focus:border-focus focus:ring-1 focus:ring-focus aria-invalid:border-danger"
                 />
               </Stepper>

@@ -8,14 +8,14 @@ export const SLOP = 8;
 export const HOLDABLE = "select-none [-webkit-touch-callout:none]";
 
 /** A finger, pen or mouse button that is down, and what it went down on. */
-type Held = { pointer: number; on: EventTarget };
+type Held = { pointer: number; kind: string; on: EventTarget };
 
 /**
  * What the hold opened can lie under the finger by now, and the lift would press it. So the rest of
  * this touch does nothing anywhere: not its moves, not its lift, not the context menu that some
- * browsers add. The next touch is a new one.
+ * browsers add. Another pointer and the keys work meanwhile, and the next touch is a new one.
  */
-function dropRest({ pointer, on }: Held) {
+function dropRest({ pointer, kind, on }: Held) {
   const rest = new AbortController();
   const listening = { capture: true, signal: rest.signal };
   let lifted = false;
@@ -36,14 +36,30 @@ function dropRest({ pointer, on }: Held) {
     },
     listening,
   );
-  // The click of a mouse follows its lift at once, or never comes.
-  window.addEventListener("click", (event) => !lifted && drop(event), listening);
+  // The click of a mouse follows its lift at once, or never comes. A browser that does not say whose
+  // click it is may mean this one.
+  window.addEventListener(
+    "click",
+    (event) => {
+      const by = (event as Partial<globalThis.PointerEvent>).pointerId ?? pointer;
+      if (!lifted && by === pointer) drop(event);
+    },
+    listening,
+  );
   const lift = (event: globalThis.PointerEvent) => {
     if (event.pointerId === pointer) window.setTimeout(() => (lifted = true));
   };
   window.addEventListener("pointerup", lift, listening);
   window.addEventListener("pointercancel", lift, listening);
-  window.addEventListener("pointerdown", (event) => event.isPrimary && rest.abort(), listening);
+  // A second first finger means that the one before is gone, even if nobody saw it lift. A mouse or
+  // a pen says nothing about a finger.
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.isPrimary && (lifted || event.pointerType === kind)) rest.abort();
+    },
+    listening,
+  );
   window.addEventListener("keydown", () => lifted && rest.abort(), listening);
 }
 
@@ -63,9 +79,14 @@ export function useLongPress(onLongPress: (() => void) | null) {
     timer.current = undefined;
     start.current = null;
   };
+  /** Whether the event is of the pointer that is held here. Another one changes nothing about it. */
+  const own = (event: PointerEvent) => held.current?.pointer === event.pointerId;
   const release = () => {
     cancel();
     held.current = null;
+  };
+  const end = (event: PointerEvent) => {
+    if (own(event)) release();
   };
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -80,7 +101,9 @@ export function useLongPress(onLongPress: (() => void) | null) {
   return {
     onPointerDown(event: PointerEvent) {
       if (!event.isPrimary || !onLongPress) return;
-      held.current = { pointer: event.pointerId, on: event.target };
+      const kind = event.pointerType;
+      if (held.current && held.current.kind !== kind) return;
+      held.current = { pointer: event.pointerId, kind, on: event.target };
       if (event.button !== 0) return;
       start.current = { x: event.clientX, y: event.clientY };
       window.clearTimeout(timer.current);
@@ -88,11 +111,12 @@ export function useLongPress(onLongPress: (() => void) | null) {
     },
     onPointerMove(event: PointerEvent) {
       const from = start.current;
-      if (from && Math.hypot(event.clientX - from.x, event.clientY - from.y) > SLOP) cancel();
+      if (!from || !own(event)) return;
+      if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > SLOP) cancel();
     },
-    onPointerUp: release,
-    onPointerCancel: release,
-    onPointerLeave: release,
+    onPointerUp: end,
+    onPointerCancel: end,
+    onPointerLeave: end,
     onContextMenu(event: MouseEvent) {
       if (!onLongPress) return;
       event.preventDefault();

@@ -713,6 +713,15 @@ export async function boxOf(target: Locator) {
   return box;
 }
 
+/** Presses at `part` of the width of a control, wherever it stands at that moment. */
+export async function press(page: Page, by: "finger" | "mouse", control: Locator, part = 0.5) {
+  const { x, y, width, height } = await boxOf(control);
+  const at = [x + width * part, y + height / 2] as const;
+  if (by === "finger") await page.touchscreen.tap(...at);
+  // As long as a real click takes, so the page can redraw in between.
+  else await page.mouse.click(...at, { delay: 60 });
+}
+
 export function middleOf({ x, y, width, height }: Awaited<ReturnType<typeof boxOf>>): Point {
   return { x: x + width / 2, y: y + height / 2 };
 }

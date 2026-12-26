@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { Icon } from "./Icon";
 import { Replay } from "./Replay";
 import { roomFor } from "./roomFor";
@@ -49,17 +49,22 @@ export function Stepper({
 }) {
   const { container, button, count, icon } = styles[size];
   const step = `pressable flex items-center justify-center disabled:opacity-40 ${button}`;
-  const [draft, setDraft] = useState<string | null>(null);
+  /** What is being typed, and the number that Escape and an empty field bring back. */
+  const [typing, setTyping] = useState<{ draft: string; before: number } | null>(null);
+  /** The size of the field that was just left. The number keeps it, so the button that a finger is
+   * already on does not move away from under it. */
+  const [left, setLeft] = useState<CSSProperties>();
   const tick = <Tick value={value} />;
 
-  const commit = () => {
-    if (draft === null) return;
-    const parsed = Number.parseInt(draft, 10);
-    setDraft(null);
-    if (!Number.isNaN(parsed)) {
-      const clamped = Math.min(max, Math.max(min, parsed));
-      if (clamped !== value) onChange(clamped);
-    }
+  /** The number follows the typing, so leaving the field changes nothing around it. */
+  const type = (draft: string, before: number) => {
+    setTyping({ draft, before });
+    const next = draft === "" ? before : Math.min(max, Math.max(min, Number(draft)));
+    if (next !== value) onChange(next);
+  };
+  const leave = ({ offsetWidth, offsetHeight }: HTMLElement) => {
+    setLeft({ minWidth: offsetWidth, minHeight: offsetHeight });
+    setTyping(null);
   };
 
   return (
@@ -74,32 +79,34 @@ export function Stepper({
         <Icon name="minus" size={icon} />
       </button>
       {children ??
-        (editable && draft !== null ? (
+        (editable && typing ? (
           <input
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
             aria-label={label}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
-            onBlur={commit}
+            value={typing.draft}
+            onChange={(event) => type(event.target.value.replace(/\D/g, ""), typing.before)}
+            onBlur={(event) => leave(event.currentTarget)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") commit();
+              if (event.key === "Enter") leave(event.currentTarget);
               if (event.key === "Escape") {
                 event.preventDefault();
-                setDraft(null);
+                leave(event.currentTarget);
+                if (typing.before !== value) onChange(typing.before);
               }
             }}
             maxLength={5}
             ref={(el) => el?.focus()}
-            style={{ minWidth: roomFor(draft) }}
+            style={{ minWidth: roomFor(typing.draft) }}
             className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}
           />
         ) : editable ? (
           <button
             type="button"
-            onClick={() => setDraft(String(value))}
+            onClick={() => setTyping({ draft: String(value), before: value })}
             aria-live="polite"
+            style={left}
             className={`pressable min-h-9 rounded-lg bg-track/70 px-2 text-center font-extrabold tabular-nums pointer-hover:bg-track ${count}`}
           >
             {tick}
