@@ -3,6 +3,7 @@ it, and how long it can be restored."""
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -22,10 +23,11 @@ from speis.receipts.inbound import forget_old_receipts
 from speis.receipts.lines import ItemsMissing, ReceiptLine, UnreadPrices
 from speis.receipts.locate import PhotoBox
 from speis.receipts.photo import Photo, Word
-from speis.receipts.stores import StoreReceipt
+from speis.receipts.stores import StoreReceipt, read_receipt
 from speis.receipts.waiting_photos import pages_to_keep
 from tests.conftest import MakeUser
-from tests.stock_helpers import Home, command, join, receipt_pdf
+from tests.stock_helpers import MILK, Home, command, join, receipt_pdf
+from tests.test_impact import at, spending
 from tests.test_migrations import alembic_config
 
 type Sessions = async_sessionmaker[AsyncSession]
@@ -579,3 +581,43 @@ async def test_a_real_paper_photo_with_a_lost_price_can_be_checked_again(anna: H
     assert len(scanned["photos"]) == 1
     assert all(tops(scanned))
     assert await reopened(anna, scanned["waiting_id"]) == scanned
+
+
+@pytest.mark.parametrize(
+    ("body", "total", "expected"),
+    [
+        ("MILCH  1,00 B\n3 Stk x  0,33", "1,00", 99),
+        ("MILCH  1,00 B\n3 Stk x  0,33\nBROT", "2,99", 0),
+        ("MILCH  1,00 B\n3 Stk x  0,33", "1,60", 0),
+        ("MILCH  1,00 B\n3 Stk x  0,33", "0,60", 0),
+    ],
+)
+async def test_only_trusted_receipt_prices_reach_spending_after_a_legacy_move_and_undo(
+    anna: Home, reads: Reads, now: datetime, body: str, total: str, expected: int
+) -> None:
+    receipt = read_receipt(f"REWE\nEUR\n{body}\nSUMME EUR {total}", "photo")
+    reads(receipt, printed("MILCH", 0.3))
+    scanned = await scan(anna, jpeg())
+    rid = scanned["waiting_id"]
+    assert scanned["items"][0]["line_price_cents"] == 100
+    assert scanned["items"][0]["unit_price_cents"] == (33 if expected else None)
+    destination = (await anna.client.post("/api/households", json={"name": "Cabin"})).json()["id"]
+    there = await Home.of(anna.client, destination)
+    # The installed app sends neither the exact line price nor a snapshot of all manual fields.
+    lines = [{k: item[k] for k in ("text", "name", "units")} for item in scanned["items"]]
+    extra = {"text": None, "name": "Butter", "units": 1, "manual": True}
+    assert await move(anna, anna.id, there.id, rid, lines=[*lines, extra], opened_by_hand=[]) == 200
+    assert await move(anna, there.id, anna.id, rid, lines=lines, opened_by_hand=["Butter"]) == 200
+    taken = command("take_receipt", receipt_id=rid)
+    await anna.send(taken)
+    await anna.send(command("undo", event_id=taken["id"]))
+    restored = await reopened(anna, rid)
+    assert restored["price_note"] == scanned["price_note"]
+    line = restored["items"][0]
+    assert (line["units"], line["line_price_cents"]) == (3, 100)
+    take = command("take_receipt", receipt_id=rid)
+    purchase = anna.add(MILK, units=line["units"], receipt=take["id"])
+    if line["unit_price_cents"] is not None:
+        purchase["unit_price_cents"] = line["unit_price_cents"]
+    await anna.send(take, at(now, purchase))
+    assert (await spending(anna))[-1]["cents"] == expected

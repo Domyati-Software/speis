@@ -250,7 +250,9 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
     stacked = rules is _PHOTO and any(
         _TAX_COLUMN.fullmatch(line.rpartition(" ")[2]) for line in lines
     )
-    return checked(items, total, observed, uncertain_prices=uncertain or stacked)
+    return checked(
+        items, total, observed, photo=rules is _PHOTO, uncertain_prices=uncertain or stacked
+    )
 
 
 def _parse_photo_without_name(text: str) -> ParsedReceipt:
@@ -388,4 +390,4 @@ def _parse_delivery(text: str, *, require_header: bool) -> ParsedReceipt:
         raise NotAReceipt
     if total_match is None:
         return ParsedReceipt(items)
-    return checked(items, cents(total_match[1]["amount"]), observed)
+    return checked(items, cents(total_match[1]["amount"]), observed, photo=not require_header)

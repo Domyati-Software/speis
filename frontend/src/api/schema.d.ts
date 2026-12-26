@@ -1994,6 +1994,7 @@ export interface components {
         };
         /** PriceMismatch */
         PriceMismatch: {
+            short_cents?: number | null;
             /** @constant */
             type: "price_mismatch";
         };

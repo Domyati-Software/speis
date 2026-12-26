@@ -1,6 +1,7 @@
 """Every store whose receipts Speis reads. Pure: no database, no network."""
 
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 
 from speis.receipts.aldi import parse_aldi, parse_hofer
 from speis.receipts.billa import parse_billa, parse_billa_photo
@@ -67,7 +68,7 @@ PHOTO_CHAIN_PARSERS: Parsers = {
     "spar": parse_spar,
     "netto": parse_netto,
     "dm": parse_dm_photo,
-    "rossmann": parse_rossmann,
+    "rossmann": partial(parse_rossmann, photo=True),
 }
 CHAINS: Mapping[Channel, Parsers] = {
     "pdf": PARSERS,
@@ -113,7 +114,7 @@ def _read_other_sections(
             return [Section(ParsedDocument(parse_shopware(text), "exact"), text)]
         except NotAReceipt:
             pass
-    return parse_sections(text, rows=rows, proven_only=proven_only)
+    return parse_sections(text, rows=rows, proven_only=proven_only, photo=channel == "photo")
 
 
 def read_chain(

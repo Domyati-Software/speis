@@ -36,6 +36,7 @@ def checked(
     read_count: int = 0,
     subtotal: int | None = None,
     uncertain_prices: bool = False,
+    photo: bool = False,
 ) -> ParsedReceipt:
     """Check before merging repeated items. A count shortfall stands on its own.
     Only a complete set of prices can show a shortfall in money."""
@@ -51,11 +52,24 @@ def checked(
         return ParsedReceipt(lines, count_gap, total, UnreadPrices(unread))
     if count_gap or not lines or target is None or observed_cents == target:
         return ParsedReceipt(lines, count_gap, total)
+    short = target - observed_cents
+    if photo and 0 < short <= (total or target) and _one_digit(lines, short):
+        return ParsedReceipt(lines, None, total, PriceMismatch(short))
     if (
         uncertain_prices
         or printed_count is not None
         or not 0 <= observed_cents < target
-        or (total is not None and target - observed_cents > total)
+        or (total is not None and short > total)
     ):
         return ParsedReceipt(lines, None, total, PriceMismatch())
-    return ParsedReceipt(lines, AmountMissing(target - observed_cents), total)
+    return ParsedReceipt(lines, AmountMissing(short), total)
+
+
+def _one_digit(lines: list[ReceiptLine], short: int) -> bool:
+    """Could increasing one digit on one line close the gap without carrying?"""
+    place = 10 ** (len(str(short)) - 1)
+    digit, rest = divmod(short, place)
+    return not rest and any(
+        (amount := line.amount_cents) is not None and amount // place % 10 + digit <= 9
+        for line in lines
+    )

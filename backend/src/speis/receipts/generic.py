@@ -84,6 +84,7 @@ def _read_tape(
     rows: Sequence[Sequence[WordBox]] | None,
     *,
     proven_only: bool,
+    photo: bool,
 ) -> ParsedDocument:
     if (till := read_till(text, allow_ocr3=not proven_only)) is not None:
         return ParsedDocument(till[0], till[1])
@@ -92,7 +93,7 @@ def _read_tape(
         without = "\n".join(left or raw for raw, left in zip(lines, columns, strict=True))
         if (till := read_till(without, allow_ocr3=not proven_only)) is not None:
             return ParsedDocument(till[0], "repaired")
-    if not proven_only and (recovered := read_structure(text, columns)) is not None:
+    if not proven_only and (recovered := read_structure(text, columns, photo=photo)) is not None:
         return ParsedDocument(recovered, "structural")
     raise NotAReceipt
 
@@ -102,6 +103,7 @@ def parse_sections(
     rows: Sequence[Sequence[WordBox]] | None = None,
     *,
     proven_only: bool = False,
+    photo: bool = False,
 ) -> list[Section]:
     """Parse one or more purchase sections from `text`, each paired with its full owning text."""
     if not CURR_WORD.search(text):
@@ -121,7 +123,7 @@ def parse_sections(
         ]
     if has_unread_counts(lines):
         raise NotAReceipt
-    return [Section(_read_tape(text, lines, rows, proven_only=proven_only), text)]
+    return [Section(_read_tape(text, lines, rows, proven_only=proven_only, photo=photo), text)]
 
 
 def parse_document(

@@ -384,7 +384,9 @@ def close_read(image: Image.Image, read: Read) -> Read:
         scale_x, scale_y = 2, 2
     elif stacked:
         try:
-            parsed = read_receipt("\n".join(map(text, lines(words))), "photo", proven_only=True)
+            parsed = read_receipt(
+                "\n".join(map(text, reseated(lines(words)))), "photo", proven_only=True
+            )
         except NotGrocery:
             return read
         except NotAReceipt:
@@ -433,7 +435,8 @@ def close_read(image: Image.Image, read: Read) -> Read:
 
 
 def _keep_rows(read: Read, best: Read, preserve: StoreReceipt | None) -> Read:
-    """A second look for prices alone must not replace the products or lose their total."""
+    """Keep the original rows unless the same basket has stronger price evidence.
+    A crushed column can corrupt quantities and spellings as well as amounts."""
     if preserve is None or best is read:
         return best
     candidate = _parse_read(best)
@@ -441,13 +444,25 @@ def _keep_rows(read: Read, best: Read, preserve: StoreReceipt | None) -> Read:
         candidate is None
         or candidate.total_cents != preserve.total_cents
         or candidate.store != preserve.store
+        or candidate.missing is not None
+        or len(candidate.lines) != len(preserve.lines)
     ):
         return read
-    if [(r.text, r.name, r.units) for r in candidate.lines] != [
-        (r.text, r.name, r.units) for r in preserve.lines
-    ]:
-        return read
-    return best if candidate.missing is None else read
+    if all(
+        (a.text, a.name, a.units) == (b.text, b.name, b.units)
+        for a, b in zip(candidate.lines, preserve.lines, strict=True)
+    ):
+        return best
+
+    # Keep established aliases for a price-only reread. A better inventory read
+    # must recover both more amounts and more priced quantities.
+    def evidence(receipt: StoreReceipt) -> tuple[int, int]:
+        priced = [row for row in receipt.lines if row.amount_cents is not None]
+        return len(priced), sum(row.units > 1 for row in priced)
+
+    prices, counts = evidence(candidate)
+    old_prices, old_counts = evidence(preserve)
+    return best if prices > old_prices and counts > old_counts else read
 
 
 def _closest(total: int, first: Read, gap: int, rereads: Iterable[Callable[[], Read]]) -> Read:
@@ -514,7 +529,7 @@ class _Sums(NamedTuple):
 def _parse_read(read: Read) -> StoreReceipt | None:
     words = [box_word(text, box) for text, box in read.boxes]
     try:
-        return read_receipt("\n".join(map(text, lines(words))), "photo", proven_only=True)
+        return read_receipt("\n".join(map(text, reseated(lines(words)))), "photo", proven_only=True)
     except NotAReceipt:
         return None
 

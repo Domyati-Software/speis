@@ -248,7 +248,9 @@ def _assemble_structural_items(lines: list[LineNode], schema: ReceiptSchema) -> 
     return ParsedReceipt(items, AmountMissing(unnamed) if unnamed else None)
 
 
-def read_structure(text: str, columns: list[str | None] | None) -> ParsedReceipt | None:
+def read_structure(
+    text: str, columns: list[str | None] | None, *, photo: bool = True
+) -> ParsedReceipt | None:
     """The named lines of a photo laid out as a till tape when OCR lost or garbled prices."""
     lines = [line.strip() for line in text.splitlines()]
     commas = len(re.findall(r"\d+,\d\d(?!\d)", text))
@@ -273,7 +275,7 @@ def read_structure(text: str, columns: list[str | None] | None) -> ParsedReceipt
     read = sum(node.cents or 0 for node in body if node.role != "subtotal")
     if isinstance(parsed.missing, AmountMissing):
         read -= parsed.missing.cents
-    receipt = checked(parsed.lines, total, read)
+    receipt = checked(parsed.lines, total, read, photo=photo)
     if total is None and parsed.missing and receipt.price_note is None:
         return parsed
     return receipt

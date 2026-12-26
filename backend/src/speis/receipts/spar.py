@@ -80,4 +80,4 @@ def parse_spar(text: str) -> ParsedReceipt:
     total_cents = cents(total[1].replace(".", ","))
     if len(items) < (1 if header is not None else 2) or (header is None and total_cents != read):
         raise NotAReceipt
-    return checked(items, total_cents, read)
+    return checked(items, total_cents, read, photo=True)

@@ -465,6 +465,7 @@ def test_a_kassenbon_whose_amounts_slid_down_pairs_them_in_order() -> None:
         ReceiptLine("MOVENPICK EIS", "MOVENPICK EIS", 1, 149),
     ]
     assert receipt.missing is None
+    assert receipt.total_cents == 633
 
 
 def test_a_kassenbon_name_without_an_amount_is_an_item_without_a_price() -> None:
@@ -562,3 +563,28 @@ def test_an_edeka_paper_photo_with_a_lost_price_still_knows_its_total() -> None:
     assert receipt.total_cents == 328
     assert receipt.missing is None
     assert receipt.price_note == UnreadPrices(1)
+
+
+def test_crushed_counts_are_recovered_only_from_the_amounts() -> None:
+    receipt = parse_receipt(
+        """EDEKA
+        EUR
+        TESTKEKS  0,35 € x  2510  1,75 A
+        TESTKEKS  0,35 € x  3,50 A
+        TESTBROT  1,29 € x  2  2,58 A
+        TESTSAFT  0,79 € x  2510  1,45 B
+        TESTOBST
+        TESTREIS  0,01 € x  2510  25,10 A
+        Posten: 20
+        SUMME  €  36,57""",
+        PHOTO_PARSERS,
+    )
+    assert [(line.units, line.amount_cents) for line in receipt.lines] == [
+        (15, 525),
+        (2, 258),
+        (1, 145),
+        (1, None),
+        (1, 2510),
+    ]
+    assert receipt.price_note == UnreadPrices(1)
+    assert receipt.missing is None

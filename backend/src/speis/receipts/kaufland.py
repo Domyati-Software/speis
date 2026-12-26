@@ -65,4 +65,4 @@ def parse_kaufland(text: str, *, photo: bool = False) -> ParsedReceipt:
             items.append(ReceiptLine(name, name, qty).priced(amount))
         elif not amount:
             uncertain = True
-    return checked(items, cents(total["amount"]), observed, uncertain_prices=uncertain)
+    return checked(items, cents(total["amount"]), observed, photo=photo, uncertain_prices=uncertain)

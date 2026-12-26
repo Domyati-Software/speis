@@ -266,7 +266,7 @@ async def match_receipt(
             name=line.name,
             units=line.units,
             match=_counter_match(store, line.name) if line.text is None else matches[line.text],
-            unit_price_cents=line.unit_price_cents,
+            unit_price_cents=parsed.stock_price(line),
             line_price_cents=line.amount_cents,
         )
         for line in parsed.lines

@@ -88,7 +88,7 @@ def parse_billa(text: str, *, photo: bool = False) -> ParsedReceipt:
             items.append(ReceiptLine(printed, name, count).priced(amount))
     if not items or (header is None and (taxed < 2 or "." not in total[1])):
         raise NotAReceipt
-    return checked(items, cents(summe[1]), observed, subtotal=cents(total[1]))
+    return checked(items, cents(summe[1]), observed, subtotal=cents(total[1]), photo=photo)
 
 
 def parse_billa_photo(text: str) -> ParsedReceipt:

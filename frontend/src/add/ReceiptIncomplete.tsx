@@ -29,8 +29,10 @@ function LeftText({ sums: { missing, byHand } }: { sums: ReceiptSums }) {
 
 function PriceNote({ note }: { note: NonNullable<ReceiptSums["priceNote"]> }) {
   const { t } = useTranslation();
-  return note.type === "unread_prices"
-    ? t("add.receipt.unreadPrices", { count: note.count })
+  const money = useEuro();
+  if (note.type === "unread_prices") return t("add.receipt.unreadPrices", { count: note.count });
+  return note.short_cents
+    ? t("add.receipt.pricesShort", { amount: money(note.short_cents) })
     : t("add.receipt.priceMismatch");
 }
 

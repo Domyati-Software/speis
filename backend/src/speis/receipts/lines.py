@@ -97,6 +97,8 @@ class UnreadPrices(Struct, frozen=True, tag="unread_prices"):
 class PriceMismatch(Struct, frozen=True, tag="price_mismatch"):
     """The amounts disagree without evidence of a missing line."""
 
+    short_cents: int | None = None
+
 
 type PriceNote = UnreadPrices | PriceMismatch
 
@@ -110,6 +112,10 @@ class ParsedReceipt(Struct, frozen=True):
     missing: ItemsMissing | AmountMissing | None = None
     total_cents: int | None = None
     price_note: PriceNote | None = None
+
+    def stock_price(self, line: ReceiptLine) -> int | None:
+        """A price note leaves every amount available for review only."""
+        return line.unit_price_cents if self.price_note is None else None
 
 
 class ParsedDocument(Struct, frozen=True):
@@ -155,7 +161,10 @@ def stated_count(amount: str, price: str | None, count: str | None) -> int | Non
     if count:
         return units(int(count))
     each, paid = cents(price), cents(amount)
-    return units(paid // each) if each > 0 and paid % each == 0 else None
+    if each <= 0 or paid % each:
+        return None
+    quantity = paid // each
+    return quantity if 1 <= quantity <= MAX_UNITS else None
 
 
 def unit_cents_from_total(total_cents: int, count: int) -> int | None:

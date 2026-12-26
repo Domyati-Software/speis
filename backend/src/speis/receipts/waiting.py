@@ -250,6 +250,7 @@ def reviewed_lines(
             **old,
             **msgspec.to_builtins(line),
             "manual": old.get("manual", False),
+            "unit_price_cents": line.unit_price_cents or old.get("unit_price_cents"),
             "line_price_cents": msgspec.convert(old, ReceiptLine).amount_cents,
         }
         for old, line in zip(saved, read, strict=True)

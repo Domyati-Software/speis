@@ -9753,6 +9753,16 @@
             },
             "PriceMismatch": {
                 "properties": {
+                    "short_cents": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "type": {
                         "type": "string",
                         "const": "price_mismatch"

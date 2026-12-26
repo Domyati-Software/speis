@@ -967,6 +967,7 @@
       "amountMissing": "Die gelesenen Beträge liegen {{amount}} unter der Summe. Vielleicht fehlt ein Artikel oder ein Preis wurde falsch gelesen.",
       "unreadPrices_one": "{{count}} Preis nicht lesbar",
       "unreadPrices_other": "{{count}} Preise nicht lesbar",
+      "pricesShort": "Preise ergeben {{amount}} weniger",
       "priceMismatch": "Die Preise passen nicht zur Summe.",
       "sumRead": "Gelesen",
       "sumMissing": "Fehlt",

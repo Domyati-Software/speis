@@ -910,3 +910,23 @@ def test_a_photo_that_waits_carries_no_metadata() -> None:
 def test_a_photo_the_app_already_stripped_waits_as_it_is() -> None:
     plain = _jpeg((900, 2000))
     assert photo.to_keep(photo.Photo(plain, "image/jpeg", "jpg")) == plain
+
+
+def test_a_quiet_price_note_still_allows_a_better_read_of_counts_and_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = _stacked_letters()
+    first.boxes[3] = ("Milch 0,35 € x 2510", first.boxes[3][1])
+    first.boxes[4] = ("1,75 A", first.boxes[4][1])
+    first.boxes[-1] = ("5,25", first.boxes[-1][1])
+    stretch = _paper_read(("3,50 A", "1,75 A"), "5,25")
+
+    def read(crop: Image.Image) -> photo.Read:
+        result = stretch(crop)
+        result.boxes[2] = ("Testnudeln 0,35 € x 10", result.boxes[2][1])
+        result.boxes[4] = ("Milch 0,35 € x 5", result.boxes[4][1])
+        return result
+
+    monkeypatch.setattr(photo, "ocr", read)
+    scan = photo.close_read(Image.new("RGB", (600, 1600)), first)
+    assert _parsed(scan) == [("TESTNUDELN", 35), ("MILCH", 35)]

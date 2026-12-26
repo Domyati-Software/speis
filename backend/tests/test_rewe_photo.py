@@ -376,5 +376,5 @@ def test_an_inconsistent_price_beside_a_collapsed_tax_column_is_no_proof_of_a_mi
     receipt = parse_rewe_photo(
         "REWE\nEUR\nPASTA CHICK SAL  4,19  BB\nCAESARSALAT  2,99\nSUMME  EUR  7,78"
     )
-    assert receipt.price_note == PriceMismatch()
+    assert receipt.price_note == PriceMismatch(60)
     assert receipt.missing is None

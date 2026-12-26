@@ -967,6 +967,7 @@
       "amountMissing": "The amounts read are {{amount}} short of the total. An item may be missing or a price may have been misread.",
       "unreadPrices_one": "{{count}} unreadable price",
       "unreadPrices_other": "{{count}} unreadable prices",
+      "pricesShort": "Prices add up to {{amount}} less",
       "priceMismatch": "The prices don’t match the total.",
       "sumRead": "Read",
       "sumMissing": "Missing",

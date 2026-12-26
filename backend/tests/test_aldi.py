@@ -7,7 +7,6 @@ from PIL import Image
 
 from speis.receipts.aldi import article_line, parse_aldi, readable_name
 from speis.receipts.lines import (
-    AmountMissing,
     ItemsMissing,
     NotAReceipt,
     ParsedReceipt,
@@ -325,10 +324,11 @@ def test_a_printed_article_count_checks_the_lines_even_when_a_price_is_unreadabl
     assert receipt.missing == ItemsMissing(1)
     assert parse_aldi(body).missing is None
     priced = body.replace("Brot", "Brot  1,09 A")
-    assert parse_aldi(priced).missing == AmountMissing(90)
+    assert parse_aldi(priced).price_note == PriceMismatch(90)
+    assert parse_aldi(priced + "\n3 Artikel").missing == ItemsMissing(1)
     complete = parse_aldi(priced + "\n2 Artikel")
     assert complete.missing is None
-    assert complete.price_note == PriceMismatch()
+    assert complete.price_note == PriceMismatch(90)
 
 
 def test_deposits_returns_and_cancellations_affect_only_the_paid_amount() -> None:
@@ -354,3 +354,14 @@ def test_an_aldi_amount_on_the_next_line_belongs_to_the_unpriced_item_above() ->
     assert receipt.price_note is None
     assert receipt.missing is None
     assert [line.amount_cents for line in receipt.lines] == [249, 199]
+
+
+@pytest.mark.parametrize("negative", ["-1,99", "1,99-"])
+def test_a_numbered_cancellation_takes_back_one_purchase_of_its_own_number(negative: str) -> None:
+    receipt = parse_aldi(
+        "ALDI SÜD\n111111 Wasser  0,99 A\n222222 *Pfand  0,25 A\n"
+        "333333 Brot  1,99 A\n444444 Apfel  1,99 A\n"
+        f"333333 Brot  {negative} A\n555555 Leergut  -0,25 A\nSumme  2,98"
+    )
+    assert [line.name for line in receipt.lines] == ["WASSER", "APFEL"]
+    assert receipt.total_cents == 298 and not receipt.missing and not receipt.price_note

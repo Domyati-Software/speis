@@ -480,10 +480,10 @@ export function ReceiptList({
           </Group>
         )}
 
-        {(remaining.length > 0 || sums) && (
+        {(remaining.length > 0 || incomplete?.missing) && (
           <Group title={t("add.receipt.food")} tip={targetIsFood ? target : undefined}>
             {remaining.map(renderFood)}
-            {sums && <AddMissingRow onClick={() => setAddingMissing(true)} />}
+            {incomplete?.missing && <AddMissingRow onClick={() => setAddingMissing(true)} />}
           </Group>
         )}
 

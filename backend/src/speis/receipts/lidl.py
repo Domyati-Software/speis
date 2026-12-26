@@ -88,6 +88,7 @@ def parse_lidl(text: str) -> ParsedReceipt:
         [ReceiptLine(i.name, i.name, i.count).priced(i.amount) for i in items],
         total_cents,
         paid,
+        photo=True,
     )
 
 

@@ -200,8 +200,14 @@ def _numbered_items(text: str, body_lines: list[str]) -> ParsedReceipt:
             name = receipt_text(item["name"] or item["number"])
             if amount and (price := _PRICE.search(name)):
                 name = name[: price.start()].strip() or item["number"]
-            if not item["deposit"] and bought(name.lstrip("*"), amount):
-                items.append(ReceiptLine(f"ALDI {item['number']}", name, 1).priced(amount))
+            key = f"ALDI {item['number']}"
+            if amount.startswith("-"):
+                for i in reversed(range(len(items))):
+                    if items[i].text == key:
+                        items.pop(i)
+                        break
+            elif not item["deposit"] and bought(name.lstrip("*"), amount):
+                items.append(ReceiptLine(key, name, 1).priced(amount))
                 continue
         if not amount:
             uncertain = True
@@ -225,6 +231,7 @@ def _checked(
         items,
         cents(found["amount"]) if found else None,
         observed,
+        photo=True,
         printed_count=count,
         read_count=read,
         uncertain_prices=uncertain,

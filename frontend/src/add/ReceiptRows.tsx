@@ -431,9 +431,8 @@ export function LineDetail({
   const foodLabel = useFoodLabel();
   const { line } = row;
   const label = line.kind === "food" ? foodLabel(row, line) : row.name;
-  // Three answers fit one row of a phone, without their icons on a small one. Where even that is
-  // too wide, they wrap.
-  const answerSize = "pressable action-inline grow gap-1 whitespace-nowrap px-1.5 text-note";
+  const answerSize =
+    "pressable action-inline grow gap-1 whitespace-nowrap px-1.5 text-note max-[359px]:px-1 max-[359px]:text-xs";
   const answerIcon = "shrink-0 max-[389px]:hidden";
   return (
     <section

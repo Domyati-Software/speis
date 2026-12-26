@@ -16,7 +16,7 @@ from speis.receipts.lines import (
 )
 from speis.receipts.model_read import SCHEMA, Adjustment, answered_receipt, parse_answer
 from speis.receipts.shortcut import parse_shortcut_receipt
-from speis.receipts.stores import PHOTO_PARSERS, parse_receipt
+from speis.receipts.stores import PHOTO_PARSERS, parse_receipt, read_receipt
 from speis.receipts.verify import (
     MAX_TOTAL_CENTS,
     checked,
@@ -99,55 +99,60 @@ def test_ambiguous_prices_do_not_imply_a_missing_item() -> None:
 
 
 @pytest.mark.parametrize(
-    ("text", "missing", "total"),
+    ("text", "missing", "note", "total"),
     [
         pytest.param(
             "Lidl\nMilch  1,19 A\nPfand  0,25 A\nRabatt Milch  -0,20\nzu zahlen  2,24",
-            AmountMissing(100),
+            None,
+            PriceMismatch(100),
             224,
             id="deposit and discount",
         ),
         pytest.param(
             "BILLA\nMilch C 1.19\nBrot B 2.98\nZwischensumme EUR 5.17\n"
             "Rabattpickerl -0.80\nSumme EUR 4.37",
-            AmountMissing(100),
+            None,
+            PriceMismatch(100),
             437,
             id="discount under the subtotal",
         ),
         pytest.param(
             "4305615574356 PROKUDENT  €1,99 A\nZwischensumme  €4,99\n"
             "Du hast insgesamt €0,50 gespart!\nSumme  €4,49",
-            AmountMissing(300),
+            None,
+            PriceMismatch(300),
             449,
             id="coupon under the subtotal",
         ),
         pytest.param(
             "ALDI\n123456 Vollmilch  1,09 A\nS u m m e  3.38\n2 Artikel",
             ItemsMissing(1),
+            None,
             338,
             id="count of items",
         ),
         pytest.param(
-            "ALDI\n123456 Vollmilch  1,09 A\n2 Artikel", ItemsMissing(1), None, id="no total"
+            "ALDI\n123456 Vollmilch  1,09 A\n2 Artikel", ItemsMissing(1), None, None, id="no total"
         ),
         pytest.param(
             "EDEKA\n*** KASSENBON ***\nMilch  1,00\nBrot  2,00\nZWISCHENSUMME  4,00\n"
             "PFANDRUECK.  0,50\nZU ZAHLEN  3,50",
-            AmountMissing(100),
+            None,
+            PriceMismatch(100),
             350,
             id="deposit return after subtotal",
         ),
         pytest.param(
-            "Milch  1,15 A\nBrot  2,00 A\nSumme  3,15 €", None, 315, id="store without rules"
+            "Milch  1,15 A\nBrot  2,00 A\nSumme  3,15 €", None, None, 315, id="store without rules"
         ),
     ],
 )
 def test_the_total_is_the_one_printed(
-    text: str, missing: AmountMissing | ItemsMissing | None, total: int | None
+    text: str, missing: ItemsMissing | None, note: PriceMismatch | None, total: int | None
 ) -> None:
     receipt = parse_receipt(text, PHOTO_PARSERS)
 
-    assert (receipt.missing, receipt.total_cents) == (missing, total)
+    assert (receipt.missing, receipt.price_note, receipt.total_cents) == (missing, note, total)
 
 
 @pytest.mark.parametrize(
@@ -219,3 +224,20 @@ def test_a_shortcut_preserves_an_indivisible_line_amount() -> None:
     assert parsed.missing is None
     assert parsed.lines[0].amount_cents == 100
     assert parsed.lines[0].unit_price_cents == 33
+
+
+@pytest.mark.parametrize("short", [1, 10, 60, 200])
+def test_one_digit_can_explain_a_gap_on_a_photo_but_a_pdf_is_exact(short: int) -> None:
+    total = 100 + short
+    text = f"REWE Markt GmbH\nEUR\nMILCH  1,00 B\nSUMME EUR {total // 100},{total % 100:02d}"
+    photo = read_receipt(text, "photo")
+    assert photo.missing is None and photo.price_note == PriceMismatch(short)
+    assert photo.total_cents == total
+    pdf = read_receipt(text, "pdf")
+    assert pdf.missing == AmountMissing(short) and pdf.price_note is None
+
+
+def test_a_carry_or_a_second_changed_digit_cannot_be_a_single_digit_read_wrong() -> None:
+    lines = [ReceiptLine("MILCH", "MILCH", 1, 189)]
+    for short in (20, 91):
+        assert checked(lines, 189 + short, 189, photo=True).missing == AmountMissing(short)
