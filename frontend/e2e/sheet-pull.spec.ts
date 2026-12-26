@@ -44,7 +44,7 @@ const PLACES = {
   heading: async (sheet: Locator) => middleOf(await boxOf(sheet.getByRole("heading").first())),
 };
 
-/** The menu of a food at the end of a Home that scrolls. */
+/** The menu of a food. */
 async function openMenu(page: Page) {
   const id = await signIn(page);
   await sendCommands(page, id, [
@@ -55,11 +55,19 @@ async function openMenu(page: Page) {
   await page.reload();
   const opener = page.getByRole("button", { name: "Aktionen für Milch" });
   await expect(opener).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 60));
   await opener.click();
   const sheet = page.getByRole("dialog");
   await expect(sheet).toBeVisible();
   return { id, opener, sheet };
+}
+
+/** Makes the screen so short that the page behind a sheet scrolls, and scrolls it. */
+async function scrollBehind(page: Page) {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.evaluate(() => window.scrollTo(0, 60));
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  expect(await scrolled()).toBe(60);
+  return scrolled;
 }
 
 /** The icons of a food: a sheet with a long list. */
@@ -100,7 +108,7 @@ for (const [place, at] of Object.entries(PLACES)) {
   test(`a sheet goes with the finger and closes, pulled by the ${place}`, async ({ page }) => {
     const { opener, sheet } = await openMenu(page);
     const url = page.url();
-    const scrolled = await page.evaluate(() => window.scrollY);
+    const scrolled = await scrollBehind(page);
     const { y, height } = await boxOf(sheet);
     const way = Math.ceil(height * 0.4);
     const touch = await finger(page);
@@ -109,7 +117,7 @@ for (const [place, at] of Object.entries(PLACES)) {
     await touch.up();
     await expect(sheet).toBeHidden();
     await expect(opener).toBeFocused();
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    expect(await scrolled()).toBe(60);
     expect(page.url()).toBe(url);
   });
 }
@@ -128,14 +136,14 @@ for (const [how, way] of [
 ] as const) {
   test(`a sheet pulled ${how} stands where it stood`, async ({ page }) => {
     const { sheet } = await openMenu(page);
+    const scrolled = await scrollBehind(page);
     const before = await boxOf(sheet);
-    const scrolled = await page.evaluate(() => window.scrollY);
     const touch = await finger(page);
     await drag(touch, await PLACES.heading(sheet), way);
     expect(await topOf(sheet)).toBeCloseTo(before.y + Math.max(0, way.y), 0);
     await touch.up();
     await expect.poll(() => boxOf(sheet)).toEqual(before);
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    expect(await scrolled()).toBe(60);
     // It is not only on its way out.
     await closeOf(sheet).click();
     await expect(sheet).toBeHidden();
