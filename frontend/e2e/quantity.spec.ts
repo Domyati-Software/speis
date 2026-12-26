@@ -258,9 +258,13 @@ test("the size of a pack is saved as the field shows it", async ({ page }) => {
   const field = dialog.getByRole("textbox");
   await dialog.getByRole("button", { name: "6", exact: true }).click();
   await field.selectText();
+  // No pack holds nothing: the field shows the number that still counts.
   await page.keyboard.type("0");
-  await expect(field).toHaveValue("0");
+  await expect(field).toHaveValue("");
+  await expect(field).toHaveAttribute("placeholder", "6");
   await expect(save).toBeHidden();
+  await page.keyboard.type("05");
+  await expect(field).toHaveValue("5");
   await field.selectText();
   await page.keyboard.type("125");
   await expect(field).toHaveValue("99");

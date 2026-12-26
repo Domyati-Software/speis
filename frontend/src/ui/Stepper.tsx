@@ -56,13 +56,14 @@ export function Stepper({
   const [left, setLeft] = useState<CSSProperties>();
   const tick = <Tick value={value} />;
 
-  /** The number follows the typing, so leaving the field changes nothing around it. Too much turns
-   * into the most there can be at once, so the field never shows another number than the one that
-   * is saved. Too little, like an empty field, is no number yet. */
+  /** The number follows the typing, so leaving the field changes nothing around it. The field always
+   * shows the number that would be saved: too much turns into the most there can be at once, and too
+   * little empties the field, which then shows the number from before in grey. */
   const type = (typed: string, before: number) => {
-    const draft = Number(typed) > max ? String(max) : withoutSpareZeros(typed);
+    const number = Number(typed);
+    const draft = number > max ? String(max) : number < min ? "" : withoutSpareZeros(typed);
     setTyping({ draft, before });
-    const next = draft === "" || Number(draft) < min ? before : Number(draft);
+    const next = draft === "" ? before : Number(draft);
     if (next !== value) onChange(next);
   };
   const leave = ({ offsetWidth, offsetHeight }: HTMLElement) => {
@@ -89,6 +90,7 @@ export function Stepper({
             pattern="[0-9]*"
             aria-label={label}
             value={typing.draft}
+            placeholder={String(typing.before)}
             onChange={(event) => type(event.target.value.replace(/\D/g, ""), typing.before)}
             onBlur={(event) => leave(event.currentTarget)}
             onKeyDown={(event) => {
@@ -100,8 +102,8 @@ export function Stepper({
               }
             }}
             ref={(el) => el?.focus()}
-            style={{ minWidth: roomFor(typing.draft) }}
-            className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}
+            style={{ minWidth: roomFor(typing.draft || String(typing.before)) }}
+            className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none placeholder:text-ink-2 ${size === "pill" ? "" : count}`}
           />
         ) : editable ? (
           <button
