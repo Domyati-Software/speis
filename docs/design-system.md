@@ -130,7 +130,7 @@ A lot is drawn the same way wherever it is listed:
 
 - More than one of it is a count on the tile (`Tile` with `count`), never “×4” after the name. In the head of its sheet the amount is in the `subtitle`. On the shopping list the stepper says it, and an entry in the basket, which has no stepper, says “×4” after the name. The shopping mode shows it as a chip at the end of the row.
 - How full it is reads as the bars and the word, `LevelLabel`. A counted lot says “10 pieces” in the same place. An inventory row has the date under the name, so it ends with the amount, and there the bars stand alone, named for assistive technology.
-- Use `ExpiryStack` for the date badge and its caption. Inventory uses `layout="row"`, one line of text without a pill, and the compact Home row uses `layout="home"`.
+- Use `ExpiryStack` for the date badge under its caption. Inventory uses `ExpiryText`, a line of text without a pill, and the compact Home row uses `HomeExpiry`, the caption beside the badge.
 
 ### Notices and to-dos
 

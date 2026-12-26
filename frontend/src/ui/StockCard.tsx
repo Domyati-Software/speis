@@ -10,7 +10,7 @@ import { HOLDABLE, SLOP, useLongPress } from "./longPress";
 import { agoLabel, displayVariant, isDrink, isExpired, relativeDay, type StockItem } from "./model";
 import { tracksWholePacks, wholePackLabel } from "./packQuantities";
 import {
-  ExpiryStack,
+  HomeExpiry,
   LevelLabel,
   Tile,
   useLanguage,
@@ -252,7 +252,7 @@ export function StockCard({
           className="text-ink no-underline outline-none after:absolute after:inset-0 focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-focus"
         >
           <StockIdentity item={item} home />
-          <ExpiryStack item={item} layout="home" />
+          <HomeExpiry item={item} />
         </Link>
         <span id={metaId}>
           <StockMeta item={item} />

@@ -310,49 +310,41 @@ export function ExpiryText({ item }: { item: DatedItem }) {
   );
 }
 
-export function ExpiryStack({
-  item,
-  layout = "detail",
-}: {
-  item: DatedItem;
-  layout?: "detail" | "home";
-}) {
+/** A lot's date as a badge under its caption, for the food page and the quantity sheet. */
+export function ExpiryStack({ item }: { item: DatedItem }) {
+  const badge = useBadge()(item);
+  return (
+    <span className="flex shrink-0 flex-col items-end gap-[3px]">
+      {badge.caption && (
+        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
+          {badge.caption}
+        </span>
+      )}
+      <Pill badge={badge} />
+    </span>
+  );
+}
+
+/** A lot's date in a row on Home: the kind of date, then the badge. */
+export function HomeExpiry({ item }: { item: DatedItem }) {
   const { t } = useTranslation();
   const language = useLanguage();
-  const today = useToday();
-  const badge = expiryBadge(item, today, t, language);
-  const home = layout === "home";
-  const passed = isExpired(item, today);
+  const badge = useBadge()(item);
+  const passed = isExpired(item, useToday());
   // Keep the German abbreviation next to the duration. Past dates retain their full caption.
   const short =
-    home &&
     language === "de" &&
     item.dateKind === "best_before" &&
     item.expiresOn &&
     !item.estimated &&
     !badge.check;
   const caption =
-    home && item.dateKind === "use_by" && item.expiresOn && !passed
-      ? t("badge.useBy")
-      : badge.caption;
-  const label = short ? <ShortBestBefore /> : caption;
-  if (home) {
-    // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
-    const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
-    return (
-      <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
-        {caption && <span className={spelled}>{label}</span>}
-        <Pill badge={badge} />
-      </span>
-    );
-  }
+    item.dateKind === "use_by" && item.expiresOn && !passed ? t("badge.useBy") : badge.caption;
+  // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
+  const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
   return (
-    <span className="flex shrink-0 flex-col items-end gap-[3px]">
-      {caption && (
-        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
-          {label}
-        </span>
-      )}
+    <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
+      {caption && <span className={spelled}>{short ? <ShortBestBefore /> : caption}</span>}
       <Pill badge={badge} />
     </span>
   );
