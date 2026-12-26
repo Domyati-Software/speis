@@ -1,9 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
+  boxOf,
   centerCard,
   day,
+  finger,
   foodId,
   fridge,
+  middleOf,
   sendCommands,
   signIn,
   stopClock,
@@ -94,6 +97,127 @@ test("a long press on a card opens the move sheet, and so does a right click", a
     .click();
   await expect(page.getByText("Joghurt: jetzt Vorratskammer")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Vorratskammer" })).toBeVisible();
+});
+
+/** Holds a finger or the mouse on a card of Home at the very place where the move sheet then shows
+ * the freezer. */
+async function overTheFreezer(page: Page) {
+  const id = await signIn(page);
+  const location = await fridge(page, id);
+  const names = ["Milch", "Butter", "Joghurt", "Eier", "Tomaten"];
+  const foods = await Promise.all(names.map((name) => foodId(page, id, name)));
+  await sendCommands(
+    page,
+    id,
+    foods.map((food_id, i) => ({
+      type: "add",
+      food_id,
+      location_id: location,
+      expires_on: day(i + 1),
+      date_kind: "best_before",
+      units: 1,
+    })),
+  );
+  await page.reload();
+  const card = page.getByRole("link", { name: /^Joghurt / });
+  const sheet = page.getByRole("dialog", { name: "Wohin mit Joghurt?" });
+  const freezer = sheet.getByRole("button", { name: "Gefrierfach" });
+  await card.click({ button: "right" });
+  const { y } = middleOf(await boxOf(freezer));
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  // The sheet stands at the bottom, so a shorter phone brings the freezer up to the card.
+  const at = middleOf(await boxOf(card));
+  await page.setViewportSize({ width: 390, height: Math.round(844 - y + at.y) });
+
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/commands")) sent.push(request.postData() ?? "");
+  });
+  /** The lift has done nothing: the sheet still asks, and the food is where it was. */
+  const untouched = async () => {
+    // A click that the lift brings comes before the browser draws the next picture.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+    await expect(sheet.getByText("Jetzt: Kühlschrank")).toBeVisible();
+    expect(sent).toEqual([]);
+  };
+  return { card, sheet, freezer, at, sent, untouched };
+}
+
+test("a finger that lifts after a long press chooses nothing in the sheet under it", async ({
+  page,
+}) => {
+  const { card, sheet, freezer, at, sent, untouched } = await overTheFreezer(page);
+  const touch = await finger(page);
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  await touch.up();
+  await untouched();
+
+  // The next tap is a new one and works at once.
+  await sheet.getByRole("button", { name: "Schließen" }).tap();
+  await expect(sheet).toBeHidden();
+  await expect(card).toBeFocused();
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  await touch.up();
+  await freezer.tap();
+  await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test("a finger that wanders after a long press leaves the move sheet as it is", async ({
+  page,
+}) => {
+  const { freezer, at, untouched } = await overTheFreezer(page);
+  const touch = await finger(page);
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  for (const x of [40, 80, 120]) await touch.move({ x: at.x - x, y: at.y });
+  await touch.up();
+  await untouched();
+});
+
+test("after a long press that the browser takes away, the next tap and Enter work at once", async ({
+  page,
+}) => {
+  const { card, sheet, freezer, at, sent, untouched } = await overTheFreezer(page);
+  const touch = await finger(page);
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  await touch.cancel();
+  await untouched();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/food\//);
+  await page.goBack();
+  await card.click({ button: "right" });
+  await expect(sheet).toBeVisible();
+  await freezer.tap();
+  await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test("a mouse button that lifts after a long press chooses nothing, and the keys work after it", async ({
+  page,
+}) => {
+  const { card, sheet, freezer, at, sent, untouched } = await overTheFreezer(page);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await expect(freezer).toBeVisible();
+  await page.mouse.up();
+  await untouched();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/food\//);
+  await page.goBack();
+  await card.click({ button: "right" });
+  await freezer.click();
+  await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
 });
 
 test("slow inventory taps open details, with actions on a separate button", async ({ page }) => {
