@@ -16,7 +16,6 @@ import {
 import { Choice, PrimaryButton, Segmented, useLanguage, useToday } from "./parts";
 import { Sheet } from "./Sheet";
 import { Stepper } from "./Stepper";
-import { SheetToast } from "./toast";
 
 type Step = "plus2" | "week" | "month";
 const NO_TAPS: Record<Step, number> = { plus2: 0, week: 0, month: 0 };
@@ -101,12 +100,7 @@ export function SetDateSheet({
         : name;
 
   return (
-    <Sheet
-      title={t("flows.setDate.title")}
-      subtitle={line}
-      onClose={onClose}
-      above={<SheetToast />}
-    >
+    <Sheet title={t("flows.setDate.title")} subtitle={line} onClose={onClose} toasts>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         {total > 1 && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">

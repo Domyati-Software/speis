@@ -4,6 +4,7 @@ import { moveCommand } from "../data/commands";
 import { useHousehold } from "../data/queries";
 import { FixLotSheet, useSourceLine } from "./FixSheet";
 import { Icon } from "./Icon";
+import { nameIn } from "./messageName";
 import type { Location, StockItem } from "./model";
 import { useLotName, useToday } from "./parts";
 import { Sheet } from "./Sheet";
@@ -59,8 +60,8 @@ export function MoveSheet({
     undoable(
       moveCommand(item, to, today, units),
       t("actions.done.move", {
-        name: partName(name, item, units),
-        place: to.name,
+        name: partName(nameIn(name), item, units),
+        place: nameIn(to.name),
       }),
     );
   };

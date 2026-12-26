@@ -12,6 +12,7 @@ import {
   useRecipeMatches,
 } from "../../../recipes/parts";
 import { Icon } from "../../../ui/Icon";
+import { nameIn } from "../../../ui/messageName";
 import { isOnShoppingList } from "../../../ui/model";
 import { Back, DetailPage } from "../../../ui/Page";
 import { Pill, SectionTitle, SkeletonList, useBadge } from "../../../ui/parts";
@@ -33,9 +34,9 @@ function RecipeDetail() {
   const tallFooter = (match?.missing.length ?? 0) > 0;
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--toast-offset", tallFooter ? "176px" : "104px");
+    document.documentElement.style.setProperty("--sync-offset", tallFooter ? "176px" : "104px");
     return () => {
-      document.documentElement.style.removeProperty("--toast-offset");
+      document.documentElement.style.removeProperty("--sync-offset");
     };
   }, [tallFooter]);
 
@@ -222,7 +223,7 @@ function IngredientRow({
             onClick={() =>
               undoable(
                 shoppingAddCommand({ food_id: match.ingredient.foodId }),
-                t("recipes.detail.addedOne", { name }),
+                t("recipes.detail.addedOne", { name: nameIn(name) }),
               )
             }
             className="pressable action-outline action-inline"
@@ -241,7 +242,10 @@ function Actions({ match, householdId, onCook, isListed }: RecipeProps & { onCoo
   const unlisted = match.missing.filter((m) => !isListed(m.ingredient.foodId));
 
   return (
-    <div className="detail-bar flex flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 lg:px-8 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]">
+    <div
+      data-toasts-above=""
+      className="detail-bar flex flex-col gap-2 bg-gradient-to-t from-canvas from-70% to-transparent px-4 lg:px-8 pt-6 pb-[max(28px,env(safe-area-inset-bottom))]"
+    >
       <button type="button" onClick={onCook} className="pressable action-primary">
         <Icon name="pot" size={22} />
         {t("recipes.detail.cook")}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMe, useMyHouseholds } from "../data/queries";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import type { Household } from "../ui/model";
 import { useToast } from "../ui/toast";
 import { EditableHomeIcon } from "./EditableHomeIcon";
@@ -63,7 +64,12 @@ export function Households({ current }: { current: Household }) {
           <div className="flex flex-col gap-1.5 border-divider border-t px-3.5 py-3">
             <button
               type="button"
-              onClick={() => void change(() => mine.setMain(current.id))}
+              onClick={() =>
+                void change(
+                  (t) => t("ended.change.main", { name: nameIn(current.name) }),
+                  () => mine.setMain(current.id),
+                )
+              }
               className={`${SMALL_BUTTON} self-start`}
             >
               <Icon name="home" size={16} />
@@ -98,7 +104,6 @@ export function Leave({ household }: { household: Household }) {
   const { t } = useTranslation();
   const me = useMe().data;
   const mine = useMyHouseholds();
-  const change = useServerChange();
   const toast = useToast();
   const router = useRouter();
   if (!me) return null;
@@ -122,18 +127,19 @@ export function Leave({ household }: { household: Household }) {
         ? me.mainHouseholdId
         : me.households.find((h) => h.id !== household.id)?.id;
     if (!next) return;
-    const restore = mine.hide(household.id);
+    const left = mine.leave(household.id, me.id);
+    const name = nameIn(household.name);
     await router.navigate({ to: "/h/$householdId", params: { householdId: next } });
     toast({
-      message: t("household.leave.done", { name: household.name }),
+      message: t("household.leave.done", { name }),
       undo: () => {
-        restore();
+        left.undo();
         void router.navigate({
           to: "/h/$householdId/settings",
           params: { householdId: household.id },
         });
       },
-      commit: () => void change(() => mine.leave(household.id, me.id), restore),
+      change: { what: (t) => t("ended.change.household", { name }), ...left },
     });
   };
 

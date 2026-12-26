@@ -29,6 +29,7 @@
     "back": "Back",
     "clear": "Clear",
     "close": "Close",
+    "closeToast": "Close message",
     "cancel": "Cancel",
     "done": "Done",
     "save": "Save"
@@ -498,7 +499,7 @@
       "savedAmount": "Nice save! {{price}} saved — skipped {{name}}",
       "skipped": "Skipped {{name}}",
       "updated": "Updated stock for {{name}}",
-      "removed": "{{count}} {{name}} removed from stock, added to list",
+      "removed": "{{count}} {{name}} removed from stock, added to list",
       "lastSeen_one": "Last seen {{count}} day ago",
       "lastSeen_other": "Last seen {{count}} days ago"
     },
@@ -579,8 +580,15 @@
       "on": "Browser analytics on",
       "off": "Browser analytics off"
     },
-    "discardPending": "Some changes have not been sent. Sign out and discard them on this device?",
+    "discardPending": "Some changes to the stock or the list are not confirmed yet. If you sign out, this device discards what the server has not received by then. What has already arrived stays saved. Sign out anyway?",
     "signOut": "Sign out",
+    "stillSignedIn": {
+      "offline": "Still signed in: signing out needs an internet connection.",
+      "silent": "Still signed in: the server took too long.",
+      "refused": "Still signed in: signing out did not work.",
+      "change": "Still signed in."
+    },
+    "signOutUnknown": "Signing out not confirmed. Please try again.",
     "invite": "Invite someone",
     "inviteFailed": "Couldn't create a code. Are you online?",
     "inviteExpired": "This invite has expired.",
@@ -814,6 +822,53 @@
       "confirmBody": "Your account ({{email}}) and its data will be deleted immediately. This cannot be undone.",
       "confirmButton": "Delete account permanently",
       "cancel": "Cancel"
+    }
+  },
+  "ended": {
+    "not_sent": "Not saved: {{what}}.",
+    "refused": "Did not work: {{what}}. {{why}}",
+    "unknown": "Not confirmed: {{what}}. Once the server answers, the app shows what was saved.",
+    "running": "Not confirmed: {{what}}. It may still be saved.",
+    "too_late": "Not saved: {{what}}. You were already signing out.",
+    "stays": "Not undone: {{what}}. You were already signing out, so the change stays.",
+    "not_undone": "Not undone: {{what}}. You were already signing out.",
+    "keyLost": "If the key was created, it cannot be shown again.",
+    "tryAgain": "Please try again.",
+    "change": {
+      "place": "deleting “{{name}}”",
+      "order": "the order of the places",
+      "person": "removing {{name}}",
+      "household": "leaving “{{name}}”",
+      "address": "the new receipt address",
+      "mailbox": "removing {{name}}",
+      "link": "the new shortcut link",
+      "receipt": "throwing away the {{store}} receipt",
+      "receiptOther": "throwing away the receipt",
+      "rename": "renaming “{{name}}”",
+      "add": "adding “{{name}}”",
+      "mailboxAdd": "adding {{name}}",
+      "role": "the role of {{name}}",
+      "icon": "changing the icon",
+      "create": "creating “{{name}}”",
+      "main": "making “{{name}}” your main household",
+      "account": "deleting your account",
+      "language": "changing the language",
+      "reminders": "changing the notifications",
+      "push": "notifications on this phone",
+      "check": "the check before shopping",
+      "checkCancel": "cancelling the check",
+      "checkReminder": "the check reminder",
+      "checkReminderCancel": "cancelling the check reminder",
+      "hint": "hiding the hint",
+      "forwarding": "marking the forwarding as done",
+      "key": "the key for “{{name}}”",
+      "disconnect": "disconnecting “{{name}}”",
+      "access": "the households for “{{name}}”",
+      "receiptMove": "moving the receipt to “{{name}}”",
+      "receiptBack": "moving the receipt back",
+      "tripStart": "starting your shopping",
+      "tripEnd": "finishing your shopping",
+      "stock": "a change to the stock or the list"
     }
   },
   "add": {
@@ -1272,7 +1327,7 @@
       "more": "One more",
       "bestBeforeInfo": "Best before is about quality, not safety — look, smell, and taste after the date.",
       "useByInfo": "Health risk past this date — harmful bacteria can grow even if it looks and smells fine.",
-      "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
+      "learned": "Speis learned: {{name}} keeps ~ {{duration}} in {{place}}"
     },
     "add": {
       "fromList_one": "{{count}} of {{total}} from your list",
@@ -1805,8 +1860,7 @@
       "fewer": "One portion fewer",
       "more": "One portion more",
       "done": "Done cooking",
-      "cooked": "{{name}} cooked",
-      "cookedShort": "Recipe cooked"
+      "cooked": "{{name}} cooked"
     },
     "edit": {
       "titleNew": "New recipe",

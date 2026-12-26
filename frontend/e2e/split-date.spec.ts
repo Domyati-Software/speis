@@ -44,7 +44,7 @@ test("two jars in one batch get their own dates, two weeks apart by tapping +1 w
   await saveLotDate(page);
 
   await expect(
-    page.getByText("Speis hat dazugelernt: Milch hält sich ~ 2 Wochen (Kühlschrank)"),
+    page.getByText("Dazugelernt: Milch hält sich ~ 2 Wochen (Kühlschrank)"),
   ).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(2);
   await expect(page.getByText("2 im Haus")).toBeVisible();

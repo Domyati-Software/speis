@@ -1,6 +1,8 @@
+import type { Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { answerToastMessage } from "../ui/CheckParts";
 import { answerCommand } from "../ui/checkSession";
+import { nameIn } from "../ui/messageName";
 import { formatDayMonth, type StockItem } from "../ui/model";
 import { Tile, useLanguage, useLotName } from "../ui/parts";
 import { useUndoable } from "../ui/toast";
@@ -17,7 +19,9 @@ export function ReplacementPrompt({
   illustrated = false,
   onAnswer,
   className = "",
+  ref,
 }: {
+  ref?: Ref<HTMLFieldSetElement>;
   householdId: string;
   /** The older lot the purchase probably replaced. */
   item: StockItem;
@@ -43,13 +47,14 @@ export function ReplacementPrompt({
     undoable(
       command,
       effect.kind === "still"
-        ? t("add.replaced.kept", { name })
+        ? t("add.replaced.kept", { name: nameIn(name) })
         : answerToastMessage(t, name, item, effect),
     );
   };
 
   return (
     <fieldset
+      ref={ref}
       data-motion
       className={`@container m-0 flex min-w-0 flex-col gap-2 border-0 p-0 ${className}`}
     >

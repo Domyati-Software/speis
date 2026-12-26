@@ -4,6 +4,7 @@ import { goneCommand, setExpiryCommand } from "../data/commands";
 import { useCommands } from "../data/queries";
 import { DisclosurePanel } from "../food/Disclosure";
 import { Icon } from "./Icon";
+import { nameIn } from "./messageName";
 import {
   abandoned,
   addDays,
@@ -17,7 +18,7 @@ import { PrimaryButton, Tile, useLanguage, useLotName, useToday } from "./parts"
 import { SetDateSheet } from "./SetDateSheet";
 import { Sheet } from "./Sheet";
 import { partName, useStockAction } from "./StockCard";
-import { SheetToast, useToast, useUndoable } from "./toast";
+import { useOpensItself, useToast, useUndoable } from "./toast";
 
 const laterKey = (householdId: string) => `speis.expired.later.${householdId}`;
 
@@ -57,6 +58,11 @@ export function ExpiredPrompt({
   const stale = expired.filter((item) => abandoned(item, today));
   const open = expired.filter((item) => !abandoned(item, today) && !handled.has(item.id));
   const total = open.length + handled.size;
+  // The one on the screen stays until it is answered, also when an older one arrives.
+  const [asked, setAsked] = useState<string>();
+  const item = later ? undefined : (open.find(({ id }) => id === asked) ?? open[0]);
+  if (item?.id !== asked) setAsked(item?.id);
+  const opens = useOpensItself(item !== undefined);
 
   useEffect(() => {
     const fresh = stale.filter((item) => !archived.current.has(item.id));
@@ -65,8 +71,7 @@ export function ExpiredPrompt({
     send(...fresh.map(goneCommand));
   }, [stale, send]);
 
-  const item = open[0];
-  if (later || !item) return null;
+  if (!item || !opens) return null;
   return (
     <ExpiredSheet
       key={item.id}
@@ -120,7 +125,7 @@ export function ExpiredSheet({
   const stillFine = () => {
     undoable(
       setExpiryCommand(item, addDays(today, 2), item.dateKind, { estimated: true }),
-      t("flows.expired.checkAgain", { name: foodName }),
+      t("flows.expired.checkAgain", { name: nameIn(foodName) }),
     );
     onDone();
   };
@@ -129,7 +134,7 @@ export function ExpiredSheet({
     send(setExpiryCommand(item, item.expiresOn, kind, { estimated: item.estimated }));
     toast({
       message: t(useBy ? "flows.expired.markedBestBefore" : "flows.expired.markedUseBy", {
-        name: foodName,
+        name: nameIn(foodName),
       }),
     });
   };
@@ -150,7 +155,7 @@ export function ExpiredSheet({
               units: choice.units,
             }),
             t("flows.setDate.saved", {
-              name: partName(foodName, item, choice.units),
+              name: partName(nameIn(foodName), item, choice.units),
             }),
           );
           if (choice.expiresOn >= today && choice.units === item.units) onDone();
@@ -202,7 +207,7 @@ export function ExpiredSheet({
       }
       label={t("flows.expired.label")}
       onClose={onLater}
-      above={<SheetToast />}
+      toasts
     >
       <div
         className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-note leading-snug ${

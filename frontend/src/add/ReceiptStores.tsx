@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { Name } from "../ui/changes";
 import type { Language } from "../ui/model";
 
 /** In display order. Each key names a backend parser and a logo in public/stores. */
@@ -41,6 +42,12 @@ export const OTHER_STORE = "other";
 export function storeName(key: string): string | null {
   if (key === OTHER_STORE) return null;
   return [...STORES, ...MODEL_STORES].find((store) => store.key === key)?.name ?? key;
+}
+
+/** Names the change that throws a receipt away, for a message about how it ended. */
+export function throwAwayWords(key: string | null): Name {
+  const store = key && storeName(key);
+  return (t) => (store ? t("ended.change.receipt", { store }) : t("ended.change.receiptOther"));
 }
 
 /** "Kaufland und REWE": the stores as one phrase, for a message. */

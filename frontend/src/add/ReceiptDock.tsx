@@ -61,7 +61,10 @@ export function ReceiptDock({
     </button>
   );
   return (
-    <div className="shrink-0 border-line border-t bg-canvas px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+    <div
+      data-toasts-above=""
+      className="shrink-0 border-line border-t bg-canvas px-4 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]"
+    >
       <p id={hint} className="sr-only">
         {t("add.receipt.hint")}
       </p>

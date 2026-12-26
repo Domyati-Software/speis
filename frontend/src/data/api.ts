@@ -27,6 +27,10 @@ async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Respon
   return data as T;
 }
 
+/** A change that a toast offers to undo is sent when the page goes at the latest. A page that
+ * reloads drops its requests, but not one that has this. */
+const OUTLIVES_PAGE = { keepalive: true };
+
 /** Every file in one `file` field, in order. */
 function upload(files: Blob[], name: string): FormData {
   const form = new FormData();
@@ -174,11 +178,23 @@ export function createApiData(
       return data.address;
     },
     newReceiptAddress: async (id) =>
-      (await ok(api.POST("/api/households/{household_id}/receipt-address", household(id)))).address,
+      (
+        await ok(
+          api.POST("/api/households/{household_id}/receipt-address", {
+            ...OUTLIVES_PAGE,
+            ...household(id),
+          }),
+        )
+      ).address,
     receiptShortcut: (id) =>
       ok(api.GET("/api/households/{household_id}/receipt-shortcut", household(id))),
     newReceiptShortcut: (id) =>
-      ok(api.POST("/api/households/{household_id}/receipt-shortcut", household(id))),
+      ok(
+        api.POST("/api/households/{household_id}/receipt-shortcut", {
+          ...OUTLIVES_PAGE,
+          ...household(id),
+        }),
+      ),
     forwardingRequests: (id) =>
       ok(api.GET("/api/households/{household_id}/forwarding-confirmations", household(id))),
     forwardingDone: async (id, requestId) => {
@@ -200,6 +216,7 @@ export function createApiData(
     removeReceiptMailbox: (id, address) =>
       ok(
         api.DELETE("/api/households/{household_id}/receipt-mailboxes/{address}", {
+          ...OUTLIVES_PAGE,
           params: { path: { household_id: id, address } },
         }),
       ),
@@ -274,6 +291,7 @@ export function createApiData(
     throwAwayReceipt: async (id, receiptId) => {
       await ok(
         api.DELETE("/api/households/{household_id}/receipts/waiting/{receipt_id}", {
+          ...OUTLIVES_PAGE,
           params: { path: { household_id: id, receipt_id: receiptId } },
         }),
       );
@@ -349,6 +367,7 @@ export function createApiData(
     removeMember: async (id, userId) => {
       await ok(
         api.DELETE("/api/households/{household_id}/members/{user_id}", {
+          ...OUTLIVES_PAGE,
           params: { path: { household_id: id, user_id: userId } },
         }),
       );
@@ -377,6 +396,7 @@ export function createApiData(
     deleteLocation: (id, locationId) =>
       ok(
         api.DELETE("/api/households/{household_id}/locations/{location_id}", {
+          ...OUTLIVES_PAGE,
           params: { path: { household_id: id, location_id: locationId } },
         }),
       ),
@@ -392,8 +412,8 @@ export function createApiData(
     signOffPush: async (endpoint) => {
       await ok(api.DELETE("/api/me/push-subscriptions", { body: { endpoint } }));
     },
-    signOut: async () => {
-      await ok(api.POST("/api/auth/logout"));
+    signOut: async (gaveUp) => {
+      await ok(api.POST("/api/auth/logout", { signal: gaveUp }));
     },
     deleteAccount: async () => {
       await ok(api.DELETE("/api/me"));

@@ -1,13 +1,15 @@
 import { Link, useMatch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChangeCheckReminder } from "../data/checkReminder";
 import { useServerChange } from "../household/parts";
+import type { Name, State } from "../ui/changes";
 import { Icon } from "../ui/Icon";
 import { listMotion } from "../ui/motion";
 import { PrimaryButton, useLanguage, useToday } from "../ui/parts";
 import { Sheet } from "../ui/Sheet";
 import { StorageArt } from "../ui/StorageArt";
+import { scrollClearOfToast } from "../ui/toastPlace";
 import {
   forgetShop,
   formatBookedAt,
@@ -46,8 +48,8 @@ function PickReminderTimeSheet({
   delayMinutes: number;
   busy: boolean;
   onClose: () => void;
-  onBookNext: () => Promise<boolean>;
-  onBookAt: (at: Date) => Promise<boolean>;
+  onBookNext: () => Promise<State>;
+  onBookAt: (at: Date) => Promise<State>;
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState(() => defaultCustomTime(delayMinutes));
@@ -64,7 +66,7 @@ function PickReminderTimeSheet({
       return;
     }
     setError(false);
-    if (await onBookAt(chosen)) onClose();
+    if ((await onBookAt(chosen)).kind === "saved") onClose();
   };
 
   return (
@@ -78,7 +80,7 @@ function PickReminderTimeSheet({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void onBookNext().then((ok) => ok && onClose())}
+          onClick={() => void onBookNext().then(({ kind }) => kind === "saved" && onClose())}
           className="pressable action-secondary action-compact w-full"
         >
           <Icon name="bell" size={18} />
@@ -150,10 +152,23 @@ export function AfterShopCard({
   const server = useServerChange();
   const [busy, setBusy] = useState(false);
   const [pickingTime, setPickingTime] = useState(false);
+  const currentQuestion = view?.questions[0] ?? null;
+  const question = useRef<HTMLFieldSetElement>(null);
+  const answered = useRef(false);
+  const asked = currentQuestion?.id;
+  // The answer to one question shows a toast, which on a small phone lies over the answers to the
+  // next one. It has found its place before the page is painted.
+  useEffect(() => {
+    if (!asked || !answered.current) return;
+    answered.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (question.current) scrollClearOfToast(question.current);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [asked]);
 
   if (!me || !household || !view) return null;
 
-  const currentQuestion = view.questions[0] ?? null;
   const step = view.total - view.questions.length + 1;
   const canHostImports =
     Boolean(activeShop?.importIds.length) && (view.questions.length > 0 || view.check > 0);
@@ -161,13 +176,14 @@ export function AfterShopCard({
     ? (imports ?? []).filter((row) => activeShop?.importIds.includes(row.id) && !row.undone)
     : [];
 
-  const act = async (action: () => Promise<unknown>): Promise<boolean> => {
+  const act = async (
+    action: () => Promise<unknown>,
+    what: Name = (t) => t("ended.change.checkReminder"),
+  ): Promise<State> => {
     setBusy(true);
-    try {
-      return await server(action);
-    } finally {
-      setBusy(false);
-    }
+    const state = await server(what, action);
+    setBusy(false);
+    return state;
   };
   const next = view.canRemind ? nextReminderClock(me.digestTimes, now) : null;
   const delayMinutes = household.checkReminderDelayMinutes;
@@ -212,7 +228,11 @@ export function AfterShopCard({
           householdId={householdId}
           item={currentQuestion}
           illustrated
-          onAnswer={(commandId) => rememberAnswer(householdId, currentQuestion.id, commandId)}
+          ref={question}
+          onAnswer={(commandId) => {
+            answered.current = true;
+            rememberAnswer(householdId, currentQuestion.id, commandId);
+          }}
           className="px-3.5 pt-1 pb-3.5"
         />
       )}
@@ -278,7 +298,7 @@ export function AfterShopCard({
           <button
             type="button"
             disabled={busy}
-            onClick={() => void act(change.cancel)}
+            onClick={() => void act(change.cancel, (t) => t("ended.change.checkReminderCancel"))}
             className="pressable action-text -mr-2 disabled:opacity-50"
           >
             {t("afterShop.cancel")}

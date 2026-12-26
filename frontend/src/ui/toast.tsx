@@ -1,123 +1,48 @@
+import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import {
   createContext,
   type ReactNode,
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
-import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { learnedShelfLife } from "../data/apply";
 import { setMinQuantityCommand } from "../data/commands";
-import { useCommands, useFoodMap, useHousehold, useSpeis } from "../data/queries";
-import type { Command, CommandResult } from "../data/speis";
-import { Icon } from "./Icon";
+import { meQuery, useCommands, useFoodMap, useHousehold, useSpeis } from "../data/queries";
+import type { Command } from "../data/speis";
+import { nameIn } from "./messageName";
 import { durationLabel, type StockItem } from "./model";
 import { useLotName, useName } from "./parts";
+import { ToastCard } from "./ToastCard";
+import { createToasts, type NewToast, type Toasts } from "./toasts";
 
-type Toast = {
-  id: number;
-  message: string;
-  /** An error is red with a warning sign, so a failure never looks like a success. */
-  tone?: "success" | "error";
-  /** Why the server rejected the command this toast is about. */
-  rejected?: CommandResult["reason"];
-  commandId?: string;
-  onSaving?: (saving: NonNullable<CommandResult["saving"]>) => string;
-  undo?: () => void;
-  restock?: { commandId: string; name: string; stop: () => void }[];
-  stop?: () => void;
-  /** Runs when the toast goes away without an undo: the deferred half of a destructive action. */
-  commit?: () => void;
-};
-
-const TOAST_CARD =
-  "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-ink py-2.5 pr-1.5 pl-4 text-control font-bold leading-snug text-canvas shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]";
-const TOAST_ICON = "shrink-0 text-chart-eaten dark:text-brand";
-const TOAST_ACTION =
-  "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 font-extrabold text-chart-eaten dark:text-forest-card";
-
-const ToastContext = createContext<(toast: Omit<Toast, "id">) => void>(() => undefined);
-
-const ToastDismissContext = createContext<(commandId: string) => void>(() => undefined);
-
-const ToastTarget = createContext<(node: HTMLDivElement | null) => void>(() => undefined);
-
-export function SheetToast() {
-  const target = useContext(ToastTarget);
-  return <div ref={target} className="relative w-full max-w-md shrink-0 px-4 pb-2 empty:hidden" />;
-}
-
-export function ToastProvider({ children }: { children: ReactNode }) {
+/** Tells in the toast what the server answered to a command. */
+function useServerAnswers(toasts: Toasts) {
   const { t } = useTranslation();
-  const [toast, setToast] = useState<Toast | null>(null);
-  const waiting = useRef<Toast | null>(null);
-  const nextId = useRef(0);
-  const settle = useCallback(() => {
-    const pending = waiting.current;
-    waiting.current = null;
-    pending?.commit?.();
-  }, []);
-  const show = useCallback(
-    (next: Omit<Toast, "id">) => {
-      settle();
-      nextId.current += 1;
-      const shown = { ...next, id: nextId.current };
-      waiting.current = shown;
-      setToast(shown);
-    },
-    [settle],
-  );
-  const dismiss = useCallback(() => {
-    settle();
-    setToast(null);
-  }, [settle]);
-  const dismissCommand = useCallback((commandId: string) => {
-    if (waiting.current?.commandId === commandId) {
-      waiting.current = null;
-    }
-    setToast((current) => (current?.commandId === commandId ? null : current));
-  }, []);
-
-  const toastId = toast?.id;
-  const [hover, setHover] = useState<number>();
-  const [focus, setFocus] = useState<number>();
-  const paused = hover === toastId || focus === toastId;
-  const remaining = useRef(5000);
-  useEffect(() => {
-    if (toastId) remaining.current = 5000;
-  }, [toastId]);
-  useEffect(() => {
-    if (!toastId || paused) return;
-    const started = performance.now();
-    const timer = setTimeout(dismiss, remaining.current);
-    return () => {
-      clearTimeout(timer);
-      remaining.current -= performance.now() - started;
-    };
-  }, [toastId, dismiss, paused]);
-
-  useEffect(() => {
-    const hidden = () => document.visibilityState === "hidden" && settle();
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("pagehide", settle);
-    return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("pagehide", settle);
-    };
-  }, [settle]);
-
   const { sync } = useSpeis();
   useEffect(
     () =>
       sync.onResult((result) => {
+        const current = toasts.current();
+        if (result.status === "too_late") {
+          // The toast that says what was done tells best what was not.
+          const done = result.ids.some((id) => id === current?.commandId) && current?.message;
+          toasts.turnDown((t) => done || t("ended.change.stock"));
+          return;
+        }
+        if (result.status === "not_undone") {
+          toasts.notUndone((t) => t("ended.change.stock"));
+          return;
+        }
         if (result.status === "rejected") {
           const { reason } = result;
           // Every line of a receipt someone else took is rejected at once: say it once.
-          if (reason === "receipt_gone" && waiting.current?.rejected === reason) return;
-          show({
+          if (reason === "receipt_gone" && current?.rejected === reason) return;
+          toasts.show({
             tone: "error",
             rejected: reason,
             message: t(
@@ -130,127 +55,116 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           });
           return;
         }
-        const current = waiting.current;
         const added = current?.restock?.find((row) => row.commandId === result.id);
-        if (current && added && result.listed) {
-          const updated = {
-            ...current,
-            id: ++nextId.current,
-            message: t("shopping.restocked", { name: added.name }),
-            stop: added.stop,
-          };
-          waiting.current = updated;
-          setToast(updated);
+        if (added && result.listed) {
+          const message = t("shopping.restocked", { name: nameIn(added.name) });
+          toasts.update({ message, stop: added.stop });
         }
         if (result.saving && current?.commandId === result.id && current.onSaving) {
-          setToast({ ...current, tone: "success", message: current.onSaving(result.saving) });
+          toasts.update({ tone: "success", message: current.onSaving(result.saving) });
         }
       }),
-    [show, sync, t],
+    [toasts, sync, t],
   );
+}
 
-  const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  const success = toast?.tone === "success";
-  const error = toast?.tone === "error";
-  const card = toast && (
-    // biome-ignore lint/a11y/noStaticElementInteractions: Hover and focus only pause the status timer.
-    <div
-      key={toast.id}
-      onPointerEnter={(e) => {
-        if (toast.stop && e.pointerType === "mouse") setHover(toast.id);
-      }}
-      onPointerLeave={() => setHover(undefined)}
-      onFocus={() => setFocus(toast.id)}
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setFocus(undefined);
-      }}
-      role={error ? "alert" : "status"}
-      className={
-        success
-          ? "pointer-events-auto relative flex w-full items-center gap-2 overflow-hidden rounded-2xl bg-brand px-3.5 py-2 text-xs font-bold leading-snug text-white shadow-lg animate-[toast-in_160ms_var(--ease-out)]"
-          : error
-            ? "pointer-events-auto relative flex min-h-14 w-full items-center gap-2.5 overflow-hidden rounded-2xl bg-danger py-2.5 pr-1.5 pl-4 text-control font-bold leading-snug text-white shadow-[0_8px_20px_rgba(30,38,33,.3)] animate-[toast-in_160ms_var(--ease-out)]"
-            : toast.stop
-              ? `${TOAST_CARD} flex-wrap`
-              : TOAST_CARD
-      }
-    >
-      {success ? (
-        <span aria-hidden="true" className="shrink-0">
-          ★
-        </span>
-      ) : (
-        <Icon
-          name={error ? "warn" : "check"}
-          size={20}
-          className={error ? "shrink-0 text-white" : TOAST_ICON}
-        />
-      )}
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{toast.message}</span>
-      {toast.undo && (
-        <div className={toast.stop ? "flex w-full flex-wrap justify-end gap-x-2" : "contents"}>
-          {toast.stop && (
-            <button type="button" className={TOAST_ACTION} onClick={toast.stop}>
-              {t("shopping.stop")}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              waiting.current = null;
-              toast.undo?.();
-              setToast(null);
-            }}
-            className={
-              success
-                ? "pressable min-h-11 shrink-0 whitespace-nowrap font-extrabold"
-                : TOAST_ACTION
-            }
-          >
-            {!success && !toast.stop && <Icon name="undo" size={18} className="shrink-0" />}
-            {t("common.undo")}
-          </button>
-        </div>
-      )}
-      <span
-        aria-hidden="true"
-        style={{ animationPlayState: paused ? "paused" : "running" }}
-        className={`absolute inset-x-0 bottom-0 h-[3px] origin-left animate-[toast-progress_5s_linear_forwards] ${
-          error ? "bg-white/60" : "bg-chart-eaten dark:bg-brand"
-        }`}
-      />
-    </div>
+/** The app may not come back, and a session can end. Then nobody can undo anything any more, so what
+ * a toast deferred happens now. A toast that only says something stays. */
+function useLeaving(toasts: Toasts) {
+  useEffect(() => {
+    const leave = () => {
+      if (toasts.current()?.change) toasts.dismiss();
+    };
+    const hidden = () => document.visibilityState === "hidden" && leave();
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, [toasts]);
+  const { data: signedOut } = useQuery({
+    ...meQuery(useSpeis().data),
+    enabled: false,
+    select: (me) => me === null,
+  });
+  useEffect(() => {
+    if (signedOut && toasts.current()?.undo) toasts.dismiss();
+  }, [signedOut, toasts]);
+}
+
+const ToastContext = createContext<Toasts | null>(null);
+
+/**
+ * Shows one toast at a time, near the bottom of the screen and above everything else. It stands on
+ * its lower edge and grows upwards, so its undo button stays put whatever the server answers.
+ * `useToastPlace` finds that edge.
+ */
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const { sync } = useSpeis();
+  const router = useRouter();
+  const [toasts] = useState(() =>
+    createToasts(
+      () => sync.entries().every(({ sent }) => sent),
+      () =>
+        new Promise((resolve) => {
+          const stop = router.subscribe("onResolved", () => {
+            stop();
+            resolve();
+          });
+        }),
+    ),
   );
+  const toast = useSyncExternalStore(toasts.subscribe, toasts.current, toasts.current);
+  const signingOut = useSyncExternalStore(toasts.subscribe, toasts.signingOut, toasts.signingOut);
+  useServerAnswers(toasts);
+  useLeaving(toasts);
   return (
-    <ToastContext.Provider value={show}>
-      <ToastDismissContext.Provider value={dismissCommand}>
-        <ToastTarget.Provider value={setTarget}>{children}</ToastTarget.Provider>
-        {target ? (
-          card && createPortal(card, target)
-        ) : (
-          <div
-            aria-live="polite"
-            className="pointer-events-none fixed inset-x-0 z-[70] mx-auto flex max-w-md justify-center px-4"
-            style={
-              success
-                ? { top: "calc(48px + env(safe-area-inset-top))" }
-                : { bottom: "calc(var(--toast-offset, 104px) + env(safe-area-inset-bottom))" }
-            }
-          >
-            {card}
-          </div>
+    <ToastContext value={toasts}>
+      {children}
+      {/* The words here have their size in pixels, and with `--spacing` everything around them. If
+       * only that grew with the text size of the browser, it would push the actions out of the card. */}
+      <div
+        data-toasts=""
+        aria-live="polite"
+        className="pointer-events-none fixed inset-0 z-[70] mx-auto flex max-w-[448px] flex-col px-4 pt-[calc(6px+env(safe-area-inset-top))] [--spacing:4px]"
+      >
+        {toast && !toast.forNextPage && (
+          <ToastCard
+            toast={toast}
+            // Signing out can lead to another page, and its waiting change is saved before that.
+            keep={signingOut !== null && !toast.change}
+            onEnd={toasts.dismiss}
+            onUndo={() => toasts.undo(toast.id)}
+          />
         )}
-      </ToastDismissContext.Provider>
-    </ToastContext.Provider>
+      </div>
+    </ToastContext>
   );
+}
+
+export function useToasts(): Toasts {
+  const toasts = useContext(ToastContext);
+  if (!toasts) throw new Error("useToasts needs a ToastProvider");
+  return toasts;
 }
 
 export function useToast() {
-  return useContext(ToastContext);
+  return useToasts().show;
 }
 
-export function useDismissToast() {
-  return useContext(ToastDismissContext);
+/**
+ * Whether a sheet that nobody opened with a tap may be open. It would push the toast up and bring
+ * its own buttons to where undo was, so it waits until the toast is gone. Once open it stays, also
+ * while its answers show toasts.
+ */
+export function useOpensItself(wanted: boolean) {
+  const toasts = useToasts();
+  const toast = useSyncExternalStore(toasts.subscribe, toasts.current, toasts.current);
+  const [open, setOpen] = useState(false);
+  const opens = wanted && (open || !toast);
+  if (opens !== open) setOpen(opens);
+  return opens;
 }
 
 function useStopRestock(householdId: string) {
@@ -264,7 +178,10 @@ function useStopRestock(householdId: string) {
         remove_auto: true,
       };
       send(command);
-      toast({ message: t("shopping.off", { name }), undo: () => undo(command.id) });
+      toast({
+        message: t("shopping.off", { name: nameIn(name) }),
+        undo: () => undo(command.id),
+      });
     },
     [send, undo, toast, t],
   );
@@ -306,14 +223,15 @@ export function useUndoable(householdId: string) {
   return useCallback(
     (
       next: Command | readonly Command[],
-      message: string | Pick<Toast, "message" | "onSaving">,
+      message: string | Pick<NewToast, "message" | "onSaving">,
       before: readonly Command[] = [],
     ) => {
       const list: readonly Command[] = Array.isArray(next) ? next : [next];
       if (list.length === 0) return;
       send(...before, ...list);
       toast({
-        ...(typeof message === "string" ? { message } : { ...message, commandId: list[0]?.id }),
+        ...(typeof message === "string" ? { message } : message),
+        commandId: list[0]?.id,
         restock: restock(list),
         undo: () => {
           for (const cmd of [...list].reverse()) undo(cmd.id);
@@ -340,11 +258,10 @@ export function useLearnedMessage(householdId: string) {
     const food = foods?.get(key.food_id);
     const place = locations?.find((location) => location.id === key.location_id);
     if (days === null || !food || !place) return null;
-    const name = lotName(food, key.variant);
     return t("flows.setDate.learned", {
-      name,
+      name: nameIn(lotName(food, key.variant)),
       duration: durationLabel(days, t),
-      place: place.name,
+      place: nameIn(place.name),
     });
   };
 }

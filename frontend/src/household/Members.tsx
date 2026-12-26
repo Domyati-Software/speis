@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCreateInvite, useHouseholdAdmin } from "../data/queries";
+import { mayBeSaved } from "../ui/changes";
 import { Icon } from "../ui/Icon";
+import { nameIn } from "../ui/messageName";
 import type { Household, Member } from "../ui/model";
 import { Avatar } from "../ui/parts";
 import { useToast } from "../ui/toast";
@@ -69,18 +71,22 @@ function MemberActions({
 
   const toggleRole = async () => {
     const role = member.role === "owner" ? "member" : "owner";
-    if (await change(() => admin.setRole(member.id, role))) onDone();
+    if (
+      mayBeSaved(
+        await change(
+          (t) => t("ended.change.role", { name: nameIn(member.name) }),
+          () => admin.setRole(member.id, role),
+        ),
+      )
+    )
+      onDone();
   };
   const remove = () => {
-    const restore = admin.preview((h) => ({
-      ...h,
-      members: h.members.filter((m) => m.id !== member.id),
-    }));
+    const name = nameIn(member.name);
     onDone();
     toast({
-      message: t("household.removed", { name: member.name }),
-      undo: restore,
-      commit: () => void change(() => admin.removeMember(member.id), restore),
+      message: t("household.removed", { name }),
+      change: { what: (t) => t("ended.change.person", { name }), ...admin.removeMember(member.id) },
     });
   };
 

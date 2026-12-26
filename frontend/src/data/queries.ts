@@ -1,7 +1,6 @@
 import {
   type QueryClient,
   queryOptions,
-  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
@@ -10,7 +9,7 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import { useTranslation } from "react-i18next";
 import { shutdownAnalytics } from "../analytics/posthog";
 import { applyAppBadge } from "../pwa/badge";
-import { releasePreviousDevice, signOff } from "../pwa/push";
+import { releasePreviousDevice } from "../pwa/push";
 import { toRecipes } from "../recipes/model";
 import {
   type Category,
@@ -34,6 +33,7 @@ import { ApiError } from "./api";
 import type { DeleteFoodCommand } from "./commands";
 import type { CategoryInfo, FoodFacts } from "./map";
 import {
+  inOrder,
   toCategories,
   toFoods,
   toHistory,
@@ -54,6 +54,7 @@ import type {
   Alias,
   ApiCatalog,
   ApiHousehold,
+  ApiReceiptShortcutLink,
   ApiReviewedLine,
   ApiStock,
   Command,
@@ -62,10 +63,15 @@ import type {
   SpeisData,
 } from "./speis";
 import { keys, receiveProfile, type Sync } from "./sync";
+import { unsavedChanges, useUnsaved } from "./unsaved";
 
 export { keys };
 
-export type Speis = { data: SpeisData; sync: Sync; close: () => Promise<void> };
+export type Speis = {
+  data: SpeisData;
+  sync: Sync;
+  close: () => Promise<void>;
+};
 
 export const SpeisContext = createContext<Speis | null>(null);
 
@@ -78,6 +84,13 @@ export function useSpeis(): Speis {
 export function useData(): SpeisData {
   return useSpeis().data;
 }
+
+const unsavedHouseholds = unsavedChanges<Household>();
+const unsavedMe = unsavedChanges<Me | null>();
+const unsavedMailboxes = unsavedChanges<string[]>();
+const unsavedReceipts = unsavedChanges<WaitingReceipt[]>();
+const unsavedAddresses = unsavedChanges<string | null>();
+const unsavedShortcuts = unsavedChanges<ApiReceiptShortcutLink>();
 
 export const meQuery = (data: SpeisData) =>
   queryOptions({
@@ -119,21 +132,26 @@ const foodsQuery = ({ data }: Speis, householdId: string) =>
   });
 
 export function useMe() {
-  return useQuery(meQuery(useData()));
+  const { apply } = useUnsaved(unsavedMe, keys.me);
+  return useQuery({ ...meQuery(useData()), select: apply });
 }
 
 export function useHousehold(householdId: string) {
   const language = useLanguage();
+  const { apply } = useUnsaved(unsavedHouseholds, keys.household(householdId));
   return useQuery({
     ...householdQuery(useSpeis(), useQueryClient(), householdId),
     select: useCallback(
-      (household: Household): Household => ({
-        ...household,
-        locations: household.locations.map((place) =>
-          place.defaultNames ? { ...place, name: place.defaultNames[language] } : place,
-        ),
-      }),
-      [language],
+      (saved: Household): Household => {
+        const household = apply(saved);
+        return {
+          ...household,
+          locations: household.locations.map((place) =>
+            place.defaultNames ? { ...place, name: place.defaultNames[language] } : place,
+          ),
+        };
+      },
+      [language, apply],
     ),
   });
 }
@@ -698,6 +716,7 @@ export function useMailFailures(householdId: string) {
 export function useWaitingReceipts(householdId: string) {
   const data = useData();
   const pending = usePending(householdId);
+  const { apply } = useUnsaved(unsavedReceipts, keys.waitingReceipts(householdId));
   const taken = useMemo(
     () => new Set(pending.flatMap((c) => (c.type === "take_receipt" ? [c.receipt_id] : []))),
     [pending],
@@ -706,33 +725,25 @@ export function useWaitingReceipts(householdId: string) {
     queryKey: keys.waitingReceipts(householdId),
     queryFn: async () => (await data.waitingReceipts(householdId)).map(toWaitingReceipt),
     refetchOnMount: "always",
-    select: (receipts) =>
-      taken.size === 0 ? receipts : receipts.filter((receipt) => !taken.has(receipt.id)),
+    select: (receipts) => {
+      const shown = apply(receipts);
+      return taken.size === 0 ? shown : shown.filter((receipt) => !taken.has(receipt.id));
+    },
   });
 }
 
-/** Deletes a waiting receipt for everyone. The card goes at once, and comes back if that fails. */
+/** Takes a waiting receipt off the list at once. `save` deletes it for everyone. */
 export function useThrowAwayReceipt(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
   return useCallback(
-    async (receiptId: string) => {
-      const key = keys.waitingReceipts(householdId);
-      await queryClient.cancelQueries({ queryKey: key });
-      const before = queryClient.getQueryData<WaitingReceipt[]>(key);
-      queryClient.setQueryData<WaitingReceipt[]>(key, (list) =>
-        list?.filter((r) => r.id !== receiptId),
-      );
-      try {
-        await data.throwAwayReceipt(householdId, receiptId);
-      } catch (error) {
-        // Offline, a refetch fails too: show the receipt again until it is really gone.
-        queryClient.setQueryData(key, before);
-        throw error;
-      } finally {
-        void queryClient.invalidateQueries({ queryKey: key });
-      }
-    },
+    (receiptId: string) =>
+      unsavedReceipts.add(
+        queryClient,
+        keys.waitingReceipts(householdId),
+        (receipts) => receipts.filter((receipt) => receipt.id !== receiptId),
+        () => data.throwAwayReceipt(householdId, receiptId),
+      ),
     [data, queryClient, householdId],
   );
 }
@@ -751,46 +762,42 @@ export function useReviewCapture(householdId: string) {
   );
 }
 
-/** The household's receipt address, made on first view. Null while the server has none. */
+/** The household's receipt address, made on first view. Null while the server has none. `pending`
+ * from `replace` on, until it is undone or the server has said which address holds. */
 export function useReceiptAddress(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
-  const address = useQuery({
-    queryKey: keys.receiptAddress(householdId),
-    queryFn: () => data.receiptAddress(householdId),
-  });
-  const replace = useMutation({
-    mutationFn: () => data.newReceiptAddress(householdId),
-    onSuccess: (next) => {
-      queryClient.setQueryData(keys.receiptAddress(householdId), next);
-      return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
-    },
-  });
-  return { address: address.data, replace };
+  const queryKey = keys.receiptAddress(householdId);
+  const { pending } = useUnsaved(unsavedAddresses, queryKey);
+  const address = useQuery({ queryKey, queryFn: () => data.receiptAddress(householdId) });
+  const replace = () =>
+    unsavedAddresses.add(
+      queryClient,
+      queryKey,
+      (old) => old,
+      async () => {
+        queryClient.setQueryData(queryKey, await data.newReceiptAddress(householdId));
+        void queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
+      },
+    );
+  return { address: address.data, replace, pending };
 }
 
-/** The signed-in member's personal link for this household. */
+/** The signed-in member's personal link for this household. `pending` from `replace` on, until it
+ * is undone or the server has said which link holds. */
 export function useReceiptShortcut(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
-  const key = keys.receiptShortcut(householdId);
-  const shortcut = useQuery({
-    queryKey: key,
-    queryFn: () => data.receiptShortcut(householdId),
-  });
-  // The undo toast survives navigation. Keep copying disabled if the member comes back.
-  const pending = useIsMutating({ mutationKey: key }) > 0;
-  const replace = useMutation({
-    mutationKey: key,
-    networkMode: "always",
-    mutationFn: async (confirmed: Promise<boolean>) =>
-      (await confirmed) ? data.newReceiptShortcut(householdId) : undefined,
-    onSuccess: async (next) => {
-      if (!next) return;
-      await queryClient.cancelQueries({ queryKey: key });
-      queryClient.setQueryData(key, next);
-    },
-  });
+  const queryKey = keys.receiptShortcut(householdId);
+  const { pending } = useUnsaved(unsavedShortcuts, queryKey);
+  const shortcut = useQuery({ queryKey, queryFn: () => data.receiptShortcut(householdId) });
+  const replace = () =>
+    unsavedShortcuts.add(
+      queryClient,
+      queryKey,
+      (old) => old,
+      async () => queryClient.setQueryData(queryKey, await data.newReceiptShortcut(householdId)),
+    );
   return { shortcut, replace, pending };
 }
 
@@ -818,20 +825,28 @@ export function useReceiptMailboxes(householdId: string) {
   const data = useData();
   const queryClient = useQueryClient();
   const key = keys.receiptMailboxes(householdId);
-  const mailboxes = useQuery({ queryKey: key, queryFn: () => data.receiptMailboxes(householdId) });
+  const { apply } = useUnsaved(unsavedMailboxes, key);
+  const mailboxes = useQuery({
+    queryKey: key,
+    queryFn: () => data.receiptMailboxes(householdId),
+    select: apply,
+  });
   // Both answer with the caller's mailboxes as they are now.
   const update = (next: string[]) => queryClient.setQueryData(key, next);
   const add = useMutation({
     mutationFn: (address: string) => data.addReceiptMailbox(householdId, address),
     onSuccess: update,
   });
-  const remove = useMutation({
-    mutationFn: (address: string) => data.removeReceiptMailbox(householdId, address),
-    onSuccess: (next) => {
-      update(next);
-      return queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
-    },
-  });
+  const remove = (address: string) =>
+    unsavedMailboxes.add(
+      queryClient,
+      key,
+      (shown) => shown.filter((other) => other !== address),
+      async () => {
+        update(await data.removeReceiptMailbox(householdId, address));
+        void queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
+      },
+    );
   return { mailboxes: mailboxes.data ?? [], add, remove };
 }
 
@@ -879,45 +894,67 @@ export function useHouseholdAdmin(householdId: string) {
             }
           : next;
       });
+      // The account lists the household too. Written here, a read of it that is under way and may
+      // still hold the old one is done again.
+      receive<Me | null>(
+        queryClient,
+        keys.me,
+        (me) =>
+          me && {
+            ...me,
+            households: me.households.map((h) =>
+              h.id === householdId
+                ? {
+                    ...h,
+                    name: detail.name,
+                    role: detail.role,
+                    members: detail.members.length,
+                    owners: detail.members.filter(({ role }) => role === "owner").length,
+                  }
+                : h,
+            ),
+          },
+      );
       void queryClient.invalidateQueries({ queryKey: keys.me });
       void queryClient.invalidateQueries({ queryKey: keys.foods(householdId) });
     },
     [queryClient, householdId, meId],
   );
-  return useMemo(
-    () => ({
-      /** Shows a change before the server has it. `restore` takes it back. */
-      preview(change: (household: Household) => Household): () => void {
-        const key = keys.household(householdId);
-        const before = queryClient.getQueryData<Household>(key);
-        if (before) queryClient.setQueryData(key, change(before));
-        return () => queryClient.setQueryData(key, before);
-      },
+  return useMemo(() => {
+    const defer = (change: (shown: Household) => Household, request: () => Promise<unknown>) =>
+      unsavedHouseholds.add(queryClient, keys.household(householdId), change, request);
+    return {
       autoAdd: (enabled: boolean) => data.autoAdd(householdId, enabled).then(store),
       rename: (name: string) => data.renameHousehold(householdId, name).then(store),
       setRole: (userId: string, role: Role) =>
         data.setMemberRole(householdId, userId, role).then(store),
-      removeMember: async (userId: string) => {
-        await data.removeMember(householdId, userId);
-        receive<Household>(
-          queryClient,
-          keys.household(householdId),
-          (old) => old && { ...old, members: old.members.filter((m) => m.id !== userId) },
-        );
-        await queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
-        await queryClient.invalidateQueries({ queryKey: keys.household(householdId) });
-      },
+      removeMember: (userId: string) =>
+        defer(
+          (shown) => ({ ...shown, members: shown.members.filter(({ id }) => id !== userId) }),
+          async () => {
+            await data.removeMember(householdId, userId);
+            void queryClient.resetQueries({ queryKey: keys.forwardingRequests(householdId) });
+          },
+        ),
       addLocation: (name: string, kind: LocationKind) =>
         data.addLocation(householdId, name, kind).then(store),
       renameLocation: (locationId: string, name: string) =>
         data.renameLocation(householdId, locationId, name).then(store),
       orderLocations: (locationIds: string[]) =>
-        data.orderLocations(householdId, locationIds).then(store),
+        defer(
+          (shown) => ({
+            ...shown,
+            locations: inOrder(shown.locations, locationIds),
+          }),
+          () => data.orderLocations(householdId, locationIds).then(store),
+        ),
       deleteLocation: (locationId: string) =>
-        data.deleteLocation(householdId, locationId).then(store),
-    }),
-    [data, queryClient, householdId, store],
-  );
+        defer(
+          (shown) => ({ ...shown, locations: shown.locations.filter((l) => l.id !== locationId) }),
+          () => data.deleteLocation(householdId, locationId).then(store),
+        ),
+    };
+  }, [data, queryClient, householdId, store]);
 }
 
 /** Your households: create one, choose the main one, leave one. */
@@ -935,27 +972,17 @@ export function useMyHouseholds() {
         const me = await data.setMainHousehold(householdId);
         receive(queryClient, keys.me, toMe(me));
       },
-      /** Hides the household now. `restore` brings it back if the leave is undone or fails. */
-      hide(householdId: string): () => void {
-        const before = queryClient.getQueryData<Me | null>(keys.me);
-        if (before) {
-          queryClient.setQueryData(keys.me, {
-            ...before,
-            households: before.households.filter((h) => h.id !== householdId),
-          });
-        }
-        return () => queryClient.setQueryData(keys.me, before);
-      },
-      leave: async (householdId: string, userId: string) => {
-        await data.removeMember(householdId, userId);
-        receive<Me | null>(
+      /** Takes the household off your list at once. `save` leaves it, `undo` stays in it. */
+      leave: (householdId: string, userId: string) =>
+        unsavedMe.add(
           queryClient,
           keys.me,
           (me) => me && { ...me, households: me.households.filter((h) => h.id !== householdId) },
-        );
-        sync.forget(householdId);
-        await queryClient.invalidateQueries({ queryKey: keys.me });
-      },
+          async () => {
+            await data.removeMember(householdId, userId);
+            sync.forget(householdId);
+          },
+        ),
     }),
     [data, queryClient, sync],
   );
@@ -981,6 +1008,13 @@ export function useUpdateMe() {
         };
       });
       if (changes.starter_household_name) {
+        // The household has its new name at once, also while it is still being read again.
+        const main = me.households.find((household) => household.id === me.mainHouseholdId);
+        receive<Household>(
+          queryClient,
+          keys.household(me.mainHouseholdId),
+          (old) => old && main && { ...old, name: main.name },
+        );
         await queryClient.invalidateQueries({ queryKey: keys.household(me.mainHouseholdId) });
       }
       // Reminder times, a pause, a closed offer or another main household change what the
@@ -999,20 +1033,6 @@ export function useSetLanguage() {
     mutationFn: (language: Language) => data.setLanguage(language),
     onSettled: () => queryClient.invalidateQueries({ queryKey: keys.me }),
   });
-}
-
-export function useSignOut() {
-  const { data, sync, close } = useSpeis();
-  const { t } = useTranslation();
-  return async () => {
-    if ((await sync.hasUnsent()) && !window.confirm(t("household.discardPending"))) return false;
-    await signOff(data).catch(() => undefined);
-    await applyAppBadge(navigator, 0);
-    await data.signOut();
-    shutdownAnalytics();
-    await close();
-    return true;
-  };
 }
 
 /**

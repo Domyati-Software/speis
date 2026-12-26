@@ -29,6 +29,7 @@
     "back": "Zurück",
     "clear": "Leeren",
     "close": "Schließen",
+    "closeToast": "Meldung schließen",
     "cancel": "Abbrechen",
     "done": "Fertig",
     "save": "Speichern"
@@ -435,7 +436,7 @@
   },
   "shopping": {
     "stop": "Nicht nachkaufen",
-    "off": "Automatisches Nachkaufen für {{name}} deaktiviert",
+    "off": "{{name}}: automatisches Nachkaufen aus",
     "restocked": "{{name}} zur Einkaufsliste hinzugefügt",
     "emptyTitle": "Deine Liste ist leer",
     "autoEntry": "{{name}} von selbst hinzugefügt",
@@ -498,7 +499,7 @@
       "savedAmount": "Geld gespart! {{name}} übersprungen · {{price}}",
       "skipped": "{{name}} übersprungen",
       "updated": "Vorrat für {{name}} aktualisiert",
-      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt",
+      "removed": "{{count}} {{name}} aus dem Vorrat entfernt, auf die Liste gesetzt",
       "lastSeen_one": "Zuletzt vor {{count}} Tag gesehen",
       "lastSeen_other": "Zuletzt vor {{count}} Tagen gesehen"
     },
@@ -579,8 +580,15 @@
       "on": "Browser-Analyse an",
       "off": "Browser-Analyse aus"
     },
-    "discardPending": "Einige Änderungen sind noch nicht gesendet. Abmelden und diese Änderungen auf diesem Gerät verwerfen?",
+    "discardPending": "Einige Änderungen am Vorrat oder an der Liste sind noch nicht bestätigt. Wenn du dich abmeldest, verwirft dieses Gerät, was der Server bis dahin nicht bekommen hat. Was schon angekommen ist, bleibt gespeichert. Trotzdem abmelden?",
     "signOut": "Abmelden",
+    "stillSignedIn": {
+      "offline": "Noch angemeldet: Abmelden geht nur mit Internet.",
+      "silent": "Noch angemeldet: Der Server hat zu lange gebraucht.",
+      "refused": "Noch angemeldet: Abmelden ging nicht.",
+      "change": "Noch angemeldet."
+    },
+    "signOutUnknown": "Abmelden nicht bestätigt. Versuch es noch einmal.",
     "invite": "Jemanden einladen",
     "inviteFailed": "Code ließ sich nicht erstellen. Bist du online?",
     "inviteExpired": "Diese Einladung ist abgelaufen.",
@@ -814,6 +822,53 @@
       "confirmBody": "Dein Konto ({{email}}) und alle dazugehörigen Daten werden sofort und unwiderruflich gelöscht. Das lässt sich nicht rückgängig machen.",
       "confirmButton": "Konto dauerhaft löschen",
       "cancel": "Abbrechen"
+    }
+  },
+  "ended": {
+    "not_sent": "Nicht gespeichert: {{what}}.",
+    "refused": "Ging nicht: {{what}}. {{why}}",
+    "unknown": "Nicht bestätigt: {{what}}. Sobald der Server antwortet, zeigt die App, was gilt.",
+    "running": "Nicht bestätigt: {{what}}. Das kann noch gespeichert werden.",
+    "too_late": "Nicht gespeichert: {{what}}. Das Abmelden lief schon.",
+    "stays": "Nicht rückgängig gemacht: {{what}}. Das Abmelden lief schon, die Änderung bleibt.",
+    "not_undone": "Nicht rückgängig gemacht: {{what}}. Das Abmelden lief schon.",
+    "keyLost": "Falls der Schlüssel erstellt wurde, lässt er sich nicht mehr anzeigen.",
+    "tryAgain": "Versuch es noch einmal.",
+    "change": {
+      "place": "„{{name}}“ löschen",
+      "order": "Reihenfolge der Orte",
+      "person": "{{name}} entfernen",
+      "household": "„{{name}}“ verlassen",
+      "address": "neue Kassenbon-Adresse",
+      "mailbox": "{{name}} entfernen",
+      "link": "neuer Kurzbefehl-Link",
+      "receipt": "{{store}}-Kassenbon wegwerfen",
+      "receiptOther": "Kassenbon wegwerfen",
+      "rename": "„{{name}}“ umbenennen",
+      "add": "„{{name}}“ hinzufügen",
+      "mailboxAdd": "{{name}} hinzufügen",
+      "role": "Rolle von {{name}}",
+      "icon": "Symbol ändern",
+      "create": "„{{name}}“ anlegen",
+      "main": "„{{name}}“ als Haupthaushalt",
+      "account": "Konto löschen",
+      "language": "Sprache ändern",
+      "reminders": "Mitteilungen ändern",
+      "push": "Mitteilungen auf diesem Handy",
+      "check": "Check vor dem Einkauf",
+      "checkCancel": "Check absagen",
+      "checkReminder": "Check-Erinnerung",
+      "checkReminderCancel": "Check-Erinnerung absagen",
+      "hint": "Hinweis ausblenden",
+      "forwarding": "Weiterleitung erledigt",
+      "key": "Schlüssel für „{{name}}“",
+      "disconnect": "„{{name}}“ trennen",
+      "access": "Haushalte für „{{name}}“",
+      "receiptMove": "Bon nach „{{name}}“ verschieben",
+      "receiptBack": "Bon zurückverschieben",
+      "tripStart": "Einkauf starten",
+      "tripEnd": "Einkauf beenden",
+      "stock": "Änderung an Vorrat oder Liste"
     }
   },
   "add": {
@@ -1272,7 +1327,7 @@
       "more": "Eins mehr",
       "bestBeforeInfo": "MHD ist kein Verfallsdatum – danach einfach schauen, riechen, probieren.",
       "useByInfo": "Gesundheitsrisiko nach Ablauf – gefährliche Keime sieht und riecht man nicht.",
-      "learned": "Speis hat dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
+      "learned": "Dazugelernt: {{name}} hält sich ~ {{duration}} ({{place}})"
     },
     "add": {
       "fromList_one": "{{count}} von {{total}} aus deiner Liste",
@@ -1805,8 +1860,7 @@
       "fewer": "Eine Portion weniger",
       "more": "Eine Portion mehr",
       "done": "Fertig gekocht",
-      "cooked": "{{name}} gekocht",
-      "cookedShort": "Rezept gekocht"
+      "cooked": "{{name}} gekocht"
     },
     "edit": {
       "titleNew": "Neues Rezept",

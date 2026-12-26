@@ -80,7 +80,8 @@ export async function openSession(queryClient: QueryClient): Promise<Speis> {
     userId,
     active: () => active,
     answered: refresh,
-    expired: () => void expire(),
+    // While someone signs out, the answer to that decides what this phone keeps.
+    expired: () => void (sync.leaving() || expire()),
   });
   const sync = createSync(data, queryClient, userId, !!me);
   await Promise.all([answers.load(), sync.load()]);

@@ -192,7 +192,7 @@ test("cancelling sign-out preserves a pending edit through reload", async ({ pag
   const warning = page.waitForEvent("dialog");
   const signOut = page.getByRole("button", { name: "Abmelden" }).click();
   const prompt = await warning;
-  expect(prompt.message()).toContain("noch nicht gesendet");
+  expect(prompt.message()).toContain("noch nicht bestätigt");
   await prompt.dismiss();
   await signOut;
   expect((await page.request.get("/api/me")).status()).toBe(200);

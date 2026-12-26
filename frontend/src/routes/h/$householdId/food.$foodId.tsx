@@ -22,6 +22,7 @@ import { History, ProductSettings, RecognizedBy } from "../../../food/FoodSectio
 import { EditableFoodTile } from "../../../ui/FoodIconPicker";
 import type { FoodIconName } from "../../../ui/foodIcons.gen";
 import { Icon } from "../../../ui/Icon";
+import { nameIn } from "../../../ui/messageName";
 import {
   byExpiry,
   type FoodChoice,
@@ -400,7 +401,10 @@ function OnTheList({
     <button
       type="button"
       onClick={() =>
-        undoable(shoppingAddCommand({ food_id: foodId }), t("detail.putOnList", { name }))
+        undoable(
+          shoppingAddCommand({ food_id: foodId }),
+          t("detail.putOnList", { name: nameIn(name) }),
+        )
       }
       className={`${row} text-brand-ink`}
     >
