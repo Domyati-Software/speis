@@ -280,7 +280,9 @@ export function DraftForm({
             count={draft.units}
             bump={bump}
           />
-          <span className="min-w-0 flex-1 max-[15rem]:basis-40">
+          <span
+            className={`min-w-0 flex-1 max-[15rem]:basis-40 ${hint ? "max-[375px]:basis-40" : ""}`}
+          >
             <span className="form-title block hyphens-auto">{foodName}</span>
             <span
               className={`block text-note font-semibold text-ink-2 ${hint ? "break-words" : "truncate"}`}
