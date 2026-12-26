@@ -142,6 +142,26 @@
     outline-offset: -3px;
   }
 
+  /* The same food as pictures, three beside each other on a phone and two with large text. The room around each one is
+     inside its box, for the count that sits on the corner of its tile. */
+  .inventory-pictures {
+    @apply -mx-1.5 grid min-w-0;
+    grid-template-columns: repeat(auto-fill, minmax(min(6rem, 50%), 1fr));
+  }
+  @media (width >= 48rem) {
+    .inventory-pictures {
+      grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    }
+  }
+  .inventory-pictures > * {
+    @apply relative min-w-0 p-1.5 pb-2;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 200px;
+  }
+  .inventory-pictures > * :focus-visible {
+    outline-offset: -3px;
+  }
+
   .inventory-list > :not(:first-child)::before {
     @apply absolute inset-x-2 top-0 h-px bg-divider min-[360px]:left-[70px];
     content: "";
@@ -158,8 +178,7 @@
   }
 
   .inventory-link {
-    --badge-indent: 60px;
-    @apply flex min-h-[76px] min-w-0 flex-1 items-center gap-3 @max-[320px]:flex-wrap @max-[320px]:gap-y-1 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
+    @apply flex min-h-[76px] min-w-0 flex-1 flex-wrap items-center gap-3 rounded-xl py-3 pl-2.5 text-ink no-underline pointer-hover:bg-chip/60 max-[360px]:gap-2 max-[360px]:pl-1 sm:pl-3;
   }
 
   .intelligence-notebook {

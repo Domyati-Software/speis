@@ -187,7 +187,14 @@ async def load_lots(db: AsyncSession, household_id: UUID) -> list[Lot]:
     rows = await db.execute(
         select(*(getattr(LotRow, name) for name in LOT_FIELDS))
         .where(LotRow.household_id == household_id)
-        .order_by(LotRow.expires_on.asc().nulls_last(), LotRow.added_at)
+        # Lots can share both the date and the time, so their key settles the order.
+        .order_by(
+            LotRow.expires_on.asc().nulls_last(),
+            LotRow.added_at,
+            LotRow.food_id,
+            LotRow.location_id,
+            LotRow.variant,
+        )
     )
     return [Lot(**row._mapping) for row in rows]
 

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { memo, useDeferredValue, useId, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useCategories,
@@ -9,43 +9,32 @@ import {
   useStock,
 } from "../../../../data/queries";
 import { useFoldedPlaces } from "../../../../have/foldedPlaces";
+import { FoodPicture, FoodRow } from "../../../../have/InventoryFood";
 import { browseInventory, NO_FILTERS } from "../../../../have/inventory";
+import { useInventoryView } from "../../../../have/inventoryView";
 import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun } from "../../../../ui/FirstRun";
 import { FridgeCheckLink } from "../../../../ui/FridgeCheckLink";
 import { Icon } from "../../../../ui/Icon";
-import { HOLDABLE, rightClick } from "../../../../ui/longPress";
 import {
-  agoLabel,
   byFood,
   dueBadge,
   type FoodChoice,
   type FoodGroup,
-  frozenSince,
   type LocationKind,
-  relativeDay,
-  type StockItem,
   shelfOrder,
 } from "../../../../ui/model";
 import { TabPage } from "../../../../ui/Page";
 import {
-  Avatar,
-  Choice,
-  ExpiryStack,
-  LevelBars,
-  LevelLabel,
-  Pill,
   SectionTitle,
   SkeletonList,
   Tile,
-  useBadge,
   useLanguage,
-  useLotKind,
   useLotName,
   useName,
   useToday,
 } from "../../../../ui/parts";
-import { countLabel, type StockView, showsTimes } from "../../../../ui/StockCard";
+import { Sheet } from "../../../../ui/Sheet";
 import { useLotSheets } from "../../../../ui/StockList";
 import { StorageArt } from "../../../../ui/StorageArt";
 
@@ -81,9 +70,9 @@ function Inventory() {
   );
   const { query, category } = selection;
   const [choosing, setChoosing] = useState(false);
-  const categoryToggle = useRef<HTMLButtonElement>(null);
   const ids = useId();
   const { folded, toggle: toggleFold } = useFoldedPlaces(householdId);
+  const [view, setView] = useInventoryView();
   // The field answers each key at once. The list follows when there is time, and a row that the
   // filter left alone is not drawn again, so a long inventory stays quick to type in.
   const shown = useDeferredValue(selection);
@@ -144,12 +133,13 @@ function Inventory() {
     label: name(names),
   }));
   const activeCategory = categories.find((entry) => entry.key === category);
-  /** Closes the choices, so the food they filter is in view, and keeps the focus on their button. */
-  const pickCategory = (key: string | null) => {
-    setSelection({ ...selection, category: key });
-    setChoosing(false);
-    categoryToggle.current?.focus();
+  const filtered = Boolean(query || category) || activeLocation.kind !== "all";
+  const clearFilters = () => {
+    filters.current?.scrollTo({ left: 0 });
+    setSelection(NO_FILTERS);
   };
+  const other = view === "list" ? "pictures" : "list";
+  const Food = view === "list" ? FoodRow : FoodPicture;
   // A search or a filter looks into every place, so what it finds is never folded away.
   const foldable =
     activeLocation.kind === "all" && !shown.query.trim() && !shown.category && sections.length > 1;
@@ -182,72 +172,36 @@ function Inventory() {
       ) : (
         <>
           <UnsureCard householdId={householdId} count={actionableUnsureCount} />
-          {/* With large text the filter moves under the search, which keeps the full width. */}
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <div className="field min-w-0 flex-1 basis-48 pr-1">
-              <Icon name="search" size={20} className="shrink-0" />
-              <input
-                type="search"
-                enterKeyHint="search"
-                aria-label={t("recipes.have.label")}
-                placeholder={t("inventory.search")}
-                value={query}
-                onChange={(event) => setSelection({ ...selection, query: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                    void navigate({
-                      to: "/h/$householdId/inventory/have",
-                      params: { householdId },
-                      search: { q: query.trim() },
-                    });
-                  }
-                }}
-              />
-              <Link
-                to="/h/$householdId/inventory/have"
-                params={{ householdId }}
-                search={{ q: query.trim() || undefined }}
-                aria-label={t("recipes.have.placeholder")}
-                title={t("recipes.have.placeholder")}
-                className="pressable flex size-(--target-size) shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
-              >
-                <Icon name="chevronRight" size={19} />
-              </Link>
-            </div>
-            {(categories.length > 1 || category) && (
-              <button
-                ref={categoryToggle}
-                type="button"
-                aria-label={t("inventory.filterByCategory")}
-                aria-expanded={choosing}
-                aria-controls={choosing ? `${ids}-categories` : undefined}
-                onClick={() => setChoosing(!choosing)}
-                className={`pressable field shrink-0 justify-center px-0 max-sm:w-(--field-size) sm:px-4 ${category || choosing ? "border-green-line bg-brand-soft text-brand-ink" : "text-ink"}`}
-              >
-                <Icon name="filter" size={21} className="shrink-0" />
-                <span aria-hidden="true" className="hidden font-bold sm:block">
-                  {t("inventory.categoryLabel")}
-                </span>
-              </button>
-            )}
-          </div>
-          {choosing && (categories.length > 1 || category) && (
-            <fieldset
-              id={`${ids}-categories`}
-              aria-label={t("inventory.categoryLabel")}
-              className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
+          <div className="field pr-1">
+            <Icon name="search" size={20} className="shrink-0" />
+            <input
+              type="search"
+              enterKeyHint="search"
+              aria-label={t("recipes.have.label")}
+              placeholder={t("inventory.search")}
+              value={query}
+              onChange={(event) => setSelection({ ...selection, query: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  void navigate({
+                    to: "/h/$householdId/inventory/have",
+                    params: { householdId },
+                    search: { q: query.trim() },
+                  });
+                }
+              }}
+            />
+            <Link
+              to="/h/$householdId/inventory/have"
+              params={{ householdId }}
+              search={{ q: query.trim() || undefined }}
+              aria-label={t("recipes.have.placeholder")}
+              title={t("recipes.have.placeholder")}
+              className="pressable flex size-(--target-size) shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
             >
-              {categories.map(({ key, label, count }) => (
-                <Choice
-                  key={key}
-                  on={key === category}
-                  onClick={() => pickCategory(key === category ? null : key)}
-                >
-                  {label} · {count}
-                </Choice>
-              ))}
-            </fieldset>
-          )}
+              <Icon name="chevronRight" size={19} />
+            </Link>
+          </div>
           <fieldset
             ref={filters}
             aria-label={t("inventory.filterLabel")}
@@ -282,35 +236,53 @@ function Inventory() {
               />
             )}
           </fieldset>
-          {(query || activeLocation.kind !== "all" || category) && (
-            <div className="-mt-2 -mb-1 flex min-w-0 flex-wrap items-center gap-x-3 text-sm font-bold">
-              {activeCategory && (
-                <button
-                  type="button"
-                  aria-label={t("inventory.removeFilter", { name: activeCategory.label })}
-                  onClick={() => pickCategory(null)}
-                  className="pressable inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-3xl border border-green-line bg-brand-soft py-1.5 pr-3 pl-3.5 text-left font-extrabold text-brand-ink"
-                >
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{activeCategory.label}</span>
-                  <Icon name="close" size={16} className="shrink-0" />
-                </button>
-              )}
-              <span role="status" className="text-ink-2">
-                {t("inventory.matches", { count: resultCount })}
-              </span>
-              {(query || activeLocation.kind !== "all") && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    filters.current?.scrollTo({ left: 0 });
-                    setSelection(NO_FILTERS);
-                  }}
-                  className="pressable action-text -mr-2 ml-auto min-w-0 text-left"
-                >
-                  <Icon name="close" size={16} />
-                  {t("inventory.clearFilters")}
-                </button>
-              )}
+          {/* A long category or large text takes the next line instead of narrow columns. */}
+          {stock.data && (
+            <div className="-my-2 flex min-w-0 flex-wrap items-center text-sm font-bold">
+              <div className="flex min-h-11 items-center">
+                <span role="status" className="px-0.5 text-ink-2">
+                  {t("inventory.items", { count: resultCount })}
+                </span>
+                {/* Without a match the way out stands below, in words. */}
+                {filtered && resultCount > 0 && (
+                  <button
+                    type="button"
+                    aria-label={t("inventory.clearFilters")}
+                    title={t("inventory.clearFilters")}
+                    onClick={clearFilters}
+                    className="pressable icon-button"
+                  >
+                    <Icon name="close" size={18} />
+                  </button>
+                )}
+              </div>
+              <div className="ml-auto flex min-w-0 items-center">
+                {(categories.length > 1 || category) && (
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => setChoosing(true)}
+                    className="pressable action-text min-w-0 gap-1 px-1.5 text-left"
+                  >
+                    <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">
+                      <span className="sr-only">{t("inventory.categoryLabel")}: </span>
+                      {activeCategory?.label ?? t("inventory.allCategories")}
+                    </span>
+                    <Icon name="chevronDown" size={16} className="shrink-0" />
+                  </button>
+                )}
+                {activeLocation.kind !== "outOfStock" && (
+                  <button
+                    type="button"
+                    aria-label={t(`inventory.showAs.${other}`)}
+                    title={t(`inventory.showAs.${other}`)}
+                    onClick={() => setView(other)}
+                    className="pressable icon-button -mr-2.5"
+                  >
+                    <Icon name={other === "list" ? "list" : "grid"} size={20} />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -335,6 +307,9 @@ function Inventory() {
                   <Icon name="chevronRight" size={18} />
                 </Link>
               )}
+              <button type="button" onClick={clearFilters} className="pressable action-text">
+                {t("inventory.clearFilters")}
+              </button>
             </div>
           ) : activeLocation.kind === "outOfStock" ? (
             <OutOfStockGrid foods={emptyMatches} householdId={householdId} />
@@ -348,6 +323,7 @@ function Inventory() {
                     <SectionTitle
                       count={section.items.length}
                       filter={`${shown.category} ${shown.query}`}
+                      plain
                       fold={
                         foldable
                           ? {
@@ -362,12 +338,19 @@ function Inventory() {
                       {section.title}
                     </SectionTitle>
                     {open && (
-                      <div id={rows} className="inventory-list overflow-clip surface-group">
+                      <div
+                        id={rows}
+                        className={
+                          view === "list"
+                            ? "inventory-list overflow-clip surface-group"
+                            : "inventory-pictures"
+                        }
+                      >
                         {shelfOrder(
                           groups.map((group) => ({ group, label: groupName(group) })),
                           language,
                         ).map(({ group }) => (
-                          <FoodCard
+                          <Food
                             key={group.key}
                             group={group}
                             householdId={householdId}
@@ -383,6 +366,39 @@ function Inventory() {
             </div>
           )}
         </>
+      )}
+      {choosing && (
+        <Sheet title={t("inventory.categoryLabel")} onClose={() => setChoosing(false)}>
+          <div className="-mx-1 min-h-0 overflow-y-auto px-1">
+            <div className="surface-group divide-y divide-divider overflow-clip">
+              {[{ key: null, label: t("inventory.allCategories"), count: null }, ...categories].map(
+                ({ key, label, count }) => {
+                  const on = key === category;
+                  return (
+                    <button
+                      key={key ?? "all"}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => {
+                        setSelection({ ...selection, category: key });
+                        setChoosing(false);
+                      }}
+                      className={`pressable flex min-h-12 w-full items-center gap-3 px-3.5 py-2 text-left text-base font-bold focus-visible:outline-offset-[-3px] pointer-hover:bg-chip ${on ? "text-brand-ink" : "text-ink"}`}
+                    >
+                      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
+                      {on && <Icon name="check" size={18} strokeWidth={3} className="shrink-0" />}
+                      {count !== null && (
+                        <span className="min-w-6 shrink-0 text-right text-ink-2 tabular-nums">
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          </div>
+        </Sheet>
       )}
       {lots.sheets}
     </TabPage>
@@ -508,199 +524,5 @@ function StorageFilter({
       <span className="storage-label">{label}</span>
       <span className="storage-count">{count}</span>
     </button>
-  );
-}
-
-type OnAct = (lot: StockItem, view: StockView) => void;
-
-function LotActions({ lot, onAct }: { lot: StockItem; onAct: OnAct }) {
-  const { t } = useTranslation();
-  const lotName = useLotName();
-  return (
-    <button
-      type="button"
-      aria-label={t("actions.more", { name: lotName(lot, lot.variant) })}
-      aria-haspopup="dialog"
-      onClick={() => onAct(lot, "menu")}
-      className="pressable icon-button"
-    >
-      <Icon name="more" size={22} strokeWidth={3} />
-    </button>
-  );
-}
-
-/** "Frozen 4 months ago": in a freezer the age comes first, the estimated date second. */
-function FrozenSince({ day }: { day: string }) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const today = useToday();
-  return (
-    <span className="inline-flex items-center gap-1 font-bold text-ink">
-      <Icon name="snow" size={13} />
-      {t("stock.frozenWhen", { when: agoLabel(day, today, t, language) })}
-    </span>
-  );
-}
-
-const FoodCard = memo(function FoodCard({
-  group,
-  householdId,
-  unsureIds,
-  onAct,
-}: {
-  group: FoodGroup;
-  householdId: string;
-  unsureIds: ReadonlySet<string>;
-  onAct: OnAct;
-}) {
-  const { t } = useTranslation();
-  const language = useLanguage();
-  const lotName = useLotName();
-  const lotKind = useLotKind();
-  const today = useToday();
-  const [expanded, setExpanded] = useState(false);
-  const first = group.lots[0];
-  const single = group.lots.length === 1;
-
-  if (!first) return null;
-  const showActions = rightClick(() => onAct(first, "move"));
-  const units = group.lots.reduce((sum, lot) => sum + lot.units, 0);
-  const unsure = single && unsureIds.has(first.id);
-  const label = lotName(first, first.variant);
-  const kind = lotKind(first, first.variant);
-  const frozen = frozenSince(group.lots);
-  const link = {
-    to: "/h/$householdId/food/$foodId",
-    params: { householdId, foodId: group.foodId },
-  } as const;
-
-  return (
-    <div data-motion className="@container">
-      <div className={`flex items-center ${single ? HOLDABLE : ""}`}>
-        <Link
-          {...link}
-          onContextMenu={single ? showActions : undefined}
-          className="inventory-link pressable"
-        >
-          <Tile
-            short={first.short}
-            icon={first.icon}
-            variant={first.variant}
-            tile={first.tile}
-            size="category"
-            homemade={first.homemade}
-            count={(single ? showsTimes(first) : !first.counted) ? units : undefined}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-extrabold leading-tight hyphens-auto [overflow-wrap:anywhere] sm:text-lead">
-              {label}
-            </span>
-            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-note font-semibold leading-tight text-ink-2">
-              {unsure ? (
-                <>
-                  <span className="inline-flex items-center gap-1 font-extrabold text-amber-ink">
-                    <Icon name="question" size={13} />
-                    {t("inventory.unsure")}
-                  </span>
-                  {t("flows.unsure.lastConfirmed", {
-                    when: agoLabel(first.confirmedOn, today, t, language),
-                  })}
-                </>
-              ) : (
-                <>
-                  {frozen && <FrozenSince day={frozen} />}
-                  {single ? (
-                    <>
-                      {kind && <span className="font-bold">{kind}</span>}
-                      {first.counted ? countLabel(t, first) : <LevelLabel level={first.level} />}
-                    </>
-                  ) : (
-                    [
-                      kind,
-                      first.counted ? countLabel(t, { ...first, units }) : null,
-                      t("inventory.batches", { count: group.lots.length }),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")
-                  )}
-                </>
-              )}
-            </span>
-          </span>
-          {unsure ? (
-            <span className="text-note font-extrabold text-brand-ink">
-              {t("inventory.stillThere")}
-            </span>
-          ) : (
-            (single || !expanded) && <ExpiryStack item={first} layout="row" />
-          )}
-        </Link>
-        {single ? (
-          <LotActions lot={first} onAct={onAct} />
-        ) : (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={t(expanded ? "inventory.collapse" : "inventory.expand", { name: label })}
-            onClick={() => setExpanded(!expanded)}
-            className="pressable icon-button"
-          >
-            <Icon name={expanded ? "chevronUp" : "chevronDown"} size={18} />
-          </button>
-        )}
-      </div>
-      {!single && expanded && (
-        <div className="flex flex-col gap-0.5 pr-1 pb-2.5 pl-4 min-[400px]:pl-[72px] animate-[fade-in_150ms_ease-out]">
-          {group.lots.map((lot) => (
-            <BatchRow key={lot.id} lot={lot} householdId={householdId} onAct={onAct} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-});
-
-function BatchRow({
-  lot,
-  householdId,
-  onAct,
-}: {
-  lot: StockItem;
-  householdId: string;
-  onAct: OnAct;
-}) {
-  const { t } = useTranslation();
-  const lotName = useLotName();
-  const badge = useBadge();
-  const language = useLanguage();
-  const today = useToday();
-  // In a freezer, how long it has been in says more than whether it is open.
-  const state = lot.frozenOn
-    ? t("stock.frozenWhen", { when: agoLabel(lot.frozenOn, today, t, language) })
-    : lot.openedOn
-      ? t("stock.openedWhenCap", { when: relativeDay(lot.openedOn, today, t, language) })
-      : t("stock.sealed");
-  return (
-    <div
-      className={`${HOLDABLE} flex min-h-[38px] items-center gap-2 border-divider border-t text-note font-semibold text-ink-3`}
-    >
-      <Link
-        onContextMenu={rightClick(() => onAct(lot, "move"))}
-        to="/h/$householdId/food/$foodId"
-        params={{ householdId, foodId: lot.foodId }}
-        className="pressable flex min-h-11 min-w-0 flex-1 items-center gap-2 text-ink-3"
-      >
-        <span className="sr-only">{lotName(lot, lot.variant)}</span>
-        {!lot.counted && <LevelBars level={lot.level} />}
-        <span className="min-w-0 flex-1 py-1 leading-snug tabular-nums [overflow-wrap:anywhere]">
-          {lot.counted ? countLabel(t, lot) : lot.units > 1 ? `${lot.units} × ${state}` : state}
-          {" · "}
-          {lot.location.name}
-        </span>
-        {lot.addedBy && <Avatar member={lot.addedBy} />}
-        <Pill badge={badge(lot)} />
-      </Link>
-      <LotActions lot={lot} onAct={onAct} />
-    </div>
   );
 }
