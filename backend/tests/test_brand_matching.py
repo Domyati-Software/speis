@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from litestar.testing import AsyncTestClient
 
-from speis.foods.catalog import built_in_food_id, load_catalog
+from speis.foods.catalog import built_in_categories, built_in_food_id, load_catalog
 from speis.foods.product_names import (
     ProductMatch,
     barcode_prediction,
@@ -293,6 +293,30 @@ def test_brand_and_product_name_recognition(name: str, expected: str) -> None:
     assert not is_non_food_product(name)
     assert receipt_match(name) == ProductMatch(built_in_food_id(expected))
     assert barcode_prediction(name, name, None).match == ProductMatch(built_in_food_id(expected))
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("Sun Snacks Paprika Chips", "crisps"),
+        ("Griesson Chocolate Mountain Cookies", "biscuits"),
+        ("De Rit Erdnussmus", "peanut_butter"),
+        ("Roland Zwieback", "rusk"),
+    ],
+)
+def test_a_maker_of_sweets_and_snacks_keeps_its_foods(name: str, expected: str) -> None:
+    food = built_in_food_id(expected)
+    prediction = barcode_prediction(name, name, None).match
+
+    assert (hints := receipt_match(name)) is not None and hints.preferred == food
+    assert prediction is not None and prediction.preferred == food
+
+
+@pytest.mark.parametrize("name", ["PARTY CRACKER & POPCORN", "HAUSGEMACHT SUPPE & EINTOPF"])
+def test_a_suggested_shelf_is_a_category_members_see(name: str) -> None:
+    hints = receipt_match(name)
+
+    assert hints is not None and hints.suggested_category in built_in_categories()
 
 
 @pytest.mark.parametrize(

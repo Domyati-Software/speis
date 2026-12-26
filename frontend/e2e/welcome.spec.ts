@@ -309,7 +309,7 @@ test("someone new fixes a sample receipt, and nothing of it reaches the stock", 
   await expect(other.getByText("Auf dem Bon: KÄSEKUCHEN")).toBeVisible();
   await expect(other.getByRole("searchbox")).toHaveValue("KÄSEKUCHEN");
   const otherTarget = other.getByRole("button", {
-    name: "Kuchen Kuchen & süßes Gebäck · Vorrat Passend",
+    name: "Kuchen Gebäck · Vorrat Passend",
     exact: true,
   });
   await expect(otherTarget).toHaveAccessibleDescription("Tipp in der Liste auf „Kuchen“.");

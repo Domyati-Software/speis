@@ -365,6 +365,19 @@ receipt_aliases (
   primary key (household_id, text)
 )
 
+identified_lines (                       -- a language model's answer, for every household
+  till text not null,                    -- till_of(store), such as 'rewe' for Nahkauf too
+  name text not null,                    -- the printed name, normalized for case and spaces
+  food_id uuid references foods on delete cascade,  -- a catalog food
+  category text,                         -- or a food the catalog lacks: its category
+  food_name text,                        -- and name; neither: the catalog does not cover it
+  variant text,                          -- what the line says beyond the food, '' for nothing
+  model text not null,
+  identified_at timestamptz not null default now(),
+  primary key (till, name),
+  check ((category is null) = (food_name is null) and (food_id is null or category is null))
+)
+
 -- Stock
 locations (
   id uuid pk,
@@ -751,7 +764,7 @@ Each icon name in `foods.yaml` selects a colour illustration in `frontend/script
 
 `food_icon()` in `foods/catalog.py` looks up built-in foods by key without a database column. It returns `None` for custom foods and removed entries. The frontend’s `foodIcon()` in `data/map.ts` maps unknown names to `null`, including names from a newer server. `Tile` shows letters in that case.
 
-The command `litestar speis sync-foods` upserts every entry into `foods` and rebuilds the `food_terms` rows for built-in foods. A built-in food's id is `uuid5(SPEIS_NAMESPACE, key)`, so the command gives the same ids on every run. The container runs the command on every start, after the migrations. A food removed from the YAML file stays in the database. Lots and habits can still point at it.
+The command `litestar speis sync-foods` upserts every entry into `foods` and rebuilds the `food_terms` rows for built-in foods. A built-in food's id is `uuid5(SPEIS_NAMESPACE, key)`, so the command gives the same ids on every run. The container runs the command on every start, after the migrations. A food removed from the YAML file stays in the database. Lots and habits can still point at it. The command also moves a household's own foods out of a category that no longer exists, into the one that took its place. The running app repeats this every five minutes, because during a deploy the old container can still save such a food after the new one's sync.
 
 `GET /foods` returns everything the add screen needs offline, in one response:
 
@@ -888,13 +901,108 @@ The worker runs extraction and store parsing together. The time limit is 10 seco
 3. It searches `food_terms` once per exact candidate name within the receipt, through the same `search_foods()` as `GET /foods/search`, and returns the best three as `Suggested`. Trigram similarity already matches REWE's spelled-out umlauts: "HAEHNCHENBRUST" finds "Hähnchenbrust". Rewriting AE, OE, and UE to A, O, and U before the search matched the same 12 of the 18 lines on a sample receipt and made "GRUENKOHL" match "Tee", so the backend sends the text as printed.
 4. A shortcut line can carry an optional translation. Only an empty catalog search without a category suggestion allows that second attempt. An explicit non-food decision ends matching immediately. The matcher caches every result, including misses, for the current household, store and receipt. The limit of 200 distinct alias keys allows up to 400 distinct candidate searches. A line with no match returns `Unknown`.
 
+### What a model says a line is
+
+With `IDENTIFY_MODELS` set, `match_receipt()` asks a language model about every food line the household has not linked, the first time any household scans it. For a line our matching is unsure of, the model names the food. For every line it writes out the variety, such as "Dunkel kernlos" for `TRAUB.DUN.KERNL.`. `receipts/matching.py` decides what each line is. `receipts/identify.py` holds the prompt, the JSON schema and the parser. `receipts/identifying.py` asks, stores and logs.
+
+A line is sure when the household linked it, a rule names its food or says it is not food, it is a counter row without a key, or the first search hit is the household's own custom food. A bare category, a search hit on a catalog food and a line without a match are unsure. A sure line that is not food, a linked line and a counter row are not asked about. An optional translation counts only where matching uses it, when the printed name finds nothing.
+
+1. One query looks up the lines in `identified_lines`, by till and normalized name. The same name at another store's till can be another product, so it is a separate row. Shops the parser cannot name share the till `other`: a model is not told the shop either, so asking again would not improve the answer.
+2. The first model gets all lines without a stored answer in one call. The next model gets what is still unanswered, or everything when the first failed. An unusable answer, such as an unknown food key, counts as unanswered. Names over 200 characters are not asked about.
+3. Each model's answers are saved before the next model is asked, and read back at the end. Two uploads that race on a new line can both ask, and both then show the answer saved first, also when one of them got no answer itself. An answer whose food has left the catalog does not count: the line is asked about again and the new answer replaces it.
+
+A sure line keeps our food, and takes the variety only when the model named the same food. For an unsure line, a catalog food becomes `Suggested` with our own hits behind it. A food the catalog lacks becomes `Unknown` with a suggested category and name, or `Suggested` once the catalog has a food of that name. A line the catalog does not cover becomes `Unknown`. A line without an answer keeps our own match. When every model answered but none could place the line, it is not asked about again for a day. After a failure it is asked about the next time the receipt is opened, but a model that failed is left alone for a minute, so an outage does not slow every receipt. Both are remembered in the process only. A variety must be written out, fit 40 characters and add no word that the line does not hint at (`receipts/variety.py`). The catalog's varieties need the same evidence, apart from a few synonyms such as `HALBBITTER` for "Zartbitter": a plain `JOGHURT` is no "Kirsche". A figure such as 1,5 % must be printed, apart from the pack size. For diet, allergies and nutrients the model's wording never counts (`receipts/claims.py`): each such word, such as `Laktosefrei`, `Vegan` or `Ungesalzen`, has to stand on the line itself, whole, or as one of a few till codes such as `LF`. A percentage has to be one of the catalog's varieties of the food, such as `1,5 %` for milk. How fat a milk is counts as such a word too: `H-MILCH 1,5%` is no "Vollmilch". What follows `ohne`, `zero`, `unter` or a percentage on the line is no evidence for anything, and neither is a word such as `HEFEFREI`. The last part of a longer word is not enough for the whole word: `EIFREI SALAT` is no "Eiersalat". Nor does a longer printed word stand for its end: `BUCHWEIZENMEHL` is no "Weizen". A variety also has to keep the words that make a food another one, such as `VEGAN`, `ALTERNATIVE`, `GESCHMACK` or `ART`: `FLEISCHALTERNATIVE` is no "Mit Fleisch". The food's own name may keep them. The food itself is checked too: a line that names a substitute, such as `AUFSCHNITT TYP LYONER` or `NO MILK 3,5%`, rules out every meat, fish and dairy food, whoever suggests it (`foods/substitutes.py`). This is strict on purpose, since every household sees the answer: checks that tried to understand such phrases kept letting wrong ones through. On 72 real answers it keeps 84.7 % of the varieties, where the looser check behind the tables below kept 93.1 %. Otherwise it is dropped and the phone fills in the printed name as before. `Suggested.variant` carries it, empty when the line says no more than the food. A household's link without a variety comes back with an empty one, so the phone does not fill in the printed name: it had filled one in before the member linked the line, and the member left it empty.
+
+Links and rules are checked first on every read, so a later matcher fix wins over a stored answer. A stored food that a rule excludes for the line, such as chicken for a plant-based brand, is ignored in favour of our own match.
+
+Each model gets at most 8 seconds and all asking for one receipt at most 12. An upload also stops asking 98 seconds after it began, since Cloudflare ends a request after 100. The transaction is committed before a model is asked, so the waiting receipt is safe and no lock or connection is held during the call. A receipt from mail or the shortcut is asked about when someone first opens it. A failure is logged by model and exception type. Each receipt logs its counts of lines, sure, remembered, asked and answered, with the models, tokens and seconds, and never a name.
+
+#### Which model
+
+Measured in December 2026 on 27 public receipts (274 lines) that no prompt search saw, with a tenth of the foods hidden so that new foods occur. Every line is asked about, three times per model through the local CLIs. "Varieties kept" is the share of the written varieties of right foods that pass the check.
+
+| Model, effort | Food right (range) | Category right | Varieties kept | Cost per 1,000 receipts |
+| --- | --- | --- | --- | --- |
+| Gemini Helium, low | 90.9 % (90.5 to 91.6) | 97.1 % | 91 % | $9.39 |
+| Claude Sonnet 5.6, medium | 86.0 % (84.7 to 86.9) | 94.4 % | 91 % | about $19.30 |
+| Claude Sonnet 5.6, low | 85.4 % (85.0 to 85.8) | 94.0 % | 92 % | about $19.10 |
+| Claude Haiku 5.5, medium | 84.7 % (83.9 to 85.8) | 92.7 % | 88 % | $1.45 |
+
+Helium is asked first because it is right most often. Haiku comes second because it is the cheapest and from another provider. Sonnet costs twice as much as Helium and is right less often, and its lead over Haiku is within the range of the repeats.
+
+The costs of Helium and Haiku are what one run of the same receipts used on the real APIs:
+
+| Model | Input tokens per receipt | Output tokens | Median time | Slowest | Food right |
+| --- | --- | --- | --- | --- | --- |
+| Gemini Helium, low | 5,508 | 150 | 1.9 s | 11.3 s | 90.1 % |
+| Claude Haiku 5.5, medium | 8,904 | 1,127 | 3.2 s | 15.3 s | 83.9 % |
+
+An answer slower than the 8-second limit counts as none. Sonnet's cost is an estimate from the counted input tokens and the output tokens its CLI reported. Prices are list prices per million input and output tokens: $1.50 and $7.50 for Helium, $2 and $10 for Sonnet, $0.10 and $0.50 for Haiku. The catalog makes up most of the prompt, so the cost grows with it and hardly depends on the number of lines. All costs are for receipts with at least one line that is not stored yet. A receipt whose lines are all known costs nothing.
+
+A broader check in December 2026 (after the label audit and category consolidation from 40 to 32 categories) compared 16 model and effort configurations (including Gemini 4 Neon, OpenAI GPT-6.3 Astra / GPT-6.2 Sol / GPT-6.1 Terra via the local `codex` CLI, and Claude Fable 5.2 / Opus 5.6) in one run each on 6 longer public receipts (`aldi-sued`, `billa-ybbs`, `dm-ebon`, `edeka-a`, `kaufland-1`, `lidl-app`; 144 lines, 18 new, 20 none):
+
+| Model, effort | Food right | Category right | Varieties kept | Est. cost per 1,000 receipts |
+| --- | --- | --- | --- | --- |
+| Gemini 4 Neon, medium | 93.1 % | 97.9 % | 95.0 % | about $65.40 |
+| Gemini Helium, low | 91.7 % | 97.2 % | 96.0 % | about $16.30 |
+| Claude Opus 5.6, medium | 91.7 % | 95.1 % | 93.5 % | about $43.90 |
+| Gemini 4 Neon, low | 91.0 % | 97.2 % | 95.4 % | about $38.10 |
+| Claude Fable 5.2, medium | 91.0 % | 97.2 % | 95.9 % | about $100.90 |
+| GPT-6.3 Astra, medium | 91.0 % | 96.5 % | 94.3 % | about $57.80 |
+| GPT-6.3 Astra, low | 91.0 % | 96.5 % | 93.4 % | about $57.70 |
+| GPT-6.2 Sol, medium | 90.3 % | 95.8 % | 88.8 % | about $16.10 |
+| Claude Sonnet 5.6, low | 90.3 % | 95.8 % | 92.4 % | about $21.80 |
+| GPT-6.2 Sol, low | 89.6 % | 94.4 % | 91.2 % | about $14.40 |
+| Claude Opus 5.6, low | 89.6 % | 93.8 % | 93.3 % | about $43.70 |
+| Claude Fable 5.2, low | 88.2 % | 94.4 % | 94.2 % | about $87.40 |
+| Claude Sonnet 5.6, medium | 88.2 % | 95.8 % | 94.3 % | about $23.40 |
+| GPT-6.1 Terra, medium | 87.5 % | 95.1 % | 93.5 % | about $7.20 |
+| GPT-6.1 Terra, low | 86.8 % | 94.4 % | 94.6 % | about $7.20 |
+| Claude Haiku 5.5, medium | 86.1 % | 93.1 % | 86.7 % | about $2.50 |
+
+Neon medium (93.1 %, category 97.9 %) reached the highest food accuracy at four times Helium's cost. Because this is one run over 144 lines (0.7 percentage points per line), gaps of one to two lines are within single-run variance. Gemini Helium low tied Opus medium for second on food (91.7 %), led all models on varieties (96.0 %), and beat Fable medium, Astra and Sol on food at about $16.30 per 1,000 receipts, so it stays the primary model. GPT-6.1 Terra (86.8 to 87.5 % food at about $7.20) sits between Haiku and Sonnet, while Haiku (86.1 % at about $2.50) stays the cheapest fallback. Costs in this table are higher than the 27-receipt API run because these 6 receipts average 24 lines instead of 10 and CLI output token counts include CLI-side reasoning overhead. List prices per million input and output tokens used for the estimates are $3 and $15 for Neon, $8 and $40 for Astra and Fable, $2 and $10 for Sol, $1 and $5 for Terra, and $4 and $20 for Opus (OpenAI models estimated at 2.60 characters per token).
+
+#### Our own matching first
+
+Measured on 391 lines from 38 receipts that the matcher had not learned when they were scanned, on the real APIs, with the smaller catalog of that time and no varieties:
+
+| Matching | Lines right | Receipts without a correction | Cost per 1,000 receipts |
+| --- | --- | --- | --- |
+| Our own matching | 73.7 % | 17 of 38 | none |
+| Helium for the unsure lines | 89.0 % | 22 of 38 | $6.10 |
+| Helium for every line | 88.0 % | 23 of 38 | $7.82 |
+| Haiku, medium, for the unsure lines | 81.6 % | 19 of 38 | $0.81 |
+| Haiku, medium, for every line | 77.5 % | 14 of 38 | $1.04 |
+
+Our own matching was sure of 63 % of the lines and right on 92 % of those. It was right on 42 % of the unsure lines. So a model decides only the unsure ones. Every line is asked about because a clean variety is useful on all of them.
+
+#### The prompt
+
+`scripts/optimize_identify.py` searches for better instructions with DSPy. On the 27 receipts, its best text was right on 91.6 % instead of 90.8 % with Helium and on 85.4 % instead of 84.1 % with Haiku. The repeats of one text differ by 1.8 and 4.4 points, so the first text stayed. Asking for varieties did not change how often the food was right either: 91.0 % with Helium and 84.9 % with Haiku.
+
+The catalog lists usual varieties for some foods, such as `Still, Medium, Sprudel` for water. The prompt asks for exactly that spelling without the brand, but with words that set the product apart. One run on the 71 public lines whose food has usual varieties, before and after that sentence:
+
+| Model | Exactly a usual variety | Food right |
+| --- | --- | --- |
+| Gemini Helium, low | 26, then 30 | 66, then 67 |
+| Claude Haiku 5.5, medium | 22, then 33 | 60, then 60 |
+
+`GEROLST.MEDIUM` became "Medium" instead of "Gerolsteiner Medium", and `REWE Bio Weizenmehl Type 550` became "Bio 550" instead of "550". No line lost a "Bio", "Laktosefrei" or "vegan". A stricter sentence, to answer only the usual variety, reached 40 lines with Helium but turned `LAKFR H-MILCH 1.5%` into "1,5 %".
+
+To compare models again, run this from `backend`, with the receipts to test after `--test` (all local evaluation scripts other than `scripts/gemini_cost.py` use local subscription CLIs rather than API keys):
+
+```sh
+uv run python -m scripts.optimize_identify --test dm-ebon lidl-app --save out \
+  --bench agy/gemini-helium-low claude/haiku:medium codex/gpt-6.1-terra:low codex/gpt-6.2-sol:medium
+```
+
 ### Varieties from text
 
-The phone pre-fills a scan's variety with the remembered `variant`, or else with the product's printed description: the Open Food Facts product name for a barcode, and the printed `name` for a receipt line. The resolve endpoint returns the product name without its brand: `without_brand()` in `barcodes/off.py` removes each of Open Food Facts' comma-separated `brands` where it stands as whole words, then a trailing quantity such as "40 g" or "1,5 l". "Fuchs Ras el Hanout 40 g" becomes "Ras el Hanout". A name that is only its brand, such as "Nutella", stays whole, since nothing else would tell it apart. Category matching still reads the full name, so `off_name_words` can name a brand. So a tin of "Mutti Polpa" and one of "TOMATENMARK 3-FACH" stay two rows, not two units of one. `variantFrom()` in `data/apply.ts` collapses the whitespace and cuts a description longer than the 40 characters a variety holds at the last whole word. A receipt line without a key names a category, not a product, and pre-fills nothing. Picking another food for a scan or line starts again from the description, since a variety the user typed belonged to the old food. The description is only a pre-filled value: the user can change or clear it, and adding the line links the code or text with what the user kept.
+The phone pre-fills a scan's variety with the remembered `variant`, for a receipt line else with the one [a model wrote out](#what-a-model-says-a-line-is), or else with the product's printed description: the Open Food Facts product name for a barcode, and the printed `name` for a receipt line. The resolve endpoint returns the product name without its brand: `without_brand()` in `barcodes/off.py` removes each of Open Food Facts' comma-separated `brands` where it stands as whole words, then a trailing quantity such as "40 g" or "1,5 l". "Fuchs Ras el Hanout 40 g" becomes "Ras el Hanout". A name that is only its brand, such as "Nutella", stays whole, since nothing else would tell it apart. Category matching still reads the full name, so `off_name_words` can name a brand. So a tin of "Mutti Polpa" and one of "TOMATENMARK 3-FACH" stay two rows, not two units of one. `variantFrom()` in `data/apply.ts` collapses the whitespace and cuts a description longer than the 40 characters a variety holds at the last whole word. A receipt line without a key names a category, not a product, and pre-fills nothing. Picking another food for a scan or line starts again from the description, since a variety the user typed belonged to the old food. The description is only a pre-filled value: the user can change or clear it, and adding the line links the code or text with what the user kept.
 
 A catalog food with `needs_variant: true` in `foods.yaml` (spices and tea) is one whose variety tells its lots apart. `sync-foods` copies the flag to `foods.needs_variant`, and `GET /foods` returns it. Every screen names a lot through `useLotName()` in `ui/parts.tsx`, which calls `lotName()` in `ui/model.ts`: "Proteinpudding · Schoko", but "Zimt" for a `needs_variant` food with a variety. `useLotKind()` then gives the food's name, "Gewürze", which the inventory row, the Eat soon card, the unpack row and the receipt row show first on their second line. The `spices` food sits in the `spices` category, after `pantry`. Inventory filters by place and by category in the page's own state, and the category page of **Do I have …?** groups lots by food and variety. `variantMissing()` in `add/unpack.ts` is true for such a food with no variety. The Sorte field in the scan sheet and the receipt form then shows **Sorte fehlt**, and so do the receipt row and the row in "Scanned this unpack". Tapping that row opens the variety sheet instead of the date. Its `set_entry_variant` event sends `set_variant` for the row's lot, which undo takes back with the add, and `link_barcode` with the new variety when the row came from a scan. Shopping, the restock rule and `ShoppingKey` stay per food.
 
-With receipt collection off, the route stores nothing. With collection on, it runs configured models on the PDF and stores `receipt.pdf` and `record.json` in R2. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and so does a PDF that a worker reads for longer than `READ_SECONDS`, and a receipt with more than 200 distinct non-null alias keys (`MAX_SEARCH_KEYS`), with `receipt_too_large`; the phone shows them as too large. When no worker process begins the read, the answer is `503` with `receipt_reader_unavailable`, and the phone asks to try again. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, a PDF without a text layer, such as a scan or a photo saved as PDF, with `scanned_receipt`, and a PDF that no store's parser reads with `unsupported_receipt`. Only the first 10 pages of a PDF are read (`MAX_PAGES`): an eBon has one to three, and Wolt puts its terms of use after the receipt. Wolt prints the receipt in English or German, as the app is set. Its parser reads only an order whose `Venue` (`Geschäft`) starts with `Wolt Market`, so a restaurant's receipt is `unsupported_receipt`, and by email it is dropped. Nahkauf's tills print REWE's eBon under a letter-spaced `N A H K A U F`, so `parse_nahkauf` reads it with REWE's rules and only the store name differs. The add screen, onboarding tour and home page share the store lists in `add/ReceiptStores.tsx`. Each store key names a local SVG under `public/stores/`. The PDF and photo lists name the stores with dedicated parsers in `PARSERS` and `PHOTO_PARSERS` respectively. The app uses those lists in import errors too. Only stores with forwarding guides appear under email. BILLA Austria appears after the German supermarkets and before Wolt Market for photos and PDFs. It uses the [pre-2019 BILLA logo](https://commons.wikimedia.org/wiki/File:Billa-Logo.svg), yellow lettering on a red rectangle, set level, which is calmer than the current yellow wordmark. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
+With receipt collection off, the route keeps no file and no text of the receipt, apart from the lines of a waiting receipt and, with `IDENTIFY_MODELS`, the [printed names a model answered](#what-a-model-says-a-line-is). With collection on, it runs configured models on the PDF and stores `receipt.pdf` and `record.json` in R2. The upload is a multipart form with one `file` field; a form without it answers `400`. A body over 2 MB answers `413` before the route reads it, and so does a PDF that a worker reads for longer than `READ_SECONDS`, and a receipt with more than 200 distinct non-null alias keys (`MAX_SEARCH_KEYS`), with `receipt_too_large`; the phone shows them as too large. When no worker process begins the read, the answer is `503` with `receipt_reader_unavailable`, and the phone asks to try again. A file that is not a PDF, or one that `pypdf` fails on in any way, answers `422` with `not_a_pdf`, a PDF without a text layer, such as a scan or a photo saved as PDF, with `scanned_receipt`, and a PDF that no store's parser reads with `unsupported_receipt`. Only the first 10 pages of a PDF are read (`MAX_PAGES`): an eBon has one to three, and Wolt puts its terms of use after the receipt. Wolt prints the receipt in English or German, as the app is set. Its parser reads only an order whose `Venue` (`Geschäft`) starts with `Wolt Market`, so a restaurant's receipt is `unsupported_receipt`, and by email it is dropped. Nahkauf's tills print REWE's eBon under a letter-spaced `N A H K A U F`, so `parse_nahkauf` reads it with REWE's rules and only the store name differs. The add screen, onboarding tour and home page share the store lists in `add/ReceiptStores.tsx`. Each store key names a local SVG under `public/stores/`. The PDF and photo lists name the stores with dedicated parsers in `PARSERS` and `PHOTO_PARSERS` respectively. The app uses those lists in import errors too. Only stores with forwarding guides appear under email. BILLA Austria appears after the German supermarkets and before Wolt Market for photos and PDFs. It uses the [pre-2019 BILLA logo](https://commons.wikimedia.org/wiki/File:Billa-Logo.svg), yellow lettering on a red rectangle, set level, which is calmer than the current yellow wordmark. The alias is created by the `link_receipt_text` command (`text`, `food_id`) when the user adds a line with a food other than the linked one, and by `link_receipt_text` with a null `food_id` when the user marks a line as not food. Like `link_barcode`, it replaces an earlier link and cannot be undone.
 
 ### Receipt photos
 
@@ -1293,6 +1401,7 @@ Chrome fires `beforeinstallprompt` once per page load, often before any screen m
 - Known limit: a launch without a connection can show the old list of a household that the person was removed from. Only that person sees it, on that device, as it was saved before the removal. One launch with a connection ends it. There are two ways into it:
   - A page of the version before that stays open through this update, and perhaps through later ones. Such a page did not reload, because it had opened before a service worker controlled it (a first visit or a forced reload), or was still starting when the update arrived. It goes on saving the text until it closes or reloads. The household shows if that page heard of the removal and then closed before saving it, saved again without a profile, or had its text replaced by another such page. Once every open page uses the new format, an older tab that saves an unrelated answer cannot bring the household back.
   - A rollback and the return. The household shows if the earlier version heard of the removal and then an older tab of it saved last, its requests failed, or it closed before saving what it heard.
+- A change to the shape of a saved answer raises `VERSION` in `savedAnswers.ts`, unless every screen can read the old shape. Without that, a screen can crash on an old record before it asks the server, and a reload does not help.
 - Whoever deploys again after rolling back past this change raises `VERSION` in `savedAnswers.ts`. The app then ignores everything saved before, and every device needs one launch with a connection. The old records are not erased at once: one goes when a new answer replaces it or the profile no longer lists its household, and all go at a sign-out. A page of the version before that is still open keeps saving a text the app cannot read, and each such text clears the new records again.
 - The outbox is a list of commands in IndexedDB per account (`speis.outbox.<userId>`). The server compares the client’s `X-Speis-User` header with the authenticated user to prevent changes from being misattributed. A user action appends its command to the outbox and starts a flush. The cache keeps the server's `/stock` untouched. The screens show the server stock with every outbox command applied on top by `optimistic.ts`, which runs `apply.ts` and the server's shopping effects: an add takes the food off the list, and a food below its minimum goes on it for the difference (`countedUnits()` and `shortfall()` in `optimistic.ts`, the same rule as the server's; `shared/stock-cases.json` holds the cases both run).
 - A flush sends batches to `/commands` in order for each household. Different households can flush concurrently. Each tab retries uncommitted changes in order against the latest IndexedDB record. A sender claims queued commands in a transaction before sending. A cancellation removes an unclaimed command in the same store. An active delivery requires a server undo. Web Locks serialize delivery per account and household and are released when the page closes. Without Web Locks a tab can reclaim abandoned work after 30 seconds. A flush runs after each action, on the `online` event, when the app becomes visible, and every 30 seconds while commands or storage failures remain. iOS has no Background Sync API, so the app cannot flush while closed.
@@ -1407,8 +1516,9 @@ How [the design's Shopping trips](design.md#shopping-trips) are built. The route
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | `https://<account id>.r2.cloudflarestorage.com`, `speis-belege`, and an R2 API token with write access to that bucket | [Receipt collection](#receipt-collection). Collection is on when all four are set |
 | `RECEIPT_MODELS` | `gemini,haiku` or `haiku,ocr,gemini` (the default is empty) | The models that read each collected photo besides our OCR, in the order their reads answer the member. `ocr` places our OCR, last unless named. A model without its key is left out. Requires the R2 settings |
 | `REDACT_RECEIPTS` | `true` (the default is `false`) | Blank each collected photo and its OCR text below the total before any model reads it or it is stored. Requires the R2 settings |
-| `GEMINI_API_KEY` | | For `gemini` in `RECEIPT_MODELS`. Without it, Gemini reads nothing |
-| `ANTHROPIC_API_KEY` | | For `haiku` in `RECEIPT_MODELS`. Without it, Haiku reads nothing |
+| `IDENTIFY_MODELS` | `gemini,haiku` (the default is empty, which is off) | The models asked about [what a receipt line is](#what-a-model-says-a-line-is), in order. A model without its key is left out. Does not need the R2 settings |
+| `GEMINI_API_KEY` | | For `gemini` in `RECEIPT_MODELS` and `IDENTIFY_MODELS`. Without it, Gemini is not asked |
+| `ANTHROPIC_API_KEY` | | For `haiku` in `RECEIPT_MODELS` and `IDENTIFY_MODELS`. Without it, Haiku is not asked |
 | `ALEXA_SKILL_ID` | | Phase 2, rejects requests from other skills |
 
 ## Build and deployment

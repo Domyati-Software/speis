@@ -1,5 +1,40 @@
 import type { components } from "../api/schema";
-import type { FoodChoice, FoodMatch, UnknownHint } from "./model";
+import type { Category, FoodChoice } from "./model";
+
+/** A food a code or receipt line stands for, with the variety it was linked with. */
+export type FoodMatch = {
+  kind: "known" | "suggested";
+  food: FoodChoice;
+  /**
+   * The variety a known code or line remembers, or a receipt line's own written out: empty when it
+   * says no more than the food. Null leaves it to the printed description.
+   */
+  variant: string | null;
+};
+
+/** Hints the backend provides for an unrecognized barcode or receipt line. */
+export type UnknownHint = {
+  suggestedCategory?: Category | null;
+  suggestedName?: string | null;
+  suggestedVariant?: string | null;
+};
+
+/** `packSize` is what the code's package holds, when the link or the product says so. */
+export type MatchedScan = FoodMatch & {
+  barcode: string;
+  productName: string | null;
+  packSize: number | null;
+  /** Remembered or catalog pack size, even while tracking whole packs. */
+  defaultPackSize?: number | null;
+  /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
+  variantPackSizes?: Readonly<Record<string, number>>;
+  /** Median days between distinct adds once the household has added this food on 4+ days. */
+  cadenceDays?: number | null;
+};
+
+export type ScanResult =
+  | MatchedScan
+  | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
 
 export type ReviewEdits = components["schemas"]["ReviewEdits"];
 

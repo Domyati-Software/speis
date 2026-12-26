@@ -9,6 +9,7 @@ import {
   addMonths,
   agoLabel,
   daysBetween,
+  dueBadge,
   estimateReason,
   expiredItems,
   expiryBadge,
@@ -144,6 +145,40 @@ describe("dates", () => {
   it("falls back to day and month beyond a week", () => {
     expect(relativeDay("2026-11-20", today, tEn, "en")).toBe("Nov 20");
     expect(relativeDay("2026-11-20", today, tDe, "de")).toBe("20. Nov.");
+  });
+});
+
+describe("dueBadge", () => {
+  const passed = item("2026-12-03", "best_before");
+  const due = item(today, "best_before");
+
+  it("counts what is due today or past its date, in the look of the most pressing", () => {
+    const later = item("2026-12-05");
+    expect(dueBadge([passed, due, later], today, tEn, "en")).toMatchObject({
+      tone: "red",
+      filled: false,
+      check: false,
+      label: "2 due",
+    });
+    expect(dueBadge([passed, due, item("2026-12-02")], today, tDe, "de")).toMatchObject({
+      tone: "red",
+      filled: true,
+      label: "3 fällig",
+    });
+  });
+
+  it("asks to check when all that is due is past a best-before date", () => {
+    const alsoPassed = item("2026-12-01", "best_before");
+    const look = { tone: "amber", filled: false, check: true };
+    const german = dueBadge([item("2026-12-05"), passed], today, tDe, "de");
+    expect(german).toMatchObject({ ...look, label: "1 prüfen" });
+    const english = dueBadge([alsoPassed, passed], today, tEn, "en");
+    expect(english).toMatchObject({ ...look, label: "2 to check" });
+  });
+
+  it("is absent when nothing is due", () => {
+    const undated = { expiresOn: null, dateKind: "best_before" } as const;
+    expect(dueBadge([item("2026-12-05"), undated], today, tDe, "de")).toBeNull();
   });
 });
 

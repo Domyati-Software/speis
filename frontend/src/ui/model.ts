@@ -388,46 +388,18 @@ export type ShoppingItem = {
 /** A member at the store. */
 export type ShoppingTrip = { member: Member; startedAt: string };
 
-/** A food a code or receipt line stands for, with the variety it was linked with. */
-export type FoodMatch = {
-  kind: "known" | "suggested";
-  food: FoodChoice;
-  /** The variety a known code or line remembers. */
-  variant: string | null;
-};
-
-/** Hints the backend provides for an unrecognized barcode or receipt line. */
-export type UnknownHint = {
-  suggestedCategory?: Category | null;
-  suggestedName?: string | null;
-  suggestedVariant?: string | null;
-};
-
-/** `packSize` is what the code's package holds, when the link or the product says so. */
-export type MatchedScan = FoodMatch & {
-  barcode: string;
-  productName: string | null;
-  packSize: number | null;
-  /** Remembered or catalog pack size, even while tracking whole packs. */
-  defaultPackSize?: number | null;
-  /** Remembered pack sizes by variant name, e.g. Still -> 6, Sprudel -> 12. */
-  variantPackSizes?: Readonly<Record<string, number>>;
-  /** Median days between distinct adds once the household has added this food on 4+ days. */
-  cadenceDays?: number | null;
-};
-
-export type ScanResult =
-  | MatchedScan
-  | ({ kind: "unknown"; barcode: string; productName: string | null } & UnknownHint);
-
 export type {
+  FoodMatch,
   Incomplete,
+  MatchedScan,
   Missing,
   PhotoBox,
   Receipt,
   ReceiptItem,
   ReceiptPhotos,
   ReviewEdits,
+  ScanResult,
+  UnknownHint,
   WaitingReceipt,
 } from "./receiptModel";
 
@@ -712,6 +684,25 @@ export function expiryBadge(
     label: guess + durationLabel(days, t),
     caption,
   };
+}
+
+/**
+ * How many of `items` are due today or past their date, in the look of the most pressing one. It
+ * asks to check them when all are past a best-before date. Null when none is due.
+ */
+export function dueBadge(
+  items: readonly DatedItem[],
+  today: IsoDate,
+  t: TFunction,
+  language: Language,
+): ExpiryBadge | null {
+  const due = items.filter(({ expiresOn }) => expiresOn !== null && expiresOn <= today);
+  const badges = due.map((item) => expiryBadge(item, today, t, language));
+  const red = badges.filter((badge) => badge.tone === "red");
+  const worst = red.find((badge) => badge.filled) ?? red[0] ?? badges[0];
+  if (!worst) return null;
+  const label = t(worst.check ? "badge.toCheck" : "badge.due", { count: due.length });
+  return { ...worst, label, caption: "" };
 }
 
 export type UrgencyGroup = "today" | "next3" | "week" | "later";

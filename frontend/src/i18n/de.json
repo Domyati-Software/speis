@@ -239,6 +239,8 @@
     "noMatches": "Keine passenden Lebensmittel",
     "searchAll": "Alle Lebensmittel durchsuchen",
     "emptyLocation": "Hier ist nichts.",
+    "filterByCategory": "Nach Kategorie filtern",
+    "removeFilter": "Filter „{{name}}“ entfernen",
     "clearFilters": "Filter zurücksetzen"
   },
   "check": {
@@ -1136,6 +1138,10 @@
     "noDate": "Ohne Datum",
     "check": "Prüfen",
     "overdue": "Abgelaufen",
+    "due_one": "{{count}} fällig",
+    "due_other": "{{count}} fällig",
+    "toCheck_one": "{{count}} prüfen",
+    "toCheck_other": "{{count}} prüfen",
     "today": "Heute",
     "tomorrow": "Morgen"
   },
@@ -2220,7 +2226,7 @@
       "pantryHeading": "4. Haushalts-, Vorrats- & Einkaufsdaten",
       "pantryBody": "Einträge in Kühlschrank, Gefrierfach, Vorrat, Rezepten sowie auf der gemeinsamen Einkaufsliste (einschließlich des Live-Modus „Ich bin einkaufen“) werden für deinen Haushalt gespeichert, damit alle eingeladenen Mitglieder synchron bleiben (Art. 6 Abs. 1 lit. b DSGVO).",
       "receiptsHeading": "5. Kassenbon-OCR, PDF-Import & E-Mail-Weiterleitung",
-      "receiptsBody": "Wenn du ein Bon-Foto hochlädst, ein eBon-PDF importierst oder digitale Bons an die Speis-Adresse deines Haushalts weiterleitest, werden die Datei bzw. der E-Mail-Inhalt verarbeitet, um Lebensmittel zu erkennen. Weitergeleitete E-Mails werden nur von deiner Anmelde-Adresse sowie ausdrücklich freigegebenen Postfächern angenommen (Art. 6 Abs. 1 lit. b DSGVO). Wenn Artikel oder Preise auf einem Bon-Foto unklar sind, können alle im Haushalt das Foto öffnen, solange der Bon wartet. Wir löschen das Foto beim Wegwerfen des Bons sofort und bei wartenden Bons nach 14 Tagen. Nach dem Hinzufügen bewahren wir das Foto nur für „Rückgängig“ auf, höchstens 24 Stunden. In dieser Zeit kann niemand das Foto öffnen. Machst du das Hinzufügen innerhalb von 24 Stunden rückgängig, erscheint das Foto wieder beim Bon. Andernfalls löschen wir es nach 24 Stunden. Später bringt „Rückgängig“ nur den Bon zurück.",
+      "receiptsBody": "Wenn du ein Bon-Foto hochlädst, ein eBon-PDF importierst oder digitale Bons an die Speis-Adresse deines Haushalts weiterleitest, werden die Datei bzw. der E-Mail-Inhalt verarbeitet, um Lebensmittel zu erkennen. Dafür können wir Artikelzeilen und den Namen des Geschäfts an die KI-Dienste Google Gemini und Anthropic Claude senden. Weitergeleitete E-Mails werden nur von deiner Anmelde-Adresse sowie ausdrücklich freigegebenen Postfächern angenommen (Art. 6 Abs. 1 lit. b DSGVO). Wenn Artikel oder Preise auf einem Bon-Foto unklar sind, können alle im Haushalt das Foto öffnen, solange der Bon wartet. Wir löschen das Foto beim Wegwerfen des Bons sofort und bei wartenden Bons nach 14 Tagen. Nach dem Hinzufügen bewahren wir das Foto nur für „Rückgängig“ auf, höchstens 24 Stunden. In dieser Zeit kann niemand das Foto öffnen. Machst du das Hinzufügen innerhalb von 24 Stunden rückgängig, erscheint das Foto wieder beim Bon. Andernfalls löschen wir es nach 24 Stunden. Später bringt „Rückgängig“ nur den Bon zurück.",
       "cookiesHeading": "6. Cookies, Offline-Speicher & Push-Mitteilungen",
       "cookiesBody": "Öffentliche Seiten verwenden keinerlei Tracking- oder Werbe-Cookies. Für die Anmeldung nutzt Speis ein technisch notwendiges Session-Cookie (§ 25 Abs. 2 TDDDG). Im lokalen Browserspeicher (IndexedDB) werden Haushaltsdaten für die Offline-Nutzung zwischengespeichert. Die optionale Browser-Analyse (PostHog) arbeitet ausschließlich im Arbeitsspeicher ohne Tracking-Cookies und speichert nur bei Deaktivierung ein lokales Opt-out-Flag. Optionale tägliche Erinnerungen per Web-Push erfolgen nur mit deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und können jederzeit in den Einstellungen deaktiviert werden.",
       "analyticsHeading": "7. Nutzungsanalyse für angemeldete Nutzer (PostHog)",

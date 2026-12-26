@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { memo, useDeferredValue, useMemo, useRef, useState } from "react";
+import { memo, useDeferredValue, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   useCategories,
@@ -8,6 +8,7 @@ import {
   useHousehold,
   useStock,
 } from "../../../../data/queries";
+import { useFoldedPlaces } from "../../../../have/foldedPlaces";
 import { browseInventory, NO_FILTERS } from "../../../../have/inventory";
 import { assessStock, countQueue, skippedLotIds } from "../../../../ui/drift";
 import { FirstRun } from "../../../../ui/FirstRun";
@@ -17,6 +18,7 @@ import { HOLDABLE, rightClick } from "../../../../ui/longPress";
 import {
   agoLabel,
   byFood,
+  dueBadge,
   type FoodChoice,
   type FoodGroup,
   frozenSince,
@@ -28,6 +30,7 @@ import {
 import { TabPage } from "../../../../ui/Page";
 import {
   Avatar,
+  Choice,
   ExpiryStack,
   LevelBars,
   LevelLabel,
@@ -77,6 +80,10 @@ function Inventory() {
     opensOn ? { ...NO_FILTERS, location: { kind: "location" as const, id: opensOn } } : NO_FILTERS,
   );
   const { query, category } = selection;
+  const [choosing, setChoosing] = useState(false);
+  const categoryToggle = useRef<HTMLButtonElement>(null);
+  const ids = useId();
+  const { folded, toggle: toggleFold } = useFoldedPlaces(householdId);
   // The field answers each key at once. The list follows when there is time, and a row that the
   // filter left alone is not drawn again, so a long inventory stays quick to type in.
   const shown = useDeferredValue(selection);
@@ -137,6 +144,15 @@ function Inventory() {
     label: name(names),
   }));
   const activeCategory = categories.find((entry) => entry.key === category);
+  /** Closes the choices, so the food they filter is in view, and keeps the focus on their button. */
+  const pickCategory = (key: string | null) => {
+    setSelection({ ...selection, category: key });
+    setChoosing(false);
+    categoryToggle.current?.focus();
+  };
+  // A search or a filter looks into every place, so what it finds is never folded away.
+  const foldable =
+    activeLocation.kind === "all" && !shown.query.trim() && !shown.category && sections.length > 1;
 
   return (
     <TabPage width="wide">
@@ -166,8 +182,9 @@ function Inventory() {
       ) : (
         <>
           <UnsureCard householdId={householdId} count={actionableUnsureCount} />
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="field flex-1 pr-1">
+          {/* With large text the filter moves under the search, which keeps the full width. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+            <div className="field min-w-0 flex-1 basis-48 pr-1">
               <Icon name="search" size={20} className="shrink-0" />
               <input
                 type="search"
@@ -192,38 +209,45 @@ function Inventory() {
                 search={{ q: query.trim() || undefined }}
                 aria-label={t("recipes.have.placeholder")}
                 title={t("recipes.have.placeholder")}
-                className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
+                className="pressable flex size-(--target-size) shrink-0 items-center justify-center rounded-full text-brand-ink pointer-hover:bg-brand-soft"
               >
                 <Icon name="chevronRight" size={19} />
               </Link>
             </div>
             {(categories.length > 1 || category) && (
-              <label
-                className={`field relative cursor-pointer justify-center px-0 sm:w-auto sm:max-w-[42%] sm:px-4 ${category ? "border-green-line bg-brand-soft text-brand-ink" : "text-ink"} size-(--field-size)`}
+              <button
+                ref={categoryToggle}
+                type="button"
+                aria-label={t("inventory.filterByCategory")}
+                aria-expanded={choosing}
+                aria-controls={choosing ? `${ids}-categories` : undefined}
+                onClick={() => setChoosing(!choosing)}
+                className={`pressable field shrink-0 justify-center px-0 max-sm:w-(--field-size) sm:px-4 ${category || choosing ? "border-green-line bg-brand-soft text-brand-ink" : "text-ink"}`}
               >
                 <Icon name="filter" size={21} className="shrink-0" />
-                <span aria-hidden="true" className="hidden truncate font-bold sm:block">
-                  {activeCategory?.label ?? t("inventory.categoryLabel")}
+                <span aria-hidden="true" className="hidden font-bold sm:block">
+                  {t("inventory.categoryLabel")}
                 </span>
-                <select
-                  aria-label={t("inventory.categoryLabel")}
-                  title={activeCategory?.label ?? t("inventory.categoryLabel")}
-                  value={category ?? ""}
-                  onChange={(event) =>
-                    setSelection({ ...selection, category: event.target.value || null })
-                  }
-                  className="absolute inset-0 size-full cursor-pointer opacity-0"
-                >
-                  <option value="">{t("inventory.categoryLabel")}</option>
-                  {categories.map(({ key, label, count }) => (
-                    <option key={key} value={key}>
-                      {label} · {count}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              </button>
             )}
           </div>
+          {choosing && (categories.length > 1 || category) && (
+            <fieldset
+              id={`${ids}-categories`}
+              aria-label={t("inventory.categoryLabel")}
+              className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0"
+            >
+              {categories.map(({ key, label, count }) => (
+                <Choice
+                  key={key}
+                  on={key === category}
+                  onClick={() => pickCategory(key === category ? null : key)}
+                >
+                  {label} · {count}
+                </Choice>
+              ))}
+            </fieldset>
+          )}
           <fieldset
             ref={filters}
             aria-label={t("inventory.filterLabel")}
@@ -259,21 +283,34 @@ function Inventory() {
             )}
           </fieldset>
           {(query || activeLocation.kind !== "all" || category) && (
-            <div className="-my-2 flex min-w-0 items-center justify-between gap-2 text-sm font-bold">
-              <span role="status" className="min-w-0 text-ink-2 [overflow-wrap:anywhere]">
-                {activeCategory?.label ?? t("inventory.matches", { count: resultCount })}
+            <div className="-mt-2 -mb-1 flex min-w-0 flex-wrap items-center gap-x-3 text-sm font-bold">
+              {activeCategory && (
+                <button
+                  type="button"
+                  aria-label={t("inventory.removeFilter", { name: activeCategory.label })}
+                  onClick={() => pickCategory(null)}
+                  className="pressable inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-3xl border border-green-line bg-brand-soft py-1.5 pr-3 pl-3.5 text-left font-extrabold text-brand-ink"
+                >
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{activeCategory.label}</span>
+                  <Icon name="close" size={16} className="shrink-0" />
+                </button>
+              )}
+              <span role="status" className="text-ink-2">
+                {t("inventory.matches", { count: resultCount })}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  filters.current?.scrollTo({ left: 0 });
-                  setSelection(NO_FILTERS);
-                }}
-                className="pressable action-text shrink-0 -mx-2"
-              >
-                <Icon name="close" size={16} />
-                {t("inventory.clearFilters")}
-              </button>
+              {(query || activeLocation.kind !== "all") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    filters.current?.scrollTo({ left: 0 });
+                    setSelection(NO_FILTERS);
+                  }}
+                  className="pressable action-text -mr-2 ml-auto min-w-0 text-left"
+                >
+                  <Icon name="close" size={16} />
+                  {t("inventory.clearFilters")}
+                </button>
+              )}
             </div>
           )}
 
@@ -303,30 +340,46 @@ function Inventory() {
             <OutOfStockGrid foods={emptyMatches} householdId={householdId} />
           ) : (
             <div className="inventory-shelves">
-              {shelved.map(({ section, groups }) => (
-                <section key={section.key} data-motion className="stock-section min-w-0">
-                  <SectionTitle
-                    count={section.items.length}
-                    filter={`${shown.category} ${shown.query}`}
-                  >
-                    {section.title}
-                  </SectionTitle>
-                  <div className="inventory-list overflow-clip surface-group">
-                    {shelfOrder(
-                      groups.map((group) => ({ group, label: groupName(group) })),
-                      language,
-                    ).map(({ group }) => (
-                      <FoodCard
-                        key={group.key}
-                        group={group}
-                        householdId={householdId}
-                        unsureIds={unsureIds}
-                        onAct={lots.open}
-                      />
-                    ))}
-                  </div>
-                </section>
-              ))}
+              {shelved.map(({ section, groups }) => {
+                const open = !foldable || !folded.has(section.key);
+                const rows = `${ids}-${section.key}`;
+                return (
+                  <section key={section.key} data-motion className="stock-section min-w-0">
+                    <SectionTitle
+                      count={section.items.length}
+                      filter={`${shown.category} ${shown.query}`}
+                      fold={
+                        foldable
+                          ? {
+                              open,
+                              rows,
+                              onToggle: () => toggleFold(section.key),
+                              due: dueBadge(section.items, today, t, language),
+                            }
+                          : undefined
+                      }
+                    >
+                      {section.title}
+                    </SectionTitle>
+                    {open && (
+                      <div id={rows} className="inventory-list overflow-clip surface-group">
+                        {shelfOrder(
+                          groups.map((group) => ({ group, label: groupName(group) })),
+                          language,
+                        ).map(({ group }) => (
+                          <FoodCard
+                            key={group.key}
+                            group={group}
+                            householdId={householdId}
+                            unsureIds={unsureIds}
+                            onAct={lots.open}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
             </div>
           )}
         </>

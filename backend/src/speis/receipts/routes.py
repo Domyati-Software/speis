@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
-from math import ceil
+from math import inf
 from typing import Annotated, Any, Literal, NamedTuple
 from uuid import UUID
 
@@ -27,23 +27,19 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from speis.analytics import Analytics, capture_receipt_imported
-from speis.barcodes.resolution import Known, Resolution, Suggested, Unknown
-from speis.barcodes.rules import SUGGESTIONS
 from speis.db.models import (
-    EventRow,
     FailedReceiptMail,
     Membership,
     ReceiptAlias,
     User,
     WaitingReceipt,
 )
-from speis.foods.catalog import built_in_food_id
-from speis.foods.product_names import receipt_match
-from speis.foods.terms import search_foods
-from speis.foods.till import COUNTER_FOODS
 from speis.households.service import lock_member_household
 from speis.receipts import collect
 from speis.receipts.collect import Collector, OcrRead, ReviewIn, ocr_read, pdf_read
+from speis.receipts.identifying import (
+    Identifier,
+)
 from speis.receipts.lines import (
     MAX_SEARCH_KEYS,
     AmountMissing,
@@ -51,10 +47,9 @@ from speis.receipts.lines import (
     NotAReceipt,
     NotGrocery,
     ParsedReceipt,
-    PriceNote,
     fits_search_budget,
 )
-from speis.receipts.locate import PhotoBox
+from speis.receipts.matching import Receipt, match_receipt
 from speis.receipts.pdf import NotAPdf, PdfContent, pdf_content, pdf_texts
 from speis.receipts.photo import (
     OCR_LIMITER,
@@ -107,6 +102,9 @@ MAX_IMAGES = 8
 # OCR of an upright image takes about 2 s on one core, and one taken sideways or upside down
 # is read up to three times.
 OCR_SECONDS = 90
+# An upload is answered this long after it began, whatever a model still says about its lines.
+# Cloudflare ends the request after 100 s.
+ANSWER_SECONDS = 98
 # Not the receipt's fault, so the phone says to try again.
 READER_UNAVAILABLE = "receipt_reader_unavailable"
 
@@ -123,59 +121,10 @@ class PhotoUpload:
     file: list[UploadFile]
 
 
-class NotFood(Struct, tag="not_food"):
-    """The household marked this line as not food."""
-
-
-class ReceiptItem(Struct):
-    """`text` is the key to link, `name` what the receipt printed. A line without a key, such as
-    a category of counter goods, can have a suggestion but never a saved link. `boxes` is where the
-    line is on the receipt's `photos`. `manual` is an item that a member added by hand before the
-    receipt moved here, so nobody read it."""
-
-    text: str | None
-    name: str
-    units: int
-    match: Resolution | NotFood
-    unit_price_cents: int | None = None
-    line_price_cents: int | None = None
-    edits: ReviewEdits | msgspec.UnsetType = msgspec.UNSET
-    boxes: list[PhotoBox] | msgspec.UnsetType = msgspec.UNSET
-    manual: bool | msgspec.UnsetType = msgspec.UNSET
-
-
-class RecentAdd(Struct):
-    food_id: UUID
-    variant: str | None
-    units: int
-    added_at: datetime
-    added_by: str
-
-
 class MailFailure(Struct):
     id: UUID
     reason: str
     received_at: datetime
-
-
-class Receipt(Struct):
-    """`missing` says what the receipt itself shows was not read. `store` is the key of the store
-    that printed it: rewe, aldi, ..., or `other` for a store without rules of its own."""
-
-    items: list[ReceiptItem]
-    missing: ItemsMissing | AmountMissing | None
-    store: str
-    # The total the receipt prints, None when none was read. What is missing counts towards it.
-    total_cents: int | None = None
-    price_note: PriceNote | None = None
-    # The photo's capture when receipt collection kept it: send the review there once added.
-    capture_id: UUID | None = None
-    recent_adds: list[RecentAdd] | None = None
-    # The waiting receipt it is saved as. Adding it takes it off the list with `take_receipt`.
-    waiting_id: UUID | None = None
-    # The pages of the photo it waits with, for `GET /waiting/{id}/photos/{photo_id}`. Only a
-    # receipt with missing items or uncertain prices keeps them.
-    photos: list[UUID] | msgspec.UnsetType = msgspec.UNSET
 
 
 class ReceiptLink(Struct):
@@ -401,7 +350,12 @@ async def _read_photo_receipt(
 
 
 async def _open(
-    db: AsyncSession, waiting: WaitingReceipt, *, upload: bytes | None = None
+    db: AsyncSession,
+    waiting: WaitingReceipt,
+    identifier: Identifier | None,
+    *,
+    deadline: float = inf,
+    upload: bytes | None = None,
 ) -> Receipt:
     """The waiting receipt's items like a fresh read, matched now, so links made since it was
     saved count. An answer to an `upload` shows its photo only if that is the one saved."""
@@ -414,9 +368,13 @@ async def _open(
         },
         ParsedReceipt,
     )
-    receipt = await match_receipt(db, waiting.household_id, parsed, waiting.store)
-    photos = await saved_photos(db, waiting.id, len(receipt.items), upload=upload)
-    for item, line, boxes in zip(receipt.items, waiting.lines, photos.boxes, strict=True):
+    # Matching may commit, which expires `waiting`.
+    capture_id, waiting_id, waiting_lines = waiting.capture_id, waiting.id, list(waiting.lines)
+    receipt = await match_receipt(
+        db, waiting.household_id, parsed, waiting.store, identifier, deadline=deadline
+    )
+    photos = await saved_photos(db, waiting_id, len(receipt.items), upload=upload)
+    for item, line, boxes in zip(receipt.items, waiting_lines, photos.boxes, strict=True):
         if line.get("edits") is not None:
             item.edits = msgspec.convert(line["edits"], ReviewEdits)
         if line.get("manual"):
@@ -425,8 +383,8 @@ async def _open(
             item.boxes = boxes
     if photos.ids:
         receipt.photos = photos.ids
-    receipt.capture_id = waiting.capture_id
-    receipt.waiting_id = waiting.id
+    receipt.capture_id = capture_id
+    receipt.waiting_id = waiting_id
     return receipt
 
 
@@ -464,20 +422,25 @@ async def _answer_upload(
     save: bool,
     user_id: UUID,
     analytics: Analytics,
+    identifier: Identifier | None,
+    deadline: float,
 ) -> Receipt:
-    """The upload's items, answered with `save` from the receipt that waits, new or not. A
-    receipt that waited already does not count as imported again."""
+    """The upload's items by `deadline`, answered with `save` from the receipt that waits, new or
+    not. A receipt that waited already does not count as imported again."""
     if save:
         upload = upload_digest(parts)
         kept = await _read_and_keep(db, household_id, upload, read, via=via)
         if isinstance(kept, Receipt):
             return kept
-        answer = await _open(db, kept.receipt, upload=upload)
+        answer = await _open(db, kept.receipt, identifier, deadline=deadline, upload=upload)
         new = kept.new
     else:
         receipt, capture_id, _ = await read()
-        answer, new = await match_receipt(db, household_id, receipt, receipt.store), True
+        answer = await match_receipt(
+            db, household_id, receipt, receipt.store, identifier, deadline=deadline
+        )
         answer.capture_id = capture_id
+        new = True
     if new:
         capture_receipt_imported(
             analytics,
@@ -502,13 +465,15 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
         analytics: NamedDependency[SkipValidation[Analytics]],
+        identifier: NamedDependency[SkipValidation[Identifier | None]],
         save: FromQuery[bool] = False,
     ) -> Receipt:
         """The receipt's items, each with the food it most likely is. With `save`, a receipt
         with lines also waits for review as `waiting_id`, and the same file again finds it.
         A body over 2 MB answers 413 before it is read, and so does a PDF with more pages or
         distinct lines than a receipt, or one that takes too long to read."""
-        deadline = anyio.current_time() + collect.READ_SECONDS
+        began = anyio.current_time()
+        deadline = began + collect.READ_SECONDS
         content = await data.file.read()
 
         async def read() -> UploadRead:
@@ -527,6 +492,8 @@ class ReceiptsController(Controller):
             save=save,
             user_id=request.user.id,
             analytics=analytics,
+            identifier=identifier,
+            deadline=began + ANSWER_SECONDS,
         )
 
     @post("/photo", status_code=200, request_max_body_size=MAX_PHOTO_BYTES)
@@ -538,6 +505,7 @@ class ReceiptsController(Controller):
         db_session: NamedDependency[AsyncSession],
         collector: NamedDependency[SkipValidation[Collector | None]],
         analytics: NamedDependency[SkipValidation[Analytics]],
+        identifier: NamedDependency[SkipValidation[Identifier | None]],
         save: FromQuery[bool] = False,
     ) -> Receipt:
         """Read up to eight photos or screenshots of one receipt (16 MB total), and with `save`
@@ -545,7 +513,8 @@ class ReceiptsController(Controller):
         collection, OCR errors pass through. With collection, wait for all readers and return
         the first usable read in configured order, or 422 unreadable_photo. Only a queued
         capture has a capture_id."""
-        deadline = anyio.current_time() + collect.READ_SECONDS
+        began = anyio.current_time()
+        deadline = began + collect.READ_SECONDS
         images = [await file.read() for file in data.file]
         read = partial(_read_photo_receipt, images, household_id, collector, deadline=deadline)
         return await _answer_upload(
@@ -557,6 +526,8 @@ class ReceiptsController(Controller):
             save=save,
             user_id=request.user.id,
             analytics=analytics,
+            identifier=identifier,
+            deadline=began + ANSWER_SECONDS,
         )
 
     @put("/captures/{capture_id:uuid}/review", status_code=204)
@@ -699,6 +670,7 @@ class ReceiptsController(Controller):
         household_id: FromPath[UUID],
         receipt_id: FromPath[UUID],
         db_session: NamedDependency[AsyncSession],
+        identifier: NamedDependency[SkipValidation[Identifier | None]],
     ) -> Receipt:
         """The waiting receipt's items like `POST /receipts`, matched now, so links made since
         it arrived count."""
@@ -710,7 +682,7 @@ class ReceiptsController(Controller):
         if waiting is None:
             raise NotFoundException()
         log_step("opened", household_id, receipt_id, lines=len(waiting.lines))
-        return await _open(db_session, waiting)
+        return await _open(db_session, waiting, identifier)
 
     @get("/waiting/{receipt_id:uuid}/photos/{photo_id:uuid}", media_type="image/jpeg")
     async def waiting_photo(
@@ -776,127 +748,3 @@ class ReceiptsController(Controller):
         await lock_member_household(db_session, household_id, membership.user_id)
         if await take_waiting(db_session, household_id, receipt_id):
             log_step("thrown_away", household_id, receipt_id)
-
-
-def _counter_match(store: str, name: str) -> Suggested | Unknown:
-    if key := COUNTER_FOODS.get((store, name)):
-        return Suggested([built_in_food_id(key)], product=None)
-    return Unknown(product=None)
-
-
-async def _match_candidate(
-    db: AsyncSession, household_id: UUID, name: str, store: str
-) -> Suggested | Unknown | None:
-    """Only an empty catalog search permits trying a translation."""
-    hints = receipt_match(name, store)
-    if hints is None:
-        return Unknown(product=None)
-    if hints.suggested_category is not None and hints.preferred is None and hints.suggested_name:
-        return Unknown(
-            product=None,
-            suggested_category=hints.suggested_category,
-            suggested_name=hints.suggested_name,
-            suggested_variant=hints.suggested_variant,
-        )
-    ids = await search_foods(
-        db, household_id, name, SUGGESTIONS, preferred=hints.preferred, excluded=hints.excluded
-    )
-    if ids:
-        return Suggested(food_ids=ids, product=None)
-    if hints.suggested_category is not None:
-        return Unknown(
-            product=None,
-            suggested_category=hints.suggested_category,
-            suggested_name=hints.suggested_name or name,
-            suggested_variant=hints.suggested_variant,
-        )
-    return None
-
-
-async def recent_adds(db: AsyncSession, household_id: UUID, food_ids: set[UUID]) -> list[RecentAdd]:
-    # Lot timestamps lose earlier additions when identical lots merge.
-    recent = await db.execute(
-        select(
-            EventRow.food_id,
-            EventRow.payload["command"]["variant"].astext,
-            EventRow.units,
-            EventRow.payload["command"]["pack_size"].as_integer(),
-            EventRow.occurred_at,
-            User.display_name,
-        )
-        .join(User, User.id == EventRow.user_id)
-        .where(
-            EventRow.household_id == household_id,
-            EventRow.kind == "add",
-            EventRow.food_id.in_(food_ids),
-            EventRow.undone_by.is_(None),
-            EventRow.occurred_at.between(func.now() - timedelta(hours=24), func.now()),
-        )
-        .order_by(EventRow.occurred_at.desc(), EventRow.seq.desc())
-    )
-    return [
-        # Receipt quantities count packs. Stock events can count individual pieces.
-        RecentAdd(food_id, variant, ceil(units / (pack or 1)), at, name)
-        for food_id, variant, units, pack, at, name in recent
-        if food_id is not None
-    ]
-
-
-async def match_receipt(
-    db: AsyncSession, household_id: UUID, parsed: ParsedReceipt, store: str
-) -> Receipt:
-    """The receipt's items, each with the food its alias links or a search on its name finds."""
-    by_text = {line.text: line for line in parsed.lines if line.text is not None}
-    rows = await db.execute(
-        select(ReceiptAlias.text, ReceiptAlias.food_id, ReceiptAlias.variant).where(
-            ReceiptAlias.household_id == household_id,
-            ReceiptAlias.text.in_(by_text),
-        )
-    )
-    aliases = {text: (food_id, variant) for text, food_id, variant in rows}
-    matches: dict[str, Resolution | NotFood] = {}
-    for text, (food_id, variant) in aliases.items():
-        matches[text] = NotFood() if food_id is None else Known(food_id, variant)
-    cache: dict[str, Suggested | Unknown | None] = {}
-    for text, line in by_text.items():
-        if text in aliases:
-            continue
-        candidates = [line.name]
-        if (
-            isinstance(line.search_name, str)
-            and line.search_name.casefold() != line.name.casefold()
-        ):
-            candidates.append(line.search_name)
-        for candidate in candidates:
-            if candidate not in cache:
-                cache[candidate] = await _match_candidate(db, household_id, candidate, store)
-            if (match := cache[candidate]) is not None:
-                matches[text] = match
-                break
-        else:
-            matches[text] = Unknown(product=None)
-    items = [
-        ReceiptItem(
-            text=line.text,
-            name=line.name,
-            units=line.units,
-            match=_counter_match(store, line.name) if line.text is None else matches[line.text],
-            unit_price_cents=line.unit_price_cents,
-            line_price_cents=line.amount_cents,
-        )
-        for line in parsed.lines
-    ]
-    food_ids: set[UUID] = set()
-    for item in items:
-        if isinstance(item.match, Known):
-            food_ids.add(item.match.food_id)
-        elif isinstance(item.match, Suggested):
-            food_ids.update(item.match.food_ids)
-    return Receipt(
-        items=items,
-        recent_adds=await recent_adds(db, household_id, food_ids) or None,
-        missing=parsed.missing,
-        total_cents=parsed.total_cents,
-        price_note=parsed.price_note,
-        store=store,
-    )

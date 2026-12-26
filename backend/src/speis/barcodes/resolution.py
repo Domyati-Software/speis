@@ -29,6 +29,8 @@ class Known(Struct, tag="known", omit_defaults=True):
 class Suggested(Struct, tag="suggested", omit_defaults=True):
     food_ids: list[UUID]
     product: Product | None
+    variant: str | None = None
+    """The variety of the first food on a receipt line, empty when the line names none."""
 
 
 class Unknown(Struct, tag="unknown", omit_defaults=True):

@@ -24,7 +24,7 @@ test("the wrong suggestion can become a new food of its own", async ({ page }) =
   await other.getByRole("button", { name: "„Semmelknödel“ als neues Lebensmittel" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await product.getByLabel("Name").fill("Semmelknödel");
-  await pickCategory(page, product, "Vorrat");
+  await pickCategory(page, product, "Backzutaten");
   await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();
 
   const list = page.getByRole("region", { name: "In diesem Einkauf gescannt" });
@@ -141,7 +141,7 @@ test("a household category can be created, reused, and browsed in the inventory"
   await expect(categories).toContainText("Reiseproviant");
   await expect(product.getByText("Keine Schätzung")).toBeVisible();
 
-  await pickCategory(page, product, "Kuchen & süßes Gebäck");
+  await pickCategory(page, product, "Gebäck");
   await pickCategory(page, product, "Reiseproviant");
   await expect(categories).toHaveAttribute("data-category", key ?? "");
   await product.getByRole("button", { name: "Hinzufügen", exact: true }).click();

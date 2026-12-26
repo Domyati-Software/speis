@@ -15,7 +15,13 @@ import { type Bought, MAX_QUESTIONS, replacedLots } from "./overlap";
 export const MIN_CUSTOM_AHEAD_MS = 5 * 60 * 1000;
 export const MAX_CUSTOM_AHEAD_MS = 7 * 24 * 60 * 60 * 1000;
 
-export type Shop = { bought: Bought[]; importIds: readonly string[]; day: IsoDate };
+export type Shop = {
+  bought: Bought[];
+  importIds: readonly string[];
+  day: IsoDate;
+  /** The answers given in its card, each with the command it sent. */
+  answers: readonly { lot: string; commandId: string }[];
+};
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
 
@@ -49,7 +55,12 @@ export function rememberShop(
     importIds.length === 0
       ? keptImports
       : [...importIds, ...keptImports.filter((id) => !importIds.includes(id))];
-  shops.set(householdId, { bought: [...bought, ...kept], importIds: mergedImports, day });
+  shops.set(householdId, {
+    bought: [...bought, ...kept],
+    importIds: mergedImports,
+    day,
+    answers: [],
+  });
   changed();
 }
 
@@ -80,6 +91,24 @@ export function rememberImports(
     day,
     fresh.map(({ id }) => id),
   );
+}
+
+export function rememberAnswer(householdId: string, lot: string, commandId: string) {
+  const shop = shops.get(householdId);
+  if (!shop) return;
+  shops.set(householdId, { ...shop, answers: [...shop.answers, { lot, commandId }] });
+  changed();
+}
+
+/**
+ * The lots whose answer counts. `stands` is the outbox's: an answer the server refused does not
+ * count, nor does an undone one, unless the server refused the undo.
+ */
+export function answeredLots(
+  shop: Shop | null,
+  stands: (commandId: string) => boolean,
+): ReadonlySet<string> {
+  return new Set(shop?.answers.filter((a) => stands(a.commandId)).map((a) => a.lot));
 }
 
 export function forgetShop(householdId: string) {
@@ -128,8 +157,12 @@ export function hostedImportIds(
 export type AfterShop = {
   /** The older lots the receipt's purchases probably replaced, at most three. */
   questions: StockItem[];
+  /** The answered questions and the open ones. */
+  total: number;
   /** How many more lots the fridge check would ask about, 0 unless one is in real doubt. */
   check: number;
+  /** Whether a fridge check has nothing to ask beyond what is asked or offered here. */
+  coversCheck: boolean;
   /** Whether a reminder for that check can be asked for from here. */
   canRemind: boolean;
   /** When the reminder they asked for goes out, null when none is ahead. */
@@ -142,6 +175,7 @@ export type AfterShop = {
  */
 export function afterShop({
   shop,
+  answered,
   stock,
   foods,
   today,
@@ -151,6 +185,8 @@ export function afterShop({
   reachable,
 }: {
   shop: readonly Bought[] | null;
+  /** The lots answered in the shop's card. */
+  answered: ReadonlySet<string>;
   stock: readonly StockItem[];
   foods: ReadonlyMap<string, FoodChoice>;
   today: IsoDate;
@@ -163,20 +199,33 @@ export function afterShop({
   reachable: boolean;
 }): AfterShop | null {
   const bookedAt = remindAt !== null && new Date(remindAt) > now ? remindAt : null;
-  const bookedOnly = bookedAt ? { questions: [], check: 0, canRemind: false, bookedAt } : null;
+  const bookedOnly = bookedAt
+    ? { questions: [], total: 0, check: 0, coversCheck: false, canRemind: false, bookedAt }
+    : null;
   if (!shop?.length) return bookedOnly;
   // A receipt that was undone has nothing left to ask about.
   const inStock = new Set(stock.map((item) => lotId(item.key)));
   const bought = shop.filter(({ lot }) => inStock.has(lotId(lot)));
   if (bought.length === 0) return bookedOnly;
-  const questions = [...replacedLots(stock, bought, foods, today, MAX_QUESTIONS).values()];
-  const asked = new Set(questions.map((item) => item.id));
+  const replaced = [...replacedLots(stock, bought, foods, today, bought.length).values()];
+  // An answered lot is a question again when another phone undid the answer.
+  const settled = answered.size - replaced.filter((item) => answered.has(item.id)).length;
+  // An answer makes no room for one more question: three is the limit for the whole shop.
+  const questions = replaced.slice(0, Math.max(0, MAX_QUESTIONS - settled));
+  const open = new Set(questions.map((item) => item.id));
   const rest = smartQueue(stock, foods, [], today, "smart", skipped).filter(
-    ({ item }) => !asked.has(item.id),
+    ({ item }) => !open.has(item.id),
   );
   const check = rest.some(({ assessment }) => assessment.drift >= 1) ? rest.length : 0;
   if (questions.length === 0 && check === 0 && !bookedAt) return null;
-  return { questions, check, canRemind: reachable && check > 0 && !bookedAt, bookedAt };
+  return {
+    questions,
+    total: settled + questions.length,
+    check,
+    coversCheck: check > 0 || (questions.length > 0 && rest.length === 0),
+    canRemind: reachable && check > 0 && !bookedAt,
+    bookedAt,
+  };
 }
 
 /** The member's next daily reminder time after `now`, as HH:MM, or null without one. */

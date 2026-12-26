@@ -194,15 +194,15 @@ test("visible aisles move in one tap and keep their order after reload", async (
     { type: "shopping_add", text: "Kerzen" },
   ]);
   await page.getByRole("link", { name: "Einkaufen", exact: true }).click();
-  const headings = page.getByRole("heading", { name: /^(Milchprodukte|Brot|Sonstiges)/ });
+  const headings = page.getByRole("heading", { name: /^(Milchprodukte|Gebäck|Sonstiges)/ });
   const milk = "Milchprodukte & Eier";
-  const bread = "Brot & Brötchen";
+  const bread = "Gebäck";
   const other = "Sonstiges";
   await expect(headings).toHaveText([milk, bread, other]);
   const trigger = page.getByRole("button", { name: "Reihenfolge" });
   await trigger.click();
   const sheet = page.getByRole("dialog", { name: "Reihenfolge" });
-  await sheet.getByRole("button", { name: "Brot & Brötchen nach oben" }).click();
+  await sheet.getByRole("button", { name: "Gebäck nach oben" }).click();
   await sheet.getByRole("button", { name: "Fertig" }).click();
   await expect(trigger).toBeFocused();
   await expect(headings).toHaveText([bread, milk, other]);

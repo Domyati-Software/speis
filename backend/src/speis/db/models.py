@@ -1,5 +1,4 @@
 from datetime import date, datetime, time
-from typing import ClassVar
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -14,7 +13,6 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
-    MetaData,
     PrimaryKeyConstraint,
     SmallInteger,
     Text,
@@ -29,8 +27,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as UUIDType
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
+from speis.db.base import Base as Base
+from speis.db.receipts import WaitingReceipt as WaitingReceipt
+from speis.db.receipts import WaitingReceiptPhoto as WaitingReceiptPhoto
 from speis.domain import (
     HOME_ICONS,
     Category,
@@ -45,19 +46,6 @@ from speis.domain import (
     Prompt,
     Role,
 )
-
-
-class Base(DeclarativeBase):
-    metadata = MetaData(
-        naming_convention={
-            "ix": "ix_%(column_0_label)s",
-            "uq": "uq_%(table_name)s_%(column_0_name)s",
-            "ck": "ck_%(table_name)s_%(constraint_name)s",
-            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
-            "pk": "pk_%(table_name)s",
-        }
-    )
-    type_annotation_map: ClassVar = {datetime: DateTime(timezone=True), str: Text()}
 
 
 class User(Base):
@@ -710,6 +698,32 @@ class ReceiptAlias(Base):
     name: Mapped[str | None]
 
 
+class IdentifiedLine(Base):
+    """What a language model said a printed receipt line is, kept for every household so that no
+    line is asked about twice. No food and no category: the catalog does not cover the line."""
+
+    __tablename__ = "identified_lines"
+    __table_args__ = (
+        CheckConstraint(
+            "(category is null) = (food_name is null) and (food_id is null or category is null)",
+            name="one_answer",
+        ),
+    )
+
+    # `till_of(store)`: the same name can be another product at another store's till.
+    till: Mapped[str] = mapped_column(primary_key=True)
+    # The printed name, normalized for case and spaces.
+    name: Mapped[str] = mapped_column(primary_key=True)
+    food_id: Mapped[UUID | None] = mapped_column(ForeignKey("foods.id", ondelete="CASCADE"))
+    # A food the catalog lacks, and the category it belongs to.
+    category: Mapped[Category | None] = mapped_column(Text())
+    food_name: Mapped[str | None]
+    # What the line says beyond the food: empty for nothing, null when the answer was not usable.
+    variant: Mapped[str | None]
+    model: Mapped[str]
+    identified_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Recipe(Base):
     __tablename__ = "recipes"
     __table_args__ = (
@@ -757,60 +771,6 @@ class FailedReceiptMail(Base):
     )
     reason: Mapped[str]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
-
-
-class WaitingReceipt(Base):
-    """A receipt that arrived by email or the shortcut, or was read in the app, and waits until
-    someone adds it or throws it away. Only the lines read from it and two fingerprints, never
-    the mail or PDF. A photo that was read incompletely waits beside it in WaitingReceiptPhoto."""
-
-    __tablename__ = "waiting_receipts"
-
-    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    household_id: Mapped[UUID] = mapped_column(
-        ForeignKey("households.id", ondelete="CASCADE"), index=True
-    )
-    store: Mapped[str]
-    lines: Mapped[list[dict[str, object]]] = mapped_column(JSONB())
-    # What the receipt shows was not read, as `ParsedReceipt.missing`.
-    missing: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
-    price_note: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
-    total_cents: Mapped[int | None] = mapped_column(default=None)
-    capture_id: Mapped[UUID | None] = mapped_column(default=None)
-    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    # SHA-256 of the uploaded bytes and of the lines read, to find a repeated upload.
-    upload_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
-    content_digest: Mapped[bytes | None] = mapped_column(LargeBinary(), default=None)
-
-
-class WaitingReceiptPhoto(Base):
-    """A page belongs to its waiting receipt or, temporarily, to the event that took it."""
-
-    __tablename__ = "waiting_receipt_photos"
-    __table_args__ = (
-        UniqueConstraint("receipt_id", "page", name="uq_waiting_receipt_photos_page"),
-        Index("ix_waiting_receipt_photos_household_id", "household_id", "take_id"),
-        ForeignKeyConstraint(
-            ["household_id", "take_id"], ["events.household_id", "events.id"], ondelete="CASCADE"
-        ),
-        CheckConstraint(
-            "(receipt_id IS NULL) = (take_id IS NOT NULL) AND "
-            "(receipt_id IS NULL) = (household_id IS NOT NULL) AND "
-            "(receipt_id IS NULL) = (expires_at IS NOT NULL)",
-            name="owner",
-        ),
-    )
-
-    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    receipt_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("waiting_receipts.id", ondelete="CASCADE")
-    )
-    household_id: Mapped[UUID | None]
-    take_id: Mapped[UUID | None]
-    expires_at: Mapped[datetime | None] = mapped_column(index=True)
-    page: Mapped[int]
-    boxes: Mapped[list[list[list[list[float]]]]] = mapped_column(JSONB())
-    content: Mapped[bytes] = mapped_column(LargeBinary())
 
 
 class ForwardingConfirmation(Base):

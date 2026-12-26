@@ -239,6 +239,8 @@
     "noMatches": "No matching items",
     "searchAll": "Search all foods",
     "emptyLocation": "Nothing here.",
+    "filterByCategory": "Filter by category",
+    "removeFilter": "Remove the {{name}} filter",
     "clearFilters": "Clear filters"
   },
   "check": {
@@ -1136,6 +1138,10 @@
     "noDate": "No date",
     "check": "Check it",
     "overdue": "Overdue",
+    "due_one": "{{count}} due",
+    "due_other": "{{count}} due",
+    "toCheck_one": "{{count}} to check",
+    "toCheck_other": "{{count}} to check",
     "today": "Today",
     "tomorrow": "Tomorrow"
   },
@@ -2220,7 +2226,7 @@
       "pantryHeading": "4. Household, Inventory & Shopping Data",
       "pantryBody": "Items you add to your fridge, freezer, pantry, recipes, and shared shopping list (including live 'I'm shopping' trips) are stored for your household so all invited members stay in sync (Art. 6(1)(b) GDPR).",
       "receiptsHeading": "5. Receipt OCR, PDF Import & Email Forwarding",
-      "receiptsBody": "When you upload a receipt photo, import an eBon PDF, or forward digital receipts to your household's Speis address, the file or email content is processed to extract grocery items. Forwarded emails are accepted only from your sign-in address and mailboxes you explicitly authorize (Art. 6(1)(b) GDPR). If items or prices on a receipt photo are unclear, everyone in your household can open the photo while the receipt is waiting. We delete the photo immediately if you throw the receipt away and after 14 days if it is still waiting. After you add the receipt, we keep the photo solely for Undo for up to 24 hours. Nobody can open it during this time. If you undo the addition within 24 hours, the photo returns with the receipt. Otherwise we delete the photo after 24 hours. A later undo restores only the receipt.",
+      "receiptsBody": "When you upload a receipt photo, import an eBon PDF, or forward digital receipts to your household's Speis address, the file or email content is processed to extract grocery items. To do this, we may send item lines and the store's name to the AI services Google Gemini and Anthropic Claude. Forwarded emails are accepted only from your sign-in address and mailboxes you explicitly authorize (Art. 6(1)(b) GDPR). If items or prices on a receipt photo are unclear, everyone in your household can open the photo while the receipt is waiting. We delete the photo immediately if you throw the receipt away and after 14 days if it is still waiting. After you add the receipt, we keep the photo solely for Undo for up to 24 hours. Nobody can open it during this time. If you undo the addition within 24 hours, the photo returns with the receipt. Otherwise we delete the photo after 24 hours. A later undo restores only the receipt.",
       "cookiesHeading": "6. Cookies, Offline Cache & Push Notifications",
       "cookiesBody": "Public pages do not use any tracking or advertising cookies. Speis uses a strictly necessary session cookie to keep you signed in (§ 25(2) TDDDG). Your browser's local storage (IndexedDB) caches household data for offline use. Optional signed-in browser analytics (PostHog) runs in memory without tracking cookies and stores only a local opt-out flag when disabled. Optional daily expiry reminders via Web Push are sent only with your explicit consent (Art. 6(1)(a) GDPR) and can be disabled anytime in Settings.",
       "analyticsHeading": "7. Signed-in Usage Analytics (PostHog)",

@@ -382,6 +382,7 @@ export function SectionTitle({
   children,
   count,
   filter,
+  fold,
   aside,
 }: {
   children: ReactNode;
@@ -389,20 +390,58 @@ export function SectionTitle({
   /** What the rows were filtered by, where they can be. A count that differs because the filter
    * does is not a row coming or going, and stays still. */
   filter?: unknown;
+  /** Makes the heading a button that folds the rows with the id `rows` away. Once they are, it
+   * shows `due`, so food that turned urgent is not out of sight. */
+  fold?: { open: boolean; rows: string; onToggle: () => void; due: ExpiryBadge | null };
   aside?: ReactNode;
 }) {
+  // A long name breaks beside its count instead of pushing it off the screen.
+  const title = (
+    <>
+      {children}
+      {count !== undefined && (
+        <>
+          {/* Read as "Fridge · 7", the chip being a number without words. */}
+          <span className="sr-only"> · </span>
+          <CountChip count={count} filter={filter} />
+        </>
+      )}
+    </>
+  );
+  if (fold) {
+    return (
+      <h2 className="section-title -my-2">
+        <button
+          type="button"
+          aria-expanded={fold.open}
+          aria-controls={fold.open ? fold.rows : undefined}
+          onClick={fold.onToggle}
+          className="pressable flex min-h-11 w-full items-center gap-2 rounded-xl px-0.5 py-2 text-left"
+        >
+          {/* Where the badge finds no room beside the name, it moves under it. */}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="flex min-w-0 max-w-full items-center gap-2 [overflow-wrap:anywhere]">
+              {title}
+            </span>
+            {!fold.open && fold.due && (
+              <>
+                <span className="sr-only"> · </span>
+                <Pill badge={fold.due} />
+              </>
+            )}
+          </span>
+          <Icon
+            name="chevronDown"
+            size={18}
+            className={`disclosure-chevron mr-3 ml-auto shrink-0 text-ink-2 ${fold.open ? "is-open" : ""}`}
+          />
+        </button>
+      </h2>
+    );
+  }
   return (
     <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
-      <h2 className="section-title flex items-center gap-2">
-        {children}
-        {count !== undefined && (
-          <>
-            {/* Read as "Fridge · 7", the chip being a number without words. */}
-            <span className="sr-only"> · </span>
-            <CountChip count={count} filter={filter} />
-          </>
-        )}
-      </h2>
+      <h2 className="section-title flex items-center gap-2 [overflow-wrap:anywhere]">{title}</h2>
       {aside}
     </div>
   );
@@ -531,6 +570,8 @@ export function Choice({
   label?: string;
   children: ReactNode;
 }) {
+  // At the ordinary text size the corner covers half the height of one line, so that is a pill.
+  // Words that wrap stay clear of it.
   return (
     <button
       type="button"
@@ -538,7 +579,7 @@ export function Choice({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className={`pressable inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border-[1.5px] text-sm font-bold tabular-nums disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
+      className={`pressable inline-flex max-w-full items-center gap-1.5 rounded-3xl border-[1.5px] py-1.5 text-left text-sm font-bold tabular-nums [overflow-wrap:anywhere] disabled:opacity-50 ${large ? "min-h-12 px-[11px]" : "min-h-11 px-3.5"} ${on ? "border-brand-ink bg-brand-ink text-canvas" : "border-line bg-card text-ink"}`}
     >
       {children}
     </button>
