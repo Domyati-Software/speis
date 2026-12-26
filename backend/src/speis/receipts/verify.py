@@ -50,7 +50,10 @@ def checked(
     )
     unread = sum(line.amount_cents is None for line in lines)
     if unread:
-        return ParsedReceipt(lines, count_gap, total, UnreadPrices(unread) if photo else None)
+        # More than the total without the unread lines: a price that was read is wrong.
+        over = target is not None and observed_cents > target
+        note = PriceMismatch() if over else UnreadPrices(unread)
+        return ParsedReceipt(lines, count_gap, total, note if photo else None)
     if count_gap or not lines or target is None or observed_cents == target:
         return ParsedReceipt(lines, count_gap, total)
     short = target - observed_cents

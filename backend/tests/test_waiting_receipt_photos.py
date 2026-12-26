@@ -589,7 +589,8 @@ async def test_a_real_paper_photo_with_a_lost_price_can_be_checked_again(anna: H
     ("body", "total", "expected"),
     [
         ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B", "1,00", 99),
-        ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B\nBROT", "2,99", 0),
+        ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B\nBROT", "2,99", 99),
+        ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B\nBROT", "0,60", 0),
         ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B", "1,60", 0),
         ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B", "0,60", 0),
     ],

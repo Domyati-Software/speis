@@ -208,15 +208,22 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
     entries: list[tuple[str, str, re.Match[str] | None]] = []
     amounts: list[str] = []
     gaps: deque[int] = deque()
+    unsure: set[int] = set()
 
     def detached(amount: str) -> None:
         # A price above the very first item means the column starts one row early.
         if not gaps:
             amounts.append(amount)
         # A price below empty rows belongs to the first of them. Past a priced product it
-        # may also be that product's own, with the column one row low, so the gap stays.
+        # may also be that product's own, with the column one row low. Then no price in the
+        # run of priced rows above it is sure.
         elif not any(own for _, own, _ in entries[gaps[0] :]):
             amounts.insert(gaps.popleft(), amount)
+        else:
+            for i in reversed(range(len(entries))):
+                if not entries[i][1]:
+                    break
+                unsure.add(i)
 
     for line in lines:
         if count := rules.quantity.fullmatch(line):
@@ -264,11 +271,14 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
             # price above it, and the loose total belongs to no product.
             amounts = ["", *amounts[:-1]]
     align = len(amounts) == len(entries)
+    if sum(cents(own) for _, own, _ in entries if own) == total:
+        # The rows add up without the loose price, so it belongs to none of them.
+        unsure.clear()
     items: list[ReceiptLine] = []
     observed = 0
     uncertain = False
     for i, (name, own, count) in enumerate(entries):
-        amount = amounts[i] if align else own
+        amount = amounts[i] if align else "" if i in unsure else own
         if amount:
             observed += cents(amount)
         if bought(name, amount):

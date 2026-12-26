@@ -403,9 +403,16 @@ def test_a_loose_price_past_a_priced_product_is_not_guessed() -> None:
     receipt = parse_rewe_photo(
         "REWE\nEUR\nBUTTER  1,99 B\nKAESE\nMILCH  4,49 B\n 0,99 B\nSUMME EUR 7,47"
     )
-    assert receipt.lines[1].amount_cents is None
-    assert receipt.price_note == UnreadPrices(1)
-    assert [receipt.stock_price(line) for line in receipt.lines] == [None] * 3
+    assert receipt.price_note == UnreadPrices(2)
+    assert [receipt.stock_price(line) for line in receipt.lines] == [199, None, None]
+
+
+def test_a_loose_price_changes_nothing_when_the_rows_already_add_up() -> None:
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\nBUTTER  1,99 B\nPFAND\nMILCH  4,49 B\n 0,99 B\nSUMME EUR 6,48"
+    )
+    assert [receipt.stock_price(line) for line in receipt.lines] == [199, 449]
+    assert receipt.price_note is receipt.missing is None
 
 
 def test_a_loose_total_above_summe_is_not_the_amount_of_the_last_item() -> None:

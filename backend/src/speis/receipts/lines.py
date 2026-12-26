@@ -114,8 +114,9 @@ class ParsedReceipt(Struct, frozen=True):
     price_note: PriceNote | None = None
 
     def stock_price(self, line: ReceiptLine) -> int | None:
-        """A price note leaves every amount available for review only."""
-        return line.unit_price_cents if self.price_note is None else None
+        """An unread price costs only its own line. When the prices read contradict the total,
+        one of them is wrong and nobody knows which, so they are for review only."""
+        return None if isinstance(self.price_note, PriceMismatch) else line.unit_price_cents
 
 
 class ParsedDocument(Struct, frozen=True):

@@ -240,6 +240,18 @@ def test_one_digit_can_explain_a_gap_on_a_photo_but_a_pdf_is_exact(short: int) -
     assert pdf.missing == AmountMissing(short) and pdf.price_note is None
 
 
+@pytest.mark.parametrize(
+    ("total", "note", "price"),
+    [("3,28", UnreadPrices(1), 199), ("1,59", PriceMismatch(), None)],
+)
+def test_an_unread_price_keeps_the_others_unless_they_exceed_the_total(
+    total: str, note: UnreadPrices | PriceMismatch, price: int | None
+) -> None:
+    receipt = read_receipt(f"REWE\nEUR\nMILCH  1,99 B\nBROT\nSUMME EUR {total}", "photo")
+    assert receipt.price_note == note
+    assert [receipt.stock_price(line) for line in receipt.lines] == [price, None]
+
+
 def test_a_carry_or_a_second_changed_digit_cannot_be_a_single_digit_read_wrong() -> None:
     lines = [ReceiptLine("MILCH", "MILCH", 1, 189)]
     for short in (20, 91):
