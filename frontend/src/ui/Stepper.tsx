@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useState } from "react";
 import { Icon } from "./Icon";
 import { Replay } from "./Replay";
-import { roomFor } from "./roomFor";
+import { roomFor, withoutSpareZeros } from "./roomFor";
 
 const styles = {
   default: {
@@ -56,10 +56,13 @@ export function Stepper({
   const [left, setLeft] = useState<CSSProperties>();
   const tick = <Tick value={value} />;
 
-  /** The number follows the typing, so leaving the field changes nothing around it. */
-  const type = (draft: string, before: number) => {
+  /** The number follows the typing, so leaving the field changes nothing around it. Too much turns
+   * into the most there can be at once, so the field never shows another number than the one that
+   * is saved. Too little, like an empty field, is no number yet. */
+  const type = (typed: string, before: number) => {
+    const draft = Number(typed) > max ? String(max) : withoutSpareZeros(typed);
     setTyping({ draft, before });
-    const next = draft === "" ? before : Math.min(max, Math.max(min, Number(draft)));
+    const next = draft === "" || Number(draft) < min ? before : Number(draft);
     if (next !== value) onChange(next);
   };
   const leave = ({ offsetWidth, offsetHeight }: HTMLElement) => {
@@ -96,7 +99,6 @@ export function Stepper({
                 if (typing.before !== value) onChange(typing.before);
               }
             }}
-            maxLength={5}
             ref={(el) => el?.focus()}
             style={{ minWidth: roomFor(typing.draft) }}
             className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}

@@ -227,6 +227,29 @@ test("Intelligence counts what the household has taught Speis", async ({ page })
   await expect(card("Bon-Zeilen")).not.toContainText("gemerkt");
 });
 
+test("a long entry of days loses its zeros, never a digit that counts", async ({ page }) => {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Butter");
+  const location_id = await fridge(page, id);
+  await sendCommands(page, id, [{ type: "set_shelf_life", food_id, location_id, days: 3650 }]);
+  await page.goto(`/h/${id}/remembers`);
+  await page.getByRole("button", { name: /3650 Tage/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Butter · Kühlschrank" });
+  const days = sheet.getByRole("textbox", { name: "Haltbarkeit" });
+  await days.selectText();
+  await page.keyboard.type("000365");
+  await expect(days).toHaveValue("365");
+  // Six digits that all count stay too, with the reason why they cannot be saved.
+  await days.selectText();
+  await page.keyboard.insertText("100000");
+  await expect(days).toHaveValue("100000");
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  await days.selectText();
+  await page.keyboard.insertText("001000");
+  await sheet.getByRole("button", { name: "Festlegen" }).click();
+  await expect(page.getByText("Butter · Kühlschrank: 1000 Tage festgelegt")).toBeVisible();
+});
+
 for (const text of [16, 32])
   for (const by of ["finger", "mouse"] as const) {
     test(`typed days stay in sight, and the first press of a ${by} counts, with ${text} px text`, async ({

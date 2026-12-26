@@ -2,7 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { State } from "../ui/changes";
 import { Choice } from "../ui/parts";
-import { roomFor } from "../ui/roomFor";
+import { roomFor, withoutSpareZeros } from "../ui/roomFor";
 
 /** One topic of a settings page: its switch first and, while that is on, its options below. */
 export function SettingCard({ children }: { children: ReactNode }) {
@@ -88,7 +88,7 @@ export function CustomNumber({
             aria-label={inputLabel}
             value={draft}
             disabled={disabled}
-            onChange={(event) => setDraft(event.target.value.slice(0, 5))}
+            onChange={(event) => setDraft(withoutSpareZeros(event.target.value))}
             style={{ minWidth: `calc(${roomFor("00000")} + 1rem)` }}
             className="w-0 tabular-nums"
           />

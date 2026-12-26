@@ -237,6 +237,40 @@ test("split three missing onions across eaten and discarded, then undo both", as
   await expect.poll(stock).toMatchObject({ lots: [{ ...lot, units: 3 }], shopping: [] });
 });
 
+test("the size of a pack is saved as the field shows it", async ({ page }) => {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Eier");
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id,
+      location_id: await fridge(page, id),
+      expires_on: day(7),
+      date_kind: "best_before",
+      units: 13,
+      pack_size: 6,
+    },
+  ]);
+  await page.goto(`/h/${id}/food/${food_id}`);
+  await page.getByRole("button", { name: /Menge von/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+  const save = dialog.getByRole("button", { name: "Speichern" });
+  const field = dialog.getByRole("textbox");
+  await dialog.getByRole("button", { name: "6", exact: true }).click();
+  await field.selectText();
+  await page.keyboard.type("0");
+  await expect(field).toHaveValue("0");
+  await expect(save).toBeHidden();
+  await field.selectText();
+  await page.keyboard.type("125");
+  await expect(field).toHaveValue("99");
+  const sent = page.waitForRequest(
+    (request) => request.method() === "POST" && !!request.postData()?.includes("set_pack_size"),
+  );
+  await save.click();
+  expect((await sent).postData()).toMatch(/"pack_size":\s*99\b/);
+});
+
 for (const text of [16, 32])
   for (const by of ["finger", "mouse"] as const) {
     test(`the first press of a ${by} after typing an amount counts, with ${text} px text`, async ({

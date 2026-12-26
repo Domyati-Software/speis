@@ -15,7 +15,7 @@ import {
   shelfLivesOf,
 } from "../ui/model";
 import { PrimaryButton, Tile, useName } from "../ui/parts";
-import { roomFor } from "../ui/roomFor";
+import { roomFor, withoutSpareZeros } from "../ui/roomFor";
 import { Sheet } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
 import { useUndoable } from "../ui/toast";
@@ -165,9 +165,8 @@ export function ShelfLifeSheet({
                   aria-invalid={!valid}
                   aria-describedby={!valid ? "shelf-life-range" : undefined}
                   onFocus={(event) => event.currentTarget.select()}
-                  onChange={(event) => setInput(event.target.value)}
+                  onChange={(event) => setInput(withoutSpareZeros(event.target.value))}
                   onBlur={() => valid && setInput(String(days))}
-                  maxLength={5}
                   // Always the same width, so leaving the field moves no button.
                   style={{ minWidth: roomFor("00000") }}
                   className="h-11 w-18 rounded-xl border border-line bg-canvas text-center text-xl font-extrabold tabular-nums outline-none focus:border-focus focus:ring-1 focus:ring-focus aria-invalid:border-danger"
