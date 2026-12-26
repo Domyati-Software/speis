@@ -37,7 +37,7 @@ export function PublicLayout({ path, children }: { path: PublicPath; children: R
       id="top"
       data-theme={dark ? "dark" : "light"}
     >
-      <meta name="theme-color" content={dark ? "#102219" : landing ? "#fffcf4" : "#ffffff"} />
+      <meta name="theme-color" content={dark ? "#102219" : landing ? "#f4f5f7" : "#ffffff"} />
       {landing && (
         <a className="site-skip" href="#main">
           {t("landing.nav.skip")}

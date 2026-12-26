@@ -11,9 +11,9 @@
   align-items: flex-start;
   gap: 10px;
   padding: clamp(20px, 2.2vw, 30px);
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   border-radius: 28px;
-  background: var(--paper);
+  background: var(--slab);
   box-shadow: var(--hard);
 }
 .swap[data-swap="stores"] {
@@ -21,7 +21,7 @@
   color: var(--deep);
 }
 .swap.swap-honest {
-  border-style: dashed;
+  border-color: var(--rule);
   background: none;
   box-shadow: none;
 }
@@ -31,7 +31,7 @@
   place-items: center;
   width: 46px;
   height: 46px;
-  border: 2px solid var(--edge);
+  border: 1px solid var(--edge);
   border-radius: 50%;
   background: var(--lime);
   color: var(--deep);

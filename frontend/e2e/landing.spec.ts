@@ -70,11 +70,34 @@ test("desktop homepage supports keyboard navigation in English", async ({ page }
   ).toBeInViewport();
 });
 
+test("the pantry fills on scroll, rewinds, and skips the sequence with reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openHomepage(page, "/en");
+  const hero = page.locator(".pantry-hero");
+  const intro = hero.getByRole("heading", { level: 1 });
+  await expect(intro).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 1.3));
+  await expect(hero.getByText(/Snap your receipt/)).toBeInViewport();
+  await expect(hero.locator(".door-inside")).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 2));
+  await expect(hero.getByText(/Know at a glance/)).toBeInViewport();
+  await expect(hero.locator(".milk-reminder")).toHaveCSS("opacity", "1");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(intro).toBeInViewport();
+  await expect(hero.locator(".door-inside")).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => window.scrollTo(0, innerHeight));
+  await expect(page.getByRole("heading", { name: "Speis Intelligence" })).toBeInViewport();
+});
+
 test("Speis Intelligence remembers each receipt match and uses the corrected date", async ({
   page,
 }) => {
   await openHomepage(page, "/en");
   const scan = page.getByRole("complementary", { name: "Sample receipt scan" });
+  await scan.scrollIntoViewIfNeeded();
   await expect(scan.getByRole("heading", { name: "Speis Intelligence" })).toBeInViewport();
   const milk = scan.getByRole("button", { name: /WHL MILK 3.8%.*Whole milk/ });
   const eggs = scan.getByRole("button", { name: /F\/R EGGS 10PK.*Free-range eggs/ });
