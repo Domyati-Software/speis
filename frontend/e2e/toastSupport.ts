@@ -36,18 +36,52 @@ export async function addOf(page: Page, id: string, name: string, more: object =
 }
 
 /**
- * Watches the place where undo first stands, frame by frame until the toast is gone. `end` waits for
- * that and tells what else a tap there would have run.
+ * Stops the five seconds of every toast, and no other time, so that none goes while a busy machine
+ * still looks at it. `runOut` ends them. A test that is about the five seconds installs a clock,
+ * which takes the place of this.
+ */
+export async function stopToasts(page: Page) {
+  await page.addInitScript(() => {
+    const TOAST_MS = 5000;
+    const { setTimeout, clearTimeout } = window;
+    const ends = new Map<unknown, () => void>();
+    Object.assign(window, {
+      setTimeout: (run: () => void, ms?: number, ...rest: []) => {
+        const stopped = ms === TOAST_MS;
+        const timer = setTimeout(stopped ? () => {} : run, ms, ...rest);
+        if (stopped) ends.set(timer, run);
+        return timer;
+      },
+      clearTimeout: (timer?: number) => {
+        ends.delete(timer);
+        clearTimeout(timer);
+      },
+      runOutToasts: () => {
+        for (const end of ends.values()) end();
+      },
+    });
+  });
+}
+
+/** Ends the five seconds of the toast on the screen. One whose time does not run stays. */
+export const runOut = (page: Page) =>
+  page.evaluate(() => (window as unknown as { runOutToasts: () => void }).runOutToasts());
+
+/**
+ * Watches the place where undo first stands, frame by frame until the toast is gone. `end` lets it
+ * go, a second of frames later, and tells what else a tap there would have run.
  */
 export async function watchUndo(page: Page) {
   const watch = await page.evaluateHandle(() => {
     const others = new Set<string>();
+    let frames = 0;
     let place: DOMRect | undefined;
     let over = false;
     const look = () => {
       const undo = [...document.querySelectorAll("[data-toasts] button")].find((button) =>
         /Rückgängig|Undo/.test(button.textContent ?? ""),
       );
+      frames++;
       place ??= undo?.getBoundingClientRect();
       over = place !== undefined && !undo;
       if (over) return;
@@ -64,11 +98,15 @@ export async function watchUndo(page: Page) {
       requestAnimationFrame(look);
     };
     look();
-    return { others, over: () => over };
+    return { others, frames: () => frames, over: () => over };
   });
   return {
     end: async () => {
-      await expect.poll(() => watch.evaluate(({ over }) => over()), { timeout: 20_000 }).toBe(true);
+      const frames = () => watch.evaluate(({ frames }) => frames());
+      const until = (await frames()) + 60;
+      await expect.poll(frames, { timeout: 20_000 }).toBeGreaterThan(until);
+      await runOut(page);
+      await expect.poll(() => watch.evaluate(({ over }) => over())).toBe(true);
       return watch.evaluate(({ others }) => [...others]);
     },
   };

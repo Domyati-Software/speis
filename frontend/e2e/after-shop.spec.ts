@@ -20,6 +20,7 @@ import {
   sendCommands,
   signIn,
 } from "./support";
+import { stopToasts } from "./toastSupport";
 
 const CREAM = receiptPdf("SCHLAGSAHNE         0,99 B");
 const CREAM_AND_BUTTER = receiptPdf("SCHLAGSAHNE         0,99 B\nBUTTER              1,99 B");
@@ -138,6 +139,7 @@ test("steps through questions one at a time and books a quick reminder", async (
 test("the answers to the next question are free at once, and undo stays put, 320 px", async ({
   page,
 }) => {
+  await stopToasts(page);
   await page.setViewportSize({ width: 320, height: 568 });
   const householdId = await signIn(page);
   await lastWeeksFridge(page, householdId, true);

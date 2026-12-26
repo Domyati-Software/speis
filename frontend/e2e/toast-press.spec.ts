@@ -12,26 +12,28 @@ import {
   LONG_NAME,
   leaveAndComeBack,
   PHONE,
+  runOut,
   SMALL_PHONE,
   stopOf,
+  stopToasts,
   undoOf,
 } from "./toastSupport";
 
 test.describe.configure({ mode: "parallel" });
+test.beforeEach(({ page }) => stopToasts(page));
 
 test("a finger on the toast keeps it past its five seconds, until it lifts", async ({ page }) => {
-  await page.clock.install();
   const { sent, answer } = await eatLastYoghurt(page);
   await answer();
   const touch = await finger(page);
   await touch.down(middleOf(await boxOf(undoOf(page))));
-  await page.clock.fastForward(20_000);
+  await runOut(page);
   await expect(undoOf(page)).toBeVisible();
   // The finger slides away, so that lifting it is not a tap.
   await touch.move({ x: 200, y: 400 });
   await touch.up();
   await expect(undoOf(page)).toBeVisible();
-  await page.clock.fastForward(5000);
+  await runOut(page);
   await expect(cardOf(page)).toBeHidden();
   await eat(page, "Butter");
   await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
@@ -41,7 +43,6 @@ for (const size of [PHONE, SMALL_PHONE]) {
   test(`a finger keeps the toast when a second finger lifts, ${size.width} px`, async ({
     page,
   }) => {
-    await page.clock.install();
     await page.setViewportSize(size);
     const { sent, answer } = await eatLastYoghurt(page);
     await answer();
@@ -50,10 +51,10 @@ for (const size of [PHONE, SMALL_PHONE]) {
     const touch = await finger(page);
     await touch.down(first, second);
     await touch.liftSecond(second);
-    await page.clock.fastForward(20_000);
+    await runOut(page);
     await expect(undoOf(page)).toBeVisible();
     await touch.up();
-    await page.clock.fastForward(5000);
+    await runOut(page);
     await expect(cardOf(page)).toBeHidden();
     await eat(page, "Butter");
     await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
@@ -61,20 +62,18 @@ for (const size of [PHONE, SMALL_PHONE]) {
 }
 
 test("focus that moves to undo after a touch on the message keeps the toast", async ({ page }) => {
-  await page.clock.install();
   const { answer } = await eatLastYoghurt(page);
   await answer();
   await page.touchscreen.tap(80, 70);
   await undoOf(page).focus();
-  await page.clock.fastForward(20_000);
+  await runOut(page);
   await expect(undoOf(page)).toBeFocused();
   await undoOf(page).blur();
-  await page.clock.fastForward(5000);
+  await runOut(page);
   await expect(cardOf(page)).toBeHidden();
 });
 
 test("a mouse press that leaves undo does not stop the toast's time", async ({ page }) => {
-  await page.clock.install();
   await eatLastYoghurt(page);
   const { x, y } = middleOf(await boxOf(undoOf(page)));
   await page.mouse.move(x, y);
@@ -82,12 +81,9 @@ test("a mouse press that leaves undo does not stop the toast's time", async ({ p
   await page.mouse.move(x, y - 200, { steps: 4 });
   await page.mouse.up();
   await expect(undoOf(page)).toBeVisible();
-  await page.clock.fastForward(5000);
+  await runOut(page);
   await expect(cardOf(page)).toBeHidden();
 });
-
-/** Its five seconds begin again when the finger lifts. */
-const LONG_BEFORE_ITS_TIME = { timeout: 3000 };
 
 const WAYS = {
   down: { x: 0, y: 60 },
@@ -127,7 +123,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
       ).toBe(true);
       const deleted = page.waitForRequest((request) => request.method() === "DELETE");
       await touch.up();
-      await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+      await expect(cardOf(page)).toBeHidden();
       await deleted;
       await page.touchscreen.tap(38, 107);
       await expect(page.getByRole("button", { name: "Abmelden" })).toBeVisible();
@@ -144,7 +140,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
     const touch = await finger(page);
     await drag(touch, middleOf(await boxOf(stopOf(page))), WAYS.down);
     await touch.up();
-    await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+    await expect(cardOf(page)).toBeHidden();
     await page.touchscreen.tap(38, 38);
     await expect(page).not.toHaveURL(/\/check/);
     expect(sent).toEqual(["use_up"]);
@@ -157,7 +153,6 @@ for (const [how, by, end] of [
   ["goes back", WAYS.down, { x: 0, y: 4 }],
 ] as const) {
   test(`a swipe that ${how} runs nothing, and the toast is back in its place`, async ({ page }) => {
-    await page.clock.install();
     const { sent, answer } = await eatLastYoghurt(page);
     await answer();
     const place = await boxOf(cardOf(page));
@@ -167,7 +162,7 @@ for (const [how, by, end] of [
     await touch.move({ x: at.x + end.x, y: at.y + end.y });
     await touch.up();
     await expect.poll(() => boxOf(cardOf(page))).toEqual(place);
-    await page.clock.fastForward(5000);
+    await runOut(page);
     await expect(cardOf(page)).toBeHidden();
     await eat(page, "Butter");
     await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
@@ -194,7 +189,6 @@ for (const size of [PHONE, SMALL_PHONE]) {
         page,
       }) => {
         await page.setViewportSize(size);
-        await page.clock.install();
         const { sent, answer } = await eatLastYoghurt(page);
         await answer();
         const undo = await boxOf(undoOf(page));
@@ -217,7 +211,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
           await touch.up();
         }
         await expect(undoOf(page)).toBeVisible();
-        await page.clock.fastForward(5000);
+        await runOut(page);
         await expect(cardOf(page)).toBeHidden();
         await eat(page, "Butter");
         await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
@@ -309,7 +303,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
       await expect(undoOf(page)).toBeVisible();
       const deleted = page.waitForRequest((request) => request.method() === "DELETE");
       await press(closeOf(page));
-      await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+      await expect(cardOf(page)).toBeHidden();
       await deleted;
       await page.touchscreen.tap(38, 107);
       await expect(page.getByRole("button", { name: "Abmelden" })).toBeVisible();
@@ -324,7 +318,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
     const { sent, answer } = await eatInCheck(page);
     await answer();
     await closeOf(page).tap();
-    await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+    await expect(cardOf(page)).toBeHidden();
     await page.touchscreen.tap(38, 38);
     await expect(page).not.toHaveURL(/\/check/);
     expect(sent).toEqual(["use_up"]);
@@ -347,7 +341,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
       await page.mouse.move(x, y + to);
       await page.mouse.up();
       // Close would have taken undo away, and an undo would come before this one.
-      await undoOf(page).tap(LONG_BEFORE_ITS_TIME);
+      await undoOf(page).tap();
       await expect.poll(() => sent).toEqual(["use_up", "undo"]);
     });
 
@@ -363,7 +357,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
       await touch.down({ x, y: y + from });
       await touch.move({ x, y: y + to });
       await touch.up();
-      await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+      await expect(cardOf(page)).toBeHidden();
       await eat(page, "Butter");
       await expect.poll(() => sent).toEqual(after);
     });
@@ -377,20 +371,19 @@ test("focus returns to where it was when Enter on close sends the toast away", a
   await butter.focus();
   await closeOf(page).focus();
   await page.keyboard.press("Enter");
-  await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+  await expect(cardOf(page)).toBeHidden();
   await expect(butter).toBeFocused();
   expect(sent).toEqual(["use_up"]);
 });
 
 test("focus on close keeps the toast past its five seconds", async ({ page }) => {
-  await page.clock.install();
   const { answer } = await eatLastYoghurt(page);
   await answer();
   await closeOf(page).focus();
-  await page.clock.fastForward(20_000);
+  await runOut(page);
   await expect(undoOf(page)).toBeVisible();
   await closeOf(page).blur();
-  await page.clock.fastForward(5000);
+  await runOut(page);
   await expect(cardOf(page)).toBeHidden();
 });
 
@@ -431,15 +424,14 @@ test("focus goes back into the sheet once an action of the toast has run", async
 });
 
 test("a toast a screen reader rests on stays past its five seconds", async ({ page }) => {
-  await page.clock.install();
   const { answer } = await eatLastYoghurt(page);
   await answer();
   // A screen reader moves the focus without a key press or a touch.
   await stopOf(page).focus();
-  await page.clock.fastForward(20_000);
+  await runOut(page);
   await expect(stopOf(page)).toBeVisible();
   await stopOf(page).blur();
-  await page.clock.fastForward(5000);
+  await runOut(page);
   await expect(cardOf(page)).toBeHidden();
 });
 
@@ -492,7 +484,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
     await page.touchscreen.tap(undo.x, undo.y);
     await expect(refusal).toBeVisible();
     await closeOf(page).tap();
-    await expect(refusal).toBeHidden(LONG_BEFORE_ITS_TIME);
+    await expect(refusal).toBeHidden();
   });
 }
 
@@ -545,8 +537,8 @@ test("close stands in the same place in a short toast without undo, and works", 
   await expect(copied).toBeVisible();
   await expect(undoOf(page)).toBeHidden();
   expect(await boxOf(closeOf(page))).toEqual(place);
-  await closeOf(page).tap(LONG_BEFORE_ITS_TIME);
-  await expect(copied).toBeHidden(LONG_BEFORE_ITS_TIME);
+  await closeOf(page).tap();
+  await expect(copied).toBeHidden();
 });
 
 test("close works beside two actions and three lines under a notch, 320 px", async ({ page }) => {
@@ -579,5 +571,5 @@ test("close works beside two actions and three lines under a notch, 320 px", asy
   expect(await expectReadable(page, "zur Einkaufsliste hinzugefügt")).toEqual({ cut: false });
   expect((await boxOf(cardOf(page))).y).toBeGreaterThanOrEqual(notch);
   await closeOf(page).tap();
-  await expect(cardOf(page)).toBeHidden(LONG_BEFORE_ITS_TIME);
+  await expect(cardOf(page)).toBeHidden();
 });

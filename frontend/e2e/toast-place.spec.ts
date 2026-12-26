@@ -21,13 +21,16 @@ import {
   expectReadable,
   inviteHint,
   PHONE,
+  runOut,
   SMALL_PHONE,
   stopOf,
+  stopToasts,
   undoOf,
   watchUndo,
 } from "./toastSupport";
 
 test.describe.configure({ mode: "parallel" });
+test.beforeEach(({ page }) => stopToasts(page));
 
 /** What happens while undo shows, or together with it, without a tap on what opens or closes.
  * `waits` comes once the toast is gone, and not before. */
@@ -302,15 +305,14 @@ for (const [what, keep] of Object.entries(KEEP)) {
   test(`a question that waits for a toast kept by ${what} comes once the toast is gone`, async ({
     page,
   }) => {
-    await page.clock.install();
     const { happens } = await expiredArrives(page);
     await happens();
     const release = await keep(page);
-    await page.clock.fastForward(20_000);
+    await runOut(page);
     await expect(undoOf(page)).toBeVisible();
     await expect(question(page)).toBeHidden();
     await release();
-    await page.clock.fastForward(5000);
+    await runOut(page);
     await expect(cardOf(page)).toBeHidden();
     await expect(question(page)).toBeVisible();
   });
@@ -328,6 +330,7 @@ for (const [what, start, from, back] of [
     await happens();
     await page.getByRole("link", { name: from, exact: true }).click();
     await expect(undoOf(page)).toBeVisible();
+    await runOut(page);
     await expect(undoOf(page)).toBeHidden();
     await expect(waits).toBeHidden();
     await page.getByRole("link", { name: back, exact: true }).click();
@@ -344,6 +347,7 @@ test("the basket no longer asks about a trip that was started while the question
   await page.getByRole("button", { name: "Ich bin einkaufen" }).click();
   await page.getByRole("button", { name: "Fertig" }).click();
   await expect(page.getByRole("button", { name: "Ich bin einkaufen" })).toBeVisible();
+  await runOut(page);
   await expect(undoOf(page)).toBeHidden();
   await expect(waits).toBeHidden();
 });

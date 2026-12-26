@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { receiptPdf, signIn } from "./support";
+import { stopToasts } from "./toastSupport";
 
 const HAM_SALT = receiptPdf("MEERSALZSCHINKEN    2,49 B");
 const MILK_PDF = receiptPdf("BIO LEICHTMILCH     1,29 B");
@@ -162,6 +163,7 @@ test("a line that was just linked stays in the list, and its sheet open, while i
 test("long receipt-line variants stay legible in LinkSheet and undo toast stays clear of sheet actions", async ({
   page,
 }) => {
+  await stopToasts(page);
   const member = `Simon ${crypto.randomUUID().slice(0, 6)}`;
   const householdId = await signIn(page, member);
   const longVariant = "Bio Leichtmilch 0,9 % Fett";

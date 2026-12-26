@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { day, foodId, fridge, sendCommands, signIn, stopClock } from "./support";
+import { stopToasts } from "./toastSupport";
 
 test("food past its date asks what happened, one item at a time", async ({ page }) => {
+  await stopToasts(page);
   const householdId = await signIn(page);
   const now = await stopClock(page);
   const location = await fridge(page, householdId);

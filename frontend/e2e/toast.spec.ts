@@ -27,13 +27,16 @@ import {
   LONG_VARIETY,
   leaveAndComeBack,
   PHONE,
+  runOut,
   SMALL_PHONE,
   startCheck,
   stopOf,
+  stopToasts,
   undoOf,
 } from "./toastSupport";
 
 test.describe.configure({ mode: "parallel" });
+test.beforeEach(({ page }) => stopToasts(page));
 
 /** Skips a purchase on a list longer than the screen. The answer names the saving. */
 async function skipPurchase(page: Page): Promise<Held> {
@@ -218,12 +221,11 @@ const LOST: Record<string, (page: Page, at: { x: number; y: number }) => Promise
 
 for (const [how, press] of Object.entries(LOST)) {
   test(`a person who ${how} a touch runs nothing, and the toast goes in time`, async ({ page }) => {
-    await page.clock.install();
     const { sent, answer } = await eatLastYoghurt(page);
     await answer();
     await press(page, middleOf(await boxOf(undoOf(page))));
     await expect(stopOf(page)).toBeVisible();
-    await page.clock.fastForward(5000);
+    await runOut(page);
     await expect(cardOf(page)).toBeHidden();
     await eat(page, "Butter");
     await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
@@ -231,7 +233,6 @@ for (const [how, press] of Object.entries(LOST)) {
 }
 
 test("a press that is cancelled at once does not stop the toast's time", async ({ page }) => {
-  await page.clock.install();
   const { answer } = await eatLastYoghurt(page);
   await answer();
   await undoOf(page).evaluate((button) => {
@@ -239,14 +240,13 @@ test("a press that is cancelled at once does not stop the toast's time", async (
       button.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7 }));
     }
   });
-  await page.clock.fastForward(5000);
+  await runOut(page);
   await expect(cardOf(page)).toBeHidden();
 });
 
 test("leaving the app during a touch from before the second action runs nothing", async ({
   page,
 }) => {
-  await page.clock.install();
   const { sent, answer } = await eatLastYoghurt(page);
   const touch = await finger(page);
   await touch.down({ x: 145, y: middleOf(await boxOf(undoOf(page))).y });
@@ -254,7 +254,7 @@ test("leaving the app during a touch from before the second action runs nothing"
   await leaveAndComeBack(page);
   await touch.up();
   await expect(stopOf(page)).toBeVisible();
-  await page.clock.fastForward(5000);
+  await runOut(page);
   await expect(cardOf(page)).toBeHidden();
   await eat(page, "Butter");
   await expect.poll(() => sent).toEqual(["use_up", "use_up"]);
@@ -329,7 +329,6 @@ for (const { language, eaten, stop, off, fine, again, label } of [
     page,
   }) => {
     await page.setViewportSize(SMALL_PHONE);
-    await page.clock.install();
     const id = await signIn(page);
     if (language === "English") {
       await page.goto(`/h/${id}/settings`);
@@ -363,7 +362,7 @@ for (const { language, eaten, stop, off, fine, again, label } of [
     await expect(sheet.getByRole("heading", { name: /Joghurt|Yogurt/ })).toBeVisible();
     expect(await expectReadable(page, again)).toEqual({ cut: false });
     const withToast = await boxOf(sheet);
-    await page.clock.fastForward(5000);
+    await runOut(page);
     await expect(cardOf(page)).toBeHidden();
     expect(await boxOf(sheet)).toEqual(withToast);
   });
@@ -518,7 +517,6 @@ test("a recipe's buttons that change during a touch on undo do not move it", asy
 test("a toast makes way for a sheet that opens, and is back in its place once it closes", async ({
   page,
 }) => {
-  await page.clock.install();
   await listParmesan(page);
   const onPage = await boxOf(cardOf(page));
   await page.getByRole("button", { name: "Das koche ich" }).click();
@@ -573,7 +571,6 @@ test("a toast that comes during a celebration leaves its buttons free, 320 px", 
 });
 
 test("a toast that comes along to the next page takes its place there", async ({ page }) => {
-  await page.clock.install();
   await listParmesan(page);
   await page.getByRole("button", { name: "Das koche ich" }).click();
   const sheet = page.getByRole("dialog", { name: "Was hast du verbraucht?" });
@@ -601,12 +598,14 @@ test("a toast stands above the keyboard", async ({ page }) => {
 test("a tap elsewhere does what it always does, and the toast keeps its place and its five seconds", async ({
   page,
 }) => {
+  // What Home still loads pushes the hint down. On a tall screen it stays clear of the toast.
+  await page.setViewportSize({ width: 390, height: 1200 });
   await page.clock.install();
   const { sent, answer } = await eatLastYoghurt(page);
   await answer();
-  const before = await boxOf(cardOf(page));
   // From here on only the test moves the time, by 2.5 s and 2.5 s again.
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  const before = await boxOf(cardOf(page));
   await page.clock.runFor(1500);
   const touch = await finger(page);
   for (const target of [page.getByRole("heading").first(), inviteHint(page)]) {
@@ -627,7 +626,6 @@ test("a tap elsewhere does what it always does, and the toast keeps its place an
 test("the next change replaces the toast, and only that one can still be undone", async ({
   page,
 }) => {
-  await page.clock.install();
   const { sent, answer } = await eatLastYoghurt(page);
   await answer();
   await eat(page, "Butter");
