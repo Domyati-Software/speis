@@ -19,6 +19,7 @@ import {
   cardOf,
   eat,
   eatLastYoghurt,
+  expectKept,
   expectReadable,
   inviteHint,
   PHONE,
@@ -309,7 +310,7 @@ for (const [what, keep] of Object.entries(KEEP)) {
     const { happens } = await expiredArrives(page);
     await happens();
     const release = await keep(page);
-    await runOut(page);
+    await expectKept(page);
     await expect(undoOf(page)).toBeVisible();
     await expect(question(page)).toBeHidden();
     await release();

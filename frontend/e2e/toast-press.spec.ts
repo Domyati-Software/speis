@@ -8,6 +8,7 @@ import {
   eat,
   eatInCheck,
   eatLastYoghurt,
+  expectKept,
   expectReadable,
   LONG_NAME,
   leaveAndComeBack,
@@ -27,7 +28,7 @@ test("a finger on the toast keeps it past its five seconds, until it lifts", asy
   await answer();
   const touch = await finger(page);
   await touch.down(middleOf(await boxOf(undoOf(page))));
-  await runOut(page);
+  await expectKept(page);
   await expect(undoOf(page)).toBeVisible();
   // The finger slides away, so that lifting it is not a tap.
   await touch.move({ x: 200, y: 400 });
@@ -51,7 +52,7 @@ for (const size of [PHONE, SMALL_PHONE]) {
     const touch = await finger(page);
     await touch.down(first, second);
     await touch.liftSecond(second);
-    await runOut(page);
+    await expectKept(page);
     await expect(undoOf(page)).toBeVisible();
     await touch.up();
     await runOut(page);
@@ -64,9 +65,9 @@ for (const size of [PHONE, SMALL_PHONE]) {
 test("focus that moves to undo after a touch on the message keeps the toast", async ({ page }) => {
   const { answer } = await eatLastYoghurt(page);
   await answer();
-  await page.touchscreen.tap(80, 70);
+  await cardOf(page).getByText("Joghurt").tap();
   await undoOf(page).focus();
-  await runOut(page);
+  await expectKept(page);
   await expect(undoOf(page)).toBeFocused();
   await undoOf(page).blur();
   await runOut(page);
@@ -380,7 +381,7 @@ test("focus on close keeps the toast past its five seconds", async ({ page }) =>
   const { answer } = await eatLastYoghurt(page);
   await answer();
   await closeOf(page).focus();
-  await runOut(page);
+  await expectKept(page);
   await expect(undoOf(page)).toBeVisible();
   await closeOf(page).blur();
   await runOut(page);
@@ -428,7 +429,7 @@ test("a toast a screen reader rests on stays past its five seconds", async ({ pa
   await answer();
   // A screen reader moves the focus without a key press or a touch.
   await stopOf(page).focus();
-  await runOut(page);
+  await expectKept(page);
   await expect(stopOf(page)).toBeVisible();
   await stopOf(page).blur();
   await runOut(page);

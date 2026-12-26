@@ -45,9 +45,12 @@ export async function stopToasts(page: Page) {
     const TOAST_MS = 5000;
     const { setTimeout, clearTimeout } = window;
     const ends = new Map<unknown, () => void>();
+    // The camera waits five seconds too. So the file that sets the time has to be the toast's card.
+    // Above it in the stack are this function and the `setTimeout` below.
+    const setByToast = () => new Error().stack?.split("\n")[3]?.includes("/ToastCard.tsx");
     Object.assign(window, {
       setTimeout: (run: () => void, ms?: number, ...rest: []) => {
-        const stopped = ms === TOAST_MS;
+        const stopped = ms === TOAST_MS && setByToast();
         const timer = setTimeout(stopped ? () => {} : run, ms, ...rest);
         if (stopped) ends.set(timer, run);
         return timer;
@@ -56,16 +59,39 @@ export async function stopToasts(page: Page) {
         ends.delete(timer);
         clearTimeout(timer);
       },
+      toastTimes: () => ends.size,
       runOutToasts: () => {
+        const running = ends.size;
         for (const end of ends.values()) end();
+        return running;
       },
     });
   });
 }
 
-/** Ends the five seconds of the toast on the screen. One whose time does not run stays. */
+type Stopped = { toastTimes: () => number; runOutToasts: () => number };
+
+/** Ends the five seconds of the toast on the screen, as soon as they run: the page starts them again
+ * a moment after a finger, the mouse or focus has left. */
 export const runOut = (page: Page) =>
-  page.evaluate(() => (window as unknown as { runOutToasts: () => void }).runOutToasts());
+  expect
+    .poll(() => page.evaluate(() => (window as unknown as Stopped).runOutToasts()), {
+      message: "The five seconds of a toast should run",
+    })
+    .toBe(1);
+
+/** The five seconds of the toast stand still, also once the page is done with what just happened. */
+export const expectKept = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          for (let frame = 0; frame < 20; frame++) await new Promise(requestAnimationFrame);
+          return (window as unknown as Stopped).toastTimes();
+        }),
+      { message: "The five seconds of a toast should stand still" },
+    )
+    .toBe(0);
 
 /**
  * Watches the place where undo first stands, frame by frame until the toast is gone. `end` lets it
