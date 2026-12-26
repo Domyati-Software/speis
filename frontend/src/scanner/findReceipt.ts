@@ -67,6 +67,8 @@ const EDGE = 40;
 const INSIDE = 0.75;
 // Sides that cut no corner off still win when they leave out at most this share of the patch.
 const SPILL = 0.005;
+// A sheet covers at least this share of the frame.
+const SMALLEST = 0.04;
 // A receipt photographed close fills the frame: the paper grows over more than `FILLS` of it,
 // with no edge in view, and its print spreads over at least `SPREAD` of the frame. Paper the
 // colour of the table grows as far, but only the receipt is printed.
@@ -89,6 +91,15 @@ const HOLDS = 0.97;
 // An outline that covers less than `WEDGE` of its enclosing rectangle is a wedge that a diagonal
 // shadow cut out of the sheet, not the sheet seen at an angle.
 const WEDGE = 0.7;
+// A woven cloth is marked everywhere, while a receipt has blank paper between its lines and
+// beside them. An outline is the cloth's when a sheet covers at most `PART` of it and more than
+// `WOVEN` of the rest is marked. On the corpus, the rest around a sheet that small is marked at
+// 69% and more, and a sheet within the receipt's own outline covers at least 71% of it.
+const PART = 0.6;
+const WOVEN = 0.6;
+// A marked cell with at least this many blank ones among the 8 around it is print on paper. A cell
+// of the cloth has 3 beside a straight edge of the paper.
+const BLANKS = 4;
 
 /**
  * The receipt in the image, or null when there is no print in it. Paper on a table is a patch of
@@ -100,7 +111,7 @@ const WEDGE = 0.7;
  * a sheet. A hand can hide part of the sheet, but a whole sheet on the other ground wins: a
  * tiled floor, its grout for print, grows into a patch with notches too. A receipt photographed
  * close fills the frame, unless the other ground is a whole sheet: then what filled the frame
- * was a speckled table.
+ * was a speckled table. On a woven cloth, the receipt is the sheet that is not marked all over.
  */
 export function findReceipt(image: Pixels): Found | null {
   const grid = cells(image);
@@ -120,8 +131,9 @@ export function findReceipt(image: Pixels): Found | null {
     print ??= clusters.print;
   }
   const best = sheets.reduce<Outline | null>((a, b) => (a && !clearer(b, a) ? a : b), null);
-  if (best && (best.whole || !fills)) return { quad: toImage(best.quad), by: "paper" };
-  if (fills) return { quad: toImage(frame(grid.columns, grid.rows)), by: "paper" };
+  const paper =
+    best && (best.whole || !fills) ? best.quad : fills ? frame(grid.columns, grid.rows) : null;
+  if (paper) return { quad: toImage(sheetOnCloth(grid, printed, paper) ?? paper), by: "paper" };
   return print && { quad: toImage(print), by: "print" };
 }
 
@@ -147,6 +159,51 @@ const clear = ({ whole, weak }: Outline): boolean => whole && weak >= CLEAR;
 /** Whether `a` is more surely the sheet than `b`: clear, or else with the clearer weakest side. */
 function clearer(a: Outline, b: Outline): boolean {
   return clear(a) === clear(b) ? a.weak > b.weak : clear(a);
+}
+
+/** The sum of the 8 `values` around the cell, those beyond the grid counting nothing. */
+function around(values: Float32Array, columns: number, cell: number): number {
+  const x = cell % columns;
+  let sum = 0;
+  for (const row of [cell - columns, cell, cell + columns]) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (x + dx < 0 || x + dx >= columns || row + dx === cell) continue;
+      sum += values[row + dx] ?? 0;
+    }
+  }
+  return sum;
+}
+
+/** The sheet that lies on a woven cloth with the outline `cloth`, or null when that is no cloth.
+ * The weave leaves almost no blank cells, so a patch of blank paper, lit or in shade, ends where
+ * its sheet does. The receipt is the sheet with the most print on it. */
+function sheetOnCloth(grid: Grid, printed: Uint8Array, cloth: Quad): Quad | null {
+  const { columns, rows, ink } = grid;
+  const light = lightest(grid) * SHADE;
+  const blank = ink.map((share, cell) =>
+    share < PRINT && lumaOf(grid.color, cell, 3) >= light ? 1 : 0,
+  );
+  const paper = (cell: number) => blank[cell] === 1 || around(blank, columns, cell) >= BLANKS;
+  const label = new Int32Array(columns * rows).fill(-1);
+  let best: Quad | null = null;
+  let most = minPrint(grid);
+  for (let start = 0; start < columns * rows; start++) {
+    if (label[start] !== -1 || !paper(start)) continue;
+    const patch = flood(columns, rows, start, label, start, (_from, to) => paper(to));
+    const print = patch.filter((cell) => printed[cell]);
+    if (patch.length < columns * rows * SMALLEST || print.length < most) continue;
+    const sheet = sheetOf(grid, patch, print);
+    if (!sheet || sheet.edge < CLEAR) continue;
+    best = sheet.quad;
+    most = print.length;
+  }
+  if (!best || area(best) > area(cloth) * PART) return null;
+  const sheet = best;
+  const rest = Array.from(printed.keys()).filter((cell) => {
+    const p = middleOf(cell, columns);
+    return inQuad(cloth, p) && !inQuad(sheet, p);
+  });
+  return rest.filter((cell) => printed[cell]).length > rest.length * WOVEN ? sheet : null;
 }
 
 /** The sheet of paper that the print lies on, whether no hand hides part of it, "fills" when the
@@ -251,19 +308,24 @@ function aroundPrint(grid: Grid, quad: Quad, paper: number[]): Quad {
 /** The cells with print on them: some ink, on light ground. */
 function marked(grid: Grid): Uint8Array {
   const { columns, rows, ink, color } = grid;
-  const lumas = new Float32Array(columns * rows);
-  for (let cell = 0; cell < columns * rows; cell++) lumas[cell] = lumaOf(color, cell, 3);
-  const light = quantile(lumas, 0.95) * LIGHT;
+  const light = lightest(grid) * LIGHT;
   const printed = new Uint8Array(columns * rows);
   for (let cell = 0; cell < columns * rows; cell++) {
     printed[cell] =
       (ink[cell] as number) >= PRINT &&
       (ink[cell] as number) < 0.6 &&
-      (lumas[cell] as number) >= light
+      lumaOf(color, cell, 3) >= light
         ? 1
         : 0;
   }
   return printed;
+}
+
+/** The brightness of the brightest paper in view. */
+function lightest({ columns, rows, color }: Grid): number {
+  const lumas = new Float32Array(columns * rows);
+  for (let cell = 0; cell < columns * rows; cell++) lumas[cell] = lumaOf(color, cell, 3);
+  return quantile(lumas, 0.95);
 }
 
 /** The largest patch of the `printed` cells, its cells and the rectangle around it with a
@@ -657,8 +719,8 @@ function meet(a: Point, b: Point, c: Point, d: Point): Point | null {
   return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
 }
 
-/** The patch of the `seed` colour grown from the `seeds`, as a quad with how clearly its edges
- * stand out, or null when it is not shaped like a sheet of paper that holds the print `near`. */
+/** The sheet in the patch of the `seed` colour grown from the `seeds`, "fills" when the patch
+ * fills the frame, or null when it is no sheet with clear edges that holds the print `near`. */
 function paperQuad(
   grid: Grid,
   near: number[],
@@ -687,7 +749,16 @@ function paperQuad(
     );
   }
   if (sheet.length > total * 0.97) return "fills";
-  if (sheet.length < total * 0.04) return null;
+  if (sheet.length < total * SMALLEST) return null;
+  const found = sheetOf(grid, sheet, near);
+  if (found && found.edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
+  return found;
+}
+
+/** The outline of the `sheet` of paper cells with how clearly its edges stand out, or null when
+ * it is not shaped like a sheet of paper that holds the print `near`. */
+function sheetOf(grid: Grid, sheet: number[], near: number[]): Sheet | null {
+  const { columns, rows } = grid;
   // Lines of dense print leave holes in the paper. A hole is paper as well.
   const filled = withHoles(sheet, columns, rows);
   const outline = cellHull(filled, columns);
@@ -708,9 +779,7 @@ function paperQuad(
     convex(sides) &&
     (area(sides) >= area(quad) || holds(grid, sides, filled) >= 1 - SPILL);
   const chosen = fits ? sides : quad;
-  const edge = contrast(grid, chosen);
-  if (edge < CLEAR) return sheet.length > total * FILLS ? "fills" : null;
-  return { quad: chosen, edge, solid };
+  return { quad: chosen, edge: contrast(grid, chosen), solid };
 }
 
 /** The share of the `cells` whose middle lies in the quad. */

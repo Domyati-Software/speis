@@ -101,6 +101,17 @@ function png(name: string): Pixels {
   return { width, height, data };
 }
 
+/** A receipt on a pale woven tablecloth, half in shade. The weave is small dark marks everywhere
+ * between the plate, the cutlery and the receipt. Its print is shuffled below the payment line, as
+ * on the stone table. */
+const WOVEN_CLOTH = "./woven-tablecloth.png";
+const ON_CLOTH: Quad = [
+  { x: 106, y: 51 },
+  { x: 167, y: 53 },
+  { x: 153, y: 288 },
+  { x: 87, y: 279 },
+];
+
 /** A crumpled, torn receipt on pale travertine, at the 270 x 360 the app looks at. The stone's
  * pores and veins are small dark marks on light ground, like print. Below the payment line, the
  * pixels of each 4 x 4 cell on the paper are shuffled, so the cells keep their colour and ink
@@ -239,6 +250,13 @@ describe("findReceipt", () => {
 
     expect(found?.by).toBe("paper");
     expectCornersNear(quadOf(found), TORN, 8);
+  });
+
+  it("finds a receipt on a woven tablecloth, not the cloth", () => {
+    const found = findReceipt(png(WOVEN_CLOTH));
+
+    expect(found?.by).toBe("paper");
+    expectCornersNear(quadOf(found), ON_CLOTH, 6);
   });
 
   it("finds a crumpled grey receipt on a table with dark, light and glaring wood", () => {
