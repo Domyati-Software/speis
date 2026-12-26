@@ -352,7 +352,7 @@ test("from 640 px there is no pull", async ({ page }) => {
 test("where the text is so large that the whole sheet scrolls, its heading scrolls and its bar pulls", async ({
   page,
 }) => {
-  await page.setViewportSize(SMALL_PHONE);
+  await page.setViewportSize({ width: 320, height: 400 });
   const { sheet } = await openMenu(page);
   await doubleText(page);
   await expect
