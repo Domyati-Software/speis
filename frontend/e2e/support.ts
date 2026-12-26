@@ -624,6 +624,9 @@ export const outside = (page: Page) =>
         found.push(`"${words}" has ${lines.length} lines`);
       for (const button of buttons) {
         if (button.contains(text) || floats(text.parentElement)) continue;
+        // The rows of a list can reach past the height that the list still guesses.
+        const list = text.parentElement?.closest(".inventory-list");
+        if (list && !list.contains(button)) continue;
         const at = button.getBoundingClientRect();
         const under = lines.some(
           (line) =>

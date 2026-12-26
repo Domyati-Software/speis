@@ -63,10 +63,12 @@ Use sentence case. Write the action as a verb and name the object when the surro
 
 A name that someone typed can be one word as long as its field allows. The app breaks such a word inside its box. A flex or grid child that holds a name also needs `min-w-0`, or it grows past its card. A name in a list row may end in one ellipsis when a tap opens the full name. Other words wrap.
 
-When someone doubles the browser's text size on a phone, the room goes to the words:
+The smallest phone is 20 rem wide at the ordinary text size. Larger browser text leaves less than that, and then the room goes to the words:
 
-- Tiles, gaps and buttons keep their ordinary size. `index.css` holds `--spacing` at 4 px below 18 rem, so use Tailwind's spacing steps and not a size in `rem`.
-- What stands beside a name in a row goes under it. Put `max-[15rem]:flex-wrap` on the row and `max-[15rem]:basis-40` on the text. No phone is that narrow in `rem` at the ordinary text size.
+- Tiles, gaps and buttons keep their ordinary size. `index.css` holds `--spacing` at 4 px below 20 rem, so use Tailwind's spacing steps and not a size in `rem`.
+- What stands beside a name in a row goes under it. Put `max-[20rem]:flex-wrap` on the row and `max-[20rem]:basis-40` on the text. No phone is that narrow in `rem` at the ordinary text size.
+
+A field shows the whole number, amount, unit or date at any text size. Give a number field `minWidth: roomFor(value)` and let its row wrap. Only a name may end in an ellipsis.
 
 | Role | Typeface | Phone | From 640 px |
 | --- | --- | --- | --- |
@@ -234,7 +236,7 @@ Use `EmptyState`: the fanned illustration, a `feature-title`, one sentence, and 
 | A topic of settings | `SettingCard`: the `SwitchRow` first and, while it is on, its options below as `SettingOption`. `PresetNumber` offers a few numbers and any other. |
 | Food | `Tile` with the same food, variety and category colours from search to detail. Keep the name and date readable beside it. |
 | Group of rows | `SectionTitle` above the group. Pass `count` to say how much is in the group. Where food in several batches shares one row, as in the inventory, count the batches. The chip sits right after the name on every page. The inventory, a long page of many groups, passes `plain` and shows the bare number. Where the rows can be filtered, pass `filter` too, so the chip stays still while someone types. Keep `aside` for a link or a legend. Pass `fold` where a group can be folded away: the whole heading becomes the button and the count stays in view. Give it `dueBadge` as `due`, so a folded group still says how much of it is due or past its date, or how much to check when only best-before dates have passed. A long name breaks, and what is due moves under it where the line is full. |
-| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. In Eat soon a long press does too (`useLongPress`). An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
+| Actions on one lot | The “…” button opens the menu from `useLotSheets`, wherever the lot is listed: consume, mark as opened, move, discard. A right click goes straight to moving. In Eat soon a long press does too (`useLongPress`). Lifting that finger presses nothing in the sheet that opened; the next tap does. An inventory row is a link, where a held finger is a slow tap, so it takes the right click only (`rightClick`). |
 | Sheet | `Sheet` with a `title` that names the food or asks the question, and the food's `Tile` as `lead`. Keep the display typeface for pages. |
 | Word after an action | `useUndoable` for a stock action, `useToast` for anything else. Pass `tone="error"` when it failed. See Toasts. |
 | Short uppercase label | `section-label`. |
