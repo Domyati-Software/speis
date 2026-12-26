@@ -64,7 +64,7 @@ def parse_rossmann(text: str, *, photo: bool = False) -> ParsedReceipt:
         amount, name = row["amount"], receipt_text(row["name"])
         paid += cents(amount)
         if bought(name, amount):
-            count = stated_count(amount, row["price"], row["count"]) or 1
+            count = stated_count(amount, row["price"], row["count"], photo=photo) or 1
             rows.append(ReceiptLine(name, name, count).priced(amount))
     if not rows or subtotal - saved != total or subtotal < paid:
         raise NotAReceipt

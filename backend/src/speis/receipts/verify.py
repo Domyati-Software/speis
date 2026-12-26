@@ -39,7 +39,8 @@ def checked(
     photo: bool = False,
 ) -> ParsedReceipt:
     """Check before merging repeated items. A count shortfall stands on its own.
-    Only a complete set of prices can show a shortfall in money."""
+    Only a complete set of prices can show a shortfall in money. Only photos
+    offer a price check against the original."""
     total = printed_total(total_cents)
     target = printed_total(subtotal) if subtotal is not None else total
     count_gap = (
@@ -49,7 +50,7 @@ def checked(
     )
     unread = sum(line.amount_cents is None for line in lines)
     if unread:
-        return ParsedReceipt(lines, count_gap, total, UnreadPrices(unread))
+        return ParsedReceipt(lines, count_gap, total, UnreadPrices(unread) if photo else None)
     if count_gap or not lines or target is None or observed_cents == target:
         return ParsedReceipt(lines, count_gap, total)
     short = target - observed_cents
@@ -61,7 +62,7 @@ def checked(
         or not 0 <= observed_cents < target
         or (total is not None and short > total)
     ):
-        return ParsedReceipt(lines, None, total, PriceMismatch())
+        return ParsedReceipt(lines, None, total, PriceMismatch() if photo else None)
     return ParsedReceipt(lines, AmountMissing(short), total)
 
 

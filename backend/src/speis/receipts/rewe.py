@@ -2,6 +2,7 @@
 print REWE's receipts. Pure: no database, no network."""
 
 import re
+from collections import deque
 from collections.abc import Callable
 from itertools import takewhile
 from typing import NamedTuple
@@ -17,6 +18,7 @@ from speis.receipts.lines import (
     cents,
     named,
     receipt_text,
+    stated_count,
     stripped,
     units,
 )
@@ -36,6 +38,7 @@ _TAX_COLUMN = re.compile(r"[AB]{2,}")
 _JOINED = re.compile(r"(?P<line>.*\S)\s+EUR")
 _HEAD_END = re.compile(r"UID\b|Steuernu|\**\s*B\s*O\s*N\s*K\s*O\s*P\s*I\s*E\b", re.IGNORECASE)
 _AMOUNT = re.compile(AMOUNT)
+_EACH = re.compile(r"\d+[.,]\d\d")
 _WEIGHT = re.compile(
     r"(?:\d+\s*[.,]\s*\d+\s*kg\b(?:\s*$|\s*[x\u00d7(]|\s+\d)|Handeingabe\b)",
     re.IGNORECASE,
@@ -201,35 +204,47 @@ def _header_apart(text: str) -> str:
 
 
 def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedReceipt:
-    entries: list[tuple[str, str, int]] = []
+    entries: list[tuple[str, str, re.Match[str] | None]] = []
     amounts: list[str] = []
+    gaps: deque[int] = deque()
+
+    def detached(amount: str) -> None:
+        # A price below an empty row belongs there, even past another priced product.
+        # A price above the very first item means the column starts one row early.
+        if gaps:
+            amounts.insert(gaps.popleft(), amount)
+        else:
+            amounts.append(amount)
+
     for line in lines:
         if count := rules.quantity.fullmatch(line):
             if entries:
                 name, amount, _ = entries[-1]
-                entries[-1] = name, amount, units(int(count["units"]))
+                entries[-1] = name, amount, count
             # A curled price column may land on the count line above, after its unit price.
             if (
                 rules is _PHOTO
                 and (extra := _PHOTO_PRICE.search(line))
-                and _AMOUNT.search(line, 0, extra.start())
+                and _EACH.search(line, 0, extra.start())
             ):
-                amounts.append(extra[1])
+                detached(extra[1])
             continue
         if found := rules.item(line):
             name, amount = found
             if name.casefold().startswith("zwischensumme"):
                 continue
-            entries.append((receipt_text(name), amount, 1))
+            entries.append((receipt_text(name), amount, None))
             if amount:
                 amounts.append(amount)
+            elif len(amounts) < len(entries):
+                gaps.append(len(entries) - 1)
         # An amount can slide onto a row of its own or a weight detail.
         elif (
             rules is _PHOTO
             and (price := _PHOTO_PRICE.search(line))
             and (not line[: price.start()].strip() or _WEIGHT.match(line))
         ):
-            amounts.append(price[1])
+            detached(price[1])
 
     # The amount column may sit one row high, even the total on the last item.
     if len(amounts) == len(entries) + 1 and cents(amounts[-1]) == total:
@@ -238,12 +253,18 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
     items: list[ReceiptLine] = []
     observed = 0
     uncertain = False
-    for i, (name, own, qty) in enumerate(entries):
+    for i, (name, own, count) in enumerate(entries):
         amount = amounts[i] if align else own
         if amount:
             observed += cents(amount)
         if bought(name, amount):
-            items.append(ReceiptLine(name, name, qty).priced(amount))
+            qty = None
+            if count:
+                each = _EACH.search(count[0])
+                qty = stated_count(
+                    amount, each[0] if each else None, count["units"], photo=rules is _PHOTO
+                )
+            items.append(ReceiptLine(name, name, qty or 1).priced(amount))
         elif not amount:
             uncertain = True
     # Two tax letters in a single box mean the price column ran together.

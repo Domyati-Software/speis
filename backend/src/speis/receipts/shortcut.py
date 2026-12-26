@@ -254,9 +254,7 @@ def _dictionary_answer(payload: dict[str, object]) -> Answer:
         if amount is not None and amount < 0:
             adjustments.append(Adjustment("adjustment", name, amount))
             continue
-        lines.append(
-            AnswerLine(name, count, None, _search_name(entry, name.strip()), amount or None)
-        )
+        lines.append(AnswerLine(name, count, None, _search_name(entry, name.strip()), amount))
 
     total = _parse_eur_cents(payload.get("total"))
     check_total = total if (total is not None and total > 0) else None

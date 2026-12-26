@@ -335,8 +335,7 @@ def _build_receipt(
     found: list[ReceiptLine] = []
     for name, price, count, amount in entries:
         if bought(name, amount):
-            # OCR can run counts together. On paper use the quotient, never the digits alone.
-            qty = stated_count(amount, price, None if photo else count) if amount else None
+            qty = stated_count(amount, price, count, photo=photo)
             found.append(replace(line(name), units=qty or 1).priced(amount))
         elif amount.startswith("-"):
             cancelled = next(

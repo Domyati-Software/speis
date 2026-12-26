@@ -3,7 +3,7 @@ import email
 import email.policy
 import hmac
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -80,6 +80,7 @@ from speis.receipts.waiting_photos import expire_photos
 MAX_MAIL_BYTES = 5 * 1024 * 1024
 MAX_DAILY_SHORTCUT_RECEIPTS = 30
 CLEANUP_SECONDS = 60 * 60
+CLEANUP_RETRY_SECONDS = 60
 
 logger = logging.getLogger(__name__)
 
@@ -771,7 +772,7 @@ async def _mail_arrived(
     return owner_ids
 
 
-async def forget_old_receipts(db: AsyncSession) -> float | None:
+async def forget_old_receipts(db: AsyncSession) -> None:
     """Receipts nobody reviewed in KEEP_WAITING go away, and so do requests to confirm
     forwarding."""
     # Keep only the fingerprints for replay protection after recovery expires.
@@ -782,29 +783,29 @@ async def forget_old_receipts(db: AsyncSession) -> float | None:
     )
     for table in (FailedReceiptMail, WaitingReceipt, ForwardingConfirmation):
         await db.execute(sql_delete(table).where(table.received_at < func.now() - KEEP_WAITING))
-    return await expire_photos(db)
 
 
 def forget_old_receipts_hourly(
     alchemy: SQLAlchemyAsyncConfig,
 ) -> Callable[[Litestar], AbstractAsyncContextManager[None]]:
-    """Runs forget_old_receipts at startup, hourly, and when photos expire. Every worker runs
-    it, which is harmless, and a failed run waits for the next."""
+    """Run the two cleanups independently so slow or failed mail cleanup never delays
+    the next photo expiry. Both operations are safe to run on every worker."""
 
-    async def run() -> None:
+    async def run(cleanup: Callable[[AsyncSession], Awaitable[float | None]]) -> None:
         while True:
-            delay = None
             try:
                 async with alchemy.get_session() as db, db.begin():
-                    delay = await forget_old_receipts(db)
+                    delay = await cleanup(db)
             except Exception as error:
-                logger.error("Forgetting old waiting receipts failed (%s)", type(error).__name__)
+                logger.error("%s failed (%s)", cleanup.__name__, type(error).__name__)
+                delay = CLEANUP_RETRY_SECONDS
             await anyio.sleep(CLEANUP_SECONDS if delay is None else min(delay, CLEANUP_SECONDS))
 
     @asynccontextmanager
     async def lifespan(_: Litestar) -> AsyncIterator[None]:
         async with anyio.create_task_group() as tasks:
-            tasks.start_soon(run)
+            tasks.start_soon(run, forget_old_receipts)
+            tasks.start_soon(run, expire_photos)
             yield
             tasks.cancel_scope.cancel()
 

@@ -232,7 +232,7 @@ def answered_receipt(answer: Answer) -> StoreReceipt:
                 count,
                 price,
                 search_name=search_name if search_name is not None else msgspec.UNSET,
-            ).priced(line.amount_cents)
+            ).priced(0 if line.unit_price_cents == 0 else line.amount_cents)
         )
     observed = sum(line.amount_cents or 0 for line in lines)
     observed += sum(adj.amount_cents for adj in answer.adjustments)

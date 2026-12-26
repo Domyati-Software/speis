@@ -28,8 +28,11 @@ def test_only_a_positive_shortfall_against_a_plausible_total_suggests_a_missing_
     lines = [ReceiptLine("MILCH", "MILCH", 1, 457)]
     assert checked(lines, 557, 457).missing == AmountMissing(100)
     assert checked(lines, 457, 457) == ParsedReceipt(lines, total_cents=457)
-    assert checked(lines, 400, 457) == ParsedReceipt(lines, None, 400, PriceMismatch())
-    assert checked(lines, 400, -1).price_note == PriceMismatch()
+    for observed in (457, -1):
+        assert checked(lines, 400, observed) == ParsedReceipt(lines, total_cents=400)
+        assert checked(lines, 400, observed, photo=True) == ParsedReceipt(
+            lines, None, 400, PriceMismatch()
+        )
     assert checked([], 557, 0).missing is None
     for total in (None, MAX_TOTAL_CENTS + 1, -100):
         assert checked(lines, total, 457) == ParsedReceipt(lines)
@@ -200,12 +203,12 @@ def test_shortcut_dict_and_compact_missing_amount_parity() -> None:
 
 
 def test_repeated_lines_sum_the_printed_amounts_and_keep_an_unread_sum_unknown() -> None:
-    text = "REWE\nEUR\nMILCH  1,00 B\n3 Stk x  0,33\nMILCH  1,00 B\nSUMME  EUR  2,00"
+    text = "REWE\nEUR\nMILCH  0,99 B\n3 Stk x  0,33\nMILCH  1,01 B\nSUMME  EUR  2,00"
     receipt = parse_receipt(text, PHOTO_PARSERS)
     assert receipt.missing is None and receipt.price_note is None
     [line] = receipt.lines
     assert (line.units, line.amount_cents) == (4, 200)
-    incomplete = parse_receipt(text.replace("MILCH  1,00 B\nSUMME", "MILCH\nSUMME"), PHOTO_PARSERS)
+    incomplete = parse_receipt(text.replace("MILCH  1,01 B", "MILCH"), PHOTO_PARSERS)
     assert incomplete.price_note == UnreadPrices(1)
     assert incomplete.lines[0].amount_cents is None
 
@@ -241,3 +244,54 @@ def test_a_carry_or_a_second_changed_digit_cannot_be_a_single_digit_read_wrong()
     lines = [ReceiptLine("MILCH", "MILCH", 1, 189)]
     for short in (20, 91):
         assert checked(lines, 189 + short, 189, photo=True).missing == AmountMissing(short)
+
+
+@pytest.mark.parametrize("price", ["0", "null", "50"])
+def test_a_free_unread_or_discounted_line_never_hides_other_text_prices(price: str) -> None:
+    raw = json.dumps({"r": True, "s": "rewe", "l": ["Milch|1|199", f"Brot|1|{price}"], "t": 199})
+    for receipt in (answered_receipt(parse_answer(raw)), parse_shortcut_receipt(raw.encode())):
+        assert receipt.price_note is receipt.missing is None
+        assert receipt.stock_price(receipt.lines[0]) == 199
+        assert receipt.lines[1].amount_cents == (None if price == "null" else int(price))
+
+
+@pytest.mark.parametrize("store", ["REWE", "NAHKAUF"])
+def test_a_discount_missing_from_an_ebon_keeps_the_printed_prices(store: str) -> None:
+    receipt = read_receipt(f"{store}\nEUR\nMILCH  1,99 B\nSUMME EUR 1,79", "pdf")
+    assert receipt.price_note is receipt.missing is None
+    assert receipt.stock_price(receipt.lines[0]) == 199
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "REWE\nEUR\nMILCH  2,58 B\n2510 Stk x 1,29\nSUMME EUR 2,58",
+        "NAHKAUF\nEUR\nMILCH  2,58 B\n7 Stk x 1,29\nSUMME EUR 2,58",
+        "Kaufland\nPreis EUR\nMILCH\n2510 * 1,29  2,58 B\nSumme 2,58",
+        "ALDI\n2510 x 1,29\nMILCH  2,58 C\nSumme 2,58",
+        "EDEKA\nEUR\nMILCH  1,20 € x 2  2,58 A\nPosten: 2\nSUMME € 2,58",
+    ],
+)
+def test_a_photo_uses_the_printed_arithmetic_to_recover_the_count(text: str) -> None:
+    receipt = read_receipt(text, "photo")
+    [line] = receipt.lines
+    assert (line.units, line.unit_price_cents, line.amount_cents) == (2, 129, 258)
+    assert receipt.price_note is receipt.missing is None
+
+
+@pytest.mark.parametrize(
+    ("count", "price", "amount", "units"),
+    [
+        ("4", "1,29", "", 4),
+        ("2510", "1,29", "", 1),
+        ("5", "0,35", "1,05 A", 3),
+        ("12", "1,20", "15,48 A", 12),
+        ("258", "1,20", "2,58 A", 1),
+    ],
+)
+def test_a_photo_retains_a_plausible_count_when_one_price_is_lost_or_wrong(
+    count: str, price: str, amount: str, units: int
+) -> None:
+    text = f"EUR\nTESTBROT  {price} € x {count}  {amount}\nPosten: 1\nSUMME € 2,58"
+    [line] = read_receipt(text, "photo").lines
+    assert line.units == units

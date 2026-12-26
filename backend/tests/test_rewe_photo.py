@@ -378,3 +378,22 @@ def test_an_inconsistent_price_beside_a_collapsed_tax_column_is_no_proof_of_a_mi
     )
     assert receipt.price_note == PriceMismatch(60)
     assert receipt.missing is None
+
+
+def test_a_lost_deposit_price_can_explain_the_difference() -> None:
+    receipt = parse_rewe_photo("REWE\nEUR\nMILCH  1,99 B\nPFAND\nSUMME EUR 2,24")
+    assert receipt.missing is None and receipt.price_note == PriceMismatch()
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        "BUTTER  1,99 B\nKAESE\nMILCH  0,99 B\n 4,49 B",
+        "BUTTER  1,99 B\nKAESE\n 4,49 B\nMILCH  0,99 B",
+        "1,99 B\nBUTTER  4,49 B\nKAESE  0,99 B\nMILCH",
+    ],
+)
+def test_detached_prices_fill_gaps_without_swapping_two_items(rows: str) -> None:
+    receipt = parse_rewe_photo(f"REWE\nEUR\n{rows}\nSUMME EUR 7,47")
+    assert [line.unit_price_cents for line in receipt.lines] == [199, 449, 99]
+    assert receipt.price_note is receipt.missing is None

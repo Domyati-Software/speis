@@ -60,7 +60,7 @@ _NORD_PRICED = re.compile(rf"(?P<name>\S+(?: \S+)*)\s+{_AMOUNT.pattern}\s*[CD]")
 _PRICED_AB = re.compile(rf".*\s{_AMOUNT.pattern}\s*[AB]")
 # The count of the item under it: `12 x  1,09`, whose count OCR may read as letters.
 _NORD_EACH = re.compile(
-    rf"(?:(?P<count>\d{{1,3}})\s*|[^\W\d_]{{1,2}}\s+)[xX×]\s*(?P<price>{_AMOUNT.pattern})(?:\s+[CD])?"  # noqa: RUF001
+    rf"(?:(?P<count>\d+)\s*|[^\W\d_]{{1,2}}\s+)[xX×]\s*(?P<price>{_AMOUNT.pattern})(?:\s+[CD])?"  # noqa: RUF001
 )
 # The weight under a weighed item, `kg  EURO/kg  EURO` over `1,422  0,99  1,41`, whose
 # heading OCR may split or read as `FURO/kg`. Other stores print the weight on one line,
@@ -144,6 +144,8 @@ def _item(line: str) -> re.Match[str] | None:
     a postal code `12345 Musterstadt` in the header has a number and a name too. OCR may set the
     price apart from the name or not: `80000472 Einweg Pfand 0,25 C`."""
     item = _ITEM.fullmatch(line)
+    if item and _NORD_EACH.fullmatch(line):
+        return None
     if item and len(item["number"]) != 6 and not _AMOUNT.search(line, item.end("number")):
         return None
     return item
@@ -292,6 +294,6 @@ def _nord_items(text: str, lines: list[str]) -> ParsedReceipt:
 def _nord_units(each: re.Match[str] | None, amount: str) -> int:
     """The units of an item under the count line `each`: its count, or the item's amount over
     the price of one when OCR lost the count. 1 without a count line."""
-    if each is None or not (each["count"] or amount):
+    if each is None:
         return 1
     return stated_count(amount, each["price"], each["count"]) or 1

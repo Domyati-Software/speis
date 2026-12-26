@@ -2,11 +2,13 @@
 it, and how long it can be restored."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import asynccontextmanager
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
 import pytest
@@ -18,13 +20,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from speis.config import Settings
 from speis.db.models import WaitingReceipt
-from speis.receipts import routes
+from speis.receipts import inbound, routes
 from speis.receipts.inbound import forget_old_receipts
 from speis.receipts.lines import ItemsMissing, ReceiptLine, UnreadPrices
 from speis.receipts.locate import PhotoBox
 from speis.receipts.photo import Photo, Word
 from speis.receipts.stores import StoreReceipt, read_receipt
-from speis.receipts.waiting_photos import pages_to_keep
+from speis.receipts.waiting_photos import expire_photos, pages_to_keep
 from tests.conftest import MakeUser
 from tests.stock_helpers import MILK, Home, command, join, receipt_pdf
 from tests.test_impact import at, spending
@@ -220,13 +222,13 @@ async def test_undo_restores_the_photo_only_within_24_hours_of_adding(
             text("select extract(epoch from (expires_at - now())) from waiting_receipt_photos")
         )
         assert seconds is not None and 86340 < seconds <= 86400
-        assert await forget_old_receipts(db) is not None
+        assert await expire_photos(db) is not None
         if when != "early":
             await db.execute(
                 text("update waiting_receipt_photos set expires_at = now() - interval '1 second'")
             )
         if when == "cleaned":
-            await forget_old_receipts(db)
+            await expire_photos(db)
     if when == "cleaned":
         assert await saved_photos(sessions) == 0
 
@@ -586,10 +588,10 @@ async def test_a_real_paper_photo_with_a_lost_price_can_be_checked_again(anna: H
 @pytest.mark.parametrize(
     ("body", "total", "expected"),
     [
-        ("MILCH  1,00 B\n3 Stk x  0,33", "1,00", 99),
-        ("MILCH  1,00 B\n3 Stk x  0,33\nBROT", "2,99", 0),
-        ("MILCH  1,00 B\n3 Stk x  0,33", "1,60", 0),
-        ("MILCH  1,00 B\n3 Stk x  0,33", "0,60", 0),
+        ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B", "1,00", 99),
+        ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B\nBROT", "2,99", 0),
+        ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B", "1,60", 0),
+        ("MILCH  0,66 B\n2 Stk x  0,33\nMILCH  0,34 B", "0,60", 0),
     ],
 )
 async def test_only_trusted_receipt_prices_reach_spending_after_a_legacy_move_and_undo(
@@ -621,3 +623,44 @@ async def test_only_trusted_receipt_prices_reach_spending_after_a_legacy_move_an
         purchase["unit_price_cents"] = line["unit_price_cents"]
     await anna.send(take, at(now, purchase))
     assert (await spending(anna))[-1]["cents"] == expected
+
+
+async def test_idle_photo_expiry_retries_even_while_mail_cleanup_is_blocked(
+    anna: Home, reads: Reads, sessions: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads(INCOMPLETE, printed("H-MILCH", 0.3))
+    scanned = await scan(anna, jpeg())
+    await anna.send(command("take_receipt", receipt_id=scanned["waiting_id"]))
+    blocked = asyncio.Event()
+    cleaned = asyncio.Event()
+    calls = 0
+
+    @asynccontextmanager
+    async def session() -> AsyncIterator[AsyncSession]:
+        async with sessions() as db:
+            yield db
+        if not await saved_photos(sessions):
+            cleaned.set()
+
+    async def stalled_mail(db: AsyncSession) -> None:
+        await blocked.wait()
+
+    async def fail_once(db: AsyncSession) -> float | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise ConnectionError
+        if calls == 2:
+            await db.execute(
+                text("update waiting_receipt_photos set expires_at = now() + interval '0.2 s'")
+            )
+        return await expire_photos(db)
+
+    assert 0 < inbound.CLEANUP_RETRY_SECONDS <= 300
+    monkeypatch.setattr(inbound, "CLEANUP_RETRY_SECONDS", 0.01)
+    monkeypatch.setattr(inbound, "forget_old_receipts", stalled_mail)
+    monkeypatch.setattr(inbound, "expire_photos", fail_once)
+    worker = inbound.forget_old_receipts_hourly(MagicMock(get_session=session))
+    async with asyncio.timeout(4), worker(MagicMock()):
+        await cleaned.wait()
+    assert calls >= 3

@@ -448,14 +448,14 @@ def _keep_rows(read: Read, best: Read, preserve: StoreReceipt | None) -> Read:
         or len(candidate.lines) != len(preserve.lines)
     ):
         return read
-    if all(
+    if candidate.price_note is None or all(
         (a.text, a.name, a.units) == (b.text, b.name, b.units)
         for a, b in zip(candidate.lines, preserve.lines, strict=True)
     ):
         return best
 
-    # Keep established aliases for a price-only reread. A better inventory read
-    # must recover both more amounts and more priced quantities.
+    # A still-incomplete price column must improve both amounts and quantities
+    # to justify changing an existing name or count.
     def evidence(receipt: StoreReceipt) -> tuple[int, int]:
         priced = [row for row in receipt.lines if row.amount_cents is not None]
         return len(priced), sum(row.units > 1 for row in priced)

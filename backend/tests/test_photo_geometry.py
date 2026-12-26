@@ -930,3 +930,22 @@ def test_a_quiet_price_note_still_allows_a_better_read_of_counts_and_names(
     monkeypatch.setattr(photo, "ocr", read)
     scan = photo.close_read(Image.new("RGB", (600, 1600)), first)
     assert _parsed(scan) == [("TESTNUDELN", 35), ("MILCH", 35)]
+
+
+@pytest.mark.parametrize("total", ["3,28", "2,28"])
+def test_a_balanced_reread_can_fix_a_name_only_with_the_same_total(
+    monkeypatch: pytest.MonkeyPatch, total: str
+) -> None:
+    stretch = _paper_read(("1,29 A", "1,99 A" if total == "3,28" else "0,99 A"), total)
+
+    def read(crop: Image.Image) -> photo.Read:
+        result = stretch(crop)
+        result.boxes[2] = ("Testnudeln", result.boxes[2][1])
+        return result
+
+    monkeypatch.setattr(photo, "ocr", read)
+    scan = photo.close_read(Image.new("RGB", (600, 1600)), _stacked_letters())
+    if total == "3,28":
+        assert _parsed(scan) == [("TESTNUDELN", 129), ("MILCH", 199)]
+    else:
+        assert _parsed(scan) == [("NUDELN", None), ("MILCH", 199)]
