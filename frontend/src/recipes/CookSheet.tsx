@@ -50,11 +50,14 @@ export function CookSheet({
   const [keep, setKeep] = useState(true);
   const [portions, setPortions] = useState(defaultPortions);
   const { sync } = useSpeis();
-  useSyncExternalStore(sync.subscribe, sync.entries);
+  const waiting = useSyncExternalStore(sync.subscribe, sync.entries);
   const [booked, setBooked] = useState<readonly string[]>([]);
   // The sheet stays until the next page is there, and a second press would book the food again.
-  // Undone or refused, there is something to cook again.
-  const cooked = booked.some(sync.stands);
+  // Undone or refused, there is something to cook again. The server can refuse an undo too, so an
+  // undo counts once it has answered.
+  const cooked =
+    booked.some(sync.stands) ||
+    waiting.some(({ command }) => command.type === "undo" && booked.includes(command.event_id));
   const changed =
     !keep ||
     portions !== defaultPortions ||

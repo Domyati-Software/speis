@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { day, daysAgo, foodId, fridge, pickCategory, sendCommands, signIn } from "./support";
+import {
+  day,
+  daysAgo,
+  foodId,
+  fridge,
+  holdAnswer,
+  pickCategory,
+  sendCommands,
+  signIn,
+} from "./support";
 
 async function addIngredient(page: Page, food: string, amount = "", staple = false) {
   await page.getByLabel("Neue Zutat").fill(food);
@@ -345,7 +354,12 @@ test("a recipe can be cooked again once it was undone while Home loads", async (
   await cooked.press("Enter");
   await expect(cooked).toBeDisabled();
   await expect(cooked).toBeFocused();
+  await expect.poll(stock, "one portion of soup, five tomatoes").toEqual([1, 5]);
+  const undo = await holdAnswer(page);
   await page.getByRole("button", { name: "Rückgängig" }).click();
+  await undo.arrived();
+  await expect(cooked, "the server can still refuse the undo").toBeDisabled();
+  undo.answer();
   await expect(cooked).toBeEnabled();
   await expect.poll(stock, "all six tomatoes").toEqual([6]);
   await cooked.click();
@@ -372,7 +386,11 @@ test("a double tap on Speichern leads back to the recipe, not past it", async ({
   expect(saves.size).toBe(1);
 });
 
-test("saving a recipe together with a new food leaves the editor", async ({ page }) => {
+test("a double tap that saves a recipe together with a new food leads to the recipe", async ({
+  page,
+}) => {
+  // Here "Anlegen & wählen" lies right over "Speichern".
+  await page.setViewportSize({ width: 390, height: 844 });
   await openTomatoSoup(page);
   await page.getByRole("button", { name: "Rezept bearbeiten" }).click();
   await expect(page.getByLabel("Rezeptname")).toHaveValue("Tomatensuppe");
@@ -385,10 +403,12 @@ test("saving a recipe together with a new food leaves the editor", async ({ page
   await page.getByRole("button", { name: "Speichern" }).click();
   const product = page.getByRole("region", { name: "Neues Produkt" });
   await pickCategory(page, product, "Backzutaten");
-  await product.getByRole("button", { name: "Anlegen & wählen" }).click();
+  // Under another name than the search still says.
+  await product.getByLabel("Name", { exact: true }).fill("Backteig");
+  await product.getByRole("button", { name: "Anlegen & wählen" }).dblclick();
   await expect(page.getByLabel("Rezeptname")).toBeHidden();
   await expect(page.getByRole("button", { name: "Das koche ich" })).toBeVisible();
-  await expect(page.getByText("Xqz Reisemix", { exact: true })).toBeVisible();
+  await expect(page.getByText("Backteig", { exact: true })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/recipes$/);
 });

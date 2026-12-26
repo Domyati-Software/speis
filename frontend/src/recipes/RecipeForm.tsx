@@ -67,7 +67,6 @@ export function RecipeForm({
       : void navigate({ to: "/h/$householdId/recipes", params: { householdId } });
 
   const finishSave = (finalDraft: RecipeDraft, entries: readonly NewProductAdd[]) => {
-    if (settled.current) return;
     const usedIds = new Set(finalDraft.ingredients.map((i) => i.foodId));
     const creates = entries.filter((entry) => usedIds.has(entry.food.id));
     send(...creationCommands(...creates), saveRecipeCommand(recipeId, finalDraft));
@@ -97,6 +96,8 @@ export function RecipeForm({
   };
 
   const commit = (intent: Intent) => {
+    // Saved and about to leave: the second tap of a double tap.
+    if (settled.current) return;
     const selected = picker.options[picker.active];
     if (selected) add(selected, intent);
     else if (picker.canCreate) setCreating(intent);
