@@ -1,5 +1,14 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { chooseLanguage, day, daysAgo, foodId, sendCommands, signIn, stopClock } from "./support";
+import {
+  chooseLanguage,
+  day,
+  daysAgo,
+  doubleText,
+  foodId,
+  sendCommands,
+  signIn,
+  stopClock,
+} from "./support";
 
 const SHOTS = process.env.E2E_SHOTS;
 
@@ -755,12 +764,6 @@ const outside = (page: Page, beyond: string) =>
     }
     return found;
   }, beyond);
-
-/** Doubles the size of all text, as someone does in the settings of their browser. */
-async function doubleText(page: Page) {
-  const browser = await page.context().newCDPSession(page);
-  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
-}
 
 /** No name takes more lines than one of the widest letters. */
 const WIDEST = Array(6).fill("WWWWWWWWW").join(" ");
