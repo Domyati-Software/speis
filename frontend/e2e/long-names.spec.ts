@@ -85,7 +85,7 @@ async function longNames(page: Page) {
       servings: 4,
       steps: LONG.recipe,
       ingredients: [
-        { food_id: food, amount: LONG.category },
+        { food_id: food, amount: "2 gehäufte Esslöffel, etwa 45 bis 50 Gra" },
         { food_id: milk, amount: "500 ml" },
       ],
     },
@@ -284,7 +284,7 @@ test("ordinary names stay clear of the buttons beside them on every phone", asyn
   await onEachPhone(page, "receipt");
 });
 
-test("the camera leaves room for the search and the way out with large text", async ({ page }) => {
+test("the camera leaves room for the search, and the way out can be pressed", async ({ page }) => {
   const id = await signIn(page);
   for (const item of ["MILCH 1,29 B", "BUTTER 2,29 B", "BROT 1,11 B"])
     await forward(page, id, item);
@@ -305,13 +305,18 @@ test("the camera leaves room for the search and the way out with large text", as
   }
   await page.getByRole("button", { name: "Barcode", exact: true }).click();
   const search = page.getByRole("searchbox").or(page.getByRole("combobox")).first();
-  for (const text of [24, 32]) {
-    await page.setViewportSize({ width: 320, height: 568 });
+  for (const [width, height, text] of [
+    [390, 844, 16],
+    [360, 844, 20],
+    [320, 568, 24],
+    [320, 568, 32],
+  ] as const) {
+    await page.setViewportSize({ width, height });
     await setTextSize(page, text);
     await shot(page, `add-camera-${text}`);
     expect.soft(await pressed(search), `search with ${text} px text`).toBe(true);
     const receipt = await boxOf(page.getByText("Kassenbon", { exact: true }).last());
-    expect.soft(receipt.y + receipt.height).toBeLessThanOrEqual(568);
+    expect.soft(receipt.y + receipt.height).toBeLessThanOrEqual(height);
   }
 });
 

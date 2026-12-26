@@ -584,9 +584,13 @@ export const outside = (page: Page) =>
       if (!el.closest(skipped) && past(el.getBoundingClientRect()))
         found.push(`${el.tagName} in "${el.closest("a, button")?.textContent}"`);
     }
-    for (const input of main.querySelectorAll("input")) {
+    for (const input of main.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input, textarea",
+    )) {
       if (input.closest(skipped) || !input.value) continue;
-      let cut = input.scrollWidth > input.clientWidth;
+      let cut =
+        input.scrollWidth > input.clientWidth ||
+        (input.type === "textarea" && input.scrollHeight > input.clientHeight);
       if (/date|time/.test(input.type)) {
         // These draw their value in parts of their own, which the field does not report as cut.
         const free = input.cloneNode() as HTMLInputElement;
@@ -597,7 +601,7 @@ export const outside = (page: Page) =>
         free.remove();
       }
       // The end of a long name may be missing while nobody types in it.
-      const name = /^(text|search|email)$/.test(input.type) && !/^\d/.test(input.value);
+      const name = /^(text|textarea|search|email)$/.test(input.type) && !/^\d/.test(input.value);
       if (cut && !name) found.push(`"${input.value}" is cut in its field`);
     }
     /** Whether it stays where it is while the page scrolls under it. */
