@@ -17,7 +17,12 @@ from speis.receipts.lines import (
     unit_cents_from_total,
     units,
 )
-from speis.receipts.till_lines import LineNode, is_currency_header, strip_barcode
+from speis.receipts.till_lines import (
+    LineNode,
+    is_currency_header,
+    lead_count,
+    strip_barcode,
+)
 
 _TAX_COLUMN = re.compile(r" {2,}[A-D]$")
 _TAX_SUFFIX = re.compile(r"( |\d\s*(?i:kg|g|ml|cl|l)) [A-D]$")
@@ -176,6 +181,8 @@ def _assemble_items(lines: list[LineNode], schema: ReceiptSchema) -> ParsedRecei
             and counted.times * counted.unit_price == line.cents
         ):
             count = counted.times
+        if count is None and (led := lead_count(name, line.cents)):
+            count, name = led
         above = None
         counted = None
         last = None

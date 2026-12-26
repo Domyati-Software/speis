@@ -57,6 +57,9 @@ def test_two_readings_settle_on_the_printed_letters(first: str, second: str, tex
         ("Hygrein250m1", "Hygrein250ml"),
         ("Kirschbl 250 m1", "Kirschbl 250 ml"),
         ("TOPA 41g. 10×200", "TOPA 41g. 10x200"),  # noqa: RUF001
+        ("1 x Wasser Medium 0,751", "1 x Wasser Medium 0,75l"),
+        ("Bananen 0,751 kg", "Bananen 0,751 kg"),
+        ("0,751", "0,751"),
         ("Mineralwasser 6x1l", "Mineralwasser 6x1l"),
         ("Mineralwasser 6 x1l", "Mineralwasser 6 x1l"),
         ("Bacchus halbtrocken1l", "Bacchus halbtrocken1l"),

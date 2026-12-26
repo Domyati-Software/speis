@@ -764,6 +764,33 @@ def test_gate_ignores_parser_mapping_identity() -> None:
         parse_receipt(non_grocery, dict(UPLOAD_PARSERS))
 
 
+@pytest.mark.parametrize(
+    ("item", "bought"),
+    [
+        pytest.param("5 x Brunch  220.00 EUR 2", ("BRUNCH", 5, 4400), id="a count"),
+        pytest.param(
+            "5 x inklusive Getränke\n20.00 EUR 1",
+            ("INKLUSIVE GETRÄNKE", 5, 400),
+            id="the amount below",
+        ),
+        pytest.param("4 x 100g Joghurt  2.00 EUR", ("4 X 100G JOGHURT", 1, 200), id="a pack"),
+        pytest.param("3 x Eier  2.00 EUR", ("3 X EIER", 1, 200), id="a count that does not divide"),
+    ],
+)
+def test_a_count_before_the_name_counts_when_it_divides_the_amount(
+    item: str, bought: tuple[str, int, int]
+) -> None:
+    total = 760 + bought[1] * bought[2]
+    text = f"1 x Wasser  7.60 EUR 1\n{item}\nENDBETRAG  {total // 100}.{total % 100:02d} EUR\n"
+
+    lines = parse_generic(text).lines
+
+    assert [(line.name, line.units, line.unit_price_cents) for line in lines] == [
+        ("WASSER", 1, 760),
+        bought,
+    ]
+
+
 def test_till_repair_rungs_and_2d_column_splitter() -> None:
     from speis.receipts.photo import Word
     from speis.receipts.till import read_till
