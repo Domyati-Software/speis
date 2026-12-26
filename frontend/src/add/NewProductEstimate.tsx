@@ -49,8 +49,8 @@ export function NewProductEstimate({
 
   return (
     <div className="card-reveal overflow-hidden rounded-2xl bg-card">
-      <div className="flex items-start gap-3 px-3.5 py-3">
-        <span className="min-w-0 flex-1">
+      <div className="flex items-start gap-3 px-3.5 py-3 max-[20rem]:flex-wrap">
+        <span className="min-w-0 flex-1 max-[20rem]:basis-full">
           <span className="block text-xl font-extrabold leading-tight">{title}</span>
           <span className="mt-0.5 block text-note font-semibold leading-snug text-ink-2">
             {body}
@@ -68,10 +68,10 @@ export function NewProductEstimate({
         <button
           type="button"
           onClick={onSetDate}
-          className="pressable pointer-hover:bg-chip/50 flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 py-2 text-left text-sm font-extrabold text-brand-ink"
+          className="pressable pointer-hover:bg-chip/50 flex min-h-11 w-full items-center gap-2 border-divider border-t px-3.5 py-2 text-left text-sm font-extrabold text-brand-ink max-[20rem]:flex-wrap max-[20rem]:justify-end"
         >
           <Icon name="calendar" size={18} />
-          <span className="min-w-0 flex-1 leading-snug">
+          <span className="min-w-0 flex-1 leading-snug max-[20rem]:basis-40">
             {expiry ? t("detail.changeDate") : t(`flows.setDate.setPackageDate.${dateKind}`)}
           </span>
           {!expiry && (

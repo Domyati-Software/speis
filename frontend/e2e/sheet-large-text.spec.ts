@@ -1,15 +1,5 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { day, doubleText, foodId, fridge, sendCommands, signIn } from "./support";
-
-const SHOTS = process.env.E2E_SHOTS;
-
-/** Turns the wheel over the sheet until its end, as a finger would push it up. */
-async function toTheEnd(page: Page, sheet: Locator) {
-  const box = await sheet.boundingBox();
-  if (!box) throw new Error("The sheet is not on the page");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20);
-  await page.mouse.wheel(0, 5000);
-}
+import { expect, test } from "@playwright/test";
+import { day, doubleText, foodId, fridge, SHOTS, sendCommands, signIn, toTheEnd } from "./support";
 
 for (const height of [568, 640])
   test(`every action of a sheet can be reached on a phone ${height} px high with doubled text`, async ({

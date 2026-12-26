@@ -98,7 +98,7 @@ export function FridgeCheckLink({
       className="pressable action-secondary action-inline max-w-full"
     >
       <Icon name="fridgeCheck" size={18} className="shrink-0" />
-      <span className="truncate">{title}</span>
+      <span className="truncate max-[20rem]:whitespace-normal">{title}</span>
       {count > 0 && <CheckCount count={count} />}
     </Link>
   );

@@ -39,7 +39,7 @@ export function SyncStatus({ inline = false }: { inline?: boolean }) {
               : "pointer-events-none fixed inset-x-0 bottom-[calc(var(--sync-offset,104px)+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md justify-end px-3"
           }
         >
-          <output className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-chip px-2.5 text-xs font-extrabold text-chip-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]">
+          <output className="inline-flex min-h-7 items-center gap-1.5 whitespace-nowrap rounded-full max-[20rem]:rounded-3xl max-[20rem]:py-1 max-[20rem]:whitespace-normal bg-chip px-2.5 text-xs font-extrabold text-chip-ink shadow-[0_1px_3px_rgba(30,38,33,.14)]">
             <Icon name="cloudUp" size={15} />
             {failed ? t("sync.storageFailed") : t("sync.waiting", { count })}
           </output>

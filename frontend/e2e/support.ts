@@ -136,9 +136,13 @@ export async function foodId(page: Page, householdId: string, name: string): Pro
 }
 
 /** Doubles the size of all text, as someone does in the settings of their browser. */
-export async function doubleText(page: Page) {
+export const doubleText = (page: Page) => setTextSize(page, 32);
+
+/** The size that someone set as the default in their browser, in pixels. It starts at 16. */
+export async function setTextSize(page: Page, standard: number) {
   const browser = await page.context().newCDPSession(page);
-  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+  const fixed = Math.round((standard * 13) / 16);
+  await browser.send("Page.setFontSizes", { fontSizes: { standard, fixed } });
 }
 
 /** This time of day `days` ago, with the local offset as the app sends it: the server reads the
@@ -504,6 +508,157 @@ export async function holdAnswer(page: Page, { reject = false } = {}) {
   return { sent, answer, arrived: () => expect.poll(() => answered).toBe(true) };
 }
 
+export const SHOTS = process.env.E2E_SHOTS;
+
+/** Saves the screen in both themes when E2E_SHOTS names a folder. */
+export async function shot(page: Page, name: string) {
+  if (!SHOTS) return;
+  await page.evaluate(() => document.fonts.ready);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    await expect(page.locator("html")).toHaveAttribute("data-app-theme", colorScheme);
+    await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}.png`, animations: "disabled" });
+  }
+}
+
+/** The household's places by their kind. */
+export const placeIds = (page: Page, id: string): Promise<Record<string, string>> =>
+  page.evaluate(async (id) => {
+    const { locations } = await (await fetch(`/api/households/${id}`)).json();
+    return Object.fromEntries(
+      locations.map((l: { kind: string; id: string }) => [l.kind, l.id] as const),
+    );
+  }, id);
+
+/** What a person cannot read or reach: what goes past the left or right edge of the phone, words that
+ * reach out of the shape drawn behind them, as in the round corner of a pill, or lie on a button, or
+ * stand one letter below the other, and a number, an amount or a date that its field cuts. The row
+ * of places is left out, as it scrolls sideways on purpose, and so are folded parts, text that ends
+ * in an ellipsis, and the number in the small circle on the corner of a tile. */
+export const outside = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    const past = ({ left, right }: DOMRect) => left < -0.5 || right > innerWidth + 0.5;
+    // A sheet covers the page, so while one is open it is what has to fit.
+    const main =
+      document.querySelector('[role="dialog"]') ?? document.querySelector("main") ?? document.body;
+    const skipped =
+      "[inert], .storage-filters, .sr-only, .max-sm\\:sr-only, .truncate, .bg-brand.absolute, details:not([open]) > :not(summary)";
+    const wide = document.documentElement.scrollWidth;
+    if (wide > innerWidth) found.push(`the page is ${wide} px wide`);
+
+    /** Whether all of `line` is on the rounded rectangle that `el` draws. */
+    const covers = (el: Element, line: DOMRect) => {
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const [tl, tr, br, bl] = [
+        style.borderTopLeftRadius,
+        style.borderTopRightRadius,
+        style.borderBottomRightRadius,
+        style.borderBottomLeftRadius,
+      ].map(Number.parseFloat) as [number, number, number, number];
+      // Corners that do not fit beside each other all shrink alike.
+      const shrink = Math.min(
+        1,
+        box.width / Math.max(tl + tr, bl + br, 1),
+        box.height / Math.max(tl + bl, tr + br, 1),
+      );
+      const corners = [
+        [line.left - box.left, line.top - box.top, tl],
+        [box.right - line.right, line.top - box.top, tr],
+        [box.right - line.right, box.bottom - line.bottom, br],
+        [line.left - box.left, box.bottom - line.bottom, bl],
+      ] as const;
+      return corners.every(([x, y, radius]) => {
+        const r = radius * shrink;
+        if (x < -0.5 || y < -0.5) return false;
+        return x >= r || y >= r || Math.hypot(r - x, r - y) <= r + 0.5;
+      });
+    };
+    const drawn = (el: Element) => {
+      const { backgroundColor, borderTopWidth } = getComputedStyle(el);
+      return backgroundColor !== "rgba(0, 0, 0, 0)" || borderTopWidth !== "0px";
+    };
+
+    for (const el of main.querySelectorAll("a, button, input, svg")) {
+      if (!el.closest(skipped) && past(el.getBoundingClientRect()))
+        found.push(`${el.tagName} in "${el.closest("a, button")?.textContent}"`);
+    }
+    for (const input of main.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input, textarea",
+    )) {
+      if (input.closest(skipped) || !input.value) continue;
+      let cut =
+        input.scrollWidth > input.clientWidth ||
+        (input.type === "textarea" && input.scrollHeight > input.clientHeight);
+      if (/date|time/.test(input.type)) {
+        // These draw their value in parts of their own, which the field does not report as cut.
+        const free = input.cloneNode() as HTMLInputElement;
+        free.style.cssText =
+          "position:absolute;width:max-content;min-width:0;max-width:none;flex:none";
+        input.after(free);
+        cut = free.offsetWidth > input.offsetWidth + 0.5;
+        free.remove();
+      }
+      // The end of a long name may be missing while nobody types in it.
+      const name = /^(text|textarea|search|email)$/.test(input.type) && !/^\d/.test(input.value);
+      if (cut && !name) found.push(`"${input.value}" is cut in its field`);
+    }
+    /** Whether it stays where it is while the page scrolls under it. */
+    const floats = (el: Element | null): boolean =>
+      !!el &&
+      el !== main &&
+      (/fixed|sticky/.test(getComputedStyle(el).position) || floats(el.parentElement));
+    const buttons = [...main.querySelectorAll("button, input:not([type=checkbox])")].filter(
+      (button) => !button.closest(skipped) && !floats(button),
+    );
+    const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+      if (text.parentElement?.closest(skipped)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const lines = [...range.getClientRects()];
+      const words = text.textContent?.trim() ?? "";
+      if (lines.some(past)) found.push(`"${words}"`);
+      if (words.length > 7 && lines.length > words.length / 3)
+        found.push(`"${words}" has ${lines.length} lines`);
+      for (const button of buttons) {
+        if (button.contains(text) || floats(text.parentElement)) continue;
+        // The rows of a list can reach past the height that the list still guesses.
+        const list = text.parentElement?.closest(".inventory-list");
+        if (list && !list.contains(button)) continue;
+        const at = button.getBoundingClientRect();
+        const under = lines.some(
+          (line) =>
+            Math.min(line.right, at.right) - Math.max(line.left, at.left) > 1 &&
+            Math.min(line.bottom, at.bottom) - Math.max(line.top, at.top) > 4,
+        );
+        if (under) found.push(`"${words}" lies on "${button.ariaLabel || button.textContent}"`);
+      }
+      for (let el = text.parentElement; el && el !== main; el = el.parentElement) {
+        const shape = el;
+        // Words further down in a part that scrolls are not cut.
+        if (/auto|scroll/.test(getComputedStyle(shape).overflowY)) break;
+        // A list guesses the height of the rows it has not drawn yet.
+        if (!drawn(shape) || shape.matches(".inventory-list")) continue;
+        const cut = lines.filter((line) => !covers(shape, line)).length;
+        if (cut)
+          found.push(
+            `${cut} of ${lines.length} lines of "${text.textContent}" cut in "${shape.textContent}"`,
+          );
+      }
+    }
+    return found;
+  });
+
+/** Turns the wheel over the sheet until its end, as a finger would push it up. */
+export async function toTheEnd(page: Page, sheet: Locator) {
+  const box = await sheet.boundingBox();
+  if (!box) throw new Error("The sheet is not on the page");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 20);
+  await page.mouse.wheel(0, 5000);
+}
+
 export type Point = { x: number; y: number };
 
 /** A finger on the screen. Its click goes to whatever is under it when it lifts, as on a phone. */
@@ -556,6 +711,15 @@ export async function boxOf(target: Locator) {
   const box = await target.boundingBox();
   if (!box) throw new Error("nothing to measure");
   return box;
+}
+
+/** Presses at `part` of the width of a control, wherever it stands at that moment. */
+export async function press(page: Page, by: "finger" | "mouse", control: Locator, part = 0.5) {
+  const { x, y, width, height } = await boxOf(control);
+  const at = [x + width * part, y + height / 2] as const;
+  if (by === "finger") await page.touchscreen.tap(...at);
+  // As long as a real click takes, so the page can redraw in between.
+  else await page.mouse.click(...at, { delay: 60 });
 }
 
 export function middleOf({ x, y, width, height }: Awaited<ReturnType<typeof boxOf>>): Point {

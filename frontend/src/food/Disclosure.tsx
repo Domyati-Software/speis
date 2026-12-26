@@ -21,7 +21,7 @@ export function DisclosurePanel({
     >
       {/* Clip, not hidden: a hidden box can still scroll while it opens, which moves a button away
        * from the press on it. */}
-      <div className={`min-h-0 overflow-clip ${className}`}>{children}</div>
+      <div className={`min-h-0 min-w-0 overflow-clip ${className}`}>{children}</div>
     </div>
   );
 }

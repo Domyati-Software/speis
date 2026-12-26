@@ -69,7 +69,7 @@ function ScanPreview() {
             </span>
           ))}
         </div>
-        <div className="intro-total flex items-center gap-1.5 font-extrabold">
+        <div className="intro-total flex items-center gap-1.5 font-extrabold max-[15rem]:flex-wrap max-[15rem]:text-sm">
           <span className="grid size-5 place-items-center rounded-full bg-brand text-white">
             <Icon name="check" size={15} strokeWidth={3} />
           </span>
@@ -145,7 +145,7 @@ export function Intro({
       }
     >
       <div className="flex flex-col gap-3 [@media(max-height:700px)]:gap-1">
-        <div className="flex items-center gap-1.5 text-brand-ink">
+        <div className="flex items-center gap-1.5 text-brand-ink max-[20rem]:flex-wrap">
           <span className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-brand text-white min-[360px]:flex">
             <Icon name="leaf" size={21} />
           </span>

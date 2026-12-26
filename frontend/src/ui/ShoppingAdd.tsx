@@ -322,7 +322,7 @@ export function ShoppingAdd({
                   onClick={() => pick(option)}
                   // Never focused, since the field keeps the focus; Biome asks for it with onClick.
                   onKeyDown={(event) => event.key === "Enter" && pick(option)}
-                  className={`flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-1.5 text-base font-bold text-ink ${index === active ? "bg-brand-soft" : ""}`}
+                  className={`flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-1.5 text-base font-bold text-ink max-[20rem]:flex-wrap max-[20rem]:justify-end ${index === active ? "bg-brand-soft" : ""}`}
                 >
                   {option.kind === "food" ? (
                     <>
@@ -334,7 +334,7 @@ export function ShoppingAdd({
                         size="sm"
                         homemade={option.food.homemade}
                       />
-                      <span className="min-w-0 flex-1 break-words">
+                      <span className="min-w-0 flex-1 break-words max-[20rem]:basis-40">
                         {lotName(name(option.food.names), option.food, option.variant, language)}
                         {quantity > 1 && (
                           <span className="ml-1 text-xs font-semibold text-ink-2">×{quantity}</span>
@@ -378,7 +378,7 @@ export function ShoppingAdd({
                         onPointerDown={(event) => event.preventDefault()}
                         onBlur={handleBlur}
                         onClick={() => pick({ kind: "food", food: option.food, variant })}
-                        className="pressable inline-flex min-h-7 items-center rounded-full border border-line bg-canvas px-2.5 text-xs font-bold text-ink-2 hover:border-brand hover:text-brand-ink"
+                        className="pressable inline-flex min-h-7 max-w-full max-[20rem]:min-h-11 items-center rounded-3xl border border-line bg-canvas px-2.5 text-left text-xs font-bold text-ink-2 [overflow-wrap:anywhere] hover:border-brand hover:text-brand-ink"
                       >
                         {label}
                       </button>

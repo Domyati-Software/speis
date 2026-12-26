@@ -77,7 +77,9 @@ export function Spending({
                       style={{ height: `${height}px`, opacity: pressed ? 1 : 0.45 }}
                     />
                   </span>
-                  <span className={`text-xs font-bold ${pressed ? "text-ink" : "text-ink-2"}`}>
+                  <span
+                    className={`text-xs font-bold max-[20rem]:text-note ${pressed ? "text-ink" : "text-ink-2"}`}
+                  >
                     {monthName(month.month, "short").replace(".", "")}
                   </span>
                 </button>
@@ -85,7 +87,7 @@ export function Spending({
             })}
           </div>
           <div aria-live="polite" className="flex flex-col gap-2.5">
-            <p className="m-0 flex items-baseline justify-between gap-2 font-extrabold text-ink">
+            <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-2 font-extrabold text-ink">
               <span>{monthName(active.month, "long")}</span>
               <span
                 key={active.month}
@@ -102,8 +104,8 @@ export function Spending({
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {shown.map((entry) => (
                   <li key={entry.category ?? ""} data-motion="" className="flex flex-col gap-1">
-                    <span className="flex items-baseline justify-between gap-2 text-sm font-bold">
-                      <span className="min-w-0 truncate text-ink">
+                    <span className="flex items-baseline justify-between gap-2 text-sm font-bold max-[20rem]:flex-wrap">
+                      <span className="min-w-0 truncate max-[20rem]:whitespace-normal text-ink">
                         {entry.category === null
                           ? t("flows.impact.spendingOther")
                           : categoryName(entry.category)}

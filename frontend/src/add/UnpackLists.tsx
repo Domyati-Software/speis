@@ -27,7 +27,7 @@ export function ShoppingChoices({
         <span>{title}</span>
         <CountChip count={items.length} />
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 max-[20rem]:grid-cols-1 sm:grid-cols-3">
         {items.map((item) => {
           const food = item.foodId ? foods?.get(item.foodId) : undefined;
           return (
@@ -111,11 +111,11 @@ export function UnpackList({
               data-motion
               className={`rounded-2xl border-[1.5px] bg-card ${isLatest ? "border-brand" : "border-transparent"}`}
             >
-              <div className="flex min-h-14 items-center gap-1 pr-1.5">
+              <div className="flex min-h-14 items-center gap-1 pr-1.5 max-[20rem]:flex-wrap max-[20rem]:justify-end">
                 <button
                   type="button"
                   onClick={() => onEdit(entry)}
-                  className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 pr-1 pl-3 text-left"
+                  className="pressable flex min-h-14 min-w-0 flex-1 items-center gap-3 py-1.5 pr-1 pl-3 text-left max-[20rem]:basis-full max-[20rem]:flex-wrap max-[20rem]:justify-end"
                 >
                   <Tile
                     short={entry.food.short}
@@ -125,7 +125,7 @@ export function UnpackList({
                     size="md"
                     homemade={entry.food.homemade}
                   />
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 max-[20rem]:basis-40">
                     <span className="flex items-center gap-1 font-extrabold">
                       <span className="truncate">{foodName}</span>
                       {entry.units > 1 && (

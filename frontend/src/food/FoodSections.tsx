@@ -89,8 +89,8 @@ function MinQuantity({ householdId, food }: { householdId: string; food: FoodCho
   const { minQuantity } = food;
   const counted = isCounted(food);
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3">
-      <div className="min-w-0 flex-1">
+    <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-3 max-[20rem]:flex-wrap">
+      <div className="min-w-0 flex-1 max-[20rem]:basis-full">
         <div className="text-base leading-snug font-extrabold text-balance">
           {t(counted ? "detail.keepAtLeastPieces" : "detail.keepAtLeast")}
         </div>
@@ -182,12 +182,12 @@ export function History({ householdId, foodId }: { householdId: string; foodId: 
         {history.data.slice(0, 12).map((entry) => (
           <li
             key={entry.id}
-            className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 text-sm font-semibold first:border-t-0"
+            className="flex min-h-12 items-center gap-3 border-divider border-t px-3.5 text-sm font-semibold first:border-t-0 max-[20rem]:flex-wrap max-[20rem]:justify-end max-[20rem]:py-2"
           >
-            <span className="flex size-8 items-center justify-center rounded-lg bg-chip text-chip-ink">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-chip text-chip-ink">
               <Icon name={HISTORY_ICON[entry.kind]} size={16} />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 max-[20rem]:basis-40">
               <span className="block font-bold">
                 {t(`history.${entry.kind}`)}
                 {entry.level && ` · ${t(`levelShort.${entry.level}`)}`}

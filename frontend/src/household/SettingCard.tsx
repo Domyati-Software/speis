@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { State } from "../ui/changes";
 import { Choice } from "../ui/parts";
+import { roomFor, withoutSpareZeros } from "../ui/roomFor";
 
 /** One topic of a settings page: its switch first and, while that is on, its options below. */
 export function SettingCard({ children }: { children: ReactNode }) {
@@ -77,8 +78,8 @@ export function CustomNumber({
         if (value !== null && !error) onSave(value);
       }}
     >
-      <div className="flex items-center gap-2">
-        <label className="field field-compact min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="field field-compact min-w-min flex-1">
           <input
             type="number"
             inputMode="numeric"
@@ -87,10 +88,11 @@ export function CustomNumber({
             aria-label={inputLabel}
             value={draft}
             disabled={disabled}
-            onChange={(event) => setDraft(event.target.value)}
-            className="tabular-nums"
+            onChange={(event) => setDraft(withoutSpareZeros(event.target.value))}
+            style={{ minWidth: `calc(${roomFor("00000")} + 1rem)` }}
+            className="w-0 tabular-nums"
           />
-          <span className="shrink-0 text-note font-bold text-ink-2">{unit}</span>
+          <span className="shrink-0 whitespace-nowrap text-note font-bold text-ink-2">{unit}</span>
         </label>
         <button
           type="submit"

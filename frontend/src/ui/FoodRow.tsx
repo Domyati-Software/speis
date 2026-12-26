@@ -38,7 +38,7 @@ export function FoodRow({
         homemade={food?.homemade}
         count={units}
       />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 max-[20rem]:basis-40">
         <span className="block truncate font-bold">{label}</span>
         <span className="block text-xs font-semibold text-ink-2 [overflow-wrap:anywhere]">
           {detail}
@@ -47,7 +47,8 @@ export function FoodRow({
       {aside}
     </>
   );
-  const rowClass = "flex min-h-14 items-center gap-3 px-3.5 py-2";
+  const rowClass =
+    "flex min-h-14 items-center gap-3 px-3.5 py-2 max-[20rem]:flex-wrap max-[20rem]:justify-end";
   return (
     <div data-motion className="border-divider border-t first:border-t-0">
       {food && linked ? (

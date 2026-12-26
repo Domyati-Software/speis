@@ -123,7 +123,7 @@ export function UnpackHeader({
   const { t } = useTranslation();
   return (
     <div
-      className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(84px+env(safe-area-inset-top))] lg:h-[72px] lg:border-b lg:border-line lg:bg-card" : hasDraft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
+      className={`relative shrink-0 pt-[env(safe-area-inset-top)] transition-[height] duration-200 ${!scanning ? "h-[calc(var(--spacing)*21+env(safe-area-inset-top))] lg:h-[72px] lg:border-b lg:border-line lg:bg-card" : hasDraft ? "h-[min(350px,44dvh)]" : "h-[min(290px,38dvh)]"}`}
     >
       {camera}
       <div

@@ -574,14 +574,14 @@ export function ReceiptList({
               onNotThis={() => openPicker(edited.index)}
               onSetDate={() => setDating(true)}
               actions={
-                <div className="flex gap-2">
+                <div className="flex gap-2 max-[20rem]:flex-wrap">
                   <button
                     type="button"
                     onClick={() => {
                       onChange({ type: "not_food", index: edited.index });
                       setEditing(null);
                     }}
-                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold whitespace-nowrap text-ink-2 max-[360px]:px-2 max-[360px]:text-sm"
+                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold whitespace-nowrap text-ink-2 max-[20rem]:w-full max-[20rem]:whitespace-normal max-[360px]:px-2 max-[360px]:text-sm"
                   >
                     {t(edited.row.manual ? "add.receipt.remove" : "add.receipt.notFood")}
                   </button>

@@ -74,7 +74,7 @@ function Connection({ householdId, connection, onDisconnected }: ConnectionProps
     <li className="flex min-h-12 items-start gap-2 py-1">
       <div className="min-w-0 flex-1 pt-0.5">
         <span className="block truncate text-sm font-extrabold">{name}</span>
-        <span className="block truncate text-xs font-semibold text-ink-2">
+        <span className="block truncate max-[20rem]:whitespace-normal text-xs font-semibold text-ink-2">
           {lastUsed
             ? t("household.mcp.lastUsed", { date: formatDate(lastUsed, language) })
             : t("household.mcp.neverUsed")}

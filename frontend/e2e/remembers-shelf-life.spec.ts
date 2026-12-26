@@ -5,8 +5,11 @@ import {
   fridge,
   openLotDate,
   openSettings,
+  outside,
+  press,
   saveLotDate,
   sendCommands,
+  setTextSize,
   signIn,
 } from "./support";
 
@@ -223,3 +226,70 @@ test("Intelligence counts what the household has taught Speis", async ({ page })
   await expect(card("Wo was hingehört")).toContainText("2 gemerkt");
   await expect(card("Bon-Zeilen")).not.toContainText("gemerkt");
 });
+
+test("a long entry of days loses its zeros, never a digit that counts", async ({ page }) => {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Butter");
+  const location_id = await fridge(page, id);
+  await sendCommands(page, id, [{ type: "set_shelf_life", food_id, location_id, days: 3650 }]);
+  await page.goto(`/h/${id}/remembers`);
+  await page.getByRole("button", { name: /3650 Tage/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Butter · Kühlschrank" });
+  const days = sheet.getByRole("textbox", { name: "Haltbarkeit" });
+  await days.selectText();
+  await page.keyboard.type("000365");
+  await expect(days).toHaveValue("365");
+  // Six digits that all count stay too, with the reason why they cannot be saved.
+  await days.selectText();
+  await page.keyboard.insertText("100000");
+  await expect(days).toHaveValue("100000");
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  await days.selectText();
+  await page.keyboard.insertText("001000");
+  await sheet.getByRole("button", { name: "Festlegen" }).click();
+  await expect(page.getByText("Butter · Kühlschrank: 1000 Tage festgelegt")).toBeVisible();
+});
+
+for (const text of [16, 32])
+  for (const by of ["finger", "mouse"] as const) {
+    test(`typed days stay in sight, and the first press of a ${by} counts, with ${text} px text`, async ({
+      page,
+    }) => {
+      const id = await signIn(page);
+      const food_id = await foodId(page, id, "Butter");
+      const location_id = await fridge(page, id);
+      await sendCommands(page, id, [{ type: "set_shelf_life", food_id, location_id, days: 3650 }]);
+      await page.goto(`/h/${id}/remembers`);
+      await setTextSize(page, text);
+      await page.getByRole("button", { name: /3650 Tage/ }).click();
+      const sheet = page.getByRole("dialog", { name: "Butter · Kühlschrank" });
+      const days = sheet.getByRole("textbox", { name: "Haltbarkeit" });
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await days.selectText();
+        await page.keyboard.type("00365");
+        expect(await outside(page), `typed at ${width} px`).toEqual([]);
+        await days.blur();
+        await expect(days).toHaveValue("365");
+        expect(await outside(page), `left at ${width} px`).toEqual([]);
+        await days.selectText();
+        await page.keyboard.type("00365");
+        await press(page, by, sheet.getByRole("button", { name: "Ein Tag mehr" }), 0.08);
+        await expect(days).toHaveValue("366");
+        await days.selectText();
+        await page.keyboard.type("00365");
+        await press(page, by, sheet.getByRole("button", { name: "Ein Tag weniger" }), 0.92);
+        await expect(days).toHaveValue("364");
+      }
+      // What is no number of days stays as typed, with the reason below it.
+      await days.selectText();
+      await page.keyboard.type("0");
+      await days.blur();
+      await expect(days).toHaveValue("0");
+      await expect(sheet.getByRole("alert")).toBeVisible();
+      await days.selectText();
+      await page.keyboard.type("00365");
+      await press(page, by, sheet.getByRole("button", { name: "Festlegen" }));
+      await expect(page.getByText("Butter · Kühlschrank: 365 Tage festgelegt")).toBeVisible();
+    });
+  }

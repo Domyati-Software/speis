@@ -73,7 +73,7 @@ export function CheckShell({
           <h1 className="app-display text-center text-[clamp(18px,5.25vw,20px)] text-brand-ink sm:text-display">
             {title}
           </h1>
-          <span className="min-w-11 shrink-0 rounded-full bg-brand-soft empty:bg-transparent px-2 py-1 text-center text-sm font-extrabold text-brand-ink tabular-nums">
+          <span className="min-w-11 shrink-0 rounded-full bg-brand-soft empty:bg-transparent px-2 py-1 max-[20rem]:px-3 text-center text-sm font-extrabold text-brand-ink tabular-nums">
             {progressLabel}
           </span>
         </div>

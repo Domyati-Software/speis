@@ -63,11 +63,11 @@ export function NameForm({
         </p>
       )}
       {children}
-      <div className="flex gap-2">
+      <div className="flex gap-2 max-[20rem]:flex-wrap">
         <button
           type="submit"
           disabled={!name.trim() || Boolean(error) || busy}
-          className="pressable action-primary action-inline flex-1"
+          className="pressable action-primary action-inline flex-1 max-[20rem]:basis-full"
         >
           <Icon name="check" size={18} />
           {submitLabel}

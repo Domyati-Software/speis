@@ -69,7 +69,7 @@ export function ReceiptDock({
         {t("add.receipt.hint")}
       </p>
       {compact ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2 max-[20rem]:grid-cols-1">
           {barcode(`${DOCK_QUIET} min-h-14 min-w-0 px-2.5 text-control`)}
           {receiptButton(
             `${DOCK_PRIMARY} min-h-14 min-w-0 px-3 text-control`,

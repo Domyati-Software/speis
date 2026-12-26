@@ -4,6 +4,7 @@ import { useStock } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { type FoodChoice, namedExactly } from "../ui/model";
 import { Tile, useLanguage, useName, useToday } from "../ui/parts";
+import { roomFor } from "../ui/roomFor";
 import { type Ingredient, ingredientChoices, kitchenIngredients } from "./model";
 
 const EMPTY_INPUT = { name: "", amount: "", staple: false, index: 0 };
@@ -30,7 +31,46 @@ export function useIngredientSearch(
 
 const common = ["tomatoes", "eggs", "onions", "garlic"];
 const amountClass =
-  "h-11 min-w-0 rounded-xl border border-line bg-canvas px-1 text-center text-base font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-focus focus:ring-1 focus:ring-focus";
+  "min-h-11 min-w-0 resize-none field-sizing-content rounded-xl border border-line bg-canvas px-1 py-[9px] text-center text-base font-semibold text-ink outline-none placeholder:text-ink-2 focus:border-focus focus:ring-1 focus:ring-focus";
+
+/** How much of an ingredient. A long amount takes more lines, so its unit stays in sight. */
+function Amount({
+  value,
+  label,
+  onChange,
+  onEnter,
+  className,
+  most,
+}: {
+  value: string;
+  label: string;
+  onChange: (value: string) => void;
+  onEnter: () => void;
+  className: string;
+  /** The widest it gets in its row. */
+  most: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <textarea
+      rows={1}
+      aria-label={label}
+      placeholder={t("recipes.edit.amount")}
+      value={value}
+      maxLength={40}
+      enterKeyHint="next"
+      onChange={(event) => onChange(event.target.value.replace(/\s*\n\s*/g, " "))}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          onEnter();
+        }
+      }}
+      style={{ minWidth: `min(${most}, ${roomFor(value)})` }}
+      className={`${amountClass} ${className}`}
+    />
+  );
+}
 
 export function IngredientEditor({
   householdId,
@@ -90,10 +130,10 @@ export function IngredientEditor({
             return (
               <li
                 key={ingredient.foodId}
-                className="flex items-center min-[375px]:gap-1 border-divider border-t py-2 pl-2 first:border-t-0 min-[375px]:pl-3"
+                className="flex flex-wrap items-center justify-end min-[375px]:gap-1 border-divider border-t py-2 pl-2 first:border-t-0 min-[375px]:pl-3"
               >
                 {food && <FoodTile food={food} />}
-                <div className="min-w-0 flex-1 pl-1">
+                <div className="min-w-0 flex-1 basis-24 pl-1 max-[20rem]:basis-[70%]">
                   <span className="block text-base font-extrabold leading-tight [overflow-wrap:anywhere]">
                     {label}
                   </span>
@@ -103,20 +143,13 @@ export function IngredientEditor({
                     onChange={(staple) => setIngredient(ingredient, { staple })}
                   />
                 </div>
-                <input
-                  aria-label={t("recipes.edit.amountFor", { name: label })}
-                  placeholder={t("recipes.edit.amount")}
+                <Amount
+                  label={t("recipes.edit.amountFor", { name: label })}
                   value={ingredient.amount}
-                  maxLength={40}
-                  enterKeyHint="next"
-                  onChange={(event) => setIngredient(ingredient, { amount: event.target.value })}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                      event.preventDefault();
-                      search.current?.focus();
-                    }
-                  }}
-                  className={`${amountClass} w-[84px] min-[375px]:w-24 sm:w-28`}
+                  onChange={(amount) => setIngredient(ingredient, { amount })}
+                  onEnter={() => search.current?.focus()}
+                  className="w-[84px] min-[375px]:w-24 sm:w-28"
+                  most="100% - 48px"
                 />
                 <button
                   type="button"
@@ -180,22 +213,17 @@ export function IngredientEditor({
         </div>
         {query && (
           <>
-            <div className="mx-3 flex items-center gap-3 border-divider border-t py-2.5">
-              <input
+            <div className="mx-3 flex flex-wrap items-center gap-3 border-divider border-t py-2.5">
+              <Amount
+                label={t("recipes.edit.amount")}
                 value={pending.amount}
-                maxLength={40}
-                aria-label={t("recipes.edit.amount")}
-                placeholder={t("recipes.edit.amount")}
-                enterKeyHint="next"
-                className={`${amountClass} w-1/3`}
-                onChange={(event) => onInput({ amount: event.target.value })}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                    event.preventDefault();
-                    onCommit();
-                    focusSearch();
-                  }
+                onChange={(amount) => onInput({ amount })}
+                onEnter={() => {
+                  onCommit();
+                  focusSearch();
                 }}
+                className="w-1/3"
+                most="100%"
               />
               <Staple
                 checked={pending.staple}

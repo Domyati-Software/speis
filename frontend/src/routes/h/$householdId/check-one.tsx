@@ -153,18 +153,18 @@ function Ask({
         />
         <h1 className="detail-title">{t("firstCheck.title", { name })}</h1>
         <p className="m-0 text-control font-semibold text-ink-2">{t("firstCheck.hint")}</p>
-        <span className="inline-flex items-center gap-2 text-sm font-bold text-ink-3">
+        <span className="inline-flex max-w-full items-center gap-2 text-sm font-bold text-ink-3">
           {item.counted ? countLabel(t, item) : <LevelBars level={item.level} large />}
-          {item.location.name}
+          <span className="min-w-0">{item.location.name}</span>
         </span>
       </article>
-      <div className="flex gap-2.5">
+      <div className="flex gap-2.5 max-[20rem]:flex-wrap">
         {answers.map(({ answer, label, icon, className }) => (
           <button
             key={answer}
             type="button"
             onClick={() => onAnswer(answer)}
-            className={`pressable flex min-h-[88px] flex-1 flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-transparent text-base font-extrabold ${className}`}
+            className={`pressable flex min-h-[88px] flex-1 max-[20rem]:basis-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-transparent text-base font-extrabold ${className}`}
           >
             <Icon name={icon} size={26} />
             {t(label)}
@@ -186,11 +186,14 @@ function Ask({
 function Answered({ text, onUndo }: { text: string; onUndo?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-card p-4">
+    <div className="flex items-center gap-3 rounded-2xl bg-card p-4 max-[20rem]:flex-wrap max-[20rem]:justify-end">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
         <Icon name="check" />
       </span>
-      <p role="status" className="m-0 min-w-0 flex-1 font-extrabold">
+      <p
+        role="status"
+        className="m-0 min-w-0 flex-1 hyphens-auto font-extrabold max-[20rem]:basis-[60%]"
+      >
         {text}
       </p>
       {onUndo && (

@@ -47,7 +47,7 @@ function SetupSteps({ provider, endpointUrl }: { provider: Provider; endpointUrl
       {!checkFirst && open}
       <Step n={3} title={t(`${provider}Guide.paste`)}>
         {provider === "chatgpt" && (
-          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-canvas p-3 text-sm">
+          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 max-[20rem]:grid-cols-1 max-[20rem]:gap-y-1 rounded-xl bg-canvas p-3 text-sm">
             <dt>Name</dt>
             <dd className="m-0 font-bold">Speis</dd>
             <dt>Connection</dt>

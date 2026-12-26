@@ -55,7 +55,7 @@ export function CategoryField({
         {chosen ? (
           <>
             <CategoryTile category={chosen} />
-            <span className="min-w-0 flex-1 truncate text-base font-extrabold text-ink">
+            <span className="min-w-0 flex-1 truncate max-[20rem]:whitespace-normal text-base font-extrabold text-ink">
               {name(chosen.name)}
             </span>
             <span className="shrink-0 text-xs font-extrabold text-brand-ink">
@@ -72,7 +72,7 @@ export function CategoryField({
               <Icon name="box" size={18} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-base font-extrabold leading-tight text-ink">
+              <span className="block truncate max-[20rem]:whitespace-normal text-base font-extrabold leading-tight text-ink">
                 {t("flows.manual.chooseCategory")}
               </span>
               <span
@@ -99,10 +99,10 @@ export function CategoryField({
               key={category.key}
               type="button"
               onClick={() => onPick(category.key)}
-              className="pressable pointer-hover:border-brand inline-flex min-h-11 min-w-0 items-center gap-2 rounded-2xl border-[1.5px] border-line bg-card py-1.5 pr-3.5 pl-2 text-left text-sm font-extrabold text-ink"
+              className="pressable pointer-hover:border-brand inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-2xl border-[1.5px] border-line bg-card py-1.5 pr-3.5 pl-2 text-left text-sm font-extrabold text-ink"
             >
               <CategoryTile category={category} />
-              {name(category.name)}
+              <span className="min-w-0">{name(category.name)}</span>
             </button>
           ))}
         </fieldset>

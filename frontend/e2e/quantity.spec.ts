@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { day, foodId, fridge, sendCommands, signIn } from "./support";
+import { day, foodId, fridge, press, sendCommands, setTextSize, signIn } from "./support";
 
 test("food detail shows a shopping quantity only for one unchecked variant", async ({ page }) => {
   const id = await signIn(page);
@@ -236,3 +236,129 @@ test("split three missing onions across eaten and discarded, then undo both", as
   await expect(adjust).toHaveText("×3");
   await expect.poll(stock).toMatchObject({ lots: [{ ...lot, units: 3 }], shopping: [] });
 });
+
+test("the size of a pack is saved as the field shows it", async ({ page }) => {
+  const id = await signIn(page);
+  const food_id = await foodId(page, id, "Eier");
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id,
+      location_id: await fridge(page, id),
+      expires_on: day(7),
+      date_kind: "best_before",
+      units: 13,
+      pack_size: 6,
+    },
+  ]);
+  await page.goto(`/h/${id}/food/${food_id}`);
+  await page.getByRole("button", { name: /Menge von/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+  const save = dialog.getByRole("button", { name: "Speichern" });
+  const field = dialog.getByRole("textbox");
+  await dialog.getByRole("button", { name: "6", exact: true }).click();
+  await field.selectText();
+  // No pack holds nothing: the field shows the number that still counts.
+  await page.keyboard.type("0");
+  await expect(field).toHaveValue("");
+  await expect(field).toHaveAttribute("placeholder", "6");
+  await expect(save).toBeHidden();
+  await page.keyboard.type("05");
+  await expect(field).toHaveValue("5");
+  await field.selectText();
+  await page.keyboard.type("125");
+  await expect(field).toHaveValue("99");
+  const sent = page.waitForRequest(
+    (request) => request.method() === "POST" && !!request.postData()?.includes("set_pack_size"),
+  );
+  await save.click();
+  expect((await sent).postData()).toMatch(/"pack_size":\s*99\b/);
+});
+
+for (const text of [16, 32])
+  for (const by of ["finger", "mouse"] as const) {
+    test(`the first press of a ${by} after typing an amount counts, with ${text} px text`, async ({
+      page,
+    }) => {
+      const id = await signIn(page);
+      const food_id = await foodId(page, id, "Eier");
+      await sendCommands(page, id, [
+        {
+          type: "add",
+          food_id,
+          location_id: await fridge(page, id),
+          expires_on: day(7),
+          date_kind: "best_before",
+          units: 12,
+          pack_size: 6,
+        },
+      ]);
+      await page.goto(`/h/${id}/food/${food_id}`);
+      await setTextSize(page, text);
+      await page.getByRole("button", { name: /Menge von/ }).click();
+      const dialog = page.getByRole("dialog", { name: "Menge ändern" });
+      const named = (name: string) => dialog.getByRole("button", { name, exact: true });
+      const [plus, minus] = [named("Eins mehr"), named("Eins weniger")];
+      const field = dialog.getByRole("textbox");
+      const type = async (from: number, digits: string) => {
+        await named(String(from)).first().click();
+        await field.selectText();
+        if (digits) await page.keyboard.type(digits);
+        else await page.keyboard.press("Delete");
+      };
+      const shows = (count: number) => expect(named(String(count)).first()).toBeVisible();
+
+      await type(12, "15");
+      await press(page, by, plus);
+      await shows(16);
+      await type(16, "15");
+      await press(page, by, minus);
+      await shows(14);
+      // The edges too: nothing may move by even a few pixels.
+      for (const part of [0.08, 0.92]) {
+        await type(14, "125");
+        await press(page, by, plus, part);
+        await shows(126);
+        await type(126, "15");
+        await press(page, by, minus, part);
+        await shows(14);
+      }
+      // More than the amount can be, and zeros in front.
+      await type(14, "99999");
+      await press(page, by, minus, 0.08);
+      await shows(1010);
+      await type(1010, "00015");
+      await press(page, by, plus);
+      await shows(16);
+      await type(16, "15");
+      await press(page, by, dialog.getByRole("button", { name: "Packung mit 6 entfernen" }));
+      await shows(9);
+
+      // An empty field and Escape leave the number that was there.
+      await type(9, "");
+      await press(page, by, plus);
+      await shows(10);
+      await type(10, "3");
+      await page.keyboard.press("Escape");
+      await shows(10);
+      await type(10, "0");
+      await page.keyboard.press("Enter");
+      await shows(0);
+
+      await type(0, "20");
+      await press(page, by, dialog.getByRole("button", { name: /^Datum ändern/ }));
+      const dates = page.getByRole("dialog", { name: "Was steht auf der Packung?" });
+      await expect(dates).toBeVisible();
+      await dates.getByRole("button", { name: "Schließen" }).click();
+      await shows(20);
+      // The size of a pack is typed the same way.
+      await named("6").click();
+      await field.selectText();
+      await page.keyboard.type("10");
+      await press(page, by, named("Eins mehr pro Packung"));
+      await shows(11);
+      await type(20, "17");
+      await press(page, by, named("Schließen"));
+      await expect(dialog).toBeHidden();
+    });
+  }

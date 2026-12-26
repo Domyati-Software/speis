@@ -22,13 +22,13 @@ export function AccountHint({ redirect }: { redirect?: string }) {
     <p className="m-0 text-center text-note font-semibold leading-snug text-ink-2">
       {t("account.signedInAs", { email: maskEmail(me.email) })}
       <span aria-hidden="true"> · </span>
-      <span className="whitespace-nowrap">
+      <span className="whitespace-nowrap max-[20rem]:whitespace-normal">
         {t("account.missing")}{" "}
         <button
           type="button"
           aria-busy={leaving}
           onClick={() => void switchAccount()}
-          className="pressable action-text -my-3 aria-busy:opacity-50"
+          className="pressable action-text -my-3 max-[20rem]:my-0 aria-busy:opacity-50"
         >
           {t("account.switch")}
         </button>

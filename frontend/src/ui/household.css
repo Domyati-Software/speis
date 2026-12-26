@@ -205,6 +205,11 @@
     display: grid;
     grid-template-columns: 1.5fr 1fr;
   }
+  @media (width < 20rem) {
+    .receipt-options {
+      grid-template-columns: 1fr;
+    }
+  }
   .receipt-mail {
     grid-column: 1 / -1;
   }

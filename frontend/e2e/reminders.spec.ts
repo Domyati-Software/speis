@@ -216,7 +216,8 @@ test("configuring expiry warning days persists across reload", async ({ page }) 
   await custom.fill("7");
   await expect(page.getByRole("alert")).toHaveText("Dieser Tag ist schon ausgewählt.");
   await expect(save).toBeDisabled();
-  await custom.fill("5");
+  // A long entry loses its zeros, never a digit that counts.
+  await custom.fill("000005");
   await save.click();
   await expect(custom).toBeHidden();
 

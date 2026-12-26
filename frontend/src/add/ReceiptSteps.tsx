@@ -28,9 +28,9 @@ export function ReceiptSteps({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex min-h-12 w-full items-center gap-2 px-3.5 py-2 text-left text-sm font-bold"
+        className="flex min-h-12 w-full items-center gap-2 px-3.5 py-2 text-left text-sm font-bold max-[15rem]:flex-wrap"
       >
-        <span id={titleId} className="min-w-0 flex-1 font-extrabold">
+        <span id={titleId} className="min-w-0 flex-1 font-extrabold max-[15rem]:basis-full">
           {t("add.receipt.steps.title")}
         </span>
         <span className="tabular-nums">
@@ -48,12 +48,12 @@ export function ReceiptSteps({
               <li key={kind} className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-sm font-extrabold"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-sm font-extrabold max-[20rem]:size-[1.75em]"
                 >
                   {done ? <Icon name="check" size={16} strokeWidth={2.6} /> : index + 1}
                 </span>
                 <div className="min-w-0 flex-1 pt-0.5">
-                  <div className="flex items-baseline justify-between gap-2 text-sm font-extrabold">
+                  <div className="flex items-baseline justify-between gap-x-2 text-sm font-extrabold max-[20rem]:flex-wrap">
                     <span className="min-w-0">{t(`add.receipt.steps.${kind}Title`)}</span>
                     <span className="shrink-0 tabular-nums">
                       {done

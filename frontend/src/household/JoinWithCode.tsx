@@ -31,8 +31,8 @@ export function JoinWithCode({
       <label htmlFor={id} className="section-label">
         {t("invite.enterCode")}
       </label>
-      <div className="flex gap-2">
-        <div className="field min-w-0 flex-1">
+      <div className="flex gap-2 max-[20rem]:flex-wrap">
+        <div className="field min-w-0 flex-1 max-[20rem]:basis-full">
           <input
             id={id}
             value={code}

@@ -149,7 +149,7 @@ export function Leave({ household }: { household: Household }) {
         type="button"
         disabled={blocked}
         onClick={() => void leave()}
-        className="pressable flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card text-base font-extrabold text-danger-ink disabled:text-ink-2"
+        className="pressable flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border-[1.5px] border-line bg-card px-3.5 text-base [overflow-wrap:anywhere] font-extrabold text-danger-ink disabled:text-ink-2"
       >
         <Icon name="logout" />
         {t("household.leave.button", { name: household.name })}

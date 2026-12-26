@@ -259,7 +259,7 @@ function ConfirmFoodRemoval({
           {t(removalError(remove.data))}
         </p>
       )}
-      <div className="flex gap-2">
+      <div className="flex gap-2 max-[20rem]:flex-wrap">
         <button
           type="button"
           disabled={remove.isPending}
@@ -322,7 +322,7 @@ function FoodHeader({
     );
   }
   return (
-    <header className="flex items-center gap-3.5 rounded-3xl bg-panel px-4 py-5 sm:px-6">
+    <header className="flex items-center gap-3.5 rounded-3xl bg-panel px-4 py-5 max-[20rem]:flex-wrap max-[20rem]:justify-between sm:px-6">
       {food ? (
         <EditableFoodTile
           householdId={householdId}
@@ -346,7 +346,7 @@ function FoodHeader({
           homemade={homemade}
         />
       )}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-[20rem]:order-last max-[20rem]:basis-full">
         <h1 className="detail-title hyphens-auto">{name(names)}</h1>
         <div className="mt-1 text-sm font-bold text-ink-2 [overflow-wrap:anywhere]">{subtitle}</div>
       </div>

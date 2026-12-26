@@ -1,6 +1,7 @@
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { Icon } from "./Icon";
 import { Replay } from "./Replay";
+import { roomFor, withoutSpareZeros } from "./roomFor";
 
 const styles = {
   default: {
@@ -12,7 +13,7 @@ const styles = {
   compact: {
     container: "gap-1",
     button: "size-11 rounded-full text-brand-ink pointer-hover:bg-chip",
-    count: "w-5 text-lg",
+    count: "w-5 text-lg max-[20rem]:w-auto max-[20rem]:min-w-5",
     icon: 18,
   },
   pill: {
@@ -48,17 +49,26 @@ export function Stepper({
 }) {
   const { container, button, count, icon } = styles[size];
   const step = `pressable flex items-center justify-center disabled:opacity-40 ${button}`;
-  const [draft, setDraft] = useState<string | null>(null);
+  /** What is being typed, and the number that Escape and an empty field bring back. */
+  const [typing, setTyping] = useState<{ draft: string; before: number } | null>(null);
+  /** The size of the field that was just left. The number keeps it, so the button that a finger is
+   * already on does not move away from under it. */
+  const [left, setLeft] = useState<CSSProperties>();
   const tick = <Tick value={value} />;
 
-  const commit = () => {
-    if (draft === null) return;
-    const parsed = Number.parseInt(draft, 10);
-    setDraft(null);
-    if (!Number.isNaN(parsed)) {
-      const clamped = Math.min(max, Math.max(min, parsed));
-      if (clamped !== value) onChange(clamped);
-    }
+  /** The number follows the typing, so leaving the field changes nothing around it. The field always
+   * shows the number that would be saved: too much turns into the most there can be at once, and too
+   * little empties the field, which then shows the number from before in grey. */
+  const type = (typed: string, before: number) => {
+    const number = Number(typed);
+    const draft = number > max ? String(max) : number < min ? "" : withoutSpareZeros(typed);
+    setTyping({ draft, before });
+    const next = draft === "" ? before : Number(draft);
+    if (next !== value) onChange(next);
+  };
+  const leave = ({ offsetWidth, offsetHeight }: HTMLElement) => {
+    setLeft({ minWidth: offsetWidth, minHeight: offsetHeight });
+    setTyping(null);
   };
 
   return (
@@ -73,36 +83,43 @@ export function Stepper({
         <Icon name="minus" size={icon} />
       </button>
       {children ??
-        (editable && draft !== null ? (
+        (editable && typing ? (
           <input
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
             aria-label={label}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value.replace(/\D/g, ""))}
-            onBlur={commit}
+            value={typing.draft}
+            placeholder={String(typing.before)}
+            onChange={(event) => type(event.target.value.replace(/\D/g, ""), typing.before)}
+            onBlur={(event) => leave(event.currentTarget)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") commit();
+              if (event.key === "Enter") leave(event.currentTarget);
               if (event.key === "Escape") {
                 event.preventDefault();
-                setDraft(null);
+                leave(event.currentTarget);
+                if (typing.before !== value) onChange(typing.before);
               }
             }}
             ref={(el) => el?.focus()}
-            className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none ${size === "pill" ? "" : count}`}
+            style={{ minWidth: roomFor(typing.draft || String(typing.before)) }}
+            className={`w-12 rounded-lg border-[1.5px] border-brand bg-card px-1 text-center text-base font-extrabold tabular-nums outline-none placeholder:text-ink-2 ${size === "pill" ? "" : count}`}
           />
         ) : editable ? (
           <button
             type="button"
-            onClick={() => setDraft(String(value))}
+            onClick={() => setTyping({ draft: String(value), before: value })}
             aria-live="polite"
+            style={left}
             className={`pressable min-h-9 rounded-lg bg-track/70 px-2 text-center font-extrabold tabular-nums pointer-hover:bg-track ${count}`}
           >
             {tick}
           </button>
         ) : (
-          <span aria-live="polite" className={`text-center font-extrabold tabular-nums ${count}`}>
+          <span
+            aria-live="polite"
+            className={`whitespace-nowrap text-center font-extrabold tabular-nums ${count}`}
+          >
             {tick}
           </span>
         ))}

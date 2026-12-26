@@ -58,9 +58,9 @@ export function useVariantLabel(): (
 
 const TILE_SIZE = {
   sm: { className: "size-[34px] rounded-lg text-note", showLabel: false },
-  md: { className: "size-[38px] rounded-xl text-sm", showLabel: false },
+  md: { className: "size-[38px] rounded-xl text-sm max-[20rem]:text-note", showLabel: false },
   lg: { className: "size-11 rounded-xl text-control", showLabel: false },
-  xl: { className: "size-14 rounded-2xl text-lg", showLabel: true },
+  xl: { className: "size-14 rounded-2xl text-lg max-[20rem]:text-lead", showLabel: true },
   category: { className: "size-12 rounded-xl text-lead", showLabel: false },
   /** The food a sheet is about, in its header. */
   sheet: { className: "size-12 rounded-2xl text-lead", showLabel: false },
@@ -230,7 +230,7 @@ function badgeClass(badge: ExpiryBadge): string {
 export function Pill({ badge, children }: { badge: ExpiryBadge; children?: ReactNode }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${children ? "max-w-full [overflow-wrap:anywhere]" : "whitespace-nowrap"} ${badgeClass(badge)}`}
+      className={`inline-flex items-center gap-1 border-[1.5px] px-[9px] py-[3px] text-xs font-extrabold ${children ? "max-w-full rounded-3xl [overflow-wrap:anywhere]" : "whitespace-nowrap rounded-full"} ${badgeClass(badge)}`}
     >
       {badge.check && <Icon name="eye" size={12} />}
       {children ?? badge.label}
@@ -314,9 +314,9 @@ export function ExpiryText({ item }: { item: DatedItem }) {
 export function ExpiryStack({ item }: { item: DatedItem }) {
   const badge = useBadge()(item);
   return (
-    <span className="flex shrink-0 flex-col items-end gap-[3px]">
+    <span className="flex max-w-full shrink-0 flex-col items-end gap-[3px] max-[20rem]:shrink">
       {badge.caption && (
-        <span className="max-w-[104px] text-right text-xs font-semibold leading-tight text-ink-2">
+        <span className="max-w-[104px] text-right text-xs max-[20rem]:max-w-none font-semibold leading-tight text-ink-2">
           {badge.caption}
         </span>
       )}
@@ -343,7 +343,7 @@ export function HomeExpiry({ item }: { item: DatedItem }) {
   // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
   const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
   return (
-    <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
+    <span className="mr-2 inline-flex max-w-full items-center gap-1.5 align-middle max-[23rem]:flex-wrap">
       {caption && <span className={spelled}>{short ? <ShortBestBefore /> : caption}</span>}
       <Pill badge={badge} />
     </span>
@@ -491,7 +491,7 @@ export function SectionTitle({
     );
   }
   return (
-    <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3">
+    <div className="mx-0.5 flex items-center justify-between gap-2 text-ink-3 max-[20rem]:flex-wrap">
       <h2 className="section-title flex items-center gap-2 [overflow-wrap:anywhere]">{title}</h2>
       {aside}
     </div>
@@ -540,7 +540,7 @@ export function Segmented<T extends string>({
   wrap?: boolean;
 }) {
   const layout = !wrap
-    ? "flex"
+    ? "flex max-[20rem]:flex-wrap"
     : options.length > 3
       ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))]"
       : "flex flex-wrap";
@@ -557,7 +557,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(option.value)}
-            className={`pressable flex items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${wrap ? "min-w-11 max-w-full flex-auto [overflow-wrap:anywhere]" : "min-w-0 flex-1"} ${size === "lg" ? "min-h-[46px] text-control" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
+            className={`pressable flex items-center justify-center gap-1.5 rounded-xl px-2 font-bold ${wrap ? "min-w-11 max-w-full flex-auto [overflow-wrap:anywhere]" : "min-w-0 flex-1 max-[20rem]:flex-auto"} ${size === "lg" ? "min-h-[46px] text-control" : "min-h-11 text-sm"} ${on ? `bg-thumb text-brand-ink shadow-[0_1px_3px_rgba(30,38,33,.14)] ${option.className ?? ""}` : "text-ink-3"}`}
           >
             {option.label}
           </button>

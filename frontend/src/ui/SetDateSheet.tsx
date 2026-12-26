@@ -103,7 +103,7 @@ export function SetDateSheet({
     <Sheet title={t("flows.setDate.title")} subtitle={line} onClose={onClose} toasts>
       <div className="flex flex-col gap-[13px] overflow-y-auto">
         {total > 1 && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5 max-[20rem]:flex-wrap">
             <span className="text-base font-extrabold">{t("flows.setDate.howMany")}</span>
             <Stepper
               value={units}
@@ -133,7 +133,7 @@ export function SetDateSheet({
               type="button"
               aria-label={t("flows.setDate.prevMonth")}
               onClick={() => shift(-1)}
-              className="pressable flex h-9 w-11 items-center justify-center rounded-xl text-ink-3"
+              className="pressable flex h-9 w-11 max-[20rem]:h-11 items-center justify-center rounded-xl text-ink-3"
             >
               <Icon name="back" size={18} />
             </button>
@@ -144,7 +144,7 @@ export function SetDateSheet({
               type="button"
               aria-label={t("flows.setDate.nextMonth")}
               onClick={() => shift(1)}
-              className="pressable flex h-9 w-11 items-center justify-center rounded-xl text-ink-3"
+              className="pressable flex h-9 w-11 max-[20rem]:h-11 items-center justify-center rounded-xl text-ink-3"
             >
               <Icon name="chevronRight" size={18} />
             </button>

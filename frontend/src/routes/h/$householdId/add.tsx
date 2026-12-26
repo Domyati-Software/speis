@@ -638,7 +638,10 @@ function Unpack({
       )}
       <SyncStatus inline />
       {(waiting.length > 0 || mail.failures.length > 0) && !draft && (
-        <div className="max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 lg:border-b lg:border-line lg:px-6 lg:pt-4">
+        // On a phone the camera leaves no room for them beside the search.
+        <div
+          className={`max-h-[40dvh] shrink-0 overflow-y-auto px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 ${scanning ? "max-lg:hidden" : ""} lg:border-b lg:border-line lg:px-6 lg:pt-4`}
+        >
           <FailedReceiptMail
             mail={mail}
             onImport={(files) => handleReceiptFiles(files, true)}

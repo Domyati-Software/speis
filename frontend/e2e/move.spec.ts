@@ -1,9 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
+  boxOf,
   centerCard,
   day,
+  finger,
   foodId,
   fridge,
+  middleOf,
   sendCommands,
   signIn,
   stopClock,
@@ -96,6 +99,202 @@ test("a long press on a card opens the move sheet, and so does a right click", a
   await expect(page.getByRole("heading", { name: "Vorratskammer" })).toBeVisible();
 });
 
+/** Holds a finger or the mouse on a card of Home at the very place where the move sheet then shows
+ * the freezer. */
+async function overTheFreezer(page: Page) {
+  const id = await signIn(page);
+  const location = await fridge(page, id);
+  const names = ["Milch", "Butter", "Joghurt", "Eier", "Tomaten"];
+  const foods = await Promise.all(names.map((name) => foodId(page, id, name)));
+  await sendCommands(
+    page,
+    id,
+    foods.map((food_id, i) => ({
+      type: "add",
+      food_id,
+      location_id: location,
+      expires_on: day(i + 1),
+      date_kind: "best_before",
+      units: 1,
+    })),
+  );
+  await page.reload();
+  const card = page.getByRole("link", { name: /^Joghurt / });
+  const sheet = page.getByRole("dialog", { name: "Wohin mit Joghurt?" });
+  const freezer = sheet.getByRole("button", { name: "Gefrierfach" });
+  await card.click({ button: "right" });
+  const { y } = middleOf(await boxOf(freezer));
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  // The sheet stands at the bottom, so a shorter phone brings the freezer up to the card.
+  const at = middleOf(await boxOf(card));
+  await page.setViewportSize({ width: 390, height: Math.round(844 - y + at.y) });
+
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/commands")) sent.push(request.postData() ?? "");
+  });
+  /** The lift has done nothing: the sheet still asks, and the food is where it was. */
+  const untouched = async () => {
+    // A click that the lift brings comes before the browser draws the next picture.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+    await expect(sheet.getByText("Jetzt: Kühlschrank")).toBeVisible();
+    expect(sent).toEqual([]);
+  };
+  return { card, sheet, freezer, at, sent, untouched };
+}
+
+test("a finger that lifts after a long press chooses nothing in the sheet under it", async ({
+  page,
+}) => {
+  const { card, sheet, freezer, at, sent, untouched } = await overTheFreezer(page);
+  const touch = await finger(page);
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  await touch.up();
+  await untouched();
+
+  // The next tap is a new one and works at once.
+  await sheet.getByRole("button", { name: "Schließen" }).tap();
+  await expect(sheet).toBeHidden();
+  await expect(card).toBeFocused();
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  await touch.up();
+  await freezer.tap();
+  await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test("a finger that wanders after a long press leaves the move sheet as it is", async ({
+  page,
+}) => {
+  const { freezer, at, untouched } = await overTheFreezer(page);
+  const touch = await finger(page);
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  for (const x of [40, 80, 120]) await touch.move({ x: at.x - x, y: at.y });
+  await touch.up();
+  await untouched();
+});
+
+test("after a long press that the browser takes away, the next tap and Enter work at once", async ({
+  page,
+}) => {
+  const { card, sheet, freezer, at, sent, untouched } = await overTheFreezer(page);
+  const touch = await finger(page);
+  await touch.down(at);
+  await expect(freezer).toBeVisible();
+  await touch.cancel();
+  await untouched();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/food\//);
+  await page.goBack();
+  await card.click({ button: "right" });
+  await expect(sheet).toBeVisible();
+  await freezer.tap();
+  await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+test("a mouse button that lifts after a long press chooses nothing, and the keys work after it", async ({
+  page,
+}) => {
+  const { card, sheet, freezer, at, sent, untouched } = await overTheFreezer(page);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await expect(freezer).toBeVisible();
+  await page.mouse.up();
+  await untouched();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/food\//);
+  await page.goBack();
+  await card.click({ button: "right" });
+  await freezer.click();
+  await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+  await expect.poll(() => sent.length).toBe(1);
+});
+
+/** A finger, the mouse or a pen. Each goes down and up on its own, also while another is down. */
+async function hand(page: Page, kind: "finger" | "mouse" | "pen") {
+  if (kind === "finger") return finger(page);
+  const cdp = await page.context().newCDPSession(page);
+  let at = { x: 0, y: 0 };
+  const send = (type: "mousePressed" | "mouseReleased") =>
+    cdp.send("Input.dispatchMouseEvent", {
+      type,
+      ...at,
+      button: "left",
+      clickCount: 1,
+      pointerType: kind,
+    });
+  return {
+    down: (to: typeof at) => {
+      at = to;
+      return send("mousePressed");
+    },
+    up: () => send("mouseReleased"),
+  };
+}
+
+for (const [holding, other] of [
+  ["finger", "mouse"],
+  ["finger", "pen"],
+  ["mouse", "finger"],
+  ["pen", "finger"],
+] as const) {
+  test(`a ${holding} that lifts chooses nothing after a ${other} pressed the sheet`, async ({
+    page,
+  }) => {
+    const { sheet, freezer, at, sent, untouched } = await overTheFreezer(page);
+    const [first, second] = [await hand(page, holding), await hand(page, other)];
+    const title = async () => middleOf(await boxOf(sheet.getByText("Wohin mit Joghurt?")));
+    await first.down(at);
+    await expect(freezer).toBeVisible();
+    await second.down(await title());
+    await second.up();
+    await first.up();
+    await untouched();
+
+    await first.down(await title());
+    await first.up();
+    await second.down(middleOf(await boxOf(freezer)));
+    await second.up();
+    await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+    await expect.poll(() => sent.length).toBe(1);
+  });
+}
+
+for (const by of ["mouse", "pen", "Enter"] as const) {
+  test(`${by} chooses a place while the finger that opened the sheet is still down`, async ({
+    page,
+  }) => {
+    const { freezer, at, sent } = await overTheFreezer(page);
+    const touch = await finger(page);
+    await touch.down(at);
+    await expect(freezer).toBeVisible();
+    if (by === "Enter") {
+      await freezer.focus();
+      await page.keyboard.press("Enter");
+    } else {
+      const other = await hand(page, by);
+      await other.down(middleOf(await boxOf(freezer)));
+      await other.up();
+    }
+    await expect(page.getByText("Joghurt: jetzt Gefrierfach")).toBeVisible();
+    // The sheet is gone, and the lift opens nothing on the page below it either.
+    await touch.up();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r))));
+    await expect(page).toHaveURL(/\/h\/[^/]+$/);
+    await expect.poll(() => sent.length).toBe(1);
+  });
+}
+
 test("slow inventory taps open details, with actions on a separate button", async ({ page }) => {
   const id = await signIn(page);
   const food = await foodId(page, id, "Joghurt");
@@ -174,14 +373,16 @@ test("a stock row stays readable on a narrow phone", async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto(`/h/${householdId}/inventory`);
     const row = page.getByRole("link", { name: /^Hackfleisch/ });
-    const name = await row.getByText("Hackfleisch", { exact: true }).boundingBox();
-    const badge = await row.getByText("Morgen", { exact: true }).boundingBox();
-    const box = await row.boundingBox();
-    if (!name || !badge || !box) throw new Error("The row is not on the page");
-    expect(name.height, `one line of name at ${width} px`).toBeLessThan(30);
-    expect(badge.x + badge.width, `the whole badge at ${width} px`).toBeLessThanOrEqual(
-      box.x + box.width,
-    );
+    // The list draws its rows anew when the fresh stock arrives, also between two of these.
+    await expect(async () => {
+      const name = await boxOf(row.getByText("Hackfleisch", { exact: true }));
+      const badge = await boxOf(row.getByText("Morgen", { exact: true }));
+      const box = await boxOf(row);
+      expect(name.height, `one line of name at ${width} px`).toBeLessThan(30);
+      expect(badge.x + badge.width, `the whole badge at ${width} px`).toBeLessThanOrEqual(
+        box.x + box.width,
+      );
+    }).toPass({ timeout: 10_000 });
   }
 });
 
