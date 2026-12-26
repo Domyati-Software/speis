@@ -295,7 +295,7 @@ export function ExpiryText({ item }: { item: DatedItem }) {
       ? `${kind} ${badge.caption}`
       : badge.caption
     : useBy
-      ? t("badge.useBy")
+      ? t("badge.useByInline")
       : !short && kind;
   return (
     <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 hyphens-auto [overflow-wrap:anywhere]">

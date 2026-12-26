@@ -1126,6 +1126,7 @@
   "badge": {
     "bestBeforeShort": "best before",
     "useBy": "Use by",
+    "useByInline": "use by",
     "bestBeforeLong": "best before",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",

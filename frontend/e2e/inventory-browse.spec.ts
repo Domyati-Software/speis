@@ -389,7 +389,7 @@ for (const view of ["Liste", "Bilder"] as const)
     await page.goto(`/h/${id}/inventory`);
     await expect(row(page, "Quark")).toBeVisible();
     expect.soft(await seen(row(page, "Quark"))).toContain("~2 days best before, estimated");
-    expect.soft(await seen(row(page, "Salmon"))).toContain("~2 days Use by, estimated");
+    expect.soft(await seen(row(page, "Salmon"))).toContain("~2 days use by, estimated");
   });
 
 for (const view of ["Liste", "Bilder"] as const)
