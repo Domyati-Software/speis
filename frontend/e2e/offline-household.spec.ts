@@ -307,7 +307,7 @@ const saveAsEarlierVersion = (page: Page, profile: { lists: string[] } | "failed
               const households = profile.lists.map((id) => ({ ...data.households[0], id }));
               return [{ queryKey, state: { status: "success", data: { ...data, households } } }];
             });
-            const copy = { buster: "6", timestamp: Date.now(), clientState: { queries } };
+            const copy = { buster: "7", timestamp: Date.now(), clientState: { queries } };
             saved.put(JSON.stringify(copy), `speis.cache.${account}`);
           };
           transaction.onabort = () => reject(transaction.error);
