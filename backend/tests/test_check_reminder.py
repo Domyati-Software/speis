@@ -1,6 +1,6 @@
 """The fridge check reminder a member asks for after a shop, at a time they choose."""
 
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -79,7 +79,8 @@ def test_the_next_reminder_time_is_the_first_one_still_ahead(
 
 
 def now() -> datetime:
-    return datetime.now(BERLIN)
+    """In UTC, as an hour ahead on Berlin's clock is no hour later while the clocks change."""
+    return datetime.now(UTC)
 
 
 def old(home: Home, food: str = MILK, **fields: Any) -> dict[str, Any]:
@@ -243,7 +244,7 @@ async def test_a_reminder_due_with_an_expiry_warning_arrives_as_one_push(
     make_user: MakeUser, sessions: Sessions, pushes: FakePush
 ) -> None:
     anna = await english(make_user)
-    at = await booked(anna)
+    at = (await booked(anna)).astimezone(BERLIN)
     # Her daily reminder falls on the same minute, and the pudding expires that day.
     await anna.client.put("/api/me", json={"digest_times": [at.strftime("%H:%M")]})
     await anna.send(
@@ -273,7 +274,7 @@ async def test_the_weekly_fridge_check_waits_a_week_after_a_requested_one(
 ) -> None:
     anna = await english(make_user)
     await anna.send(old(anna, PUDDING))
-    at = await booked(anna)
+    at = (await booked(anna)).astimezone(BERLIN)
     next_morning = datetime.combine(at.date() + timedelta(days=1), time(8, 30), BERLIN)
 
     assert await send_due(sessions, at, pushes) == 1
