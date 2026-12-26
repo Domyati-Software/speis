@@ -153,11 +153,16 @@ def counted(price: str | None, count: str | None, amount: str | None) -> bool:
     return int(count) * cents(price) == cents(amount)
 
 
+def _digits_apart(a: int, b: int) -> int:
+    width = max(len(str(a)), len(str(b)))
+    return sum(x != y for x, y in zip(str(a).zfill(width), str(b).zfill(width), strict=True))
+
+
 def stated_count(
     amount: str, price: str | None, count: str | None, *, photo: bool = True
 ) -> int | None:
     """Prefer exact arithmetic on photos. A legible count can survive a lost amount
-    or a misread unit price. Text receipts keep their printed count."""
+    or one misread digit in a price. Text receipts keep their printed count."""
     if not photo and count:
         return units(int(count))
     printed = int(count) if count and len(count) <= len(str(MAX_UNITS)) else 0
@@ -168,16 +173,14 @@ def stated_count(
     # Exact division also confirms the count when all three numbers agree.
     if each > 0 and paid % each == 0 and 1 <= paid // each <= MAX_UNITS:
         return paid // each
+    if printed and each > 0 and _digits_apart(printed * each, paid) == 1:
+        return printed
     if not printed or paid % printed:
         return None
-    if printed >= 10 and each > 0:
-        # A run of digits can divide the amount by accident, e.g. 258 on 2.58.
-        # Require the implied unit price to be within one misread digit.
-        inferred = paid // printed
-        width = max(len(str(each)), len(str(inferred)))
-        digits = zip(str(each).zfill(width), str(inferred).zfill(width), strict=True)
-        if sum(a != b for a, b in digits) > 1:
-            return None
+    # A run of digits can divide the amount by accident, e.g. 258 on 2.58.
+    # Require the implied unit price to be within one misread digit.
+    if printed >= 10 and each > 0 and _digits_apart(each, paid // printed) > 1:
+        return None
     return printed
 
 

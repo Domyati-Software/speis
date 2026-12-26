@@ -287,6 +287,9 @@ def test_a_photo_uses_the_printed_arithmetic_to_recover_the_count(text: str) -> 
         ("5", "0,35", "1,05 A", 3),
         ("12", "1,20", "15,48 A", 12),
         ("258", "1,20", "2,58 A", 1),
+        ("2", "1,29", "2,53 A", 2),
+        ("3", "0,89", "2,57 A", 3),
+        ("7", "1,29", "2,53 A", 1),
     ],
 )
 def test_a_photo_retains_a_plausible_count_when_one_price_is_lost_or_wrong(

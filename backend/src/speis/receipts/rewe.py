@@ -210,12 +210,13 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
     gaps: deque[int] = deque()
 
     def detached(amount: str) -> None:
-        # A price below an empty row belongs there, even past another priced product.
         # A price above the very first item means the column starts one row early.
-        if gaps:
-            amounts.insert(gaps.popleft(), amount)
-        else:
+        if not gaps:
             amounts.append(amount)
+        # A price below empty rows belongs to the first of them. Past a priced product it
+        # may also be that product's own, with the column one row low, so the gap stays.
+        elif not any(own for _, own, _ in entries[gaps[0] :]):
+            amounts.insert(gaps.popleft(), amount)
 
     for line in lines:
         if count := rules.quantity.fullmatch(line):

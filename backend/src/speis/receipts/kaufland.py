@@ -24,6 +24,7 @@ _QUANTITY = rf"(?:{_COUNT}|\d+[,.]\d{{3}}\s+kg)"
 _COUNT_ONLY = re.compile(rf"(?P<text>.*?\S)\s+{_COUNT}")
 _HEADER = re.compile(r"Preis\s+EUR", re.I)
 _TOTAL = re.compile(rf"Summe\s+(?P<amount>{_AMOUNT})", re.I)
+_TAXED = re.compile(rf".*{_AMOUNT}\s*[AB]")
 _DISCOUNT = re.compile(r".*\s+(-\d+[,.]\d\d)")
 
 
@@ -48,11 +49,22 @@ def parse_kaufland_photo(text: str) -> ParsedReceipt:
         item, quantity = _PHOTO
         for i, line in enumerate(lines):
             continuation = quantity.fullmatch(line)
-            if continuation or item.fullmatch(line):
+            # Opening hours such as 7.00 - 22.00 look like an amount without its tax letter.
+            if continuation or (item.fullmatch(line) and _TAXED.fullmatch(line)):
                 start = i - 1 if i and continuation else i
                 text = "\n".join(["Preis EUR", *lines[start:]])
                 break
     return parse_kaufland(text, photo=True)
+
+
+def _name_above(lines: list[str], i: int, item: re.Pattern[str], quantity: re.Pattern[str]) -> bool:
+    """Whether line `i` is a name whose count or weight is on the next line. It can end in a
+    size that looks like an amount, `Fritz-Kola 0,33`, but then has no tax letter."""
+    line = lines[i]
+    row = quantity.fullmatch(lines[i + 1]) if i + 1 < len(lines) else None
+    if not row or _DISCOUNT.fullmatch(line) or quantity.fullmatch(line):
+        return False
+    return not item.fullmatch(line) or bool(row["amount"] and not _TAXED.fullmatch(line))
 
 
 def parse_kaufland(text: str, *, photo: bool = False) -> ParsedReceipt:
@@ -71,15 +83,15 @@ def parse_kaufland(text: str, *, photo: bool = False) -> ParsedReceipt:
             # K Card discounts have no tax letter even on PDFs.
             observed += cents(discount[1])
             continue
+        if _name_above(lines, i, item, quantity):
+            continue
         if row := quantity.fullmatch(line):
-            if not i or item.fullmatch(lines[i - 1]):
+            if not i or not _name_above(lines, i - 1, item, quantity):
                 continue
             name = lines[i - 1]
         elif row := (photo and _COUNT_ONLY.fullmatch(line)) or item.fullmatch(line):
             name = row["text"]
-        elif (
-            photo and named(line) and not (i + 1 < len(lines) and quantity.fullmatch(lines[i + 1]))
-        ):
+        elif photo and named(line):
             name = line.split("  ", 1)[0]
         else:
             continue

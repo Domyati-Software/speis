@@ -632,6 +632,7 @@ async def test_idle_photo_expiry_retries_even_while_mail_cleanup_is_blocked(
     scanned = await scan(anna, jpeg())
     await anna.send(command("take_receipt", receipt_id=scanned["waiting_id"]))
     blocked = asyncio.Event()
+    mail_started = asyncio.Event()
     cleaned = asyncio.Event()
     calls = 0
 
@@ -643,6 +644,7 @@ async def test_idle_photo_expiry_retries_even_while_mail_cleanup_is_blocked(
             cleaned.set()
 
     async def stalled_mail(db: AsyncSession) -> None:
+        mail_started.set()
         await blocked.wait()
 
     async def fail_once(db: AsyncSession) -> float | None:
@@ -662,5 +664,6 @@ async def test_idle_photo_expiry_retries_even_while_mail_cleanup_is_blocked(
     monkeypatch.setattr(inbound, "expire_photos", fail_once)
     worker = inbound.forget_old_receipts_hourly(MagicMock(get_session=session))
     async with asyncio.timeout(4), worker(MagicMock()):
+        await mail_started.wait()
         await cleaned.wait()
     assert calls >= 3

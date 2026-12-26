@@ -791,21 +791,21 @@ def forget_old_receipts_hourly(
     """Run the two cleanups independently so slow or failed mail cleanup never delays
     the next photo expiry. Both operations are safe to run on every worker."""
 
-    async def run(cleanup: Callable[[AsyncSession], Awaitable[float | None]]) -> None:
+    async def run(cleanup: Callable[[AsyncSession], Awaitable[float | None]], retry: float) -> None:
         while True:
             try:
                 async with alchemy.get_session() as db, db.begin():
                     delay = await cleanup(db)
             except Exception as error:
                 logger.error("%s failed (%s)", cleanup.__name__, type(error).__name__)
-                delay = CLEANUP_RETRY_SECONDS
+                delay = retry
             await anyio.sleep(CLEANUP_SECONDS if delay is None else min(delay, CLEANUP_SECONDS))
 
     @asynccontextmanager
     async def lifespan(_: Litestar) -> AsyncIterator[None]:
         async with anyio.create_task_group() as tasks:
-            tasks.start_soon(run, forget_old_receipts)
-            tasks.start_soon(run, expire_photos)
+            tasks.start_soon(run, forget_old_receipts, CLEANUP_SECONDS)
+            tasks.start_soon(run, expire_photos, CLEANUP_RETRY_SECONDS)
             yield
             tasks.cancel_scope.cancel()
 

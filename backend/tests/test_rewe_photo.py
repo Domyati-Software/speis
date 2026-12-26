@@ -388,7 +388,6 @@ def test_a_lost_deposit_price_can_explain_the_difference() -> None:
 @pytest.mark.parametrize(
     "rows",
     [
-        "BUTTER  1,99 B\nKAESE\nMILCH  0,99 B\n 4,49 B",
         "BUTTER  1,99 B\nKAESE\n 4,49 B\nMILCH  0,99 B",
         "1,99 B\nBUTTER  4,49 B\nKAESE  0,99 B\nMILCH",
     ],
@@ -397,6 +396,16 @@ def test_detached_prices_fill_gaps_without_swapping_two_items(rows: str) -> None
     receipt = parse_rewe_photo(f"REWE\nEUR\n{rows}\nSUMME EUR 7,47")
     assert [line.unit_price_cents for line in receipt.lines] == [199, 449, 99]
     assert receipt.price_note is receipt.missing is None
+
+
+def test_a_loose_price_past_a_priced_product_is_not_guessed() -> None:
+    """It is KAESE's own, or MILCH's with the price column one row low."""
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\nBUTTER  1,99 B\nKAESE\nMILCH  4,49 B\n 0,99 B\nSUMME EUR 7,47"
+    )
+    assert receipt.lines[1].amount_cents is None
+    assert receipt.price_note == UnreadPrices(1)
+    assert [receipt.stock_price(line) for line in receipt.lines] == [None] * 3
 
 
 def test_a_loose_total_above_summe_is_not_the_amount_of_the_last_item() -> None:

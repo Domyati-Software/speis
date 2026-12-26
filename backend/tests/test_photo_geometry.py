@@ -949,3 +949,29 @@ def test_a_balanced_reread_can_fix_a_name_only_with_the_same_total(
         assert _parsed(scan) == [("TESTNUDELN", 129), ("MILCH", 199)]
     else:
         assert _parsed(scan) == [("NUDELN", None), ("MILCH", 199)]
+
+
+@pytest.mark.parametrize(
+    ("name", "amount", "posten"),
+    [("Testnudeln", "1,09 A", True), ("Nudeln", "1,18 A", False)],
+    ids=["a new name with no better counts", "a claim that something is missing"],
+)
+def test_an_incomplete_reread_without_better_evidence_keeps_the_first_rows(
+    monkeypatch: pytest.MonkeyPatch, name: str, amount: str, posten: bool
+) -> None:
+    stretch = _paper_read((amount, "1,99 A"))
+
+    def printed(read: photo.Read) -> photo.Read:
+        boxes = [box for box in read.boxes if posten or not box[0].startswith("Posten")]
+        return photo.Read(boxes, read.score)
+
+    def read(crop: Image.Image) -> photo.Read:
+        result = stretch(crop)
+        result.boxes[2] = (name, result.boxes[2][1])
+        return printed(result)
+
+    monkeypatch.setattr(photo, "ocr", read)
+    scan = photo.close_read(
+        Image.new("RGB", (600, 1600)), printed(_stacked_letters(header=not posten))
+    )
+    assert _parsed(scan) == [("NUDELN", None), ("MILCH", 199)]

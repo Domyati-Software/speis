@@ -45,10 +45,22 @@ def test_a_size_on_a_wrapped_pdf_name_is_not_the_amount(name: str) -> None:
     assert receipt.total_cents == 238 and receipt.missing is receipt.price_note is None
 
 
+@pytest.mark.parametrize("name", ["Fritz-Kola 0,33", "Coca-Cola Zero 1,25L"])
+def test_a_size_on_a_wrapped_name_is_not_the_amount_on_a_photo(name: str) -> None:
+    receipt = parse_receipt(
+        f"Kaufland\nPreis EUR\nMilch  1,19\n{name}\n2 * 1,29  2,58 B\nSumme  3,77", PHOTO_PARSERS
+    )
+    assert receipt.lines == [
+        ReceiptLine("MILCH", "MILCH", 1, 119),
+        ReceiptLine(name.upper(), name.upper(), 2, 129),
+    ]
+    assert receipt.missing is receipt.price_note is None
+
+
 @pytest.mark.parametrize("first", ["", "Milch  1,19 B\n"])
 def test_a_lost_kaufland_header_does_not_add_the_address_or_a_notice(first: str) -> None:
     receipt = parse_receipt(
-        f"Kaufland - Musterweg 1\n12345 Teststadt\nDE123456789\n{first}"
+        f"Kaufland - Musterweg 1\n12345 Teststadt\nMo - Sa 7.00 - 22.00\nDE123456789\n{first}"
         "Brot\n2 * 1,29  2,58 A\nBitte Bon aufbewahren\n"
         f"Summe  {'3,77' if first else '2,58'}",
         PHOTO_PARSERS,
