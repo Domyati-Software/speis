@@ -309,7 +309,8 @@ test("the camera leaves room for the search, and the way out can be pressed", as
     await page.setViewportSize({ width, height: 844 });
     await setTextSize(page, 32);
     await shot(page, `add-close-${width}`);
-    expect.soft(await pressed(close), `close at ${width} px`).toBe(true);
+    // The header takes a moment to grow with the text.
+    await expect.poll(() => pressed(close), `close at ${width} px`).toBe(true);
   }
   await page.getByRole("button", { name: "Barcode", exact: true }).click();
   const search = page.getByRole("searchbox").or(page.getByRole("combobox")).first();
@@ -322,9 +323,12 @@ test("the camera leaves room for the search, and the way out can be pressed", as
     await page.setViewportSize({ width, height });
     await setTextSize(page, text);
     await shot(page, `add-camera-${text}`);
-    expect.soft(await pressed(search), `search with ${text} px text`).toBe(true);
-    const receipt = await boxOf(page.getByText("Kassenbon", { exact: true }).last());
-    expect.soft(receipt.y + receipt.height).toBeLessThanOrEqual(height);
+    await expect.poll(() => pressed(search), `search with ${text} px text`).toBe(true);
+    const bottom = async () => {
+      const receipt = await boxOf(page.getByText("Kassenbon", { exact: true }).last());
+      return receipt.y + receipt.height;
+    };
+    await expect.poll(bottom).toBeLessThanOrEqual(height);
   }
 });
 
