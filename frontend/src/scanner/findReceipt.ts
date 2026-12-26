@@ -97,8 +97,8 @@ const WEDGE = 0.7;
 // 69% and more, and a sheet within the receipt's own outline covers at least 71% of it.
 const PART = 0.6;
 const WOVEN = 0.6;
-// A marked cell with at least this many blank ones among the 8 around it is print on paper. A cell
-// of the cloth has 3 beside a straight edge of the paper.
+// A cell with at least this many blank ones among the 8 around it is print on paper. A cell of the
+// cloth has 3 beside a straight edge of the paper.
 const BLANKS = 4;
 
 /**
@@ -131,8 +131,7 @@ export function findReceipt(image: Pixels): Found | null {
     print ??= clusters.print;
   }
   const best = sheets.reduce<Outline | null>((a, b) => (a && !clearer(b, a) ? a : b), null);
-  const paper =
-    best && (best.whole || !fills) ? best.quad : fills ? frame(grid.columns, grid.rows) : null;
+  const paper = fills && !best?.whole ? frame(grid.columns, grid.rows) : best?.quad;
   if (paper) return { quad: toImage(sheetOnCloth(grid, printed, paper) ?? paper), by: "paper" };
   return print && { quad: toImage(print), by: "print" };
 }
@@ -161,17 +160,17 @@ function clearer(a: Outline, b: Outline): boolean {
   return clear(a) === clear(b) ? a.weak > b.weak : clear(a);
 }
 
-/** The sum of the 8 `values` around the cell, those beyond the grid counting nothing. */
-function around(values: Float32Array, columns: number, cell: number): number {
+/** How many of the 8 cells around `cell` are `blank`. None beyond the grid is. */
+function blanksAround(blank: Float32Array, columns: number, cell: number): number {
   const x = cell % columns;
-  let sum = 0;
+  let blanks = 0;
   for (const row of [cell - columns, cell, cell + columns]) {
     for (let dx = -1; dx <= 1; dx++) {
       if (x + dx < 0 || x + dx >= columns || row + dx === cell) continue;
-      sum += values[row + dx] ?? 0;
+      blanks += blank[row + dx] ?? 0;
     }
   }
-  return sum;
+  return blanks;
 }
 
 /** The sheet that lies on a woven cloth with the outline `cloth`, or null when that is no cloth.
@@ -183,22 +182,21 @@ function sheetOnCloth(grid: Grid, printed: Uint8Array, cloth: Quad): Quad | null
   const blank = ink.map((share, cell) =>
     share < PRINT && lumaOf(grid.color, cell, 3) >= light ? 1 : 0,
   );
-  const paper = (cell: number) => blank[cell] === 1 || around(blank, columns, cell) >= BLANKS;
+  const paper = (cell: number) => blank[cell] === 1 || blanksAround(blank, columns, cell) >= BLANKS;
   const label = new Int32Array(columns * rows).fill(-1);
-  let best: Quad | null = null;
+  let sheet: Quad | null = null;
   let most = minPrint(grid);
   for (let start = 0; start < columns * rows; start++) {
     if (label[start] !== -1 || !paper(start)) continue;
     const patch = flood(columns, rows, start, label, start, (_from, to) => paper(to));
     const print = patch.filter((cell) => printed[cell]);
     if (patch.length < columns * rows * SMALLEST || print.length < most) continue;
-    const sheet = sheetOf(grid, patch, print);
-    if (!sheet || sheet.edge < CLEAR) continue;
-    best = sheet.quad;
+    const found = sheetOf(grid, patch, print);
+    if (!found || found.edge < CLEAR) continue;
+    sheet = found.quad;
     most = print.length;
   }
-  if (!best || area(best) > area(cloth) * PART) return null;
-  const sheet = best;
+  if (!sheet || area(sheet) > area(cloth) * PART) return null;
   const rest = Array.from(printed.keys()).filter((cell) => {
     const p = middleOf(cell, columns);
     return inQuad(cloth, p) && !inQuad(sheet, p);

@@ -12,11 +12,11 @@ from speis.receipts.photo import photo_read
 from speis.receipts.stores import read_other
 from tests.stock_helpers import Home
 
-REFUSED = sorted((Path(__file__).parent / "receipts" / "refused").iterdir())
+REFUSED = Path(__file__).parent / "receipts" / "refused"
 
 
 @pytest.mark.ocr
-@pytest.mark.parametrize("receipt", REFUSED, ids=lambda receipt: receipt.name)
+@pytest.mark.parametrize("receipt", sorted(REFUSED.iterdir()), ids=lambda receipt: receipt.name)
 def test_a_receipt_that_is_no_grocery_shopping_is_read_then_refused(receipt: Path) -> None:
     expected = json.loads((receipt / "expected.json").read_text())
 
@@ -34,9 +34,9 @@ def test_a_receipt_that_is_no_grocery_shopping_is_read_then_refused(receipt: Pat
 
 @pytest.mark.ocr
 async def test_the_photo_route_says_a_restaurant_receipt_is_no_grocery_receipt(anna: Home) -> None:
-    photo = next(path for path in REFUSED if path.name == "restaurant-el-jardin") / "1.jpg"
+    photo = (REFUSED / "restaurant-el-jardin" / "1.jpg").read_bytes()
 
-    response = await anna.read_receipt_photo(photo.read_bytes())
+    response = await anna.read_receipt_photo(photo)
 
     assert response.status_code == 422, response.text
     assert response.json()["detail"] == "not_a_grocery_receipt"

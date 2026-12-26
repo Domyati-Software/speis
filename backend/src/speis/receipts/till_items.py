@@ -5,6 +5,7 @@ import re
 from itertools import accumulate
 from typing import NamedTuple
 
+from msgspec import UNSET
 from msgspec.structs import replace
 
 from speis.receipts.lines import (
@@ -17,14 +18,12 @@ from speis.receipts.lines import (
     unit_cents_from_total,
     units,
 )
-from speis.receipts.till_lines import (
-    LineNode,
-    is_currency_header,
-    lead_count,
-    strip_barcode,
-)
+from speis.receipts.till_lines import LineNode, is_currency_header, lead_count, strip_barcode
 
 _TAX_COLUMN = re.compile(r" {2,}[A-D]$")
+# Three decimals at the end of a name that end a common volume in a `1` are that volume in `l`. A
+# weight ends in its `kg` instead.
+_MISREAD_LITRES = re.compile(r"(?<= )(0[.,](?:25|33|75))1$")
 _TAX_SUFFIX = re.compile(r"( |\d\s*(?i:kg|g|ml|cl|l)) [A-D]$")
 
 
@@ -94,16 +93,52 @@ def negate_inline_discounts(lines: list[LineNode]) -> list[LineNode] | None:
     return out if changed else None
 
 
-def take_back(items: list[ReceiptLine], name: str, voided: int | None = None) -> None:
-    """Remove the item named most like `name`, the last of equals, among those of that very name
-    and those of the `voided` amount: under a void header, OCR may read the two names apart."""
+def take_back(
+    items: list[ReceiptLine], name: str, voided: int | None, *, under_header: bool
+) -> None:
+    """Remove the item named most like `name`, the last of equals, or as many of its units as the
+    `voided` amount pays for. It has that very name, or under a void header, where OCR may read
+    the two names apart, that amount."""
     candidates = {
         i: item.name
         for i, item in enumerate(items)
-        if item.name == name or (voided is not None and item.amount_cents == voided)
+        if item.name == name or (under_header and item.amount_cents == voided)
     }
-    if (taken := most_alike(name, candidates)) is not None:
+    if (taken := most_alike(name, candidates)) is None:
+        return
+    item = items[taken]
+    left = (item.amount_cents or 0) - (voided or 0)
+    if voided and left > 0 and item.unit_price_cents and left % item.unit_price_cents == 0:
+        kept = replace(item, units=left // item.unit_price_cents, line_price_cents=UNSET)
+        items[taken] = kept.priced(left)
+    else:
         del items[taken]
+
+
+def split_count_column(lines: list[LineNode]) -> list[LineNode]:
+    """The lines with the count before each name as their `times`, when one stands before the name
+    of every item, as in `1 x Wasser`. Before only some it is part of the name: `10 x Eier`."""
+    split: list[LineNode] = []
+    items = counts = 0
+    for line in lines:
+        wrapped = split[-1] if split and split[-1].role == "name" else None
+        led = lead_count(line.name) if line.name and line.times is None else None
+        if led and line.role in ("item", "name"):
+            raw = lead_count(line.raw_name_unstripped or "")
+            line = line._replace(
+                times=led[0], name=led[1], raw_name_unstripped=raw[1] if raw else led[1]
+            )
+        elif line.role == "item" and line.name is None and wrapped is not None:
+            line = line._replace(name=wrapped.name, times=wrapped.times)
+        if (
+            line.role == "item"
+            and line.unit_price is None
+            and bought(receipt_text(line.name or ""), "")
+        ):
+            items += 1
+            counts += line.times is not None
+        split.append(line)
+    return split if counts >= 2 and counts == items else lines
 
 
 def item_label(line: LineNode, above: str | None, schema: ReceiptSchema) -> str:
@@ -111,7 +146,7 @@ def item_label(line: LineNode, above: str | None, schema: ReceiptSchema) -> str:
     label = line.name if line.name is not None else (above or "")
     if schema.has_tax_column and line.name and line.raw_name_unstripped:
         label = _TAX_SUFFIX.sub(r"\1", strip_barcode(line.raw_name_unstripped))
-    return receipt_text(label)
+    return _MISREAD_LITRES.sub(r"\1L", receipt_text(label))
 
 
 def apply_trailing_count(
@@ -156,7 +191,7 @@ def _assemble_items(lines: list[LineNode], schema: ReceiptSchema) -> ParsedRecei
     last: tuple[int, int | None] | None = None
     pending_void = False
 
-    for line in lines:
+    for line in split_count_column(lines):
         if line.role == "void_hdr":
             pending_void = True
             continue
@@ -181,14 +216,12 @@ def _assemble_items(lines: list[LineNode], schema: ReceiptSchema) -> ParsedRecei
             and counted.times * counted.unit_price == line.cents
         ):
             count = counted.times
-        if count is None and (led := lead_count(name, line.cents)):
-            count, name = led
         above = None
         counted = None
         last = None
 
         if line.cents < 0 or pending_void:
-            take_back(items, name, abs(line.cents) if pending_void else None)
+            take_back(items, name, abs(line.cents), under_header=pending_void)
             pending_void = False
             continue
         if not name:

@@ -37,9 +37,6 @@ _ONES = re.compile(
 _TIMES = re.compile(r"(?<=\d)\u00d7(?=\d)")
 # Nothing is sold by the `m1`: after a number it is `ml`.
 _MILLILITRES = re.compile(r"(?<=\d)(\s?)m1\b")
-# After a name, three decimals that end a common volume in a `1` are that volume in `l`. A weight
-# has its `kg` behind it: `Wasser 0,751`, not `Bananen 0,751 kg`.
-_LITRES = re.compile(r"(?<=[^\W\d_] )(0[.,](?:25|33|75))1$")
 # What keeps a digit after a letter a digit: another one, a decimal or a unit.
 _NUMBER_GOES_ON = re.compile(rf"[.,]?\d|{_UNIT}")
 # A name ends in a digit after a single letter, `K1`, or after the `No` or `Nr` that announces a
@@ -51,9 +48,9 @@ _WORD_END = re.compile(r"(?<!\w)[^\W\d_]{2,}$")
 
 def printed(text: str) -> str:
     """The text of a box as the till printed it: `Mülls.` for `Mü11s.`, `10x200` for a
-    multiplication sign, `250ml` for `250m1`, `0,75l` for `0,751`."""
+    multiplication sign, `250ml` for `250m1`."""
     text = _WORD.sub(lambda word: _ONES.sub(lambda ones: "l" * len(ones[0]), word[0]), text)
-    return _LITRES.sub(r"\1l", _MILLILITRES.sub(r"\1ml", _TIMES.sub("x", text)))
+    return _MILLILITRES.sub(r"\1ml", _TIMES.sub("x", text))
 
 
 def settled(first: str, second: str) -> str:
