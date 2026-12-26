@@ -253,8 +253,10 @@ test("a field shows all of its number, amount or date on every phone", async ({ 
 
   await page.goto(`/h/${id}/settings/reminder`);
   await page.getByRole("button", { name: "Andere" }).first().click();
-  await page.getByRole("spinbutton").fill("25");
-  await onEachPhone(page, "days");
+  for (const days of ["25", "00025"]) {
+    await page.getByRole("spinbutton").fill(days);
+    await onEachPhone(page, `days-${days}`);
+  }
   await page.getByRole("button", { name: "Uhrzeit hinzufügen" }).click();
   await page.getByLabel("Uhrzeit wählen").fill("18:30");
   await onEachPhone(page, "time");

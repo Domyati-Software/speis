@@ -88,8 +88,8 @@ export function CustomNumber({
             aria-label={inputLabel}
             value={draft}
             disabled={disabled}
-            onChange={(event) => setDraft(event.target.value)}
-            style={{ minWidth: `calc(${roomFor(String(max))} + 1rem)` }}
+            onChange={(event) => setDraft(event.target.value.slice(0, 5))}
+            style={{ minWidth: `calc(${roomFor("00000")} + 1rem)` }}
             className="w-0 tabular-nums"
           />
           <span className="shrink-0 whitespace-nowrap text-note font-bold text-ink-2">{unit}</span>
