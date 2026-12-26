@@ -626,9 +626,34 @@ export async function finger(page: Page) {
     move: (to: Point) => touch("touchMove", { ...to, id: 0 }),
     /** Lifts the second finger. The first one stays down. */
     liftSecond: (at: Point) => touch("touchEnd", { ...at, id: 1 }),
+    /** Lifts the first finger. The second one stays down until `up`. */
+    liftFirst: (at: Point) => touch("touchEnd", { ...at, id: 0 }),
     up: () => touch("touchEnd"),
     cancel: () => touch("touchCancel"),
+    /** Goes down, away and up within 50 ms, also on a busy machine: each touch says when it was. */
+    flick: async (from: Point, by: Point) => {
+      const start = Date.now() / 1000;
+      const at = (part: number) => ({
+        timestamp: start + part * 0.05,
+        touchPoints: [{ x: from.x + by.x * part, y: from.y + by.y * part, id: 0 }],
+      });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", ...at(0) });
+      for (const part of [0.25, 0.5, 0.75, 1]) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", ...at(part) });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", ...at(1), touchPoints: [] });
+    },
   };
+}
+
+/** Moves a finger in small steps, as a hand does. It rests before it lifts, because Chromium drops
+ * a tap that follows a flick faster than a hand could. */
+export async function drag(touch: Awaited<ReturnType<typeof finger>>, from: Point, by: Point) {
+  await touch.down(from);
+  for (const part of [0.25, 0.5, 0.75, 1]) {
+    await touch.move({ x: from.x + by.x * part, y: from.y + by.y * part });
+  }
+  await new Promise((resolve) => setTimeout(resolve, 200));
 }
 
 export async function boxOf(target: Locator) {

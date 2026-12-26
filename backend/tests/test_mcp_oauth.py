@@ -466,14 +466,47 @@ async def test_mcp_oauth_confidential_clients_post_and_basic(
     assert with_basic.json()["access_token"].startswith("speis_mcp_")
 
 
-async def test_mcp_oauth_cleanup_prunes_expired_codes_and_abandoned_clients(
-    client: AsyncTestClient, settings: Settings
+async def test_mcp_oauth_client_can_reconnect_after_cleanup(
+    client: AsyncTestClient, make_user: MakeUser, settings: Settings
 ):
     dcr = await client.post(
         "/api/oauth/register",
         json={"client_name": "Abandoned", "redirect_uris": [REDIRECT_URI]},
     )
     abandoned_id = dcr.json()["client_id"]
+
+    registered = await client.post(
+        "/api/oauth/register",
+        json={
+            "client_name": "Reconnect test",
+            "redirect_uris": [REDIRECT_URI],
+            "token_endpoint_auth_method": "client_secret_post",
+        },
+    )
+    assert registered.status_code == 201
+    registration = registered.json()
+    client_id = registration["client_id"]
+    member = await make_user("Anna")
+    home = await Home.of(member)
+    consent = {
+        "client_id": client_id,
+        "redirect_uri": REDIRECT_URI,
+        "household_id": home.id,
+        "code_challenge": CHALLENGE,
+        "code_challenge_method": "S256",
+    }
+    approved = await member.post("/api/oauth/authorize", json=consent)
+    assert approved.status_code == 200, approved.text
+    initial_code = parse_qs(urlsplit(approved.json()["redirect_to"]).query)["code"][0]
+    exchange = {
+        "grant_type": "authorization_code",
+        "client_id": client_id,
+        "client_secret": registration["client_secret"],
+        "redirect_uri": REDIRECT_URI,
+        "code_verifier": VERIFIER,
+    }
+    initial_token = await client.post("/api/oauth/token", data={**exchange, "code": initial_code})
+    assert initial_token.status_code == 200, initial_token.text
 
     engine = create_async_engine(settings.database_url)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -489,3 +522,13 @@ async def test_mcp_oauth_cleanup_prunes_expired_codes_and_abandoned_clients(
         assert remaining_codes == []
     finally:
         await engine.dispose()
+
+    preview = await member.get(
+        f"/api/oauth/clients/{client_id}", params={"redirect_uri": REDIRECT_URI}
+    )
+    assert preview.status_code == 200, preview.text
+    reapproved = await member.post("/api/oauth/authorize", json=consent)
+    assert reapproved.status_code == 200, reapproved.text
+    code = parse_qs(urlsplit(reapproved.json()["redirect_to"]).query)["code"][0]
+    token = await client.post("/api/oauth/token", data={**exchange, "code": code})
+    assert token.status_code == 200, token.text

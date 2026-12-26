@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "./Icon";
 import { pictureOf, stillMotion } from "./motion";
 import { type CloseOverlay, useOverlay } from "./overlay";
+import { useSheetPull } from "./useSheetPull";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -57,7 +58,8 @@ function goRound(event: KeyboardEvent, dialog: HTMLElement) {
   if (next) event.preventDefault();
 }
 
-/** A sheet over the page. Closes on Escape, browser Back, the backdrop and its Close button.
+/** A sheet over the page. Closes on Escape, browser Back, the backdrop and its Close button, and on
+ * a phone when a finger pulls it down by the bar or the heading.
  * Its head reads the same on every sheet: what it is about, the question, one quiet line. */
 export function Sheet({
   title,
@@ -89,7 +91,8 @@ export function Sheet({
    * is being held by the router, so this sheet must not take Back for itself. */
   history?: boolean;
   /** A tap beside the sheet keeps it open: a stray tap must not throw away what someone chose in
-   * it. Its Close button, Escape and Back still close it. */
+   * it. Pulled down, it gives a little and goes back. Its Close button, Escape and Back still
+   * close it. */
   guarded?: boolean;
   /** Start on the heading instead of the first control: for a list to browse that begins with a
    * search field, where a phone would raise its keyboard over the list. Start on Close where the
@@ -113,6 +116,7 @@ export function Sheet({
   const wrapper = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const pull = useSheetPull({ panel, guarded, onClose });
   useSheetExit(wrapper);
   const opener = useRef<HTMLElement | null | undefined>(undefined);
   if (opener.current === undefined && typeof document !== "undefined") {
@@ -182,19 +186,24 @@ export function Sheet({
       <section
         ref={panel}
         data-toasts-above=""
+        data-pulled={pull.down === undefined ? undefined : ""}
+        style={{ transform: pull.down ? `translateY(${pull.down}px)` : undefined }}
         role="dialog"
         aria-modal="true"
         aria-label={label}
         aria-labelledby={label === undefined ? titleId : undefined}
         tabIndex={-1}
-        className={`relative flex ${room ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
+        className={`relative flex ${room ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${pull.down === undefined ? "ease-out motion-safe:transition-transform motion-safe:duration-200" : ""} ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
+        {/* What the finger takes is at least 44 px high, whatever the text size, and as wide as the
+            sheet. */}
         <span
+          ref={pull.bar}
           aria-hidden="true"
-          className={`w-10 shrink-0 self-center rounded-full sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
+          className={`w-10 shrink-0 select-none self-center rounded-full before:absolute before:inset-x-0 before:top-0 before:h-11 before:min-h-[44px] sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
         />
         {/* With large text on a phone the heading goes under the tile and the Close button. */}
-        <header className="sheet-header max-[15rem]:flex-wrap">
+        <header ref={pull.heading} className="sheet-header relative max-[15rem]:flex-wrap">
           {lead}
           <div
             className={`min-w-0 flex-1 self-center ${lead ? "max-[15rem]:order-last max-[15rem]:basis-full" : ""}`}

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { useCommands, useFoods, useHousehold } from "../data/queries";
+import { useCommands, useFoods, useHousehold, useSpeis } from "../data/queries";
 import { Icon } from "../ui/Icon";
 import { nameIn } from "../ui/messageName";
 import { addDays, formatDayMonth, relativeDay, shortNames } from "../ui/model";
@@ -49,6 +49,15 @@ export function CookSheet({
   const defaultPortions = Math.max(1, Math.ceil(match.recipe.servings / 2));
   const [keep, setKeep] = useState(true);
   const [portions, setPortions] = useState(defaultPortions);
+  const { sync } = useSpeis();
+  const waiting = useSyncExternalStore(sync.subscribe, sync.entries);
+  const [booked, setBooked] = useState<readonly string[]>([]);
+  // The sheet stays until the next page is there, and a second press would book the food again.
+  // Undone or refused, there is something to cook again. The server can refuse an undo too, so an
+  // undo counts once it has answered.
+  const cooked =
+    booked.some(sync.stands) ||
+    waiting.some(({ command }) => command.type === "undo" && booked.includes(command.event_id));
   const changed =
     !keep ||
     portions !== defaultPortions ||
@@ -58,12 +67,14 @@ export function CookSheet({
   const existing = leftoverFood(match.recipe.name, foods);
 
   const done = () => {
+    if (cooked) return;
     const commands = cookCommands(
       rows.map((m) => ({ match: m, choice: choices[m.ingredient.foodId] ?? "not_used" })),
       keep && fridge ? { name: match.recipe.name, portions, fridge, food: existing, today } : null,
     );
     send(...commands);
     const undoable = commands.filter((c) => c.type !== "create_food").reverse();
+    setBooked(undoable.map((c) => c.id));
     toast({
       forNextPage: true,
       message: t("recipes.cook.cooked", { name: nameIn(match.recipe.name) }),
@@ -160,7 +171,13 @@ export function CookSheet({
           </div>
         )}
       </div>
-      <button type="button" onClick={done} className="pressable action-primary shrink-0">
+      <button
+        type="button"
+        // Not `disabled`, which would drop the focus.
+        aria-disabled={cooked}
+        onClick={done}
+        className={`${cooked ? "" : "pressable"} action-primary shrink-0`}
+      >
         <Icon name="check" size={22} />
         {t("recipes.cook.done")}
       </button>
