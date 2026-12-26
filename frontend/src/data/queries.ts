@@ -894,6 +894,27 @@ export function useHouseholdAdmin(householdId: string) {
             }
           : next;
       });
+      // The account lists the household too. Written here, a read of it that is under way and may
+      // still hold the old one is done again.
+      receive<Me | null>(
+        queryClient,
+        keys.me,
+        (me) =>
+          me && {
+            ...me,
+            households: me.households.map((h) =>
+              h.id === householdId
+                ? {
+                    ...h,
+                    name: detail.name,
+                    role: detail.role,
+                    members: detail.members.length,
+                    owners: detail.members.filter(({ role }) => role === "owner").length,
+                  }
+                : h,
+            ),
+          },
+      );
       void queryClient.invalidateQueries({ queryKey: keys.me });
       void queryClient.invalidateQueries({ queryKey: keys.foods(householdId) });
     },
