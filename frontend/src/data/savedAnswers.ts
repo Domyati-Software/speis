@@ -21,7 +21,7 @@ const answeredKey = (userId: string) => `speis.answered.${userId}`;
 const prefixOf = (userId: string) => `speis.answer.${userId}.`;
 const answersOf = (userId: string) =>
   IDBKeyRange.bound(prefixOf(userId), `${prefixOf(userId)}\uffff`);
-/** Where versions before this one kept every answer, as one text. */
+/** Where versions up to 6 kept every answer, as one text the app no longer reads. */
 const earlierKey = (userId: string) => `speis.cache.${userId}`;
 
 const refusedBy = (error: unknown) => error instanceof ApiError && isRefusal(error.status);
@@ -65,24 +65,6 @@ function isReadable(answer: Partial<SavedAnswer> | null | undefined): answer is 
   return (
     answer.queryKey[0] !== keys.me[0] || Array.isArray((answer.data as Partial<Me>).households)
   );
-}
-
-/** Reads the text that versions before this one kept, unless the app cannot use it. */
-function parseEarlier(text: string | undefined) {
-  try {
-    const { buster, timestamp, clientState } = JSON.parse(text ?? "null");
-    if (buster !== VERSION) return null;
-    const answers: SavedAnswer[] = clientState.queries
-      .map((query: Query | null) => ({
-        version: VERSION,
-        queryKey: query?.queryKey,
-        data: query?.state?.data,
-      }))
-      .filter(isReadable);
-    return { answeredAt: timestamp as number, answers };
-  } catch {
-    return null;
-  }
 }
 
 const dataOf = (answer: SavedAnswer | undefined) => (isReadable(answer) ? answer.data : undefined);
@@ -151,49 +133,18 @@ export function createSavedAnswers(
     }
   });
 
-  /** Takes over the copy of an earlier version, and removes what may no longer be shown. */
+  /**
+   * Removes what may no longer be shown. A text beside the records means an earlier version ran after
+   * this one. It may have heard that a household is gone, so nothing saved here is certain any more.
+   */
   function settle(saved: IDBObjectStore) {
     const answered = saved.get(answeredKey(userId));
     const earlier = saved.get(earlierKey(userId));
-    const profile = saved.get(nameOf(keys.me));
-    profile.onsuccess = () => {
-      saved.delete(earlierKey(userId));
-      if (isFresh(answered.result)) {
-        if (earlier.result !== undefined) {
-          keepShared(saved, dataOf(profile.result) as Me | undefined, parseEarlier(earlier.result));
-        }
-        return;
-      }
+    earlier.onsuccess = () => {
+      if (isFresh(answered.result) && earlier.result === undefined) return;
       saved.delete(answersOf(userId));
-      // The time stays, so that a later copy of an earlier version is not taken for the first one.
-      if (answered.result !== undefined) return;
-      const copy = parseEarlier(earlier.result);
-      if (!copy || !isFresh(copy.answeredAt)) return;
-      for (const answer of copy.answers) saved.put(answer, nameOf(answer.queryKey));
-      saved.put(copy.answeredAt, answeredKey(userId));
+      saved.delete(earlierKey(userId));
     };
-  }
-
-  /**
-   * An earlier version saved a copy after this one ran: in a page still open after the update, or
-   * after a rollback. Nothing tells the two apart, and an update must not cost the household. So a
-   * household goes only when the copy has a profile that does not list it. A copy has no profile once
-   * the request for it failed. Known limit: if the earlier version heard of a removal and its last
-   * copy does not say so, the old list of that household can show until the next connection.
-   * `docs/technical-design.md` names the ways into it.
-   */
-  function keepShared(
-    saved: IDBObjectStore,
-    me: Me | undefined,
-    copy: ReturnType<typeof parseEarlier>,
-  ) {
-    const profile = copy?.answers.find(({ queryKey }) => queryKey[0] === keys.me[0]);
-    if (copy && !profile) return;
-    const listed = new Set((profile?.data as Me | undefined)?.households.map((h) => h.id));
-    const households = me?.households.filter((h) => listed.has(h.id)) ?? [];
-    const main = households.find((h) => h.id === me?.mainHouseholdId) ?? households[0];
-    if (main) put(saved, keys.me, { ...me, households, mainHouseholdId: main.id });
-    else saved.delete(answersOf(userId));
   }
 
   async function read(): Promise<SavedAnswer[]> {

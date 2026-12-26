@@ -242,20 +242,6 @@ async function expectGone(context: BrowserContext, { own, list }: { own: string;
   await fresh.close();
 }
 
-/** One launch with a connection brings back everything they may still see, and nothing else. */
-async function expectRecovery(context: BrowserContext, home: { own: string; list: string }) {
-  await context.unroute("**/api/**");
-  const fresh = await context.newPage();
-  await fresh.goto(home.list);
-  await expect(fresh).toHaveURL(`/h/${home.own}`);
-  await expect
-    .poll(() => savedNames(fresh))
-    .toEqual(expect.arrayContaining(["household", "me", "stock"]));
-  await expect.poll(async () => (await savedAnswers(fresh)).households).toEqual([home.own]);
-  await fresh.close();
-  await expectGone(context, home);
-}
-
 for (const [clock, offset] of [
   ["runs on", 2 * MINUTE_MS],
   ["is set back", 0],
@@ -285,104 +271,6 @@ for (const [clock, offset] of [
     await page.clock.setSystemTime(before + offset);
     await useOlderTab(page);
     await expectGone(context, home);
-  });
-}
-
-/** The version before this one saves every answer as one text, beside the records of this version,
- * which it does not know. A tab of it saves the profile it holds, or none once its request failed. */
-const saveAsEarlierVersion = (page: Page, profile: { lists: string[] } | "failed") =>
-  page.evaluate(
-    (profile) =>
-      new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open("keyval-store");
-        open.onerror = () => reject(open.error);
-        open.onsuccess = () => {
-          const account = localStorage.getItem("speis.account");
-          const transaction = open.result.transaction("keyval", "readwrite");
-          const saved = transaction.objectStore("keyval");
-          const answers = saved.getAll(
-            IDBKeyRange.bound(`speis.answer.${account}.`, `speis.answer.${account}.\uffff`),
-          );
-          answers.onsuccess = () => {
-            const queries = answers.result.flatMap(({ queryKey, data }) => {
-              if (queryKey[0] !== "me") return [{ queryKey, state: { status: "success", data } }];
-              if (profile === "failed") return [];
-              const households = profile.lists.map((id) => ({ ...data.households[0], id }));
-              return [{ queryKey, state: { status: "success", data: { ...data, households } } }];
-            });
-            const copy = { buster: "7", timestamp: Date.now(), clientState: { queries } };
-            saved.put(JSON.stringify(copy), `speis.cache.${account}`);
-          };
-          transaction.onabort = () => reject(transaction.error);
-          transaction.oncomplete = () => {
-            open.result.close();
-            resolve();
-          };
-        };
-      }),
-    profile,
-  );
-
-// A tab of the earlier version does not reload when it opened before a service worker was there, or
-// when the update came while it was still starting.
-for (const [then, failed] of [
-  ["saves once more", false],
-  ["saves once more after its requests failed", true],
-] as const) {
-  test(`the household still shows without a connection after an update, when an open tab of the earlier version ${then}`, async ({
-    page,
-    context,
-  }) => {
-    const home = await savedHome(page);
-    await cutOff(context);
-    await saveAsEarlierVersion(page, failed ? "failed" : { lists: [home] });
-    for (const path of ["/open/home", "/"]) {
-      await openWithoutConnection(page, path);
-    }
-    expect(await savedNames(page)).toEqual(HOME);
-  });
-}
-
-test("a household someone was removed from while Speis was rolled back stays gone after the update", async ({
-  page,
-  context,
-  browser,
-}) => {
-  const home = await savedMembership(page, browser);
-  await cutOff(page);
-  await home.remove();
-  await saveAsEarlierVersion(page, { lists: [home.own] });
-  await page.close();
-  await expectGone(context, home);
-  await expectRecovery(context, home);
-});
-
-// Nothing on the device tells these apart from an open tab after an update, so the household stays. The
-// same can happen after an update, when such a tab heard of the removal.
-for (const [then, copy] of [
-  ["an older tab of it saved last", ({ own, shared }) => ({ lists: [own, shared] })],
-  ["its requests failed", () => "failed"],
-] as [
-  string,
-  (home: { own: string; shared: string }) => Parameters<typeof saveAsEarlierVersion>[1],
-][]) {
-  test(`known limit: a household someone was removed from shows until the next connection, when the earlier version heard of it and then ${then}`, async ({
-    page,
-    context,
-    browser,
-  }) => {
-    const home = await savedMembership(page, browser);
-    await cutOff(page);
-    await home.remove();
-    await saveAsEarlierVersion(page, copy(home));
-    await page.close();
-
-    await cutOff(context);
-    const fresh = await context.newPage();
-    await fresh.goto(home.list);
-    await expect(food(fresh, "Kerzen")).toBeVisible();
-    await fresh.close();
-    await expectRecovery(context, home);
   });
 }
 
