@@ -240,6 +240,22 @@
   animation: sheet-in var(--sheet-in) var(--ease-sheet);
 }
 
+/* With large text on a small screen the heading can take all the height. There the whole sheet
+   scrolls, nothing in it is squeezed, and a list in it passes the scroll on. In rem, so no phone
+   gets this at ordinary text size. */
+@media (width < 18rem) or (height < 14rem) {
+  .sheet-panel {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .sheet-panel > * {
+    flex: none;
+  }
+  .sheet-panel * {
+    overscroll-behavior: auto;
+  }
+}
+
 @media (width >= 40rem) {
   .sheet-panel {
     animation: dialog-in var(--dialog-in) var(--ease-out);

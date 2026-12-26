@@ -180,6 +180,9 @@ test("a household the server has not confirmed for a week is gone, whatever was 
   context,
 }) => {
   await savedHome(page);
+  // Home shows what was saved while its own requests still run. One answered after the clock has moved
+  // would begin the week again, so the app is closed first.
+  await page.goto("about:blank");
   await cutOff(context);
   await context.route("**/ebon-imports", (route) => route.fulfill({ status: 404, json: {} }));
   const confirmed = HOME.filter((name) => name !== "imports");

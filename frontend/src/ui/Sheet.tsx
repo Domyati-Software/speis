@@ -193,9 +193,12 @@ export function Sheet({
           aria-hidden="true"
           className={`w-10 shrink-0 self-center rounded-full sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
         />
-        <header className="sheet-header">
+        {/* With large text on a phone the heading goes under the tile and the Close button. */}
+        <header className="sheet-header max-[15rem]:flex-wrap">
           {lead}
-          <div className="min-w-0 flex-1 self-center">
+          <div
+            className={`min-w-0 flex-1 self-center ${lead ? "max-[15rem]:order-last max-[15rem]:basis-full" : ""}`}
+          >
             {eyebrow}
             <h2
               ref={heading}
@@ -213,7 +216,7 @@ export function Sheet({
             type="button"
             data-sheet-close
             data-autofocus={focus === "close" || undefined}
-            className="pressable icon-button"
+            className="pressable icon-button ml-auto"
             aria-label={t("common.close")}
             onClick={onClose}
           >
