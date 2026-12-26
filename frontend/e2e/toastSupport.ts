@@ -38,8 +38,14 @@ export async function addOf(page: Page, id: string, name: string, more: object =
 /** A toast whose answer waits. `answer` lets it in and waits until the toast has changed. */
 export type Held = { sent: string[]; answer: () => Promise<void> };
 
+/** Leaves no mouse behind, as on a phone. One that rests where the toast appears stops its time. */
+async function tap(page: Page, button: Locator) {
+  await button.click();
+  await page.mouse.move(0, 0);
+}
+
 export const eat = (page: Page, name: string) =>
-  page.getByRole("button", { name: `Aufessen · ${name}` }).click();
+  tap(page, page.getByRole("button", { name: `Aufessen · ${name}` }));
 
 /** Eats the last yoghurt. The answer adds "Nicht nachkaufen" to the toast. */
 export async function eatLastYoghurt(page: Page): Promise<Held> {
@@ -74,7 +80,7 @@ export async function startCheck(page: Page, last = "Frischkäse") {
   const eaten = page.getByRole("button", { name: /^(Gegessen|Getrunken)$/ });
   return async (next: Locator): Promise<Held> => {
     const held = await holdAnswer(page);
-    await eaten.click();
+    await tap(page, eaten);
     await expect(next).toBeVisible();
     await expect(stopOf(page)).toBeHidden();
     await held.arrived();
@@ -104,7 +110,7 @@ export async function answerExpired(page: Page): Promise<Held> {
   const sheet = page.getByRole("dialog", { name: "Datum vorbei" });
   await expect(sheet).toBeVisible();
   const held = await holdAnswer(page);
-  await sheet.getByRole("button", { name: "Gegessen", exact: true }).click();
+  await tap(page, sheet.getByRole("button", { name: "Gegessen", exact: true }));
   await expect(sheet.getByRole("heading", { name: "Was ist aus Joghurt geworden?" })).toBeVisible();
   await held.arrived();
   return {
