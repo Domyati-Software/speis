@@ -5,32 +5,14 @@ import {
   daysAgo,
   doubleText,
   foodId,
+  outside,
+  placeIds,
+  SHOTS,
   sendCommands,
+  shot,
   signIn,
   stopClock,
 } from "./support";
-
-const SHOTS = process.env.E2E_SHOTS;
-
-/** Saves the screen in both themes when E2E_SHOTS names a folder. */
-async function shot(page: Page, name: string) {
-  if (!SHOTS) return;
-  await page.evaluate(() => document.fonts.ready);
-  for (const colorScheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    await expect(page.locator("html")).toHaveAttribute("data-app-theme", colorScheme);
-    await page.screenshot({ path: `${SHOTS}/${name}-${colorScheme}.png`, animations: "disabled" });
-  }
-}
-
-/** The household's places by their kind. */
-const placeIds = (page: Page, id: string): Promise<Record<string, string>> =>
-  page.evaluate(async (id) => {
-    const { locations } = await (await fetch(`/api/households/${id}`)).json();
-    return Object.fromEntries(
-      locations.map((l: { kind: string; id: string }) => [l.kind, l.id] as const),
-    );
-  }, id);
 
 /** A fridge, a pantry and a freezer with something in each. Returns the moment its dates count
  * from, which the phone's clock shows. */
@@ -301,7 +283,7 @@ test("every row says in words whether its date is a use-by or a best-before date
         expect((await batch.boundingBox())?.height).toBeLessThan(80);
     }
     await shot(page, `inventory-batches-${width}`);
-    expect(await outside(page, "")).toEqual([]);
+    expect(await outside(page)).toEqual([]);
   }
 });
 
@@ -642,14 +624,13 @@ for (const text of ["ordinary", "doubled"] as const)
             await row(page, name).evaluate((el) => el.scrollIntoView({ block: "center" }));
             await shot(page, `inventory-fit-${name}-${view}-${text}-${width}`);
           }
-        const beyond = text === "ordinary" ? "" : "header";
-        expect(await outside(page, beyond)).toEqual([]);
+        expect(await outside(page)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         if (view === "pictures") {
           await page.getByRole("button", { name: "Alle Milch zeigen" }).click();
           await expect(page.getByRole("dialog", { name: "Milch" })).toBeVisible();
           expect.soft(await clashes(page), `batches at ${width} px`).toEqual([]);
-          expect.soft(await outside(page, beyond), `batches at ${width} px`).toEqual([]);
+          expect.soft(await outside(page), `batches at ${width} px`).toEqual([]);
           await shot(page, `inventory-picture-batches-${text}-${width}`);
           await page.keyboard.press("Escape");
         }
@@ -691,79 +672,6 @@ test("the food nobody is sure about stays on top while places fold", async ({ pa
     await shelf.click();
   }
 });
-
-/** What reaches past the left or right edge of the phone, and the words that reach out of the shape
- * drawn behind them, as in the round corner of a pill. The row of places is left out, as it scrolls
- * sideways on purpose, and so are text that ends in an ellipsis, the number in the small circle on the
- * corner of a tile, and whatever `beyond` matches. */
-const outside = (page: Page, beyond: string) =>
-  page.evaluate((beyond) => {
-    const found: string[] = [];
-    const past = ({ left, right }: DOMRect) => left < -0.5 || right > innerWidth + 0.5;
-    // A sheet covers the page, so while one is open it is what has to fit.
-    const main = (document.querySelector('[role="dialog"]') ??
-      document.querySelector("main")) as HTMLElement;
-    const skipped = `.storage-filters, .sr-only, .truncate, .bg-brand.absolute${beyond && `, ${beyond}`}`;
-    const wide = document.documentElement.scrollWidth;
-    if (wide > innerWidth && !beyond) found.push(`the page is ${wide} px wide`);
-
-    /** Whether all of `line` is on the rounded rectangle that `el` draws. */
-    const covers = (el: Element, line: DOMRect) => {
-      const box = el.getBoundingClientRect();
-      const style = getComputedStyle(el);
-      const [tl, tr, br, bl] = [
-        style.borderTopLeftRadius,
-        style.borderTopRightRadius,
-        style.borderBottomRightRadius,
-        style.borderBottomLeftRadius,
-      ].map(Number.parseFloat) as [number, number, number, number];
-      // Corners that do not fit beside each other all shrink alike.
-      const shrink = Math.min(
-        1,
-        box.width / Math.max(tl + tr, bl + br, 1),
-        box.height / Math.max(tl + bl, tr + br, 1),
-      );
-      const corners = [
-        [line.left - box.left, line.top - box.top, tl],
-        [box.right - line.right, line.top - box.top, tr],
-        [box.right - line.right, box.bottom - line.bottom, br],
-        [line.left - box.left, box.bottom - line.bottom, bl],
-      ] as const;
-      return corners.every(([x, y, radius]) => {
-        const r = radius * shrink;
-        if (x < -0.5 || y < -0.5) return false;
-        return x >= r || y >= r || Math.hypot(r - x, r - y) <= r + 0.5;
-      });
-    };
-    const drawn = (el: Element) => {
-      const { backgroundColor, borderTopWidth } = getComputedStyle(el);
-      return backgroundColor !== "rgba(0, 0, 0, 0)" || borderTopWidth !== "0px";
-    };
-
-    for (const el of main.querySelectorAll("a, button, input, svg")) {
-      if (!el.closest(skipped) && past(el.getBoundingClientRect()))
-        found.push(`${el.tagName} in "${el.closest("a, button")?.textContent}"`);
-    }
-    const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
-    for (let text = texts.nextNode(); text; text = texts.nextNode()) {
-      if (text.parentElement?.closest(skipped)) continue;
-      const range = document.createRange();
-      range.selectNodeContents(text);
-      const lines = [...range.getClientRects()];
-      if (lines.some(past)) found.push(`"${text.textContent}"`);
-      for (let el = text.parentElement; el && el !== main; el = el.parentElement) {
-        const shape = el;
-        // A list guesses the height of the rows it has not drawn yet.
-        if (!drawn(shape) || shape.matches(".inventory-list")) continue;
-        const cut = lines.filter((line) => !covers(shape, line)).length;
-        if (cut)
-          found.push(
-            `${cut} of ${lines.length} lines of "${text.textContent}" cut in "${shape.textContent}"`,
-          );
-      }
-    }
-    return found;
-  }, beyond);
 
 /** No name takes more lines than one of the widest letters. */
 const WIDEST = Array(6).fill("WWWWWWWWW").join(" ");
@@ -870,13 +778,12 @@ for (const [language, words] of Object.entries(LONG_NAMES))
       };
       const group = page.getByRole("group", { name: words.place, exact: true });
       const heading = (name: string) => page.getByRole("heading", { name }).getByRole("button");
-      const beyond = text === "doubled" ? "header" : "";
       if (text === "doubled") await doubleText(page);
       for (const [fridge, pantry] of [words.places, words.places.toReversed()] as const) {
         await rename("fridge", fridge as string);
         await rename("pantry", pantry as string);
         const fits = async (state: string) =>
-          expect.soft(await outside(page, beyond), `${state}, ${fridge}`).toEqual([]);
+          expect.soft(await outside(page), `${state}, ${fridge}`).toEqual([]);
         await page.goto(`/h/${id}/inventory`);
         await expect(page.locator("html")).toHaveCSS(
           "font-size",
@@ -922,7 +829,9 @@ for (const [language, words] of Object.entries(LONG_NAMES))
         ] as const) {
           const badge = said.join(", ");
           const fold = heading(name as string);
-          await fold.click();
+          // With the keyboard: rows that open take a moment to get their height, and can move a
+          // heading below them away from a click.
+          await fold.press("Enter");
           await expect(fold).toHaveAccessibleName(`${name} · 3 · ${badge}`);
           await fits(`folded with "${badge}"`);
           for (const part of [
@@ -936,7 +845,7 @@ for (const [language, words] of Object.entries(LONG_NAMES))
               .soft((box?.x ?? 0) + (box?.width ?? 0), `${badge}, ${name}`)
               .toBeLessThanOrEqual(width);
           }
-          await fold.click();
+          await fold.press("Enter");
         }
       }
     });
