@@ -2,11 +2,15 @@ import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from speis.domain import normalize_variant
 from speis.foods.catalog import built_in_food_id
+from speis.stock.storage import load_lots
 from tests.conftest import MakeUser
 from tests.stock_helpers import (
     CREAM,
@@ -394,6 +398,22 @@ async def test_quantity_change_keeps_the_order_of_entries_added_together(anna: H
         (first["text"], 2),
         (second["text"], 1),
     ]
+
+
+async def test_lots_added_together_keep_one_order_however_the_database_reads_them(
+    anna: Home, sessions: async_sessionmaker[AsyncSession]
+) -> None:
+    await anna.send(
+        anna.add(units=10), command("move", lot=anna.key(), to_location_id=anna.pantry, units=4)
+    )
+    # A changed lot moves to the end of the table, so one of the two is out of order there.
+    for place in (anna.fridge, anna.pantry):
+        await anna.send(command("use_up", lot=anna.key(location_id=place), units=1))
+        async with sessions() as db:
+            by_index = await load_lots(db, UUID(anna.id))
+            await db.execute(text("SET LOCAL enable_indexscan = off"))
+            await db.execute(text("SET LOCAL enable_bitmapscan = off"))
+            assert await load_lots(db, UUID(anna.id)) == by_index
 
 
 async def test_gone_counts_neither_as_eaten_nor_as_thrown_away(anna: Home) -> None:
