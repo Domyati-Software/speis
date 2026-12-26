@@ -15,6 +15,8 @@ let nextId = 1;
 let historyGuarded = false;
 let ignoringPop = false;
 let cleanupScheduled = false;
+/** Steps that wait until no overlay has a history entry. */
+const waiting: (() => void)[] = [];
 
 function stackChanged() {
   for (const listener of listeners) listener();
@@ -53,6 +55,18 @@ function pushGuard() {
   }
 }
 
+/** Runs `leave` once the overlays that close now have given their history entry back. Before that,
+ * a step back would take their entry and stay on the page. */
+export function afterOverlays(leave: () => void) {
+  waiting.push(leave);
+  leaveIfClear();
+}
+
+function leaveIfClear() {
+  if (historyGuarded || ignoringPop) return;
+  for (const leave of waiting.splice(0)) leave();
+}
+
 function scheduleGuardCleanup() {
   if (cleanupScheduled || typeof window === "undefined") return;
   cleanupScheduled = true;
@@ -64,6 +78,7 @@ function scheduleGuardCleanup() {
       ignoringPop = true;
       window.history.back();
     }
+    leaveIfClear();
   });
 }
 
@@ -78,6 +93,7 @@ function onKeyDown(event: KeyboardEvent) {
 function onPopState() {
   if (ignoringPop) {
     ignoringPop = false;
+    leaveIfClear();
     return;
   }
   if (!historyGuarded) return;
@@ -91,6 +107,7 @@ function onPopState() {
   stack.pop();
   if (!top.close()) stack.push(top);
   if (hasHistoryEntry()) pushGuard();
+  leaveIfClear();
 }
 
 let listening = false;

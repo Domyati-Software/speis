@@ -912,6 +912,10 @@ class McpOAuthClient(Base):
     redirect_uris: Mapped[list[str]] = mapped_column(ARRAY(Text()))
     token_endpoint_auth_method: Mapped[str] = mapped_column(Text(), server_default="none")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Cleared after member consent so the same client can authorize again later.
+    registration_expires_at: Mapped[datetime | None] = mapped_column(
+        server_default=sql_text("now() + interval '24 hours'")
+    )
 
 
 class McpOAuthCode(Base):

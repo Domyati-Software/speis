@@ -452,6 +452,8 @@ test("a refusal that comes while the next page loads stays, and no undo takes it
   answer();
   await cooked.click();
   await expect(refusal).toBeVisible();
+  // Nothing was booked, so it can be tried again.
+  await expect(cooked).toBeEnabled();
   await arrive();
   await expect(refusal).toBeVisible();
   await expect(undoOf(page)).toBeHidden();

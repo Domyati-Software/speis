@@ -35,14 +35,18 @@ export function scrollClearOfToast(part: HTMLElement) {
  * its listeners in the order they came, and `overlay.ts` closes a sheet on Back in one of them.
  */
 let acts = false;
+
+/** A pull that closes a sheet says so itself: no click follows it. */
+export function personActs() {
+  acts = true;
+  setTimeout(() => {
+    acts = false;
+  });
+}
 if (typeof window !== "undefined") {
-  const act = () => {
-    acts = true;
-    setTimeout(() => {
-      acts = false;
-    });
-  };
-  for (const type of ["click", "keydown", "popstate"]) window.addEventListener(type, act, true);
+  for (const type of ["click", "keydown", "popstate"]) {
+    window.addEventListener(type, personActs, true);
+  }
 }
 
 /** The page that the router goes to, the one that is there, and whether the action that brought the

@@ -566,7 +566,7 @@ async def test_existing_pages_survive_the_migration_in_both_directions(
     await anna.send(command("take_receipt", receipt_id=taken["waiting_id"]))
     assert await saved_photos(sessions) == 2
 
-    await asyncio.to_thread(alembic.downgrade, config, "e5a7c1d9b326")
+    await asyncio.to_thread(alembic.downgrade, config, "6c24d9b8a10e")
     assert await saved_photos(sessions) == 1
     await asyncio.to_thread(alembic.upgrade, config, "head")
     assert await reopened(anna, saved["waiting_id"]) == saved
