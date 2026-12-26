@@ -198,7 +198,7 @@ class MoveReceipt(Struct):
     destination_id: UUID
     lines: list[ParkReceiptLine] | None = None
     # The items added by hand that the receipt had when the review of `lines` was opened.
-    opened_by_hand: list[PrintedName] | None = None
+    opened_by_hand: list[PrintedName | ParkReceiptLine] | None = None
 
 
 class ParkReceipt(Struct):
@@ -207,6 +207,7 @@ class ParkReceipt(Struct):
     missing: ItemsMissing | AmountMissing | None = None
     # The clients that park a receipt know no total.
     total_cents: None = None
+    price_note: None = None
     capture_id: UUID | None = None
 
 
@@ -359,7 +360,12 @@ async def _open(
     """The waiting receipt's items like a fresh read, matched now, so links made since it was
     saved count. An answer to an `upload` shows its photo only if that is the one saved."""
     parsed = msgspec.convert(
-        {"lines": waiting.lines, "missing": waiting.missing, "total_cents": waiting.total_cents},
+        {
+            "lines": waiting.lines,
+            "missing": waiting.missing,
+            "total_cents": waiting.total_cents,
+            "price_note": waiting.price_note,
+        },
         ParsedReceipt,
     )
     # Matching may commit, which expires `waiting`.

@@ -5,7 +5,13 @@ import pytest
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
 from speis.receipts.edeka import parse_edeka, parse_edeka_kassenbon, parse_edeka_print
-from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine
+from speis.receipts.lines import (
+    AmountMissing,
+    NotAReceipt,
+    PriceMismatch,
+    ReceiptLine,
+    UnreadPrices,
+)
 from speis.receipts.photo import PhotoLine, Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 from tests.stock_helpers import MILK, Home, command, text_pdf
@@ -431,6 +437,7 @@ def test_a_paper_kassenbon_reads_its_items_against_the_subtotal_not_the_deposit_
         ReceiptLine("BEBE REINIGUNGSTÜCHER", "BEBE REINIGUNGSTÜCHER", 1, 199),
     ]
     assert receipt.missing is None
+    assert receipt.total_cents == 1560
 
 
 def test_a_kassenbon_whose_amounts_slid_down_pairs_them_in_order() -> None:
@@ -464,6 +471,7 @@ def test_a_kassenbon_whose_amounts_slid_down_pairs_them_in_order() -> None:
         ReceiptLine("MOVENPICK EIS", "MOVENPICK EIS", 1, 149),
     ]
     assert receipt.missing is None
+    assert receipt.total_cents == 633
 
 
 def test_a_kassenbon_name_without_an_amount_is_an_item_without_a_price() -> None:
@@ -489,13 +497,14 @@ def test_a_kassenbon_name_without_an_amount_is_an_item_without_a_price() -> None
     assert receipt.missing is None
 
 
-def test_a_kassenbon_subtotal_above_the_amounts_read_names_what_is_missing() -> None:
+def test_a_kassenbon_with_an_unread_price_does_not_claim_a_missing_item() -> None:
     text = "EDEKA\n*** KASSENBON ***\nSennenkäse  1,39\nSENSODYNE\nZWISCHENSUMME  2,87"
 
     receipt = parse_receipt(text, PHOTO_PARSERS)
 
     assert [line.name for line in receipt.lines] == ["SENNENKÄSE", "SENSODYNE"]
-    assert receipt.missing == AmountMissing(148)
+    assert receipt.missing is None
+    assert receipt.price_note == UnreadPrices(1)
 
 
 @pytest.mark.parametrize(
@@ -546,7 +555,97 @@ async def test_a_category_line_never_takes_a_food_linked_before(anna: Home) -> N
             "product": None,
         },
         "unit_price_cents": 144,
+        "line_price_cents": 144,
     }
     assert receipt["items"][1]["text"] is None
     assert receipt["items"][1]["match"] == {"type": "unknown", "product": None}
     assert receipt["missing"] is None
+
+
+def test_an_edeka_paper_photo_with_a_lost_price_still_knows_its_total() -> None:
+    receipt = parse_receipt(
+        "EDEKA\nEUR\nMilch  1,29 B\nBrot\nPosten: 2\nSUMME  €  3,28", PHOTO_PARSERS
+    )
+    assert receipt.total_cents == 328
+    assert receipt.missing is None
+    assert receipt.price_note == UnreadPrices(1)
+
+
+def test_crushed_counts_are_recovered_only_from_the_amounts() -> None:
+    receipt = parse_receipt(
+        """EDEKA
+        EUR
+        TESTKEKS  0,35 € x  2510  1,75 A
+        TESTKEKS  0,35 € x  3,50 A
+        TESTBROT  1,29 € x  2  2,58 A
+        TESTSAFT  0,79 € x  2510  1,45 B
+        TESTOBST
+        TESTREIS  0,01 € x  2510  25,10 A
+        Posten: 20
+        SUMME  €  36,57""",
+        PHOTO_PARSERS,
+    )
+    assert [(line.units, line.amount_cents) for line in receipt.lines] == [
+        (15, 525),
+        (2, 258),
+        (1, 145),
+        (1, None),
+        (1, 2510),
+    ]
+    assert receipt.price_note == UnreadPrices(1)
+    assert receipt.missing is None
+
+
+KASSENBON = "EDEKA MUSTERMANN\n*** KASSENBON ***\n{}\nZWISCHENSUMME  {}\nZU ZAHLEN  {}"
+PAPER = "EDEKA Mustermann\nEUR\n{}\nPosten: 4\nSUMME € {}"
+
+
+@pytest.mark.parametrize("layout", [KASSENBON, PAPER], ids=["kassenbon", "paper"])
+@pytest.mark.parametrize(
+    ("rows", "note", "prices"),
+    [
+        (
+            "Sennenkäse\nTeig-Mix  1,39{0}\nSushi-Box  2,49{0}\n0,99{0}\nVollmilch",
+            PriceMismatch(),
+            [None] * 4,
+        ),
+        (
+            "Sennenkäse  1,39{0}\nTeig-Mix\nSushi-Box  0,99{0}\nVollmilch  1,29{0}",
+            UnreadPrices(1),
+            [139, None, 99, 129],
+        ),
+    ],
+    ids=["the column shifted", "one price is unread"],
+)
+def test_an_unread_price_keeps_the_others_unless_a_price_stands_on_no_line(
+    layout: str, rows: str, note: PriceMismatch | UnreadPrices, prices: list[int | None]
+) -> None:
+    tax = " B" if layout is PAPER else ""
+    receipt = parse_receipt(layout.format(rows.format(tax), "6,16", "6,16"), PHOTO_PARSERS)
+    assert receipt.price_note == note
+    assert [receipt.stock_price(line) for line in receipt.lines] == prices
+
+
+def test_unread_prices_are_compared_with_the_subtotal_before_the_deposit_return() -> None:
+    """2,99 is more than the 2,00 to pay but not more than the subtotal."""
+    receipt = parse_receipt(
+        KASSENBON.format("Sennenkäse  2,99\nTeig-Mix", "4,00", "2,00").replace(
+            "ZU ZAHLEN", "LEERGUT  -2,00\nZU ZAHLEN"
+        ),
+        PHOTO_PARSERS,
+    )
+    assert receipt.total_cents == 200
+    assert receipt.price_note == UnreadPrices(1)
+
+
+@pytest.mark.parametrize(
+    "detail", ["0,512 kg x 3,99 €/kg  2,04 B", "0,51 € x 4  2,04 B"], ids=["weight", "count"]
+)
+def test_an_amount_on_the_line_under_its_item_is_no_sign_of_a_shift(detail: str) -> None:
+    receipt = parse_receipt(
+        PAPER.format(f"Sennenkäse  1,39 B\nBananen\n{detail}\nTeig-Mix\nSushi-Box  0,99 B", "6,91"),
+        PHOTO_PARSERS,
+    )
+    prices = {line.name: receipt.stock_price(line) for line in receipt.lines}
+    assert (prices["SENNENKÄSE"], prices["SUSHI-BOX"]) == (139, 99)
+    assert isinstance(receipt.price_note, UnreadPrices)

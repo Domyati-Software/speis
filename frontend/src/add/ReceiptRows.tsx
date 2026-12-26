@@ -193,9 +193,9 @@ export function NeedsFoodRow({
           })}
           aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
           onClick={actions.pickFood}
-          className={`${answer} flex-1 px-2 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
+          className={`${answer} grow px-2 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
         >
-          <Icon name="search" size={14} className="shrink-0" />
+          <Icon name="search" size={14} className="shrink-0 max-[360px]:hidden" />
           {t("add.receipt.choose")}
         </button>
         <button
@@ -203,9 +203,9 @@ export function NeedsFoodRow({
           disabled={onlyPick}
           aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
           onClick={actions.notFood}
-          className={`${answer} flex-1 px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
+          className={`${answer} grow px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
         >
-          <Icon name="ban" size={14} className="shrink-0" />
+          <Icon name="ban" size={14} className="shrink-0 max-[360px]:hidden" />
           {t(row.manual ? "add.receipt.remove" : "add.receipt.notFood")}
         </button>
       </div>
@@ -403,7 +403,7 @@ export function FoodRow({
             aria-label={t("add.receipt.changeLabel", { name: label })}
             className="pressable relative z-10 mt-auto -mr-2 -mb-1 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-extrabold text-brand-ink"
           >
-            <Icon name="pencil" size={14} className="shrink-0" />
+            <Icon name="pencil" size={14} className="shrink-0 max-[360px]:hidden" />
             {t("add.receipt.change")}
           </button>
         ) : (
@@ -431,9 +431,8 @@ export function LineDetail({
   const foodLabel = useFoodLabel();
   const { line } = row;
   const label = line.kind === "food" ? foodLabel(row, line) : row.name;
-  // Three answers fit one row of a phone, without their icons on a small one. Where even that is
-  // too wide, they wrap.
-  const answerSize = "pressable action-inline grow gap-1 whitespace-nowrap px-1.5 text-note";
+  const answerSize =
+    "pressable action-inline grow gap-1 whitespace-nowrap px-1.5 text-note max-[359px]:px-1 max-[359px]:text-xs";
   const answerIcon = "shrink-0 max-[389px]:hidden";
   return (
     <section

@@ -21,10 +21,8 @@ from speis.receipts.lines import (
     receipt_text,
     stated_count,
     stripped,
-    unit_cents,
 )
-from speis.receipts.verify import amount_missing, checked
-from speis.stock.apply import MAX_UNIT_PRICE_CENTS
+from speis.receipts.verify import checked
 
 _HEADER = re.compile(r"Einkauf vom\b.*")
 _TOTAL = re.compile(rf"Summe\s+(?P<amount>{AMOUNT})\s*€")
@@ -181,24 +179,41 @@ def parse_edeka_kassenbon(text: str) -> ParsedReceipt:
         names.append((receipt_text(brand), None))
     printed = _SUBTOTAL.fullmatch(lines[end])
     subtotal = cents(printed["amount"]) if printed and printed["amount"] else None
+    below = [cents(m["amount"]) for m in map(_KASSENBON_ITEM.fullmatch, lines[end + 1 :]) if m]
     if amounts[1:] and subtotal != sum(amounts) and amounts[-1] == sum(amounts[:-1]):
-        subtotal, amounts = amounts[-1], amounts[:-1]
+        # OCR shifted the entire amount column up, including the deposit return and change.
+        if subtotal is not None:
+            below.insert(0, subtotal)
+        subtotal = amounts.pop()
     if len(amounts) == len(names):
         names = [(name, amount) for (name, _), amount in zip(names, amounts, strict=True)]
     found = [
-        ReceiptLine(
-            name, name, 1, amount if amount and 0 < amount <= MAX_UNIT_PRICE_CENTS else None
-        )
+        ReceiptLine(name, name, 1).priced(amount)
         for name, amount in names
         if bought(name, str(amount or ""))
     ]
     if not found:
         raise NotAReceipt
-    # Check detached money tokens directly against the subtotal before deposit returns. The amount
-    # due stands under those, where OCR may read another amount beside it, so no total is known.
-    return ParsedReceipt(
-        found, amount_missing(subtotal, sum(amounts), has_priced_line=bool(amounts))
+    return checked(
+        found,
+        _amount_due(subtotal, below),
+        sum(amounts),
+        subtotal=subtotal,
+        loose_price=len(amounts) != sum(amount is not None for _, amount in names),
+        photo=True,
     )
+
+
+def _amount_due(subtotal: int | None, below: list[int]) -> int | None:
+    """Even when the column slides, the amount due equals subtotal less deposit returns."""
+    if subtotal is None:
+        return None
+    due = subtotal
+    for amount in below:
+        if due == amount:
+            return due
+        due -= abs(amount)
+    return None
 
 
 def _app_without_header(text: str) -> ParsedReceipt:
@@ -256,10 +271,12 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
     tilted paper, as many amounts as names pair in order, as `parse_edeka_kassenbon` does."""
     entries: list[tuple[str, str | None, str | None, str]] = []
     amounts: list[str] = []
+    loose = False
     for line in lines:
         if weight := _PRINT_PHOTO_WEIGHT.match(line):
             if weight["amount"]:
                 amounts.append(weight["amount"])
+                loose |= not entries or bool(entries[-1][3])
             continue
         if _PRINT_COUPON.match(line):
             continue
@@ -276,6 +293,9 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
             elif not name and price and entries and entries[-1][1] is None:
                 prev_name, _, _, prev_amount = entries[-1]
                 entries[-1] = (prev_name, price, count, prev_amount)
+                loose |= bool(prev_amount)
+            else:
+                loose = True
             continue
         if count_only := _PRINT_PHOTO_COUNT.fullmatch(line):
             name = count_only["name"]
@@ -283,7 +303,7 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
                 entries.append((receipt_text(name), count_only["price"], count_only["count"], ""))
             continue
         cleaned = _TORN_AMOUNT.sub("", _DETACHED_COUNT.sub("", line).strip())
-        if named(cleaned):
+        if named(cleaned) and not re.fullmatch(r"[AB]{2,}", cleaned):
             entries.append((receipt_text(cleaned), None, None, ""))
     # A count line whose count times its price makes its amount keeps that amount.
     if len(amounts) == len(entries) and not any(
@@ -294,7 +314,7 @@ def _photo_print_items(lines: list[str], total: str) -> ParsedReceipt:
             (name, price, count, amount)
             for (name, price, count, _), amount in zip(entries, amounts, strict=True)
         ]
-    return _build_receipt(entries, amounts, total, _print_line)
+    return _build_receipt(entries, amounts, total, _print_line, photo=True, loose_price=loose)
 
 
 def _line(name: str) -> ReceiptLine:
@@ -319,22 +339,31 @@ def _build_receipt(
     amounts: list[str],
     total: str,
     line: Callable[[str], ReceiptLine],
+    *,
+    photo: bool,
+    loose_price: bool = False,
 ) -> ParsedReceipt:
     """Turn `(name, price, count, amount)` entries into a receipt, cancelling negative lines
     named like an earlier item and reporting any shortfall against `total`."""
     found: list[ReceiptLine] = []
     for name, price, count, amount in entries:
         if bought(name, amount):
-            qty = (stated_count(amount, price, count) if amount or count else None) or 1
-            found.append(replace(line(name), units=qty, unit_price_cents=unit_cents(amount, qty)))
+            qty = stated_count(amount, price, count, photo=photo)
+            found.append(replace(line(name), units=qty or 1).priced(amount))
         elif amount.startswith("-"):
             cancelled = next(
                 (i for i in reversed(range(len(found))) if found[i].name == name), None
             )
             if cancelled is not None:
                 found.pop(cancelled)
+    uncertain = any(not amount and not bought(name, amount) for name, _, _, amount in entries)
     return checked(
-        found, cents(total), sum(cents(a) for a in amounts), has_priced_line=bool(amounts)
+        found,
+        cents(total),
+        sum(map(cents, amounts)),
+        uncertain_prices=uncertain,
+        loose_price=loose_price,
+        photo=photo,
     )
 
 
@@ -359,4 +388,6 @@ def _items(
         )
         for match in printed
     ]
-    return _build_receipt(entries, [match["amount"] for match in printed], total, line)
+    return _build_receipt(
+        entries, [match["amount"] for match in printed], total, line, photo=item is not _PRINT_ITEM
+    )

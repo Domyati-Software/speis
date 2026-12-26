@@ -1,8 +1,11 @@
 from datetime import UTC, date, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from msgspec import structs
 
+from speis.receipts import inbound
+from speis.receipts.stores import read_receipt
 from speis.stock.drift import DriftLot, first_replaced_food
 from tests.conftest import FakePush, MakeUser
 from tests.stock_helpers import MILK, Home, command, join, receipt_pdf, signed_up
@@ -229,3 +232,16 @@ async def test_auto_ebon_waits_for_recent_stock_reconciliation(anna: Home) -> No
     assert len(await waiting(anna)) == 1
     assert await anna.lots() == before
     assert not await anna.get_json("ebon-imports")
+
+
+async def test_auto_add_uses_only_prices_trusted_for_stock(
+    anna: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    address = await enable_auto(anna)
+    receipt = read_receipt("REWE\nEUR\nMILCH  1,19 B\nSUMME EUR 1,29", "photo")
+    assert receipt.price_note and receipt.lines[0].unit_price_cents == 119
+    monkeypatch.setattr(inbound, "read_pdf_receipt", AsyncMock(return_value=(receipt, None)))
+    await deliver(anna.client, receipt_mail(("milk.pdf", receipt_pdf("MILCH  1,19 B"))), address)
+    [batch] = await anna.get_json("ebon-imports")
+    [add] = await anna.get_json(f"ebon-imports/{batch['id']}/review")
+    assert add["unit_price_cents"] is None

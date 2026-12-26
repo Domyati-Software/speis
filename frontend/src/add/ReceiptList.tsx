@@ -39,6 +39,7 @@ import {
   NeedsFoodRow,
   NotFoodRow,
   type RowActions,
+  useEuro,
 } from "./ReceiptRows";
 import { ReceiptSteps } from "./ReceiptSteps";
 import {
@@ -105,6 +106,7 @@ export function ReceiptList({
   pendingCreates = [],
   resolveBarcode,
   incomplete,
+  totalCents,
   householdId,
   locations,
   onChange,
@@ -122,6 +124,7 @@ export function ReceiptList({
   pendingCreates?: readonly FoodCreation[];
   resolveBarcode?: (code: string) => Promise<ScanResult>;
   incomplete: Incomplete | null;
+  totalCents?: number | null;
   householdId: string;
   locations: readonly Location[];
   onChange: (event: ReceiptEvent) => void;
@@ -179,6 +182,7 @@ export function ReceiptList({
   const [view, setView] = useState<"list" | "photo">("list");
   const [marked, setMarked] = useState<number | null>(null);
   const [addingMissing, setAddingMissing] = useState(false);
+  const money = useEuro();
   const sums = incomplete && receiptSums(rows, incomplete);
   const unread = sums?.missing ?? null;
   const photos = incomplete?.photos ?? null;
@@ -321,8 +325,15 @@ export function ReceiptList({
         </button>
         <div className="min-w-0">
           <h1 className="form-title max-[374px]:text-lead">{t("add.receipt.title")}</h1>
-          <p className="m-0 text-note font-semibold text-ink-2">
-            {t("add.receipt.lines", { count: rows.filter((row) => !row.manual).length })}
+          <p className="m-0 flex flex-wrap gap-x-2 text-note font-semibold text-ink-2 tabular-nums">
+            <span>
+              {t("add.receipt.lines", { count: rows.filter((row) => !row.manual).length })}
+            </span>
+            {!sums && totalCents != null && (
+              <span>
+                {t("add.receipt.sumTotal")} {money(totalCents)}
+              </span>
+            )}
           </p>
         </div>
         {target && guide && (
@@ -469,10 +480,10 @@ export function ReceiptList({
           </Group>
         )}
 
-        {(remaining.length > 0 || sums) && (
+        {(remaining.length > 0 || incomplete?.missing) && (
           <Group title={t("add.receipt.food")} tip={targetIsFood ? target : undefined}>
             {remaining.map(renderFood)}
-            {sums && <AddMissingRow onClick={() => setAddingMissing(true)} />}
+            {incomplete?.missing && <AddMissingRow onClick={() => setAddingMissing(true)} />}
           </Group>
         )}
 
@@ -570,7 +581,7 @@ export function ReceiptList({
                       onChange({ type: "not_food", index: edited.index });
                       setEditing(null);
                     }}
-                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold text-ink-2"
+                    className="pressable flex min-h-[58px] shrink-0 items-center justify-center rounded-2xl border-[1.5px] border-line bg-card px-4 text-base font-extrabold whitespace-nowrap text-ink-2 max-[360px]:px-2 max-[360px]:text-sm"
                   >
                     {t(edited.row.manual ? "add.receipt.remove" : "add.receipt.notFood")}
                   </button>

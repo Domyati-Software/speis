@@ -910,3 +910,68 @@ def test_a_photo_that_waits_carries_no_metadata() -> None:
 def test_a_photo_the_app_already_stripped_waits_as_it_is() -> None:
     plain = _jpeg((900, 2000))
     assert photo.to_keep(photo.Photo(plain, "image/jpeg", "jpg")) == plain
+
+
+def test_a_quiet_price_note_still_allows_a_better_read_of_counts_and_names(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first = _stacked_letters()
+    first.boxes[3] = ("Milch 0,35 € x 2510", first.boxes[3][1])
+    first.boxes[4] = ("1,75 A", first.boxes[4][1])
+    first.boxes[-1] = ("5,25", first.boxes[-1][1])
+    stretch = _paper_read(("3,50 A", "1,75 A"), "5,25")
+
+    def read(crop: Image.Image) -> photo.Read:
+        result = stretch(crop)
+        result.boxes[2] = ("Testnudeln 0,35 € x 10", result.boxes[2][1])
+        result.boxes[4] = ("Milch 0,35 € x 5", result.boxes[4][1])
+        return result
+
+    monkeypatch.setattr(photo, "ocr", read)
+    scan = photo.close_read(Image.new("RGB", (600, 1600)), first)
+    assert _parsed(scan) == [("TESTNUDELN", 35), ("MILCH", 35)]
+
+
+@pytest.mark.parametrize("total", ["3,28", "2,28"])
+def test_a_balanced_reread_can_fix_a_name_only_with_the_same_total(
+    monkeypatch: pytest.MonkeyPatch, total: str
+) -> None:
+    stretch = _paper_read(("1,29 A", "1,99 A" if total == "3,28" else "0,99 A"), total)
+
+    def read(crop: Image.Image) -> photo.Read:
+        result = stretch(crop)
+        result.boxes[2] = ("Testnudeln", result.boxes[2][1])
+        return result
+
+    monkeypatch.setattr(photo, "ocr", read)
+    scan = photo.close_read(Image.new("RGB", (600, 1600)), _stacked_letters())
+    if total == "3,28":
+        assert _parsed(scan) == [("TESTNUDELN", 129), ("MILCH", 199)]
+    else:
+        assert _parsed(scan) == [("NUDELN", None), ("MILCH", 199)]
+
+
+@pytest.mark.parametrize(
+    ("name", "amount", "posten"),
+    [("Testnudeln", "1,09 A", True), ("Nudeln", "1,18 A", False)],
+    ids=["a new name with no better counts", "a claim that something is missing"],
+)
+def test_an_incomplete_reread_without_better_evidence_keeps_the_first_rows(
+    monkeypatch: pytest.MonkeyPatch, name: str, amount: str, posten: bool
+) -> None:
+    stretch = _paper_read((amount, "1,99 A"))
+
+    def printed(read: photo.Read) -> photo.Read:
+        boxes = [box for box in read.boxes if posten or not box[0].startswith("Posten")]
+        return photo.Read(boxes, read.score)
+
+    def read(crop: Image.Image) -> photo.Read:
+        result = stretch(crop)
+        result.boxes[2] = (name, result.boxes[2][1])
+        return printed(result)
+
+    monkeypatch.setattr(photo, "ocr", read)
+    scan = photo.close_read(
+        Image.new("RGB", (600, 1600)), printed(_stacked_letters(header=not posten))
+    )
+    assert _parsed(scan) == [("NUDELN", None), ("MILCH", 199)]

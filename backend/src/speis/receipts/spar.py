@@ -12,7 +12,6 @@ from speis.receipts.lines import (
     named,
     receipt_text,
     stripped,
-    unit_cents,
     units,
 )
 from speis.receipts.verify import checked
@@ -77,8 +76,8 @@ def parse_spar(text: str) -> ParsedReceipt:
         amount = amount.replace(".", ",")
         read += cents(amount)
         if bought(name, amount):
-            items.append(ReceiptLine(name, name, count, unit_cents(amount, count)))
+            items.append(ReceiptLine(name, name, count).priced(amount))
     total_cents = cents(total[1].replace(".", ","))
     if len(items) < (1 if header is not None else 2) or (header is None and total_cents != read):
         raise NotAReceipt
-    return checked(items, total_cents, read)
+    return checked(items, total_cents, read, photo=True)

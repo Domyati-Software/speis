@@ -64,6 +64,7 @@ export type ReceiptRow = {
   /** A food line's draft has the same units. */
   units: number;
   unitPriceCents?: number | null;
+  linePriceCents?: number | null;
   /** Kept for the review of a collected photo, which says what the member changed. */
   offered: ReceiptItem["offered"];
   boxes?: readonly PhotoBox[];
@@ -162,6 +163,7 @@ export function receiptReview(
       units,
       offered,
       ...price,
+      linePriceCents: item.linePriceCents,
       ...(boxes && { boxes }),
       ...(manual && { manual }),
     };
@@ -231,10 +233,44 @@ export function receiptReview(
   };
 }
 
-/** The items added by hand, in order. A receipt that has others by now was changed elsewhere, as
- * the lines that were read always stay. */
-export function namesByHand(lines: readonly Pick<ReceiptItem, "name" | "manual">[]): string[] {
-  return lines.filter((line) => line.manual).map((line) => line.name);
+/** The same snapshot for newly read items and the choices sent by a move. Automatic
+ * deductions belong to the source household only. */
+function moveLine({
+  text,
+  name,
+  units,
+  unitPriceCents,
+  edits,
+  offered,
+  manual,
+}: ReceiptRow | ReceiptItem) {
+  return {
+    text,
+    name,
+    units: edits?.units_changed ? units : offered.units,
+    unit_price_cents: unitPriceCents ?? null,
+    edits,
+    ...(manual && { manual }),
+  };
+}
+
+export function openedByHand(items: readonly ReceiptItem[]) {
+  return items.filter((item) => item.manual).map(moveLine);
+}
+
+function manualSnapshot(items: readonly (ReceiptItem | ReceiptRow)[]) {
+  return JSON.stringify(
+    items
+      .filter((item) => item.manual)
+      .map((item) => {
+        const { edits, ...line } = moveLine(item);
+        // The server omits default edit fields, and JSONB can reorder them.
+        const fields = Object.entries(edits ?? {})
+          .filter(([key, value]) => value != null && !(key === "units_changed" && !value))
+          .sort();
+        return [line, fields];
+      }),
+  );
 }
 
 /**
@@ -249,9 +285,7 @@ export function restoredReview(
 ): ReceiptReview {
   const current = receiptReview(read, context);
   if (!original) return current;
-  const saved = namesByHand(read.items);
-  const sent = namesByHand(original.rows);
-  if (saved.length !== sent.length || saved.some((name, i) => name !== sent[i])) return current;
+  if (manualSnapshot(read.items) !== manualSnapshot(original.rows)) return current;
   return {
     ...current,
     rows: original.rows.map((row, i) => ({ ...row, boxes: current.rows[i]?.boxes })),
@@ -260,15 +294,7 @@ export function restoredReview(
 }
 
 export function moveLines(review: ReceiptReview) {
-  return review.rows.map(({ text, name, units, unitPriceCents, edits, offered, manual }) => ({
-    text,
-    name,
-    // Automatic deductions belong to the source household only.
-    units: edits?.units_changed ? units : offered.units,
-    unit_price_cents: unitPriceCents ?? null,
-    edits,
-    ...(manual && { manual }),
-  }));
+  return review.rows.map(moveLine);
 }
 
 /** How the member left each line that was read when they added the receipt, for its capture. */

@@ -114,7 +114,10 @@ def test_units_stay_in_the_range_an_add_accepts() -> None:
     SUMME                   EUR     150,00
     """
 
-    assert parse_rewe(text).lines == [line("SAHNE", 1, None), line("WASSER", 999, 15)]
+    assert parse_rewe(text).lines == [
+        ReceiptLine("SAHNE", "SAHNE", 1, line_price_cents=0),
+        ReceiptLine("WASSER", "WASSER", 999, 15, line_price_cents=15000),
+    ]
 
 
 def test_a_long_line_is_cut_to_what_a_link_accepts() -> None:
@@ -313,6 +316,7 @@ async def test_a_receipt_suggests_foods_for_its_lines(anna: Home) -> None:
         "units": 1,
         "match": {"type": "unknown", "product": None},
         "unit_price_cents": 100,
+        "line_price_cents": 100,
     }
 
 
@@ -518,3 +522,33 @@ async def test_a_photo_that_takes_too_long_to_read_is_too_large(
     assert response.status_code == 413
     assert response.json()["detail"] == "receipt_too_large"
     assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize("store", ["REWE", "NAHKAUF", "Kaufland"])
+async def test_a_pdf_accounts_for_deposits_empties_and_discounts_and_detects_a_lost_item(
+    store: str, anna: Home
+) -> None:
+    kaufland = store == "Kaufland"
+    rows = [
+        store,
+        "Preis EUR" if kaufland else "EUR",
+        "MILCH 3 * 0,33 1,00 B" if kaufland else "MILCH 1,00 B",
+        *([] if kaufland else ["3 Stk x 0,33"]),
+        "BUTTER 2,29 B",
+        "PFAND 0,50 A",
+        "LEERGUT -0,25 A",
+        "Zwischensumme 3,54",
+        "K-Card -0,10" if kaufland else "RABATT -0,10 B",
+        "Summe 3,44" if kaufland else "SUMME EUR 3,44",
+    ]
+    full = (await anna.read_receipt(text_pdf(*rows))).json()
+    assert full["total_cents"] == 344
+    assert full["missing"] is None
+    assert full["price_note"] is None
+    milk, butter = full["items"]
+    assert (milk["units"], milk["unit_price_cents"], milk["line_price_cents"]) == (3, 33, 100)
+    assert butter["line_price_cents"] == 229
+    rows.remove("BUTTER 2,29 B")
+    short = (await anna.read_receipt(text_pdf(*rows))).json()
+    assert short["total_cents"] == 344
+    assert short["missing"] == {"type": "amount_missing", "cents": 229}

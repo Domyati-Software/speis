@@ -10,7 +10,6 @@ from speis.receipts.lines import (
     bought,
     cents,
     receipt_text,
-    unit_cents,
     units,
 )
 from speis.receipts.verify import checked
@@ -49,7 +48,8 @@ def parse_wolt(text: str) -> ParsedReceipt:
     items: list[ReceiptLine] = []
     observed = 0
     name: list[str] = []
-    for line in body(text, _HEADER, _TOTAL):
+    lines, total = body(text, _HEADER, _TOTAL)
+    for line in lines:
         if item := _ITEM.fullmatch(line):
             observed += cents(item["amount"])
             printed = " ".join(" ".join([*name, item["text"]]).split())
@@ -57,14 +57,11 @@ def parse_wolt(text: str) -> ParsedReceipt:
             key = receipt_text(printed)
             if not key.startswith(_FEES) and bought(key, item["amount"]):
                 qty = _units(item["quantity"])
-                price = unit_cents(item["amount"], qty)
-                items.append(ReceiptLine(key, printed, qty, price))
+                items.append(ReceiptLine(key, printed, qty).priced(item["amount"]))
         elif _HEADER.fullmatch(line) or _GROUP.fullmatch(line):
             name = []
         elif line:
             name.append(line)
-    # `body()` already required `_TOTAL` after `_HEADER`.
-    total = next(match for line in text.splitlines() if (match := _TOTAL.fullmatch(line.strip())))
     return checked(items, cents(total["amount"]), observed)
 
 

@@ -10,7 +10,7 @@ import { nameIn } from "../ui/messageName";
 import type { HouseholdRef } from "../ui/model";
 import { Sheet } from "../ui/Sheet";
 import { useToasts } from "../ui/toast";
-import { moveLines, type ReceiptReview } from "./receipt";
+import { moveLines, type openedByHand, type ReceiptReview } from "./receipt";
 
 export type PreviousReview = {
   householdId: string;
@@ -19,9 +19,10 @@ export type PreviousReview = {
   destination: string | null;
 };
 
-/** `openedByHand` names the items added by hand that the receipt had when its review was opened, so
- * the server can refuse a review that no longer knows them. */
-type Move = { id: string; reviewed?: { review: ReceiptReview; openedByHand: string[] } };
+type Move = {
+  id: string;
+  reviewed?: { review: ReceiptReview; openedByHand: ReturnType<typeof openedByHand> };
+};
 
 export function useReceiptMoves(
   householdId: string,
