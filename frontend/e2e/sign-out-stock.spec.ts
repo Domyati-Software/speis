@@ -1,7 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
   alertOf,
-  elsewhere,
   expectWhole,
   get,
   holdAnswer,
@@ -546,8 +545,11 @@ for (const [how, over] of [
     expect(food.sent).toEqual([["Joghurt"]]);
     await expect.poll(() => waiting(tab)).toBe(1);
     if (over) {
-      await elsewhere(tab, "POST", "/api/auth/logout");
-      await tab.reload();
+      // The tab leaves first. On its own way to the sign-in page it would stop a page that loads.
+      const headers = { origin: new URL(tab.url()).origin };
+      await tab.goto("about:blank");
+      expect((await tab.request.post("/api/auth/logout", { headers })).ok()).toBe(true);
+      await tab.goto(`/h/${food.id}`);
       await signInAgain(tab, food.name);
     } else {
       await tab.reload();
