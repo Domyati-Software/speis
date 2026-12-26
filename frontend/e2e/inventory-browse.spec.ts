@@ -187,6 +187,56 @@ test("one category is picked from a sheet, together with a place, and given up a
   await expect(row(page, "Gurke")).toBeVisible();
 });
 
+test("a category picked after a place keeps the place, and one tap resets both", async ({
+  page,
+}) => {
+  await stockedPlaces(page);
+  const id = new URL(page.url()).pathname.split("/")[2] as string;
+  // Dairy in a second place, so the place makes a difference to it.
+  await sendCommands(page, id, [
+    {
+      type: "add",
+      food_id: await foodId(page, id, "Quark"),
+      location_id: (await placeIds(page, id)).pantry,
+      expires_on: day(30),
+      date_kind: "best_before",
+    },
+  ]);
+  await page.reload();
+  const places = page.getByRole("group", { name: "Ort", exact: true });
+  const fridge = places.getByRole("button", { name: /^Kühlschrank/ });
+  const status = page.getByRole("status").filter({ hasText: "Lebensmittel" });
+  const reset = page.getByRole("button", { name: "Filter zurücksetzen" });
+  await expect(status).toHaveText("13 Lebensmittel");
+  await expect(reset).toBeHidden();
+
+  await fridge.click();
+  await expect(status).toHaveText("5 Lebensmittel");
+  await picker(page).click();
+  await categorySheet(page)
+    .getByRole("button", { name: /^Milchprodukte/ })
+    .click();
+  await expect(status).toHaveText("3 Lebensmittel");
+  await expect(fridge).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, "Milch")).toBeVisible();
+  await expect(row(page, "Gurke")).toBeHidden();
+  await expect(row(page, "Quark")).toBeHidden();
+  await shot(page, "inventory-category-place");
+
+  await page.getByRole("searchbox").fill("Jog");
+  await expect(status).toHaveText("1 Lebensmittel");
+  await reset.click();
+  await expect(status).toHaveText("13 Lebensmittel");
+  await expect(places.getByRole("button", { name: /^Alle / })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(picker(page)).toHaveText("Kategorie: Alle Kategorien");
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(row(page, "Quark")).toBeVisible();
+  await expect(reset).toBeHidden();
+});
+
 test("a category with nothing in the chosen place can be given up on the spot", async ({
   page,
 }) => {
@@ -245,6 +295,143 @@ test("every row says in words whether its date is a use-by or a best-before date
     expect(await outside(page, "")).toEqual([]);
   }
 });
+
+/** The words someone sees, without those that are only read out. */
+const seen = (part: Locator) =>
+  part.evaluate((el) => {
+    const words: string[] = [];
+    const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode())
+      if (!text.parentElement?.closest(".sr-only")) words.push(text.textContent?.trim() ?? "");
+    return words.filter(Boolean).join(" ");
+  });
+
+for (const view of ["Liste", "Bilder"] as const)
+  test(`the words show the kind of every date and whether it is a guess, in the view ${view}`, async ({
+    page,
+  }) => {
+    const id = await signIn(page);
+    const places = await placeIds(page, id);
+    const lot = async (name: string, place: string, days: number, date_kind: string) => ({
+      food_id: await foodId(page, id, name),
+      location_id: places[place],
+      expires_on: day(days),
+      date_kind,
+    });
+    const add = async (...of: Parameters<typeof lot>) => ({ type: "add", ...(await lot(...of)) });
+    const guess = async (...of: Parameters<typeof lot>) => ({
+      ...(await add(...of)),
+      estimated: true,
+    });
+    /** Opening a food replaces the date on the pack with a guess. */
+    const open = async (...of: Parameters<typeof lot>) => {
+      const { date_kind: _, ...key } = await lot(...of);
+      return { type: "open", lot: key, opened_expires_on: day(2) };
+    };
+    await sendCommands(page, id, [
+      await add("Butter", "fridge", 6, "best_before"),
+      await add("Hackfleisch", "fridge", 1, "use_by"),
+      await add("Quark", "fridge", 9, "best_before"),
+      await open("Quark", "fridge", 9, "best_before"),
+      await add("Lachs", "fridge", 9, "use_by"),
+      await open("Lachs", "fridge", 9, "use_by"),
+      await guess("Brot", "freezer", 90, "best_before"),
+      await guess("Hähnchenbrust", "freezer", 90, "use_by"),
+      await guess("Bananen", "pantry", -1, "best_before"),
+      await guess("Reis", "pantry", -1, "use_by"),
+      // Two foods in two batches: one opened, one in its pack.
+      await add("Milch", "fridge", 8, "best_before"),
+      await open("Milch", "fridge", 8, "best_before"),
+      await add("Milch", "fridge", 20, "best_before"),
+      await add("Joghurt", "fridge", 8, "use_by"),
+      await open("Joghurt", "fridge", 8, "use_by"),
+      await add("Joghurt", "fridge", 20, "use_by"),
+    ]);
+    await page.goto(`/h/${id}/inventory`);
+    if (view === "Bilder") await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
+    await expect(row(page, "Quark")).toBeVisible();
+    await shot(page, `inventory-kinds-${view}`);
+    for (const [name, says] of [
+      ["Butter", "MHD 6 Tage"],
+      ["Hackfleisch", "Morgen Verbrauchsdatum"],
+      ["Quark", "MHD ~2 Tage geschätzt"],
+      ["Lachs", "~2 Tage Verbrauchsdatum, geschätzt"],
+      ["Brot", "MHD ~3 Monate geschätzt"],
+      ["Hähnchenbrust", "~3 Monate Verbrauchsdatum, geschätzt"],
+      ["Bananen", "Prüfen mind. haltbar bis ~ gestern, geschätzt"],
+      ["Reis", "Abgelaufen verbrauchen bis ~ gestern, geschätzt"],
+    ] as const)
+      expect.soft(await seen(row(page, name)), name).toContain(says);
+
+    for (const [name, opened, sealed] of [
+      ["Milch", "MHD ~2 Tage geschätzt", "MHD 3 Wochen"],
+      ["Joghurt", "~2 Tage Verbrauchsdatum, geschätzt", "3 Wochen Verbrauchsdatum"],
+    ] as const) {
+      await page.getByRole("button", { name: `Alle ${name} zeigen` }).click();
+      const batches = page.getByRole("link", { name: new RegExp(`^${name} .*Kühlschrank`) });
+      await expect(batches).toHaveCount(2);
+      expect.soft(await seen(batches.first()), name).toContain(opened);
+      expect.soft(await seen(batches.last()), name).toContain(sealed);
+      if (view === "Bilder") await page.keyboard.press("Escape");
+    }
+
+    await page.goto(`/h/${id}/settings`);
+    await chooseLanguage(page, "English");
+    await page.goto(`/h/${id}/inventory`);
+    await expect(row(page, "Quark")).toBeVisible();
+    expect.soft(await seen(row(page, "Quark"))).toContain("~2 days best before, estimated");
+    expect.soft(await seen(row(page, "Salmon"))).toContain("~2 days Use by, estimated");
+  });
+
+for (const view of ["Liste", "Bilder"] as const)
+  test(`one of several batches that is past its date can be checked, in the view ${view}`, async ({
+    page,
+  }) => {
+    const id = await signIn(page);
+    const { fridge } = await placeIds(page, id);
+    const food_id = await foodId(page, id, "Joghurt");
+    await sendCommands(
+      page,
+      id,
+      [-1, 5, 9].map((days) => ({
+        type: "add",
+        food_id,
+        location_id: fridge,
+        expires_on: day(days),
+        date_kind: "best_before",
+      })),
+    );
+    await page.goto(`/h/${id}/inventory`);
+    if (view === "Bilder") await page.getByRole("button", { name: "Als Bilder zeigen" }).click();
+    const all = page.getByRole("button", { name: "Alle Joghurt zeigen" });
+    const actions = page.getByRole("button", { name: "Aktionen für Joghurt" });
+    const dialog = page.getByRole("dialog");
+    await all.click();
+    await expect(actions).toHaveCount(3);
+    await shot(page, `inventory-batches-${view}`);
+    if (view === "Bilder") {
+      // Back closes the sheet and returns to the picture.
+      await page.goBack();
+      await expect(dialog).toBeHidden();
+      await expect(all).toBeFocused();
+      await all.click();
+    }
+    await actions.first().click();
+    await dialog.getByRole("button", { name: "Prüfen" }).click();
+    await expect(dialog.getByRole("button", { name: "Noch gut" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Später fragen" }).click();
+    await expect(dialog).toBeHidden();
+    if (view === "Bilder") {
+      await expect(all).toBeFocused();
+      await all.click();
+    }
+
+    // What someone takes out of one batch leaves the others alone.
+    await actions.last().click();
+    await dialog.getByRole("button", { name: "Aufessen" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(row(page, "Joghurt").first()).toContainText("in 2 Teilen");
+  });
 
 for (const view of ["Liste", "Bilder"] as const)
   test(`a food keeps its date while its batches come and go, in the view ${view}`, async ({
@@ -339,7 +526,7 @@ const clashes = (page: Page) =>
   page.evaluate(async () => {
     const found: string[] = [];
     for (const cell of document.querySelectorAll<HTMLElement>(
-      ".inventory-list > *, .inventory-pictures > *",
+      '.inventory-list > *, .inventory-pictures > *, [role="dialog"] .surface-group > *',
     )) {
       // A row off screen is not drawn.
       cell.scrollIntoView({ block: "center" });
@@ -446,10 +633,17 @@ for (const text of ["ordinary", "doubled"] as const)
             await row(page, name).evaluate((el) => el.scrollIntoView({ block: "center" }));
             await shot(page, `inventory-fit-${name}-${view}-${text}-${width}`);
           }
-        const beyond =
-          text === "ordinary" ? "" : view === "rows" ? "header, .inventory-list" : "header";
+        const beyond = text === "ordinary" ? "" : "header";
         expect(await outside(page, beyond)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        if (view === "pictures") {
+          await page.getByRole("button", { name: "Alle Milch zeigen" }).click();
+          await expect(page.getByRole("dialog", { name: "Milch" })).toBeVisible();
+          expect.soft(await clashes(page), `batches at ${width} px`).toEqual([]);
+          expect.soft(await outside(page, beyond), `batches at ${width} px`).toEqual([]);
+          await shot(page, `inventory-picture-batches-${text}-${width}`);
+          await page.keyboard.press("Escape");
+        }
       }
     });
 
@@ -671,8 +865,7 @@ for (const [language, words] of Object.entries(LONG_NAMES))
       };
       const group = page.getByRole("group", { name: words.place, exact: true });
       const heading = (name: string) => page.getByRole("heading", { name }).getByRole("button");
-      // With doubled text this covers the filters and the headings, not the foods.
-      const beyond = text === "doubled" ? "header, .inventory-list" : "";
+      const beyond = text === "doubled" ? "header" : "";
       if (text === "doubled") await doubleText(page);
       for (const [fridge, pantry] of [words.places, words.places.toReversed()] as const) {
         await rename("fridge", fridge as string);

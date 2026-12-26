@@ -267,57 +267,82 @@ export function useToday(): IsoDate {
   return todayIso();
 }
 
-export function ExpiryStack({
-  item,
-  layout = "detail",
-}: {
-  item: DatedItem;
-  layout?: "detail" | "row" | "home";
-}) {
+/** "MHD", read out in full. */
+function ShortBestBefore() {
   const { t } = useTranslation();
-  const language = useLanguage();
-  const today = useToday();
-  const badge = expiryBadge(item, today, t, language);
-  const row = layout !== "detail";
-  const passed = isExpired(item, today);
-  // Keep the German abbreviation next to the duration. Past dates retain their full caption.
-  const short =
-    row &&
-    language === "de" &&
-    item.dateKind === "best_before" &&
-    item.expiresOn &&
-    !item.estimated &&
-    !badge.check;
-  const caption =
-    row && item.dateKind === "use_by" && item.expiresOn && !passed
-      ? t("badge.useBy")
-      : badge.caption;
-  const label = short ? (
+  return (
     <>
       <span aria-hidden="true" title={t("badge.bestBeforeLong")}>
         {t("badge.bestBeforeShort")}
       </span>
       <span className="sr-only">{t("badge.bestBeforeLong")}</span>
     </>
-  ) : (
-    caption
   );
-  if (layout === "home") {
+}
+
+/** A lot's date as a line of text, for a long list. No fill or outline tells a use-by from a
+ * best-before date here, so the words always name the kind, and say when the date is a guess. */
+export function ExpiryText({ item }: { item: DatedItem }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const badge = expiryBadge(item, today, t, language);
+  const useBy = item.dateKind === "use_by";
+  const kind = t(`dateKind.${item.dateKind}`);
+  const short = language === "de" && !useBy && !badge.check;
+  const words = isExpired(item, today)
+    ? item.estimated
+      ? `${kind} ${badge.caption}`
+      : badge.caption
+    : useBy
+      ? t("badge.useBy")
+      : !short && kind;
+  return (
+    <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 hyphens-auto [overflow-wrap:anywhere]">
+      {item.expiresOn && short && <ShortBestBefore />}
+      <DueText badge={badge} />
+      {item.expiresOn && (
+        <span className="min-w-0 empty:hidden">
+          {[words, item.estimated && t("flows.estimated")].filter(Boolean).join(", ")}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function ExpiryStack({
+  item,
+  layout = "detail",
+}: {
+  item: DatedItem;
+  layout?: "detail" | "home";
+}) {
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const today = useToday();
+  const badge = expiryBadge(item, today, t, language);
+  const home = layout === "home";
+  const passed = isExpired(item, today);
+  // Keep the German abbreviation next to the duration. Past dates retain their full caption.
+  const short =
+    home &&
+    language === "de" &&
+    item.dateKind === "best_before" &&
+    item.expiresOn &&
+    !item.estimated &&
+    !badge.check;
+  const caption =
+    home && item.dateKind === "use_by" && item.expiresOn && !passed
+      ? t("badge.useBy")
+      : badge.caption;
+  const label = short ? <ShortBestBefore /> : caption;
+  if (home) {
     // The pill says how soon. A narrow row spells the kind of date out only once it has passed.
     const spelled = short || passed ? "" : "sr-only @min-[26rem]:not-sr-only";
     return (
       <span className="mr-2 inline-flex items-center gap-1.5 align-middle">
         {caption && <span className={spelled}>{label}</span>}
         <Pill badge={badge} />
-      </span>
-    );
-  }
-  if (layout === "row") {
-    return (
-      <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 hyphens-auto [overflow-wrap:anywhere]">
-        {short && label}
-        <DueText badge={badge} />
-        {!short && <span className="min-w-0">{label}</span>}
       </span>
     );
   }
