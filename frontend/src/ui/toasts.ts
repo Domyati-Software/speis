@@ -20,7 +20,13 @@ export type Toast = {
   /** Sent in the same step in which the toast goes, so there is never an undo for a change that is
    * on its way. */
   change?: Change;
+  /** It is about to be shown on the page that the app goes to now, so that it need not move. It is
+   * the current toast from the start: what comes meanwhile takes its place. */
+  forNextPage?: boolean;
 };
+
+/** How long a toast waits for the next page. That can be slow, and it may never come. */
+const NEXT_PAGE_MS = 1000;
 
 type Content = Omit<Toast, "id" | "round">;
 export type NewToast = Omit<Content, "message" | "lines"> & { message: string };
@@ -32,9 +38,13 @@ export type NewToast = Omit<Content, "message" | "lines"> & { message: string };
  */
 export type SigningOut = "saving" | "ending" | null;
 
-/** The one toast on the screen, the changes that toasts have sent, and signing out, which waits
- * for them. `arrived` says whether the server has every stock command of this page. */
-export function createToasts(arrived = () => true) {
+/** The one toast, on the screen or about to be, the changes that toasts have sent, and signing out,
+ * which waits for them. `arrived` says whether the server has every stock command of this page, and
+ * `nextPage` resolves once the app has gone to another one. */
+export function createToasts(
+  arrived = () => true,
+  nextPage: () => Promise<void> = () => Promise.resolve(),
+) {
   let current: Toast | null = null;
   let lastId = 0;
   let signingOut: SigningOut = null;
@@ -61,7 +71,13 @@ export function createToasts(arrived = () => true) {
   }
   function put(next: Content) {
     lastId += 1;
-    replace({ undo: next.change?.undo, ...next, id: lastId, round: 0 });
+    const id = lastId;
+    replace({ undo: next.change?.undo, ...next, id, round: 0 });
+    if (!next.forNextPage) return;
+    const late = new Promise((resolve) => setTimeout(resolve, NEXT_PAGE_MS));
+    void Promise.race([nextPage(), late]).then(() => {
+      if (current?.id === id) set({ ...current, forNextPage: false });
+    });
   }
   const dismiss = () => replace(null);
 

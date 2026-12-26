@@ -103,16 +103,16 @@ export function RecipeForm({
     if (draft.name.trim()) commit("save");
   };
 
-  const remove = async () => {
+  const remove = () => {
     if (!recipe) return;
     send(deleteRecipeCommand(recipeId));
     settled.current = true;
-    // The toast comes once the next page is there, so that it need not move.
-    await navigate({ to: "/h/$householdId/recipes", params: { householdId }, replace: true });
     toast({
+      forNextPage: true,
       message: t("recipes.edit.deleted", { name: nameIn(recipe.name) }),
       undo: () => send(saveRecipeCommand(recipeId, recipe)),
     });
+    void navigate({ to: "/h/$householdId/recipes", params: { householdId }, replace: true });
   };
 
   return (

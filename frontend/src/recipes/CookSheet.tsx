@@ -31,8 +31,8 @@ export function CookSheet({
   match: RecipeMatch;
   householdId: string;
   onClose: () => void;
-  /** Leaves for another page. The toast comes once that one is there, so that it need not move. */
-  onDone: () => Promise<void>;
+  /** Leaves for another page. */
+  onDone: () => void;
 }) {
   const { t } = useTranslation();
   const today = useToday();
@@ -57,15 +57,15 @@ export function CookSheet({
     household?.locations.find((l) => l.kind === "fridge") ?? household?.locations[0] ?? null;
   const existing = leftoverFood(match.recipe.name, foods);
 
-  const done = async () => {
+  const done = () => {
     const commands = cookCommands(
       rows.map((m) => ({ match: m, choice: choices[m.ingredient.foodId] ?? "not_used" })),
       keep && fridge ? { name: match.recipe.name, portions, fridge, food: existing, today } : null,
     );
     send(...commands);
     const undoable = commands.filter((c) => c.type !== "create_food").reverse();
-    await onDone();
     toast({
+      forNextPage: true,
       message: t("recipes.cook.cooked", { name: nameIn(match.recipe.name) }),
       undo:
         undoable.length > 0
@@ -74,6 +74,7 @@ export function CookSheet({
             }
           : undefined,
     });
+    onDone();
   };
 
   return (

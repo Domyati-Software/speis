@@ -81,7 +81,7 @@ function RecipeDetail() {
               match={match}
               householdId={householdId}
               onClose={() => setCooking(false)}
-              onDone={() => navigate({ to: "/h/$householdId", params: { householdId } })}
+              onDone={() => void navigate({ to: "/h/$householdId", params: { householdId } })}
             />
           )}
         </>

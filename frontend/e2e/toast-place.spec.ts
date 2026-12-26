@@ -109,21 +109,58 @@ async function celebrationArrives(page: Page): Promise<Waiting> {
   };
 }
 
-/** Opens a recipe for tomatoes, which are at home. */
-async function openRecipe(page: Page) {
+/** Opens a recipe for tomatoes, which are at home. `own` are tomatoes that the household entered as
+ * a food of its own. */
+async function openRecipe(page: Page, own?: string) {
   const id = await signIn(page);
+  const food_id = own ?? (await foodId(page, id, "Tomaten"));
+  const more = own && {
+    type: "create_food",
+    id: own,
+    name: "Tomaten",
+    category: "vegetables",
+    location_kind: "fridge",
+  };
   await sendCommands(page, id, [
-    await addOf(page, id, "Tomaten"),
+    ...(more ? [more] : []),
+    await addOf(page, id, "Tomaten", { food_id }),
     {
       type: "save_recipe",
       recipe_id: crypto.randomUUID(),
       name: "Tomatensuppe",
       servings: 2,
-      ingredients: [{ food_id: await foodId(page, id, "Tomaten"), amount: "", staple: false }],
+      ingredients: [{ food_id, amount: "", staple: false }],
     },
   ]);
   await page.goto(`/h/${id}/recipes`);
   await page.getByRole("link", { name: /Tomatensuppe/ }).click();
+  return id;
+}
+
+/** Opens a recipe on a phone that has to load Home first. `arrive` lets the code of Home in. */
+async function openRecipeFarFromHome(page: Page, own?: string) {
+  const id = await openRecipe(page, own);
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route(/_tabs\/index\.tsx\?tsr-split/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Das koche ich" }).click();
+  const cooked = page.getByRole("button", { name: "Fertig gekocht" });
+  return {
+    id,
+    cooked,
+    arrive: async () => {
+      await expect(tabs(page)).toBeHidden();
+      arrive();
+      // The last part of Home to load.
+      await expect(inviteHint(page)).toBeVisible();
+    },
+  };
 }
 
 /** Someone else eats the yoghurt that the open question is about. */
@@ -200,6 +237,16 @@ const BY_ITSELF: Record<string, (page: Page, browser: Browser) => Promise<ByItse
         await page.getByRole("button", { name: "Fertig gekocht" }).click();
         await expect(tabs(page)).toBeVisible();
         await expect(undoOf(page)).toBeVisible();
+      },
+    };
+  },
+  "a recipe is cooked, and Home takes longer than a second": async (page) => {
+    const { cooked, arrive } = await openRecipeFarFromHome(page);
+    return {
+      happens: async () => {
+        await cooked.click();
+        await expect(undoOf(page)).toBeVisible();
+        await arrive();
       },
     };
   },
@@ -352,6 +399,58 @@ test("the basket no longer asks about a trip that was started while the question
   await runOut(page);
   await expect(undoOf(page)).toBeHidden();
   await expect(waits).toBeHidden();
+});
+
+test("a refusal that comes while the next page loads stays, and no undo takes its place", async ({
+  page,
+}) => {
+  const own = crypto.randomUUID();
+  const { id, cooked, arrive } = await openRecipeFarFromHome(page, own);
+  await page.getByRole("switch").click({ force: true });
+  // Someone else has meanwhile put them together with the tomatoes that Speis knows.
+  const { foods } = await (await page.request.get(`/api/households/${id}/foods`)).json();
+  const known = foods.find(
+    (food: { id: string; name: { de: string } }) => food.name.de === "Tomaten" && food.id !== own,
+  );
+  await sendCommands(page, id, [{ type: "delete_food", food_id: own, replacement_id: known.id }]);
+  await cooked.click();
+  const refusal = page.getByRole("alert").filter({ hasText: "konnte nicht gespeichert werden" });
+  await expect(refusal).toBeVisible();
+  await arrive();
+  await expect(refusal).toBeVisible();
+  await expect(undoOf(page)).toBeHidden();
+});
+
+test("a finger that rests on undo while the next page arrives still undoes", async ({ page }) => {
+  const { cooked, arrive } = await openRecipeFarFromHome(page);
+  const { sent, answer } = await holdAnswer(page);
+  answer();
+  await cooked.click();
+  await expect(undoOf(page)).toBeVisible();
+  const place = await boxOf(undoOf(page));
+  const touch = await finger(page);
+  await touch.down(middleOf(place));
+  await arrive();
+  expect(await boxOf(undoOf(page))).toEqual(place);
+  await touch.up();
+  await expect(cardOf(page)).toBeHidden();
+  await expect.poll(() => sent.at(-1)).toBe("undo");
+});
+
+test("food added on the way to a page that never comes can still be undone", async ({ page }) => {
+  const id = await signIn(page);
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  await page.getByRole("group", { name: "Häufig" }).getByRole("button", { name: "Brot" }).click();
+  await page.evaluate(() => {
+    history.back = () => {};
+  });
+  const lots = async () =>
+    (await (await page.request.get(`/api/households/${id}/stock`)).json()).lots.length;
+  await page.getByRole("button", { name: "Auspacken beenden" }).click();
+  await expect.poll(lots).toBe(1);
+  await undoOf(page).click();
+  await expect.poll(lots).toBe(0);
+  await expect(page).toHaveURL(/\/add$/);
 });
 
 for (const { language, eaten, stop, label, listed, off } of [

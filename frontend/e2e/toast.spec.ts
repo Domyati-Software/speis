@@ -572,11 +572,8 @@ test("a toast that comes during a celebration leaves its buttons free, 320 px", 
 
 test("a toast that comes along to the next page takes its place there", async ({ page }) => {
   await listParmesan(page);
-  await page.getByRole("button", { name: "Das koche ich" }).click();
-  const sheet = page.getByRole("dialog", { name: "Was hast du verbraucht?" });
-  await sheet.getByRole("button", { name: "Fertig gekocht" }).click();
+  await page.getByRole("button", { name: "Zurück" }).click();
   await expect(tabs(page)).toBeVisible();
-  await expect(cardOf(page)).toContainText("gekocht");
   const gap = async () => {
     const card = await boxOf(cardOf(page));
     return (await boxOf(tabs(page))).y - card.y - card.height;

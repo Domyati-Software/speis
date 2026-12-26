@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Outcome } from "../data/outcome";
 import { createI18n } from "../i18n";
 import type { Change } from "./changes";
@@ -78,6 +78,73 @@ describe("createToasts", () => {
       ["A", refused],
       ["C", unknown],
     ]);
+  });
+});
+
+describe("a toast for the next page", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Shows one. `arrive` brings the page it is for. */
+  function onTheWay() {
+    let arrive = () => {};
+    const toasts = createToasts(
+      () => true,
+      () =>
+        new Promise((resolve) => {
+          arrive = resolve;
+        }),
+    );
+    const undo = vi.fn();
+    toasts.show({ message: "Cooked", undo, forNextPage: true });
+    return {
+      toasts,
+      undo,
+      arrive: () => {
+        arrive();
+        return vi.advanceTimersByTimeAsync(0);
+      },
+    };
+  }
+
+  test.each(["arrives", "never comes"])("gives way to a refusal, and its page %s", async (page) => {
+    const { toasts, undo, arrive } = onTheWay();
+    toasts.show({ message: "Refused", tone: "error", rejected: null });
+    const refusal = toasts.current();
+    if (page === "arrives") await arrive();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(toasts.current()).toBe(refusal);
+    toasts.undo(refusal?.id ?? 0);
+    expect(undo).not.toHaveBeenCalled();
+  });
+
+  test("is there with its page, and with what the server answered meanwhile", async () => {
+    const { toasts, arrive } = onTheWay();
+    toasts.update({ message: "Cooked, saved 2 €" });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(toasts.current()).toMatchObject({ forNextPage: true });
+    await arrive();
+    expect(toasts.current()).toMatchObject({ forNextPage: false, message: "Cooked, saved 2 €" });
+  });
+
+  test("is there after a second when no page comes, and can be undone", async () => {
+    const { toasts, undo } = onTheWay();
+    await vi.advanceTimersByTimeAsync(999);
+    expect(toasts.current()).toMatchObject({ forNextPage: true });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(toasts.current()).toMatchObject({ forNextPage: false });
+    toasts.undo(toasts.current()?.id ?? 0);
+    expect(undo).toHaveBeenCalledOnce();
+  });
+
+  test("goes when signing out ends it, and its change is sent", async () => {
+    const { toasts, arrive } = onTheWay();
+    const a = change("A");
+    toasts.show({ message: "A", change: a, forNextPage: true });
+    toasts.dismiss();
+    expect(a.save).toHaveBeenCalledOnce();
+    await arrive();
+    expect(toasts.current()).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "@tanstack/react-router";
 import {
   createContext,
   type ReactNode,
@@ -101,7 +102,19 @@ const ToastContext = createContext<Toasts | null>(null);
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { sync } = useSpeis();
-  const [toasts] = useState(() => createToasts(() => sync.entries().every(({ sent }) => sent)));
+  const router = useRouter();
+  const [toasts] = useState(() =>
+    createToasts(
+      () => sync.entries().every(({ sent }) => sent),
+      () =>
+        new Promise((resolve) => {
+          const stop = router.subscribe("onResolved", () => {
+            stop();
+            resolve();
+          });
+        }),
+    ),
+  );
   const toast = useSyncExternalStore(toasts.subscribe, toasts.current, toasts.current);
   const signingOut = useSyncExternalStore(toasts.subscribe, toasts.signingOut, toasts.signingOut);
   useServerAnswers(toasts);
@@ -116,7 +129,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         className="pointer-events-none fixed inset-0 z-[70] mx-auto flex max-w-[448px] flex-col px-4 pt-[calc(6px+env(safe-area-inset-top))] [--spacing:4px]"
       >
-        {toast && (
+        {toast && !toast.forNextPage && (
           <ToastCard
             toast={toast}
             // Signing out can lead to another page, and its waiting change is saved before that.
