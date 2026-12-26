@@ -1,5 +1,14 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { boxOf, finger, holdAnswer, middleOf, type Point, sendCommands, signIn } from "./support";
+import {
+  boxOf,
+  drag,
+  finger,
+  holdAnswer,
+  middleOf,
+  type Point,
+  sendCommands,
+  signIn,
+} from "./support";
 import {
   addOf,
   answerExpired,
@@ -91,16 +100,6 @@ const WAYS = {
   left: { x: -60, y: 0 },
   right: { x: 60, y: 0 },
 };
-
-/** Moves a finger in small steps, as a hand does. It rests before it lifts, because Chromium drops
- * a tap that follows a flick faster than a hand could. */
-async function drag(touch: Awaited<ReturnType<typeof finger>>, from: Point, by: Point) {
-  await touch.down(from);
-  for (const part of [0.25, 0.5, 0.75, 1]) {
-    await touch.move({ x: from.x + by.x * part, y: from.y + by.y * part });
-  }
-  await new Promise((resolve) => setTimeout(resolve, 200));
-}
 
 for (const size of [PHONE, SMALL_PHONE]) {
   for (const [way, by] of Object.entries(WAYS)) {
