@@ -157,14 +157,14 @@ export function NeedsFoodRow({
         aria-hidden="true"
         disabled={nonFood}
         onClick={actions.pickFood}
-        className="flex min-h-13 min-w-0 items-center gap-3 text-left"
+        className="flex min-h-13 min-w-0 items-center gap-3 text-left max-[15rem]:flex-wrap max-[15rem]:justify-end"
       >
         <span
           className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${highlight && !nonFood ? "bg-amber-fill text-amber-fill-ink" : "border-[1.5px] border-dashed border-line text-ink-3"}`}
         >
           <Icon name="question" size={18} />
         </span>
-        <span className="min-w-0 flex-1 break-words font-bold leading-snug">
+        <span className="min-w-0 flex-1 break-words font-bold leading-snug max-[15rem]:basis-40">
           {printedLine(row)}
         </span>
         <LinePrice row={row} />
@@ -184,7 +184,7 @@ export function NeedsFoodRow({
           </span>
         </button>
       )}
-      <div className="mt-1 flex gap-2">
+      <div className="mt-1 flex gap-2 max-[15rem]:flex-wrap">
         <button
           type="button"
           disabled={nonFood}
@@ -193,7 +193,7 @@ export function NeedsFoodRow({
           })}
           aria-describedby={highlight && !nonFood ? "receipt-tip" : undefined}
           onClick={actions.pickFood}
-          className={`${answer} flex-1 px-2 whitespace-nowrap ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
+          className={`${answer} flex-1 px-2 whitespace-nowrap max-[15rem]:flex-auto max-[15rem]:whitespace-normal ${suggestedCategoryInfo && quickName ? "border-line bg-card text-brand-ink" : likeliest}`}
         >
           <Icon name="search" size={14} className="shrink-0" />
           {t("add.receipt.choose")}
@@ -203,7 +203,7 @@ export function NeedsFoodRow({
           disabled={onlyPick}
           aria-describedby={nonFood && highlight ? "receipt-tip" : undefined}
           onClick={actions.notFood}
-          className={`${answer} flex-1 px-2 whitespace-nowrap ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
+          className={`${answer} flex-1 px-2 whitespace-nowrap max-[15rem]:flex-auto max-[15rem]:whitespace-normal ${nonFood && highlight ? "border-amber-line bg-amber-fill text-amber-fill-ink" : "border-line bg-card text-ink-2"}`}
         >
           <Icon name="ban" size={14} className="shrink-0" />
           {t(row.manual ? "add.receipt.remove" : "add.receipt.notFood")}
@@ -225,8 +225,8 @@ export function NotFoodRow({
 }) {
   const { t } = useTranslation();
   return (
-    <li className="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3.5">
-      <span className="min-w-0 flex-1">
+    <li className="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3.5 max-[15rem]:flex-wrap max-[15rem]:justify-end">
+      <span className="min-w-0 flex-1 max-[15rem]:basis-full">
         <span className="block break-words font-semibold text-ink-2">{row.name}</span>
         {remembered && <Remembered />}
       </span>
@@ -374,7 +374,7 @@ export function FoodRow({
   return (
     <li
       inert={inactive}
-      className={`isolate flex min-h-16 items-start py-1.5 pr-3.5 ${highlight ? highlightedRow : "relative"}`}
+      className={`isolate flex min-h-16 items-start py-1.5 pr-3.5 max-[15rem]:flex-wrap max-[15rem]:justify-end ${highlight ? highlightedRow : "relative"}`}
     >
       <div className="contents" inert={highlight}>
         <Checkbox
@@ -388,12 +388,14 @@ export function FoodRow({
         <button
           type="button"
           onClick={actions.edit}
-          className={`flex min-w-0 flex-1 items-start gap-3 py-1 text-left after:absolute after:inset-0 after:rounded-2xl ${dimmed}`}
+          className={`flex min-w-0 flex-1 items-start gap-3 py-1 text-left max-[15rem]:basis-40 max-[15rem]:gap-2 after:absolute after:inset-0 after:rounded-2xl ${dimmed}`}
         >
           <FoodSummary row={row} line={line} remembered={remembered} recentId={description} />
         </button>
       </div>
-      <div className={`flex shrink-0 flex-col items-end self-stretch pt-1 pl-2 ${dimmed}`}>
+      <div
+        className={`flex shrink-0 flex-col items-end self-stretch pt-1 pl-2 max-[15rem]:flex-row max-[15rem]:items-center max-[15rem]:gap-3 ${dimmed}`}
+      >
         <LinePrice row={row} />
         {offersOther ? (
           <button
@@ -440,7 +442,7 @@ export function LineDetail({
       aria-label={row.name}
       className="shrink-0 rounded-b-2xl border border-line border-t-0 bg-card px-3 pt-1.5 pb-3"
     >
-      <div className="-mx-1 flex items-start">
+      <div className="-mx-1 flex items-start max-[15rem]:flex-wrap max-[15rem]:justify-end">
         {line.kind === "food" ? (
           <>
             <Checkbox
@@ -450,13 +452,13 @@ export function LineDetail({
               className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand"
             />
             <div
-              className={`flex min-w-0 flex-1 items-start gap-3 py-1 pl-1 ${line.checked ? "" : "opacity-55"}`}
+              className={`flex min-w-0 flex-1 items-start gap-3 py-1 pl-1 max-[15rem]:basis-40 max-[15rem]:gap-2 ${line.checked ? "" : "opacity-55"}`}
             >
               <FoodSummary row={row} line={line} />
             </div>
           </>
         ) : (
-          <div className="min-w-0 flex-1 py-1 pl-1">
+          <div className="min-w-0 flex-1 py-1 pl-1 max-[15rem]:basis-40">
             <p className="m-0 break-words font-bold leading-snug">{printedLine(row)}</p>
             <p className="m-0 text-xs font-semibold text-ink-2">
               {t(line.kind === "needs_food" ? "add.receipt.needsFood" : "add.receipt.notFood")}

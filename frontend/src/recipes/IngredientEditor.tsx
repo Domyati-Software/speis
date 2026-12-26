@@ -90,10 +90,10 @@ export function IngredientEditor({
             return (
               <li
                 key={ingredient.foodId}
-                className="flex items-center min-[375px]:gap-1 border-divider border-t py-2 pl-2 first:border-t-0 min-[375px]:pl-3"
+                className="flex items-center min-[375px]:gap-1 border-divider border-t py-2 pl-2 first:border-t-0 min-[375px]:pl-3 max-[15rem]:flex-wrap max-[15rem]:justify-end"
               >
                 {food && <FoodTile food={food} />}
-                <div className="min-w-0 flex-1 pl-1">
+                <div className="min-w-0 flex-1 pl-1 max-[15rem]:basis-[70%]">
                   <span className="block text-base font-extrabold leading-tight [overflow-wrap:anywhere]">
                     {label}
                   </span>
@@ -116,7 +116,7 @@ export function IngredientEditor({
                       search.current?.focus();
                     }
                   }}
-                  className={`${amountClass} w-[84px] min-[375px]:w-24 sm:w-28`}
+                  className={`${amountClass} w-[84px] min-[375px]:w-24 max-[15rem]:w-40 sm:w-28`}
                 />
                 <button
                   type="button"

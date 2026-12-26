@@ -435,6 +435,28 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* A name someone chose can be one word that is wider than the phone. It breaks inside its box
+   instead of leaving it. */
+:root[data-app-theme] body {
+  overflow-wrap: break-word;
+}
+
+/* A phone whose text is set about twice as large. The room goes to the words: tiles, gaps and
+   buttons keep their ordinary size, and a word that is still too wide breaks at a syllable.
+   In rem, so no phone gets this at the ordinary text size. */
+@media (width < 18rem) {
+  :root[data-app-theme] {
+    --spacing: 4px;
+  }
+  :root[data-app-theme] body {
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  :root[data-app-theme] input {
+    text-overflow: ellipsis;
+  }
+}
+
 /* In the base layer, so a field that shows its focus with its border can drop the ring with
    `outline-none`. */
 @layer base {

@@ -79,7 +79,10 @@ export function Locations({ household }: { household: Household }) {
               />
             </div>
           ) : (
-            <div key={location.id} className={`${ROW} py-2`}>
+            <div
+              key={location.id}
+              className={`${ROW} py-2 max-[15rem]:flex-wrap max-[15rem]:justify-end ${editing ? "max-[360px]:gap-1 max-[360px]:px-2" : ""}`}
+            >
               {!editing && (
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-ink">
                   <Icon name={kindIcons[location.kind]} size={21} />
@@ -90,13 +93,15 @@ export function Locations({ household }: { household: Household }) {
                   type="button"
                   onClick={() => setRenaming(location.id)}
                   aria-label={t("household.locations.rename", { name: location.name })}
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left font-extrabold"
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left font-extrabold max-[360px]:gap-1 max-[15rem]:basis-full"
                 >
-                  <span className="min-w-0 break-words">{location.name}</span>
+                  <span className="min-w-0 break-words hyphens-auto">{location.name}</span>
                   <Icon name="pencil" size={15} className="shrink-0 text-ink-2" />
                 </button>
               ) : (
-                <span className="min-w-0 flex-1 break-words font-extrabold">{location.name}</span>
+                <span className="min-w-0 flex-1 break-words hyphens-auto font-extrabold max-[15rem]:basis-40">
+                  {location.name}
+                </span>
               )}
               {editing ? (
                 <span className="flex shrink-0 items-center">

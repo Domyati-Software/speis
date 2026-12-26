@@ -199,7 +199,7 @@ export function QuantitySheet({
               </p>
             )}
             {canEditPackSize && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5">
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5 max-[15rem]:flex-wrap">
                 <span className="text-sm font-extrabold">{t("detail.packSize")}</span>
                 <Stepper
                   value={packSize}
@@ -214,19 +214,19 @@ export function QuantitySheet({
               type="button"
               disabled={total === 0}
               onClick={() => setEditingDate(true)}
-              className="pressable flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left"
+              className="pressable flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-card px-3.5 py-2.5 text-left max-[15rem]:flex-wrap"
             >
               <span className="inline-flex items-center gap-2 text-sm font-extrabold">
                 <Icon name="calendar" size={16} className="text-ink-2" />
                 {t("detail.changeDate")}
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex max-w-full items-center gap-1.5">
                 <ExpiryStack item={date ? { ...lot, ...date, estimated: false } : lot} />
                 <Icon name="chevronRight" size={16} className="text-ink-2" />
               </span>
             </button>
             {change < 0 ? (
-              <div className="flex min-h-14 gap-1.5">
+              <div className="flex min-h-14 gap-1.5 max-[15rem]:flex-wrap">
                 <ActionButton
                   icon={consumeIcon(lot)}
                   label={t(isDrink(lot) ? "actions.drunk" : "actions.eaten")}
@@ -281,7 +281,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onClick}
-      className="pressable flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-start gap-1 rounded-2xl border-[1.5px] border-transparent bg-track px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight text-ink-2 enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60"
+      className="pressable flex min-h-[58px] min-w-0 flex-1 max-[15rem]:basis-2/5 flex-col items-center justify-start gap-1 rounded-2xl border-[1.5px] border-transparent bg-track px-1 pt-2.5 pb-2 text-center text-xs font-bold leading-tight text-ink-2 enabled:active:bg-chip enabled:pointer-hover:border-ink-2/35 enabled:pointer-hover:bg-chip/60"
     >
       <Icon name={icon} size={20} />
       {label}

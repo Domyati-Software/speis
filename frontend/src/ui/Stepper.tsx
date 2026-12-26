@@ -12,7 +12,7 @@ const styles = {
   compact: {
     container: "gap-1",
     button: "size-11 rounded-full text-brand-ink pointer-hover:bg-chip",
-    count: "w-5 text-lg",
+    count: "w-5 text-lg max-[15rem]:w-auto max-[15rem]:min-w-5",
     icon: 18,
   },
   pill: {
@@ -102,7 +102,10 @@ export function Stepper({
             {tick}
           </button>
         ) : (
-          <span aria-live="polite" className={`text-center font-extrabold tabular-nums ${count}`}>
+          <span
+            aria-live="polite"
+            className={`whitespace-nowrap text-center font-extrabold tabular-nums ${count}`}
+          >
             {tick}
           </span>
         ))}

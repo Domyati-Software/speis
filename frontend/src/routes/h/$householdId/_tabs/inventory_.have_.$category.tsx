@@ -108,7 +108,7 @@ function LotRow({ householdId, lot }: { householdId: string; lot: StockItem }) {
       params={{ householdId, foodId: lot.foodId }}
       className="flex min-h-14 flex-wrap items-center gap-2 border-divider border-t px-3.5 py-1.5 hover:bg-chip text-ink no-underline"
     >
-      <span className="max-w-full [overflow-wrap:anywhere] rounded-full bg-chip px-2 py-0.5 text-xs font-bold text-chip-ink">
+      <span className="max-w-full [overflow-wrap:anywhere] rounded-3xl bg-chip px-2 py-0.5 text-xs font-bold text-chip-ink">
         {lot.location.name}
       </span>
       {!lot.counted && (lot.openedOn || lot.level !== "full") && <LevelBars level={lot.level} />}

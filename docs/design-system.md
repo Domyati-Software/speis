@@ -61,6 +61,13 @@ Aim for a contrast ratio of at least 4.5:1 for regular text. Check the actual fo
 
 Use sentence case. Write the action as a verb and name the object when the surrounding content leaves it unclear. Keep both languages in the app dictionaries. A long German label should wrap before it pushes a control off screen, also at twice the browser's text size.
 
+A name that someone typed can be one word as long as its field allows. The app breaks such a word inside its box. A flex or grid child that holds a name also needs `min-w-0`, or it grows past its card. A name in a list row may end in one ellipsis when a tap opens the full name. Other words wrap.
+
+When someone doubles the browser's text size on a phone, the room goes to the words:
+
+- Tiles, gaps and buttons keep their ordinary size. `index.css` holds `--spacing` at 4 px below 18 rem, so use Tailwind's spacing steps and not a size in `rem`.
+- What stands beside a name in a row goes under it. Put `max-[15rem]:flex-wrap` on the row and `max-[15rem]:basis-40` on the text. No phone is that narrow in `rem` at the ordinary text size.
+
 | Role | Typeface | Phone | From 640 px |
 | --- | --- | --- | --- |
 | `page-title` | Fraunces 650 | 28 px | 38 px |
@@ -273,7 +280,7 @@ Nothing is listed right now. When you find a screen that breaks a rule above and
 
 ## Review a change
 
-1. Check English and German on 320 px and 390 px phones, a tablet and a wide desktop. Try a long food name, a large count and a long translated action.
+1. Check English and German on 320 px and 390 px phones, a tablet and a wide desktop. Try a long food name, a large count and a long translated action. Try a name of one 40-letter word, and the browser's text size doubled: nothing may scroll sideways or leave its card. `long-names.spec.ts` checks this on every page in its list, so add a new page there.
 2. Check both themes, visible keyboard focus, touch, reduced motion and the area above the on-screen keyboard. Verify empty, loading, populated, disabled and error states where applicable.
 3. Run `mise run check:frontend` and `mise run e2e design-system.spec.ts` from the repository root. Run the affected flow tests as well.
 4. Regenerate the guide after changing a shared role. Check its samples against the app and update the documented sizes or colours in the same change.

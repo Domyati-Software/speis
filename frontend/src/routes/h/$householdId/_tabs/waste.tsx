@@ -147,7 +147,7 @@ function ImpactPage() {
                     thrown: tally.thrown_away,
                   })}
             </span>
-            <div className="flex items-center gap-5">
+            <div className="flex items-center gap-5 max-[15rem]:flex-wrap">
               <div
                 role="img"
                 aria-label={t("flows.waste.bar", {
@@ -166,7 +166,7 @@ function ImpactPage() {
                   <Icon name="leaf" size={30} />
                 </span>
               </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm font-bold text-ink-3 tabular-nums">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 text-sm font-bold text-ink-3 tabular-nums max-[15rem]:basis-full">
                 {segments.map(([key, count, color]) => (
                   <span
                     key={key}
@@ -228,7 +228,9 @@ function ImpactPage() {
                           style={{ height: `${wastedH}px`, opacity: active ? 1 : 0.45 }}
                         />
                       </span>
-                      <span className={`text-xs font-bold ${active ? "text-ink" : "text-ink-2"}`}>
+                      <span
+                        className={`text-xs font-bold max-[15rem]:text-note ${active ? "text-ink" : "text-ink-2"}`}
+                      >
                         {monthName(m.month as IsoDate, "short").replace(".", "")}
                       </span>
                     </button>

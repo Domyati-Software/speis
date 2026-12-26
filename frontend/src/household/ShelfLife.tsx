@@ -146,7 +146,7 @@ export function ShelfLifeSheet({
             <label htmlFor="shelf-life-days" className="text-base font-extrabold">
               {t("shelfLife.fixTo")}
             </label>
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2 max-[15rem]:flex-wrap">
               <Stepper
                 value={days}
                 onChange={(value) => setInput(String(Math.min(value, MAX_FIXED_DAYS)))}
@@ -165,7 +165,7 @@ export function ShelfLifeSheet({
                   aria-describedby={!valid ? "shelf-life-range" : undefined}
                   onFocus={(event) => event.currentTarget.select()}
                   onChange={(event) => setInput(event.target.value)}
-                  className="h-11 w-18 rounded-xl border border-line bg-canvas text-center text-xl font-extrabold tabular-nums outline-none focus:border-focus focus:ring-1 focus:ring-focus aria-invalid:border-danger"
+                  className="h-11 w-18 min-w-0 rounded-xl max-[15rem]:w-[88px] border border-line bg-canvas text-center text-xl font-extrabold tabular-nums outline-none focus:border-focus focus:ring-1 focus:ring-focus aria-invalid:border-danger"
                 />
               </Stepper>
               <span className="text-base font-extrabold">

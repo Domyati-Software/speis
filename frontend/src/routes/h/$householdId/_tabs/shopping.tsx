@@ -360,7 +360,7 @@ function Row({
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="pressable flex min-h-14 min-w-0 items-center gap-2 py-2 text-left focus-visible:-outline-offset-2"
+          className="pressable flex min-h-14 min-w-0 items-center gap-2 py-2 text-left focus-visible:-outline-offset-2 max-[15rem]:col-span-2"
         >
           {food && (
             <span className="max-[360px]:hidden">
@@ -392,15 +392,17 @@ function Row({
           </span>
         </button>
         {!item.checked && (
-          <Stepper
-            size="compact"
-            label={t("shopping.quantity", { name: item.name })}
-            value={item.units}
-            max={999}
-            onChange={setUnits}
-            fewer={t("add.fewer")}
-            more={t("add.more")}
-          />
+          <div className="max-[15rem]:col-span-full max-[15rem]:justify-self-end">
+            <Stepper
+              size="compact"
+              label={t("shopping.quantity", { name: item.name })}
+              value={item.units}
+              max={999}
+              onChange={setUnits}
+              fewer={t("add.fewer")}
+              more={t("add.more")}
+            />
+          </div>
         )}
         {claims && (
           <ClaimButton

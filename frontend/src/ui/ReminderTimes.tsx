@@ -117,11 +117,11 @@ export function ReminderTimes({
         <div key={time} className="flex items-center gap-2 rounded-xl bg-track">
           <button
             type="button"
-            className="pressable flex min-h-12 flex-1 items-center justify-between px-3 text-lg font-extrabold tabular-nums text-ink"
+            className="pressable flex min-h-12 min-w-0 flex-1 items-center justify-between px-3 text-lg font-extrabold tabular-nums text-ink"
             aria-label={t("flows.reminder.edit", { time })}
             onClick={() => setEditor({ original: time, value: time })}
           >
-            <span className="flex items-baseline gap-2">
+            <span className="flex flex-wrap items-baseline gap-x-2">
               {time}
               <span className="text-note font-semibold text-ink-2">{presetName(time)}</span>
             </span>
@@ -154,15 +154,15 @@ export function ReminderTimes({
       {editor && (
         <Sheet title={t("flows.welcome.notify.time")} onClose={() => setEditor(null)}>
           <div className="flex flex-col gap-4 p-4">
-            <label className="flex items-center justify-center gap-5">
+            <label className="flex flex-wrap items-center justify-center gap-5">
               <ReminderClock time={editor.value} />
-              <span className="flex flex-col gap-1 text-sm font-bold">
+              <span className="flex min-w-0 flex-col gap-1 text-sm font-bold">
                 {t("flows.welcome.notify.customLabel")}
                 <input
                   type="time"
                   value={editor.value}
                   onChange={(event) => setEditor({ ...editor, value: event.target.value })}
-                  className="rounded-xl border-[1.5px] border-brand bg-card px-3 py-2 text-xl font-extrabold tabular-nums text-ink"
+                  className="max-w-full rounded-xl border-[1.5px] border-brand bg-card px-3 py-2 text-xl font-extrabold tabular-nums text-ink"
                 />
               </span>
             </label>

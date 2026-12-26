@@ -99,7 +99,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
   };
 
   const addedLabel = (
-    <span className="flex min-w-0 items-center gap-1.5 truncate">
+    <span className="flex min-w-0 items-center gap-1.5 truncate max-[15rem]:whitespace-normal">
       {t("detail.added", { when: formatDayMonth(lot.addedOn, language) })}
       {lot.addedBy && <Avatar member={lot.addedBy} size={18} />}
     </span>
@@ -110,13 +110,13 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
 
   return (
     <article className="flex flex-col gap-3 rounded-3xl border border-line bg-card p-3.5 sm:p-5">
-      <div className="flex min-w-0 items-center justify-between gap-3 border-b border-divider pb-3">
-        <h2 className="m-0 min-w-0 flex-1 text-xl font-extrabold leading-tight text-ink">
+      <div className="flex min-w-0 items-center justify-between gap-3 border-b border-divider pb-3 max-[15rem]:flex-wrap">
+        <h2 className="m-0 min-w-0 flex-1 text-xl max-[15rem]:basis-full font-extrabold leading-tight text-ink">
           <button
             type="button"
             onClick={() => setNaming(true)}
             aria-label={t("variant.change")}
-            className="pressable -my-2 min-h-11 max-w-full break-words rounded-lg text-left"
+            className="pressable -my-2 min-h-11 max-w-full break-words hyphens-auto rounded-lg text-left"
           >
             {lot.variant || lotName(lot, null)}{" "}
             <Icon name="pencil" className="inline text-brand-ink" size={13} />
@@ -127,14 +127,14 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           onClick={() => setMoving(true)}
           disabled={!canMove}
           aria-label={t("detail.moveLabel", { place: lot.location.name })}
-          className="pressable -my-2 flex min-h-11 max-w-[55%] items-center gap-1 rounded-lg text-xs font-bold text-ink-2 [overflow-wrap:anywhere]"
+          className="pressable -my-2 flex min-h-11 max-w-[55%] max-[15rem]:max-w-full items-center gap-1 rounded-lg text-xs font-bold text-ink-2 [overflow-wrap:anywhere]"
         >
           <Icon name="box" size={13} />
           {lot.location.name}
           {canMove && <Icon name="chevronDown" size={13} />}
         </button>
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 max-[15rem]:flex-wrap">
         <button
           type="button"
           aria-label={t("detail.adjustQuantity", { name: lotName(lot, lot.variant) })}
@@ -153,7 +153,7 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
           onClick={() => setEditing(true)}
           aria-haspopup="dialog"
           aria-label={t("detail.changeDate")}
-          className="pressable -my-1 flex min-h-11 shrink-0 items-center rounded-xl"
+          className="pressable -my-1 flex min-h-11 max-w-full shrink-0 items-center rounded-xl"
         >
           <ExpiryStack item={lot} />
         </button>
@@ -225,8 +225,8 @@ export function Batch({ lot, householdId }: { lot: StockItem; householdId: strin
       )}
 
       <div>
-        <div className="flex items-stretch gap-2">
-          <div className="flex min-w-0 flex-1 overflow-hidden rounded-xl bg-brand-soft text-brand-ink">
+        <div className="flex items-stretch gap-2 max-[15rem]:flex-wrap">
+          <div className="flex min-w-0 flex-1 overflow-hidden rounded-xl bg-brand-soft text-brand-ink max-[15rem]:basis-full">
             <button
               type="button"
               onClick={() => act("eaten")}

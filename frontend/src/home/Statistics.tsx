@@ -39,7 +39,7 @@ export function Statistics({ householdId, view }: { householdId: string; view: O
   return (
     <section className="@container flex min-w-0 flex-col gap-3">
       <div className="mx-0.5 flex flex-col">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 max-[15rem]:flex-wrap">
           <h2 className="section-title">{t("flows.impact.title")}</h2>
           <Link
             to="/h/$householdId/waste"
@@ -185,10 +185,10 @@ function Previews({ householdId, figures }: { householdId: string; figures: Figu
         <Link
           to="/h/$householdId/waste"
           params={{ householdId }}
-          className="pressable surface-group flex min-h-14 items-center gap-3 px-3.5 py-2 text-ink no-underline pointer-hover:border-green-line"
+          className="pressable surface-group flex min-h-14 items-center gap-3 px-3.5 py-2 text-ink no-underline max-[15rem]:flex-wrap max-[15rem]:justify-end pointer-hover:border-green-line"
         >
           <Icon name="receipt" size={20} className="shrink-0 text-brand-ink" />
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 flex-1 max-[15rem]:basis-40">
             <span className="block text-sm font-bold">
               {t("home.receipts", { month: formatMonthName(spending.month, language, "long") })}
             </span>
@@ -321,7 +321,7 @@ function TrendCard({
               </span>
               <span
                 aria-hidden="true"
-                className={`text-xs ${month === last.month ? "font-extrabold text-ink" : "font-bold text-ink-2"}`}
+                className={`text-xs max-[15rem]:text-note ${month === last.month ? "font-extrabold text-ink" : "font-bold text-ink-2"}`}
               >
                 {name(month, "short")}
               </span>

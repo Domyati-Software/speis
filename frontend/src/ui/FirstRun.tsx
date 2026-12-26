@@ -46,7 +46,7 @@ export function FirstRun({ householdId, as = "h1" }: { householdId: string; as?:
               to="/h/$householdId/add"
               params={{ householdId }}
               state={{ addMode: way.mode }}
-              className="pressable flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-card px-3 text-sm font-extrabold text-brand-ink sm:flex-none"
+              className="pressable flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-card px-3 max-[15rem]:basis-full text-sm font-extrabold text-brand-ink sm:flex-none"
             >
               <Icon name={way.icon} size={18} />
               {way.label}
