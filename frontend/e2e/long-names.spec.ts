@@ -189,6 +189,14 @@ test("the name of a place stays in one piece on a narrow phone while the places 
   expect(lines).toBe(1);
 });
 
+test("the settings keep their icons on a narrow phone with ordinary text", async ({ page }) => {
+  const id = await signIn(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`/h/${id}/settings`);
+  const places = page.getByRole("link", { name: /^Orte/ });
+  await expect(places.locator("svg").first()).toBeVisible();
+});
+
 /** Phones and text sizes around the steps at which the rules for large text begin. */
 const PHONES = [
   [320, 16],
