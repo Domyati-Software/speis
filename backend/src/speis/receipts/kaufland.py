@@ -75,9 +75,7 @@ def parse_kaufland(text: str, *, photo: bool = False) -> ParsedReceipt:
             if not i or item.fullmatch(lines[i - 1]):
                 continue
             name = lines[i - 1]
-        elif photo and (row := _COUNT_ONLY.fullmatch(line)):
-            name = row["text"]
-        elif row := item.fullmatch(line):
+        elif row := (photo and _COUNT_ONLY.fullmatch(line)) or item.fullmatch(line):
             name = row["text"]
         elif (
             photo and named(line) and not (i + 1 < len(lines) and quantity.fullmatch(lines[i + 1]))
