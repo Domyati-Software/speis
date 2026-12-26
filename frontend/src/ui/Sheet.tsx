@@ -195,11 +195,12 @@ export function Sheet({
         tabIndex={-1}
         className={`relative flex ${room ? "min-h-0 overflow-y-auto" : ""} w-full max-w-xl flex-col gap-3 rounded-t-3xl px-4 text-ink outline-none sm:rounded-3xl sm:p-6 sheet-panel ${pull.down === undefined ? "ease-out motion-safe:transition-transform motion-safe:duration-200" : ""} ${surface === "card" ? "max-h-[92dvh] bg-card pt-3 pb-[max(20px,env(safe-area-inset-bottom))] shadow-2xl" : `bg-canvas pt-2.5 pb-[max(16px,env(safe-area-inset-bottom))] ${tall ? "h-[88dvh]" : "max-h-[80dvh]"}`}`}
       >
-        {/* What the finger takes is 44 px high and as wide as the sheet. */}
+        {/* What the finger takes is at least 44 px high, whatever the text size, and as wide as the
+            sheet. */}
         <span
           ref={pull.bar}
           aria-hidden="true"
-          className={`w-10 shrink-0 select-none self-center rounded-full before:absolute before:inset-x-0 before:top-0 before:h-11 sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
+          className={`w-10 shrink-0 select-none self-center rounded-full before:absolute before:inset-x-0 before:top-0 before:h-11 before:min-h-[44px] sm:hidden ${surface === "card" ? "h-1 bg-track" : "h-[5px] bg-bar-off"}`}
         />
         {/* With large text on a phone the heading goes under the tile and the Close button. */}
         <header ref={pull.heading} className="sheet-header relative max-[15rem]:flex-wrap">

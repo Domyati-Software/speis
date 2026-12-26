@@ -522,6 +522,8 @@ export async function finger(page: Page) {
     move: (to: Point) => touch("touchMove", { ...to, id: 0 }),
     /** Lifts the second finger. The first one stays down. */
     liftSecond: (at: Point) => touch("touchEnd", { ...at, id: 1 }),
+    /** Lifts the first finger. The second one stays down until `up`. */
+    liftFirst: (at: Point) => touch("touchEnd", { ...at, id: 0 }),
     up: () => touch("touchEnd"),
     cancel: () => touch("touchCancel"),
     /** Goes down, away and up within 50 ms, also on a busy machine: each touch says when it was. */

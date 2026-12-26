@@ -15,6 +15,7 @@ import {
   cardOf,
   leaveAndComeBack,
   PHONE,
+  runOut,
   SMALL_PHONE,
   stopToasts,
   undoOf,
@@ -37,11 +38,18 @@ const PLACES = {
     const { x, y } = await boxOf(sheet);
     return { x: x + 24, y: y + 6 };
   },
-  "last of the bar's 44 px": async (sheet: Locator) => {
+  "last of the bar's 44 px, with a smaller default font": async (sheet: Locator) => {
+    const browser = await sheet.page().context().newCDPSession(sheet.page());
+    await browser.send("Page.setFontSizes", { fontSizes: { standard: 14, fixed: 12 } });
     const { x, y } = await boxOf(sheet);
     return { x: x + 6, y: y + 43 };
   },
   heading: async (sheet: Locator) => middleOf(await boxOf(sheet.getByRole("heading").first())),
+  "line under the heading, below what the bar takes": async (sheet: Locator) => {
+    const at = middleOf(await boxOf(sheet.getByText("Kühlschrank", { exact: true })));
+    expect(at.y).toBeGreaterThan((await topOf(sheet)) + 44);
+    return at;
+  },
 };
 
 /** The menu of a food. */
@@ -109,10 +117,11 @@ for (const [place, at] of Object.entries(PLACES)) {
     const { opener, sheet } = await openMenu(page);
     const url = page.url();
     const scrolled = await scrollBehind(page);
+    const from = await at(sheet);
     const { y, height } = await boxOf(sheet);
     const way = Math.ceil(height * 0.4);
     const touch = await finger(page);
-    await drag(touch, await at(sheet), down(way));
+    await drag(touch, from, down(way));
     await expect.poll(() => topOf(sheet)).toBeCloseTo(y + way, 0);
     await touch.up();
     await expect(sheet).toBeHidden();
@@ -278,6 +287,33 @@ test("a second finger changes nothing about the first one's pull", async ({ page
   await expect(sheet).toBeHidden();
 });
 
+test("a second finger that lifts last where undo comes to stand does not undo", async ({
+  page,
+}) => {
+  await stopToasts(page);
+  const undone: string[] = [];
+  page.on("request", (request) => {
+    if (request.postData()?.includes('"undo"')) undone.push(request.url());
+  });
+  const { cook, sheet } = await openRecipe(page);
+  await page.getByRole("button", { name: "Parmesan auf die Einkaufsliste" }).click();
+  const second = middleOf(await boxOf(undoOf(page)));
+  await cook.click();
+  await expect(sheet).toBeVisible();
+  const bar = await PLACES.bar(sheet);
+  const to = { x: bar.x, y: bar.y + 250 };
+  const touch = await finger(page);
+  await touch.down(bar, second);
+  await touch.move(to);
+  await touch.liftFirst(to);
+  await expect(sheet).toBeHidden();
+  await touch.up();
+  await runOut(page);
+  await expect(cardOf(page)).toBeHidden();
+  await expect(page.getByText("auf der Liste", { exact: true })).toBeVisible();
+  expect(undone).toEqual([]);
+});
+
 test("a mouse selects the heading, and pulls by the bar also out of the window", async ({
   page,
 }) => {
@@ -286,7 +322,8 @@ test("a mouse selects the heading, and pulls by the bar also out of the window",
   const words = await boxOf(sheet.getByRole("heading"));
   await page.mouse.move(words.x + 1, words.y + words.height / 2);
   await page.mouse.down();
-  await page.mouse.move(words.x + words.width, words.y + words.height, { steps: 5 });
+  await page.mouse.move(words.x + words.width, words.y + words.height + 40, { steps: 5 });
+  expect(await boxOf(sheet)).toEqual(before);
   await page.mouse.up();
   expect(await page.evaluate(() => getSelection()?.toString().trim())).toBeTruthy();
   expect(await boxOf(sheet)).toEqual(before);
@@ -371,19 +408,24 @@ test("the question before leaving a recipe, pulled down, keeps the recipe", asyn
 test.describe("with motion", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
-  /** Notes where the picture of a closed sheet stands, in each frame until it is gone. */
+  /** Notes where the picture of a closed sheet stands at the beginning, in the middle and at the end
+   * of its way out. It takes the times itself: a busy machine can show too few frames. */
   const watchLeaving = (page: Page) =>
     page.evaluateHandle(() => {
       const tops: number[] = [];
-      let over = false;
       const look = () => {
         const panel = document.querySelector(".sheet-leaving > .sheet-panel");
-        if (panel) tops.push(panel.getBoundingClientRect().top);
-        over = tops.length > 0 && !panel;
-        if (!over) requestAnimationFrame(look);
+        const [way] = panel?.getAnimations() ?? [];
+        if (!panel || !way) return requestAnimationFrame(look);
+        way.pause();
+        for (const part of [0, 0.5, 1]) {
+          way.currentTime = part * Number(way.effect?.getComputedTiming().endTime);
+          tops.push(panel.getBoundingClientRect().top);
+        }
+        way.play();
       };
       look();
-      return { tops, over: () => over };
+      return tops;
     });
 
   /** Waits until nothing on the sheet moves any more. */
@@ -403,10 +445,12 @@ test.describe("with motion", () => {
       const released = await topOf(sheet);
       await touch.up();
       await expect(sheet).toBeHidden();
-      await expect.poll(() => watch.evaluate(({ over }) => over())).toBe(true);
-      const tops = await watch.evaluate(({ tops }) => tops);
-      expect(tops[0]).toBeGreaterThanOrEqual(released - 1);
-      expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+      await expect.poll(() => watch.evaluate((tops) => tops.length)).toBe(3);
+      const [first = 0, middle = 0, last = 0] = await watch.evaluate((tops) => tops);
+      expect(first).toBeCloseTo(released, 0);
+      expect(middle).toBeGreaterThan(first + 20);
+      expect(last).toBeGreaterThanOrEqual(PHONE.height);
+      await expect(page.locator(".sheet-leaving")).toHaveCount(0);
     });
   }
 

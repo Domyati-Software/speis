@@ -46,6 +46,14 @@ test.each<[string, [down: number, ms: number][], boolean]>([
     ],
     false,
   ],
+  [
+    "a fast pull with a very short rest",
+    [
+      [60, 60],
+      [60, 90],
+    ],
+    true,
+  ],
   ["a tap that slips", [[12, 8]], false],
   [
     "far down, and flicked back up",
