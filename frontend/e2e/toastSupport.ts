@@ -94,8 +94,9 @@ export const expectKept = (page: Page) =>
     .toBe(0);
 
 /**
- * Watches the place where undo first stands, frame by frame until the toast is gone. `end` lets it
- * go, a second of frames later, and tells what else a tap there would have run.
+ * Watches the place where undo first stands, frame by frame until no toast is there, also when
+ * another one takes the place of the first. `end` lets the last one go, a second of frames later,
+ * and tells what else a tap there would have run.
  */
 export async function watchUndo(page: Page) {
   const watch = await page.evaluateHandle(() => {
@@ -109,7 +110,7 @@ export async function watchUndo(page: Page) {
       );
       frames++;
       place ??= undo?.getBoundingClientRect();
-      over = place !== undefined && !undo;
+      over = place !== undefined && !document.querySelector("[data-toasts] > *");
       if (over) return;
       if (place) {
         const { left, right, top, bottom } = place;

@@ -157,10 +157,26 @@ async function openRecipeFarFromHome(page: Page, own?: string) {
     arrive: async () => {
       await expect(tabs(page)).toBeHidden();
       arrive();
-      // The last part of Home to load.
-      await expect(inviteHint(page)).toBeVisible();
+      // The month's card, which leads to another page and can lie under a toast that stands high.
+      await expect(page.locator("a[href$='/waste']").first()).toBeVisible();
     },
   };
+}
+
+/** Cooks with tomatoes that someone else has meanwhile put together with the ones Speis knows, on a
+ * phone that has to load Home first. The server refuses that, and `answer` lets the phone know. */
+async function cookRefused(page: Page) {
+  const own = crypto.randomUUID();
+  const { id, cooked, arrive } = await openRecipeFarFromHome(page, own);
+  await page.getByRole("switch").click({ force: true });
+  const { foods } = await (await page.request.get(`/api/households/${id}/foods`)).json();
+  const known = foods.find(
+    (food: { id: string; name: { de: string } }) => food.name.de === "Tomaten" && food.id !== own,
+  );
+  await sendCommands(page, id, [{ type: "delete_food", food_id: own, replacement_id: known.id }]);
+  const { answer } = await holdAnswer(page);
+  const refusal = page.getByRole("alert").filter({ hasText: "konnte nicht gespeichert werden" });
+  return { cooked, arrive, answer, refusal };
 }
 
 /** Someone else eats the yoghurt that the open question is about. */
@@ -247,6 +263,32 @@ const BY_ITSELF: Record<string, (page: Page, browser: Browser) => Promise<ByItse
         await cooked.click();
         await expect(undoOf(page)).toBeVisible();
         await arrive();
+      },
+    };
+  },
+  "Home comes late, and then a refusal": async (page) => {
+    const { cooked, arrive, answer, refusal } = await cookRefused(page);
+    return {
+      happens: async () => {
+        await cooked.click();
+        await expect(undoOf(page)).toBeVisible();
+        await arrive();
+        answer();
+        await expect(refusal).toBeVisible();
+      },
+    };
+  },
+  "Home comes late, and then a refusal, each after a tap elsewhere": async (page) => {
+    const { cooked, arrive, answer, refusal } = await cookRefused(page);
+    return {
+      happens: async () => {
+        await cooked.click();
+        await expect(undoOf(page)).toBeVisible();
+        await page.getByRole("heading", { name: "Was hast du verbraucht?" }).tap();
+        await arrive();
+        await page.getByRole("heading", { level: 1 }).tap();
+        answer();
+        await expect(refusal).toBeVisible();
       },
     };
   },
@@ -404,22 +446,46 @@ test("the basket no longer asks about a trip that was started while the question
 test("a refusal that comes while the next page loads stays, and no undo takes its place", async ({
   page,
 }) => {
-  const own = crypto.randomUUID();
-  const { id, cooked, arrive } = await openRecipeFarFromHome(page, own);
-  await page.getByRole("switch").click({ force: true });
-  // Someone else has meanwhile put them together with the tomatoes that Speis knows.
-  const { foods } = await (await page.request.get(`/api/households/${id}/foods`)).json();
-  const known = foods.find(
-    (food: { id: string; name: { de: string } }) => food.name.de === "Tomaten" && food.id !== own,
-  );
-  await sendCommands(page, id, [{ type: "delete_food", food_id: own, replacement_id: known.id }]);
+  const { cooked, arrive, answer, refusal } = await cookRefused(page);
+  answer();
   await cooked.click();
-  const refusal = page.getByRole("alert").filter({ hasText: "konnte nicht gespeichert werden" });
   await expect(refusal).toBeVisible();
   await arrive();
   await expect(refusal).toBeVisible();
   await expect(undoOf(page)).toBeHidden();
 });
+
+/** What a person does on Home before the next toast comes. */
+const NEXT: Record<string, (page: Page) => Promise<unknown>> = {
+  "a tap": (page) => eat(page, "Tomatensuppe"),
+  "a key": (page) => page.getByRole("button", { name: "Aufessen · Tomatensuppe" }).press("Enter"),
+  "a swipe and a tap": async (page) => {
+    const at = middleOf(await boxOf(undoOf(page)));
+    const touch = await finger(page);
+    await touch.down(at);
+    for (const y of [20, 40, 60, 80]) await touch.move({ x: at.x, y: at.y + y });
+    await touch.up();
+    await expect(cardOf(page)).toBeHidden();
+    await eat(page, "Tomatensuppe");
+  },
+};
+
+for (const [what, next] of Object.entries(NEXT)) {
+  test(`a toast that ${what} brings leaves the high place of the one before`, async ({ page }) => {
+    const { cooked, arrive } = await openRecipeFarFromHome(page);
+    await cooked.click();
+    await expect(undoOf(page)).toBeVisible();
+    await arrive();
+    const gap = async () => {
+      const card = await boxOf(cardOf(page));
+      return (await boxOf(tabs(page))).y - card.y - card.height;
+    };
+    expect(await gap()).toBeGreaterThan(100);
+    await next(page);
+    await expect(cardOf(page)).toContainText("Tomatensuppe gegessen");
+    expect(await gap()).toBeLessThan(60);
+  });
+}
 
 test("a finger that rests on undo while the next page arrives still undoes", async ({ page }) => {
   const { cooked, arrive } = await openRecipeFarFromHome(page);

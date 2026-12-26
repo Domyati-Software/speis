@@ -37,16 +37,16 @@ export function scrollClearOfToast(part: HTMLElement) {
 }
 
 /**
- * What the person did since the toast took its place. `now` is true only until the app is done with
- * a tap, a key or a step back, so it tells what that did from what came later or by itself.
+ * True while the app deals with a tap, a key or a step back, and no longer. So it tells what the
+ * person just did from what comes later or by itself.
  */
 function usePersonActs() {
-  const acts = useRef({ now: false, since: false });
+  const acts = useRef(false);
   useEffect(() => {
     const act = () => {
-      acts.current = { now: true, since: true };
+      acts.current = true;
       setTimeout(() => {
-        acts.current.now = false;
+        acts.current = false;
       });
     };
     const types = ["click", "keydown", "popstate"];
@@ -60,25 +60,30 @@ function usePersonActs() {
 
 /**
  * Finds the place for a toast when it appears. After that only the person moves it: a sheet or
- * another overlay that they open or close, and a page that they go to. Whatever opens or closes by
- * itself can push it up to keep its own buttons free, but never lets it down, where a button of the
- * page would come to lie under a finger on its way to undo. While it is `held` it stays anyway.
+ * another overlay that they open or close, a page that they set off for while it was there, and an
+ * action whose toast takes its place. Whatever comes, opens or closes by itself can push it up to
+ * keep its own buttons free, but never lets it down, where a button of the page would come to lie
+ * under a finger on its way to undo. So a refusal stands where the toast before it stood. While it
+ * is `held` it stays anyway.
  */
 export function useToastPlace(card: RefObject<HTMLElement | null>, id: number, held: boolean) {
+  const goal = useRouterState({ select: ({ location }) => location.pathname });
   const page = useRouterState({ select: ({ resolvedLocation }) => resolvedLocation?.pathname });
   const overlay = useTopOverlay();
   const acts = usePersonActs();
+  const setOff = useRef(false);
   const [rise, setRise] = useState(0);
   const place = useEffectEvent((anew: boolean) => {
     if (!card.current || held) return;
     const next = riseOver(card.current);
     setRise((rise) => (anew ? next : Math.max(rise, next)));
-    acts.current.since = false;
   });
   // biome-ignore-start lint/correctness/useExhaustiveDependencies: Each says when to look again.
-  useLayoutEffect(() => place(true), [id]);
-  useLayoutEffect(() => place(acts.current.now), [overlay]);
-  useLayoutEffect(() => place(acts.current.since), [page]);
+  useLayoutEffect(() => place(acts.current), [id, overlay]);
+  useLayoutEffect(() => {
+    setOff.current = acts.current;
+  }, [goal]);
+  useLayoutEffect(() => place(setOff.current), [page]);
   // biome-ignore-end lint/correctness/useExhaustiveDependencies: Each says when to look again.
   return `max(${rise}px, calc(104px + env(safe-area-inset-bottom)))`;
 }
