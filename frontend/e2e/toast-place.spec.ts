@@ -2,6 +2,7 @@ import { type Browser, expect, type Locator, type Page, test } from "@playwright
 import {
   addMember,
   boxOf,
+  chooseLanguage,
   day,
   finger,
   foodId,
@@ -17,6 +18,7 @@ import {
   cardOf,
   eat,
   eatLastYoghurt,
+  expectReadable,
   inviteHint,
   PHONE,
   SMALL_PHONE,
@@ -345,3 +347,64 @@ test("the basket no longer asks about a trip that was started while the question
   await expect(undoOf(page)).toBeHidden();
   await expect(waits).toBeHidden();
 });
+
+/** Doubles the size of all text, as someone does in the settings of their browser. */
+async function doubleText(page: Page) {
+  const browser = await page.context().newCDPSession(page);
+  await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+}
+
+for (const { language, eaten, stop, label, listed, off } of [
+  {
+    language: "Deutsch",
+    eaten: "Gegessen",
+    stop: "Nicht nachkaufen",
+    label: "Datum vorbei",
+    listed: "zur Einkaufsliste hinzugefügt",
+    off: "automatisches Nachkaufen aus",
+  },
+  {
+    language: "English",
+    eaten: "Eaten",
+    stop: "Don’t restock",
+    label: "Past its date",
+    listed: "added to Shopping",
+    off: "Automatic restocking off",
+  },
+] as const) {
+  for (const text of ["ordinary", "doubled"] as const) {
+    for (const height of [568, 844]) {
+      test(`both actions stand whole above a sheet with ${text} text, 320 x ${height} px, ${language}`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width: 320, height });
+        const id = await signIn(page);
+        if (language === "English") {
+          await page.goto(`/h/${id}/settings`);
+          await chooseLanguage(page, language);
+        }
+        await sendCommands(page, id, [
+          await addOf(page, id, "Joghurt", { expires_on: day(-1) }),
+          await addOf(page, id, "Butter", { expires_on: day(-2) }),
+        ]);
+        if (text === "doubled") await doubleText(page);
+        await page.goto(`/h/${id}`);
+        const sheet = page.getByRole("dialog", { name: label });
+        const { answer } = await holdAnswer(page);
+        await sheet.getByRole("button", { name: eaten, exact: true }).click();
+        const undo = page.getByRole("button", { name: /^(Rückgängig|Undo)$/ });
+        const before = await boxOf(undo);
+        answer();
+        const stops = page.getByRole("button", { name: stop });
+        await expect(stops).toBeVisible();
+        expect(await boxOf(undo)).toEqual(before);
+        expect(await expectReadable(page, listed)).toEqual({ cut: false });
+        const card = await boxOf(cardOf(page));
+        expect(card.y + card.height).toBeLessThanOrEqual((await boxOf(sheet)).y);
+        const { x, y } = middleOf(await boxOf(stops));
+        await page.touchscreen.tap(x, y);
+        await expect(cardOf(page)).toContainText(off);
+      });
+    }
+  }
+}

@@ -109,10 +109,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={toasts}>
       {children}
+      {/* The words here have their size in pixels, and with `--spacing` everything around them. If
+       * only that grew with the text size of the browser, it would push the actions out of the card. */}
       <div
         data-toasts=""
         aria-live="polite"
-        className="pointer-events-none fixed inset-0 z-[70] mx-auto flex max-w-md flex-col px-4 pt-[calc(6px+env(safe-area-inset-top))]"
+        className="pointer-events-none fixed inset-0 z-[70] mx-auto flex max-w-[448px] flex-col px-4 pt-[calc(6px+env(safe-area-inset-top))] [--spacing:4px]"
       >
         {toast && (
           <ToastCard
