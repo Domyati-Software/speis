@@ -783,6 +783,7 @@ const LONG_NAMES = {
     every: "Alle Kategorien",
     unsure: /wir unsicher sind/,
     due: "1 fällig",
+    useBy: "Verbrauchsdatum",
     toCheck: "1 prüfen",
   },
   English: {
@@ -798,6 +799,7 @@ const LONG_NAMES = {
     every: "All categories",
     unsure: /we are not sure about/,
     due: "1 due",
+    useBy: "use by",
     toCheck: "1 to check",
   },
 } as const;
@@ -843,11 +845,11 @@ for (const [language, words] of Object.entries(LONG_NAMES))
         food_id: foods[food]?.id,
         location_id: places[kind],
         expires_on: day(days, now),
-        date_kind: "best_before",
+        date_kind: days === 0 ? "use_by" : "best_before",
         occurred_at: daysAgo(ago, now),
       });
-      // The fridge asks to check what has passed, the pantry holds something due today, and one of
-      // them has not been seen for weeks.
+      // The fridge asks to check what has passed, the pantry holds something to use up today, and
+      // one of them has not been seen for weeks.
       await sendCommands(page, id, [
         ...categories.map((category) => ({ type: "create_category", ...category })),
         ...foods,
@@ -910,17 +912,18 @@ for (const [language, words] of Object.entries(LONG_NAMES))
         await fits("a place");
         await group.getByRole("button", { name: words.all }).click();
 
-        for (const [name, badge] of [
+        for (const [name, ...said] of [
           [fridge, words.toCheck],
-          [pantry, words.due],
+          [pantry, words.due, words.useBy],
         ] as const) {
+          const badge = said.join(", ");
           const fold = heading(name as string);
           await fold.click();
           await expect(fold).toHaveAccessibleName(`${name} · 3 · ${badge}`);
           await fits(`folded with "${badge}"`);
           for (const part of [
             fold.getByText("3", { exact: true }),
-            fold.getByText(badge),
+            ...said.map((part) => fold.getByText(part)),
             fold.locator("svg.disclosure-chevron"),
           ]) {
             const box = await part.boundingBox();

@@ -159,12 +159,23 @@ describe("dueBadge", () => {
       filled: false,
       check: false,
       label: "2 due",
+      caption: "",
     });
     expect(dueBadge([passed, due, item("2026-12-02")], today, tDe, "de")).toMatchObject({
       tone: "red",
       filled: true,
       label: "3 fällig",
     });
+  });
+
+  it("names the use-by date when one that is due has it", () => {
+    const useBy = item(today, "use_by");
+    const german = dueBadge([passed, due, useBy], today, tDe, "de");
+    expect(german).toMatchObject({ label: "3 fällig", caption: "Verbrauchsdatum" });
+    const english = dueBadge([useBy], today, tEn, "en");
+    expect(english).toMatchObject({ label: "1 due", caption: "use by" });
+    const later = item("2026-12-05", "use_by");
+    expect(dueBadge([due, later], today, tDe, "de")).toMatchObject({ caption: "" });
   });
 
   it("asks to check when all that is due is past a best-before date", () => {

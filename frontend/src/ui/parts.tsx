@@ -468,7 +468,16 @@ export function SectionTitle({
             {!fold.open && fold.due && (
               <>
                 <span className="-mx-1 text-ink-2"> · </span>
-                <DueText badge={fold.due} />
+                {fold.due.caption ? (
+                  <>
+                    <DueText badge={{ ...fold.due, label: `${fold.due.label},` }} />
+                    <span className="min-w-0 text-ink-2 text-sm hyphens-auto [overflow-wrap:anywhere]">
+                      {fold.due.caption}
+                    </span>
+                  </>
+                ) : (
+                  <DueText badge={fold.due} />
+                )}
               </>
             )}
           </span>
