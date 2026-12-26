@@ -181,20 +181,34 @@ export function writesFrom(page: Page) {
   return writes;
 }
 
-/** Every error the page shows from now on, also one that is gone again at once or is told twice. */
+/** Every error the page shows from now on, also one that is gone again at once or is told twice, and
+ * also after the app has loaded another page. */
 export async function errorsFrom(page: Page) {
-  const seen = await page.evaluateHandle(() => {
-    const texts: string[] = [];
+  const texts: string[] = [];
+  await page.exposeFunction("tellError", (text: string) => {
+    texts.push(text);
+  });
+  const watch = () => {
+    const { tellError } = window as unknown as { tellError: (text: string) => void };
     let last: Element | null = null;
+    let told: string | null | undefined;
     new MutationObserver(() => {
       const card = document.querySelector("[data-toasts] [role=alert]");
       const text = card?.textContent;
-      if (text && (card !== last || text !== texts.at(-1))) texts.push(text);
+      if (text && (card !== last || text !== told)) {
+        told = text;
+        tellError(text);
+      }
       last = card;
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  };
+  await page.addInitScript(watch);
+  await page.evaluate(watch);
+  return async () => {
+    // What the page has told by now arrives before its next answer.
+    await expect(page.locator("body")).toBeAttached();
     return texts;
-  });
-  return () => seen.jsonValue();
+  };
 }
 
 /** Nothing of the message is cut off, on the smallest phone either. */
