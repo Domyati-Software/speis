@@ -49,10 +49,11 @@ def parse_kaufland_photo(text: str) -> ParsedReceipt:
         item, quantity = _PHOTO
         for i, line in enumerate(lines):
             continuation = quantity.fullmatch(line)
-            # Opening hours, 7.00 - 22.00, look like two amounts without a tax letter.
+            # Without its tax letter an amount still has a comma and stands alone, unlike
+            # opening hours, 7.00 - 22.00.
             if continuation or (
                 item.fullmatch(line)
-                and (_TAXED.fullmatch(line) or len(re.findall(_AMOUNT, line)) == 1)
+                and (_TAXED.fullmatch(line) or re.fullmatch(r"(?!.*\d[.,]\d\d\D).*\d,\d\d", line))
             ):
                 start = i - 1 if i and continuation else i
                 text = "\n".join(["Preis EUR", *lines[start:]])

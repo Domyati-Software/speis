@@ -5,7 +5,13 @@ import pytest
 from speis.foods.catalog import built_in_food_id
 from speis.receipts import routes
 from speis.receipts.edeka import parse_edeka, parse_edeka_kassenbon, parse_edeka_print
-from speis.receipts.lines import AmountMissing, NotAReceipt, ReceiptLine, UnreadPrices
+from speis.receipts.lines import (
+    AmountMissing,
+    NotAReceipt,
+    PriceMismatch,
+    ReceiptLine,
+    UnreadPrices,
+)
 from speis.receipts.photo import PhotoLine, Word, page_lines, stitch
 from speis.receipts.stores import PARSERS, PHOTO_PARSERS, parse_receipt
 from tests.stock_helpers import MILK, Home, command, text_pdf
@@ -588,3 +594,45 @@ def test_crushed_counts_are_recovered_only_from_the_amounts() -> None:
     ]
     assert receipt.price_note == UnreadPrices(1)
     assert receipt.missing is None
+
+
+KASSENBON = "EDEKA MUSTERMANN\n*** KASSENBON ***\n{}\nZWISCHENSUMME  {}\nZU ZAHLEN  {}"
+PAPER = "EDEKA Mustermann\nEUR\n{}\nPosten: 4\nSUMME € {}"
+
+
+@pytest.mark.parametrize("layout", [KASSENBON, PAPER], ids=["kassenbon", "paper"])
+@pytest.mark.parametrize(
+    ("rows", "note", "prices"),
+    [
+        (
+            "Sennenkäse\nTeig-Mix  1,39{0}\nSushi-Box  2,49{0}\n0,99{0}\nVollmilch",
+            PriceMismatch(),
+            [None] * 4,
+        ),
+        (
+            "Sennenkäse  1,39{0}\nTeig-Mix\nSushi-Box  0,99{0}\nVollmilch  1,29{0}",
+            UnreadPrices(1),
+            [139, None, 99, 129],
+        ),
+    ],
+    ids=["the column shifted", "one price is unread"],
+)
+def test_an_unread_price_keeps_the_others_unless_a_price_stands_on_no_line(
+    layout: str, rows: str, note: PriceMismatch | UnreadPrices, prices: list[int | None]
+) -> None:
+    tax = " B" if layout is PAPER else ""
+    receipt = parse_receipt(layout.format(rows.format(tax), "6,16", "6,16"), PHOTO_PARSERS)
+    assert receipt.price_note == note
+    assert [receipt.stock_price(line) for line in receipt.lines] == prices
+
+
+def test_unread_prices_are_compared_with_the_subtotal_before_the_deposit_return() -> None:
+    """2,99 is more than the 2,00 to pay but not more than the subtotal."""
+    receipt = parse_receipt(
+        KASSENBON.format("Sennenkäse  2,99\nTeig-Mix", "4,00", "2,00").replace(
+            "ZU ZAHLEN", "LEERGUT  -2,00\nZU ZAHLEN"
+        ),
+        PHOTO_PARSERS,
+    )
+    assert receipt.total_cents == 200
+    assert receipt.price_note == UnreadPrices(1)

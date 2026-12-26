@@ -58,9 +58,12 @@ def test_a_size_on_a_wrapped_name_is_not_the_amount_on_a_photo(name: str) -> Non
 
 
 @pytest.mark.parametrize("first", ["", "Milch  1,19 B\n", "Milch  1,19\n"])
-def test_a_lost_kaufland_header_does_not_add_the_address_or_a_notice(first: str) -> None:
+@pytest.mark.parametrize("hours", ["Mo - Sa 7.00 - 22.00", "Mo-Sa bis 22.00"])
+def test_a_lost_kaufland_header_does_not_add_the_address_or_a_notice(
+    first: str, hours: str
+) -> None:
     receipt = parse_receipt(
-        f"Kaufland - Musterweg 1\n12345 Teststadt\nMo - Sa 7.00 - 22.00\nDE123456789\n{first}"
+        f"Kaufland - Musterweg 1\n12345 Teststadt\n{hours}\nDE123456789\n{first}"
         "Brot\n2 * 1,29  2,58 A\nBitte Bon aufbewahren\n"
         f"Summe  {'3,77' if first else '2,58'}",
         PHOTO_PARSERS,

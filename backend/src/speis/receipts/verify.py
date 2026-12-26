@@ -36,6 +36,7 @@ def checked(
     read_count: int = 0,
     subtotal: int | None = None,
     uncertain_prices: bool = False,
+    loose_price: bool = False,
     photo: bool = False,
 ) -> ParsedReceipt:
     """Check before merging repeated items. A count shortfall stands on its own.
@@ -50,9 +51,11 @@ def checked(
     )
     unread = sum(line.amount_cents is None for line in lines)
     if unread:
-        # More than the total without the unread lines: a price that was read is wrong.
+        # More than the total without the unread lines: a price that was read is wrong. With a
+        # price on no line, the column may have shifted and each line have its neighbour's.
         over = target is not None and observed_cents > target
-        note = PriceMismatch() if over else UnreadPrices(unread)
+        shifted = loose_price and unread < len(lines)
+        note = PriceMismatch() if over or shifted else UnreadPrices(unread)
         return ParsedReceipt(lines, count_gap, total, note if photo else None)
     if count_gap or not lines or target is None or observed_cents == target:
         return ParsedReceipt(lines, count_gap, total)

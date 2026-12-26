@@ -407,6 +407,23 @@ def test_a_loose_price_past_a_priced_product_is_not_guessed() -> None:
     assert [receipt.stock_price(line) for line in receipt.lines] == [199, None, None]
 
 
+def test_a_loose_price_above_the_first_item_leaves_the_prices_below_unsure() -> None:
+    """The column sits one row high and lost a price, so BUTTER has the price of KAESE."""
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\n1,99 B\nBUTTER  4,49 B\nKAESE  0,99 B\nMILCH\nBROT\nSUMME EUR 9,96"
+    )
+    assert receipt.price_note == UnreadPrices(4)
+    assert [receipt.stock_price(line) for line in receipt.lines] == [None] * 4
+
+
+def test_a_confirmed_multiplication_shows_that_the_prices_did_not_shift() -> None:
+    receipt = parse_rewe_photo(
+        "REWE\nEUR\nBUTTER\nKAESE  4,49 B\nMILCH  3,78 B\n2 Stk x  1,89\n0,99 B\nSUMME EUR 10,26"
+    )
+    assert receipt.price_note == UnreadPrices(1)
+    assert [receipt.stock_price(line) for line in receipt.lines] == [None, 449, 189]
+
+
 def test_a_loose_price_changes_nothing_when_the_rows_already_add_up() -> None:
     receipt = parse_rewe_photo(
         "REWE\nEUR\nBUTTER  1,99 B\nPFAND\nMILCH  4,49 B\n 0,99 B\nSUMME EUR 6,48"

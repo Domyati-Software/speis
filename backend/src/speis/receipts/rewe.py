@@ -3,7 +3,7 @@ print REWE's receipts. Pure: no database, no network."""
 
 import re
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from itertools import takewhile
 from typing import NamedTuple
 
@@ -209,21 +209,33 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
     amounts: list[str] = []
     gaps: deque[int] = deque()
     unsure: set[int] = set()
+    above: list[int] = []
+
+    def priced_run(rows: Iterable[int]) -> list[int]:
+        """The rows up to the next without a price. In a shifted column each has its
+        neighbour's, which a multiplication that confirms one of them refutes."""
+        run: list[int] = []
+        for i in rows:
+            _, own, count = entries[i]
+            if not own:
+                break
+            if count and (each := _EACH.search(count[0])) and counted(each[0], count["units"], own):
+                return []
+            run.append(i)
+        return run
 
     def detached(amount: str) -> None:
         # A price above the very first item means the column starts one row early.
         if not gaps:
             amounts.append(amount)
+            above.append(len(entries))
         # A price below empty rows belongs to the first of them. Past a priced product it
         # may also be that product's own, with the column one row low. Then no price in the
         # run of priced rows above it is sure.
         elif not any(own for _, own, _ in entries[gaps[0] :]):
             amounts.insert(gaps.popleft(), amount)
         else:
-            for i in reversed(range(len(entries))):
-                if not entries[i][1]:
-                    break
-                unsure.add(i)
+            unsure.update(priced_run(reversed(range(len(entries)))))
 
     for line in lines:
         if count := rules.quantity.fullmatch(line):
@@ -271,6 +283,9 @@ def _items_of(lines: list[str], rules: _Rules, total: int | None) -> ParsedRecei
             # price above it, and the loose total belongs to no product.
             amounts = ["", *amounts[:-1]]
     align = len(amounts) == len(entries)
+    for start in above:
+        # With the column one row high, the rows below a loose price have the next one's.
+        unsure.update(priced_run(range(start, len(entries))))
     if sum(cents(own) for _, own, _ in entries if own) == total:
         # The rows add up without the loose price, so it belongs to none of them.
         unsure.clear()
