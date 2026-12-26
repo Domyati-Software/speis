@@ -96,8 +96,8 @@ const ToastContext = createContext<Toasts | null>(null);
 
 /**
  * Shows one toast at a time, near the bottom of the screen and above everything else. It stands on
- * its lower edge and grows upwards, and `useToastPlace` keeps that edge where it is. So its undo
- * button stays put, whatever the server answers and whatever opens underneath.
+ * its lower edge and grows upwards, so its undo button stays put whatever the server answers.
+ * `useToastPlace` finds that edge.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { sync } = useSpeis();
