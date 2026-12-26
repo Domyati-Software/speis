@@ -225,8 +225,8 @@ export function NotFoodRow({
 }) {
   const { t } = useTranslation();
   return (
-    <li className="flex min-h-14 items-center gap-2 py-1 pr-1.5 pl-3.5 max-[20rem]:flex-wrap max-[20rem]:justify-end">
-      <span className="min-w-0 flex-1 max-[20rem]:basis-full">
+    <li className="flex min-h-14 flex-wrap items-center justify-end gap-2 py-1 pr-1.5 pl-3.5">
+      <span className="min-w-0 flex-1 basis-24 max-[20rem]:basis-full">
         <span className="block break-words font-semibold text-ink-2">{row.name}</span>
         {remembered && <Remembered />}
       </span>

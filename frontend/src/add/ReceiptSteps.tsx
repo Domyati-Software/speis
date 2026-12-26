@@ -48,12 +48,12 @@ export function ReceiptSteps({
               <li key={kind} className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-sm font-extrabold"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-sm font-extrabold max-[20rem]:size-[1.75em]"
                 >
                   {done ? <Icon name="check" size={16} strokeWidth={2.6} /> : index + 1}
                 </span>
                 <div className="min-w-0 flex-1 pt-0.5">
-                  <div className="flex items-baseline justify-between gap-2 text-sm font-extrabold">
+                  <div className="flex items-baseline justify-between gap-x-2 text-sm font-extrabold max-[20rem]:flex-wrap">
                     <span className="min-w-0">{t(`add.receipt.steps.${kind}Title`)}</span>
                     <span className="shrink-0 tabular-nums">
                       {done

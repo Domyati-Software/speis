@@ -186,11 +186,14 @@ function Ask({
 function Answered({ text, onUndo }: { text: string; onUndo?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-card p-4">
+    <div className="flex items-center gap-3 rounded-2xl bg-card p-4 max-[20rem]:flex-wrap max-[20rem]:justify-end">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink">
         <Icon name="check" />
       </span>
-      <p role="status" className="m-0 min-w-0 flex-1 font-extrabold">
+      <p
+        role="status"
+        className="m-0 min-w-0 flex-1 hyphens-auto font-extrabold max-[20rem]:basis-[60%]"
+      >
         {text}
       </p>
       {onUndo && (

@@ -289,7 +289,33 @@ test("ordinary names stay clear of the buttons beside them on every phone", asyn
   await page.goto(`/h/${id}`);
   await readReceipt(page, "UNBEKANNTESPRODUKT 12,49 B", "MILCH 1,29 B");
   await expect(page.getByRole("button", { name: "Kein Lebensmittel" }).first()).toBeVisible();
+  await page.getByRole("button", { name: /^So geht’s/ }).click();
   await onEachPhone(page, "receipt");
+  await page.getByRole("button", { name: "Kein Lebensmittel" }).first().click();
+  await page.getByRole("button", { name: /^Kein Lebensmittel · 1/ }).click();
+  await expect(page.getByRole("button", { name: "Ist ein Lebensmittel" })).toBeVisible();
+  await onEachPhone(page, "receipt-no-food");
+});
+
+test("an answer and a guide keep their words whole on every phone", async ({ page }) => {
+  const { id, food } = await longNames(page);
+  await page.goto(`/h/${id}/assistant`);
+  await page.getByText("ChatGPT verbinden", { exact: true }).click();
+  await expect(page.getByText("Connection", { exact: true })).toBeVisible();
+  await onEachPhone(page, "guide");
+
+  // Its own answer comes from the reminder that opened it.
+  const lot = {
+    food_id: food,
+    location_id: await fridge(page, id),
+    expires_on: day(1),
+    variant: LONG.variant,
+  };
+  await page.route("**/first-check/landed", (route) => route.fulfill({ json: { lot } }));
+  await page.goto(`/h/${id}/check-one?nudge=nudge-1`);
+  await page.getByRole("button", { name: "Weg" }).click();
+  await expect(page.getByRole("button", { name: "Rückgängig" }).first()).toBeVisible();
+  await onEachPhone(page, "answer");
 });
 
 test("the camera leaves room for the search, and the way out can be pressed", async ({ page }) => {

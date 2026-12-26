@@ -543,7 +543,7 @@ export const outside = (page: Page) =>
     const main =
       document.querySelector('[role="dialog"]') ?? document.querySelector("main") ?? document.body;
     const skipped =
-      "[inert], .storage-filters, .sr-only, .max-sm\\:sr-only, .truncate, .bg-brand.absolute";
+      "[inert], .storage-filters, .sr-only, .max-sm\\:sr-only, .truncate, .bg-brand.absolute, details:not([open]) > :not(summary)";
     const wide = document.documentElement.scrollWidth;
     if (wide > innerWidth) found.push(`the page is ${wide} px wide`);
 
