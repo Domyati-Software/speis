@@ -570,17 +570,43 @@ test("a toast that comes during a celebration leaves its buttons free, 320 px", 
   expect(toast.y + toast.height).toBeLessThanOrEqual(first.y);
 });
 
-test("a toast that comes along to the next page takes its place there", async ({ page }) => {
-  await listParmesan(page);
-  await page.getByRole("button", { name: "Zurück" }).click();
-  await expect(tabs(page)).toBeVisible();
-  const gap = async () => {
-    const card = await boxOf(cardOf(page));
-    return (await boxOf(tabs(page))).y - card.y - card.height;
-  };
-  await expect.poll(gap).toBeLessThan(60);
-  expect(await gap()).toBeGreaterThanOrEqual(0);
-});
+/** Takes food from the shopping list on the add screen, which stays open. */
+async function addFromList(page: Page) {
+  const id = await signIn(page);
+  await sendCommands(page, id, [
+    { type: "shopping_add", food_id: await foodId(page, id, "Butter") },
+  ]);
+  await page.reload();
+  await page.getByRole("link", { name: "Auspacken oder scannen" }).click();
+  const list = page.getByRole("group", { name: "Von deiner Liste" });
+  await list.getByRole("button", { name: /Butter/ }).click();
+  await expect(undoOf(page)).toBeVisible();
+}
+
+for (const { from, start, back } of [
+  { from: "a recipe", start: listParmesan, back: "Zurück" },
+  { from: "the add screen", start: addFromList, back: "Auspacken beenden" },
+]) {
+  for (const way of [`“${back}”`, "the browser's Back"]) {
+    for (const size of [PHONE, SMALL_PHONE]) {
+      test(`a toast that comes along from ${from} with ${way} takes its place on the page behind, ${size.width} px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await start(page);
+        if (way === "the browser's Back") await page.goBack();
+        else await page.getByRole("button", { name: back }).click();
+        await expect(tabs(page)).toBeVisible();
+        const gap = async () => {
+          const card = await boxOf(cardOf(page));
+          return (await boxOf(tabs(page))).y - card.y - card.height;
+        };
+        await expect.poll(gap).toBeLessThan(60);
+        expect(await gap()).toBeGreaterThanOrEqual(0);
+      });
+    }
+  }
+}
 
 test("a toast stands above the keyboard", async ({ page }) => {
   await page.addInitScript(() => {

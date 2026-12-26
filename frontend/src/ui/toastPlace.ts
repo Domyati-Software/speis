@@ -60,18 +60,21 @@ function usePersonActs() {
 
 /**
  * Finds the place for a toast when it appears. After that only the person moves it: a sheet or
- * another overlay that they open or close, a page that they set off for while it was there, and an
- * action whose toast takes its place. Whatever comes, opens or closes by itself can push it up to
- * keep its own buttons free, but never lets it down, where a button of the page would come to lie
- * under a finger on its way to undo. So a refusal stands where the toast before it stood. While it
- * is `held` it stays anyway.
+ * another overlay that they open or close, a page that they go to, and an action whose toast takes
+ * its place. Whatever comes, opens or closes by itself can push it up to keep its own buttons free,
+ * but never lets it down, where a button of the page would come to lie under a finger on its way to
+ * undo. So a refusal stands where the toast before it stood. While it is `held` it stays anyway.
+ *
+ * An action that leads to another page goes there in the step that makes its toast. So a page that
+ * comes late was the router's `goal` already when the card came on the screen. The person went to
+ * any other.
  */
 export function useToastPlace(card: RefObject<HTMLElement | null>, id: number, held: boolean) {
   const goal = useRouterState({ select: ({ location }) => location.pathname });
   const page = useRouterState({ select: ({ resolvedLocation }) => resolvedLocation?.pathname });
   const overlay = useTopOverlay();
   const acts = usePersonActs();
-  const setOff = useRef(false);
+  const goalBefore = useRef(goal);
   const [rise, setRise] = useState(0);
   const place = useEffectEvent((anew: boolean) => {
     if (!card.current || held) return;
@@ -81,9 +84,9 @@ export function useToastPlace(card: RefObject<HTMLElement | null>, id: number, h
   // biome-ignore-start lint/correctness/useExhaustiveDependencies: Each says when to look again.
   useLayoutEffect(() => place(acts.current), [id, overlay]);
   useLayoutEffect(() => {
-    setOff.current = acts.current;
-  }, [goal]);
-  useLayoutEffect(() => place(setOff.current), [page]);
+    place(goal !== goalBefore.current);
+    goalBefore.current = goal;
+  }, [page]);
   // biome-ignore-end lint/correctness/useExhaustiveDependencies: Each says when to look again.
   return `max(${rise}px, calc(104px + env(safe-area-inset-bottom)))`;
 }
